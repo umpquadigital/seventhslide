@@ -202,6 +202,16 @@ struct AppComputer {
     std::string library_uid() { return text("SELECT value FROM library_meta WHERE key = 'library_uid'"); }
 };
 
+/// The sound ``name``, of ``bytes``, imported on ``c``.
+void import_audio(AppComputer& c, const std::string& name, const std::string& bytes)
+{
+    const auto source = c.dir.path / name;
+    write_file_bytes(source, bytes);
+    QSignalSpy imported(c.facade.media(), &seventhslide::app::MediaController::importFinished);
+    c.facade.media()->import_files(seventhslide::db::MediaKind::Audio, {QString::fromStdString(source.string())}, -1);
+    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+}
+
 /// Whether anything of ``c``'s is on its way, or a sync of its open
 /// library due or running.
 bool busy(AppComputer& c)
@@ -374,12 +384,7 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     church.facade.refresh_library();
     // A large file: the change file it goes in (with the library's outputs
     // and settings) waits on the laptop until the file itself has come.
-    const auto source = church.dir.path / "Prelude in G.mp3";
-    std::ofstream(source, std::ios::binary) << std::string(24 * 1000 * 1000, 'x');
-    QSignalSpy imported(church.facade.media(), &seventhslide::app::MediaController::importFinished);
-    church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(church, "Prelude in G.mp3", std::string(24 * 1000 * 1000, 'x'));
     church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     REQUIRE(church.facade.library_show().session().outputs().size() == 1);
     const auto main_id = church.facade.library_show().session().outputs().front().id;
@@ -637,12 +642,7 @@ TEST_CASE("A file on its way says so at both ends: nothing is up to date yet", "
     // The church's thread for reading files through, held: the file stays on its way.
     HeldThread checks(church.sync->link().shared().checks);
 
-    const auto source = church.dir.path / "Prelude in G.mp3";
-    std::ofstream(source, std::ios::binary) << std::string(1000 * 1000, 'x');
-    QSignalSpy imported(church.facade.media(), &seventhslide::app::MediaController::importFinished);
-    church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(church, "Prelude in G.mp3", std::string(1000 * 1000, 'x'));
 
     // Named by a change file that waits here for it: on no list of what is missing.
     REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("downloading"); }));
@@ -690,12 +690,7 @@ TEST_CASE("An edit made after a big file is taken in before the file has come", 
     // The church's thread for reading files through, held: the file stays on its way.
     HeldThread checks(church.sync->link().shared().checks);
 
-    const auto source = church.dir.path / "Prelude in G.mp3";
-    std::ofstream(source, std::ios::binary) << std::string(1000 * 1000, 'x');
-    QSignalSpy imported(church.facade.media(), &seventhslide::app::MediaController::importFinished);
-    church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(church, "Prelude in G.mp3", std::string(1000 * 1000, 'x'));
     church.db().exec("UPDATE services SET name = 'Evensong'");
 
     // The edit reaches the laptop's window though the file has not come, and
@@ -732,12 +727,7 @@ TEST_CASE("A file lost on every computer is missing, not downloading for ever", 
     AppComputer laptop(QStringLiteral("Laptop"));
     fill(church.db());
     church.facade.refresh_library();
-    const auto source = church.dir.path / "Prelude in G.mp3";
-    std::ofstream(source, std::ios::binary) << std::string(5000, 'x');
-    QSignalSpy imported(church.facade.media(), &seventhslide::app::MediaController::importFinished);
-    church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(church, "Prelude in G.mp3", std::string(5000, 'x'));
     church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     join(church, laptop, QStringLiteral("editor"));
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
@@ -818,12 +808,7 @@ TEST_CASE("A file the other computer is itself getting is not called missing", "
     AppComputer laptop(QStringLiteral("Laptop"));
     fill(church.db());
     church.facade.refresh_library();
-    const auto source = church.dir.path / "Prelude in G.mp3";
-    std::ofstream(source, std::ios::binary) << std::string(5000, 'x');
-    QSignalSpy imported(church.facade.media(), &seventhslide::app::MediaController::importFinished);
-    church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(church, "Prelude in G.mp3", std::string(5000, 'x'));
     church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     join(church, laptop, QStringLiteral("editor"));
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
@@ -2643,12 +2628,7 @@ TEST_CASE("A synced library whose list cannot be read leaves the others syncing 
     CHECK_FALSE(laptop.facade.readOnly());
     church.db().exec("UPDATE services SET name = 'Divine Service'");
     REQUIRE(wait_until([&] { return laptop.text("SELECT name FROM services") == "Divine Service"; }));
-    const auto source = laptop.dir.path / "Prelude.mp3";
-    std::ofstream(source, std::ios::binary) << "sound";
-    QSignalSpy imported(laptop.facade.media(), &seventhslide::app::MediaController::importFinished);
-    laptop.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                        {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(laptop, "Prelude.mp3", "sound");
     // The school's again, and deleted.
     REQUIRE(libraries()->switchLibrary(schools).isEmpty());
     CHECK(laptop.facade.readOnly());
@@ -2678,12 +2658,7 @@ TEST_CASE("Sync that could not finish starting leaves nothing of itself with the
     REQUIRE(handle.open());
 
     REQUIRE(stage.facade.libraries()->switchLibrary(plain).isEmpty());
-    const auto source = stage.dir.path / "Prelude.mp3";
-    std::ofstream(source, std::ios::binary) << "sound";
-    QSignalSpy imported(stage.facade.media(), &seventhslide::app::MediaController::importFinished);
-    stage.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
-                                       {QString::fromStdString(source.string())}, -1);
-    REQUIRE(wait_until([&] { return imported.size() == 1; }));
+    import_audio(stage, "Prelude.mp3", "sound");
     stage.facade.fonts()->library_opened();
     QCoreApplication::sendPostedEvents();
     CHECK(stage.facade.libraries()->deleteLibrary(joined, name).isEmpty());
