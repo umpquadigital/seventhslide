@@ -252,6 +252,18 @@ void join(AppComputer& church, AppComputer& joiner, const QString& role)
     REQUIRE(wait_until([&] { return joiner.facade.libraries()->switchLibrary(id).isEmpty(); }, 30000));
 }
 
+/// A church computer with its library online, and a laptop that joined it as
+/// ``role`` and has it open.
+struct Joined {
+    AppComputer church{QStringLiteral("Church PC")};
+    AppComputer laptop{QStringLiteral("Laptop")};
+    explicit Joined(const QString& role = QStringLiteral("editor"))
+    {
+        put_online(church);
+        join(church, laptop, role);
+    }
+};
+
 /// The look a controller takes each second at what is moving (its timer
 /// "activity"), counted, and, while ``held``, kept from happening: as when
 /// something starts and stops between two looks.
@@ -603,10 +615,8 @@ TEST_CASE("A computer joining a library has the fonts the others have: it copies
 
 TEST_CASE("A file on its way says so at both ends: nothing is up to date yet", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
 
@@ -657,10 +667,8 @@ TEST_CASE("A file on its way says so at both ends: nothing is up to date yet", "
 
 TEST_CASE("An edit made after a big file is taken in before the file has come", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     // A minute in the app; a moment here.
     laptop.sync->link().set_hold_for_media(300);
@@ -758,10 +766,8 @@ TEST_CASE("A file lost on every computer is missing, not downloading for ever", 
 
 TEST_CASE("A library that stops sending says it is busy no more, though nothing else changes", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto uid = church.sync->open_sync()->uid();
     const auto active = [&] { return church.sync->open_sync()->busy() || church.sync->link().moving(uid); };
@@ -858,10 +864,8 @@ TEST_CASE("A file the other computer is itself getting is not called missing", "
 
 TEST_CASE("A file that comes after what names it shows in the window without reopening", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     settle(church, laptop);
 
     const auto source = church.dir.path / "Sunrise.png";
@@ -942,10 +946,8 @@ TEST_CASE("A computer renamed goes by its new name on every computer's list", "[
 
 TEST_CASE("Not syncing automatically, a computer syncs at Sync Now, then waits again", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(laptop.sync->syncAutomatically());
     REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
     CHECK_FALSE(laptop.sync->syncAutomatically());
@@ -1031,10 +1033,8 @@ auto hold_reading(AppComputer& computer, bool& held)
 
 TEST_CASE("Sync Now waits for the other computer to fetch the edit, though it is slow to ask", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     edit_waiting_for_sync_now(church, laptop);
 
     // The church reads nothing for a while: it hears what the laptop has, and
@@ -1054,10 +1054,8 @@ TEST_CASE("Sync Now waits for the other computer to fetch the edit, though it is
 
 TEST_CASE("Sync Now waits to hear what is new at the other computer, though it comes late", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
 
@@ -1077,10 +1075,8 @@ TEST_CASE("Sync Now waits to hear what is new at the other computer, though it c
 
 TEST_CASE("Sync Now waits only so long for a computer that never fetches the edit", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     laptop.sync_now_answer_ms = 1500;
     laptop.start();
     edit_waiting_for_sync_now(church, laptop);
@@ -1115,10 +1111,8 @@ TEST_CASE("Sync Now waits only so long for a computer that never fetches the edi
 
 TEST_CASE("Sync Now waits no more for a computer that goes meanwhile", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     edit_waiting_for_sync_now(church, laptop);
 
     bool held = true;
@@ -1133,10 +1127,8 @@ TEST_CASE("Sync Now waits no more for a computer that goes meanwhile", "[syncapp
 
 TEST_CASE("Sync Now waits no more for a computer that is itself waiting for Sync Now", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(church.sync->setSyncAutomatically(false).isEmpty());
     REQUIRE(wait_until([&] { return church.sync->paused_now(); }, 3000));
     edit_waiting_for_sync_now(church, laptop);
@@ -1151,10 +1143,8 @@ TEST_CASE("Sync Now waits no more for a computer that is itself waiting for Sync
 
 TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
     const auto machine = q_machine(laptop);
@@ -1196,10 +1186,8 @@ TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncap
 
 TEST_CASE("Sync Now looks for a while for a computer not connected, then waits again", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     laptop.sync_now_reach_ms = 1500;
     laptop.start();
     REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
@@ -1229,10 +1217,8 @@ TEST_CASE("Not syncing automatically, stopping still tells the others", "[syncap
 
 TEST_CASE("Addresses typed go on the list, and clearing them takes them off", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     const auto machine = laptop.sync->open_sync()->machine();
     const auto on_the_list = [&] {
         auto* open = church.sync->open_sync();
@@ -1262,10 +1248,8 @@ TEST_CASE("Addresses typed go on the list, and clearing them takes them off", "[
 
 TEST_CASE("Where this computer is reached is set on the Sync page, and kept", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     const auto machine = laptop.sync->open_sync()->machine();
     const auto on_the_list = [&] {
         auto* open = church.sync->open_sync();
@@ -1362,10 +1346,8 @@ TEST_CASE("Sharing this computer's address is on until turned off, and kept", "[
 
 TEST_CASE("Where to reach another computer can be typed here, needing no password", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     // Said once the laptop is in: an invite names only the addresses typed.
     REQUIRE(church.sync->setReachAddresses(QStringLiteral("church.example.org")).isEmpty());
     const auto machine = QString::fromStdString(church.sync->open_sync()->machine());
@@ -1423,10 +1405,8 @@ TEST_CASE("Where to reach another computer can be typed here, needing no passwor
 
 TEST_CASE("An editor made a viewer loses no edit: it counts if made an editor again", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     const auto machine = q_machine(laptop);
     REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password).isEmpty());
     REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
@@ -1563,10 +1543,8 @@ TEST_CASE("Syncing waits a moment after the last live item closes", "[syncapp]")
 
 TEST_CASE("Syncing waits while something is live, when the operator wants that", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(laptop.sync->pauseDuringServices());
 
     // Something live on the laptop: the church's change waits.
@@ -1595,10 +1573,8 @@ TEST_CASE("Syncing waits while something is live, when the operator wants that",
 
 TEST_CASE("The bar's Collaboration button has a dot for a message not read, even after a restart", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     REQUIRE(wait_until([&] { return church.sync->log()->canPost() && laptop.sync->log()->canPost(); }));
     REQUIRE(wait_until([&] {
         return church.sync->log()->rowCount() > 0
@@ -2239,10 +2215,8 @@ TEST_CASE("A synced library deleted here does not come back, and can be joined a
 
 TEST_CASE("A computer that stopped syncing a library joins it again under a new machine id", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto left = laptop.sync->open_sync()->machine();
     REQUIRE(laptop.sync->stopSyncing(laptop.facade.libraries()->activeLibraryId()).isEmpty());
@@ -2271,10 +2245,8 @@ TEST_CASE("A computer that stopped syncing a library joins it again under a new 
 TEST_CASE("A computer an admin removed comes back: it stops syncing the library, then joins by a new invite",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto removed = laptop.sync->open_sync()->machine();
@@ -2303,10 +2275,8 @@ TEST_CASE("A computer an admin removed comes back: it stops syncing the library,
 
 TEST_CASE("A synced library this computer has no place in here says so, stops, and is joined again", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     // Its machine.json lost, all but the computer's own id.
@@ -2355,10 +2325,8 @@ TEST_CASE("A synced library this computer has no place in here says so, stops, a
 TEST_CASE("An older copy of a synced library attached here is not synced, and taking it off leaves the library",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
@@ -2516,10 +2484,8 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
 TEST_CASE("A copy opened beside another does not sync, and what is edited in it goes out at the next start",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto data = laptop.dir.path;
     // The copy on the laptop stops responding: it has its library open, and
@@ -2585,10 +2551,8 @@ TEST_CASE("A copy opened beside another does not sync, and what is edited in it 
 TEST_CASE("A library this computer joined with another key says so, and syncs again with the key or by a new invite",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
@@ -2783,10 +2747,8 @@ TEST_CASE("A library still arriving that could not be read goes on arriving once
 
 TEST_CASE("A library is marked as one this computer only views while its list says so", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     const auto marked = [&] {
@@ -2862,10 +2824,8 @@ QString attach_copy(AppComputer& computer)
 
 TEST_CASE("A library that could not be read is synced again once it can, and no copy of it meanwhile", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
@@ -2973,10 +2933,8 @@ TEST_CASE("A library held whose folder is away for a while is not given up to a 
 #if defined(_WIN32)
     SKIP("Windows moves no folder a library is open in");
 #else
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto uid = laptop.sync->open_sync()->uid();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
@@ -3002,10 +2960,8 @@ TEST_CASE("A library held whose folder is away for a while is not given up to a 
 TEST_CASE("Of a library and copies of it one is synced, whatever the order, and a copy taken off leaves its place",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
@@ -3076,10 +3032,8 @@ TEST_CASE("Of a library and copies of it one is synced, whatever the order, and 
 TEST_CASE("A synced library none of which can be read is not put online, nor joined twice; stopped, its place goes",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
@@ -3504,10 +3458,8 @@ TEST_CASE("A library being joined shows in the bar's list of work, its row in Se
 
 TEST_CASE("Stopping says when it could not be done, and when no other computer heard", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     church.sync.reset();  // no one to hear the laptop leave
@@ -3682,10 +3634,8 @@ TEST_CASE("An invite pasted to join a library is kept no longer than its card is
 
 TEST_CASE("The Sync page's address controls and Edit card do what they say", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("viewer"));
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
     seventhslide::test::OperatorUi ui(church.facade, QStringLiteral("songs"), church.sync.get());
     REQUIRE(ui.window() != nullptr);
     QObject* dialog = ui.find_component("AppSettingsDialog");
@@ -4552,10 +4502,8 @@ TEST_CASE("A computer apart from the others too long asks, once nothing is live,
           "library as it is here: it is kept, and the library goes on as the others have it",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto name = laptop.facade.libraries()->activeLibraryName();
@@ -4630,10 +4578,8 @@ TEST_CASE("A computer apart from the others too long asks, once nothing is live,
 
 TEST_CASE("A computer that moved to a new machine id while an admin removed it shows it was removed", "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto uid = laptop.library_uid();
     const auto from = laptop.sync->open_sync()->machine();
@@ -4672,10 +4618,8 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
 TEST_CASE("A computer apart from the others that an admin removed meanwhile is shown removed, and asks nothing",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    put_online(church);
-    join(church, laptop, QStringLiteral("editor"));
+    Joined pair;
+    auto& [church, laptop] = pair;
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto removed = q_machine(laptop);
