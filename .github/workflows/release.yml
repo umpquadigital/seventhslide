@@ -134,7 +134,8 @@ jobs:
       # window opens and draws on a virtual display (Xvfb, which linux-deps
       # installs for Qt WebEngine), with data and settings in a folder of its
       # own (seventhslide --startup-check): a QML module or plugin left out
-      # of the package fails there.
+      # of the package fails there. Not those of web pages, which load with
+      # the first page: they are looked for by name.
       - name: Check the package
         run: |
           dpkg-deb --info "$DEB"
@@ -146,6 +147,7 @@ jobs:
           sudo apt-get install -y "./$DEB"
           sh packaging/linux/check_hardening.sh /usr/bin/seventhslide
           ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
+          ls /opt/seventhslide/qml/QtWebChannel/qmldir /opt/seventhslide/qml/QtWebEngine/qmldir
           grep -q 'try-restart seventhslide-server.service' /var/lib/dpkg/info/seventhslide.postinst
           if [ -d /sys/kernel/security/apparmor ]; then
             sudo cat /sys/kernel/security/apparmor/profiles | grep -E '^seventhslide(-webengine)? '

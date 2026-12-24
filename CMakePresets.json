@@ -72,7 +72,10 @@
     {
       "name": "macos-ci",
       "displayName": "macOS CI (Release, warnings are errors)",
-      "inherits": ["ci", "macos"]
+      "inherits": ["ci", "macos"],
+      "cacheVariables": {
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
+      }
     },
     {
       "name": "ubuntu-24.04-deb",
@@ -113,7 +116,8 @@
       "description": "What the release workflow packages: cmake --build build-package --target macos_app makes build-package/deploy/SeventhSlide.dmg.",
       "inherits": ["package", "macos"],
       "cacheVariables": {
-        "SEVENTHSLIDE_PACKAGE": "dmg"
+        "SEVENTHSLIDE_PACKAGE": "dmg",
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
       }
     },
     {

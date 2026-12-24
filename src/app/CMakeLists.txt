@@ -325,6 +325,10 @@ if(APPLE)
 endif()
 if(SEVENTHSLIDE_HAS_WEBENGINE)
     target_sources(seventhslide_applib PRIVATE webengine_renderer.cpp web_page_sound.hpp)
+    qt_add_resources(seventhslide_applib "web_page"
+        PREFIX "/"
+        FILES web_page/WebPageProfile.qml web_page/WebPageView.qml
+    )
     # QRhi (the off-screen render target) is in Qt's GuiPrivate.
     target_link_libraries(seventhslide_applib PUBLIC Qt6::WebEngineQuick
                           PRIVATE Qt6::GuiPrivate Qt6::WebChannel)
@@ -470,28 +474,39 @@ if(APPLE)
     # on a Mac without Homebrew, and a disk image of it, in build/deploy.
     # macdeployqt copies in Qt (its QML modules, its plugins: the TLS backend
     # sync needs among them) and every Homebrew library (OpenSSL, mpv,
-    # FFmpeg); finish_bundle.sh points WebEngine's helper at the copies and
-    # drops plugins of modules the app does not use, which came without their
-    # frameworks. Not signed with a Developer ID, so not notarized: the copy
-    # changes the binaries, and an Apple Silicon Mac runs only signed code, so
-    # it is signed ad hoc (no identity). See docs/BUILDING.md, "macOS".
+    # FFmpeg); finish_bundle.sh lets WebEngine's helper find the copies, drops
+    # plugins of modules the app does not use, which came without their
+    # frameworks, and checks that the QML modules of web pages came. Not
+    # signed with a Developer ID, so not notarized: the copy changes the
+    # binaries, and an Apple Silicon Mac runs only signed code, so it is
+    # signed ad hoc (no identity). See docs/BUILDING.md, "macOS".
     get_target_property(_ss_qmake Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(_ss_qt_bin "${_ss_qmake}" DIRECTORY)
     find_program(SEVENTHSLIDE_MACDEPLOYQT macdeployqt HINTS "${_ss_qt_bin}")
     if(SEVENTHSLIDE_MACDEPLOYQT)
         set(_ss_deploy "${CMAKE_BINARY_DIR}/deploy")
         set(_ss_app "${_ss_deploy}/SeventhSlide.app")
+        list(TRANSFORM SEVENTHSLIDE_QML_DIRS PREPEND "-qmldir=" OUTPUT_VARIABLE _ss_qmldirs)
+        # Started with no arguments, WebEngine's helper prints its version and
+        # ends. It fails when it does not find its libraries, which in the app
+        # would show only as pages that never draw.
+        set(_ss_start_helper "")
+        if(SEVENTHSLIDE_HAS_WEBENGINE)
+            set(_ss_helpers "${_ss_app}/Contents/Frameworks/QtWebEngineCore.framework/Helpers")
+            set(_ss_start_helper COMMAND
+                "${_ss_helpers}/QtWebEngineProcess.app/Contents/MacOS/QtWebEngineProcess")
+        endif()
         add_custom_target(macos_app
             COMMAND ${CMAKE_COMMAND} -E rm -rf "${_ss_app}" "${_ss_deploy}/SeventhSlide.dmg"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_ss_deploy}"
             COMMAND ditto "$<TARGET_BUNDLE_DIR:seventhslide>" "${_ss_app}"
             COMMAND "${SEVENTHSLIDE_MACDEPLOYQT}" "${_ss_app}"
-                    "-qmldir=${CMAKE_SOURCE_DIR}/src/ui" "-qmldir=${CMAKE_SOURCE_DIR}/src/app"
-                    -always-overwrite
+                    ${_ss_qmldirs} -always-overwrite
             COMMAND sh "${CMAKE_SOURCE_DIR}/packaging/macos/finish_bundle.sh" "${_ss_app}"
             COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/LICENSE"
                     "${CMAKE_SOURCE_DIR}/NOTICE.md" "${_ss_app}/Contents/Resources"
             COMMAND codesign --force --deep --sign - "${_ss_app}"
+            ${_ss_start_helper}
             COMMAND hdiutil create -quiet -volname SeventhSlide -srcfolder "${_ss_app}"
                     -ov -format UDZO "${_ss_deploy}/SeventhSlide.dmg"
             DEPENDS seventhslide
