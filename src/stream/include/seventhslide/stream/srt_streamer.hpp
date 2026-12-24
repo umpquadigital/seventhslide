@@ -68,7 +68,7 @@ public:
         int connect_timeout_ms = 3000;
     };
 
-    SrtStreamer();
+    SrtStreamer() : SrtStreamer(Options{}) {}
     explicit SrtStreamer(Options options);
     ~SrtStreamer();
     SrtStreamer(const SrtStreamer&) = delete;

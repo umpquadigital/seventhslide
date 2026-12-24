@@ -102,6 +102,14 @@ constexpr util::Named<StreamState> k_states[] = {
     {StreamState::Failed, "failed"},
 };
 
+/// B,G,R,X rows, top first.
+struct Picture {
+    std::vector<std::uint8_t> bytes;
+    int width = 0;
+    int height = 0;
+    int stride = 0;
+};
+
 /// What a connection's sound clock hands its sending loop.
 struct SoundTaken {
     std::mutex mu;
@@ -147,25 +155,19 @@ struct SrtStreamer::Impl {
     std::mutex wake_mu;
     std::condition_variable wake;
 
-    /// The newest picture from the GUI thread, swapped out by the streaming
-    /// thread when ``picture_serial`` moves on. Once taken, ``picture``
-    /// holds the buffer the streaming thread gave back: room for the next
-    /// picture, never a picture to send (the sizes describe the one taken).
+    /// The newest picture from the GUI thread, swapped with ``picture_now``
+    /// by the streaming thread when ``picture_serial`` moves on. Once taken,
+    /// it is the one sent before: room for the next picture, never a picture
+    /// to send.
     std::mutex picture_mu;
-    std::vector<std::uint8_t> picture;
-    int picture_width = 0;
-    int picture_height = 0;
-    int picture_stride = 0;
+    Picture picture;
     std::uint64_t picture_serial = 0;
 
     /// The picture being sent, the streaming thread's own: kept from one
     /// connection to the next, and across a stop and start, so a receiver
     /// that connects again gets it at once. Black until the first picture is
     /// taken.
-    std::vector<std::uint8_t> picture_now;
-    int now_width = 0;
-    int now_height = 0;
-    int now_stride = 0;
+    Picture picture_now;
     /// ``picture_serial`` when ``picture_now`` was taken.
     std::uint64_t seen = 0;
 
@@ -355,13 +357,11 @@ std::string SrtStreamer::Impl::session()
         unsent = av_interleaved_write_frame(mux, packet) < 0;
         return !unsent;
     };
-    const AVRational video_base = video.context()->time_base;
-    const AVRational sound_base = sound_encoder.context()->time_base;
     const VideoEncoder::PacketSink video_out = [&](AVPacket* p) {
-        return write(p, video_base, video_stream);
+        return write(p, video.context()->time_base, video_stream);
     };
     const AudioEncoder::PacketSink sound_out = [&](AVPacket* p) {
-        return write(p, sound_base, sound_stream);
+        return write(p, sound_encoder.context()->time_base, sound_stream);
     };
     const bool lost = !send(video, sound_encoder, video_out, sound_out);
     if (!lost) {
@@ -448,11 +448,9 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
                              const VideoEncoder::PacketSink& video_out,
                              const AudioEncoder::PacketSink& sound_out)
 {
-    if (picture_now.empty()) {
-        picture_now.assign(static_cast<std::size_t>(width) * height * 4, 0);
-        now_width = width;
-        now_height = height;
-        now_stride = width * 4;
+    if (picture_now.bytes.empty()) {
+        picture_now = {std::vector<std::uint8_t>(static_cast<std::size_t>(width) * height * 4),
+                       width, height, width * 4};
     }
     std::vector<float> sound_now;
 
@@ -474,16 +472,13 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
         }
         {
             std::lock_guard lock(picture_mu);
-            if (picture_serial != seen && !picture.empty()) {
-                picture_now.swap(picture);
-                now_width = picture_width;
-                now_height = picture_height;
-                now_stride = picture_stride;
+            if (picture_serial != seen) {
+                std::swap(picture_now, picture);
                 seen = picture_serial;
             }
         }
-        if (!video.encode(picture_now.data(), now_stride, now_width, now_height, frame,
-                          video_out)) {
+        if (!video.encode(picture_now.bytes.data(), picture_now.stride, picture_now.width,
+                          picture_now.height, frame, video_out)) {
             lost = true;
             break;
         }
@@ -546,11 +541,6 @@ void SrtStreamer::Impl::take_sound(Clock::time_point start, SoundTaken& taken,
         std::lock_guard lock(taken.mu);
         taken.frames.insert(taken.frames.end(), block.begin(), block.end());
     }
-}
-
-SrtStreamer::SrtStreamer()
-    : SrtStreamer(Options{})
-{
 }
 
 SrtStreamer::SrtStreamer(Options options)
@@ -643,11 +633,11 @@ void SrtStreamer::submit_picture(const std::uint8_t* pixels, int width, int heig
     const auto bytes = static_cast<std::size_t>(stride) * static_cast<std::size_t>(height);
     std::lock_guard lock(d.picture_mu);
     // The buffer the streaming thread last gave back is reused.
-    d.picture.resize(bytes);
-    std::memcpy(d.picture.data(), pixels, bytes);
-    d.picture_width = width;
-    d.picture_height = height;
-    d.picture_stride = stride;
+    d.picture.bytes.resize(bytes);
+    std::memcpy(d.picture.bytes.data(), pixels, bytes);
+    d.picture.width = width;
+    d.picture.height = height;
+    d.picture.stride = stride;
     ++d.picture_serial;
 }
 
