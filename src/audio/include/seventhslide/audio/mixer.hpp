@@ -107,6 +107,8 @@ struct MeterReading {
     std::array<float, k_channels> level_db{k_silence_db, k_silence_db};
     /// The highest recent peak, held for a while (OBS's peak-hold line).
     std::array<float, k_channels> peak_hold_db{k_silence_db, k_silence_db};
+
+    [[nodiscard]] bool operator==(const MeterReading&) const = default;
 };
 
 /**
