@@ -560,22 +560,10 @@ bool keys(BMDDisplayMode mode, BMDPixelFormat format)
            && (state().internal_keyer || state().external_keyer);
 }
 
-class FakeOutput final : public Counted<IDeckLinkOutput, IID_IDeckLinkOutput> {
+/// The calls the card's output and its input answer alike.
+template <class I, const REFIID& Iid>
+class FakePort : public Counted<I, Iid> {
 public:
-    HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
-                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
-                                 BMDDisplayMode* actual, bool* supported) override
-    {
-        if (supported == nullptr) {
-            return E_INVALIDARG;
-        }
-        *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
-                                                                 : supports(mode, format);
-        if (actual != nullptr) {
-            *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
-        }
-        return S_OK;
-    }
     HRESULT GetDisplayMode(BMDDisplayMode mode, IDeckLinkDisplayMode** out) override
     {
         const ModeInfo* info = find_mode(mode);
@@ -590,6 +578,24 @@ public:
     HRESULT SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*) override
     {
         return E_NOTIMPL;
+    }
+};
+
+class FakeOutput final : public FakePort<IDeckLinkOutput, IID_IDeckLinkOutput> {
+public:
+    HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
+                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
+                                 BMDDisplayMode* actual, bool* supported) override
+    {
+        if (supported == nullptr) {
+            return E_INVALIDARG;
+        }
+        *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
+                                                                 : supports(mode, format);
+        if (actual != nullptr) {
+            *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
+        }
+        return S_OK;
     }
     HRESULT EnableVideoOutput(BMDDisplayMode mode, BMDVideoOutputFlags) override
     {
@@ -735,7 +741,7 @@ public:
     }
 };
 
-class FakeInput final : public Counted<IDeckLinkInput, IID_IDeckLinkInput> {
+class FakeInput final : public FakePort<IDeckLinkInput, IID_IDeckLinkInput> {
 public:
     HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
                                  BMDVideoInputConversionMode, BMDSupportedVideoModeFlags,
@@ -749,21 +755,6 @@ public:
             *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
         }
         return S_OK;
-    }
-    HRESULT GetDisplayMode(BMDDisplayMode mode, IDeckLinkDisplayMode** out) override
-    {
-        const ModeInfo* info = find_mode(mode);
-        *out = info != nullptr ? new FakeMode(*info) : nullptr;
-        return info != nullptr ? S_OK : E_INVALIDARG;
-    }
-    HRESULT GetDisplayModeIterator(IDeckLinkDisplayModeIterator** iterator) override
-    {
-        *iterator = new FakeModeIterator;
-        return S_OK;
-    }
-    HRESULT SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*) override
-    {
-        return E_NOTIMPL;
     }
     HRESULT EnableVideoInput(BMDDisplayMode mode, BMDPixelFormat format,
                              BMDVideoInputFlags) override
@@ -822,12 +813,7 @@ public:
         state().log.input_streaming = false;
         return S_OK;
     }
-    HRESULT PauseStreams() override
-    {
-        std::lock_guard lock(state().mu);
-        state().log.input_streaming = false;
-        return S_OK;
-    }
+    HRESULT PauseStreams() override { return StopStreams(); }
     HRESULT FlushStreams() override { return S_OK; }
     HRESULT SetCallback(IDeckLinkInputCallback* callback) override
     {
