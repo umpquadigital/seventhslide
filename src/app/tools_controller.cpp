@@ -2,6 +2,8 @@
 
 #include "tools_controller.hpp"
 
+#include <seventhslide/util/strings.hpp>
+
 #include <QVariantMap>
 
 #include <algorithm>
@@ -15,12 +17,6 @@ namespace {
 std::string version_flag(std::string_view name)
 {
     return name == platform::k_tool_ytdlp ? "--version" : "-version";
-}
-
-std::string first_line(std::string_view text)
-{
-    const auto end = text.find_first_of("\r\n");
-    return std::string{end == std::string_view::npos ? text : text.substr(0, end)};
 }
 
 } // namespace
@@ -138,7 +134,7 @@ void ToolsController::probe(Tool& tool)
         probes_.erase(out);
         tool.probing = false;
         if (job.state == ToolJobState::Done) {
-            tool.version = platform::parse_tool_version(first_line(job.output));
+            tool.version = platform::parse_tool_version(util::first_line(job.output));
         } else if (job.state == ToolJobState::Failed) {
             tool.error = job.error;
         }

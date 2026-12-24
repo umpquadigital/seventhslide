@@ -89,6 +89,12 @@ namespace seventhslide::util {
     return std::string(trim_view(s));
 }
 
+/// ``s`` up to its first line break, as it stands: not trimmed.
+[[nodiscard]] constexpr std::string_view first_line(std::string_view s) noexcept
+{
+    return s.substr(0, s.find_first_of("\r\n"));
+}
+
 [[nodiscard]] inline std::string to_lower(std::string_view s)
 {
     std::string out(s);
