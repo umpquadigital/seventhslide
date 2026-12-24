@@ -16,7 +16,6 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
-#include <cctype>
 #include <iterator>
 #include <optional>
 #include <stdexcept>

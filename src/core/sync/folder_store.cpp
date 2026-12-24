@@ -4,6 +4,7 @@
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/read_file.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -18,15 +19,13 @@ namespace seventhslide::sync {
 bool is_machine_id(std::string_view machine)
 {
     return !machine.empty() && machine.size() <= 64 && std::ranges::all_of(machine, [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        return util::is_lower(c) || util::is_digit(c) || c == '-' || c == '_';
     });
 }
 
 bool is_fingerprint(std::string_view fingerprint)
 {
-    return fingerprint.size() == 64 && std::ranges::all_of(fingerprint, [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
+    return fingerprint.size() == 64 && std::ranges::all_of(fingerprint, util::is_lower_hex_digit);
 }
 
 bool is_part_name(std::string_view name)

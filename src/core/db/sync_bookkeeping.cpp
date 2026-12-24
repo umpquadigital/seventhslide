@@ -6,6 +6,7 @@
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <map>
@@ -118,11 +119,7 @@ MediaDigest media_digest_from_json(const nlohmann::json& j)
     if (!is_sync_media_path(m.path) || m.size < 0) {
         throw std::invalid_argument("Not a media file of the library: " + seventhslide::json::brief(j["path"]));
     }
-    const bool hex = m.root.size() == 64
-                     && std::ranges::all_of(m.root, [](char c) {
-                            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-                        });
-    if (!hex) {
+    if (m.root.size() != 64 || !std::ranges::all_of(m.root, util::is_lower_hex_digit)) {
         throw std::invalid_argument("Not a media file's root, for " + m.path);
     }
     if (const auto version = j.find("version"); version != j.end()) {
