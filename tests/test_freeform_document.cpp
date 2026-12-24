@@ -1432,6 +1432,64 @@ TEST_CASE("load_document refuses a document at another schema version", "[freefo
               .find("not a Freeform document") != std::string::npos);
 }
 
+TEST_CASE("A stored document is written back to the byte, mended where it is out of shape",
+          "[freeform][document]")
+{
+    // What ``stored`` is written as once loaded; that, loaded, is written the same.
+    const auto written = [](const char* stored) {
+        const auto doc = load_document(nlohmann::json::parse(stored), "Sunday");
+        REQUIRE(doc);
+        const auto out = doc->to_json().dump();
+        const auto again = load_document(nlohmann::json::parse(out), "Another");
+        REQUIRE(again);
+        CHECK(again->to_json().dump() == out);
+        return out;
+    };
+
+    // Line control: ids left out, a map out of order and too short, one below
+    // and past the slides and too long, a deck with no slides.
+    CHECK(written(R"({"schema":"seventhslide.freeform","schema_version":4,"line_control":true,"next_id":-7,
+        "cues":[{"id":"c7","text":"One"},{"text":"Two"},{"text":"Three"}],
+        "decks":[{"output":"main","slides":[{"id":"s2"},{}],"line_to_slide":[1,0]},
+                 {"output":"hall","slides":[{"id":"s3"},{"id":"s4"},{"id":"s5"}],"line_to_slide":[-2,1,9,0,2]},
+                 {"output":"stage","slides":[]}]})")
+          == R"({"cues":[{"id":"c7","text":"One"},{"id":"c8","text":"Two"},{"id":"c9","text":"Three"}],)"
+             R"("decks":[{"canvas":{"height":1080,"width":1920},"line_to_slide":[1,1,1],"output":"main",)"
+             R"("slides":[{"id":"s2","objects":[]},{"id":"s10","objects":[]}]},)"
+             R"({"canvas":{"height":1080,"width":1920},"line_to_slide":[0,1,2],"output":"hall",)"
+             R"("slides":[{"id":"s3","objects":[]},{"id":"s4","objects":[]},{"id":"s5","objects":[]}]},)"
+             R"({"canvas":{"height":1080,"width":1920},"line_to_slide":[0,0,0],"output":"stage",)"
+             R"("slides":[{"id":"s11","objects":[]}]}],)"
+             R"("fields":{},"line_control":true,"name":"Sunday","next_id":12,)"
+             R"("schema":"seventhslide.freeform","schema_version":4})");
+
+    // Without: every deck as long as the longest, each line on its own slide,
+    // and a slide's objects in the order they stack.
+    CHECK(written(R"({"schema":"seventhslide.freeform","schema_version":4,"name":"Welcome","next_id":0,
+        "decks":[{"output":"main","slides":[{"id":"s1"},{"id":"s2"}],"line_to_slide":[1,1,5]},
+                 {"output":"hall","slides":[{"id":"s3","objects":[
+                    {"type":"image","filename":"b.png","object_fit":"cover","x":1.5,"y":2,"w":30,"h":40,"z":5},
+                    {"id":"o4","type":"image","filename":"a.png","object_fit":"","x":0,"y":0,"w":3,"h":4,"z":2}]}]}]})")
+          == R"({"cues":[],"decks":[{"canvas":{"height":1080,"width":1920},"line_to_slide":[0,1],"output":"main",)"
+             R"("slides":[{"id":"s1","objects":[]},{"id":"s2","objects":[]}]},)"
+             R"({"canvas":{"height":1080,"width":1920},"line_to_slide":[0,1],"output":"hall",)"
+             R"("slides":[{"id":"s3","objects":[)"
+             R"({"filename":"a.png","h":4.0,"id":"o4","object_fit":"","opacity":1.0,"rotation":0.0,)"
+             R"("type":"image","w":3.0,"x":0.0,"y":0.0,"z":0},)"
+             R"({"filename":"b.png","h":40.0,"id":"o5","object_fit":"cover","opacity":1.0,"rotation":0.0,)"
+             R"("type":"image","w":30.0,"x":1.5,"y":2.0,"z":1}]},)"
+             R"({"id":"s6","objects":[]}]}],)"
+             R"("fields":{},"line_control":false,"name":"Welcome","next_id":7,)"
+             R"("schema":"seventhslide.freeform","schema_version":4})");
+
+    // No document yet.
+    for (const char* none : {"{}", "null"}) {
+        CHECK(written(none)
+              == R"({"cues":[],"decks":[],"fields":{},"line_control":false,"name":"Sunday","next_id":1,)"
+                 R"("schema":"seventhslide.freeform","schema_version":4})");
+    }
+}
+
 namespace {
 
 namespace ff = seventhslide::freeform;
