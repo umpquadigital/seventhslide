@@ -2,7 +2,6 @@
 
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/link/peer.hpp"
-#include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 

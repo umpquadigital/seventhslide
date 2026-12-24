@@ -184,7 +184,6 @@
 #include <QObject>
 #include <QSslSocket>
 #include <QString>
-#include <QThreadPool>
 #include <QTimer>
 
 #include <nlohmann/json.hpp>
@@ -199,7 +198,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 

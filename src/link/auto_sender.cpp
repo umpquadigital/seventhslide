@@ -9,7 +9,6 @@
 #include <QPointer>
 
 #include <algorithm>
-#include <exception>
 
 namespace seventhslide::link {
 namespace {

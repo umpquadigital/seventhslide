@@ -11,7 +11,6 @@
 
 #include <cmath>
 #include <cstdint>
-#include <exception>
 #include <optional>
 
 namespace seventhslide::app {

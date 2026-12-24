@@ -26,8 +26,6 @@
 #include <seventhslide/sync/admin_key.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/util/atomic_file.hpp>
-#include <seventhslide/util/read_file.hpp>
 
 #include <QBuffer>
 #include <QDeadlineTimer>
@@ -36,7 +34,6 @@
 #include <QLoggingCategory>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QThreadPool>
 #include <QUrl>

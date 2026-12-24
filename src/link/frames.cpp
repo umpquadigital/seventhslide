@@ -1,7 +1,6 @@
 #include "seventhslide/link/frames.hpp"
 
 #include <stdexcept>
-#include <string>
 
 namespace seventhslide::link {
 namespace {
