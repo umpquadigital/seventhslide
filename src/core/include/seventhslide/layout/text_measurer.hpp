@@ -44,13 +44,7 @@ inline constexpr double k_max_line_height = 3.0;
     if (!(factor > 0.0) || !std::isfinite(factor)) {
         return 1.2;
     }
-    if (factor < k_min_line_height) {
-        return k_min_line_height;
-    }
-    if (factor > k_max_line_height) {
-        return k_max_line_height;
-    }
-    return factor;
+    return std::clamp(factor, k_min_line_height, k_max_line_height);
 }
 
 /// The extra character spacing a box may set, in layout/canvas pixels.
@@ -63,13 +57,7 @@ inline constexpr double k_max_letter_spacing_px = 200.0;
     if (!std::isfinite(px)) {
         return 0.0;
     }
-    if (px < k_min_letter_spacing_px) {
-        return k_min_letter_spacing_px;
-    }
-    if (px > k_max_letter_spacing_px) {
-        return k_max_letter_spacing_px;
-    }
-    return px;
+    return std::clamp(px, k_min_letter_spacing_px, k_max_letter_spacing_px);
 }
 
 /// Extra width from CSS-style tracking between UTF-8 code points.

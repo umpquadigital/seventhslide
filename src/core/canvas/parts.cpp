@@ -13,6 +13,7 @@ namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
+using seventhslide::json::optional_bool;
 using seventhslide::json::str_or;
 
 constexpr Named<AnimationEffect> k_animation_effects[] = {
@@ -252,9 +253,7 @@ void from_json(const nlohmann::json& j, PictureFill& v)
     v.file = str_or(j, "file");
     v.fit = str_or(j, "fit", d.fit);
     v.crop = {};
-    if (const auto* crop = json::find(j, "crop"); crop != nullptr && crop->is_object()) {
-        v.crop = crop->get<Crop>();
-    }
+    json::read_object(j, "crop", v.crop);
 }
 
 void to_json(nlohmann::json& j, const Shadow& v)
@@ -299,9 +298,7 @@ void to_json(nlohmann::json& j, const Effects& v)
 void from_json(const nlohmann::json& j, Effects& v)
 {
     v = {};
-    if (const auto* s = json::find(j, "shadow"); s != nullptr && s->is_object()) {
-        v.shadow = s->get<Shadow>();
-    }
+    json::read_object(j, "shadow", v.shadow);
     if (const auto* g = json::find(j, "glow"); g != nullptr && g->is_object()) {
         const Glow d;
         v.glow.on = bool_or(*g, "on", d.on);
@@ -314,9 +311,7 @@ void from_json(const nlohmann::json& j, Effects& v)
         v.text_outline.color = str_or(*o, "color", d.color);
         v.text_outline.width = within_reach(num_or(*o, "width", d.width));
     }
-    if (const auto* s = json::find(j, "text_shadow"); s != nullptr && s->is_object()) {
-        v.text_shadow = s->get<Shadow>();
-    }
+    json::read_object(j, "text_shadow", v.text_shadow);
 }
 
 void to_json(nlohmann::json& j, const Paragraph& v)
@@ -397,9 +392,7 @@ void from_json(const nlohmann::json& j, Picture& v)
 {
     const Picture d;
     v = {};
-    if (const auto* crop = json::find(j, "crop"); crop != nullptr && crop->is_object()) {
-        v.crop = crop->get<Crop>();
-    }
+    json::read_object(j, "crop", v.crop);
     v.recolor = enum_or(j, "recolor", k_recolors, d.recolor);
     v.tint = str_or(j, "tint");
     v.transparency = k_share_range.clamp(num_or(j, "transparency", d.transparency));
@@ -488,16 +481,9 @@ void from_json(const nlohmann::json& j, LineType& v)
     }
     v.family = str_or(j, "family");
     v.size = std::clamp(int_or(j, "size", 0), 0, static_cast<int>(k_max_reach));
-    const auto flag = [&j](const char* key) -> std::optional<bool> {
-        const auto it = j.find(key);
-        if (it == j.end() || !it->is_boolean()) {
-            return std::nullopt;
-        }
-        return it->get<bool>();
-    };
-    v.bold = flag("bold");
-    v.italic = flag("italic");
-    v.underline = flag("underline");
+    v.bold = optional_bool(j, "bold");
+    v.italic = optional_bool(j, "italic");
+    v.underline = optional_bool(j, "underline");
     v.color = str_or(j, "color");
 }
 

@@ -21,6 +21,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -108,6 +109,23 @@ template <class Json>
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_array() ? *v : nlohmann::json::array();
+}
+
+/// The boolean at ``j[key]``; nullopt for anything else.
+[[nodiscard]] inline std::optional<bool> optional_bool(const nlohmann::json& j, const char* key)
+{
+    const auto* v = find(j, key);
+    return v != nullptr && v->is_boolean() ? std::optional(v->get<bool>()) : std::nullopt;
+}
+
+/// Reads the object at ``j[key]`` into ``out``, which keeps its value when
+/// there is none.
+template <class T>
+void read_object(const nlohmann::json& j, const char* key, T& out)
+{
+    if (const auto* v = find(j, key); v != nullptr && v->is_object()) {
+        out = v->get<T>();
+    }
 }
 
 /// The strings in ``j`` when it is an array, skipping anything else in it;
