@@ -1,7 +1,6 @@
 name: macOS
 
-# A push to a pull request's branch is run once, as the pull request: not as
-# a push as well, which would run every job twice.
+# When it runs, its token and how runs cancel each other: as linux.yml says.
 on:
   push:
     branches: [main]
@@ -9,15 +8,9 @@ on:
   pull_request:
   workflow_dispatch:
 
-# What a job's token may do: read this repository, and nothing more. A job
-# that needs more says so itself.
 permissions:
   contents: read
 
-# One run at a time for each branch or pull request: a new push cancels the
-# run still going for the one before. Each commit on main keeps its own run,
-# as a release is made from a commit whose runs passed, and a run started by
-# hand cancels none started by a push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true

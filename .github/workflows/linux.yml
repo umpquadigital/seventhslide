@@ -230,13 +230,10 @@ jobs:
       - name: Test the sync worlds
         run: ctest --preset linux-ci-worlds --test-output-size-failed 10000000
 
-  # The core, media, remote and sync tests, the app's side of the remote and
-  # the window with sync on, under AddressSanitizer and UBSan, which find a
-  # read past an end, a use after free, a signed overflow or a float too large
-  # for its integer where the tests above pass by luck. The linux-asan preset
-  # builds those programs, in build-asan, and what they depend on: the sync
-  # tests run the app itself as a server, so the whole app is built too. The
-  # time limit leaves room for a build with nothing in the compiler cache.
+  # AddressSanitizer and UBSan find a read past an end, a use after free, a
+  # signed overflow or a float too large for its integer where the tests above
+  # pass by luck. What is built and run, and how, is in the linux-asan presets.
+  # The time limit leaves room for a build with nothing in the compiler cache.
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -260,7 +257,6 @@ jobs:
       - name: Build
         run: cmake --build --preset linux-asan --parallel
 
-      # What runs, and with which options, is the linux-asan test preset.
       - name: Test
         run: ctest --preset linux-asan
 

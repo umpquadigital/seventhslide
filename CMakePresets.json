@@ -23,7 +23,7 @@
     {
       "name": "package",
       "hidden": true,
-      "description": "As the release workflow packages: Release, no tests, in build-package. Named before the platform's preset in inherits, as the first parent that sets a variable wins.",
+      "description": "As the release workflow packages: Release, no tests, in build-package.",
       "binaryDir": "${sourceDir}/build-package",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
