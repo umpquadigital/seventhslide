@@ -17,12 +17,6 @@ if(APPLE AND (NOT OPENSSL_ROOT_DIR OR NOT EXISTS "${OPENSSL_ROOT_DIR}"))
     endif()
     if(_ss_brew AND NOT _ss_brew_failed AND EXISTS "${_ss_brew_openssl}")
         set(OPENSSL_ROOT_DIR "${_ss_brew_openssl}")
-    elseif(EXISTS /opt/homebrew/opt/openssl)
-        set(OPENSSL_ROOT_DIR /opt/homebrew/opt/openssl)
-    elseif(EXISTS /usr/local/opt/openssl)
-        set(OPENSSL_ROOT_DIR /usr/local/opt/openssl)
-    endif()
-    if(OPENSSL_ROOT_DIR)
         message(STATUS "SeventhSlide: OpenSSL from ${OPENSSL_ROOT_DIR}")
     endif()
 endif()
@@ -74,20 +68,14 @@ function(seventhslide_mpv_msvc_library out hint)
             "${def_dir}/../bin/libmpv-*.dll" "${def_dir}/../bin/mpv-*.dll")
         if(NOT dlls)
             message(FATAL_ERROR "SeventhSlide: found ${SEVENTHSLIDE_MPV_DEF} but no "
-                "libmpv-*.dll beside it to make mpv.lib for.")
+                "libmpv-*.dll beside it to make an import library for.")
         endif()
         list(GET dlls 0 dll)
         get_filename_component(dll_name "${dll}" NAME)
-        set(lib "${CMAKE_BINARY_DIR}/mpv/mpv.lib")
-        # Made again when the .def changes, or another archive is pointed at.
-        set(made_from "${SEVENTHSLIDE_MPV_DEF} ${dll_name}")
-        set(stamp "${lib}.from")
-        set(was_made_from "")
-        if(EXISTS "${stamp}")
-            file(READ "${stamp}" was_made_from)
-        endif()
-        if(NOT EXISTS "${lib}" OR "${SEVENTHSLIDE_MPV_DEF}" IS_NEWER_THAN "${lib}"
-           OR NOT was_made_from STREQUAL made_from)
+        # Named for the DLL, and made again when the .def changes.
+        get_filename_component(lib_name "${dll}" NAME_WLE)
+        set(lib "${CMAKE_BINARY_DIR}/mpv/${lib_name}.lib")
+        if("${SEVENTHSLIDE_MPV_DEF}" IS_NEWER_THAN "${lib}")
             file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/mpv")
             # CMAKE_AR is MSVC's lib.exe.
             execute_process(
@@ -98,12 +86,11 @@ function(seventhslide_mpv_msvc_library out hint)
                 OUTPUT_VARIABLE output
                 ERROR_VARIABLE output)
             if(NOT result EQUAL 0)
-                message(FATAL_ERROR "SeventhSlide: making mpv.lib from "
+                message(FATAL_ERROR "SeventhSlide: making ${lib_name}.lib from "
                     "${SEVENTHSLIDE_MPV_DEF} failed:\n${output}")
             endif()
-            file(WRITE "${stamp}" "${made_from}")
         endif()
-        message(STATUS "SeventhSlide: mpv.lib made from ${SEVENTHSLIDE_MPV_DEF} (for ${dll_name})")
+        message(STATUS "SeventhSlide: ${lib_name}.lib made from ${SEVENTHSLIDE_MPV_DEF}")
         set(${out} "${lib}" PARENT_SCOPE)
         return()
     endif()
@@ -122,7 +109,7 @@ endfunction()
 
 # libmpv is required for video. Install mpv-devel / libmpv-dev; on Windows
 # the mpv-dev builds (include/mpv, libmpv-2.dll, mpv.def and libmpv.dll.a):
-# MSVC links an mpv.lib made from the .def (above), MinGW libmpv.dll.a.
+# MSVC links a library made from the .def (above), MinGW libmpv.dll.a.
 add_library(seventhslide_mpv INTERFACE)
 add_library(SeventhSlide::mpv ALIAS seventhslide_mpv)
 if(PKG_CONFIG_FOUND)
@@ -222,11 +209,6 @@ endif()
 # What follows is Linux's (PipeWire, Wayland, X11), and only through
 # pkg-config.
 if(NOT PKG_CONFIG_FOUND)
-    set(PIPEWIRE_FOUND OFF)
-    set(WAYLAND_CLIENT_FOUND OFF)
-    set(SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS OFF)
-    set(XFIXES_FOUND OFF)
-    set(XLIB_FOUND OFF)
     return()
 endif()
 
@@ -256,8 +238,6 @@ set(SEVENTHSLIDE_POINTER_CONSTRAINTS_XML
 if(WAYLAND_CLIENT_FOUND AND SEVENTHSLIDE_WAYLAND_SCANNER
    AND EXISTS "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}")
     set(SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS ON)
-else()
-    set(SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS OFF)
 endif()
 pkg_check_modules(XFIXES QUIET IMPORTED_TARGET xfixes>=5.0 x11)
 
