@@ -18,31 +18,6 @@ namespace seventhslide::build {
 
 namespace {
 
-/// How long the accidental at the start of ``text`` is (``#``, ``b``, ``♯``
-/// or ``♭``); 0 for none.
-[[nodiscard]] std::size_t accidental_length(std::string_view text) noexcept
-{
-    if (text.starts_with(music::k_sharp_sign) || text.starts_with(music::k_flat_sign)) {
-        return music::k_sharp_sign.size();
-    }
-    if (!text.empty() && (text.front() == '#' || text.front() == 'b')) {
-        return 1;
-    }
-    return 0;
-}
-
-[[nodiscard]] bool is_note_letter(char c) noexcept
-{
-    return c >= 'A' && c <= 'G';
-}
-
-/// Whether ``text`` is a note name alone: a letter and perhaps an accidental.
-[[nodiscard]] bool is_note_name(std::string_view text) noexcept
-{
-    return !text.empty() && is_note_letter(text.front())
-           && accidental_length(text.substr(1)) == text.size() - 1;
-}
-
 /// The first of ``verses`` that ``code`` of a play order (``v1``, ``c1a``)
 /// plays, as ``parse::parse_verses`` matches the two, or null.
 [[nodiscard]] const parse::LabelledVerse* verse_for(std::string_view code,
@@ -226,25 +201,16 @@ bool song_has_chords(const model::Song& song)
 
 SheetChordParts sheet_chord_parts(std::string_view label)
 {
-    SheetChordParts out;
-    const auto ascii = printed_spelling(label);
-    if (label.empty() || !is_note_letter(label.front()) || !music::parse_chord(ascii)) {
-        out.base = std::string(label);
-        return out;
+    const auto chord = music::parse_chord(label);
+    if (!chord || chord->optional) {
+        return {std::string(label), "", ""};
     }
-    const std::size_t root = 1 + accidental_length(label.substr(1));
-    // A bass note follows the last slash; ``6/9`` has none.
-    std::size_t bass = label.size();
-    if (const auto slash = label.rfind('/'); slash != std::string_view::npos && slash >= root
-                                             && is_note_name(label.substr(slash + 1))) {
-        bass = slash;
-    }
-    const auto quality = label.substr(root, bass - root);
-    const std::size_t minor = music::minor_mark_length(quality);
-    out.base = std::string(label.substr(0, root + minor));
-    out.raised = std::string(quality.substr(minor));
-    out.bass = std::string(label.substr(bass));
-    return out;
+    label = util::trim_view(label);
+    const auto bass = chord->bass ? label.rfind('/') : label.size();
+    const auto raised = bass - chord->quality.size() + music::minor_mark_length(chord->quality);
+    return {std::string(label.substr(0, raised)),
+            std::string(label.substr(raised, bass - raised)),
+            std::string(label.substr(bass))};
 }
 
 }  // namespace seventhslide::build
