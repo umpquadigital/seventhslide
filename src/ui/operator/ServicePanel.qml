@@ -256,14 +256,10 @@ Rectangle {
 
     /// What iconUrl draws a row of ``itemType`` with; "" for nothing.
     function typeIconKind(itemType) {
-        if (itemType === "image_folder")
-            return "folder"
         if (itemType === "divider" || ContentTypes.of(itemType))
             return itemType
         return ""
     }
-
-    property var expandedFolders: ({})
 
     // Library -> service drag-to-add.
     property bool libAddDragActive: false
@@ -281,20 +277,6 @@ Rectangle {
     /// Some stack has a tab a row could be dropped on.
     readonly property bool stackTabsShown: !!(root.controllerColumn && root.show
                                               && root.show.stacks.occupied.length > 0)
-
-    function isFolderExpanded(itemId) {
-        return !!root.expandedFolders[String(itemId)]
-    }
-
-    function toggleFolderExpanded(itemId) {
-        const key = String(itemId)
-        const next = Object.assign({}, root.expandedFolders)
-        if (next[key])
-            delete next[key]
-        else
-            next[key] = true
-        root.expandedFolders = next
-    }
 
     /// Whether a Library drag of ``payload`` can land somewhere: the open
     /// rundown, or a stack's tab when it is one item a stack can take.

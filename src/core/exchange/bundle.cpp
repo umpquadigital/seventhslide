@@ -460,8 +460,8 @@ json to_json(const Rundown& r)
         if (!row.item.empty()) {
             j["item"] = row.item;
         }
-        if (!row.files.empty()) {
-            j["files"] = row.files;
+        if (!row.file.empty()) {
+            j["files"] = json::array({row.file});
         }
         if (row.data.is_object() && !row.data.empty()) {
             j["data"] = row.data;
@@ -510,9 +510,6 @@ json row_data(model::ContentKind kind, const json& data)
             }
         }
         break;
-    case model::ContentKind::ImageFolder:
-        keep("folder_name", text);
-        break;
     case model::ContentKind::Web:
         keep("name", text);
         keep("url", text);
@@ -557,7 +554,7 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
         row.kind = model::content_kind_from_string(f.text("kind", true, 32));
         row.title = f.label("title", false, 400);
         row.item = f.text("item", false);
-        row.files = f.texts("files", 1024);
+        const auto files = f.texts("files", 1024);
         if (const json* data = f.object("data")) {
             row.data = row_data(row.kind, *data);
         }
@@ -595,17 +592,10 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
         case model::ContentKind::Image:
         case model::ContentKind::Video:
         case model::ContentKind::Audio:
-            // None: its file was not on the computer it came from.
-            if (row.files.size() > 1) {
+            if (files.size() > 1 || (!files.empty() && !is_package_file(files.front()))) {
                 return damaged();
             }
-            [[fallthrough]];
-        case model::ContentKind::ImageFolder:
-            for (const auto& file : row.files) {
-                if (!is_package_file(file)) {
-                    return damaged();
-                }
-            }
+            row.file = files.empty() ? std::string() : files.front();
             break;
         case model::ContentKind::Web:
         case model::ContentKind::Live:

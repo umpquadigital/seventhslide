@@ -154,12 +154,12 @@ struct RundownRow {
     std::string title;
     /// Song, Bible and Freeform: the bundle item it plays (``items/0003.json``).
     std::string item;
-    /// Image, video and audio: its file in the package (``Media/01 Loop.mp4``).
-    /// An image folder: each of its pictures.
-    std::vector<std::string> files;
+    /// Image, video and audio: its file in the package (``Media/01 Loop.mp4``),
+    /// or none where it was not on the computer the row came from.
+    std::string file;
     /// What else the row holds, as its kind stores it: a video's or audio's
     /// ``autoplay`` and ``loop``; a web page's name, url, width, height and
-    /// zoom; a live source's kind, name and url; an image folder's name.
+    /// zoom; a live source's kind, name and url.
     nlohmann::json data = nlohmann::json::object();
     /// The stack it plays on, as the library it came from had it; both empty
     /// for the default.
@@ -192,10 +192,9 @@ struct Rundown {
                                                   std::string& refusal);
 
 /// What of ``data`` a row of ``kind`` keeps: a video's or audio's
-/// ``autoplay`` and ``loop`` (booleans); an image folder's ``folder_name``; a
-/// web page's ``name``, ``url`` (strings), ``width``, ``height`` (integers)
-/// and ``zoom``; a live source's ``kind``, ``name`` and ``url``. Nothing for
-/// any other kind.
+/// ``autoplay`` and ``loop`` (booleans); a web page's ``name``, ``url`` (strings),
+/// ``width``, ``height`` (integers) and ``zoom``; a live source's ``kind``,
+/// ``name`` and ``url``. Nothing for any other kind.
 [[nodiscard]] nlohmann::json row_data(model::ContentKind kind, const nlohmann::json& data);
 
 /// ``items/0001.json``, ``previews/0001.png``: the ``n``th (from 1).

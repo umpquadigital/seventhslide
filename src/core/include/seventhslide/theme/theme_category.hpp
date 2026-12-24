@@ -67,7 +67,6 @@ struct ThemeNeeds {
     case model::ContentKind::Bible:
         return {ThemeCategory::Bible, ThemeCategory::Bible};
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
     case model::ContentKind::Video:
     case model::ContentKind::Audio:
     case model::ContentKind::Web:

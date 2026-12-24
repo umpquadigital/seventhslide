@@ -109,7 +109,6 @@ consteval std::size_t slot_of(std::string_view key)
     case ContentKind::Freeform:
         return slot_of("freeform");
     case ContentKind::Image:
-    case ContentKind::ImageFolder:
         return slot_of("image");
     case ContentKind::Video:
         return slot_of("video");

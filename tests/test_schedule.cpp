@@ -143,14 +143,14 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
             CHECK_FALSE(e.data.contains(gone));
         }
     }
-    CHECK(kinds == std::vector<std::string>{"song", "bible", "freeform", "image", "image_folder",
+    CHECK(kinds == std::vector<std::string>{"song", "bible", "freeform", "image", "image", "image",
                                             "video", "audio", "web", "live"});
     // The rows the session plays are the entries, as they play.
     const auto& rows = t.show().session().service_items();
     REQUIRE(rows.size() == entries.size());
-    CHECK(rows[5].item_id == entries[5].id);
-    CHECK(rows[5].data.value("autoplay", false));
-    CHECK_FALSE(rows[5].data.value("loop", true));
+    CHECK(rows[6].item_id == entries[6].id);
+    CHECK(rows[6].data.value("autoplay", false));
+    CHECK_FALSE(rows[6].data.value("loop", true));
     // The library's service has none of them.
     CHECK(t.facade.library_show().session().service_items().size() == library_rows);
 

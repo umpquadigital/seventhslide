@@ -73,18 +73,17 @@ public:
     [[nodiscard]] std::map<std::string, nlohmann::json, std::less<>> audio_fades_by_file();
 
     /// The members of ``filenames``, files of ``kind``, that something shows
-    /// or plays: a service's row or a signage program's entry (an image
-    /// folder's each picture), or a Freeform document, the library's or a
-    /// copy of it (its objects and backgrounds). Reads each row once for the
-    /// whole set.
+    /// or plays: a service's row or a signage program's entry, or a Freeform
+    /// document, the library's or a copy of it (its objects and backgrounds).
+    /// Reads each row once for the whole set.
     [[nodiscard]] std::unordered_set<std::string> referenced_files(
         MediaKind kind, const std::vector<std::string>& filenames);
 
     /// Point everything that uses ``old_name`` at ``new_name`` instead:
-    /// the service items that play or show it, image folder items' lists,
-    /// Freeform documents (in services and in the library), and ``kind``'s
-    /// folder links, each keeping its place, and an audio file's own fades.
-    /// The registry rows are the caller's. Returns how many rows changed. All of it or none: it is a
+    /// the service items that play or show it, Freeform documents (in services
+    /// and in the library), and ``kind``'s folder links, each keeping its
+    /// place, and an audio file's own fades. The registry rows are the
+    /// caller's. Returns how many rows changed. All of it or none: it is a
     /// transaction of its own, or a savepoint inside the caller's (where the
     /// registry change it goes with belongs).
     std::size_t retarget_file(MediaKind kind, std::string_view old_name, std::string_view new_name);

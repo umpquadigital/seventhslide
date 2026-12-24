@@ -471,16 +471,6 @@
     </message>
 </context>
 <context>
-    <name>seventhslide::app::ExportController</name>
-    <message numerus="yes">
-        <source>%n of the %1 pictures of “%2” are not on this computer, so they are not in the file.</source>
-        <translation>
-            <numerusform>%n of the %1 pictures of “%2” is not on this computer, so it is not in the file.</numerusform>
-            <numerusform>%n of the %1 pictures of “%2” are not on this computer, so they are not in the file.</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>seventhslide::app::FontController</name>
     <message numerus="yes">
         <source>It replaced %n style(s) the library had.</source>

@@ -33,8 +33,7 @@ inline constexpr std::string_view k_stack_icons[] = {
 };
 
 /// The content types a stack can be the default for. Every other item type
-/// shares one of these (an image folder plays where images do; anything else
-/// where songs do).
+/// plays where songs do.
 inline constexpr std::array<std::string_view, 8> k_stack_type_keys = {
     "song",
     "bible",
@@ -147,7 +146,7 @@ struct StackMutationResult {
                                         std::string_view stack_id) noexcept;
 
 /// Whether an output leaving out ``disabled_content_types`` paints ``item_type``,
-/// which may be any item type or scene mode (an image folder is an image).
+/// which may be any item type or scene mode.
 /// Nothing is left out for having no content.
 [[nodiscard]] bool output_enables_type(const std::vector<std::string>& disabled_content_types,
                                        std::string_view item_type);

@@ -165,23 +165,19 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    using seventhslide::db::MediaKind;
-    for (const char* file : {"a.png", "b.png", "c.png"}) {
-        facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-    }
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    for (const char* file : {"a.png", "b.png", "c.png"}) {
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
-    }
-    facade.refresh_library();
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
+    seventhslide::model::Song song;
+    song.title = "Three lines";
+    song.lyrics = "[V1]\nOne\nTwo\nThree\n";
+    song.verse_order = "v1";
+    REQUIRE(add_song(*facade.library_show().rundown(), facade.song_repo()->insert(song)));
     REQUIRE(facade.library_show().stacks()->setStackPreview(facade.library_show().stacks()->focusedStackId(), true).isEmpty());
 
     auto* rows = facade.library_show().rundown()->items();
     const auto role = [rows](int r) { return rows->data(rows->index(0), r).toBool(); };
 
-    // Cued at its third picture: in the Preview, and marked so.
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 2));
+    // Cued, at its third line: in the Preview, and marked so.
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().preview()->jumpToLine(2));
     CHECK(facade.library_show().preview()->lineCursor() == 2);
     CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(role(ServiceItemModel::CuedRole));
@@ -195,15 +191,15 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
     CHECK(facade.library_show().live()->service_item_index() == 0);
 
     // Shift+double-click: straight live, past the Preview.
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1, /*live=*/true));
-    CHECK(facade.library_show().program()->lineCursor() == 1);
+    REQUIRE(facade.library_show().live()->selectServiceItem(0, /*live=*/true));
+    CHECK(facade.library_show().program()->lineCursor() == 0);
     CHECK_FALSE(facade.library_show().preview()->occupied());
 
-    // Cued again, then sent straight live at another picture: each side where
-    // it was sent, the cued one left alone.
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1));
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 2, /*live=*/true));
-    CHECK(facade.library_show().program()->lineCursor() == 2);
+    // Cued again, then sent straight live: the cued one is left where it was.
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().preview()->jumpToLine(1));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0, /*live=*/true));
+    CHECK(facade.library_show().program()->lineCursor() == 0);
     CHECK(facade.library_show().preview()->lineCursor() == 1);
 }
 

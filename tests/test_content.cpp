@@ -300,14 +300,16 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     using seventhslide::session::session_mode_for;
 
     for (const auto kind : {ContentKind::Song, ContentKind::Bible, ContentKind::Freeform,
-                            ContentKind::Image, ContentKind::ImageFolder, ContentKind::Video,
+                            ContentKind::Image, ContentKind::Video,
                             ContentKind::Divider}) {
         REQUIRE(content_kind_from_string(to_string(kind)) == kind);
     }
     REQUIRE(to_string(ContentKind::Empty).empty());
     REQUIRE(content_kind_from_string("nope") == ContentKind::Empty);
+    // A folder of images is not one thing: a service holds its images.
+    REQUIRE(content_kind_from_string("image_folder") == ContentKind::Empty);
 
-    REQUIRE(scene_mode_for(ContentKind::ImageFolder) == SceneMode::Image);
+    REQUIRE(scene_mode_for(ContentKind::Image) == SceneMode::Image);
     REQUIRE(scene_mode_for(ContentKind::Divider) == SceneMode::Empty);
     REQUIRE(scene_mode_for(ContentKind::Video) == SceneMode::Video);
     REQUIRE(build_kind_for(ContentKind::Freeform) == BuildKind::Freeform);
@@ -315,12 +317,12 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     REQUIRE(build_kind_for(ContentKind::Video) == BuildKind::Empty);
 
     REQUIRE(session_mode_for(ContentKind::Song, false) == SessionMode::Song);
-    REQUIRE(session_mode_for(ContentKind::ImageFolder, false) == SessionMode::Image);
+    REQUIRE(session_mode_for(ContentKind::Image, false) == SessionMode::Image);
     REQUIRE(session_mode_for(ContentKind::Divider, false) == SessionMode::Empty);
     REQUIRE(session_mode_for(ContentKind::Bible, true) == SessionMode::Service);
 
     ServiceItem item;
-    item.item_type = "image_folder";
-    REQUIRE(item.kind() == ContentKind::ImageFolder);
+    item.item_type = "image";
+    REQUIRE(item.kind() == ContentKind::Image);
 }
 

@@ -37,7 +37,6 @@ namespace {
     case model::ContentKind::Bible:
     case model::ContentKind::Freeform:
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
         return true;
     case model::ContentKind::Empty:
     case model::ContentKind::Video:

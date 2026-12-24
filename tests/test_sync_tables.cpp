@@ -476,7 +476,7 @@ TEST_CASE("A file's name is found only where a record may name one", "[db][sync]
     // A signage program's schedule names them as a service does, kind by kind
     // (fill_library's has an image).
     db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data)
-               VALUES (1, 1, 'image_folder', '{"folder_name":"Easter","images":["ab12.png"]}'),
+               VALUES (1, 1, 'image', '{"filename":"ab12.png"}'),
                       (1, 2, 'video', '{"filename":"cd34.mp4"}'),
                       (1, 3, 'audio', '{"filename":"ef56.mp3"}'),
                       (1, 4, 'freeform', '{"name":"Notices","document":{"decks":[{"slides":[

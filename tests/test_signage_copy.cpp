@@ -204,17 +204,12 @@ TEST_CASE("A passage's copy keeps its version and verses", "[signage][copy]")
     CHECK(read.book == "John");
 }
 
-TEST_CASE("Pictures, a folder of them, video, web pages and live sources copy what they show",
+TEST_CASE("Pictures, video, web pages and live sources copy what they show",
           "[signage][copy]")
 {
     const auto image = copied("image", with_library_fields(
                                            seventhslide::model::image_item_data("ab12.png", "Lilies")));
     CHECK(image == seventhslide::model::image_item_data("ab12.png", "Lilies"));
-
-    // A folder's copy is its pictures, not the library's folder.
-    const auto folder = copied("image_folder", {{"folder_name", "Easter"},
-                                                {"images", json::array({"a.png", "b.png"})}});
-    CHECK(folder == json{{"folder_name", "Easter"}, {"images", json::array({"a.png", "b.png"})}});
 
     // How it plays is the entry's speed.
     const auto video = copied("video", seventhslide::model::playback_item_data("cd34.mp4", "Intro", true));

@@ -72,8 +72,6 @@ public:
     Q_INVOKABLE bool selectServiceItem(int index,
                                        bool live = false,
                                        const QString& stack_id = QString());
-    /// Select a service item and, for ``image_folder``, start at ``image_index``.
-    Q_INVOKABLE bool selectServiceItemAtImage(int index, int image_index, bool live = false);
     bool next_slide_on_stack(const QString& stack_id);
     bool jump_to_line_on_stack(const QString& stack_id, int line_index);
     /// Rundown plan: item pin, then type default. Ignores the armed target button.

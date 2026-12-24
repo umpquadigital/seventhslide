@@ -44,7 +44,7 @@ enum class SceneMode {
 
 [[nodiscard]] std::string_view to_string(SceneMode mode) noexcept;
 
-/// Paint mode. An image folder paints as an image; a divider paints nothing.
+/// Paint mode. A divider paints nothing.
 [[nodiscard]] constexpr SceneMode scene_mode_for(model::ContentKind kind) noexcept
 {
     switch (kind) {
@@ -55,7 +55,6 @@ enum class SceneMode {
     case model::ContentKind::Freeform:
         return SceneMode::Freeform;
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
         return SceneMode::Image;
     case model::ContentKind::Video:
         return SceneMode::Video;

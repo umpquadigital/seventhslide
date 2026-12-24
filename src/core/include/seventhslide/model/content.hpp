@@ -114,7 +114,6 @@ inline constexpr std::string_view k_item_type_freeform = to_string(ContentKind::
 inline constexpr std::string_view k_item_type_video = to_string(ContentKind::Video);
 inline constexpr std::string_view k_item_type_audio = to_string(ContentKind::Audio);
 inline constexpr std::string_view k_item_type_image = to_string(ContentKind::Image);
-inline constexpr std::string_view k_item_type_image_folder = to_string(ContentKind::ImageFolder);
 inline constexpr std::string_view k_item_type_web = to_string(ContentKind::Web);
 inline constexpr std::string_view k_item_type_live = to_string(ContentKind::Live);
 inline constexpr std::string_view k_item_type_divider = to_string(ContentKind::Divider);

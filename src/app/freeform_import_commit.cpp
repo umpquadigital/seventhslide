@@ -430,50 +430,19 @@ private:
         }
     }
 
-    /// A service's own files, filed in a folder of each kind named for it,
-    /// an image-folder row's in a folder of its own beneath, in the row's
-    /// order; each file once a folder, and only files that came in.
+    /// A service's own files, filed in a folder of each kind named for it:
+    /// each file once, and only files that came in.
     void file_service_media()
     {
         if (!plan_.add_service || !file_.rundown) {
             return;
         }
-        std::set<std::pair<std::int64_t, std::string>> filed;
-        const auto file_into = [&](db::MediaKind kind, std::int64_t folder, const std::string& filename) {
-            if (filed.emplace(folder, filename).second) {
-                (void)media_.add_folder_item(kind, folder, filename);
-            }
-        };
-        const auto& rows = file_.rundown->rows;
-        for (std::size_t at = 0; at < rows.size(); ++at) {
-            const auto& row = rows[at];
-            const auto kind_here = kind_of(row.kind);
-            if (!kind_here) {
-                continue;
-            }
-            const db::MediaKind kind = *kind_here;
-            std::vector<std::string> names;
-            for (const auto& file : row.files) {
-                if (const auto it = name_of_.find(file); it != name_of_.end()) {
-                    names.push_back(it->second);
-                }
-            }
-            if (names.empty()) {
-                continue;
-            }
-            if (row.kind == model::ContentKind::ImageFolder) {
-                const auto parent = service_folder(kind);
-                auto tree = media_.folders(db::MediaKind::Image);
-                const auto wanted = row.data.value("folder_name", row.title);
-                const auto name = wanted.empty() ? (row.title.empty() ? std::string("Pictures") : row.title) : wanted;
-                const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
-                const auto sub = tree.create(util::unique_name(name, name, taken), parent);
-                row_folder_.emplace(at, sub);
-                for (const auto& filename : names) {
-                    file_into(kind, sub, filename);
-                }
-            } else {
-                file_into(kind, service_folder(kind), names.front());
+        std::set<std::pair<db::MediaKind, std::string>> filed;
+        for (const auto& row : file_.rundown->rows) {
+            const auto kind = kind_of(row.kind);
+            const auto filename = library_name(row.file);
+            if (kind && !filename.empty() && filed.emplace(*kind, filename).second) {
+                (void)media_.add_folder_item(*kind, service_folder(*kind), filename);
             }
         }
     }
@@ -611,19 +580,16 @@ private:
         return {};
     }
 
-    [[nodiscard]] std::string library_name(const std::vector<std::string>& files) const
+    [[nodiscard]] std::string library_name(const std::string& file) const
     {
-        if (files.empty()) {
-            return {};
-        }
-        const auto it = name_of_.find(files.front());
+        const auto it = name_of_.find(file);
         return it != name_of_.end() ? it->second : std::string();
     }
 
     /// Row ``row``'s type and data as this build stores a row of its kind,
     /// through each kind's own codec; nullopt for a row not made (its item
     /// not imported).
-    [[nodiscard]] std::optional<std::pair<std::string, json>> row_data(std::size_t at, const exchange::RundownRow& row)
+    [[nodiscard]] std::optional<std::pair<std::string, json>> row_data(const exchange::RundownRow& row)
     {
         std::string type(model::to_string(row.kind));
         json data;
@@ -643,28 +609,18 @@ private:
             break;
         }
         case model::ContentKind::Image:
-            data = model::image_item_data(library_name(row.files), row.title);
+            data = model::image_item_data(library_name(row.file), row.title);
             break;
         case model::ContentKind::Video:
         case model::ContentKind::Audio:
             // ``read_rundown`` kept these only as booleans, and an audio row's
             // fades only as the fields they set.
-            data = model::playback_item_data(library_name(row.files), row.title, row.data.value("loop", false));
+            data = model::playback_item_data(library_name(row.file), row.title, row.data.value("loop", false));
             data["autoplay"] = row.data.value("autoplay", true);
             if (const auto it = row.data.find(model::k_audio_fades_key); it != row.data.end()) {
                 data[std::string(model::k_audio_fades_key)] = *it;
             }
             break;
-        case model::ContentKind::ImageFolder: {
-            // The folder's own codec, reading the folder as this transaction made it.
-            const auto folder = row_folder_.find(at);
-            auto made = folder != row_folder_.end() ? media_controller_.image_folder_data(folder->second)
-                                                    : std::nullopt;
-            data = made ? std::move(*made)
-                        : json{{"folder_name", row.data.value("folder_name", row.title)},
-                               {"images", json::array()}};
-            break;
-        }
         case model::ContentKind::Web:
             data = model::web_item_data(model::web_page_from_item_data(row.data));
             break;
@@ -705,7 +661,7 @@ private:
         std::map<std::size_t, std::int64_t> row_id;  // place in the rundown -> the row made
         std::vector<json> data_of(r.rows.size());
         for (std::size_t at = 0; at < r.rows.size(); ++at) {
-            auto made = row_data(at, r.rows[at]);
+            auto made = row_data(r.rows[at]);
             if (!made) {
                 continue;
             }
@@ -750,8 +706,6 @@ private:
     /// Each item's owner of its files, by place in ``plan_.items``.
     std::vector<std::string> owners_;
     int own_files_ = 0;
-    /// Each image-folder row's own folder, by place in the rundown.
-    std::map<std::size_t, std::int64_t> row_folder_;
     std::map<db::MediaKind, std::int64_t> service_folders_;
     std::set<db::MediaKind> folders_made_;
     std::vector<MediaImporter::StagedMedia> adopted_;

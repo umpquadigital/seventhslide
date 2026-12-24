@@ -2039,7 +2039,7 @@ TEST_CASE("SessionFacade survives service items with malformed stored data", "[a
     const std::vector<std::pair<std::string_view, nlohmann::json>> items{
         {k_item_type_video, {{"filename", nullptr}, {"loop", "yes"}, {"autoplay", 3.5}}},
         {k_item_type_image, {{"filename", 42}}},
-        {k_item_type_image_folder, {{"images", 5}, {"folder_name", 7}}},
+        {k_item_type_image, {{"images", 5}, {"folder_name", 7}}},
         {"bible", {{"chapter", "three"}, {"ref", 16}, {"verses", {{{"verse_num", "1"}, {"text", 2}}}}}},
     };
     for (const auto& [type, data] : items) {

@@ -88,7 +88,6 @@ enum class Command {
     OpenService,
     CloseService,
     SelectServiceItem,
-    SelectServiceItemAtImage,
     // Library: play only, never change
     PlaySong,
     PlayFreeform,

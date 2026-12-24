@@ -135,17 +135,15 @@ void StackRuntime::clear_image_playlist()
 void StackRuntime::load_image_playlist_from_media()
 {
     ImagePlaylist pl;
-    if (media_.kind == model::ContentKind::Image) {
-        const auto filename = json::str_or(media_.data, "filename");
-        pl.folder_name = filename;
-        if (!filename.empty()) {
-            pl.images.push_back(filename);
-        }
-        pl.index = 0;
-    } else if (media_.kind == model::ContentKind::ImageFolder) {
+    if (json::member(media_.data, "images") != nullptr) {
+        // A library folder, played as a gallery.
         pl.folder_name = json::str_or(media_.data, "folder_name");
         pl.images = filenames_from_json_array(json::array_or_empty(media_.data, "images"));
-        pl.index = 0;
+    } else {
+        pl.folder_name = json::str_or(media_.data, "filename");
+        if (!pl.folder_name.empty()) {
+            pl.images.push_back(pl.folder_name);
+        }
     }
     image_playlist_ = std::move(pl);
     sync_image_scene_extras();
@@ -494,7 +492,6 @@ void StackRuntime::engage_loaded_media(const ReplacedPage& replaced)
         load_playback_from_media();
         break;
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
         kind_ = media_.kind;
         load_image_playlist_from_media();
         break;
@@ -538,7 +535,6 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
         return;
     }
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
     case model::ContentKind::Video:
     case model::ContentKind::Audio:
     case model::ContentKind::Web:

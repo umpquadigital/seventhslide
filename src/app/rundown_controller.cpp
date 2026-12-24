@@ -326,10 +326,7 @@ void RundownController::payload_rows(const QVariantMap& payload,
     } else if (kind == QLatin1String("image")) {
         files(db::MediaKind::Image, model::k_item_type_image);
     } else if (kind == QLatin1String("image_folder")) {
-        each(list("folderIds"), [this](const QVariant& folder_id) {
-            return row_of(model::k_item_type_image_folder,
-                          media_.image_folder_data(folder_id.toLongLong()));
-        });
+        media_folders(db::MediaKind::Image, model::k_item_type_image);
     } else if (kind == QLatin1String("video")) {
         files(db::MediaKind::Video, model::k_item_type_video);
     } else if (kind == QLatin1String("video_folder")) {

@@ -5,7 +5,7 @@ import { expect, test } from '../harness/test.mjs';
 
 const SUNDAY = [
   '1. Amazing Grace', '2. Holy Holy Holy', 'Scripture', '3. John 3:16-17', '4. sunrise.png',
-  '5. Backgrounds', '6. Welcome',
+  '5. ocean.png', '6. forest.png', '7. Welcome',
 ];
 
 test('the panel shows the service the console has open, and offers no edits', async ({ app, remote, observer }) => {
@@ -80,20 +80,5 @@ test.describe('the rundown', () => {
     await expect(remote.serviceRow('sunrise.png')).toHaveAttribute('aria-selected', 'true');
     await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'false');
     await expect(remote.serviceList.locator('.marquee-selected')).toHaveCount(1);
-  });
-
-  test('an image folder opens to its pictures, and each plays', async ({ remote, observer }) => {
-    const folder = remote.serviceRow('Backgrounds');
-    await expect(folder.locator('.row-sub')).toHaveText('2');
-    await folder.locator('.folder-chevron').click();
-    const pictures = remote.serviceList.locator('[data-image-index]');
-    await expect(pictures.locator('.row-title')).toHaveText(['ocean.png', 'forest.png']);
-
-    await pictures.nth(1).click();
-    await observer.waitFor((s) => s.images.active && s.images.index === 1,
-      'the folder live on its second picture');
-    await expect(pictures.nth(1)).toHaveClass(/\bplaying\b/);
-    await expect(remote.thumbs).toHaveCount(2);
-    await expect(remote.thumbs.nth(1)).toHaveClass(/\bactive\b/);
   });
 });

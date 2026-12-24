@@ -38,12 +38,8 @@ test.describe('pictures', () => {
     await expectLoaded(remote.mediaPreview);
   });
 
-  test('a folder in the service plays as a gallery', async ({ app, remote, observer }) => {
-    await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
-    const folder = remote.serviceRow('Backgrounds');
-    await expect(folder.locator('.row-sub')).toHaveText('2');
-
-    await folder.dblclick();
+  test('a folder plays as a gallery', async ({ app, remote, observer }) => {
+    await observer.run('playImageFolder', { folderId: app.fixture.imageFolderId });
     await expect(remote.thumbs).toHaveCount(2);
     await expect(remote.thumbs.first()).toHaveClass(/\bactive\b/);
     await expectLoaded(remote.thumbs.first().locator('img'));

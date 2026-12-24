@@ -175,7 +175,7 @@ public:
         const std::vector<std::string> items = {
             "'song', (SELECT json_object('title', title, 'lyrics', lyrics) FROM songs WHERE id = 1)",
             "'web', (SELECT json_object('name', name, 'url', url) FROM web_pages WHERE id = 1)",
-            "'image_folder', (SELECT json_object('folder_name', name) FROM image_folders WHERE id = 2)",
+            "'image', (SELECT json_object('title', name) FROM image_folders WHERE id = 2)",
             "'bible', (SELECT json_object('book', 'John', 'chapter', 1, 'version', name) FROM bibles WHERE id = 1)"};
         for (std::size_t i = 0; i < items.size(); ++i) {
             db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES (" + vespers + ", "
@@ -268,7 +268,7 @@ public:
                 db::ServiceRepository services(db);
                 auto data = services.get_item(*item)->data;
                 if (kind == 0) {
-                    data["folder_name"] = "Folder " + std::to_string(*folder);
+                    data["title"] = "Folder " + std::to_string(*folder);
                 } else if (const auto page = pick(db, "web_pages")) {
                     data["url"] = "https://example.com/" + std::to_string(*page);
                 }
@@ -449,7 +449,7 @@ private:
     }
 
     /// A service of one to three items, each a copy of a song, a page, an
-    /// image folder or a passage of a Bible.
+    /// image or a passage of a Bible.
     void add_service(db::Database& db)
     {
         const auto uid_of_service = uid();
@@ -473,7 +473,7 @@ private:
                 values = "'web', " + copied("web_pages", "'name', name, 'url', url");
                 break;
             case 2:
-                values = "'image_folder', " + copied("image_folders", "'folder_name', name");
+                values = "'image', " + copied("image_folders", "'title', name");
                 break;
             default:
                 values = "'bible', " + copied("bibles", "'book', 'John', 'chapter', 1, 'version', name");

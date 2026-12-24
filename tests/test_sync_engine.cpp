@@ -3021,7 +3021,7 @@ void add_folders_backwards(Computer& c)
     c.db.exec("INSERT INTO service_items (id, service_id, order_num, item_type, uid) VALUES (20, 1, 5, 'song', "
               "'fffffffffffffffffffffffffffffff4')");
     c.db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES
-              (1, 6, 'image_folder', '{"also_play":[20]}', '00000000000000000000000000000005'))");
+              (1, 6, 'image', '{"also_play":[20]}', '00000000000000000000000000000005'))");
 }
 
 /// The name of ``c``'s image folder ``uid``'s parent; empty for none.

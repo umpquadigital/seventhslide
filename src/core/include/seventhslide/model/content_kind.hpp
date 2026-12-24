@@ -17,7 +17,6 @@ enum class ContentKind : std::uint8_t {
     Bible,
     Freeform,
     Image,
-    ImageFolder,
     Video,
     Audio,
     /// A web page (``model::WebPage``), drawn off screen and shown like an image.
@@ -35,7 +34,6 @@ inline constexpr util::Named<ContentKind> k_content_kind_names[] = {
     {ContentKind::Bible, "bible"},
     {ContentKind::Freeform, "freeform"},
     {ContentKind::Image, "image"},
-    {ContentKind::ImageFolder, "image_folder"},
     {ContentKind::Video, "video"},
     {ContentKind::Audio, "audio"},
     {ContentKind::Web, "web"},

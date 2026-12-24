@@ -7,8 +7,8 @@ import { state } from './state.js';
 import { send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
 
-// The row chosen (an item id, as a string) and the image folders opened.
-const rundown = { selected: '', expanded: new Set() };
+// The row chosen (an item id, as a string).
+const rundown = { selected: '' };
 
 // Each item type's glyph, as the console's rundown draws it.
 const TYPE_GLYPH = {
@@ -17,7 +17,6 @@ const TYPE_GLYPH = {
   video: 'video',
   audio: 'audio',
   image: 'image',
-  image_folder: 'folder',
   freeform: 'freeform',
   web: 'globe',
   live: 'cast',
@@ -36,15 +35,8 @@ export function patchServiceChrome() {
   const s = state.session;
   nameRundown();
   const liveIndex = s.serviceItemIndex;
-  const imgIndex = state.images.active ? state.images.index : -1;
   for (const row of $('serviceItems').querySelectorAll('[data-idx]')) {
-    const idx = Number(row.dataset.idx);
-    if (row.dataset.imageIndex !== undefined) {
-      row.classList.toggle('playing',
-        idx === liveIndex && Number(row.dataset.imageIndex) === imgIndex);
-    } else {
-      row.classList.toggle('playing', idx === liveIndex);
-    }
+    row.classList.toggle('playing', Number(row.dataset.idx) === liveIndex);
   }
 }
 
@@ -62,7 +54,6 @@ export function renderService() {
   let selectedStill = false;
   items.forEach((item, index) => {
     const divider = item.itemType === 'divider';
-    const folder = item.itemType === 'image_folder';
     const isLive = item.selected || index === liveIndex;
     const selected = rundown.selected === String(item.itemId);
     if (selected) selectedStill = true;
@@ -84,19 +75,11 @@ export function renderService() {
     row.setAttribute('aria-selected', String(selected));
 
     const glyphName = TYPE_GLYPH[item.itemType] || '';
-    const open = folder && rundown.expanded.has(item.itemId);
-    const pictures = folder && Array.isArray(item.folderImages) ? item.folderImages : [];
     const linked = (Array.isArray(item.alsoPlayIds) && item.alsoPlayIds.length)
       || (Array.isArray(item.alsoPlayWith) && item.alsoPlayWith.length);
-    if (folder) {
-      const chevron = el('span', 'folder-chevron', open ? '▾' : '▸');
-      chevron.dataset.toggleFolder = item.itemId;
-      row.appendChild(chevron);
-    }
     if (item.displayNumber) row.appendChild(el('span', 'row-num', `${item.displayNumber}.`));
     if (glyphName) row.appendChild(glyph(glyphName, 'row-ic'));
     row.appendChild(el('span', 'row-title', item.title || item.itemType));
-    if (pictures.length) row.appendChild(el('span', 'row-sub', String(pictures.length)));
     if (linked) row.appendChild(glyph('chain', 'svc-mark'));
     if (item.stackId && state.stacks.showStackTabs) {
       const badge = stackBadge(item);
@@ -104,21 +87,6 @@ export function renderService() {
     }
     bindServiceRow(row, item, index);
     list.appendChild(row);
-
-    if (open) {
-      pictures.forEach((fn, ii) => {
-        const child = el('div', 'list-item svc-picture');
-        child.dataset.idx = String(index);
-        child.dataset.imageIndex = String(ii);
-        if (isLive && state.images.index === ii) child.classList.add('playing');
-        const thumb = picture(`/api/thumb/images/${encodeURIComponent(fn)}?w=160`);
-        thumb.loading = 'lazy';
-        child.append(el('span', 'row-sub', `${ii + 1}/${pictures.length}`), thumb,
-          el('span', 'row-title', fn));
-        child.onclick = () => send('selectServiceItemAtImage', { index, imageIndex: ii });
-        list.appendChild(child);
-      });
-    }
   });
 
   if (!selectedStill) rundown.selected = '';
@@ -133,13 +101,6 @@ function stackBadge(item) {
 
 function bindServiceRow(row, item, index) {
   row.onclick = (e) => {
-    if (e.target.closest('[data-toggle-folder]')) {
-      const id = Number(e.target.closest('[data-toggle-folder]').dataset.toggleFolder);
-      if (rundown.expanded.has(id)) rundown.expanded.delete(id);
-      else rundown.expanded.add(id);
-      renderService();
-      return;
-    }
     const key = String(item.itemId);
     selectOrActivate(e, `svc:${key}`,
       () => rundown.selected === key,

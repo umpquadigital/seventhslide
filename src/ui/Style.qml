@@ -181,7 +181,7 @@ QtObject {
     readonly property color listAccentHover: "#404040"
     readonly property color listAccentSel: "#808080"
     /// A one-line list row; one with a second line is listRowTallH. Dividers
-    /// and nested rows size themselves.
+    /// size themselves.
     readonly property int listRowH: 32
     /// How far the pointer moves from a press before the press becomes a
     /// drag. Every drag starts at this distance.
@@ -302,8 +302,6 @@ QtObject {
     readonly property color iconSoft: style.inkGrey80
     /// Addresses the user can open (remote URLs).
     readonly property color linkInk: style.onGlyph
-    /// A count on a selected row.
-    readonly property color countInkSel: "#c8d8ef"
     /// A caption while something can be dropped on it.
     readonly property color dropInk: "#7ab8e8"
 

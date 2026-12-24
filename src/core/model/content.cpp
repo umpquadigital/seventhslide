@@ -144,9 +144,6 @@ std::string ServiceItem::title() const
     case ContentKind::Image:
         out = file_title("Image");
         break;
-    case ContentKind::ImageFolder:
-        out = str_or(data, "folder_name", "Image folder");
-        break;
     case ContentKind::Web:
         out = str_or(data, "name", "Web page");
         break;

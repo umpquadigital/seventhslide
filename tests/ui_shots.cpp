@@ -1478,11 +1478,11 @@ std::vector<Scene> live_scenes()
     s.push_back({"live_image", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library_show().live()->selectServiceItem(4));
                  }});
-    s.push_back({"live_image_folder", [](F& facade, OperatorUi&, const L&) {
-                     REQUIRE(facade.library_show().live()->selectServiceItem(5));
+    s.push_back({"live_image_folder", [](F& facade, OperatorUi&, const L& lib) {
+                     REQUIRE(facade.library_show().live()->playImageFolder(lib.image_folder));
                  }});
     s.push_back({"live_freeform", [](F& facade, OperatorUi&, const L&) {
-                     REQUIRE(facade.library_show().live()->selectServiceItem(6));
+                     REQUIRE(facade.library_show().live()->selectServiceItem(7));
                  }});
     s.push_back({"live_audio", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("Prelude in G.mp3")));
@@ -3736,11 +3736,11 @@ void add_sections(SessionFacade& facade, const Library& lib)
     REQUIRE(add_freeform(*rundown, lib.freeform, 1));
     REQUIRE(add_image(*rundown, QStringLiteral("sunrise.png"), 2));
     REQUIRE(add_image_folder(*rundown, lib.image_folder, 3));
-    REQUIRE(rundown->addDivider(QStringLiteral("Walk-in music"), 4, looping));
-    REQUIRE(add_audio(*rundown, QStringLiteral("Prelude in G.mp3"), 5));
-    REQUIRE(add_audio(*rundown, QStringLiteral("Gathering pad.wav"), 6));
-    REQUIRE(add_audio(*rundown, QStringLiteral("Postlude.flac"), 7));
-    REQUIRE(rundown->addDivider(QStringLiteral("Worship"), 8));
+    REQUIRE(rundown->addDivider(QStringLiteral("Walk-in music"), 5, looping));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Prelude in G.mp3"), 6));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Gathering pad.wav"), 7));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Postlude.flac"), 8));
+    REQUIRE(rundown->addDivider(QStringLiteral("Worship"), 9));
 }
 
 /// The pointer on the rundown row of divider ``title``.

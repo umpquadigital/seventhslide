@@ -48,7 +48,6 @@
 .list-item.marquee-selected .row-ic,
 .list-item.playing .row-num,
 .list-item.playing .row-ic { color: var(--text-strong); }
-.list-item.playing .row-sub { color: var(--count-ink-sel); }
 @media (hover: hover) {
   .list-item:hover { background: var(--panel-row-hover); }
   .list-item.marquee-selected:hover { background: var(--panel-row-sel-hover); }
@@ -60,32 +59,10 @@
 
 /* --- The rundown ----------------------------------------------------------- */
 
-/* A rundown row's marks after its title: a folder's count, a link, its stack. */
+/* A rundown row's marks after its title: a link, its stack. */
 .svc-mark { width: 14px; height: 14px; color: var(--text-hover); }
 .list-item.playing .svc-mark { color: var(--text-strong); }
 .svc-mark-img { width: 14px; height: 14px; flex: none; }
-.folder-chevron {
-  flex: none;
-  width: 12px;
-  color: var(--text-caption);
-  font-size: var(--font-small);
-  text-align: center;
-}
-.list-item.playing .folder-chevron { color: var(--text-strong); }
-/* An image folder's pictures, opened in place. */
-.list-item.svc-picture {
-  min-height: 28px;
-  margin-left: 18px;
-  font-size: var(--font-small);
-}
-.svc-picture img {
-  width: 36px;
-  height: 20px;
-  flex: none;
-  border-radius: 2px;
-  object-fit: cover;
-  background: var(--thumb-well);
-}
 
 /* A divider: its label and a rule to the row's end (SectionTitle). */
 .service-divider {

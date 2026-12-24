@@ -15,12 +15,12 @@
 //
 // Each row carries a copy of what it plays, made by the library tab that
 // holds it: a song (LibraryController), a Bible passage
-// (BibleLibraryController), a picture, video, sound or image folder
-// (MediaController), a Freeform item
-// (FreeformLibraryController), a web page (WebLibraryController) or a live
-// source (LiveLibraryController). The rundown adds the row; the tab only
-// makes its data. Each change announces liveChanged, and the application
-// reloads what follows the rundown and repaints.
+// (BibleLibraryController), a picture, video or sound (MediaController),
+// a Freeform item (FreeformLibraryController), a web page
+// (WebLibraryController) or a live source (LiveLibraryController). The
+// rundown adds the row; the tab only makes its data. Each change announces
+// liveChanged, and the application reloads what follows the rundown and
+// repaints.
 //
 // Each show's ShowConsole owns one, and exposes it as `show.rundown`.
 

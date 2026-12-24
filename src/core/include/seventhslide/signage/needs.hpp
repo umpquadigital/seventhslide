@@ -25,12 +25,12 @@ struct EntryNeeds {
     [[nodiscard]] bool operator==(const EntryNeeds&) const = default;
 };
 
-/// What an entry of ``item_type`` whose copy is ``data`` needs: a picture's
-/// file, an image folder's pictures, a video's or a sound's file, every file a
-/// Freeform document names (``freeform::visit_document_media``) and its fonts,
-/// and the fonts any copy's words name in their markup. A web page and a
-/// live source need none of their own. Only what can be a library's media
-/// file is named (``db::is_sync_media_path``).
+/// What an entry of ``item_type`` whose copy is ``data`` needs: a picture's,
+/// a video's or a sound's file, every file a Freeform document names
+/// (``freeform::visit_document_media``) and its fonts, and the fonts any
+/// copy's words name in their markup. A web page and a live source need none
+/// of their own. Only what can be a library's media file is named
+/// (``db::is_sync_media_path``).
 [[nodiscard]] EntryNeeds needs_of(std::string_view item_type, const nlohmann::json& data);
 
 }  // namespace seventhslide::signage
