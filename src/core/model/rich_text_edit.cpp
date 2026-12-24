@@ -16,8 +16,18 @@
 namespace seventhslide::model {
 namespace {
 
-/// ``prev`` index meaning "no line to inherit styling from".
-constexpr std::size_t k_no_source = static_cast<std::size_t>(-1);
+/// Calls ``fn(i, first, last)`` for each line: its UTF-8 range in
+/// ``plain_text_lines``, newline left out.
+template <class Lines, class Fn>
+void for_each_line_range(Lines& lines, Fn&& fn)
+{
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::size_t last = at + plain_text(lines[i]).size();
+        fn(i, at, last);
+        at = last + 1;
+    }
+}
 
 /// True when byte ``at`` of ``s`` continues a multi-byte UTF-8 sequence.
 [[nodiscard]] bool is_utf8_continuation(std::string_view s, std::size_t at) noexcept
@@ -134,30 +144,25 @@ std::vector<RichLine> reconcile_rich_lines(const std::vector<RichLine>& prev,
     }
     const std::size_t mid = prev.size() - head - tail;
 
+    const RichLine none{};
     std::vector<RichLine> out;
     out.reserve(parts.size());
     for (std::size_t i = 0; i < parts.size(); ++i) {
-        std::size_t src = k_no_source;
+        const RichLine* src = &none;
         if (i < head) {
-            src = i;
+            src = &prev[i];
         } else if (i >= parts.size() - tail) {
-            src = prev.size() - (parts.size() - i);
+            src = &prev[prev.size() - (parts.size() - i)];
         } else if (i - head < mid) {
-            src = head + (i - head);
+            src = &prev[i];
         } else if (mid > 0) {
             // More new lines than old in the changed run: they all grow out of
             // the last old line the edit touched.
-            src = head + mid - 1;
+            src = &prev[head + mid - 1];
         } else if (!prev.empty()) {
-            src = head > 0 ? head - 1 : 0;
+            src = &prev[head > 0 ? head - 1 : 0];
         }
-        if (src == k_no_source) {
-            TextSpan sp;
-            sp.text = parts[i];
-            out.push_back(RichLine{std::move(sp)});
-        } else {
-            out.push_back(reconcile_rich_line(prev[src], parts[i]));
-        }
+        out.push_back(reconcile_rich_line(*src, parts[i]));
     }
     return out;
 }
@@ -207,39 +212,20 @@ void apply_span_attrs(TextStyle& style, const SpanAttrs& attrs)
     }
 }
 
-[[nodiscard]] RichLine ensure_spans(RichLine line)
+/// Style ``[start, end)`` of one line: UTF-8 byte offsets into its
+/// ``plain_text``, not past its end.
+[[nodiscard]] RichLine apply_attrs_to_range(const RichLine& line, std::size_t start,
+                                            std::size_t end, const SpanAttrs& attrs)
 {
-    if (line.empty()) {
-        line.push_back(TextSpan{});
-    }
-    return line;
-}
-
-/// Style ``[start, end)`` of one line (UTF-8 byte offsets into ``plain_text``).
-[[nodiscard]] RichLine apply_attrs_to_range(RichLine line, std::size_t start, std::size_t end,
-                                            const SpanAttrs& attrs)
-{
-    line = ensure_spans(std::move(line));
-    const std::string plain = plain_text(line);
-    const std::size_t a = std::min(start, plain.size());
-    const std::size_t b = std::max(a, std::min(end, plain.size()));
-    if (a >= b) {
-        return line;
-    }
     RichLine out;
-    append_run_slice(out, line, 0, a);
-    std::size_t seen = 0;
-    for (const TextSpan& sp : line) {
-        const std::size_t from = std::max(a, seen);
-        const std::size_t to = std::min(b, seen + sp.text.size());
-        if (to > from) {
-            TextStyle styled = sp.style;
-            apply_span_attrs(styled, attrs);
-            append_styled(out, std::string_view(sp.text).substr(from - seen, to - from), styled);
-        }
-        seen += sp.text.size();
+    append_run_slice(out, line, 0, start);
+    RichLine styled;
+    append_run_slice(styled, line, start, end);
+    for (TextSpan& sp : styled) {
+        apply_span_attrs(sp.style, attrs);
+        append_styled(out, sp.text, sp.style);
     }
-    append_run_slice(out, line, b, plain.size());
+    append_run_slice(out, line, end, std::string::npos);
     return out;
 }
 
@@ -251,12 +237,13 @@ std::vector<RichLine> apply_attrs_to_all(std::vector<RichLine> lines, const Span
         lines.push_back(RichLine{TextSpan{}});
     }
     for (auto& line : lines) {
-        line = ensure_spans(std::move(line));
-        const std::string plain = plain_text(line);
-        if (plain.empty()) {
-            apply_span_attrs(line.front().style, attrs);
+        if (line.empty()) {
+            line.push_back(TextSpan{});
+        }
+        if (const auto size = plain_text(line).size(); size > 0) {
+            line = apply_attrs_to_range(line, 0, size, attrs);
         } else {
-            line = apply_attrs_to_range(std::move(line), 0, plain.size(), attrs);
+            apply_span_attrs(line.front().style, attrs);
         }
     }
     return lines;
@@ -271,38 +258,15 @@ std::vector<RichLine> apply_attrs_to_selection(std::vector<RichLine> lines, std:
     if (lines.empty()) {
         lines.push_back(RichLine{TextSpan{}});
     }
-    std::size_t pos = 0;
-    for (auto& line : lines) {
-        const std::string plain = plain_text(line);
-        const std::size_t line_start = pos;
-        const std::size_t line_end = pos + plain.size();
-        const std::size_t sel_a = std::max(start, line_start);
-        const std::size_t sel_b = std::min(end, line_end);
-        if (sel_a < sel_b) {
-            line = apply_attrs_to_range(std::move(line), sel_a - line_start, sel_b - line_start,
-                                        attrs);
+    for_each_line_range(lines, [&](std::size_t i, std::size_t first, std::size_t last) {
+        const std::size_t from = std::max(start, first);
+        const std::size_t to = std::min(end, last);
+        if (from < to) {
+            lines[i] = apply_attrs_to_range(lines[i], from - first, to - first, attrs);
         }
-        pos = line_end + 1;
-    }
+    });
     return lines;
 }
-
-namespace {
-
-/// Calls ``fn(i, first, last)`` for each line: its UTF-8 range in
-/// ``plain_text_lines``, newline left out.
-template <class Lines, class Fn>
-void for_each_line_range(Lines& lines, Fn&& fn)
-{
-    std::size_t at = 0;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        const std::size_t last = at + plain_text(lines[i]).size();
-        fn(i, at, last);
-        at = last + 1;
-    }
-}
-
-}  // namespace
 
 std::vector<RichLine> apply_line_format(std::vector<RichLine> lines,
                                         std::size_t start,
@@ -355,29 +319,14 @@ LineFormat line_format_at_offset(const std::vector<RichLine>& lines, std::size_t
 
 TextStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset)
 {
-    std::size_t pos = 0;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        const std::string plain = plain_text(lines[i]);
-        const std::size_t line_end = pos + plain.size();
-        if (offset <= line_end || i + 1 == lines.size()) {
-            const std::size_t at =
-                std::min(plain.size(), offset > pos ? offset - pos : std::size_t{0});
-            std::size_t seen = 0;
-            const RichLine empty{TextSpan{}};
-            const RichLine& line = lines[i].empty() ? empty : lines[i];
-            for (std::size_t j = 0; j < line.size(); ++j) {
-                const auto& sp = line[j];
-                const std::size_t next = seen + sp.text.size();
-                if (at < next || j + 1 == line.size()) {
-                    return sp.style;
-                }
-                seen = next;
-            }
-            return {};
+    const TextSpan* run = nullptr;
+    for_each_line_range(lines, [&](std::size_t i, std::size_t first, std::size_t last) {
+        if (first <= offset) {
+            // The run of the character after the caret, or the line's last.
+            run = run_at(lines[i], std::min(offset, last) - first + 1);
         }
-        pos = line_end + 1;
-    }
-    return {};
+    });
+    return run != nullptr ? run->style : TextStyle{};
 }
 
 std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold, bool box_italic,
@@ -389,12 +338,9 @@ std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold,
     });
     for (auto& line : lines) {
         if (line.empty()) {
-            TextSpan empty;
-            empty.style.bold = styled ? false : box_bold;
-            empty.style.italic = styled ? false : box_italic;
-            empty.style.underline = styled ? false : box_underline;
-            line.push_back(std::move(empty));
-        } else if (!styled) {
+            line.push_back(TextSpan{});
+        }
+        if (!styled) {
             for (auto& sp : line) {
                 sp.style.bold = box_bold;
                 sp.style.italic = box_italic;
