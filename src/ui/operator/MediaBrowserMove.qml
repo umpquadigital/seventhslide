@@ -149,8 +149,6 @@ MediaBrowserActions {
         root.dragScrollDir = 0
         if (root.serviceHost && root.serviceHost.libAddDragActive)
             root.serviceHost.cancelLibAddDrag()
-        if (root.marqueeActive)
-            root.entrySelection.endMarquee()
     }
 
     function updateDragScrollFromRoot() {

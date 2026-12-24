@@ -439,10 +439,6 @@ ListView {
                     onPositionChanged: function(mouse) {
                         if (!pressed)
                             return
-                        if (itemList.panel.itemSelection.marqueeActive) {
-                            itemList.panel.itemSelection.updateMarquee(rowDrag, mouse.x, mouse.y)
-                            return
-                        }
                         const cy = rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
                         // Sideways too: the stack tabs may be beside the list.
                         const threshold = Style.dragStart
@@ -469,10 +465,7 @@ ListView {
                         }
                     }
                     onReleased: function(mouse) {
-                        if (itemList.panel.itemSelection.marqueeActive) {
-                            itemList.panel.itemSelection.updateMarquee(rowDrag, mouse.x, mouse.y)
-                            itemList.panel.itemSelection.endMarquee()
-                        } else if (rowDrag.dragging) {
+                        if (rowDrag.dragging) {
                             itemList.panel.finishItemDrag(!!(mouse.modifiers & Qt.ShiftModifier),
                                                           rowDrag, mouse.x, mouse.y)
                         } else {
@@ -484,8 +477,6 @@ ListView {
                         itemList.currentIndex = -1
                     }
                     onCanceled: {
-                        if (itemList.panel.itemSelection.marqueeActive)
-                            itemList.panel.itemSelection.endMarquee()
                         itemList.panel.endStackDrop()
                         itemList.endRowDrag()
                         rowDrag.dragging = false
