@@ -50,8 +50,6 @@ public:
     virtual ~IShowSetup() = default;
     IShowSetup(const IShowSetup&) = delete;
     IShowSetup& operator=(const IShowSetup&) = delete;
-    IShowSetup(IShowSetup&&) = delete;
-    IShowSetup& operator=(IShowSetup&&) = delete;
 
     /// The show's outputs as kept, each with a stable id and the themes and
     /// category defaults every output has.

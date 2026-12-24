@@ -76,8 +76,6 @@ struct ThemePick {
  */
 class ThemePicks {
 public:
-    ThemePicks() = default;
-
     /// ``j``'s picks for the ``allowed`` categories, ids trimmed. Anything not
     /// a non-blank string is unset, as is everything when ``j`` is not an object,
     /// and so is ``k_inherit_above`` unless ``above`` keeps it.
@@ -112,8 +110,6 @@ private:
  */
 class OutputThemeMap {
 public:
-    OutputThemeMap() = default;
-
     /// ``j``'s per-output picks for the ``allowed`` categories
     /// (``ThemePicks::from_json``, keeping ``k_inherit_above`` as ``above``
     /// says). An entry that is not an object, or picks nothing, is dropped; so

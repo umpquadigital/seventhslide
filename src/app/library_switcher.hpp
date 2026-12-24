@@ -20,8 +20,6 @@ public:
     virtual ~ILibrarySwitcher() = default;
     ILibrarySwitcher(const ILibrarySwitcher&) = delete;
     ILibrarySwitcher& operator=(const ILibrarySwitcher&) = delete;
-    ILibrarySwitcher(ILibrarySwitcher&&) = delete;
-    ILibrarySwitcher& operator=(ILibrarySwitcher&&) = delete;
 
     /// Let go of the open library, if any.
     virtual void close_library() = 0;

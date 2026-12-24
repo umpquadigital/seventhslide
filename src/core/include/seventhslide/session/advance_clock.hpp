@@ -44,8 +44,6 @@ public:
     virtual ~IStepTimer() = default;
     IStepTimer(const IStepTimer&) = delete;
     IStepTimer& operator=(const IStepTimer&) = delete;
-    IStepTimer(IStepTimer&&) = delete;
-    IStepTimer& operator=(IStepTimer&&) = delete;
 
     /// Stack ``stack_id``'s auto-advance was just set
     /// (``AdvanceClock::reset``).

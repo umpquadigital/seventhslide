@@ -35,9 +35,6 @@ public:
     explicit MediaImporter(MediaController& media);
     MediaImporter(const MediaImporter&) = delete;
     MediaImporter& operator=(const MediaImporter&) = delete;
-    MediaImporter(MediaImporter&&) = delete;
-    MediaImporter& operator=(MediaImporter&&) = delete;
-    ~MediaImporter() = default;
 
     /// An import has been started and has not finished.
     [[nodiscard]] bool busy() const noexcept { return files_.busy(); }

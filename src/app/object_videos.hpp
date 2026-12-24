@@ -42,8 +42,6 @@ public:
     ~ObjectVideos();
     ObjectVideos(const ObjectVideos&) = delete;
     ObjectVideos& operator=(const ObjectVideos&) = delete;
-    ObjectVideos(ObjectVideos&&) = delete;
-    ObjectVideos& operator=(ObjectVideos&&) = delete;
 
     /// Give each video object the slides show a player, started or held on
     /// its first picture as the slide says; stop the ones no slide shows.

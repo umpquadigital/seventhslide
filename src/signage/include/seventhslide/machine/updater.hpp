@@ -78,8 +78,6 @@ public:
     virtual ~IUpdateInstaller() = default;
     IUpdateInstaller(const IUpdateInstaller&) = delete;
     IUpdateInstaller& operator=(const IUpdateInstaller&) = delete;
-    IUpdateInstaller(IUpdateInstaller&&) = delete;
-    IUpdateInstaller& operator=(IUpdateInstaller&&) = delete;
 
     /// Why it cannot install here, in words for an editor; empty when it can.
     [[nodiscard]] virtual std::string why_not() const = 0;

@@ -298,8 +298,6 @@ public:
     IRemoteBridge() = default;
     IRemoteBridge(const IRemoteBridge&) = delete;
     IRemoteBridge& operator=(const IRemoteBridge&) = delete;
-    IRemoteBridge(IRemoteBridge&&) = delete;
-    IRemoteBridge& operator=(IRemoteBridge&&) = delete;
 
     /// Bring ``view`` up to date before it is used: a view with no tab yet,
     /// or whose tab was removed, takes the console's.

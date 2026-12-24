@@ -118,8 +118,6 @@ public:
     virtual ~IPlayer() = default;
     IPlayer(const IPlayer&) = delete;
     IPlayer& operator=(const IPlayer&) = delete;
-    IPlayer(IPlayer&&) = delete;
-    IPlayer& operator=(IPlayer&&) = delete;
 
     /// Play ``content``, its files under the media folder ``media``, in
     /// place of what plays. Empty when it plays; else why not, in words for

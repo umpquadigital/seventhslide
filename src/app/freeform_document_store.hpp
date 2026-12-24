@@ -26,8 +26,6 @@ public:
     virtual ~IFreeformDocumentStore() = default;
     IFreeformDocumentStore(const IFreeformDocumentStore&) = delete;
     IFreeformDocumentStore& operator=(const IFreeformDocumentStore&) = delete;
-    IFreeformDocumentStore(IFreeformDocumentStore&&) = delete;
-    IFreeformDocumentStore& operator=(IFreeformDocumentStore&&) = delete;
 
     /// The stored document for ``id``. nullopt when there is no such item, or
     /// when its document cannot be read (the store reports why).

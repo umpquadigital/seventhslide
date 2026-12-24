@@ -88,8 +88,6 @@ struct SongArrangement {
  */
 class SongThemeMap {
 public:
-    SongThemeMap() = default;
-
     /// ``j`` read as above. Anything malformed is dropped, not refused: a song
     /// with an unreadable theme map plays with the themes it inherits.
     [[nodiscard]] static SongThemeMap from_json(const nlohmann::json& j);
