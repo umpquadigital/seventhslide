@@ -49,6 +49,9 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
+using seventhslide::test::is_qml_type;
+using seventhslide::test::need_qml_object;
+using seventhslide::test::qml_object;
 
 namespace {
 
@@ -75,12 +78,7 @@ struct EditorWindow {
                               {}, {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
         dialog = window->property("dialog").value<QObject*>();
         REQUIRE(dialog != nullptr);
-        for (QObject* o : dialog->findChildren<QObject*>()) {
-            if (QByteArray(o->metaObject()->className()).startsWith("SlideEditState_QMLTYPE_")) {
-                state = o;
-            }
-        }
-        REQUIRE(state != nullptr);
+        state = need_qml_object(dialog, "SlideEditState");
     }
 
     [[nodiscard]] seventhslide::app::SlideEditSession* edit() { return facade.slideEdit(); }
@@ -1224,13 +1222,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     QObject* text_edit = w.control("stageTextEdit");
     REQUIRE(text_edit->setProperty("cursorPosition", 7));
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-    QObject* fields = nullptr;
-    for (QObject* o : w.dialog->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("FieldsWindow_QMLTYPE_")) {
-            fields = o;
-        }
-    }
-    REQUIRE(fields != nullptr);
+    QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     REQUIRE(fields->property("open").toBool());
     REQUIRE(w.state->property("textEditing").toBool());
 
@@ -1278,13 +1270,7 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     w.open_theme("song");
     CHECK_FALSE(w.control("slideEditorFields")->property("visible").toBool());
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-    QObject* fields = nullptr;
-    for (QObject* o : w.dialog->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("FieldsWindow_QMLTYPE_")) {
-            fields = o;
-        }
-    }
-    REQUIRE(fields != nullptr);
+    QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     REQUIRE(fields->property("open").toBool());
     REQUIRE(fields->property("tokensOnly").toBool());
     CHECK_FALSE(w.control("fieldsNew")->property("visible").toBool());
@@ -1317,13 +1303,7 @@ TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-edito
     EditorWindow w;
     w.open_freeform("Card");
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-    QObject* fields = nullptr;
-    for (QObject* o : w.dialog->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("FieldsWindow_QMLTYPE_")) {
-            fields = o;
-        }
-    }
-    REQUIRE(fields != nullptr);
+    QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     REQUIRE(fields->property("open").toBool());
 
     REQUIRE(QMetaObject::invokeMethod(w.control("fieldsNew"), "clicked"));
@@ -2134,12 +2114,7 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     const auto click_box = [&] {
         w.objects()->clearSelection();
         QTest::qWait(0);
-        QQuickItem* canvas = nullptr;
-        for (auto* item : w.dialog->findChildren<QQuickItem*>()) {
-            if (QByteArray(item->metaObject()->className()).startsWith("CanvasStage_QMLTYPE_")) {
-                canvas = item;
-            }
-        }
+        auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
         REQUIRE(canvas != nullptr);
         const double sc = canvas->width() / 1920.0;
         const QPointF at = canvas->mapToScene(QPointF(800 * sc, 450 * sc));
@@ -2169,12 +2144,7 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     auto* quick = qobject_cast<QQuickWindow*>(w.window);
     REQUIRE(quick != nullptr);
     REQUIRE(QTest::qWaitForWindowExposed(quick));
-    QQuickItem* canvas = nullptr;
-    for (auto* item : w.dialog->findChildren<QQuickItem*>()) {
-        if (QByteArray(item->metaObject()->className()).startsWith("CanvasStage_QMLTYPE_")) {
-            canvas = item;
-        }
-    }
+    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
     REQUIRE(canvas != nullptr);
     const auto lifted_layer = [&]() -> QQuickItem* {
         for (auto* image : seventhslide::test::visible_items_of(quick->contentItem(), "QQuickImage")) {
@@ -2308,13 +2278,7 @@ TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
     {
         REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
         REQUIRE(QMetaObject::invokeMethod(w.state, "slideThemeAsked"));
-        QObject* picker = nullptr;
-        for (QObject* o : w.dialog->findChildren<QObject*>()) {
-            if (QByteArray(o->metaObject()->className()).startsWith("ThemePickerDialog_QMLTYPE_")) {
-                picker = o;
-            }
-        }
-        REQUIRE(picker != nullptr);
+        QObject* picker = need_qml_object(w.dialog, "ThemePickerDialog");
         REQUIRE(picker->property("open").toBool());
         save_key();
         CHECK(active());
@@ -2446,13 +2410,7 @@ TEST_CASE("The Fields window's error stays until a field edit goes through",
     w.open_freeform("Fields");
     REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-    QObject* fields = nullptr;
-    for (QObject* o : w.dialog->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("FieldsWindow_QMLTYPE_")) {
-            fields = o;
-        }
-    }
-    REQUIRE(fields != nullptr);
+    QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     const auto error = [&] { return fields->property("errorText").toString(); };
 
     // A second field of the same name is refused.
@@ -3187,18 +3145,6 @@ TEST_CASE("Ctrl and the wheel zoom the stage about the pointer", "[ui][slide-edi
 }
 
 namespace {
-
-/// Whether ``o`` is an instance of the QML type ``type``, or of one built on it.
-bool is_qml_type(const QObject* o, const char* type)
-{
-    const QString prefix = QString::fromLatin1(type) + QStringLiteral("_QMLTYPE_");
-    for (const QMetaObject* m = o->metaObject(); m != nullptr; m = m->superClass()) {
-        if (QString::fromLatin1(m->className()).startsWith(prefix)) {
-            return true;
-        }
-    }
-    return false;
-}
 
 /// Every field the sidebar shows reads a key C++ fills, and every number
 /// one C++ gives a range: no field falls back to a value of its own.
