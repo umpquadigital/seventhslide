@@ -1,36 +1,32 @@
 #include "seventhslide/layout/background_fill.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
+
+#include <iterator>
 
 namespace seventhslide::layout {
 
+namespace {
+
+constexpr util::Named<BackgroundType> k_background_types[] = {
+    {BackgroundType::Transparent, "transparent"},
+    {BackgroundType::Color, "color"},
+    {BackgroundType::Image, "image"},
+    {BackgroundType::Video, "video"},
+};
+static_assert(std::size(k_background_types) == static_cast<std::size_t>(BackgroundType::Video) + 1);
+
+}  // namespace
+
 std::string_view to_string(BackgroundType type) noexcept
 {
-    switch (type) {
-    case BackgroundType::Transparent:
-        break;
-    case BackgroundType::Color:
-        return "color";
-    case BackgroundType::Image:
-        return "image";
-    case BackgroundType::Video:
-        return "video";
-    }
-    return "transparent";
+    return util::name_of(k_background_types, type);
 }
 
 BackgroundType background_type_from_string(std::string_view type) noexcept
 {
-    if (type == "color") {
-        return BackgroundType::Color;
-    }
-    if (type == "image") {
-        return BackgroundType::Image;
-    }
-    if (type == "video") {
-        return BackgroundType::Video;
-    }
-    return BackgroundType::Transparent;
+    return util::value_of(k_background_types, type);
 }
 
 std::optional<BackgroundFill> background_fill_from_style(const nlohmann::json& style)

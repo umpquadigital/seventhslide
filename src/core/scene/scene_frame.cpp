@@ -1,33 +1,29 @@
 #include <seventhslide/scene/scene_frame.hpp>
 
+#include <seventhslide/util/enum_names.hpp>
+
 #include <cmath>
+#include <iterator>
 #include <string>
 
 namespace seventhslide::scene {
 
+namespace {
+
+constexpr util::Named<SceneMode> k_scene_modes[] = {
+    {SceneMode::Empty, "empty"}, {SceneMode::Song, "song"},
+    {SceneMode::Bible, "bible"}, {SceneMode::Freeform, "freeform"},
+    {SceneMode::Image, "image"}, {SceneMode::Video, "video"},
+    {SceneMode::Audio, "audio"}, {SceneMode::Web, "web"},
+    {SceneMode::Live, "live"},
+};
+static_assert(std::size(k_scene_modes) == static_cast<std::size_t>(SceneMode::Live) + 1);
+
+}  // namespace
+
 std::string_view to_string(SceneMode mode) noexcept
 {
-    switch (mode) {
-    case SceneMode::Empty:
-        return "empty";
-    case SceneMode::Song:
-        return "song";
-    case SceneMode::Bible:
-        return "bible";
-    case SceneMode::Freeform:
-        return "freeform";
-    case SceneMode::Image:
-        return "image";
-    case SceneMode::Video:
-        return "video";
-    case SceneMode::Audio:
-        return "audio";
-    case SceneMode::Web:
-        return "web";
-    case SceneMode::Live:
-        return "live";
-    }
-    return "empty";
+    return util::name_of(k_scene_modes, mode);
 }
 
 std::string web_source_key(std::string_view url, int width, int height, double zoom)

@@ -18,10 +18,12 @@
 #include "seventhslide/sync/media_pieces.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <limits>
 #include <system_error>
 #include <utility>
@@ -141,29 +143,21 @@ void read_program_value(const json& v, EditionContent& out)
 /// The order an edition's entries are in, and what each kind is called.
 enum Kind { Program, Output, Entry, Destination, Source, Font };
 
-[[nodiscard]] const char* kind_name(Kind kind)
+constexpr util::Named<Kind> k_kind_names[] = {
+    {Program, "program"},         {Output, "output"}, {Entry, "entry"},
+    {Destination, "destination"}, {Source, "source"}, {Font, "font"},
+};
+static_assert(std::size(k_kind_names) == static_cast<std::size_t>(Font) + 1);
+
+[[nodiscard]] std::string kind_name(Kind kind)
 {
-    switch (kind) {
-    case Program:
-        return "program";
-    case Output:
-        return "output";
-    case Entry:
-        return "entry";
-    case Destination:
-        return "destination";
-    case Source:
-        return "source";
-    case Font:
-        return "font";
-    }
-    return "";
+    return std::string(util::name_of(k_kind_names, kind));
 }
 
 /// An entry's name: its kind, and what it is of ("output/<uid>").
 [[nodiscard]] std::string entry_name(Kind kind, std::string_view of)
 {
-    return of.empty() ? std::string(kind_name(kind)) : std::string(kind_name(kind)) + "/" + std::string(of);
+    return of.empty() ? kind_name(kind) : kind_name(kind) + "/" + std::string(of);
 }
 
 /// Writes an edition's parts, an entry at a time.
@@ -178,7 +172,7 @@ public:
         const auto name = entry_name(kind, of);
         auto text = json{{"name", name}, {"value", value}}.dump();
         if (text.size() > db::k_largest_record) {
-            throw sync::EntryTooLarge("A program's " + std::string(kind_name(kind))
+            throw sync::EntryTooLarge("A program's " + kind_name(kind)
                                           + " is too large to send to a signage machine",
                                       static_cast<std::int64_t>(text.size()));
         }
@@ -495,7 +489,7 @@ EditionContent read_edition(const EditionIndex& index,
     std::set<std::string> entries;
     std::set<std::string> fonts;
     // Each kind after the one before it, as they were written.
-    int last = Program;
+    Kind last = Program;
     for (const auto& ref : index.parts) {
         const auto bytes = part(ref.sha256);
         if (static_cast<std::int64_t>(bytes.size()) != ref.size || crypto::sha256_hex(bytes) != ref.sha256) {
@@ -511,17 +505,12 @@ EditionContent read_edition(const EditionIndex& index,
             const auto slash = name.find('/');
             const auto kind_text = name.substr(0, slash);
             const auto of = slash == std::string::npos ? std::string() : name.substr(slash + 1);
-            int kind = -1;
-            for (const auto k : {Program, Output, Entry, Destination, Source, Font}) {
-                if (kind_text == kind_name(k)) {
-                    kind = k;
-                }
-            }
-            if (kind < last || (kind == Program) == program) {
+            const auto kind = util::find_value(k_kind_names, kind_text);
+            if (!kind || *kind < last || (*kind == Program) == program) {
                 malformed("entries out of order");
             }
-            last = kind;
-            switch (kind) {
+            last = *kind;
+            switch (*kind) {
             case Program:
                 read_program_value(value, out);
                 program = true;
@@ -570,8 +559,6 @@ EditionContent read_edition(const EditionIndex& index,
                                      jr::bool_or(value, "italic", false), jr::bool_or(value, "variable", false),
                                      of});
                 break;
-            default:
-                malformed("an entry of no kind it has");
             }
         }
     }

@@ -1,28 +1,30 @@
 #include "seventhslide/theme/theme_category.hpp"
 
+#include "seventhslide/util/enum_names.hpp"
+
+#include <iterator>
+
 namespace seventhslide::theme {
+
+namespace {
+
+constexpr util::Named<ThemeCategory> k_category_names[] = {
+    {ThemeCategory::Song, "song"},
+    {ThemeCategory::Bible, "bible"},
+    {ThemeCategory::Media, "media"},
+};
+static_assert(std::size(k_category_names) == k_theme_category_count);
+
+}  // namespace
 
 std::string_view to_string(ThemeCategory category) noexcept
 {
-    switch (category) {
-    case ThemeCategory::Song:
-        return "song";
-    case ThemeCategory::Bible:
-        return "bible";
-    case ThemeCategory::Media:
-        return "media";
-    }
-    return {};
+    return util::name_of(k_category_names, category);
 }
 
 std::optional<ThemeCategory> theme_category_from_string(std::string_view name) noexcept
 {
-    for (const auto category : k_theme_categories) {
-        if (name == to_string(category)) {
-            return category;
-        }
-    }
-    return std::nullopt;
+    return util::find_value(k_category_names, name);
 }
 
 }  // namespace seventhslide::theme

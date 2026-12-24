@@ -1,11 +1,30 @@
 #include "seventhslide/geom/shape_path.hpp"
 
+#include "seventhslide/util/enum_names.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 
 namespace seventhslide::geom {
 namespace {
+
+constexpr util::Named<ShapeKind> k_shape_kinds[] = {
+    {ShapeKind::Rectangle, "rectangle"},
+    {ShapeKind::RoundedRect, "rounded_rect"},
+    {ShapeKind::Ellipse, "ellipse"},
+    {ShapeKind::Triangle, "triangle"},
+    {ShapeKind::RightTriangle, "right_triangle"},
+    {ShapeKind::Rhombus, "rhombus"},
+    {ShapeKind::Polygon, "polygon"},
+    {ShapeKind::Star, "star"},
+    {ShapeKind::Arrow, "arrow"},
+    {ShapeKind::DoubleArrow, "double_arrow"},
+    {ShapeKind::Cloud, "cloud"},
+    {ShapeKind::Drawn, "drawn"},
+};
+static_assert(std::size(k_shape_kinds) == static_cast<std::size_t>(ShapeKind::Drawn) + 1);
 
 /// Control-point ratio for a quarter arc drawn as one cubic.
 constexpr double k_kappa = 0.5522847498307936;
@@ -173,71 +192,12 @@ constexpr double k_kappa = 0.5522847498307936;
 
 std::string_view to_string(ShapeKind kind) noexcept
 {
-    switch (kind) {
-    case ShapeKind::Rectangle:
-        return "rectangle";
-    case ShapeKind::RoundedRect:
-        return "rounded_rect";
-    case ShapeKind::Ellipse:
-        return "ellipse";
-    case ShapeKind::Triangle:
-        return "triangle";
-    case ShapeKind::RightTriangle:
-        return "right_triangle";
-    case ShapeKind::Rhombus:
-        return "rhombus";
-    case ShapeKind::Polygon:
-        return "polygon";
-    case ShapeKind::Star:
-        return "star";
-    case ShapeKind::Arrow:
-        return "arrow";
-    case ShapeKind::DoubleArrow:
-        return "double_arrow";
-    case ShapeKind::Cloud:
-        return "cloud";
-    case ShapeKind::Drawn:
-        return "drawn";
-    }
-    return "rectangle";
+    return util::name_of(k_shape_kinds, kind);
 }
 
 ShapeKind shape_kind_from_string(std::string_view s) noexcept
 {
-    if (s == "rounded_rect") {
-        return ShapeKind::RoundedRect;
-    }
-    if (s == "ellipse") {
-        return ShapeKind::Ellipse;
-    }
-    if (s == "triangle") {
-        return ShapeKind::Triangle;
-    }
-    if (s == "right_triangle") {
-        return ShapeKind::RightTriangle;
-    }
-    if (s == "rhombus") {
-        return ShapeKind::Rhombus;
-    }
-    if (s == "polygon") {
-        return ShapeKind::Polygon;
-    }
-    if (s == "star") {
-        return ShapeKind::Star;
-    }
-    if (s == "arrow") {
-        return ShapeKind::Arrow;
-    }
-    if (s == "double_arrow") {
-        return ShapeKind::DoubleArrow;
-    }
-    if (s == "cloud") {
-        return ShapeKind::Cloud;
-    }
-    if (s == "drawn") {
-        return ShapeKind::Drawn;
-    }
-    return ShapeKind::Rectangle;
+    return util::value_of(k_shape_kinds, s);
 }
 
 bool uses_corner(ShapeKind kind) noexcept
