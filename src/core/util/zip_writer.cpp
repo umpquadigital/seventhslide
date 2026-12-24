@@ -1,6 +1,7 @@
 #include "seventhslide/util/zip_writer.hpp"
 
 #include "seventhslide/util/crc32.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -47,10 +48,6 @@ void put64(std::string& out, std::uint64_t v)
 
 /// Info-ZIP's Unicode Path extra field: its id, and the bytes before the name.
 constexpr std::uint16_t k_unicode_path_id = 0x7075;
-[[nodiscard]] bool is_ascii(std::string_view s) noexcept
-{
-    return std::all_of(s.begin(), s.end(), [](char ch) { return static_cast<unsigned char>(ch) < 0x80; });
-}
 
 /// The extra field a non-ASCII ``name`` carries: the name again, in the
 /// field Info-ZIP's unzip reads, as some of its builds ignore the UTF-8 flag

@@ -155,7 +155,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
         const auto space = hymn.find_last_of(' ');
         const auto last = space == std::string::npos ? hymn : hymn.substr(space + 1);
         model::SongbookEntry book;
-        if (!last.empty() && std::all_of(last.begin(), last.end(), util::is_digit)) {
+        if (util::all_digits(last)) {
             book.entry = last;
             book.name = space == std::string::npos ? std::string() : util::trim(hymn.substr(0, space));
         } else {

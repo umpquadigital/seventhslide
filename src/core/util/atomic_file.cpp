@@ -2,7 +2,6 @@
 
 #include "seventhslide/util/strings.hpp"
 
-#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -360,11 +359,8 @@ void sync_folder_of(const std::filesystem::path& path)
     }
     const auto tag = name.substr(dot + 1);
     const auto dash = tag.find('-');
-    const auto digits = [](std::string_view s) {
-        return !s.empty() && std::ranges::all_of(s, is_digit);
-    };
-    if (dash == std::string_view::npos || !digits(tag.substr(0, dash))
-        || !digits(tag.substr(dash + 1))) {
+    if (dash == std::string_view::npos || !all_digits(tag.substr(0, dash))
+        || !all_digits(tag.substr(dash + 1))) {
         return std::nullopt;
     }
     return std::string(tag.substr(0, dash));

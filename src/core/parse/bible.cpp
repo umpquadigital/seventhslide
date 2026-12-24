@@ -464,12 +464,6 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
     return out;
 }
 
-/// ``token`` is all ASCII.
-[[nodiscard]] bool is_ascii(std::string_view token) noexcept
-{
-    return std::ranges::all_of(token, [](char c) { return static_cast<unsigned char>(c) < 0x80; });
-}
-
 }  // namespace
 
 std::optional<std::string> resolve_bible_book(const std::vector<std::string>& books,
@@ -488,7 +482,7 @@ std::optional<std::string> resolve_bible_book(const std::vector<std::string>& bo
     // Typed in ASCII, a token also matches the names' ASCII letters and
     // digits alone, as abbreviations of accented names are written ("Gn" for
     // "Génesis", "Lv" for "Lévitique").
-    return is_ascii(token) ? resolve_folded(books, token, util::fold_alnum) : std::nullopt;
+    return util::is_ascii(token) ? resolve_folded(books, token, util::fold_alnum) : std::nullopt;
 }
 
 std::vector<std::string> suggest_bible_books(const std::vector<std::string>& books,
@@ -499,7 +493,7 @@ std::vector<std::string> suggest_bible_books(const std::vector<std::string>& boo
     }
     auto out = suggest_folded(books, token, fold_book);
     // As resolve_bible_book matches a token typed in ASCII.
-    if (out.empty() && is_ascii(token)) {
+    if (out.empty() && util::is_ascii(token)) {
         out = suggest_folded(books, token, util::fold_alnum);
     }
     return out;

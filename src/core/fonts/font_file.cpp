@@ -159,8 +159,7 @@ struct Sfnt {
         return std::pair{utf16be_to_utf8(text), 3};
     }
     // Mac Roman: only what it shares with ASCII is read as it stands.
-    if (platform == k_macintosh && encoding == 0
-        && std::ranges::all_of(text, [](char c) { return static_cast<unsigned char>(c) < 0x80; })) {
+    if (platform == k_macintosh && encoding == 0 && util::is_ascii(text)) {
         return std::pair{std::string(text), language == k_mac_english ? 2 : 0};
     }
     return std::nullopt;

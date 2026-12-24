@@ -16,11 +16,6 @@
 namespace seventhslide::update {
 namespace {
 
-bool all_digits(std::string_view s) noexcept
-{
-    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return util::is_digit(c); });
-}
-
 /// A dotted identifier of a label or build metadata: letters, digits and
 /// dashes, never empty.
 bool is_identifier(std::string_view s) noexcept
@@ -32,7 +27,7 @@ bool is_identifier(std::string_view s) noexcept
 /// A number with no leading zero, that fits an int.
 std::optional<int> number_of(std::string_view s)
 {
-    if (!all_digits(s) || (s.size() > 1 && s.front() == '0')) {
+    if (!util::all_digits(s) || (s.size() > 1 && s.front() == '0')) {
         return std::nullopt;
     }
     int value = 0;
@@ -47,8 +42,8 @@ std::optional<int> number_of(std::string_view s)
 /// and words by their ASCII order.
 std::strong_ordering compare_identifier(std::string_view a, std::string_view b)
 {
-    const bool a_number = all_digits(a);
-    const bool b_number = all_digits(b);
+    const bool a_number = util::all_digits(a);
+    const bool b_number = util::all_digits(b);
     if (a_number && b_number) {
         // Neither has a leading zero, so the longer one is the larger, and
         // two of one length compare as text. No number is too big to order.
@@ -234,7 +229,7 @@ std::string shorten_links(std::string_view text, const Repository& repo)
         std::string shown{url};
         if (parts.size() == 4 && util::iequals(parts[0], repo.owner)
             && util::iequals(parts[1], repo.name)) {
-            if ((parts[2] == "pull" || parts[2] == "issues") && all_digits(parts[3])) {
+            if ((parts[2] == "pull" || parts[2] == "issues") && util::all_digits(parts[3])) {
                 shown = "#" + std::string(parts[3]);
             } else if (parts[2] == "compare" && parts[3].find("...") != std::string_view::npos) {
                 shown = std::string(parts[3]);
@@ -330,7 +325,7 @@ std::optional<Version> parse_version(std::string_view text)
     if (dash != std::string_view::npos) {
         for (const auto part : util::split(text.substr(dash + 1), ".")) {
             // A number in a label may be any size, but has no leading zero.
-            if (!is_identifier(part) || (all_digits(part) && part.size() > 1 && part.front() == '0')) {
+            if (!is_identifier(part) || (util::all_digits(part) && part.size() > 1 && part.front() == '0')) {
                 return std::nullopt;
             }
             v.label.emplace_back(part);

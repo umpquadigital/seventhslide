@@ -59,14 +59,11 @@ constexpr HeadingWord k_heading_words[] = {
     if (tail.size() >= 2 && tail.front() == '(' && tail.back() == ')') {
         tail = tail.substr(1, tail.size() - 2);
     }
-    const auto all_digits = [](std::string_view d) {
-        return !d.empty() && std::all_of(d.begin(), d.end(), util::is_digit);
-    };
     const bool marker =
         util::iequals(tail, "repeat")
-        || (tail.size() >= 2 && util::to_lower(tail.front()) == 'x' && all_digits(tail.substr(1)))
+        || (tail.size() >= 2 && util::to_lower(tail.front()) == 'x' && util::all_digits(tail.substr(1)))
         || (tail.size() >= 2 && util::to_lower(tail.back()) == 'x'
-            && all_digits(tail.substr(0, tail.size() - 1)));
+            && util::all_digits(tail.substr(0, tail.size() - 1)));
     return marker ? util::trim_view(s.substr(0, space)) : s;
 }
 
