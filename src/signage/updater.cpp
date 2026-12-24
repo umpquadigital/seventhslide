@@ -67,9 +67,6 @@ std::string could_not_reach(const QString& detail)
 
 MachineUpdater::MachineUpdater(Options options, QObject* parent) : QObject(parent), options_(std::move(options)), kept_(options_.kept)
 {
-    if (!options_.clock) {
-        options_.clock = [] { return QTime::currentTime(); };
-    }
     hashing_.setMaxThreadCount(1);
     if (const auto got = kept_.read(); got.state != library::StoreFileRead::State::Missing) {
         const auto kept = update::UpdateSettings::from_json(got.doc);
@@ -84,12 +81,10 @@ MachineUpdater::MachineUpdater(Options options, QObject* parent) : QObject(paren
                 << QString::fromStdString(kept_.path().string());
         }
     }
-    look_.setInterval(options_.look_ms);
     connect(&look_, &QTimer::timeout, this, &MachineUpdater::look);
-    look_.start();
-    check_.setInterval(options_.check_ms);
+    look_.start(options_.look_ms);
     connect(&check_, &QTimer::timeout, this, &MachineUpdater::check);
-    check_.start();
+    check_.start(options_.check_ms);
     hold_.setSingleShot(true);
     connect(&hold_, &QTimer::timeout, this, &MachineUpdater::look);
     told_ = status();

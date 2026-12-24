@@ -285,9 +285,8 @@ Machine::Machine(MachineOptions options, QObject* parent)
             hardware_.take_devices(options_.devices());
         }
     }
-    hardware_look_.setInterval(k_hardware_look_ms);
     connect(&hardware_look_, &QTimer::timeout, this, &Machine::refresh_hardware);
-    hardware_look_.start();
+    hardware_look_.start(k_hardware_look_ms);
 
     hold_library();
     connect(&hold_again_, &QTimer::timeout, this, [this] {

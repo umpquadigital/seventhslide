@@ -148,9 +148,7 @@ std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
     }
     const auto source = model::live_source_from_item_data(entry.data);
     if (const auto set = sources.find(model::live_source_key(source)); set != sources.end()) {
-        for (const auto& [key, value] : set->second.items()) {
-            entry.data[key] = value;
-        }
+        entry.data.update(set->second);
         return entry;
     }
     if (source.kind == model::k_live_kind_ndi || source.kind == model::k_live_kind_stream) {
