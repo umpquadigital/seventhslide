@@ -80,6 +80,7 @@ using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::MediaFacade;
 using seventhslide::test::MemoryFacade;
 
 namespace seventhslide::test::facade {

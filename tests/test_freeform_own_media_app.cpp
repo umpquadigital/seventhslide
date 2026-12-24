@@ -97,16 +97,28 @@ void name_picture(SessionFacade& facade, const std::string& url)
     REQUIRE(edit->slides()->setBackground(QStringLiteral("image"), QString::fromStdString(url)).isEmpty());
 }
 
+/// A new item ``name`` whose background is a picture made in ``dir``, saved and
+/// still open in the editor: its id and the picture's file.
+[[nodiscard]] std::pair<qint64, ff::OwnMedia> saved_with_picture(SessionFacade& facade, const fs::path& dir,
+                                                                 const std::string& name, Qt::GlobalColor colour)
+{
+    const auto id = facade.freeformLibrary()->createFreeform(QString::fromStdString(name));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    const auto url = import_into_open_item(facade, picture_on_disk(dir, name + ".png", colour));
+    name_picture(facade, url);
+    REQUIRE(edit->save().isEmpty());
+    const auto own = ff::own_media_of(url);
+    REQUIRE(own);
+    return {id, *own};
+}
+
 }  // namespace
 
 TEST_CASE("A picture brought into a Freeform item is its own, not the library's", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
     const auto picked = picture_on_disk(tmp.path / "Pictures", "Sunrise over the lake.png", Qt::red);
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
@@ -143,12 +155,8 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
 
 TEST_CASE("A picture brought in and not kept goes when the editor closes", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
     const auto picked = picture_on_disk(tmp.path / "Pictures", "Unused.png", Qt::blue);
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Draft"));
@@ -166,21 +174,9 @@ TEST_CASE("A picture brought in and not kept goes when the editor closes", "[app
 
 TEST_CASE("An item's own files go with it, but for those a service's copy shows", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
-
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Notices"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    const auto url = import_into_open_item(facade, picture_on_disk(tmp.path / "in", "Notice.png", Qt::green));
-    name_picture(facade, url);
-    REQUIRE(edit->save().isEmpty());
-    const auto own = ff::own_media_of(url);
-    REQUIRE(own);
+    const auto [id, own] = saved_with_picture(facade, tmp.path, "Notice", Qt::green);
 
     // A copy of it is its own, with its own files.
     const auto copy = facade.freeformLibrary()->duplicateItem(id);
@@ -190,7 +186,7 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
     const auto copy_own = ff::own_media_of(copied->decks[0].slides[0].background.image);
     REQUIRE(copy_own);
     CHECK(copy_own->owner == uid_of(facade, copy));
-    CHECK(copy_own->owner != own->owner);
+    CHECK(copy_own->owner != own.owner);
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
 
     // A service's copy of the item names the item's file.
@@ -202,10 +198,10 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
                                                      seventhslide::model::freeform_item_data(*item));
 
     REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
-    CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+    CHECK(fs::exists(ff::own_media_path(facade.media_root(), own)));
     // The row gone too, the next opening of the library takes the file.
     REQUIRE(facade.service_repo()->remove_item(row));
-    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), *own)));
+    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), own)));
     // The copy keeps its own.
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
     REQUIRE(facade.freeformLibrary()->deleteItems({copy}, {}).isEmpty());
@@ -215,21 +211,9 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
 TEST_CASE("An item's own files a signage program's copy shows stay, opening after opening",
           "[app][freeform][own-media][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
-
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Notices"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    const auto url = import_into_open_item(facade, picture_on_disk(tmp.path / "in", "Notice.png", Qt::green));
-    name_picture(facade, url);
-    REQUIRE(edit->save().isEmpty());
-    const auto own = ff::own_media_of(url);
-    REQUIRE(own);
+    const auto [id, own] = saved_with_picture(facade, tmp.path, "Notice", Qt::green);
 
     // A program's entry is a copy of the item, its slides on the program's
     // output, naming the item's file.
@@ -246,27 +230,23 @@ TEST_CASE("An item's own files a signage program's copy shows stay, opening afte
     entry.item_type = std::string(seventhslide::model::k_item_type_freeform);
     entry.data = std::move(*copy.data);
     const auto stored = programs.add_entry(program.id, entry);
-    CHECK(stored.data.dump().find(url) != std::string::npos);
+    CHECK(stored.data.dump().find(ff::own_media_url(own)) != std::string::npos);
 
     // The item gone, and the library opened again, the file stays.
     REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     facade.freeformLibrary()->prune_own_media();
-    CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+    CHECK(fs::exists(ff::own_media_path(facade.media_root(), own)));
 
     // The entry gone too, the next opening takes it.
     REQUIRE(programs.remove_entry(stored.id));
-    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), *own)));
+    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), own)));
 }
 
 TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry's own",
           "[app][freeform][own-media][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
     const auto kept_pick = picture_on_disk(tmp.path / "Pictures", "Lobby.png", Qt::green);
     const auto dropped_pick = picture_on_disk(tmp.path / "Pictures", "Draft.png", Qt::blue);
 
@@ -314,26 +294,14 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
 // own files with them.
 TEST_CASE("Items deleted with a folder take their own files with them", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
     auto* library = facade.freeformLibrary();
-    auto* edit = facade.slideEdit();
     const auto with_picture = [&](const char* name, Qt::GlobalColor colour) {
-        const auto id = library->createFreeform(QString::fromLatin1(name));
-        REQUIRE(edit->openFreeform(id));
-        const auto url = import_into_open_item(
-            facade, picture_on_disk(tmp.path / "in", std::string(name) + ".png", colour));
-        name_picture(facade, url);
-        REQUIRE(edit->save().isEmpty());
-        edit->cancel();
-        const auto own = ff::own_media_of(url);
-        REQUIRE(own);
-        REQUIRE(fs::exists(ff::own_media_path(facade.media_root(), *own)));
-        return std::pair{id, *own};
+        const auto made = saved_with_picture(facade, tmp.path, name, colour);
+        facade.slideEdit()->cancel();
+        REQUIRE(fs::exists(ff::own_media_path(facade.media_root(), made.second)));
+        return made;
     };
     const auto [loose, loose_own] = with_picture("Loose", Qt::green);
     const auto [filed, filed_own] = with_picture("Filed", Qt::blue);
@@ -349,12 +317,7 @@ TEST_CASE("Items deleted with a folder take their own files with them", "[app][f
 
 TEST_CASE("A library picture an item names is copied in as its own when it is saved", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
+    MediaFacade facade;
     const auto media_dir = facade.media_root();
     (void)picture_on_disk(media_dir / "images", "ab12.png", Qt::yellow);
     facade.media_repo()->upsert_file(MediaKind::Image, "ab12.png", "Lilies.png");
@@ -381,12 +344,7 @@ TEST_CASE("A library picture an item names is copied in as its own when it is sa
 
 TEST_CASE("A live item shows its own files, and keeps them while it is live", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
+    MediaFacade facade;
     const auto media_dir = facade.media_root();
     (void)picture_on_disk(media_dir / "images", "cd34.png", Qt::cyan);
     facade.media_repo()->upsert_file(MediaKind::Image, "cd34.png", "Banner.png");
