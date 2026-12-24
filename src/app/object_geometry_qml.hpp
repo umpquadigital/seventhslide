@@ -12,8 +12,8 @@
 
 namespace seventhslide::app {
 
-/// ``[{id, x, y, w|width, h|height, rotation, flipH|flip_h, flipV|flip_v}]``.
-/// Flip is only written when the row carries it (or ``hasFlip``).
+/// ``[{id, x, y, w, h, rotation, flipH, flipV}]``. Flip is only written when
+/// the row carries ``flipH``.
 [[nodiscard]] inline std::vector<freeform::ObjectGeometry> geometries_from_qml(
     const QVariantList& list)
 {
@@ -25,14 +25,13 @@ namespace seventhslide::app {
         g.id = m.value(QStringLiteral("id")).toString().toStdString();
         g.x = m.value(QStringLiteral("x")).toDouble();
         g.y = m.value(QStringLiteral("y")).toDouble();
-        g.w = m.value(QStringLiteral("w"), m.value(QStringLiteral("width"))).toDouble();
-        g.h = m.value(QStringLiteral("h"), m.value(QStringLiteral("height"))).toDouble();
+        g.w = m.value(QStringLiteral("w")).toDouble();
+        g.h = m.value(QStringLiteral("h")).toDouble();
         g.rotation = m.value(QStringLiteral("rotation")).toDouble();
-        if (m.contains(QStringLiteral("flipH")) || m.contains(QStringLiteral("flip_h"))
-            || m.contains(QStringLiteral("hasFlip"))) {
+        if (m.contains(QStringLiteral("flipH"))) {
             g.has_flip = true;
-            g.flip_h = m.value(QStringLiteral("flipH"), m.value(QStringLiteral("flip_h"))).toBool();
-            g.flip_v = m.value(QStringLiteral("flipV"), m.value(QStringLiteral("flip_v"))).toBool();
+            g.flip_h = m.value(QStringLiteral("flipH")).toBool();
+            g.flip_v = m.value(QStringLiteral("flipV")).toBool();
         }
         out.push_back(std::move(g));
     }
