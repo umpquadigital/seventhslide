@@ -137,7 +137,7 @@ void append_plain_line(SceneTextContent& content,
                                                           bool follow_demo)
 {
     SceneTextContent content;
-    content.box = song_box(theme);
+    content.box = painted_box(theme.song);
     content.z = theme.song.z;
     content.chords = theme.song.chords;
     const auto lines = sample_song_lines();
@@ -204,7 +204,7 @@ void append_plain_line(SceneTextContent& content,
 [[nodiscard]] SceneTextContent sample_bible_text_unwrapped(const theme::ResolvedTheme& theme)
 {
     SceneTextContent content;
-    content.box = bible_box(theme);
+    content.box = painted_box(theme.bible);
     content.z = theme.bible.z;
     append_plain_line(content, k_sample_bible_verses[0]);
     return content;

@@ -175,11 +175,9 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
     const theme::ResolvedTheme& theme,
     const std::optional<layout::BackgroundFill>& fill = std::nullopt);
 
-/// Lyrics text box of a resolved theme.
-[[nodiscard]] SceneTextBoxStyle song_box(const theme::ResolvedTheme& theme);
-
-/// Bible text box of a resolved theme.
-[[nodiscard]] SceneTextBoxStyle bible_box(const theme::ResolvedTheme& theme);
+/// ``box``, a resolved theme's body box, as painted: line height and letter
+/// spacing within what paint draws.
+[[nodiscard]] SceneTextBoxStyle painted_box(SceneTextBoxStyle box);
 
 /**
  * The painted rows of one song slide (``group_index`` into ``layout.groups``):
