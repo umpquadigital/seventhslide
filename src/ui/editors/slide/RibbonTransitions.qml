@@ -108,7 +108,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isFreeform
-        grow: true
         height: parent.height
         row1: [
             RibbonButton {
@@ -187,7 +186,6 @@ Row {
     // A background theme's one fade; a text theme has no background of its own.
     RibbonGroup {
         visible: tab.dialog.isTheme && !tab.dialog.isTextTheme
-        grow: true
         height: parent.height
         row1: [
             RibbonDropdown {

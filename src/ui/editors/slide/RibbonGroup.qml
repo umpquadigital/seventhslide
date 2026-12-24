@@ -14,8 +14,6 @@ Item {
     property alias tall: tallSlot.data
     /// The first group has no hairline.
     property bool first: false
-    /// Fills the room left on the ribbon (the last group).
-    property bool grow: false
 
     implicitWidth: tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
                    + column.implicitWidth + 2 * Style.ribbonGroupPad + (group.first ? 0 : 1)

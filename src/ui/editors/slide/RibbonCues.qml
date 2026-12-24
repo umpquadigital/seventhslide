@@ -146,7 +146,6 @@ Row {
         ]
     }
     RibbonGroup {
-        grow: true
         height: parent.height
         enabled: tab.lineControl && tab.textBox && !!tab.dialog.sel.cue_linked
         row1: [

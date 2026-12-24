@@ -171,7 +171,6 @@ Row {
         ]
     }
     RibbonGroup {
-        grow: true
         height: parent.height
         row1: [
             RibbonButton {
