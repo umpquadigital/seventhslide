@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
+#include "freeform_test_helpers.hpp"
 
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -17,12 +18,12 @@
 
 using seventhslide::freeform::Deck;
 using seventhslide::freeform::Document;
-using seventhslide::freeform::Editor;
 using seventhslide::freeform::Slide;
 using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
+using seventhslide::test::editor_of;
 
 namespace {
 
@@ -144,8 +145,7 @@ TEST_CASE("Under line control a slide is duplicated on its own output, with no l
 
 TEST_CASE("The editor duplicates the slide it is on, as one undo step", "[freeform][slide_copy]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     const auto before = ed.document();
     ed.select_slide(1);
     REQUIRE(ed.duplicate_slide());
@@ -231,12 +231,10 @@ TEST_CASE("Duplicating a slide copies what copying and pasting it does",
         first.transition->duration_ms = 500;
         first.notes = "Notes on " + deck.output_id;
     }
-    Editor duplicated;
-    duplicated.load(doc, "out-main");
+    auto duplicated = editor_of(doc);
     REQUIRE(duplicated.duplicate_slide());
 
-    Editor pasted;
-    pasted.load(doc, "out-main");
+    auto pasted = editor_of(doc);
     pasted.select_slide(0);
     REQUIRE(pasted.copy_slides());
     REQUIRE(pasted.paste());

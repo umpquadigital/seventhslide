@@ -1,6 +1,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "freeform_test_helpers.hpp"
+
 #include <seventhslide/freeform/background_copy.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -32,6 +34,7 @@ using seventhslide::freeform::collect_field_names;
 using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
+using seventhslide::test::editor_of;
 
 namespace {
 
@@ -55,8 +58,7 @@ Document load_fixture(const char* file)
 
 TEST_CASE("Editor add text is per-output and undoable", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.slide_count() == 1);
     REQUIRE(ed.current_slide()->objects.size() == 1);
@@ -79,8 +81,7 @@ TEST_CASE("Editor add text is per-output and undoable", "[freeform][editor]")
 
 TEST_CASE("Editor add indicator is a live object", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_indicator());
     REQUIRE(ed.current_slide()->objects.size() == 1);
     REQUIRE(ed.current_slide()->objects[0].type == ObjectType::Indicator);
@@ -94,8 +95,7 @@ TEST_CASE("Editor add indicator is a live object", "[freeform][editor]")
 
 TEST_CASE("Editor add clock is a live object", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_clock());
     REQUIRE(ed.current_slide()->objects.size() == 1);
     REQUIRE(ed.current_slide()->objects[0].type == ObjectType::Clock);
@@ -113,8 +113,7 @@ TEST_CASE("Editor adds a shape of the requested kind", "[freeform][editor]")
 {
     using seventhslide::geom::ShapeKind;
 
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(ShapeKind::Star));
     REQUIRE(ed.current_slide()->objects.size() == 1);
     const auto& obj = ed.current_slide()->objects[0];
@@ -133,8 +132,7 @@ TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill
 {
     using seventhslide::canvas::FillKind;
 
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(seventhslide::geom::ShapeKind::Ellipse));
     REQUIRE(ed.set_property("fill_picture_file", "ocean.png"));
     REQUIRE(ed.set_property("fill_picture_fit", "contain"));
@@ -155,8 +153,7 @@ TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][ed
     using seventhslide::geom::ShapeAdjust;
     using seventhslide::geom::ShapeKind;
 
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(ShapeKind::DoubleArrow));
 
     REQUIRE(ed.set_property("shape_head", 4.0));
@@ -173,8 +170,7 @@ TEST_CASE("Editor keeps a border width in range", "[freeform][editor]")
 {
     using seventhslide::geom::ShapeKind;
 
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(ShapeKind::Rectangle));
     REQUIRE(ed.set_property("stroke_width", 6.5));
     REQUIRE(ed.selected_item()->line.width == Catch::Approx(6.5));
@@ -191,8 +187,7 @@ TEST_CASE("Editor keeps a border width in range", "[freeform][editor]")
 
 TEST_CASE("Editor simple insert slide is global", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.slide_index() == 1);
@@ -212,8 +207,7 @@ TEST_CASE("Editor simple insert slide is global", "[freeform][editor]")
 
 TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "Hello {title}\n{-subtitle}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
@@ -250,8 +244,7 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
 
 TEST_CASE("Editor gives no field a section token's name", "[freeform][editor][fields]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     CHECK_FALSE(ed.add_field("current-verse"));
     CHECK_FALSE(ed.set_field("next-verse", "Two"));
     REQUIRE(ed.add_field("speaker"));
@@ -261,8 +254,7 @@ TEST_CASE("Editor gives no field a section token's name", "[freeform][editor][fi
 
 TEST_CASE("Editor add_field declares a field before any token uses it", "[freeform][editor][fields]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE_FALSE(ed.add_field("Speaker"));
     REQUIRE_FALSE(ed.add_field("speaker name"));
     REQUIRE(ed.add_field("speaker"));
@@ -280,8 +272,7 @@ TEST_CASE("Editor add_field declares a field before any token uses it", "[freefo
 
 TEST_CASE("Editor rename_field rewrites every token and carries the value", "[freeform][editor][fields]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "{title} — {title}\n{-title}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
@@ -300,8 +291,7 @@ TEST_CASE("Editor rename_field rewrites every token and carries the value", "[fr
 
 TEST_CASE("Editor delete_field strips the tokens it owned", "[freeform][editor][fields]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "Hi {name}, welcome", false, false, false));
     REQUIRE(ed.set_field("name", "Jane"));
@@ -339,8 +329,7 @@ TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues
     deck.slides[0].objects.push_back(box);
     normalize(doc);
 
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     const auto overlays = [&] { return ed.document().decks[0].slides[0].objects[0].cue_overlays; };
     // What the box shows for the first cue, and what it would show unstyled.
     const auto shown = [&] {
@@ -375,8 +364,7 @@ TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues
 
 TEST_CASE("Editor gesture records a single undo for geometry", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     const auto id = ed.selected_item()->id;
     const double before_x = ed.selected_item()->x;
@@ -400,8 +388,7 @@ TEST_CASE("Editor: a value refused inside a gesture leaves the box as it was", "
     // Typing holds a gesture open. The paragraph writers take the lines'
     // own spacing off before they read the value, so a refused one has
     // already written.
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "<p=before:50,after:25,indent:100>One\nTwo", false, false, false));
     const auto typed = ed.selected_item()->text;
@@ -423,8 +410,7 @@ TEST_CASE("Editor: a gesture over two slides is one undo step back to before bot
 {
     // Each slide's edit keeps that slide alone; once the gesture reaches a
     // second slide, its step has to be the whole document.
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     ed.select_slide(0);
     REQUIRE(ed.add_text());
@@ -459,8 +445,7 @@ TEST_CASE("Editor: edits of one slide and of the slide list undo and redo as one
 {
     // A step of one slide keeps where the slide was; inserts, deletes and
     // reorders between them move the slides about.
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     std::vector<Document> states{ed.document()};
     const auto made = [&](bool ok) {
         REQUIRE(ok);
@@ -509,8 +494,7 @@ TEST_CASE("Editor: edits of one slide and of the slide list undo and redo as one
 
 TEST_CASE("Editor: undo puts back an order of slides with no lines among them", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(load_fixture("line_control_fortress.json"), "out-main");
+    auto ed = editor_of(load_fixture("line_control_fortress.json"));
     ed.select_slide(0);
     REQUIRE(ed.duplicate_slide());  // a slide with no lines, between the two that have them
     const auto before = ed.document();
@@ -538,8 +522,7 @@ TEST_CASE("Editor: undo puts back an order of slides with no lines among them", 
 TEST_CASE("Editor: dirty is whether the document differs, edit by edit of single slides",
           "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     ed.select_slide(1);
     REQUIRE(ed.add_text());
@@ -588,8 +571,7 @@ TEST_CASE("Editor: dirty is whether the document differs, edit by edit of single
 
 TEST_CASE("Editor enabling line control synthesizes identity cues", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.set_line_control(true));
     REQUIRE(ed.line_control());
@@ -603,8 +585,7 @@ TEST_CASE("Editor enabling line control synthesizes identity cues", "[freeform][
 
 TEST_CASE("Editor set_cue_verse and insert inherit", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.set_line_control(true));
     REQUIRE(ed.set_cue_verse("Bridge", 2));
     REQUIRE(ed.document().cues[0].verse_type == "Bridge");
@@ -619,8 +600,7 @@ TEST_CASE("Editor set_cue_verse and insert inherit", "[freeform][editor]")
 
 TEST_CASE("Editor delete_cue is blocked when it would orphan a slide", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.set_line_control(true));
     ed.select_cue(0);
@@ -638,8 +618,7 @@ TEST_CASE("Editor delete_cue is blocked when it would orphan a slide", "[freefor
 
 TEST_CASE("Editor turns line control off only with a flatten", "[freeform][editor]")
 {
-    Editor ed;
-    ed.load(load_fixture("line_control_fortress.json"), "out-main");
+    auto ed = editor_of(load_fixture("line_control_fortress.json"));
     REQUIRE(ed.line_control());
     REQUIRE_FALSE(ed.can_disable_line_control());
     ed.select_cue(0);
@@ -683,8 +662,7 @@ TEST_CASE("Editor keeps the line when the output changes", "[freeform][editor]")
            {"slides", slides({"s4", "s5", "s6", "s7"})}}}},
     });
     normalize(doc);
-    Editor ed;
-    ed.load(doc, "LT");
+    auto ed = editor_of(doc, "LT");
 
     ed.select_cue(2);
     REQUIRE(ed.slide_index() == 2);
@@ -701,8 +679,7 @@ TEST_CASE("Editor keeps the line when the output changes", "[freeform][editor]")
 
 TEST_CASE("Editor set_slide_background is per-slide and undoable", "[freeform][editor][bg]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     ed.select_slide(0);
 
@@ -729,8 +706,7 @@ TEST_CASE("Editor set_slide_background is per-slide and undoable", "[freeform][e
 TEST_CASE("Editor set_slide_notes is per-slide, undoable, and no step for the same words",
           "[freeform][editor][notes]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.insert_slide());
     ed.select_slide(0);
     REQUIRE(ed.set_slide_notes("Welcome everyone."));
@@ -753,8 +729,7 @@ TEST_CASE("Editor set_slide_notes is per-slide, undoable, and no step for the sa
 
 TEST_CASE("Editor cue-linked boxes refuse typing and snapshot on unlink", "[freeform][editor][link]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.set_line_control(true));
     REQUIRE(ed.add_text());
     REQUIRE(ed.rename_cue("Owned"));
@@ -775,8 +750,7 @@ TEST_CASE("Editor cue-linked boxes refuse typing and snapshot on unlink", "[free
 
 TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freeform][editor][link]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.set_line_control(true));
     REQUIRE(ed.add_text());
     const auto obj_id = ed.selected_item()->id;
@@ -806,8 +780,7 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
 TEST_CASE("Typing into a box sets its words and flags as one step, selected or not",
           "[freeform][editor][text]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     const auto id = ed.selected_item()->id;
     const auto before = ed.selected_item()->text;
@@ -839,8 +812,7 @@ TEST_CASE("Typing into a box sets its words and flags as one step, selected or n
 TEST_CASE("Typing reaches only a text box that is there and not linked to cues",
           "[freeform][editor][text]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(seventhslide::geom::ShapeKind::Rectangle));
     const auto shape = ed.selected_item()->id;
     CHECK(ed.set_text(shape, "typed", false, false, false).error == "not a text object");
@@ -859,8 +831,7 @@ TEST_CASE("Typing reaches only a text box that is there and not linked to cues",
 TEST_CASE("Typing into a grouped box reaches that box, not the group's first",
           "[freeform][editor][text]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     const auto back = ed.selected_item()->id;
     REQUIRE(ed.add_text());
@@ -879,8 +850,7 @@ TEST_CASE("Typing into a grouped box reaches that box, not the group's first",
 
 TEST_CASE("A whole-box style rewrites a Freeform box's words", "[freeform][editor][text]")
 {
-    Editor ed;
-    ed.load(two_outputs(), "out-main");
+    auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_text());
     const auto id = ed.selected_item()->id;
     REQUIRE(ed.set_text(id, "One <b>two</b>", false, false, false));
@@ -906,8 +876,7 @@ TEST_CASE("Editor object transitions default Cut", "[freeform][editor][transitio
 {
     using seventhslide::model::Transition;
     using seventhslide::model::TransitionType;
-    Editor ed;
-    ed.load(make_document("t", {"out-main"}), "out-main");
+    auto ed = editor_of(make_document("t", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.selected_item());
     // A new object cuts.
@@ -939,8 +908,7 @@ std::vector<std::string> stack_ids(const Editor& ed)
 TEST_CASE("Editor stacking moves the selection through the slide", "[freeform][editor][zorder]")
 {
     using seventhslide::freeform::ZOrderOp;
-    Editor ed;
-    ed.load(make_document("z", {"out-main"}), "out-main");
+    auto ed = editor_of(make_document("z", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.add_text());
     REQUIRE(ed.add_text());
@@ -976,8 +944,7 @@ TEST_CASE("Editor stacking moves the selection through the slide", "[freeform][e
 TEST_CASE("Editor stacking keeps a multi-selection together", "[freeform][editor][zorder]")
 {
     using seventhslide::freeform::ZOrderOp;
-    Editor ed;
-    ed.load(make_document("z", {"out-main"}), "out-main");
+    auto ed = editor_of(make_document("z", {"out-main"}));
     for (int i = 0; i < 4; ++i) {
         REQUIRE(ed.add_text());
     }
@@ -1014,8 +981,7 @@ TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
     REQUIRE(doc.decks[0].slides[0].objects[1].z == 1);
     REQUIRE(doc.decks[0].slides[0].objects[2].z == 2);
 
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     REQUIRE_FALSE(ed.dirty());
     ed.select("o0");
     REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
@@ -1026,8 +992,7 @@ TEST_CASE("Editor groups expand selection and move as one undo", "[freeform][edi
 {
     using seventhslide::canvas::Align;
     using seventhslide::canvas::FlipAxis;
-    Editor ed;
-    ed.load(make_document("g", {"out-main"}), "out-main");
+    auto ed = editor_of(make_document("g", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.add_text());
     REQUIRE(ed.add_text());
@@ -1074,8 +1039,7 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
     using seventhslide::model::TransitionType;
     auto doc = make_document("Deck", {"out-main"});
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     const auto second = ed.document().decks[0].slides[1].id;
 
     // A copy lands on the slide it was asked for, whichever is current.

@@ -4,6 +4,7 @@
 
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/editor.hpp>
 
 #include <algorithm>
 #include <string>
@@ -65,6 +66,15 @@ namespace seventhslide::test {
     obj.z = z;
     slide->objects.push_back(std::move(obj));
     return freeform::EditResult::success();
+}
+
+/// An editor with ``doc`` open on output ``output_id``.
+[[nodiscard]] inline freeform::Editor editor_of(freeform::Document doc,
+                                                std::string output_id = "out-main")
+{
+    freeform::Editor ed;
+    ed.load(std::move(doc), std::move(output_id));
+    return ed;
 }
 
 }  // namespace seventhslide::test

@@ -24,10 +24,21 @@ using seventhslide::theme::ElementContext;
 using seventhslide::theme::ElementSet;
 using seventhslide::theme::default_elements;
 
-TEST_CASE("theme editor insert refuses a second exclusive binding", "[theme][editor]")
+namespace {
+
+/// An editor with ``elements`` open.
+[[nodiscard]] Editor editor_of(ElementSet elements)
 {
     Editor ed;
-    ed.load(default_elements());
+    ed.load(std::move(elements));
+    return ed;
+}
+
+}  // namespace
+
+TEST_CASE("theme editor insert refuses a second exclusive binding", "[theme][editor]")
+{
+    auto ed = editor_of(default_elements());
     REQUIRE(ed.current().size() == 2);
     REQUIRE_FALSE(ed.insert(ObjectType::Text, ElementBinding::Lyrics));
     REQUIRE(ed.current().size() == 2);
@@ -42,8 +53,7 @@ TEST_CASE("theme editor insert refuses a second exclusive binding", "[theme][edi
 
 TEST_CASE("Song, title and Bible designs hold any number of upcoming lines boxes", "[theme][editor][upcoming]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
     const auto* box = ed.selected_item();
     REQUIRE(box != nullptr);
@@ -72,8 +82,7 @@ TEST_CASE("a theme without a Web area gets one, once, filling the canvas", "[the
     // Every theme saved before web pages had an area lacks one.
     auto set = default_elements();
     std::erase_if(set.web, [](const auto& el) { return el.binding == ElementBinding::WebArea; });
-    Editor ed;
-    ed.load(set);
+    auto ed = editor_of(set);
     ed.set_context(ElementContext::Web);
     REQUIRE(ed.insert(ObjectType::Image, ElementBinding::WebArea));
     const auto* area = ed.selected_item();
@@ -88,8 +97,7 @@ TEST_CASE("a theme without a Web area gets one, once, filling the canvas", "[the
 
 TEST_CASE("theme editor insert gives the element the type and binding asked for", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     REQUIRE(ed.insert(ObjectType::Shape, ElementBinding::Static, "star"));
     const auto* shape = ed.selected_item();
     REQUIRE(shape != nullptr);
@@ -135,8 +143,7 @@ TEST_CASE("theme editor load puts every context in paint order", "[theme][editor
 
 TEST_CASE("theme editor reorder stamps z in tens", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     ed.select("te_lyrics");
     REQUIRE(ed.can_reorder_selected(ZOrderOp::Forward));
     REQUIRE(ed.reorder_selected(ZOrderOp::Forward));
@@ -149,8 +156,7 @@ TEST_CASE("theme editor reorder stamps z in tens", "[theme][editor]")
 
 TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     ed.select("te_lyrics");
     REQUIRE(ed.set_geometry("te_lyrics", 10.4, 20.6, 300, 200, 0));
     REQUIRE(ed.selected_item()->object.x == 10);
@@ -170,8 +176,7 @@ TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
 
 TEST_CASE("theme editor field clamps and text persist", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(ElementSet{});
+    auto ed = editor_of(ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
     REQUIRE(ed.set_property("font_size", 4));
     REQUIRE(ed.selected_item()->object.font_size == 8);
@@ -187,8 +192,7 @@ TEST_CASE("theme editor field clamps and text persist", "[theme][editor]")
 
 TEST_CASE("A theme's typed text is one step, and the same text again none", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(ElementSet{});
+    auto ed = editor_of(ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
     const auto id = ed.selected_id();
     const auto before = ed.selected_item()->object.text;
@@ -206,8 +210,7 @@ TEST_CASE("A theme's typed text is one step, and the same text again none", "[th
 TEST_CASE("A theme's whole-box style and transition go to the selected element",
           "[theme][editor]")
 {
-    Editor ed;
-    ed.load(ElementSet{});
+    auto ed = editor_of(ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
     REQUIRE(ed.set_text(ed.selected_id(), "One", false, false, false));
 
@@ -225,8 +228,7 @@ TEST_CASE("A theme's whole-box style and transition go to the selected element",
 TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no words of their own",
           "[theme][editor]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     seventhslide::model::SpanAttrs bold;
     bold.bold = true;
     seventhslide::model::SpanAttrs italic;
@@ -252,8 +254,7 @@ TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no wo
 
 TEST_CASE("theme editor gesture coalesces geometry into one undo", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     ed.select("te_lyrics");
     const double x0 = ed.selected_item()->object.x;
     ed.begin_gesture();
@@ -270,8 +271,7 @@ TEST_CASE("theme editor: a gesture that moves to another context is one undo ste
 {
     // The gesture's step starts as the song context alone, and takes the
     // whole set once the gesture reaches the Bible context.
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     const ElementSet start = ed.set();
     const auto song = ed.current().front().object;
     ed.set_context(ElementContext::Bible);
@@ -507,8 +507,7 @@ TEST_CASE("theme editor groups, aligns, and locks the selection", "[theme][edito
 {
     using seventhslide::canvas::Align;
     using seventhslide::canvas::FlipAxis;
-    Editor ed;
-    ed.load(default_elements());
+    auto ed = editor_of(default_elements());
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
     const auto a = ed.selected_id();
     REQUIRE(ed.set_geometry(a, 40, 40, 80, 40, 0));
@@ -552,8 +551,7 @@ TEST_CASE("a failed group leaves every object as it was", "[freeform][edit][layo
 
 TEST_CASE("theme editor takes only the vertical alignments the ribbon offers", "[theme][editor]")
 {
-    Editor ed;
-    ed.load(ElementSet{});
+    auto ed = editor_of(ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
     // Stored themes may say "center" (read as middle); the editor takes only
     // the names the ribbon offers.
