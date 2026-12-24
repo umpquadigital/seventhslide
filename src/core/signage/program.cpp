@@ -5,7 +5,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <iterator>
 #include <map>
 #include <utility>
 
@@ -50,7 +49,6 @@ model::SignageProgram new_program(std::string name, std::string time_zone)
     program.name = std::move(name);
     program.time_zone = std::move(time_zone);
     program.outputs.push_back(theme::new_output("Main", {}, model::new_program_output_id()));
-    program.stacks = model::normalize_stacks({});
     program.stack_type_defaults = model::normalize_type_defaults({}, program.stacks);
     for (const auto& stack : program.stacks) {
         program.stack_loops.emplace(stack.id, true);

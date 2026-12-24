@@ -114,15 +114,12 @@ bool Runner::turn_over(const std::string& stack_id,
         && session_.program_media_ended(stack_id)) {
         return true;
     }
-    if (probe.in_trouble && probe.in_trouble(stack_id)) {
-        const auto since = trouble_since_.try_emplace(stack_id, now).first->second;
-        if (now - since >= k_fail_ms) {
-            problems_.insert_or_assign(id, EntryProblem::Failed);
-            return true;
-        }
-        return false;
+    const auto since = trouble_since_.find(stack_id);
+    if (since != trouble_since_.end() && now - since->second >= k_fail_ms && probe.in_trouble
+        && probe.in_trouble(stack_id)) {
+        problems_.insert_or_assign(id, EntryProblem::Failed);
+        return true;
     }
-    trouble_since_.erase(stack_id);
     return false;
 }
 
@@ -159,7 +156,6 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
         shown.emplace(stack_id, state.playing);
         if (state.playing && turn_over(stack_id, *state.playing, now, probe)) {
             state.playing.reset();
-            trouble_since_.erase(stack_id);
             ended.insert(stack_id);
         }
     }
@@ -189,19 +185,13 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
     // What each stack showed and what it plays now: what differs, or what
     // plays again after its turn ended, lands; a stack left with nothing
     // clears.
-    std::set<std::string, std::less<>> stacks;
-    for (const auto& [id, was] : shown) {
-        stacks.insert(id);
+    for (const auto& [stack_id, state] : planned.stacks) {
+        shown.try_emplace(stack_id);
     }
-    for (const auto& [id, state] : planned.stacks) {
-        stacks.insert(id);
-    }
-    for (const auto& stack_id : stacks) {
-        const auto before = shown.find(stack_id);
+    for (const auto& [stack_id, was] : shown) {
         const auto after = planned.stacks.find(stack_id);
-        const auto was = before == shown.end() ? std::nullopt : before->second;
         const auto is = after == planned.stacks.end() ? std::nullopt : after->second.playing;
-        if ((was == is && !(is && ended.contains(stack_id))) || (!was && !is)) {
+        if (was == is && !(is && ended.contains(stack_id))) {
             continue;
         }
         out.changed = true;
@@ -222,18 +212,15 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
         }
     }
 
+    std::erase_if(problems_, [&](const auto& p) {
+        return p.second == EntryProblem::NotReady
+               || std::ranges::find(entries, p.first, &PlanEntry::id) == entries.end();
+    });
     for (const auto& e : entries) {
-        const bool passed_over = is_due(e, now) && !probe.ready.contains(e.id);
-        const auto it = problems_.find(e.id);
-        if (passed_over) {
+        if (is_due(e, now) && !probe.ready.contains(e.id)) {
             problems_.insert_or_assign(e.id, EntryProblem::NotReady);
-        } else if (it != problems_.end() && it->second == EntryProblem::NotReady) {
-            problems_.erase(it);
         }
     }
-    std::erase_if(problems_, [&](const auto& p) {
-        return std::ranges::find(entries, p.first, &PlanEntry::id) == entries.end();
-    });
 
     out.wake = planned.next_change;
     for (const auto& [stack_id, since] : trouble_since_) {
@@ -258,13 +245,11 @@ std::optional<std::int64_t> Runner::kept_before(std::int64_t id,
     return std::nullopt;
 }
 
-bool Runner::stop()
+void Runner::stop()
 {
-    bool cleared = false;
     for (const auto& [stack_id, state] : states_) {
         if (state.playing) {
             (void)session_.clear_stack(stack_id);
-            cleared = true;
         }
     }
     // Each stack it stepped steps again as it did before.
@@ -278,7 +263,6 @@ bool Runner::stop()
     ran_out_.clear();
     trouble_since_.clear();
     problems_.clear();
-    return cleared;
 }
 
 }  // namespace seventhslide::signage

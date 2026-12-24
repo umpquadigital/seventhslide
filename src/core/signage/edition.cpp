@@ -25,6 +25,7 @@
 #include <charconv>
 #include <iterator>
 #include <limits>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -135,7 +136,7 @@ void read_program_value(const json& v, EditionContent& out)
             {"speed_ms", e.speed_ms}};
 }
 
-[[nodiscard]] json font_value(const EditionFont& f)
+[[nodiscard]] json font_value(const db::LibraryFont& f)
 {
     return {{"family", f.family}, {"bold", f.bold}, {"italic", f.italic}, {"variable", f.variable}};
 }
@@ -158,6 +159,26 @@ static_assert(std::size(k_kind_names) == static_cast<std::size_t>(Font) + 1);
 [[nodiscard]] std::string entry_name(Kind kind, std::string_view of)
 {
     return of.empty() ? kind_name(kind) : kind_name(kind) + "/" + std::string(of);
+}
+
+/// The files ``content`` uses, by path under the media folder: each entry's
+/// (``needs_of``), its outputs' theme backgrounds, and its fonts'.
+[[nodiscard]] std::set<std::string> edition_files(const EditionContent& content)
+{
+    std::set<std::string> out;
+    for (const auto& oc : content.program.outputs) {
+        for (auto& path : db::files_owned("signage_outputs", oc.id, oc.to_persist_dict())) {
+            out.insert(std::move(path));
+        }
+    }
+    for (const auto& e : content.program.entries) {
+        const auto needs = needs_of(e.item_type, e.data);
+        out.insert(needs.files.begin(), needs.files.end());
+    }
+    for (const auto& f : content.fonts) {
+        out.insert(std::string(model::k_fonts_subdir) + "/" + f.filename);
+    }
+    return out;
 }
 
 /// Writes an edition's parts, an entry at a time.
@@ -377,31 +398,13 @@ std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_
             families.insert(util::to_lower(f));
         }
     }
-    for (const auto& face : db::FontRepository(db).list_faces()) {
+    for (auto& face : db::FontRepository(db).list_faces()) {
         if (families.contains(util::to_lower(face.family)) && db::is_media_file_name(face.filename)) {
-            out.fonts.push_back({face.family, face.bold, face.italic, face.variable, face.filename});
+            out.fonts.push_back(std::move(face));
         }
     }
-    std::ranges::sort(out.fonts, {}, &EditionFont::filename);
+    std::ranges::sort(out.fonts, {}, &db::LibraryFont::filename);
     out.program = std::move(*program);
-    return out;
-}
-
-std::set<std::string> edition_files(const EditionContent& content)
-{
-    std::set<std::string> out;
-    for (const auto& oc : content.program.outputs) {
-        for (auto& path : db::files_owned("signage_outputs", oc.id, oc.to_persist_dict())) {
-            out.insert(std::move(path));
-        }
-    }
-    for (const auto& e : content.program.entries) {
-        const auto needs = needs_of(e.item_type, e.data);
-        out.insert(needs.files.begin(), needs.files.end());
-    }
-    for (const auto& f : content.fonts) {
-        out.insert(std::string(model::k_fonts_subdir) + "/" + f.filename);
-    }
     return out;
 }
 
@@ -555,9 +558,11 @@ EditionContent read_edition(const EditionIndex& index,
                 if (!db::is_media_file_name(of) || !fonts.insert(of).second) {
                     malformed("a font that is not one, or given twice");
                 }
-                out.fonts.push_back({text(value, "family"), jr::bool_or(value, "bold", false),
-                                     jr::bool_or(value, "italic", false), jr::bool_or(value, "variable", false),
-                                     of});
+                out.fonts.push_back({.filename = of,
+                                     .family = text(value, "family"),
+                                     .bold = jr::bool_or(value, "bold", false),
+                                     .italic = jr::bool_or(value, "italic", false),
+                                     .variable = jr::bool_or(value, "variable", false)});
                 break;
             }
         }

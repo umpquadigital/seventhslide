@@ -25,7 +25,6 @@
 #include "seventhslide/session/timer_board.hpp"
 #include "seventhslide/signage/needs.hpp"
 #include "seventhslide/util/leaf_filename.hpp"
-#include "seventhslide/util/strings.hpp"
 
 #include <QTimeZone>
 
@@ -125,19 +124,6 @@ private:
     Player::Factories factories_;
 };
 
-/// The library fonts ``content`` carries, as the registry finds them, their
-/// files under ``media``.
-[[nodiscard]] fonts::FontIndex font_index(const signage::EditionContent& content, const fs::path& media)
-{
-    fonts::FontIndex index;
-    for (const auto& face : content.fonts) {
-        const auto* style = face.bold ? (face.italic ? "Bold Italic" : "Bold") : (face.italic ? "Italic" : "Regular");
-        index[util::to_lower(face.family)].push_back(
-            fonts::FontFaceEntry{style, media / std::string(model::k_fonts_subdir) / face.filename, face.variable});
-    }
-    return index;
-}
-
 }  // namespace
 
 std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
@@ -148,9 +134,7 @@ std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
     }
     const auto source = model::live_source_from_item_data(entry.data);
     if (const auto set = sources.find(model::live_source_key(source)); set != sources.end()) {
-        for (const auto& [key, value] : set->second.items()) {
-            entry.data[key] = value;
-        }
+        entry.data.update(set->second);
         return entry;
     }
     if (source.kind == model::k_live_kind_ndi || source.kind == model::k_live_kind_stream) {
@@ -214,7 +198,8 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     }
     // The one playing goes first: one show at a time on the screens.
     stop();
-    previews_.fonts().set_library_fonts(font_index(content, media));
+    previews_.fonts().set_library_fonts(
+        app::FontStore::index_of(content.fonts, media / model::k_fonts_subdir));
     previews_.measurer().clear_cache();
 
     show_ = std::make_unique<Show>(program, previews_, media, factories_, audio_);

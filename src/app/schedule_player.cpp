@@ -72,7 +72,7 @@ void SchedulePlayer::stop()
     }
     playing_ = false;
     wake_->stop();
-    (void)runner_.stop();
+    runner_.stop();
     emit liveChanged();
     emit ran();
 }

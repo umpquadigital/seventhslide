@@ -256,12 +256,18 @@ std::string FontStore::remove_family(std::string_view family)
 
 fonts::FontIndex FontStore::library_index()
 {
+    return index_of(library_faces(), folder_);
+}
+
+fonts::FontIndex FontStore::index_of(const std::vector<db::LibraryFont>& faces,
+                                     const std::filesystem::path& folder)
+{
     fonts::FontIndex index;
-    for (const auto& face : library_faces()) {
+    for (const auto& face : faces) {
         const auto style = face.bold ? (face.italic ? "Bold Italic" : "Bold")
                                      : (face.italic ? "Italic" : "Regular");
         index[util::to_lower(face.family)].push_back(
-            fonts::FontFaceEntry{style, folder_ / face.filename, face.variable});
+            fonts::FontFaceEntry{style, folder / face.filename, face.variable});
     }
     return index;
 }

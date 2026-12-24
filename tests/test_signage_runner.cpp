@@ -176,8 +176,7 @@ struct Show final : IStepTimer {
             session.attach_players();
         }
         for (const auto& id : {main, lobby}) {
-            const auto it = runner.states().find(id);
-            const auto entry = it == runner.states().end() ? std::nullopt : it->second.playing;
+            const auto entry = on(id);
             const auto last = std::find_if(timeline.rbegin(), timeline.rend(),
                                            [&](const Change& c) { return c.stack == id; });
             const auto was = last == timeline.rend() ? std::nullopt : last->entry;
@@ -205,6 +204,13 @@ struct Show final : IStepTimer {
             runner.stepped(clock.run(session, now));
             out = run();
         }
+    }
+
+    /// ``publish`` what was edited and play on until ``until``.
+    void play(Instant until)
+    {
+        publish();
+        drive(until);
     }
 
     [[nodiscard]] std::optional<std::int64_t> on(const std::string& stack) const
@@ -236,8 +242,7 @@ TEST_CASE("Each step shows for its speed, and the entry ends after its last", "[
 {
     Show show;
     show.entries = {make(1, "song", song_data(3), 8 * k_second), make(2, "song", song_data(2), 8 * k_second)};
-    show.publish();
-    show.drive(5 * k_minute);
+    show.play(5 * k_minute);
     const std::vector<Change> want{{0, show.main, 1}, {24 * k_second, show.main, 2},
                                    {40 * k_second, show.main, std::nullopt}};
     CHECK(show.changes(show.main) == want);
@@ -252,8 +257,7 @@ TEST_CASE("A picture shows for its time, and one Until it ends holds its stack u
     Show show;
     show.entries = {image(1, 10 * k_second), image(2, 0, std::nullopt, k_minute),
                     image(3, 10 * k_second)};
-    show.publish();
-    show.drive(5 * k_minute);
+    show.play(5 * k_minute);
     const std::vector<Change> want{{0, show.lobby, 1},
                                    {10 * k_second, show.lobby, 2},
                                    {k_minute, show.lobby, 3},
@@ -267,8 +271,7 @@ TEST_CASE("A video plays to its end, or loops for a set time", "[signage][runner
     Show show;
     show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0),
                     make(2, "video", {{"filename", "loop.mp4"}}, 30 * k_second)};
-    show.publish();
-    show.drive(10 * k_minute);
+    show.play(10 * k_minute);
     // To the end: it plays until its file ends, however long that is.
     CHECK(show.on(show.main) == 1);
     CHECK_FALSE(show.session.service_items()[0].data.value("loop", true));
@@ -296,8 +299,7 @@ TEST_CASE("A video switched between To the end and a set time loops, or stops, w
 {
     Show show;
     show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0)};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     const auto* stack = show.session.find_stack(show.main);
     REQUIRE(stack != nullptr);
     const auto instance = stack->program.media_instance();
@@ -323,8 +325,7 @@ TEST_CASE("An entry alone on a stack with Loop on plays again from its start aft
     Show show;
     show.looping = {show.main};
     show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0)};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     const auto* stack = show.session.find_stack(show.main);
     REQUIRE(stack != nullptr);
     const auto first = stack->program.media_instance();
@@ -344,8 +345,7 @@ TEST_CASE("An end in the middle of a step takes the entry off at once", "[signag
     show.looping = {show.main};
     show.entries = {make(1, "song", song_data(4), 8 * k_second, std::nullopt, 12 * k_second),
                     make(2, "song", song_data(1), 8 * k_second)};
-    show.publish();
-    show.drive(13 * k_second);
+    show.play(13 * k_second);
     const std::vector<Change> want{{0, show.main, 1}, {12 * k_second, show.main, 2}};
     CHECK(show.changes(show.main) == want);
     // The next entry has its whole step from when it came in.
@@ -368,8 +368,7 @@ TEST_CASE("An entry in trouble for ten seconds fails: it is reported and its tur
     show.trouble = [&](std::string_view stack) {
         return stack == show.main && show.on(show.main) == 1;
     };
-    show.publish();
-    show.drive(9 * k_second);
+    show.play(9 * k_second);
     CHECK(show.on(show.main) == 1);
     CHECK(show.runner.problems().empty());
     show.drive(10 * k_second);
@@ -383,13 +382,52 @@ TEST_CASE("An entry in trouble for ten seconds fails: it is reported and its tur
     CHECK_FALSE(show.runner.problems().contains(1));
 }
 
+TEST_CASE("Trouble that passes and comes again counts afresh", "[signage][runner]")
+{
+    Show show;
+    show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0),
+                    make(2, "song", song_data(1), 8 * k_second)};
+    const auto trouble = [&](std::string_view stack) {
+        return stack == show.main && show.on(show.main) == 1;
+    };
+    show.trouble = trouble;
+    show.play(9 * k_second);
+    show.trouble = {};
+    show.drive(9 * k_second);
+    show.trouble = trouble;
+    // In trouble again from 9 seconds: ten seconds of it are up at 19.
+    show.drive(18 * k_second);
+    CHECK(show.on(show.main) == 1);
+    CHECK(show.runner.problems().empty());
+    show.drive(19 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.runner.problems().contains(1));
+}
+
+TEST_CASE("An entry alone on a stack with Loop on that stays in trouble is tried anew every ten seconds",
+          "[signage][runner]")
+{
+    Show show;
+    show.looping = {show.main};
+    show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0)};
+    show.trouble = [&](std::string_view stack) { return stack == show.main; };
+    show.play(9 * k_second);
+    const auto* stack = show.session.find_stack(show.main);
+    REQUIRE(stack != nullptr);
+    const auto first = stack->program.media_instance();
+    show.drive(10 * k_second);
+    CHECK(show.on(show.main) == 1);
+    CHECK(stack->program.media_instance() != first);
+    // Its trouble counts from when it landed again.
+    CHECK(show.run().wake == 20 * k_second);
+}
+
 TEST_CASE("A due entry whose files are not here is passed over and reported", "[signage][runner]")
 {
     Show show;
     show.entries = {image(1, 10 * k_second), image(2, 10 * k_second)};
     show.not_ready = {1};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     CHECK(show.on(show.lobby) == 2);
     REQUIRE(show.runner.problems().contains(1));
     CHECK(show.runner.problems().at(1) == EntryProblem::NotReady);
@@ -405,14 +443,12 @@ TEST_CASE("Edits to a playing entry apply at once", "[signage][runner]")
     show.looping = {show.main};
     show.entries = {make(1, "song", song_data(5), 10 * k_second),
                     make(2, "song", song_data(1), 10 * k_second)};
-    show.publish();
-    show.drive(5 * k_second);
+    show.play(5 * k_second);
 
     SECTION("A new speed applies from the next step")
     {
         show.entries[0].entry.speed_ms = 2 * k_second;
-        show.publish();
-        show.drive(9 * k_second);
+        show.play(9 * k_second);
         // The step on now keeps its time: 10 seconds from 0.
         CHECK(show.line(show.main) == 0);
         show.drive(10 * k_second);
@@ -426,8 +462,7 @@ TEST_CASE("Edits to a playing entry apply at once", "[signage][runner]")
     SECTION("A new end applies from now")
     {
         show.entries[0].ends = 7 * k_second;
-        show.publish();
-        show.drive(6 * k_second);
+        show.play(6 * k_second);
         CHECK(show.on(show.main) == 1);
         show.drive(7 * k_second);
         CHECK(show.on(show.main) == 2);
@@ -435,15 +470,13 @@ TEST_CASE("Edits to a playing entry apply at once", "[signage][runner]")
     SECTION("An entry removed is taken off, and the next plays")
     {
         show.entries.erase(show.entries.begin());
-        show.publish();
-        show.drive(show.now);
+        show.play(show.now);
         CHECK(show.on(show.main) == 2);
     }
     SECTION("An entry moved to another stack plays there, and its old stack moves on")
     {
         show.entries[0].entry.data["stack_id"] = show.lobby;
-        show.publish();
-        show.drive(show.now);
+        show.play(show.now);
         CHECK(show.on(show.lobby) == 1);
         CHECK(show.on(show.main) == 2);
     }
@@ -457,12 +490,10 @@ TEST_CASE("A stack whose playing entry is removed goes on after the one before i
     for (std::int64_t id = 1; id <= 4; ++id) {
         show.entries.push_back(make(id, "song", song_data(1), 10 * k_second));
     }
-    show.publish();
-    show.drive(25 * k_second);
+    show.play(25 * k_second);
     REQUIRE(show.on(show.main) == 3);
     show.entries.erase(show.entries.begin() + 2);
-    show.publish();
-    show.drive(show.now);
+    show.play(show.now);
     CHECK(show.on(show.main) == 4);
 }
 
@@ -472,8 +503,7 @@ TEST_CASE("An entry whose stack is gone plays on its content's stack", "[signage
     auto song = make(1, "song", song_data(1), 8 * k_second);
     song.entry.data["stack_id"] = show.lobby;
     show.entries = {song};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     CHECK(show.on(show.lobby) == 1);
     show.runner.stop();
     auto stacks = show.session.stack_defs();
@@ -491,8 +521,7 @@ TEST_CASE("What else is put on a stack ends the turn of the entry it replaced", 
     show.looping = {show.main};
     show.entries = {make(1, "song", song_data(3), 10 * k_second),
                     make(2, "song", song_data(3), 10 * k_second)};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     CHECK(show.on(show.main) == 1);
     (void)show.session.select_service_item(1, false, seventhslide::session::Land::Live);
     show.drive(2 * k_second);
@@ -507,11 +536,10 @@ TEST_CASE("Stopping clears what the schedule plays, and leaves the rest", "[sign
     operators.interval_ms = 5000;
     show.session.set_auto_advance(show.lobby, operators);
     show.entries = {image(1, 0)};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     CHECK(show.on(show.lobby) == 1);
     CHECK_FALSE(show.session.auto_advance(show.lobby).enabled);
-    CHECK(show.runner.stop());
+    show.runner.stop();
     CHECK(show.runner.states().empty());
     CHECK(show.session.occupied_stacks().empty());
     // The stack steps again as the operator had it.
@@ -540,8 +568,7 @@ TEST_CASE("A week of a realistic schedule plays as the rules say", "[signage][ru
         show.entries.push_back(image(id++, 0, d * k_day + 6 * k_hour, d * k_day + 11 * k_hour));
         show.entries.push_back(image(id++, 0, d * k_day + 11 * k_hour, d * k_day + 15 * k_hour));
     }
-    show.publish();
-    show.drive(7 * k_day);
+    show.play(7 * k_day);
 
     // Lobby: each menu at its start, taken off at its end, and clear at night.
     std::vector<Change> lobby;
@@ -590,8 +617,7 @@ TEST_CASE("An audio entry fades by the fades its copy keeps, not the library fil
     show.session.set_audio_file_fades({{"hymn.mp3", {{"fade_in_ms", 4000}}}});
     auto kept = make(1, "audio", {{"filename", "hymn.mp3"}, {"audio_fades", {{"fade_in_ms", 1500}}}}, 0);
     show.entries = {kept};
-    show.publish();
-    show.drive(k_second);
+    show.play(k_second);
     const auto fades = show.session.audio_fades_on(show.main);
     REQUIRE_FALSE(fades.empty());
     // The content tier comes first by default: the copy's fade in, 1.5 s.

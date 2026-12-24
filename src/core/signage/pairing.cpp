@@ -59,12 +59,7 @@ std::string pairing_code(std::string_view computer_fingerprint, std::string_view
 
 std::string pairing_digits(std::string_view typed)
 {
-    std::string digits;
-    for (const char c : typed) {
-        if (util::is_digit(c)) {
-            digits += c;
-        }
-    }
+    auto digits = util::digits_in(typed);
     return digits.size() == static_cast<std::size_t>(k_pairing_code_digits) ? digits : std::string();
 }
 

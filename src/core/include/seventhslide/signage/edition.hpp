@@ -50,7 +50,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -99,16 +98,6 @@ struct EditionIndex {
 /// The SHA-256 of the index as written: the edition's name, lower-case hex.
 [[nodiscard]] std::string edition_hash(const EditionIndex& index);
 
-/// A library font face an edition carries.
-struct EditionFont {
-    std::string family;
-    bool bold = false;
-    bool italic = false;
-    bool variable = false;
-    /// Its file, under the media folder's ``fonts``.
-    std::string filename;
-};
-
 /// What an edition holds.
 struct EditionContent {
     /// Its settings, outputs and entries. Read back, the program and its
@@ -121,17 +110,16 @@ struct EditionContent {
     /// source's key (``model::live_source_key``): a live source item's data.
     std::map<std::string, nlohmann::json> sources;
     std::string ccli_licence;
-    std::vector<EditionFont> fonts;
+    /// The library's faces of the families the program names. Only what draws
+    /// one is sent (its file, family, bold, italic and variable): the rest is
+    /// empty when read back.
+    std::vector<db::LibraryFont> fonts;
 };
 
 /// Program ``program_id`` of ``db`` as machine ``machine`` would be sent it.
 /// None when there is no such program.
 [[nodiscard]] std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_t program_id,
                                                                  std::string_view machine);
-
-/// The files ``content`` uses, by path under the media folder: each entry's
-/// (``needs_of``), its outputs' theme backgrounds, and its fonts'.
-[[nodiscard]] std::set<std::string> edition_files(const EditionContent& content);
 
 /// An edition made: its index, and its parts' bytes by SHA-256.
 struct Edition {

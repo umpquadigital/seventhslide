@@ -150,7 +150,6 @@ struct Playing {
     [[nodiscard]] nlohmann::json to_json() const;
     /// None for what is no such record.
     [[nodiscard]] static std::optional<Playing> from_json(const nlohmann::json& j);
-    friend bool operator==(const Playing&, const Playing&) = default;
 };
 
 struct MachineOptions {
