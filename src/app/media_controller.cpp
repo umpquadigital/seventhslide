@@ -797,19 +797,6 @@ QVariantMap MediaController::arrival(MediaKindQml::Kind kind, const QString& fil
     return place ? arrival_at(place->sync_path) : QVariantMap{};
 }
 
-std::filesystem::path MediaController::resolve_media_path(const QString& subdir,
-                                                      const QString& filename) const
-{
-    const auto sub = subdir.trimmed().toLower().toStdString();
-    // A Freeform's own file whole (its URL says where it is); anything else
-    // by its leaf.
-    auto fn = filename.toStdString();
-    if (!freeform::own_media_of(fn)) {
-        fn = util::leaf_filename(fn);
-    }
-    return library_.resolve_media_path(sub, fn);
-}
-
 QString MediaController::mediaFilePatterns(MediaKindQml::Kind kind) const
 {
     const auto mk = MediaKindQml::to_db(kind);
