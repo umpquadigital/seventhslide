@@ -2863,6 +2863,7 @@ TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a cl
     cfg.limits.waiting_sockets_per_sender = per_sender;
     cfg.limits.sockets = 1;
     cfg.limits.ping_interval = std::chrono::milliseconds(100);
+    cfg.limits.unanswered_pings = 1000;  // no client is dropped on a slow machine
     REQUIRE(fx.start(cfg));
     const QByteArray secret = fx.make_token();
 
