@@ -2558,6 +2558,8 @@ TEST_CASE("RemoteServer: a socket with no token may send one first", "[remote][t
     // A page on another site, which a browser lets set no header: let in to
     // send its token, and sent nothing until then.
     Client page(QStringLiteral("http://dashboard.example"));
+    QElapsedTimer clock;  // from before the server's own wait begins
+    clock.start();
     page.socket.open(socket_request(fx));
     REQUIRE(wait_connected(page));
     CHECK(fx.server.client_count() == 0);
@@ -2592,8 +2594,6 @@ TEST_CASE("RemoteServer: a socket with no token may send one first", "[remote][t
     }
     SECTION("nothing in time: closed")
     {
-        QElapsedTimer clock;
-        clock.start();
         REQUIRE(page.wait_ended());
         CHECK(clock.elapsed() >= k_auth_wait.count() - 100);
         CHECK(page.socket.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
