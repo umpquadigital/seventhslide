@@ -95,7 +95,7 @@ ALLOWED = {
     "test_library_store.cpp": (750, 0, "the settles of its computers' links (settle: 250 ms each)"),
     "test_library_sync.cpp": (5700, 0, "the join's wait while files keep coming, and a pause that "
                                        "must hold"),
-    "test_link.cpp": (75220, 1, "a raw peer reads what comes for a while (RawPeer::run), what must "
+    "test_link.cpp": (75200, 1, "a raw peer reads what comes for a while (RawPeer::run), what must "
                                 "not be asked for or come, connections let in, limited and timed out "
                                 "on the link's own clock, and the hidden benches, and the settles of "
                                 "its computers' links (settle, settle_all: 250 ms each)"),
@@ -113,7 +113,7 @@ ALLOWED = {
                                          "spaced over a connection's time, a socket and a thumbnail "
                                          "kept past it, a request held while another arrives, and "
                                          "one not drawn before its time"),
-    "test_server.cpp": (17855, 0, "a starting server polled, and a pause that must not come, and the "
+    "test_server.cpp": (17850, 0, "a starting server polled, and a pause that must not come, and the "
                                   "settles of its computers' links (settle, settle_all: 250 ms each)"),
     "test_server_config.cpp": (1750, 0, "the settles of its computers' links (settle, settle_all: "
                                         "250 ms each)"),
@@ -139,7 +139,7 @@ ALLOWED = {
     "test_slide_editor_ui.cpp": (940, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
-    "test_sync_app.cpp": (37470, 0, "the holds and pauses the sync waits out, an edit nothing says "
+    "test_sync_app.cpp": (37450, 0, "the holds and pauses the sync waits out, an edit nothing says "
                                     "was seen, what is refused without a word, a Sync Now that must "
                                     "not end yet, the window let draw, and the hidden screenshots, "
                                     "and the settles of its computers' links (settle, settle_all: "

@@ -12,6 +12,7 @@
 #include "facade_all.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
+#include "held_thread_helpers.hpp"
 #include "join_progress.hpp"
 #include "operator_ui.hpp"
 #include "shipped_fonts.hpp"
@@ -71,6 +72,7 @@ using Catch::Matchers::ContainsSubstring;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
 using seventhslide::test::file_bytes;
+using seventhslide::test::HeldThread;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
 using seventhslide::test::write_file_bytes;
@@ -357,13 +359,7 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     // the same. The file comes no further for now (the church's thread for
     // reading files through, held).
     laptop.sync->link().set_hold_for_media(200);
-    std::atomic<bool> let_go = false;
-    church.sync->link().shared().checks.start([&] {
-        while (!let_go) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-    });
-    const auto release = qScopeGuard([&] { let_go = true; });
+    HeldThread checks(church.sync->link().shared().checks);
     seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
     QObject* bar = ui.find_component("AppBar");
     REQUIRE(bar != nullptr);
@@ -400,7 +396,7 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     run_events_for(1500);
     CHECK_FALSE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
     CHECK(arriving(laptop, id));
-    let_go = true;
+    checks.release();
 
     // All of it here, it is not opened by itself: the laptop's own library
     // stays open.
@@ -615,16 +611,7 @@ TEST_CASE("A file on its way says so at both ends: nothing is up to date yet", "
     REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
 
     // The church's thread for reading files through, held: the file stays on its way.
-    std::atomic<bool> let_go = false;
-    std::atomic<bool> holding = false;
-    church.sync->link().shared().checks.start([&] {
-        holding = true;
-        while (!let_go) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-    });
-    const auto release = qScopeGuard([&] { let_go = true; });
-    REQUIRE(wait_until([&] { return holding.load(); }));
+    HeldThread checks(church.sync->link().shared().checks);
 
     const auto source = church.dir.path / "Prelude in G.mp3";
     std::ofstream(source, std::ios::binary) << std::string(1000 * 1000, 'x');
@@ -652,7 +639,7 @@ TEST_CASE("A file on its way says so at both ends: nothing is up to date yet", "
     CHECK(church.state().value(QStringLiteral("text")).toString() == QStringLiteral("Sending 1 file(s)"));
 
     // The words follow by themselves, once it has come.
-    let_go = true;
+    checks.release();
     const bool followed = wait_until([&] {
         return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate")
                && church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate");
@@ -679,16 +666,7 @@ TEST_CASE("An edit made after a big file is taken in before the file has come", 
     laptop.sync->link().set_hold_for_media(300);
 
     // The church's thread for reading files through, held: the file stays on its way.
-    std::atomic<bool> let_go = false;
-    std::atomic<bool> holding = false;
-    church.sync->link().shared().checks.start([&] {
-        holding = true;
-        while (!let_go) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-    });
-    const auto release = qScopeGuard([&] { let_go = true; });
-    REQUIRE(wait_until([&] { return holding.load(); }));
+    HeldThread checks(church.sync->link().shared().checks);
 
     const auto source = church.dir.path / "Prelude in G.mp3";
     std::ofstream(source, std::ios::binary) << std::string(1000 * 1000, 'x');
@@ -719,7 +697,7 @@ TEST_CASE("An edit made after a big file is taken in before the file has come", 
 
     // Once it comes it is here, said of nowhere as coming, without reopening.
     const auto files = laptop.facade.media()->filesRevision();
-    let_go = true;
+    checks.release();
     REQUIRE(wait_until([&] { return std::filesystem::exists(entry->media_root() / path); }, 30000));
     REQUIRE(wait_until([&] { return arrival().isEmpty(); }));
     REQUIRE(wait_until([&] { return laptop.facade.media()->filesRevision() != files; }));
@@ -800,17 +778,7 @@ TEST_CASE("A library that stops sending says it is busy no more, though nothing 
 
     // The church's thread for reading store files through, held: the change
     // file the laptop asks for waits to go.
-    std::atomic<bool> let_go = false;
-    church.sync->link().shared().files.start([&] {
-        while (!let_go) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-    });
-    // Let go, and waited for, before ``let_go`` is gone, should a check fail.
-    const auto release = qScopeGuard([&] {
-        let_go = true;
-        church.sync->link().shared().files.waitForDone();
-    });
+    HeldThread files(church.sync->link().shared().files);
     church.db().exec("UPDATE services SET name = 'Evensong'");
     REQUIRE(wait_until([&] { return church.sync->link().moving(uid) && !church.sync->open_sync()->busy(); }));
     // Something else changes meanwhile, and the church is shown busy.
@@ -818,7 +786,7 @@ TEST_CASE("A library that stops sending says it is busy no more, though nothing 
     REQUIRE(shown_active());
 
     // Sent, it says so by itself, though nothing else changes.
-    let_go = true;
+    files.release();
     REQUIRE(wait_until([&] { return !active(); }));
     REQUIRE(wait_until([&] { return laptop.text("SELECT name FROM services") == "Evensong"; }));
     looks.held = false;

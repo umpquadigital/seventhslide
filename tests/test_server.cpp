@@ -22,6 +22,7 @@
 #include <seventhslide/link/frames.hpp>
 
 #include "../src/server/commands.hpp"
+#include "held_thread_helpers.hpp"
 #include "link_test_helpers.hpp"
 #include "server_test_helpers.hpp"
 #include "store_file_helpers.hpp"
@@ -454,16 +455,7 @@ TEST_CASE("The server's status says what media is on its way, in and out", "[ser
 
     // A computer's thread for reading files through, held: what is asked of it stays
     // on its way.
-    std::atomic<bool> let_go = false;
-    const auto hold = [&](seventhslide::link::Link& link) {
-        let_go = false;
-        link.shared().checks.start([&] {
-            while (!let_go) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
-            }
-        });
-    };
-    const auto release = qScopeGuard([&] { let_go = true; });
+    std::optional<seventhslide::test::HeldThread> held;
     const auto until = [&](const std::function<bool()>& done) {
         return settle_while([&] { return !done(); });
     };
@@ -472,24 +464,24 @@ TEST_CASE("The server's status says what media is on its way, in and out", "[ser
 
     // A file new at the church: on its way to the server.
     const std::set<std::string> file{"images/new1.png"};
-    hold(church.link);
+    held.emplace(church.link.shared().checks);
     church.put_file("images/new1.png", "a new picture");
     church.db.exec("INSERT INTO image_files (filename, display_name) VALUES ('new1.png', 'New')");
     REQUIRE(church.sync().changes_sent == 1);
     REQUIRE(until([&] { return host.library(church.uid)["media_coming"] == 1; }));
     CHECK(church.link.media_going(church.uid) == file);
     CHECK(host.library(church.uid)["media_going"] == 0);
-    let_go = true;
+    held->release();
     REQUIRE(until([&] { return host.library(church.uid)["media_coming"] == 0; }));
     REQUIRE(settle_all({&church}, host));
     CHECK(church.link.media_going(church.uid).empty());
 
     // The server has it now, and the laptop back asks it of the server.
-    hold(host.server->link());
+    held.emplace(host.server->link().shared().checks);
     reconnect(laptop, host);
     REQUIRE(until([&] { return host.library(church.uid)["media_going"] == 1; }));
     CHECK(laptop.link.media_coming(church.uid) == file);
-    let_go = true;
+    held->release();
     REQUIRE(until([&] { return host.library(church.uid)["media_going"] == 0; }));
     REQUIRE(settle_all({&church, &laptop}, host));
     CHECK(laptop.file("images/new1.png") == "a new picture");
