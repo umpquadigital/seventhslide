@@ -1,4 +1,5 @@
 #include <seventhslide/parse/section_labels.hpp>
+#include <seventhslide/parse/verse_ref.hpp>
 #include <seventhslide/theme/show_values.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -40,6 +41,21 @@ TEST_CASE("section_label: a Bible verse, a title and a code with no type", "[par
     CHECK(section_label("misc", SectionLabel::Code) == "MISC");
     CHECK(section_label("misc", SectionLabel::Name).empty());
     CHECK(section_label("", SectionLabel::Name).empty());
+}
+
+TEST_CASE("A verse reference is a chapter and a verse in range, up to three digits each",
+          "[parse][section]")
+{
+    using seventhslide::parse::parse_verse_ref;
+    using seventhslide::parse::VerseRef;
+    CHECK(parse_verse_ref("3:16") == VerseRef{.chapter = 3, .verse = 16});
+    CHECK(parse_verse_ref("119:176") == VerseRef{.chapter = 119, .verse = 176});
+    CHECK(parse_verse_ref("003:016") == VerseRef{.chapter = 3, .verse = 16});
+    for (const char* text : {"", ":", "3", "3:", ":16", "0:1", "3:0", "151:1", "3:177", "0003:16",
+                             "+3:16", "-3:16", "3: 16", "3:16a", "3:16:1", "3:99999999999"}) {
+        INFO(text);
+        CHECK_FALSE(parse_verse_ref(text));
+    }
 }
 
 TEST_CASE("next_labelled_section skips runs with no label", "[parse][section]")
