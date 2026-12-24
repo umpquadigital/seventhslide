@@ -93,10 +93,12 @@ signals:
     void stateChanged();
 
 private:
-    void take_frame(const std::string& source);
     /// Hand ``source``'s picture to the routing: its receiver's latest, and
     /// whether its signal is lost.
     void show(const std::string& source, const LiveReceiver& receiver);
+    /// A new picture, or the signal lost or back: ``show`` it, and tell the
+    /// outputs.
+    void take_frame(const std::string& source, const LiveReceiver& receiver);
 
     const session::Session& session_;
     LiveReceiverFactory factory_;
