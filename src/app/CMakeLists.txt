@@ -26,6 +26,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     library_tab_layout.cpp
     controller_layout.cpp
     library_resources.cpp
+    default_outputs.cpp
     library_setup.cpp
     signage_setup.cpp
     programs_controller.cpp
@@ -413,6 +414,18 @@ qt_add_resources(seventhslide "bundled_bibles"
     FILES ${SEVENTHSLIDE_BUNDLED_BIBLES}
 )
 
+# The outputs the first library starts with (default_outputs.hpp), the
+# program's own as well.
+set(SEVENTHSLIDE_DEFAULT_OUTPUTS_DIR "${CMAKE_SOURCE_DIR}/packaging/default_outputs")
+file(GLOB SEVENTHSLIDE_DEFAULT_OUTPUTS CONFIGURE_DEPENDS
+    "${SEVENTHSLIDE_DEFAULT_OUTPUTS_DIR}/*.json"
+    "${SEVENTHSLIDE_DEFAULT_OUTPUTS_DIR}/*.png")
+qt_add_resources(seventhslide "default_outputs"
+    PREFIX "/default_outputs"
+    BASE "${SEVENTHSLIDE_DEFAULT_OUTPUTS_DIR}"
+    BIG_RESOURCES
+    FILES ${SEVENTHSLIDE_DEFAULT_OUTPUTS}
+)
 
 # Embed the square PNG so window / taskbar icons work without install.
 if(EXISTS "${SEVENTHSLIDE_ICON_PNG}")

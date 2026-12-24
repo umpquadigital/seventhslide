@@ -1,0 +1,844 @@
+{
+    "name": "Foldback",
+    "icon": "tv",
+    "song_themes": [
+        {
+            "name": "Current & Next",
+            "style": {
+                "active_lines_only": true,
+                "balance_wrapped_lines": false,
+                "balance_wrapped_strength": 100.0,
+                "elements": {
+                    "canvas": {
+                        "height": 1080,
+                        "width": 1920
+                    },
+                    "next_id": 26,
+                    "song": [
+                        {
+                            "binding": "lyrics",
+                            "body": {
+                                "active_line": {
+                                    "bold": true,
+                                    "size": 115
+                                },
+                                "chord_color": "#ffd400",
+                                "chord_gap_pct": 25,
+                                "chord_size_pct": 60,
+                                "other_lines": {
+                                    "bold": false,
+                                    "color": "#888888",
+                                    "family": "Open Sans",
+                                    "size": 80
+                                },
+                                "show_chords": false
+                            },
+                            "bold": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans",
+                            "font_size": 115,
+                            "h": 510.0,
+                            "id": "te_lyrics",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "",
+                            "text_align": "center",
+                            "text_case": "upper",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 1687.0,
+                            "x": 117.0,
+                            "y": 44.0,
+                            "z": 10
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#dbdbdb",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te_clock",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "center",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 389.0,
+                            "x": 766.0,
+                            "y": 954.0,
+                            "z": 30
+                        },
+                        {
+                            "binding": "upcoming",
+                            "body": {
+                                "next_count": 1,
+                                "next_shows": "next_lines"
+                            },
+                            "bold": false,
+                            "font_color": "#e2ac2a",
+                            "font_family": "Open Sans",
+                            "font_size": 80,
+                            "h": 290.0,
+                            "id": "te7",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "paragraph": {
+                                "autofit": "shrink"
+                            },
+                            "rotation": 0.0,
+                            "text": "",
+                            "text_align": "center",
+                            "text_case": "upper",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 1735.0,
+                            "x": 93.0,
+                            "y": 554.0,
+                            "z": 40
+                        },
+                        {
+                            "binding": "indicator",
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 80,
+                            "h": 87.0,
+                            "id": "te12",
+                            "indicator_fallback": "slide",
+                            "indicator_label": "name",
+                            "indicator_shows": "current",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "indicator",
+                            "vertical_align": "bottom",
+                            "w": 673.0,
+                            "x": 29.0,
+                            "y": 967.0,
+                            "z": 50
+                        },
+                        {
+                            "binding": "indicator",
+                            "font_color": "#cea229",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 80,
+                            "h": 87.0,
+                            "id": "te13",
+                            "indicator_fallback": "slide",
+                            "indicator_label": "name",
+                            "indicator_shows": "next",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "right",
+                            "type": "indicator",
+                            "vertical_align": "bottom",
+                            "w": 673.0,
+                            "x": 1219.0,
+                            "y": 967.0,
+                            "z": 60
+                        },
+                        {
+                            "bold": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Liberation Sans",
+                            "font_size": 48,
+                            "h": 123.0,
+                            "id": "te14",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "Current",
+                            "text_align": "left",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "bottom",
+                            "w": 414.0,
+                            "x": 29.0,
+                            "y": 844.0,
+                            "z": 70
+                        },
+                        {
+                            "bold": false,
+                            "font_color": "#d5a13d",
+                            "font_family": "Liberation Sans",
+                            "font_size": 48,
+                            "h": 123.0,
+                            "id": "te15",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "Next",
+                            "text_align": "right",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "bottom",
+                            "w": 414.0,
+                            "x": 1478.0,
+                            "y": 854.0,
+                            "z": 80
+                        }
+                    ],
+                    "titles": [
+                        {
+                            "bold": false,
+                            "font_color": "#ababab",
+                            "font_family": "Open Sans",
+                            "font_size": 110,
+                            "h": 482.0,
+                            "id": "te_title1",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "<p=line:115><color=#ffffff><size=118><b><i><u>{song-title}</u></i></b></size></color>",
+                            "text_align": "center",
+                            "text_case": "upper",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 1663.0,
+                            "x": 129.0,
+                            "y": 58.0,
+                            "z": 0,
+                            "paragraph": {
+                                "autofit": "shrink"
+                            }
+                        },
+                        {
+                            "binding": "upcoming",
+                            "body": {
+                                "next_count": 1,
+                                "next_shows": "next_lines"
+                            },
+                            "bold": false,
+                            "font_color": "#e2ac2a",
+                            "font_family": "Open Sans",
+                            "font_size": 80,
+                            "h": 290.0,
+                            "id": "te9",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "paragraph": {
+                                "autofit": "shrink"
+                            },
+                            "rotation": 0.0,
+                            "text": "",
+                            "text_align": "center",
+                            "text_case": "upper",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 1735.0,
+                            "x": 93.0,
+                            "y": 560.0,
+                            "z": 40
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#bcbcbc",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te20",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "center",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 389.0,
+                            "x": 766.0,
+                            "y": 954.0,
+                            "z": 100
+                        },
+                        {
+                            "bold": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Liberation Sans",
+                            "font_size": 48,
+                            "h": 123.0,
+                            "id": "te22",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "Current",
+                            "text_align": "left",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "bottom",
+                            "w": 414.0,
+                            "x": 29.0,
+                            "y": 844.0,
+                            "z": 120
+                        },
+                        {
+                            "binding": "indicator",
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 80,
+                            "h": 87.0,
+                            "id": "te23",
+                            "indicator_fallback": "slide",
+                            "indicator_label": "name",
+                            "indicator_shows": "current",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "indicator",
+                            "vertical_align": "bottom",
+                            "w": 673.0,
+                            "x": 29.0,
+                            "y": 967.0,
+                            "z": 130
+                        },
+                        {
+                            "binding": "indicator",
+                            "font_color": "#cea229",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 80,
+                            "h": 87.0,
+                            "id": "te24",
+                            "indicator_fallback": "slide",
+                            "indicator_label": "name",
+                            "indicator_shows": "next",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "right",
+                            "type": "indicator",
+                            "vertical_align": "bottom",
+                            "w": 673.0,
+                            "x": 1219.0,
+                            "y": 967.0,
+                            "z": 140
+                        },
+                        {
+                            "bold": false,
+                            "font_color": "#d5a13d",
+                            "font_family": "Liberation Sans",
+                            "font_size": 48,
+                            "h": 123.0,
+                            "id": "te25",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "Next",
+                            "text_align": "right",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "bottom",
+                            "w": 414.0,
+                            "x": 1478.0,
+                            "y": 854.0,
+                            "z": 150
+                        }
+                    ]
+                },
+                "fluid_slides": false,
+                "follow_lines": 1.0,
+                "prevent_mixed_active": true,
+                "show_title_slides": true,
+                "title_slide_show_lines": true,
+                "transitions": {
+                    "song": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    }
+                },
+                "verse_gap": 35.0
+            }
+        },
+        {
+            "name": "Progressive",
+            "style": {
+                "balance_wrapped_lines": false,
+                "balance_wrapped_strength": 100.0,
+                "elements": {
+                    "canvas": {
+                        "height": 1080,
+                        "width": 1920
+                    },
+                    "next_id": 7,
+                    "song": [
+                        {
+                            "binding": "lyrics",
+                            "body": {
+                                "active_line": {
+                                    "bold": false,
+                                    "size": 110
+                                },
+                                "chord_color": "#ffd400",
+                                "chord_gap_pct": 25,
+                                "chord_size_pct": 60,
+                                "other_lines": {
+                                    "bold": false,
+                                    "color": "#838383",
+                                    "family": "Open Sans",
+                                    "size": 80
+                                },
+                                "show_chords": false
+                            },
+                            "bold": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 100,
+                            "h": 974.0,
+                            "id": "te_lyrics",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "",
+                            "text_align": "left",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "top",
+                            "w": 1849.0,
+                            "x": 36.0,
+                            "y": 106.0,
+                            "z": 10
+                        },
+                        {
+                            "binding": "indicator",
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te_indicator",
+                            "indicator_fallback": "slide",
+                            "indicator_gap": 0.5,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "stroke": "#ffffff",
+                            "stroke_width": 0.0,
+                            "text_align": "left",
+                            "type": "indicator",
+                            "vertical_align": "top",
+                            "w": 1336.0,
+                            "x": 36.0,
+                            "y": 6.0,
+                            "z": 20
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te_clock",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 389.0,
+                            "x": 1496.0,
+                            "y": 6.0,
+                            "z": 30
+                        }
+                    ],
+                    "titles": [
+                        {
+                            "bold": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans",
+                            "font_size": 96,
+                            "h": 652.0,
+                            "id": "te_title1",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "<b>{song-title}</b>\n<p=before:10,line:135><size=44><i>{-authors}</i></size>",
+                            "text_align": "center",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 1613.0,
+                            "x": 154.0,
+                            "y": 214.0,
+                            "z": 0,
+                            "paragraph": {
+                                "autofit": "shrink"
+                            }
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te_title_clock",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 389.0,
+                            "x": 1496.0,
+                            "y": 6.0,
+                            "z": 30
+                        }
+                    ]
+                },
+                "fluid_slides": true,
+                "follow_lines": 2.0,
+                "prevent_mixed_active": true,
+                "show_title_slides": true,
+                "title_slide_show_lines": true,
+                "transitions": {
+                    "song": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    }
+                },
+                "verse_gap": 35.0
+            }
+        }
+    ],
+    "bible_themes": [
+        {
+            "name": "Foldback",
+            "style": {
+                "elements": {
+                    "bible": [
+                        {
+                            "binding": "bible_text",
+                            "body": {
+                                "verse_color": "#ffffff",
+                                "verse_font_bold": false,
+                                "verse_font_family": "Open Sans SemiBold",
+                                "verse_font_italic": false,
+                                "verse_font_size": 40,
+                                "verse_margin_right_pct": 40,
+                                "verse_numbers": false,
+                                "verse_valign": "super"
+                            },
+                            "bold": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 80,
+                            "h": 876.0,
+                            "id": "te_bible_text",
+                            "italic": false,
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.2,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "",
+                            "text_align": "left",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "top",
+                            "w": 1862.0,
+                            "x": 38.0,
+                            "y": 171.0,
+                            "z": 0
+                        },
+                        {
+                            "bold": false,
+                            "font_color": "#dad024",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 60,
+                            "h": 174.0,
+                            "id": "te_bible_ref",
+                            "italic": false,
+                            "label": "Reference",
+                            "letter_spacing": 0.0,
+                            "line_gap": 0,
+                            "line_height": 1.15,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text": "{reference} \n{version}",
+                            "text_align": "left",
+                            "type": "text",
+                            "underline": false,
+                            "vertical_align": "middle",
+                            "w": 800.0,
+                            "x": 38.0,
+                            "y": -3.0,
+                            "z": 20
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 112.0,
+                            "id": "te_bible_clock",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 378.0,
+                            "x": 1522.0,
+                            "y": 11.0,
+                            "z": 30
+                        }
+                    ],
+                    "canvas": {
+                        "height": 1080,
+                        "width": 1920
+                    },
+                    "next_id": 6
+                },
+                "transitions": {
+                    "bible": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    }
+                }
+            }
+        }
+    ],
+    "media_themes": [
+        {
+            "name": "Foldback",
+            "style": {
+                "elements": {
+                    "canvas": {
+                        "height": 1080,
+                        "width": 1920
+                    },
+                    "image": [
+                        {
+                            "binding": "image_area",
+                            "filename": "",
+                            "h": 926.0,
+                            "id": "te_image_area",
+                            "object_fit": "contain",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "type": "image",
+                            "w": 1820.0,
+                            "x": 50.0,
+                            "y": 118.0,
+                            "z": 10
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 112.0,
+                            "id": "te_media_clock",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 378.0,
+                            "x": 1522.0,
+                            "y": 11.0,
+                            "z": 30
+                        }
+                    ],
+                    "live": [
+                        {
+                            "binding": "video_area",
+                            "filename": "",
+                            "h": 926.0,
+                            "id": "te2",
+                            "object_fit": "contain",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "type": "image",
+                            "w": 1820.0,
+                            "x": 50.0,
+                            "y": 118.0,
+                            "z": 0
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 112.0,
+                            "id": "te5",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 378.0,
+                            "x": 1522.0,
+                            "y": 11.0,
+                            "z": 30
+                        }
+                    ],
+                    "next_id": 6,
+                    "video": [
+                        {
+                            "binding": "video_area",
+                            "filename": "",
+                            "h": 926.0,
+                            "id": "te_video_area",
+                            "object_fit": "contain",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "type": "image",
+                            "w": 1820.0,
+                            "x": 50.0,
+                            "y": 118.0,
+                            "z": 0
+                        },
+                        {
+                            "binding": "countdown",
+                            "bold": false,
+                            "clock_24h": false,
+                            "clock_seconds": false,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 100.0,
+                            "id": "te_countdown",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 270.0,
+                            "x": 17.0,
+                            "y": 8.0,
+                            "z": 20
+                        },
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 112.0,
+                            "id": "te3",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 378.0,
+                            "x": 1522.0,
+                            "y": 11.0,
+                            "z": 30
+                        }
+                    ],
+                    "web": [
+                        {
+                            "bold": false,
+                            "clock_24h": true,
+                            "clock_seconds": true,
+                            "font_color": "#ffffff",
+                            "font_family": "Open Sans SemiBold",
+                            "font_size": 90,
+                            "h": 112.0,
+                            "id": "te4",
+                            "italic": false,
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "text_align": "left",
+                            "type": "clock",
+                            "vertical_align": "top",
+                            "w": 378.0,
+                            "x": 1522.0,
+                            "y": 11.0,
+                            "z": 30
+                        },
+                        {
+                            "binding": "web_area",
+                            "filename": "",
+                            "h": 944.0,
+                            "id": "te1",
+                            "object_fit": "contain",
+                            "opacity": 1.0,
+                            "rotation": 0.0,
+                            "type": "image",
+                            "w": 1841.0,
+                            "x": 40.0,
+                            "y": 130.0,
+                            "z": 40
+                        }
+                    ]
+                },
+                "transitions": {
+                    "image": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    },
+                    "live": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    },
+                    "video": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    },
+                    "web": {
+                        "duration_ms": 500,
+                        "type": "cut"
+                    }
+                }
+            }
+        }
+    ],
+    "bg_themes": [
+        {
+            "name": "Black",
+            "style": {
+                "background_type": "color",
+                "background_color": "#000000"
+            }
+        }
+    ]
+}

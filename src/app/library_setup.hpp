@@ -12,8 +12,11 @@
 //
 // Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
 
+#include "default_outputs.hpp"
 #include "open_library.hpp"
 #include "show_setup.hpp"
+
+#include <QString>
 
 #include <optional>
 #include <string>
@@ -30,10 +33,11 @@ public:
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs() override;
     /// The open library's outputs, put right, and written back when that
     /// changed anything and the library can be written here. A library
-    /// ``made_now`` (its database created by this open) starts with Main;
-    /// any other may have none: one joined from another computer gets the
-    /// others' outputs as they arrive, and one made here would go to them
-    /// all.
+    /// ``made_now`` (its database created by this open) starts with Main; an
+    /// install's first (``library::k_default_library_id``) starts with the
+    /// shipped outputs (default_outputs.hpp) and an Audio stack. Any other may
+    /// have none: one joined from another computer gets the others' outputs
+    /// as they arrive, and one made here would go to them all.
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs(bool made_now);
     void save_outputs(const std::vector<model::OutputConfig>& outputs) override;
     /// ``model::new_output_id``.
@@ -65,9 +69,18 @@ public:
     [[nodiscard]] std::string store_key() const override { return store_key_; }
     void set_store_key(std::string key) { store_key_ = std::move(key); }
 
+    // ---- For tests ----------------------------------------------------
+    /// Take the shipped outputs from ``dir`` instead of the program's own.
+    void set_default_outputs_dir(QString dir) { default_outputs_dir_ = std::move(dir); }
+
 private:
+    /// The shipped outputs, once the Audio stack is saved. None when the
+    /// program has none or they could not be taken.
+    [[nodiscard]] std::vector<model::OutputConfig> take_shipped_outputs();
+
     OpenLibrary& library_;
     std::string store_key_;
+    QString default_outputs_dir_ = QLatin1String(k_default_outputs_dir);
     /// The outputs were put right when loaded, and not written: the library
     /// was read-only.
     bool outputs_unwritten_ = false;
