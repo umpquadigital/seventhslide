@@ -6,14 +6,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "session_facade_fixture.hpp"
-
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
-#include "webengine_renderer.hpp"
-#endif
+
+#include "session_facade_fixture.hpp"
+#include "test_wait.hpp"
+
 #include "output_preview_controller.hpp"
 #include "web_library_controller.hpp"
 #include "web_thumbs.hpp"
+#include "webengine_renderer.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/audio_source.hpp>
@@ -28,8 +29,19 @@
 
 using namespace seventhslide::test::facade;
 
-#ifdef SEVENTHSLIDE_HAS_WEBENGINE
+using seventhslide::app::WebRenderer;
+using seventhslide::test::wait_until;
+
 namespace {
+
+/// Skips the test unless it was asked for; then there is an application.
+void need_webengine()
+{
+    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
+        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
+    }
+    seventhslide::test::ensure_qt_application();
+}
 
 /// A page that is one colour edge to edge.
 QString solid_page(const char* css_colour)
@@ -38,28 +50,43 @@ QString solid_page(const char* css_colour)
         .arg(QString::fromUtf8(css_colour));
 }
 
+/// Waits until ``renderer``'s picture is ``colour`` at ``at``.
+void wait_for_colour(const WebRenderer& renderer, const QPoint& at, const QColor& colour)
+{
+    const auto drawn = [&] {
+        const QImage frame = renderer.frame();
+        return frame.isNull() ? QColor() : frame.pixelColor(at);
+    };
+    const bool came = wait_until([&] { return drawn() == colour; });
+    INFO("waiting for " << colour.name().toStdString() << " at "
+                        << renderer.url().toString().toStdString() << ", page is "
+                        << (drawn().isValid() ? drawn().name().toStdString() : "not drawn"));
+    REQUIRE(came);
+}
+
+/// Presses and lets go of ``button`` at ``at`` on the page.
+void click(WebRenderer& renderer, const QPointF& at, Qt::MouseButton button = Qt::LeftButton)
+{
+    // Each event is made as it is sent: a device's point is shared by its
+    // events, so a release made early would turn the press into one.
+    {
+        QMouseEvent press(QEvent::MouseButtonPress, at, at, at, button, button, {});
+        REQUIRE(renderer.send_input(&press));
+    }
+    QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, button, Qt::NoButton, {});
+    REQUIRE(renderer.send_input(&release));
+}
+
 } // namespace
-#endif
 
 TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
 
     // The renderer alone: the page's colour at the page's size.
     auto renderer = seventhslide::app::webengine_renderer_factory()();
     renderer->load(QUrl(solid_page("%23ff0000")), QSize(640, 360), 1.0);
-    QDeadlineTimer deadline(20000);
-    while (renderer->frame().isNull()
-           || renderer->frame().pixelColor(320, 180) != QColor(Qt::red)) {
-        REQUIRE_FALSE(deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    wait_for_colour(*renderer, {320, 180}, Qt::red);
     CHECK(renderer->frame().size() == QSize(640, 360));
     CHECK(renderer->problem().isEmpty());
     CHECK(renderer->frame().format() == QImage::Format_ARGB32_Premultiplied);
@@ -71,12 +98,8 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
                     "<div style='height:180px;background:%23ff0000'></div>"
                     "<div style='height:180px;background:%230000ff'></div></body>")),
                 QSize(640, 360), 1.0);
-    QDeadlineTimer split_deadline(20000);
-    while (split->frame().isNull() || split->frame().pixelColor(320, 90) != QColor(Qt::red)
-           || split->frame().pixelColor(320, 270) != QColor(Qt::blue)) {
-        REQUIRE_FALSE(split_deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    wait_for_colour(*split, {320, 90}, Qt::red);
+    wait_for_colour(*split, {320, 270}, Qt::blue);
 
     // Read on demand, a picture is there only when asked for.
     auto thumb = seventhslide::app::webengine_renderer_factory()();
@@ -84,22 +107,16 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     thumb->load(QUrl(solid_page("%2300ff00")), QSize(320, 180), 1.0);
     QTest::qWait(500);
     CHECK(thumb->frame().isNull());
-    QDeadlineTimer thumb_deadline(20000);
-    while (thumb->picture_now().isNull()
-           || thumb->frame().pixelColor(160, 90) != QColor(Qt::green)) {
-        REQUIRE_FALSE(thumb_deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    REQUIRE(wait_until([&] {
+        return !thumb->picture_now().isNull()
+               && thumb->frame().pixelColor(160, 90) == QColor(Qt::green);
+    }));
 
     // A page that cannot load says why.
     auto missing = seventhslide::app::webengine_renderer_factory()();
     missing->load(QUrl(QStringLiteral("file:///nonexistent/seventhslide/page.html")),
                   QSize(320, 180), 1.0);
-    QDeadlineTimer fail_deadline(20000);
-    while (missing->problem().isEmpty()) {
-        REQUIRE_FALSE(fail_deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    REQUIRE(wait_until([&] { return !missing->problem().isEmpty(); }));
 
     // Through the session: a page from the library, live, shows on the
     // output's preview.
@@ -118,28 +135,16 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     REQUIRE(saved.contains(QStringLiteral("id")));
     REQUIRE(facade.library_show().live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
     const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    QDeadlineTimer live_deadline(20000);
-    QImage preview;
-    while (true) {
-        preview = facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90));
-        if (!preview.isNull() && preview.pixelColor(80, 45) == QColor(Qt::blue)) {
-            break;
-        }
-        REQUIRE_FALSE(live_deadline.hasExpired());
-        QTest::qWait(50);
-    }
-#endif
+    REQUIRE(wait_until([&] {
+        const QImage preview =
+            facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90));
+        return !preview.isNull() && preview.pixelColor(80, 45) == QColor(Qt::blue);
+    }));
 }
 
 TEST_CASE("Qt WebEngine's page answers a click, a key and the wheel", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     // Red; a click turns it green, a key blue, and scrolling (the page is
     // taller than the view) yellow.
     const QString page = QStringLiteral(
@@ -151,31 +156,11 @@ TEST_CASE("Qt WebEngine's page answers a click, a key and the wheel", "[webengin
         "</script></body>");
     auto renderer = seventhslide::app::webengine_renderer_factory()();
     renderer->load(QUrl(page), QSize(1280, 720), 1.0);
-    const auto wait_for = [&](const QColor& colour) {
-        QDeadlineTimer deadline(20000);
-        while (renderer->frame().isNull() || renderer->frame().pixelColor(100, 100) != colour) {
-            INFO("waiting for " << colour.name().toStdString() << ", page is "
-                                << (renderer->frame().isNull()
-                                        ? std::string("not drawn")
-                                        : renderer->frame().pixelColor(100, 100).name().toStdString()));
-            REQUIRE_FALSE(deadline.hasExpired());
-            QTest::qWait(50);
-        }
-    };
+    const QPoint at(100, 100);
+    const auto wait_for = [&](const QColor& colour) { wait_for_colour(*renderer, at, colour); };
     wait_for(QColor(Qt::red));
 
-    // Each event is made as it is sent: a device's point is shared by its
-    // events, so a release made early would turn the press into one.
-    const QPointF at(100, 100);
-    {
-        QMouseEvent press(QEvent::MouseButtonPress, at, at, at, Qt::LeftButton, Qt::LeftButton, {});
-        REQUIRE(renderer->send_input(&press));
-    }
-    {
-        QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, Qt::LeftButton, Qt::NoButton,
-                            {});
-        REQUIRE(renderer->send_input(&release));
-    }
+    click(*renderer, at);
     wait_for(QColor(0, 255, 0));
 
     QKeyEvent key(QEvent::KeyPress, Qt::Key_A, Qt::NoModifier, QStringLiteral("a"));
@@ -186,18 +171,11 @@ TEST_CASE("Qt WebEngine's page answers a click, a key and the wheel", "[webengin
                       Qt::NoScrollPhase, false);
     REQUIRE(renderer->send_input(&wheel));
     wait_for(QColor(Qt::yellow));
-#endif
 }
 
 TEST_CASE("Qt WebEngine's own pop-ups do not reach the page's picture", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     // One colour; a click turns it green after an alert.
     const QString page = QStringLiteral(
         "data:text/html,<body style='margin:0;background:red'>"
@@ -206,11 +184,7 @@ TEST_CASE("Qt WebEngine's own pop-ups do not reach the page's picture", "[webeng
     auto renderer = seventhslide::app::webengine_renderer_factory()();
     renderer->load(QUrl(page), QSize(640, 360), 1.0);
     const auto settle_on = [&](const QColor& colour) {
-        QDeadlineTimer deadline(20000);
-        while (renderer->frame().isNull() || renderer->frame().pixelColor(5, 5) != colour) {
-            REQUIRE_FALSE(deadline.hasExpired());
-            QTest::qWait(50);
-        }
+        wait_for_colour(*renderer, {5, 5}, colour);
         QTest::qWait(500);  // time for anything Chromium would draw over it
     };
     const auto uniform = [&](const QColor& colour) {
@@ -228,42 +202,19 @@ TEST_CASE("Qt WebEngine's own pop-ups do not reach the page's picture", "[webeng
 
     // A right-click: no menu.
     const QPointF at(320, 180);
-    {
-        QMouseEvent press(QEvent::MouseButtonPress, at, at, at, Qt::RightButton, Qt::RightButton, {});
-        REQUIRE(renderer->send_input(&press));
-    }
-    {
-        QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, Qt::RightButton, Qt::NoButton,
-                            {});
-        REQUIRE(renderer->send_input(&release));
-    }
+    click(*renderer, at, Qt::RightButton);
     QTest::qWait(1000);
     CHECK(uniform(QColor(Qt::red)));
 
     // An alert: no box, and the page carries on past it.
-    {
-        QMouseEvent press(QEvent::MouseButtonPress, at, at, at, Qt::LeftButton, Qt::LeftButton, {});
-        REQUIRE(renderer->send_input(&press));
-    }
-    {
-        QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, Qt::LeftButton, Qt::NoButton,
-                            {});
-        REQUIRE(renderer->send_input(&release));
-    }
+    click(*renderer, at);
     settle_on(QColor(0, 255, 0));
     CHECK(uniform(QColor(0, 255, 0)));
-#endif
 }
 
 TEST_CASE("Qt WebEngine's pages keep what they store", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     const seventhslide::test::TempDir dir;
     const auto file = dir.path / "page.html";
     {
@@ -280,29 +231,18 @@ TEST_CASE("Qt WebEngine's pages keep what they store", "[webengine][.]")
         auto renderer = factory();
         renderer->load(QUrl::fromLocalFile(QString::fromStdString(file.string())), QSize(320, 180),
                        1.0);
-        QDeadlineTimer deadline(20000);
-        while (renderer->frame().isNull() || renderer->frame().pixelColor(5, 5) != colour) {
-            REQUIRE_FALSE(deadline.hasExpired());
-            QTest::qWait(50);
-        }
+        wait_for_colour(*renderer, {5, 5}, colour);
     };
     shows(QColor(Qt::red));
     // Another page, later, finds it: one profile, kept on disk.
     shows(QColor(0, 255, 0));
     CHECK(std::filesystem::exists(storage));
     CHECK_FALSE(std::filesystem::is_empty(storage));
-#endif
 }
 
 TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     const seventhslide::test::TempDir dir;
     const auto write = [&](const char* name, const std::string& text) {
         std::ofstream out(dir.path / name, std::ios::binary);
@@ -386,18 +326,11 @@ TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[
     SECTION("an audio element in a frame") { heard("framed.html"); }
     // Two half-scale sines at different pitches, summed: 0.5.
     SECTION("both at once, each its own stream") { heard("both.html", 0.45, 0.55); }
-#endif
 }
 
 TEST_CASE("Qt WebEngine draws a page's thumbnail once it has loaded", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     const seventhslide::test::TempDir dir;
     {
         std::ofstream out(dir.path / "page.html");
@@ -412,29 +345,18 @@ TEST_CASE("Qt WebEngine draws a page's thumbnail once it has loaded", "[webengin
     page.width = 1280;
     page.height = 720;
     thumbs.want({page});
-    QDeadlineTimer deadline(30000);
-    while (thumbs.pending() > 0) {
-        REQUIRE_FALSE(deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    REQUIRE(wait_until([&] { return thumbs.pending() == 0; }, 30000));
     const QImage kept(QString::fromStdString(thumbs.path_of(page).string()));
     REQUIRE_FALSE(kept.isNull());
     CHECK(kept.size() == QSize(512, 288));
     const QColor middle = kept.pixelColor(256, 144);
     CHECK(middle.blue() > 200);
     CHECK(middle.red() < 40);
-#endif
 }
 
 TEST_CASE("Qt WebEngine's page follows its links, and goes back", "[webengine][.]")
 {
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    SKIP("built without Qt WebEngine");
-#else
-    if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
-        SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
-    }
-    seventhslide::test::ensure_qt_application();
+    need_webengine();
     const seventhslide::test::TempDir dir;
     const auto write = [&](const char* name, const char* text) {
         std::ofstream out(dir.path / name);
@@ -452,42 +374,20 @@ TEST_CASE("Qt WebEngine's page follows its links, and goes back", "[webengine][.
     auto renderer = seventhslide::app::webengine_renderer_factory()();
     QSignalSpy navigated(renderer.get(), &seventhslide::app::WebRenderer::navigated);
     renderer->load(page("one.html"), QSize(320, 180), 1.0);
-    const auto wait_for = [&](const QColor& colour) {
-        QDeadlineTimer deadline(20000);
-        while (renderer->frame().isNull() || renderer->frame().pixelColor(160, 90) != colour) {
-            INFO("waiting for " << colour.name().toStdString() << " at "
-                                << renderer->url().toString().toStdString() << ", page is "
-                                << (renderer->frame().isNull()
-                                        ? std::string("not drawn")
-                                        : renderer->frame().pixelColor(160, 90).name().toStdString()));
-            REQUIRE_FALSE(deadline.hasExpired());
-            QTest::qWait(50);
-        }
-    };
-    const auto click = [&] {
-        const QPointF at(160, 90);
-        {
-            QMouseEvent press(QEvent::MouseButtonPress, at, at, at, Qt::LeftButton, Qt::LeftButton, {});
-            REQUIRE(renderer->send_input(&press));
-        }
-        {
-            QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, Qt::LeftButton,
-                                Qt::NoButton, {});
-            REQUIRE(renderer->send_input(&release));
-        }
-    };
+    const QPoint at(160, 90);
+    const auto wait_for = [&](const QColor& colour) { wait_for_colour(*renderer, at, colour); };
     wait_for(QColor(Qt::red));
     CHECK(renderer->url() == page("one.html"));
     CHECK_FALSE(renderer->can_go_back());
 
-    click();
+    click(*renderer, at);
     wait_for(QColor(0, 255, 0));
     CHECK(renderer->url() == page("two.html"));
     CHECK(renderer->can_go_back());
     CHECK(navigated.count() >= 1);
 
     // A link to a new window opens in the page itself.
-    click();
+    click(*renderer, at);
     wait_for(QColor(Qt::blue));
     CHECK(renderer->url() == page("three.html"));
 
@@ -507,15 +407,18 @@ TEST_CASE("Qt WebEngine's page follows its links, and goes back", "[webengine][.
     // An address that does not load says so; the next one gone to clears it
     // while it loads.
     REQUIRE(renderer->navigate(page("missing.html")));
-    QDeadlineTimer failing(20000);
-    while (renderer->problem().isEmpty()) {
-        REQUIRE_FALSE(failing.hasExpired());
-        QTest::qWait(50);
-    }
+    REQUIRE(wait_until([&] { return !renderer->problem().isEmpty(); }));
     REQUIRE(renderer->navigate(page("one.html")));
     CHECK(renderer->problem().isEmpty());
     wait_for(QColor(Qt::red));
     CHECK(renderer->problem().isEmpty());
-#endif
 }
 
+#else
+
+TEST_CASE("Qt WebEngine draws pages for the outputs", "[webengine][.]")
+{
+    SKIP("built without Qt WebEngine");
+}
+
+#endif
