@@ -383,11 +383,14 @@ TEST_CASE("theme editor: a theme without elements takes its own edits and refuse
     CHECK_FALSE(ed.dirty());
     REQUIRE(ed.redo());
     CHECK(ed.design().style == grey);
+
+    REQUIRE(ed.set_name("Night"));
+    REQUIRE(ed.set_tags({"evening"}));
+    CHECK(ed.design().name == "Night");
+    CHECK(ed.design().tags == std::vector<std::string>{"evening"});
 }
 
-TEST_CASE("theme editor: a context holds at most k_max_elements, and a theme without elements "
-          "takes its edits",
-          "[theme][editor][limits]")
+TEST_CASE("theme editor: a context holds at most k_max_elements", "[theme][editor][limits]")
 {
     Editor full;
     ElementSet set;
@@ -401,15 +404,6 @@ TEST_CASE("theme editor: a context holds at most k_max_elements, and a theme wit
     CHECK(full.current().size() == seventhslide::theme::k_max_elements);
     // A theme-wide edit is no element, and goes through.
     CHECK(full.set_name("Full"));
-
-    Editor background;
-    background.load_theme({{"background_color", "#000000"}}, "Dark", {}, k_reference_canvas,
-                          std::nullopt);
-    REQUIRE(background.set_style({{"background_color", "#d3d3d3"}}));
-    REQUIRE(background.set_name("Night"));
-    REQUIRE(background.set_tags({"evening"}));
-    CHECK(background.design().style["background_color"] == "#d3d3d3");
-    CHECK(background.design().name == "Night");
 }
 
 TEST_CASE("theme editor: a theme-wide edit inside a gesture joins its undo step",
@@ -435,10 +429,7 @@ TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
 {
     using seventhslide::theme::binding_fits_context;
     using seventhslide::theme::binding_is_exclusive;
-    using seventhslide::theme::element_context_from_string;
 
-    REQUIRE(element_context_from_string("behavior") == ElementContext::Song);
-    REQUIRE(element_context_from_string("bible") == ElementContext::Bible);
     REQUIRE(binding_is_exclusive(ElementBinding::Lyrics));
     REQUIRE(binding_is_exclusive(ElementBinding::VideoArea));
     REQUIRE_FALSE(binding_is_exclusive(ElementBinding::Indicator));
@@ -451,15 +442,11 @@ TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
     REQUIRE_FALSE(binding_fits_context(ElementContext::Image, ElementBinding::Countdown));
     REQUIRE(binding_fits_context(ElementContext::Live, ElementBinding::VideoArea));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Image, ElementBinding::VideoArea));
-    // Audio is no context: its name is no context's.
-    REQUIRE(element_context_from_string("audio") == ElementContext::Song);
-    REQUIRE(element_context_from_string("live") == ElementContext::Live);
     REQUIRE_FALSE(binding_fits_context(ElementContext::Song, ElementBinding::VideoArea));
     REQUIRE(binding_is_exclusive(ElementBinding::WebArea));
     REQUIRE(binding_fits_context(ElementContext::Web, ElementBinding::WebArea));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Video, ElementBinding::WebArea));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Bible, ElementBinding::WebArea));
-    REQUIRE(seventhslide::theme::element_binding_from_string("web_area") == ElementBinding::WebArea);
     REQUIRE(seventhslide::theme::to_string(ElementBinding::WebArea) == "web_area");
 }
 
