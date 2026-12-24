@@ -190,9 +190,7 @@ TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
         write_file(ff::own_media_path(root, f), f.name);
     }
     // A file an import is still copying is no one's to take.
-    const auto staging = ff::own_media_dir(root, k_owner)
-                         / (std::string(seventhslide::library::k_staging_prefix) + "x"
-                            + std::string(seventhslide::library::k_staging_suffix));
+    const auto staging = seventhslide::library::staging_path(ff::own_media_dir(root, k_owner));
     write_file(staging, "half");
     // Nor one sync is still fetching, or a write's temp file.
     const auto fetching = ff::own_media_dir(root, k_owner) / "4444dddd-Coming.png.part";

@@ -66,6 +66,13 @@ void write_zip(const fs::path& path, const std::vector<std::pair<std::string_vie
     return m;
 }
 
+/// ``j`` with ``value`` at ``pointer``, where it has something already.
+[[nodiscard]] nlohmann::json with(nlohmann::json j, const char* pointer, nlohmann::json value)
+{
+    j.at(nlohmann::json::json_pointer(pointer)) = std::move(value);
+    return j;
+}
+
 /// A document with a deck per id, each with a picture at (100, 100, 400, 200).
 [[nodiscard]] ff::Document sample_document(const std::vector<std::string>& outputs, const std::string& picture)
 {
@@ -108,51 +115,21 @@ TEST_CASE("A manifest out of shape is refused in words for people", "[freeform-f
     };
     CHECK_FALSE(refused(good));
 
-    auto other = good;
-    other["format"] = "something.else";
-    CHECK(refused(other));
-
-    auto newer = good;
-    newer["format_version"] = ex::k_bundle_format_version + 1;
+    const auto newer = with(good, "/format_version", ex::k_bundle_format_version + 1);
     std::string why;
     CHECK_FALSE(ex::read_manifest(newer, why));
     CHECK(why.find("newer") != std::string::npos);
 
-    auto escape = good;
-    escape["items"][0]["entry"] = "items/../../etc/passwd";
-    CHECK(refused(escape));
-
-    auto wrong_dir = good;
-    wrong_dir["media"][0]["entry"] = "fonts/" + std::string(k_sha_a) + ".jpg";
-    CHECK(refused(wrong_dir));
-
-    auto twice = good;
-    twice["items"][1]["entry"] = "items/0001.json";
-    CHECK(refused(twice));
-
-    auto cycle = good;
-    cycle["folders"][0]["parent"] = "f2";
-    CHECK(refused(cycle));
-
-    auto no_folder = good;
-    no_folder["items"][0]["folder"] = "f9";
-    CHECK(refused(no_folder));
-
-    auto bad_sha = good;
-    bad_sha["media"][0]["sha256"] = "not a hash";
-    CHECK(refused(bad_sha));
-
-    auto bad_kind = good;
-    bad_kind["media"][0]["kind"] = "audio";
-    CHECK(refused(bad_kind));
-
-    auto bad_canvas = good;
-    bad_canvas["outputs"][0]["width"] = 0;
-    CHECK(refused(bad_canvas));
-
-    auto wrong_type = good;
-    wrong_type["items"][0]["name"] = 7;
-    CHECK(refused(wrong_type));
+    CHECK(refused(with(good, "/format", "something.else")));
+    CHECK(refused(with(good, "/items/0/entry", "items/../../etc/passwd")));
+    CHECK(refused(with(good, "/media/0/entry", "fonts/" + std::string(k_sha_a) + ".jpg")));
+    CHECK(refused(with(good, "/items/1/entry", "items/0001.json")));  // the first item's
+    CHECK(refused(with(good, "/folders/0/parent", "f2")));            // f2 is in f1
+    CHECK(refused(with(good, "/items/0/folder", "f9")));
+    CHECK(refused(with(good, "/media/0/sha256", "not a hash")));
+    CHECK(refused(with(good, "/media/0/kind", "audio")));
+    CHECK(refused(with(good, "/outputs/0/width", 0)));
+    CHECK(refused(with(good, "/items/0/name", 7)));
 }
 
 TEST_CASE("Entry names are ours alone", "[freeform-files]")
