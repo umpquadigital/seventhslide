@@ -112,9 +112,7 @@ SceneFrame countdown_frame(const std::string& source)
     clk.font_family = "Liberation Sans";
     clk.font_color = "#ffffff";
     clk.clock_mode = seventhslide::scene::ClockMode::Countdown;
-    seventhslide::scene::SceneObject so;
-    so.id = "te_countdown";
-    so.object = clk;
+    seventhslide::scene::SceneObject so{.id = "te_countdown", .object = clk};
     frame.objects.push_back(std::move(so));
     return frame;
 }

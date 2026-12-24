@@ -61,20 +61,13 @@ private:
 
 Bible make_bible(std::int64_t id, std::string name)
 {
-    Bible b;
-    b.id = id;
-    b.name = std::move(name);
-    return b;
+    return {.id = id, .name = std::move(name)};
 }
 
 MediaBrowserEntry make_file(std::int64_t id, std::string filename, std::string name)
 {
-    MediaBrowserEntry e;
-    e.kind = MediaBrowserEntry::Kind::File;
-    e.id = id;
-    e.filename = std::move(filename);
-    e.name = std::move(name);
-    return e;
+    return {.kind = MediaBrowserEntry::Kind::File, .id = id, .name = std::move(name),
+            .filename = std::move(filename)};
 }
 
 } // namespace
@@ -300,12 +293,8 @@ TEST_CASE("The library's lists change by the rows that came and went", "[app][li
     SECTION("a verse list stays while its chapter does")
     {
         const auto verse = [](int chapter, int number) {
-            seventhslide::model::BibleVerse v;
-            v.bible_id = 1;
-            v.book = "John";
-            v.chapter = chapter;
-            v.verse_num = number;
-            return v;
+            return seventhslide::model::BibleVerse{.bible_id = 1, .book = "John", .chapter = chapter,
+                                                   .verse_num = number};
         };
         BibleVerseListModel model;
         model.set_verses({verse(3, 1), verse(3, 2), verse(3, 3)});

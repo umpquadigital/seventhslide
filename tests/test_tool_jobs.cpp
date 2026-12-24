@@ -250,9 +250,7 @@ TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[
     ToolJobs jobs;
     Report first;
     Report second;
-    ToolJobSpec spec;
-    spec.tool = "a";
-    spec.program = tool;
+    ToolJobSpec spec{.tool = "a", .program = tool};
     jobs.start(spec, into(first));
     jobs.start(spec, into(second));
     REQUIRE(jobs.jobs().size() == 2);
@@ -272,9 +270,7 @@ TEST_CASE("Destroying the runner kills what is running and reports nothing", "[t
     Report report;
     {
         ToolJobs jobs;
-        ToolJobSpec spec;
-        spec.tool = "a";
-        spec.program = tool;
+        ToolJobSpec spec{.tool = "a", .program = tool};
         jobs.start(spec, into(report));
         REQUIRE(QTest::qWaitFor([&jobs] { return jobs.running("a").has_value(); }, seventhslide::test::k_tool_wait_ms));
     }
@@ -291,10 +287,8 @@ TEST_CASE("The tools controller finds the tools and reads their versions", "[too
                      "echo 'ffmpeg version 9.9-test Copyright (c) the FFmpeg developers'\n"
                      "echo 'built with gcc'\n");
     write_script(tmp.path / "bin" / "yt-dlp", "echo 2025.01.15\n");
-    ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = (tmp.path / "bin").string();
-    search.tools_dir = tmp.path / "tools";
+    ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
+                      .platform_id = seventhslide::test::tool_platform()};
 
     ToolsController tools{search};
     CHECK_FALSE(tools.refreshed());
@@ -336,10 +330,8 @@ TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     write_script(tmp.path / "bin" / "yt-dlp", "echo 2025.01.15\n");
-    ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = (tmp.path / "bin").string();
-    search.tools_dir = tmp.path / "tools";
+    ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
+                      .platform_id = seventhslide::test::tool_platform()};
 
     ToolsController tools{search};
     // The first refresh's probes are cancelled, and report after the

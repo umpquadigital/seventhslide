@@ -369,9 +369,7 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
     CHECK(converted_title("Prelude in G.flac", audio, song, ".flac")
           == "Prelude in G (converted).flac");
 
-    ImageConvert image;
-    image.format = ImageFormat::Jpeg;
-    image.height = 480;
+    ImageConvert image{.format = ImageFormat::Jpeg, .height = 480};
     const MediaProbe picture = *parse_probe(k_image_json);
     CHECK(converted_title("sunrise.jpeg", image, picture, ".jpeg") == "sunrise (640 \u00d7 480).jpg");
     CHECK(converted_title("sunrise.png", image, picture, ".png") == "sunrise (640 \u00d7 480, JPEG).jpg");
@@ -663,10 +661,7 @@ TEST_CASE("Every encoder a command names is one that is looked for", "[convert]"
         for (const VideoCodec video : k_video_codecs) {
             for (const AudioCodec audio : k_audio_codecs) {
                 if (video_codec_fits(format, video) && audio_codec_fits(format, audio)) {
-                    VideoConvert c;
-                    c.format = format;
-                    c.video_codec = video;
-                    c.audio_codec = audio;
+                    VideoConvert c{.format = format, .video_codec = video, .audio_codec = audio};
                     use(c);
                 }
             }
@@ -675,9 +670,7 @@ TEST_CASE("Every encoder a command names is one that is looked for", "[convert]"
     for (const AudioFormat format : k_audio_formats) {
         for (const AudioCodec codec : k_audio_codecs) {
             if (audio_codec_fits(format, codec)) {
-                AudioConvert c;
-                c.format = format;
-                c.codec = codec;
+                AudioConvert c{.format = format, .codec = codec};
                 use(c);
             }
         }
@@ -921,9 +914,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const auto upright = probed(sideways);
     CHECK(upright.width == 96);
     CHECK(upright.height == 128);
-    VideoConvert smaller;
-    smaller.format = VideoFormat::Mp4;
-    smaller.height = 48;
+    VideoConvert smaller{.height = 48, .format = VideoFormat::Mp4};
     const fs::path turned = tmp.path / ".import-turned.part";
     REQUIRE(run(ffmpeg->path, ffmpeg_args(smaller, upright, sideways, turned)));
     const auto made = probed(turned);
@@ -931,9 +922,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     CHECK(made.height == 64);
 
     // A video's sound, as it is, into M4A: no picture, no re-encoding.
-    AudioConvert extract;
-    extract.format = AudioFormat::M4a;
-    extract.codec = AudioCodec::Copy;
+    AudioConvert extract{.format = AudioFormat::M4a, .codec = AudioCodec::Copy};
     const fs::path m4a = tmp.path / ".import-m4a.part";
     REQUIRE(run(ffmpeg->path, ffmpeg_args(extract, probe, source, m4a)));
     const auto extracted = probed(m4a);
@@ -949,9 +938,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     CHECK_FALSE(sound.has_video);
     CHECK(sound.has_audio);
 
-    ImageConvert image;
-    image.format = ImageFormat::Png;
-    image.height = 48;
+    ImageConvert image{.format = ImageFormat::Png, .height = 48};
     const fs::path png = tmp.path / ".import-png.part";
     REQUIRE(run(ffmpeg->path, ffmpeg_args(image, probe, source, png)));
     const auto still = probed(png);

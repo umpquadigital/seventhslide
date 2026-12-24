@@ -71,11 +71,7 @@ void report_us(const char* what, double us)
 /// as the session composes it.
 SceneFrame layered_frame(seventhslide::session::Session& session)
 {
-    seventhslide::model::OutputConfig oc;
-    oc.id = "out-Main";
-    oc.name = "Main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    seventhslide::model::OutputConfig oc{.id = "out-Main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"font_family", "Liberation Sans"}, {"font_size", 64}, {"show_bible_text", true}});
     (void)seventhslide::theme::seed_default_themes(oc);
     session.set_outputs({oc});

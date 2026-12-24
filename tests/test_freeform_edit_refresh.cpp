@@ -37,12 +37,7 @@ namespace {
 
 OutputConfig make_output(const char* id, const char* name)
 {
-    OutputConfig oc;
-    oc.id = id;
-    oc.name = name;
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    return oc;
+    return {.id = id, .name = name};
 }
 
 /// Every row of ``model`` with every role it names.

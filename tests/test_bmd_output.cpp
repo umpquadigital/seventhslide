@@ -49,10 +49,7 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 TEST_CASE("A Blackmagic card keeps two frames of sound, at least 40 ms", "[render][bmd][audio]")
 {
     const auto mode = [](long long duration, long long scale) {
-        BmdDisplayModeInfo m;
-        m.frame_duration = duration;
-        m.time_scale = scale;
-        return m;
+        return BmdDisplayModeInfo{.frame_duration = duration, .time_scale = scale};
     };
     // 1080p29.97: 1601.6 frames of sound to a picture.
     CHECK(bmd_audio_target_frames(mode(1001, 30000)) == 3204);
@@ -197,9 +194,7 @@ TEST_CASE("a live Blackmagic output locks to its mode raster", "[render][bmd]")
 
     // A canvas resize must never drop a live feed: the mode is fixed, so the
     // sink keeps the raster it opened with.
-    seventhslide::scene::SceneFrame frame;
-    frame.canvas_width = 1280;
-    frame.canvas_height = 720;
+    seventhslide::scene::SceneFrame frame{.canvas_width = 1280, .canvas_height = 720};
     sink.present(seventhslide::scene::share_frame(frame));
     REQUIRE(sink.is_live());
     REQUIRE(sink.output_size() == QSize(mode.width, mode.height));

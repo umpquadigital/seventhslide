@@ -118,9 +118,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         QImage img(80, 60, QImage::Format_ARGB32_Premultiplied);
         img.fill(Qt::black);
         QPainter p(&img);
-        SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Color;
-        bg.color = "#ff0000";
+        SceneBackground bg{.type = seventhslide::layout::BackgroundType::Color, .color = "#ff0000"};
         paint_background(p, bg, QRectF(0, 0, 80, 60));
         p.end();
         REQUIRE(nearly_rgb(img.pixel(40, 30), 255, 0, 0, 8));
@@ -144,9 +142,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
             QImage img(20, 20, QImage::Format_ARGB32_Premultiplied);
             img.fill(Qt::white);
             QPainter p(&img);
-            SceneBackground bg;
-            bg.type = seventhslide::layout::BackgroundType::Color;
-            bg.color = color;
+            SceneBackground bg{.type = seventhslide::layout::BackgroundType::Color, .color = color};
             paint_background(p, bg, QRectF(0, 0, 20, 20));
             p.end();
             return img.pixel(10, 10);
@@ -229,10 +225,8 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         QImage dest(40, 40, QImage::Format_ARGB32_Premultiplied);
         dest.fill(Qt::black);
         QPainter p(&dest);
-        SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Video;
-        bg.color = "#004080";
-        bg.video = "/static/theme_backgrounds/loop.mp4";
+        SceneBackground bg{.type = seventhslide::layout::BackgroundType::Video, .color = "#004080",
+                           .video = "/static/theme_backgrounds/loop.mp4"};
         paint_background(p, bg, QRectF(0, 0, 40, 40), {}, nullptr);
         p.end();
         REQUIRE(nearly_rgb(dest.pixel(5, 5), 0, 64, 128, 8));

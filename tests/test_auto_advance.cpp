@@ -56,11 +56,7 @@ std::string focused(const Session& session) { return session.focused_stack_id();
 
 ServiceItem image_item(std::int64_t id, const std::string& filename)
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = "image";
-    item.data = json{{"filename", filename}};
-    return item;
+    return {.item_id = id, .item_type = "image", .data = json{{"filename", filename}}};
 }
 
 /// A session with Main, where songs go, and Lobby in front of it, where
@@ -126,9 +122,7 @@ TEST_CASE("AutoAdvance: a disabled stack never ticks", "[session][R2.5]")
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n", .verse_order = "v1"};
     session.play_song(song);
 
     const auto tick = session.tick_auto_advance(focused(session));
@@ -142,9 +136,8 @@ TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][R
     Session session = make_session(measurer);
     const std::string id = focused(session);
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n[---][---]\nC\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n[---][---]\nC\n",
+                    .verse_order = "v1"};
     session.play_song(song);
     const int total = session.focused_stack().program.player().total_lines();
     REQUIRE(total >= 3);
@@ -175,14 +168,10 @@ TEST_CASE("AutoAdvance: loop rewinds within the item instead of stopping", "[ses
     Session session = make_session(measurer);
     const std::string id = focused(session);
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n", .verse_order = "v1"};
     session.play_song(song);
 
-    AutoAdvanceState state;
-    state.enabled = true;
-    state.loop = true;
+    AutoAdvanceState state{.enabled = true, .loop = true};
     session.set_auto_advance(id, state);
 
     bool wrapped = false;
@@ -249,10 +238,8 @@ TEST_CASE("A slide's time counts from the end of its transition", "[session][aut
               seventhslide::test::every_transition(
                   {seventhslide::model::TransitionType::Fade, 800})}});
     session.set_outputs({oc});
-    Song song;
-    song.title = "Steady";
-    song.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n";
-    song.verse_order = "v1";
+    const Song song{.title = "Steady", .lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n",
+                    .verse_order = "v1"};
     session.play_song(song);
     const auto stack = session.focused_stack_id();
     CHECK(session.transition_ms_on(stack) == 800);
@@ -291,10 +278,8 @@ TEST_CASE("A stack's row follows its item through edits, and goes with what it s
     CHECK(session.service_item_index_on(t.main) == 0);
 
     // Library content in its place, or a clear, leaves a stack none.
-    Song song;
-    song.title = "From the library";
-    song.lyrics = "---[Verse:1]---\nA\n";
-    song.verse_order = "v1";
+    const Song song{.title = "From the library", .lyrics = "---[Verse:1]---\nA\n",
+                    .verse_order = "v1"};
     session.play_song(song, t.main);
     CHECK(session.service_item_index_on(t.main) == -1);
     REQUIRE(session.select_service_item(1));

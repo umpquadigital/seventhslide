@@ -274,9 +274,7 @@ TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[p
 
 TEST_CASE("write_song_xml writes a song without headers as verses", "[parse][song_xml]")
 {
-    Song song;
-    song.title = "Plain";
-    song.lyrics = "One\nTwo\n\nThree";
+    const Song song{.title = "Plain", .lyrics = "One\nTwo\n\nThree"};
     const auto songs = songs_in_xml(seventhslide::parse::write_song_xml(song));
     REQUIRE(songs.size() == 1);
     CHECK(songs[0].lyrics == "---[Verse:1]---\nOne\nTwo\n\n---[Verse:2]---\nThree");

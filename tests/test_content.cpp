@@ -153,10 +153,8 @@ TEST_CASE("A song row plays exactly the song it was copied from", "[model][conte
 {
     const auto song = sample_song();
 
-    ServiceItem it;
-    it.item_id = 10;
-    it.item_type = std::string{k_item_type_song};
-    it.data = song.to_json();
+    ServiceItem it{.item_id = 10, .item_type = std::string{k_item_type_song},
+                   .data = song.to_json()};
     REQUIRE(it.song() == song);
     REQUIRE(it.title() == "Holy Holy");
 
@@ -225,14 +223,9 @@ TEST_CASE("JSON that is not an object reads as each type's defaults", "[model][c
 
 TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")
 {
-    BiblePassage p;
-    p.book = "Romans";
-    p.chapter = 8;
-    p.verse_start = 28;
-    p.verse_end = 29;
-    p.ref = "Romans 8:28-29";
-    p.version = "ESV";
-    p.verses = {{28, "And we know"}, {29, "For whom"}};
+    BiblePassage p{.book = "Romans", .chapter = 8, .verse_start = 28, .verse_end = 29,
+                   .ref = "Romans 8:28-29", .version = "ESV",
+                   .verses = {{28, "And we know"}, {29, "For whom"}}};
     const auto j = p.to_json();
     REQUIRE(j.at("verses").at(1) == nlohmann::json{{"verse_num", 29}, {"text", "For whom"}});
 
@@ -269,9 +262,7 @@ TEST_CASE("service item also_play helpers round-trip ids", "[model][content]")
     using seventhslide::model::service_item_also_play;
     using seventhslide::model::set_service_item_also_play;
 
-    ServiceItem item;
-    item.item_type = "song";
-    item.data = {{"title", "Hymn"}};
+    ServiceItem item{.item_type = "song", .data = {{"title", "Hymn"}}};
     REQUIRE(service_item_also_play(item).empty());
     REQUIRE(item.title() == "Hymn");
 

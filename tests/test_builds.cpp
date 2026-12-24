@@ -44,13 +44,8 @@ namespace {
 Animation anim(int order, AnimationEffect effect, AnimationTrigger trigger, int duration = 400,
                int delay = 0)
 {
-    Animation a;
-    a.order = order;
-    a.effect = effect;
-    a.trigger = trigger;
-    a.duration_ms = duration;
-    a.delay_ms = delay;
-    return a;
+    return {.order = order, .effect = effect, .trigger = trigger, .duration_ms = duration,
+            .delay_ms = delay};
 }
 
 using Ids = std::set<std::string>;
@@ -155,15 +150,11 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     session.set_outputs({main});
     auto doc = deck();
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
-    seventhslide::session::LiveFreeformContent live;
-    live.name = "Builds";
-    live.document = doc;
+    seventhslide::session::LiveFreeformContent live{.name = "Builds", .document = doc};
     session.play_freeform(std::move(live));
     auto& stack = session.focused_stack().program;
     const auto& player = stack.player();
@@ -248,12 +239,8 @@ TEST_CASE("A blank goes and comes by the slide's transition, its builds as built
     using seventhslide::model::TransitionType;
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    seventhslide::model::OutputConfig stage;
-    stage.name = "Stage";
-    stage.id = "out-stage";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
+    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
     session.set_outputs({main, stage});
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main", "out-stage"});
     const Transition fade{.type = TransitionType::Fade, .duration_ms = 500};
@@ -318,9 +305,7 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
     using seventhslide::scene::SceneMode;
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     session.set_outputs({main});
     auto doc = deck();
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
@@ -634,9 +619,7 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
 
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     session.set_outputs({main});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main"});
     seventhslide::freeform::Object clip;
@@ -734,9 +717,7 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
     // first muted: one player, heard.
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     auto stage = main;
     stage.name = "Stage";
     stage.id = "out-stage";

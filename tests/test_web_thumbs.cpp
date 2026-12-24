@@ -25,10 +25,7 @@ namespace {
 
 WebPage page_at(std::string url, int width = 1920)
 {
-    WebPage p;
-    p.url = std::move(url);
-    p.width = width;
-    return p;
+    return {.url = std::move(url), .width = width};
 }
 
 using seventhslide::test::wait_until;

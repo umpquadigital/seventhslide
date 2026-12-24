@@ -77,9 +77,7 @@ TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
                 result.lines.push_back(std::move(line));
             }
         } else {
-            seventhslide::build::LayoutLine line;
-            line.label = "t1";
-            line.is_title = true;
+            seventhslide::build::LayoutLine line{.label = "t1", .is_title = true};
             result.lines.push_back(std::move(line));
         }
         for (const auto& g : c.at("base_groups")) {

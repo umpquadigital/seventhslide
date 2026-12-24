@@ -281,12 +281,8 @@ TEST_CASE("Pasted slides keep their transitions and notes", "[freeform][paste]")
 {
     using seventhslide::model::Transition;
     using seventhslide::model::TransitionType;
-    Transition fade;
-    fade.type = TransitionType::Fade;
-    fade.duration_ms = 800;
-    Transition wipe;
-    wipe.type = TransitionType::Wipe;
-    wipe.duration_ms = 300;
+    const Transition fade{.type = TransitionType::Fade, .duration_ms = 800};
+    const Transition wipe{.type = TransitionType::Wipe, .duration_ms = 300};
     auto doc = song(lower_thirds());
     auto& first = find_deck(doc, "out-main")->slides[0];
     first.transition = fade;

@@ -58,10 +58,7 @@ struct Show {
     /// Switch ``on``'s auto-advance on, every ``interval_ms``.
     void advance(const std::string& on, int interval_ms, bool loop = false)
     {
-        AutoAdvanceState state;
-        state.enabled = true;
-        state.interval_ms = interval_ms;
-        state.loop = loop;
+        AutoAdvanceState state{.enabled = true, .interval_ms = interval_ms, .loop = loop};
         session.set_auto_advance(on, state);
     }
 

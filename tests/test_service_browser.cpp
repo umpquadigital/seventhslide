@@ -23,12 +23,7 @@ namespace {
 Service service(std::int64_t id, const char* name, const char* at,
                 std::vector<std::string> tags = {})
 {
-    Service s;
-    s.id = id;
-    s.name = name;
-    s.service_at = at;
-    s.tags = std::move(tags);
-    return s;
+    return {.id = id, .name = name, .tags = std::move(tags), .service_at = at};
 }
 
 /// What row ``row`` holds for ``role``.

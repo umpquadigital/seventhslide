@@ -38,12 +38,8 @@ struct Show {
 
     Show()
     {
-        OutputConfig projector;
-        projector.id = k_projector;
-        projector.name = "Projector";
-        OutputConfig stage;
-        stage.id = k_stage;
-        stage.name = "Stage";
+        OutputConfig projector{.id = k_projector, .name = "Projector"};
+        OutputConfig stage{.id = k_stage, .name = "Stage"};
         session.set_outputs({projector, stage});
 
         auto stacks = session.stack_defs();
@@ -52,18 +48,14 @@ struct Show {
         top = added.id;
         session.set_stacks(stacks, session.type_defaults());
 
-        Song song;
-        song.title = "Hymn";
-        song.lyrics = "---[Verse:1]---\nPraise\n";
-        song.verse_order = "v1";
+        const Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
+                        .verse_order = "v1"};
         session.play_song(song, k_main);
     }
 
     void show_image_on(const std::string& stack_id)
     {
-        LiveMediaContent media;
-        media.kind = ContentKind::Image;
-        media.data = {{"filename", "pic.jpg"}};
+        LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
         session.play_media(media, stack_id);
     }
 
@@ -141,9 +133,7 @@ TEST_CASE("A blanked output with nothing on its stacks is an empty frame, blank"
 {
     ApproxTextMeasurer measurer;
     Session session{measurer};
-    OutputConfig projector;
-    projector.id = k_projector;
-    projector.name = "Projector";
+    OutputConfig projector{.id = k_projector, .name = "Projector"};
     session.set_outputs({projector});
     REQUIRE(session.toggle_output_blank(k_projector));
 
@@ -329,9 +319,7 @@ TEST_CASE("Global blank and freeze leave exempt outputs and outputs off alone", 
 {
     ApproxTextMeasurer measurer;
     Session session(measurer);
-    OutputConfig projector;
-    projector.id = k_projector;
-    projector.name = "Projector";
+    OutputConfig projector{.id = k_projector, .name = "Projector"};
     OutputConfig stage;
     stage.id = k_stage;
     stage.name = "Stage";
@@ -471,9 +459,7 @@ TEST_CASE("Removing an output forgets what was done to it", "[session][display]"
     CHECK(show.session.outputs_off().empty());
 
     // An output added back under the same id starts clean.
-    OutputConfig stage;
-    stage.id = k_stage;
-    stage.name = "Stage";
+    OutputConfig stage{.id = k_stage, .name = "Stage"};
     outputs.push_back(stage);
     show.session.set_outputs(outputs);
     const auto frame = show.frame(k_stage);

@@ -166,28 +166,20 @@ TEST_CASE("A Desktop Video older than 16.0 is refused, and says which it is", "[
 // pinned down on a machine with no hardware at all.
 TEST_CASE("a Blackmagic output is fed at its mode's own frame rate", "[render][bmd]")
 {
-    BmdDisplayModeInfo p30;
-    p30.frame_duration = 1001;
-    p30.time_scale = 30000;
+    BmdDisplayModeInfo p30{.frame_duration = 1001, .time_scale = 30000};
     REQUIRE(p30.fps() > 29.9);
     REQUIRE(p30.fps() < 30.0);
     REQUIRE(p30.tick_interval() == seventhslide::render::frame_period(29.97));
 
-    BmdDisplayModeInfo p25;
-    p25.frame_duration = 1;
-    p25.time_scale = 25;
+    BmdDisplayModeInfo p25{.frame_duration = 1, .time_scale = 25};
     REQUIRE(p25.fps() == 25.0);
     // The OffscreenSink base assumes ~30 fps; a 25 fps mode must not inherit it.
     REQUIRE(p25.tick_interval() == 40ms);
 
-    BmdDisplayModeInfo p60;
-    p60.frame_duration = 1000;
-    p60.time_scale = 60000;
+    BmdDisplayModeInfo p60{.frame_duration = 1000, .time_scale = 60000};
     REQUIRE(p60.tick_interval() == seventhslide::render::frame_period(60));
 
-    BmdDisplayModeInfo p5994;
-    p5994.frame_duration = 1001;
-    p5994.time_scale = 60000;
+    BmdDisplayModeInfo p5994{.frame_duration = 1001, .time_scale = 60000};
     REQUIRE(p5994.tick_interval() == seventhslide::render::frame_period(59.94));
 
     // A driver that reports nothing usable must not divide by zero.

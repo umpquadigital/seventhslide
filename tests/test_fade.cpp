@@ -187,9 +187,7 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
     Transition dissolve{TransitionType::Fade, 400};
     BackgroundFadePresenter bp;
 
-    SceneBackground a;
-    a.type = seventhslide::layout::BackgroundType::Color;
-    a.color = "#000000";
+    SceneBackground a{.type = seventhslide::layout::BackgroundType::Color, .color = "#000000"};
     SceneBackground b = a;
     b.color = "#ff0000";
     SceneBackground b2 = b;

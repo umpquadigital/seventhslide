@@ -138,10 +138,8 @@ TEST_CASE("to_persist_dict / from_dict round-trip preserves style and structural
     text.created_at = "2026-01-02T03:04:05";
     oc.song_themes.push_back(text);
 
-    ThemeEntry bg;
-    bg.id = "def";
-    bg.name = "Dark";
-    bg.style = {{"background_type", "color"}, {"background_color", "#112233"}};
+    ThemeEntry bg{.id = "def", .name = "Dark",
+                  .style = {{"background_type", "color"}, {"background_color", "#112233"}}};
     oc.bg_themes.push_back(bg);
 
     oc.category_defaults = {

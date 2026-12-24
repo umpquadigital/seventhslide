@@ -34,10 +34,7 @@ namespace {
 
 [[nodiscard]] seventhslide::scene::SharedSceneFrame canvas(int w, int h)
 {
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.canvas_width = w;
-    frame.canvas_height = h;
+    SceneFrame frame{.output_id = "out-main", .canvas_width = w, .canvas_height = h};
     return seventhslide::scene::share_frame(frame);
 }
 

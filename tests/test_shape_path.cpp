@@ -104,12 +104,7 @@ TEST_CASE("shape kind ids round-trip", "[geom][shape]")
 
 TEST_CASE("adjustments are clamped into each kind's window", "[geom][shape]")
 {
-    ShapeAdjust wild;
-    wild.corner = 9.0;
-    wild.points = 200;
-    wild.inner = -3.0;
-    wild.head = 5.0;
-    wild.thickness = 0.0;
+    ShapeAdjust wild{.corner = 9.0, .points = 200, .inner = -3.0, .head = 5.0, .thickness = 0.0};
 
     const auto rounded = clamp_adjust(ShapeKind::RoundedRect, wild);
     REQUIRE(rounded.corner == Approx(0.5));
@@ -195,9 +190,7 @@ TEST_CASE("polygon and star vertex counts follow the points adjustment", "[geom]
 
 TEST_CASE("arrow shaft and head track their adjustments", "[geom][shape]")
 {
-    ShapeAdjust adjust;
-    adjust.thickness = 0.5;
-    adjust.head = 0.25;
+    ShapeAdjust adjust{.head = 0.25, .thickness = 0.5};
     const auto pts = vertices(build_shape_path(ShapeKind::Arrow, 400, 200, adjust));
     REQUIRE(pts.size() == 7);
     // Shaft is centred: 50% of 200 -> y 50..150.

@@ -78,10 +78,7 @@ std::vector<std::string> row_texts(const OverlayLayout& layout)
 
 FontStyle box_font()
 {
-    FontStyle font;
-    font.family = "Sans";
-    font.size_px = 40;
-    return font;
+    return {.family = "Sans", .size_px = 40};
 }
 
 }  // namespace
@@ -662,9 +659,7 @@ TEST_CASE("A text line's metrics place each run where the one before it ends", "
     box.font_size = 40;
     box.line_height = 1.5;
     SceneTextLine line;
-    seventhslide::model::TextStyle number;
-    number.size_pct = 50;
-    number.margin_right_pct = 50;
+    seventhslide::model::TextStyle number{.size_pct = 50, .margin_right_pct = 50};
     line.runs = {{"16", number}, {"For God", {}}};
 
     const auto m = seventhslide::scene::measure_text_line(line, box, {}, measurer);

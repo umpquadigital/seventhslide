@@ -55,16 +55,10 @@ int table_count(Database& db, const char* name)
 
 Song make_song(std::string title, std::string lyrics = "v1\nLine")
 {
-    Song s;
-    s.title = std::move(title);
-    s.lyrics = std::move(lyrics);
-    s.verse_order = "v1";
-    s.authors = {"Author"};
-    s.copyright = "© Test";
-    s.show_copyright = true;
-    s.key = "G";
-    s.theme_map = {{"Main", {{"song", {{"theme", "t1"}, {"bg", "b1"}}}}}};
-    return s;
+    return {.title = std::move(title), .lyrics = std::move(lyrics), .verse_order = "v1",
+            .authors = {"Author"},
+            .theme_map = {{"Main", {{"song", {{"theme", "t1"}, {"bg", "b1"}}}}}},
+            .copyright = "© Test", .show_copyright = true, .key = "G"};
 }
 
 }  // namespace

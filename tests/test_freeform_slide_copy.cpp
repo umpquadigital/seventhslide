@@ -161,12 +161,8 @@ TEST_CASE("A duplicated slide keeps its transitions and notes", "[freeform][slid
 {
     using seventhslide::model::Transition;
     using seventhslide::model::TransitionType;
-    Transition fade;
-    fade.type = TransitionType::Fade;
-    fade.duration_ms = 800;
-    Transition wipe;
-    wipe.type = TransitionType::Wipe;
-    wipe.duration_ms = 300;
+    const Transition fade{.type = TransitionType::Fade, .duration_ms = 800};
+    const Transition wipe{.type = TransitionType::Wipe, .duration_ms = 300};
     const auto dressed = [&](Document doc) {
         for (auto& deck : doc.decks) {
             auto& first = deck.slides[0];
