@@ -592,7 +592,7 @@ TEST_CASE("geometry by name keeps each editor's units", "[theme][freeform][prope
     }
 }
 
-TEST_CASE("Both property tables give the ribbon the same reasons for a bad flag or colour",
+TEST_CASE("Both property tables give the ribbon the same reasons for a bad value",
           "[freeform][theme][properties]")
 {
     Object o;
@@ -602,6 +602,13 @@ TEST_CASE("Both property tables give the ribbon the same reasons for a bad flag 
     // A shape's fill may be empty (none), but not another type.
     CHECK(set_object_property(o, "fill", "").ok);
     CHECK(set_object_property(o, "fill", 3).error == "expected a color");
+    CHECK(set_object_property(o, "stroke", 3).error == "expected a color");
+    CHECK(set_object_property(o, "video_poster", 3).error == "expected a picture");
+    CHECK(set_object_property(o, "clock_timer_name", 3).error == "expected a timer's name");
+    CHECK(set_object_property(o, "shadow_blur", "wide").error == "expected a size");
+    CHECK(set_object_property(o, "indent", "wide").error == "expected a size");
+    CHECK(set_object_property(o, "shadow_angle", "up").error == "expected an angle");
+    CHECK(set_object_property(o, "shape_corner", "round").error == "expected a number");
 
     Element el;
     CHECK(set_element_property(el, "show_chords", 1).error == "expected on or off");
