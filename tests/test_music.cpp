@@ -97,6 +97,7 @@ TEST_CASE("notes are read, sounded and written", "[music][note]")
     CHECK(b_flat->note == Note{Letter::B, -1});
     CHECK(b_flat->length == 4);
     CHECK(read_note("Ebb")->note == Note{Letter::E, -2});
+    CHECK(read_note("F♯♯")->note == Note{Letter::F, 2});
     // A sign the other way is no part of the note.
     CHECK(read_note("Bb#")->length == 2);
     CHECK_FALSE(read_note("g"));
