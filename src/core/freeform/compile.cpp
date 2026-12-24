@@ -40,15 +40,10 @@ namespace {
 
 [[nodiscard]] layout::OverlayBox styled_box(const Object& obj)
 {
-    layout::OverlayBox box;
-    static_cast<canvas::BoxRect&>(box) = obj;
-    static_cast<canvas::BoxType&>(box) = obj;
-    box.rotation = obj.rotation;
+    auto box = overlay_box_of(obj);
     fill_painted_type(box, obj.type);
     box.line_gap = layout::clamp_overlay_line_gap(obj.line_gap);
     box.letter_spacing = layout::clamp_overlay_letter_spacing(obj.letter_spacing);
-    box.effects = obj.effects;
-    box.paragraph = obj.paragraph;
     return box;
 }
 

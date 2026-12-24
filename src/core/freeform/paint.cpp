@@ -50,15 +50,21 @@ canvas::Object painted_object(const Object& obj)
     return out;
 }
 
-layout::OverlayBox indicator_box(const Object& obj)
+layout::OverlayBox overlay_box_of(const Object& obj)
 {
     layout::OverlayBox box;
     static_cast<canvas::BoxRect&>(box) = obj;
     static_cast<canvas::BoxType&>(box) = obj;
     box.rotation = obj.rotation;
-    fill_painted_type(box, obj.type);
     box.effects = obj.effects;
     box.paragraph = obj.paragraph;
+    return box;
+}
+
+layout::OverlayBox indicator_box(const Object& obj)
+{
+    auto box = overlay_box_of(obj);
+    fill_painted_type(box, obj.type);
     return box;
 }
 
