@@ -40,6 +40,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -54,6 +55,30 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
 namespace refusal = seventhslide::app::refusal;
+
+namespace {
+
+/// Run ``statements`` on the SQLite file ``file`` behind the app's back, as
+/// another tool would.
+void run_sql(const std::filesystem::path& file, std::initializer_list<const char*> statements)
+{
+    const auto name = QStringLiteral("facade-outside");
+    {
+        // Gone before removeDatabase, with its query.
+        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+        db.setDatabaseName(QString::fromStdString(file.string()));
+        REQUIRE(db.open());
+        QSqlQuery query(db);
+        for (const char* statement : statements) {
+            INFO(statement);
+            REQUIRE(query.exec(QString::fromUtf8(statement)));
+        }
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(name);
+}
+
+}  // namespace
 
 TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
 {
@@ -1310,17 +1335,7 @@ TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]
 
     // Break the schema behind the facade's back, as a failing disk or a
     // foreign tool would, so every service query now errors.
-    {
-        auto breaker = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
-                                                 QStringLiteral("facade-breaker"));
-        breaker.setDatabaseName(QString::fromStdString(path.string()));
-        REQUIRE(breaker.open());
-        QSqlQuery drop(breaker);
-        REQUIRE(drop.exec(QStringLiteral("DROP TABLE service_items")));
-        REQUIRE(drop.exec(QStringLiteral("DROP TABLE services")));
-        breaker.close();
-    }
-    QSqlDatabase::removeDatabase(QStringLiteral("facade-breaker"));
+    run_sql(path, {"DROP TABLE service_items", "DROP TABLE services"});
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
     REQUIRE_FALSE(facade.library_show().rundown()->openService(service_id));
@@ -1348,16 +1363,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
 
     SECTION("refused by the schema check")
     {
-        {
-            auto foreign = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
-                                                     QStringLiteral("facade-foreign"));
-            foreign.setDatabaseName(QString::fromStdString((dir.path / "foreign.db").string()));
-            REQUIRE(foreign.open());
-            QSqlQuery create(foreign);
-            REQUIRE(create.exec(QStringLiteral("CREATE TABLE notes(text TEXT)")));
-            foreign.close();
-        }
-        QSqlDatabase::removeDatabase(QStringLiteral("facade-foreign"));
+        run_sql(dir.path / "foreign.db", {"CREATE TABLE notes(text TEXT)"});
         SessionFacade facade;
         REQUIRE_FALSE(facade.open_database(dir.path / "foreign.db"));
         unattached(facade);
@@ -1367,16 +1373,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
     {
         // The schema's version is right but a table is gone, so reading the
         // outputs, after the repositories are attached, fails.
-        {
-            auto breaker = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
-                                                     QStringLiteral("facade-outputs"));
-            breaker.setDatabaseName(QString::fromStdString(path.string()));
-            REQUIRE(breaker.open());
-            QSqlQuery drop(breaker);
-            REQUIRE(drop.exec(QStringLiteral("DROP TABLE outputs")));
-            breaker.close();
-        }
-        QSqlDatabase::removeDatabase(QStringLiteral("facade-outputs"));
+        run_sql(path, {"DROP TABLE outputs"});
         SessionFacade facade;
         REQUIRE_FALSE(facade.open_database(path));
         unattached(facade);
@@ -1393,17 +1390,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
                         .contains(QStringLiteral("songId")));
             REQUIRE(maker.library()->createService(QStringLiteral("Easter")) > 0);
         }
-        {
-            auto breaker = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
-                                                     QStringLiteral("facade-bibles"));
-            breaker.setDatabaseName(QString::fromStdString(path.string()));
-            REQUIRE(breaker.open());
-            QSqlQuery drop(breaker);
-            REQUIRE(drop.exec(QStringLiteral("DROP TABLE verses")));
-            REQUIRE(drop.exec(QStringLiteral("DROP TABLE bibles")));
-            breaker.close();
-        }
-        QSqlDatabase::removeDatabase(QStringLiteral("facade-bibles"));
+        run_sql(path, {"DROP TABLE verses", "DROP TABLE bibles"});
         SessionFacade facade;
         REQUIRE_FALSE(facade.open_database(path));
         unattached(facade);
