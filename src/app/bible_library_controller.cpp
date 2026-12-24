@@ -63,11 +63,7 @@ void BibleLibraryController::detach()
     ++generation_;
     bible_repo_.reset();
     db_ = nullptr;
-    selected_bible_id_.reset();
-    selected_bible_name_.clear();
-    selected_bible_abbreviation_.clear();
-    selected_bible_book_.clear();
-    selected_bible_chapter_ = 0;
+    selectBible(-1);
 }
 
 BibleLibraryController::BibleLibraryController(QObject* parent)
@@ -336,11 +332,6 @@ struct BibleImported {
     return {{QStringLiteral("error"), why}};
 }
 
-[[nodiscard]] QString no_verses()
-{
-    return BibleLibraryController::tr("That file has no verses SeventhSlide can read.");
-}
-
 /// The library an import was asked for has closed, or another opened.
 [[nodiscard]] QString library_changed()
 {
@@ -375,23 +366,25 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
             return out;
         },
         [this, id, generation = generation_](const OffGui<BibleImported>& imported) {
+            const auto fail = [this, id](const QString& why) {
+                emit bibleImported(id, import_failed(why));
+            };
             if (imported.error) {
-                emit bibleImported(id, import_failed(imported.error_text("importBible")));
+                fail(imported.error_text("importBible"));
                 return;
             }
             if (generation != generation_) {
-                emit bibleImported(id, import_failed(library_changed()));
+                fail(library_changed());
                 return;
             }
             const auto& done = *imported.value;
             if (done.verses == 0) {
-                emit bibleImported(id, import_failed(no_verses()));
+                fail(tr("That file has no verses SeventhSlide can read."));
                 return;
             }
             if (!done.id) {
                 // Stopped: the library may no longer be written here.
-                emit bibleImported(id, import_failed(may_write() ? library_changed()
-                                                                 : refusal::view_only()));
+                fail(may_write() ? library_changed() : refusal::view_only());
                 return;
             }
             try {
