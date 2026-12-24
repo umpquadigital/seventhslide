@@ -100,7 +100,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     Machine machine(options_in(dir.path / "machine", &hardware));
     // Each hears the other on the network.
     host->discovery()->set_targets({{QHostAddress::LocalHost, machine.node().discovery()->port()}});
-    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery_port()}});
+    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
 
     // An invite for a computer that holds the library is not one for it.
     CHECK_THAT(join(machine, church.members().invite(Role::Viewer, k_expires, founded.admin))
@@ -249,7 +249,7 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     auto hardware = screens(1);
     Machine machine(options_in(dir.path / "machine", &hardware));
     host->discovery()->set_targets({{QHostAddress::LocalHost, machine.node().discovery()->port()}});
-    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery_port()}});
+    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
 
     // Linked to no library, it says it waits to be paired: the server hears it.
     REQUIRE(seventhslide::test::wait_until(
@@ -1050,7 +1050,7 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     const auto hardware = screens(1);
     Machine machine(at_address(dir.path / "machine", &hardware, "192.168.1.40"));
     host->discovery()->set_targets({{QHostAddress::LocalHost, machine.node().discovery()->port()}});
-    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery_port()}});
+    machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
     MachineController controller(machine);
     MachineWindow shown(controller);
     shown.window->setVisibility(QWindow::Windowed);

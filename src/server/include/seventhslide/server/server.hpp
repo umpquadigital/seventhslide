@@ -140,11 +140,6 @@ public:
     [[nodiscard]] link::Reach& reach() noexcept { return node_->reach(); }
     /// Null when it does not announce itself.
     [[nodiscard]] link::Discovery* discovery() noexcept { return node_->discovery(); }
-    /// The port it listens for announcements on; 0 when it does not.
-    [[nodiscard]] quint16 discovery_port() const
-    {
-        return node_->discovery() != nullptr ? node_->discovery()->port() : 0;
-    }
     [[nodiscard]] quint16 port() const { return node_->port(); }
     /// How computers reach it, "host:port" each.
     [[nodiscard]] std::vector<std::string> addresses() const;
@@ -183,9 +178,6 @@ public:
     /// Stop holding ``uid``: off the link, its folder moved to ``left/``.
     /// The reply says where, and whether the library still lists the server.
     [[nodiscard]] nlohmann::json leave(const std::string& uid);
-
-    /// Whether anything is on its way: a peer's transfer, a sync, admin work.
-    [[nodiscard]] bool busy() const;
 
 private:
     /// Throws ``std::runtime_error``, in words for the operator, when

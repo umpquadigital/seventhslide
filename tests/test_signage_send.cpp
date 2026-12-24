@@ -383,7 +383,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     SECTION("sent a Stop, it plays nothing")
     {
         std::optional<std::string> refused;
-        net.host->node().stop_signage(net.uid(), net.id(), [&](std::string why) { refused = std::move(why); });
+        net.host->node().send(net.uid(), net.id(), {}, nullptr, [&](std::string why) { refused = std::move(why); });
         REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
         CHECK(refused->empty());
         REQUIRE(seventhslide::test::wait_until([&] { return !net.machine->playing().has_value(); }, 20000));

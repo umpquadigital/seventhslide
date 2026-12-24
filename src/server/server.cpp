@@ -528,11 +528,6 @@ void Server::look_at_copies(const std::string& uid)
         });
 }
 
-bool Server::busy() const
-{
-    return node_->busy();
-}
-
 std::string Server::unheld_problem(const std::string& uid) const
 {
     const auto reason = node_->not_held(uid);

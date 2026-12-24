@@ -216,7 +216,6 @@ public:
     [[nodiscard]] QVariantMap libraryStates() const;
     [[nodiscard]] link::SyncNode& node() noexcept { return *node_; }
     [[nodiscard]] link::Link& link() noexcept { return node_->link(); }
-    [[nodiscard]] quint16 port() const;
     [[nodiscard]] SyncAdmin* admin() const noexcept { return admin_; }
     [[nodiscard]] SignagePairing* pairing() const noexcept { return pairing_; }
     [[nodiscard]] CollaborationLog* log() const noexcept { return log_; }

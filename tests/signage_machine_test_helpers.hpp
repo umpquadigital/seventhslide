@@ -96,7 +96,7 @@ struct OnNetwork {
         options.updates = std::move(updates);
         machine = std::make_unique<machine::Machine>(std::move(options));
         host->discovery()->set_targets({{QHostAddress::LocalHost, machine->node().discovery()->port()}});
-        machine->node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery_port()}});
+        machine->node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
         const auto reply = join(*machine, church.members().invite(Role::Signage, link_fixture::k_expires, founded.admin));
         INFO(reply.dump());
         REQUIRE(reply.value("ok", false));
