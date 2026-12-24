@@ -586,7 +586,8 @@ void SyncNode::hear_other_protocol(const Peer& peer)
     }
 }
 
-std::string SyncNode::why_not_machine(const std::string& uid, const std::string& machine) const
+std::string SyncNode::why_not_machine(const std::string& uid, const std::string& machine, bool (*may)(sync::Role),
+                                      const char* refusal) const
 {
     auto* lib = library(uid);
     if (lib == nullptr) {
@@ -596,8 +597,8 @@ std::string SyncNode::why_not_machine(const std::string& uid, const std::string&
         const auto view = lib->files().view();
         const auto& list = view->members_now();
         const auto* me = list.find(lib->machine());
-        if (me == nullptr || me->removed || !sync::edits(me->role)) {
-            return "Only an editor of the library may set up its signage machines.";
+        if (me == nullptr || me->removed || !may(me->role)) {
+            return refusal;
         }
         const auto* to = list.find(machine);
         if (to == nullptr || to->removed || sync::holds_library(to->role)) {
@@ -690,21 +691,10 @@ void SyncNode::send(const std::string& uid, const std::string& machine, const st
         done("That program was not made for this signage machine.");
         return;
     }
-    try {
-        const auto view = lib->files().view();
-        const auto& list = view->members_now();
-        const auto* me = list.find(lib->machine());
-        if (me == nullptr || me->removed || !sync::may_send_to_signage(me->role)) {
-            done("Only an editor of the library may send a signage machine a program.");
-            return;
-        }
-        const auto* to = list.find(machine);
-        if (to == nullptr || to->removed || sync::holds_library(to->role)) {
-            done("That is not a signage machine of the library.");
-            return;
-        }
-    } catch (const std::exception& ex) {
-        done("The library's member list could not be read: " + util::message_for_people(ex));
+    if (auto why = why_not_machine(uid, machine, sync::may_send_to_signage,
+                                   "Only an editor of the library may send a signage machine a program.");
+        !why.empty()) {
+        done(std::move(why));
         return;
     }
     std::int64_t clock = 0;
