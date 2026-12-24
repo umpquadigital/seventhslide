@@ -113,7 +113,6 @@ bool marked(SessionFacade& facade, int row)
 QQuickItem* song_list(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 0));
     QTest::qWait(50);
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
@@ -125,7 +124,6 @@ QQuickItem* song_list(const OperatorUi& ui, SessionFacade& facade)
 QQuickItem* rundown(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.find_component("ServicePanel");
-    REQUIRE(panel != nullptr);
     QQuickItem* list = list_view_of(panel, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);
     return list;
@@ -295,7 +293,6 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
     QObject* browser = browser_of(panel, "isImage");

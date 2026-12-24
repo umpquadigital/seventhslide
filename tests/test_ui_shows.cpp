@@ -48,10 +48,6 @@ TEST_CASE("The operator window's panels work the show shown, and come back to th
     QObject* service = ui.find_component("ServicePanel");
     QObject* controller = ui.find_component("ControllerColumn");
     QObject* bar = ui.find_component("AppBar");
-    REQUIRE(outputs != nullptr);
-    REQUIRE(service != nullptr);
-    REQUIRE(controller != nullptr);
-    REQUIRE(bar != nullptr);
     CHECK(show_of(outputs) == library);
     CHECK(service->property("servicesHere").toBool());
 

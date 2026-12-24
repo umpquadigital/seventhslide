@@ -72,6 +72,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
@@ -122,7 +123,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     SECTION("the service rundown")
     {
         QObject* column = ui.find_component("ServicePanel");
-        REQUIRE(column != nullptr);
         CHECK(call(column, "serviceItemIdAtRow", 2).toLongLong() == it[2]);
         CHECK(call(column, "serviceItemTypeAtRow", 2).toString() == QStringLiteral("song"));
         // it[1] was moved to the Lower stack above.
@@ -162,7 +162,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     SECTION("the output strip")
     {
         QObject* column = ui.find_component("OutputsPanel");
-        REQUIRE(column != nullptr);
         const auto* outputs = facade.library_show().outputsOn();
         REQUIRE(outputs->rowCount() > 0);
         CHECK(call(column, "outputNameAt", 0).toString()
@@ -173,7 +172,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     SECTION("the media browser")
     {
         QObject* panel = ui.find_component("LibraryPanel");
-        REQUIRE(panel != nullptr);
         REQUIRE(panel->setProperty("tabIndex", 4));
         QObject* browser = browser_of(panel, "isImage");
         REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
@@ -234,7 +232,6 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     seventhslide::test::laid_out(ui.window());
     const auto marks = [&] {
@@ -343,9 +340,7 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
     REQUIRE(facade.open_memory_database());
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("OutputEditDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "OutputEditState");
     QObject* dests = state->property("destState").value<QObject*>();
     REQUIRE(dests != nullptr);
 
@@ -389,7 +384,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
 
     // The bar says so, and goes to where it is put right.
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     auto* bar = qobject_cast<QQuickItem*>(ui.find_component("AppBar"));
     REQUIRE(bar != nullptr);
     REQUIRE(wait_until([&] { return visible_text_under(bar, QStringLiteral("1 font missing")) != nullptr; }, 5000));
@@ -473,8 +467,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     // Its glyph says what it is: no line under it saying so again.
     CHECK(visible_text_under(uses, QStringLiteral("Freeform")) == nullptr);
     // A search that leaves it showing does not read the library again.
-    QObject* fonts_state = qml_object(dialog, "SettingsFontsState");
-    REQUIRE(fonts_state != nullptr);
+    QObject* fonts_state = need_qml_object(dialog, "SettingsFontsState");
     QSignalSpy reread(fonts_state, SIGNAL(shownUsesChanged()));
     fonts_state->setProperty("searchText", QStringLiteral("Got"));
     QTest::qWait(20);
@@ -502,8 +495,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
 
     // What ships is the library's like anything else.
     CHECK(visible_text_under(sheet, QStringLiteral("Comes with SeventhSlide")) == nullptr);
-    QObject* state = qml_object(dialog, "SettingsFontsState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SettingsFontsState");
     call(state, "selectFamily", QStringLiteral("Carlito"));
     REQUIRE(wait_until(
         [&] {
@@ -621,9 +613,7 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
     REQUIRE(facade.init_libraries(dir.path / "data"));
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "SettingsLibraryState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SettingsLibraryState");
 
     // The library in use is not offered for removal.
     QSignalSpy remove(state, SIGNAL(removeLibraryAsked(QString)));
@@ -665,9 +655,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
     REQUIRE(facade.init_libraries(data));
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "SettingsLibraryState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SettingsLibraryState");
 
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     const auto kids = data / "libraries" / "kids";
@@ -719,9 +707,7 @@ TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][set
     REQUIRE(facade.init_libraries(dir.path / "data"));
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "SettingsLibraryState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SettingsLibraryState");
     QSignalSpy asked(state, SIGNAL(cloudFolderAsked(QString)));
 
     // A folder nothing syncs is added straight away.
@@ -769,7 +755,6 @@ TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][con
 
     OperatorUi ui(facade);
     QObject* controller = ui.find_component("ControllerColumn");
-    REQUIRE(controller != nullptr);
     QSignalSpy interacted(controller, SIGNAL(interacted()));
 
     // Nothing live: no step.
@@ -931,9 +916,7 @@ TEST_CASE("Stack settings list every content type a stack can default for", "[ui
     REQUIRE(facade.open_memory_database());
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* stacks = qml_object(dialog, "SettingsStacksState");
-    REQUIRE(stacks != nullptr);
+    QObject* stacks = need_qml_object(dialog, "SettingsStacksState");
 
     // The rows the panel draws are exactly the types core keeps a default for.
     QStringList shown;
@@ -957,9 +940,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "ServicesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "show");
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
     REQUIRE(wait_until(
@@ -1226,9 +1207,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(settings, "ServiceGeneralState");
     const auto id = QVariant::fromValue<qint64>(lib.other_service);
     const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
 
@@ -1336,9 +1315,7 @@ TEST_CASE("Service Settings: General keeps a time written as the locale writes i
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(settings, "ServiceGeneralState");
     const auto id = QVariant::fromValue<qint64>(lib.other_service);
     const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
 
@@ -1432,9 +1409,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(settings, "ServiceGeneralState");
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
     REQUIRE(wait_until(
         [&] {
@@ -1522,7 +1497,6 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     auto* root = qobject_cast<QQuickItem*>(settings);
     const auto stored = [&] { return facade.service_repo()->get_service(lib.service)->audio_fades; };
     const auto output = facade.library_show().session().outputs().front().id;
@@ -1620,7 +1594,6 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
                 .isEmpty());
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     auto* root = qobject_cast<QQuickItem*>(settings);
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
@@ -1675,7 +1648,6 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     auto* themes_page = settings->findChild<QObject*>(QStringLiteral("serviceThemesPage"));
     auto* export_page = settings->findChild<QObject*>(QStringLiteral("serviceExportPage"));
     REQUIRE(themes_page != nullptr);
@@ -1740,7 +1712,6 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     const auto slots_shown = [&] {
@@ -1781,7 +1752,6 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     REQUIRE(wait_until(
@@ -1925,8 +1895,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
-    QObject* state = qml_object(dialog, "ServicesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "show");
     const auto id = QVariant::fromValue<qint64>(lib.other_service);
     call(state, "select", id);
@@ -2026,7 +1995,6 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     auto* root = qobject_cast<QQuickItem*>(settings);
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
@@ -2038,8 +2006,7 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
         5000));
     // What the page shows, and does not, is read below.
     seventhslide::test::laid_out(ui.window());
-    QObject* state = qml_object(settings, "ServiceExportState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "ServiceExportState");
     QObject* error = settings->findChild<QObject*>(QStringLiteral("serviceExportError"));
     QObject* notes = settings->findChild<QObject*>(QStringLiteral("serviceExportNotes"));
     REQUIRE(error != nullptr);
@@ -2140,8 +2107,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     REQUIRE(facade.open_memory_database());
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
-    QObject* state = qml_object(dialog, "ServicesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "show");
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No services yet")) != nullptr; }, 5000));
@@ -2183,8 +2149,7 @@ TEST_CASE("Services: New on a library that takes no change says why, once", "[ui
     REQUIRE(facade.open_memory_database());
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
-    QObject* state = qml_object(dialog, "ServicesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "show");
     REQUIRE(wait_until([&] { return dialog->property("open").toBool(); }, 5000));
 
@@ -2212,9 +2177,7 @@ TEST_CASE("Service Settings: a change that cannot be kept whole keeps none of it
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(settings, "ServiceGeneralState");
     const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
     const auto name_before = stored().name;
 
@@ -2252,13 +2215,11 @@ TEST_CASE("Settings > Stacks keeps a name being typed when the list changes unde
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     QTest::qWait(50);
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    QObject* panel = qml_object(dialog, "SettingsStacksPanel");
-    REQUIRE(panel != nullptr);
+    QObject* panel = need_qml_object(dialog, "SettingsStacksPanel");
 
     const auto open_field = [sheet]() -> QQuickItem* {
         for (QQuickItem* cell : visible_qml_items_of(sheet, "TableTextCell")) {
@@ -2305,8 +2266,7 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
     const QString lower = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     OperatorUi ui(facade);
-    QObject* state = qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
 
     const auto on = [&](const char* type) {
         return facade.library_show().stacks()->stackTypeDefaults().value(QString::fromLatin1(type)).toString();
@@ -2345,8 +2305,6 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     QObject* output = ui.find_component("OutputEditDialog");
-    REQUIRE(settings != nullptr);
-    REQUIRE(output != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
@@ -2384,7 +2342,6 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
@@ -2417,8 +2374,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     CHECK(down->isEnabled());
 
     // Renamed in its Output window, it stays the one picked.
-    QObject* panel = qml_object(settings, "SettingsOutputsState");
-    REQUIRE(panel != nullptr);
+    QObject* panel = need_qml_object(settings, "SettingsOutputsState");
     REQUIRE(facade.library_show().outputSettings()
                 ->updateOutputSettings(QStringLiteral("Stage"),
                                        {{QStringLiteral("name"), QStringLiteral("Stage 2")}})
@@ -2442,9 +2398,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     QObject* strip = ui.find_component("OutputsPanel");
-    REQUIRE(strip != nullptr);
     QQuickItem* cards = list_view_of(strip, facade.library_show().outputsOn());
     REQUIRE(cards != nullptr);
     CHECK(cards->property("count").toInt() == 2);
@@ -2506,7 +2460,6 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
     const auto lib = seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     auto* sheet = qobject_cast<QQuickItem*>(settings);
@@ -2515,8 +2468,7 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
     CHECK(visible_text_under(sheet, QStringLiteral("No Bibles imported")) == nullptr);
 
     // Deleting the only one leaves the empty page, not an empty list.
-    QObject* state = qml_object(settings, "SettingsBiblesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsBiblesState");
     call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(lib.bible)));
     REQUIRE(wait_until(
         [&] {
@@ -2542,8 +2494,7 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
-    QObject* state = qml_object(settings, "SettingsBiblesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsBiblesState");
     auto* sheet = qobject_cast<QQuickItem*>(settings);
 
     call(state, "setAbbreviation", id, QStringLiteral("SB"));
@@ -2603,8 +2554,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(wait_until(
         [&] { return visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "BibleTableRow").size() == 2; },
         5000));
-    QObject* state = qml_object(settings, "SettingsBiblesState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsBiblesState");
     auto* sheet = qobject_cast<QQuickItem*>(settings);
 
     const auto names = [&]() {
@@ -2726,8 +2676,7 @@ TEST_CASE("Settings > Web Remote shows the address and its QR code once running"
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
-    QObject* state = qml_object(settings, "SettingsRemoteState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsRemoteState");
     REQUIRE(QTest::qWaitFor([&] { return !state->property("address").toString().isEmpty(); }, 5000));
     const QString address = state->property("address").toString();
     CHECK(address.contains(QStringLiteral(":%1").arg(port)));
@@ -2786,9 +2735,7 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
 
     // The Library's tabs are those kinds, named as the table names them.
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
-    auto* strip = qml_object(panel, "PanelTabStrip");
-    REQUIRE(strip != nullptr);
+    auto* strip = need_qml_object(panel, "PanelTabStrip");
     const QStringList ids = panel->property("shownTabIds").toStringList();
     const QStringList titles = strip->property("titles").toStringList();
     REQUIRE(ids.size() == items.size());
@@ -2800,7 +2747,6 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
 
     // The rundown draws each kind with the table's glyph.
     QObject* service = ui.find_component("ServicePanel");
-    REQUIRE(service != nullptr);
     const auto icon_url = [&](const QString& kind) {
         QVariant out;
         REQUIRE(QMetaObject::invokeMethod(service, "iconUrl", Q_RETURN_ARG(QVariant, out),
@@ -2837,7 +2783,6 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     };
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
-    REQUIRE(panel != nullptr);
     QSignalSpy reloads(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
 
     const QVariantList three = ids().mid(0, 3);

@@ -41,6 +41,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
@@ -81,9 +82,7 @@ struct DestinationsTab {
     explicit DestinationsTab(OperatorUi& ui)
     {
         dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-        REQUIRE(dialog != nullptr);
-        QObject* state = qml_object(dialog, "OutputEditState");
-        REQUIRE(state != nullptr);
+        QObject* state = need_qml_object(dialog, "OutputEditState");
         dests = state->property("destState").value<QObject*>();
         REQUIRE(dests != nullptr);
         panel = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputDestinationsPanel"));
@@ -126,8 +125,7 @@ struct DestinationsTab {
     /// The menu ``picker`` owns.
     [[nodiscard]] static QObject* menu_of(QQuickItem* picker)
     {
-        QObject* menu = qml_object(picker, "OutputDestinationMenu");
-        REQUIRE(menu != nullptr);
+        QObject* menu = need_qml_object(picker, "OutputDestinationMenu");
         return menu;
     }
     /// A picker's menu is showing.
@@ -600,8 +598,7 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
-    QObject* state = qml_object(tab.dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(tab.dialog, "OutputEditState");
 
     QVariantMap second = fake("display");
     second.insert(QStringLiteral("id"), QStringLiteral("d2"));
@@ -942,8 +939,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
-    QObject* state = qml_object(tab.dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(tab.dialog, "OutputEditState");
     // The size General has, saved or not, is the one a destination matches.
     REQUIRE(state->setProperty("canvasW", QStringLiteral("1920")));
     REQUIRE(state->setProperty("canvasH", QStringLiteral("1080")));
@@ -1481,8 +1477,7 @@ TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
     if (call(tab.dests, "destTypeAvailable", QStringLiteral("bmd")).toBool()) {
         SKIP("this machine has a usable Desktop Video");
     }
-    QObject* table = qml_object(tab.panel, "DestinationsTable");
-    REQUIRE(table != nullptr);
+    QObject* table = need_qml_object(tab.panel, "DestinationsTable");
     const auto reason = [&] { return call(table, "unavailableReason", QStringLiteral("bmd")).toString(); };
 
     REQUIRE(tab.dests->setProperty(

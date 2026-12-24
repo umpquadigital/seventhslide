@@ -37,6 +37,7 @@ using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using namespace seventhslide::test::ui;
@@ -50,14 +51,12 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     const Library lib = build(facade, dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 0));
     QTest::qWait(50);
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
-    QObject* tab = qml_object(panel, "SongsTab");
-    REQUIRE(tab != nullptr);
+    QObject* tab = need_qml_object(panel, "SongsTab");
     const auto selected = [tab] { return id_set(tab->property("selectedSongIds")); };
     const auto current = [tab] { return tab->property("selectedSongId").toLongLong(); };
     const auto& s = lib.songs;
@@ -116,7 +115,6 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
     (void)build(facade, dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 2));
     QTest::qWait(50);
     QQuickItem* list =
@@ -167,7 +165,6 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
     const Library lib = build(facade, dir.path);
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
-    REQUIRE(column != nullptr);
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);
@@ -220,7 +217,6 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
     INFO("view " << mode.toStdString());
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
     QObject* browser = browser_of(panel, "isImage");
@@ -313,7 +309,6 @@ TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][s
     facade.media()->setMediaViewMode(QStringLiteral("icons"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
     QObject* browser = browser_of(panel, "isImage");
@@ -386,7 +381,6 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 1));
     QTest::qWait(50);
     QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->property("browser").value<QObject*>());
@@ -423,7 +417,6 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     const Library lib = build(facade, dir.path);
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
-    REQUIRE(column != nullptr);
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);

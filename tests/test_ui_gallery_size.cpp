@@ -292,7 +292,6 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
     SECTION("with Follow live line off, the row at the top stays there")
     {
         auto* column = ui.find_component("ControllerColumn");
-        REQUIRE(column != nullptr);
         // In the top row, or shown in a gallery scrolled as far as it goes.
         const auto at_top = [&](int index) {
             settled();

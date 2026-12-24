@@ -230,7 +230,6 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
     QObject* browser = browser_of(panel, "isAudio");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Audio);
@@ -273,7 +272,6 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     auto* model = facade.library()->property("songs").value<QAbstractItemModel*>();
     REQUIRE(model != nullptr);
     laid_out(ui.window());
@@ -330,7 +328,6 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     auto* model = facade.media()->browser(kind);
     // Tall enough that the list shows rows clear of both edges that scroll a drag.
