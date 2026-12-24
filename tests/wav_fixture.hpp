@@ -8,44 +8,50 @@
 #include <filesystem>
 #include <fstream>
 #include <numbers>
+#include <ostream>
 
 namespace seventhslide::test {
+
+/// The header of a WAV file with ``data_bytes`` of samples after it. ``format``
+/// is 1 for whole numbers and 3 for floats, of ``bits`` each. ``out`` is opened
+/// binary.
+inline void write_wav_header(std::ostream& out, int format, int channels, int rate, int bits,
+                             std::uint32_t data_bytes)
+{
+    // Low byte first.
+    const auto put = [&](std::uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i) {
+            out.put(static_cast<char>((v >> (8 * i)) & 0xff));
+        }
+    };
+    const auto u32 = [&](std::uint32_t v) { put(v, 4); };
+    const auto u16 = [&](int v) { put(static_cast<std::uint32_t>(v), 2); };
+    const int frame_bytes = channels * (bits / 8);
+    out << "RIFF";
+    u32(36 + data_bytes);
+    out << "WAVEfmt ";
+    u32(16);
+    u16(format);
+    u16(channels);
+    u32(static_cast<std::uint32_t>(rate));
+    u32(static_cast<std::uint32_t>(rate * frame_bytes));
+    u16(frame_bytes);
+    u16(bits);
+    out << "data";
+    u32(data_bytes);
+}
 
 /// Write ``seconds`` of a 440 Hz tone, 8 kHz mono 16-bit PCM, to ``path``.
 inline void write_tone_wav(const std::filesystem::path& path, double seconds = 1.0)
 {
-    constexpr std::uint32_t rate = 8000;
-    constexpr std::uint16_t channels = 1;
-    constexpr std::uint16_t bits = 16;
+    constexpr int rate = 8000;
     const auto samples = static_cast<std::uint32_t>(seconds * rate);
-    const std::uint32_t data_bytes = samples * channels * (bits / 8);
-
     std::ofstream out(path, std::ios::binary);
-    const auto u32 = [&](std::uint32_t v) {
-        for (int i = 0; i < 4; ++i) {
-            out.put(static_cast<char>((v >> (8 * i)) & 0xff));
-        }
-    };
-    const auto u16 = [&](std::uint16_t v) {
-        out.put(static_cast<char>(v & 0xff));
-        out.put(static_cast<char>((v >> 8) & 0xff));
-    };
-    out.write("RIFF", 4);
-    u32(36 + data_bytes);
-    out.write("WAVEfmt ", 8);
-    u32(16);
-    u16(1);  // PCM
-    u16(channels);
-    u32(rate);
-    u32(rate * channels * (bits / 8));
-    u16(static_cast<std::uint16_t>(channels * (bits / 8)));
-    u16(bits);
-    out.write("data", 4);
-    u32(data_bytes);
+    write_wav_header(out, 1, 1, rate, 16, samples * 2);
     for (std::uint32_t i = 0; i < samples; ++i) {
         const double t = static_cast<double>(i) / rate;
         const auto sample = static_cast<std::int16_t>(2000.0 * std::sin(2.0 * std::numbers::pi * 440.0 * t));
-        u16(static_cast<std::uint16_t>(sample));
+        out.write(reinterpret_cast<const char*>(&sample), 2);
     }
 }
 

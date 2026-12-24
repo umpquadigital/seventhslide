@@ -4,6 +4,7 @@
 #include "mixer_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
+#include "wav_fixture.hpp"
 #include "../src/audio/devices_internal.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -53,6 +54,7 @@ using seventhslide::test::mix_block;
 using seventhslide::test::TestSink;
 using seventhslide::test::TestSource;
 using seventhslide::test::wait_until;
+using seventhslide::test::write_wav_header;
 using namespace std::chrono_literals;
 
 namespace {
@@ -84,21 +86,8 @@ std::filesystem::path write_ramp_wav(const std::filesystem::path& dir, const cha
 {
     const auto path = dir / name;
     std::ofstream out(path, std::ios::binary);
-    const auto put32 = [&](std::uint32_t v) { out.write(reinterpret_cast<const char*>(&v), 4); };
-    const auto put16 = [&](std::uint16_t v) { out.write(reinterpret_cast<const char*>(&v), 2); };
-    const std::uint32_t data_bytes = static_cast<std::uint32_t>(frames * channels * 4);
-    out.write("RIFF", 4);
-    put32(36 + data_bytes);
-    out.write("WAVEfmt ", 8);
-    put32(16);
-    put16(3);  // IEEE float
-    put16(static_cast<std::uint16_t>(channels));
-    put32(audio::k_sample_rate);
-    put32(static_cast<std::uint32_t>(audio::k_sample_rate * channels * 4));
-    put16(static_cast<std::uint16_t>(channels * 4));
-    put16(32);
-    out.write("data", 4);
-    put32(data_bytes);
+    write_wav_header(out, 3, channels, audio::k_sample_rate, 32,
+                     static_cast<std::uint32_t>(frames * channels * 4));
     for (std::size_t f = 0; f < frames; ++f) {
         const float v = ramp_at(f, frames);
         out.write(reinterpret_cast<const char*>(&v), 4);
