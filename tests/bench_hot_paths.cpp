@@ -8,6 +8,7 @@
 #include "canvas_test_helpers.hpp"
 #include "db_test_helpers.hpp"
 #include "library_controller.hpp"
+#include "pixel_compare.hpp"
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
 #include "facade_all.hpp"
@@ -106,6 +107,7 @@ using seventhslide::app::finish_preview;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
+using seventhslide::test::test_pattern;
 
 namespace {
 
@@ -461,17 +463,6 @@ seventhslide::scene::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& 
     clock.object->font_size = 72;
     frame.objects.push_back(clock);
     return frame;
-}
-
-QImage test_pattern(int w, int h)
-{
-    QImage img(w, h, QImage::Format_RGB32);
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            img.setPixel(x, y, qRgb((x * 7) & 255, (y * 3) & 255, (x ^ y) & 255));
-        }
-    }
-    return img;
 }
 
 }  // namespace

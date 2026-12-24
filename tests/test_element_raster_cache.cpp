@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -35,19 +36,9 @@ namespace sc = seventhslide::scene;
 using seventhslide::render::ElementRasterCache;
 using seventhslide::render::SceneResources;
 using seventhslide::render::ScenePresentation;
+using seventhslide::test::test_pattern;
 
 namespace {
-
-QImage pattern(int w, int h)
-{
-    QImage img(w, h, QImage::Format_RGB32);
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            img.setPixel(x, y, qRgb((x * 7) & 255, (y * 3) & 255, (x ^ y) & 255));
-        }
-    }
-    return img;
-}
 
 /// Everything static a slide can show: a scaled picture background, big
 /// lyrics, a title, a rotated outlined star, a flipped photo and a clock,
@@ -144,9 +135,9 @@ struct Fixture {
     Fixture()
     {
         std::filesystem::create_directories(root.path / "images");
-        REQUIRE(pattern(1280, 720).save(
+        REQUIRE(test_pattern(1280, 720).save(
             QString::fromStdString((root.path / "images" / "bg.png").string())));
-        REQUIRE(pattern(1600, 1067).save(
+        REQUIRE(test_pattern(1600, 1067).save(
             QString::fromStdString((root.path / "images" / "photo.png").string())));
         images.set_static_root(root.path);
         res.cache = &images;

@@ -12,6 +12,7 @@
 #include "live_thumb_item.hpp"
 #include "open_library.hpp"
 #include "output_preview_controller.hpp"
+#include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
 
@@ -47,14 +48,10 @@ using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::model::LiveSource;
+using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 
 namespace {
-
-QColor centre(const QImage& image)
-{
-    return image.pixelColor(image.width() / 2, image.height() / 2);
-}
 
 QStringList rundown_titles(SessionFacade& facade)
 {

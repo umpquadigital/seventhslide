@@ -8,6 +8,7 @@
 #include "fake_web_renderer.hpp"
 #include "output_host_test_helpers.hpp"
 #include "output_preview_controller.hpp"
+#include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
 #include "web_library_controller.hpp"
@@ -27,6 +28,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::centre;
 using seventhslide::test::FakeWebRenderers;
 
 namespace {
@@ -40,11 +42,6 @@ qint64 save_page(SessionFacade& facade, const QString& url, int width = 1920, in
                                                           {QStringLiteral("zoom"), zoom}});
     REQUIRE(saved.contains(QStringLiteral("id")));
     return saved.value(QStringLiteral("id")).toLongLong();
-}
-
-QColor centre(const QImage& image)
-{
-    return image.pixelColor(image.width() / 2, image.height() / 2);
 }
 
 } // namespace

@@ -1,13 +1,33 @@
 #pragma once
 
-// Image comparisons for render tests, tolerant of anti-aliasing.
+// Image comparisons for render tests, tolerant of anti-aliasing, and a picture
+// to compare.
 
+#include <QColor>
 #include <QImage>
 #include <QRect>
 
 #include <cmath>
 
 namespace seventhslide::test {
+
+/// A picture whose pixels all but never match their neighbours.
+[[nodiscard]] inline QImage test_pattern(int w, int h)
+{
+    QImage img(w, h, QImage::Format_RGB32);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            img.setPixel(x, y, qRgb((x * 7) & 255, (y * 3) & 255, (x ^ y) & 255));
+        }
+    }
+    return img;
+}
+
+/// The colour in the middle of ``image``.
+[[nodiscard]] inline QColor centre(const QImage& image)
+{
+    return image.pixelColor(image.width() / 2, image.height() / 2);
+}
 
 /// Whether each of ``px``'s channels is within ``tol`` of r, g and b.
 [[nodiscard]] inline bool nearly_rgb(QRgb px, int r, int g, int b, int tol = 12) noexcept

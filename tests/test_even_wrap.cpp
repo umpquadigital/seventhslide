@@ -38,25 +38,14 @@ using seventhslide::build::compute_song_layout;
 
 namespace {
 
-/// One unit per character (plain words).
-double len_measure(std::string_view s)
-{
-    return static_cast<double>(s.size());
-}
-
-/// One unit per character of each run: how the Python goldens measure marked
-/// lines (tags take no width).
-double run_len(std::string_view s, const seventhslide::model::TextStyle& /*style*/)
-{
-    return static_cast<double>(s.size());
-}
-
 std::filesystem::path fixtures_dir()
 {
     return seventhslide::test::fixtures_dir("layout");
 }
 
+using seventhslide::test::len_measure;
 using seventhslide::test::load_json;
+using seventhslide::test::run_len;
 
 /// Fragments joined with ``<br/>``, the form the golden files record.
 std::string join_wrap_fragments_html(const std::vector<std::string>& fragments)

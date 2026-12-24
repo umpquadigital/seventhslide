@@ -13,6 +13,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "layout_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -43,8 +44,8 @@
 #include <vector>
 
 using seventhslide::layout::ChordItemKind;
-using seventhslide::layout::ChordLine;
-using seventhslide::scene::SceneLineRole;
+using seventhslide::test::chord_names;
+using seventhslide::test::words_only;
 
 namespace {
 
@@ -167,17 +168,6 @@ struct Look {
     };
 }
 
-[[nodiscard]] std::vector<std::string> chord_names(const ChordLine& line)
-{
-    std::vector<std::string> out;
-    for (const auto& item : line.items) {
-        if (item.kind == ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty()) {
-            out.push_back(*item.cell.chord);
-        }
-    }
-    return out;
-}
-
 /// Every chord of ``song``, in order, as paint writes them.
 [[nodiscard]] std::vector<std::string> song_chords(std::string_view song)
 {
@@ -195,18 +185,6 @@ struct Look {
             }
         }
         start = nl + 1;
-    }
-    return out;
-}
-
-/// ``text`` with its whitespace gone: rows compared by the words on them.
-[[nodiscard]] std::string words_only(std::string_view text)
-{
-    std::string out;
-    for (const char c : text) {
-        if (!seventhslide::util::is_space(c)) {
-            out.push_back(c);
-        }
     }
     return out;
 }

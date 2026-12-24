@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "layout_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -33,6 +34,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+using seventhslide::test::words_only;
 
 namespace {
 
@@ -143,17 +146,6 @@ struct Look {
     out.canvas_width = 1920;
     out.canvas_height = 1080;
     seventhslide::test::set_look(out, flat_of(look));
-    return out;
-}
-
-[[nodiscard]] std::string words_only(std::string_view text)
-{
-    std::string out;
-    for (const char c : text) {
-        if (!seventhslide::util::is_space(c)) {
-            out.push_back(c);
-        }
-    }
     return out;
 }
 

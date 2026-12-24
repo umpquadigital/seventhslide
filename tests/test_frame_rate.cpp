@@ -49,6 +49,7 @@ using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
 using seventhslide::render::source_period_for;
 using seventhslide::scene::SceneFrame;
+using seventhslide::test::destination_record;
 using seventhslide::test::RecordingSink;
 using seventhslide::test::wait_until;
 
@@ -88,16 +89,6 @@ void next_picture(ScenePresenter& presenter, int n)
     QImage image(k_canvas, QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(n % 256, 0, 0));
     presenter.set_source_frames({{"clip", {image, {}}}});
-}
-
-[[nodiscard]] nlohmann::json record(const char* id, const char* type,
-                                    nlohmann::json extra = nlohmann::json::object())
-{
-    extra["id"] = id;
-    extra["output"] = "out-main";
-    extra["type"] = type;
-    extra["enabled"] = false;
-    return extra;
 }
 
 }  // namespace
@@ -397,11 +388,11 @@ TEST_CASE("A destination's frame rate is kept with it, and checked by its kind",
     seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
-        record("n", "ndi"),
-        record("d", "display", {{"frame_rate", 25}}),
-        record("b", "bmd", {{"frame_rate", 60}}),
-        record("odd", "vcam", {{"frame_rate", 121}}),
-        record("words", "vcam", {{"frame_rate", "fast"}}),
+        destination_record("n", "ndi"),
+        destination_record("d", "display", {{"frame_rate", 25}}),
+        destination_record("b", "bmd", {{"frame_rate", 60}}),
+        destination_record("odd", "vcam", {{"frame_rate", 121}}),
+        destination_record("words", "vcam", {{"frame_rate", "fast"}}),
     }));
     const auto rate = [&host](const char* id) {
         const auto* d = host.registry().find(QString::fromLatin1(id));

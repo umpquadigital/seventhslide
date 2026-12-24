@@ -1,11 +1,14 @@
 #pragma once
 
-// Opening outputs in tests the way the output dialog does.
+// Opening outputs in tests the way the output dialog does, and the records a
+// host keeps its destinations in.
 
 #include "destination_rows.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/render/output_window_host.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <QString>
 #include <QVariant>
@@ -31,6 +34,17 @@ inline QString open_on_first_display(render::OutputWindowHost& host, const QStri
     REQUIRE(host.set_destination_enabled(id, true));
     REQUIRE(host.is_open(output));
     return id;
+}
+
+/// A stored destination record of ``type`` on "out-main", with ``extra``.
+[[nodiscard]] inline nlohmann::json destination_record(const char* id, const char* type,
+                                                       nlohmann::json extra = nlohmann::json::object())
+{
+    extra["id"] = id;
+    extra["output"] = "out-main";
+    extra["type"] = type;
+    extra["enabled"] = false;
+    return extra;
 }
 
 }  // namespace seventhslide::test
