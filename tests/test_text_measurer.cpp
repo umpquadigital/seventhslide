@@ -362,11 +362,8 @@ TEST_CASE("A line's font is its type over its box's, with the box's spacing", "[
     CHECK(plain.line_height == 1.5);
     CHECK(plain.letter_spacing == 2.0);
 
-    seventhslide::canvas::LineType type;
-    type.family = "Arial";
-    type.size = 30;
-    type.bold = false;
-    type.italic = true;
+    const seventhslide::canvas::LineType type{
+        .family = "Arial", .size = 30, .bold = false, .italic = true};
     const auto typed = seventhslide::layout::make_font_style(box, type);
     CHECK(typed.family == "Arial");
     CHECK(typed.size_px == 30.0);
