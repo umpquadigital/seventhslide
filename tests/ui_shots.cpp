@@ -1631,8 +1631,9 @@ std::vector<Scene> service_scenes()
                      QObject* settings = component(ui, "ProgramSettingsDialog");
                      auto* field = settings->findChild<QObject*>(QStringLiteral("programTimeZoneField"));
                      REQUIRE(field != nullptr);
+                     Shooter::settle(*ui.window());  // The dialog puts the keys in its name first.
                      REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
-                     field->setProperty("search", QStringLiteral("america"));
+                     seventhslide::test::type_text(ui.window(), QStringLiteral("america"));
                  }});
     // A program open while the library has a song live: Exit in the Service
     // panel's toolbar closes it, and Run stands in the Controller's Auto.
@@ -3507,9 +3508,20 @@ std::vector<Scene> deck_editor_scenes()
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sidebarTab",
                          QStringLiteral("notes"));
                  }, 1600, 1000});
-    // The menus: the output picker, a font list, a split button's, a row's.
+    // The font list: as it opens, and searched.
+    for (const auto& [name, search] : {std::pair{"ed_menu_fontFamily", ""}, std::pair{"ed_menu_fontSearch", "sans"}}) {
+        s.push_back({name, [search, mock_deck](F& facade, OperatorUi& ui, const L&) {
+                         mock_deck(facade);
+                         // A menu places itself by what it hangs from, laid out by now.
+                         QTest::qWait(100);
+                         QObject* font = ui.window()->findChild<QObject*>(QStringLiteral("ribbonFontFamily"));
+                         REQUIRE(font != nullptr);
+                         REQUIRE(QMetaObject::invokeMethod(font, "clicked"));
+                         seventhslide::test::type_text(ui.window(), QString::fromLatin1(search));
+                     }, 1600, 1000});
+    }
+    // The menus: the output picker, a split button's, a row's.
     for (const auto& menu : {std::pair{"output", "slideEditorOutput"},
-                             std::pair{"fontFamily", "ribbonFontFamily"},
                              std::pair{"align", "ribbonAlign"}, std::pair{"order", "ribbonOrder"}}) {
         const char* control = menu.second;
         s.push_back({std::string("ed_menu_") + menu.first, [control, mock_deck](F& facade, OperatorUi& ui, const L&) {

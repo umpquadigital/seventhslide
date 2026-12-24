@@ -305,6 +305,54 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
         CHECK_FALSE(on(5, "underline"));
         end_edit(false);
     }
+
+    SECTION("a font searched for: the range selected on the slide, which keeps the keys")
+    {
+        seventhslide::app::FontStore store(*w.facade.open_library().database(), w.facade.media_root());
+        for (const char* file : {"SSFixturePlain-Regular.ttf", "SSFixtureSans-Regular.ttf",
+                                 "SSFixtureWide-Regular.ttf"}) {
+            REQUIRE(store.import_file(seventhslide::test::fixture_font(file)).error.empty());
+        }
+        w.facade.fonts()->library_fonts_changed();
+        auto* quick = qobject_cast<QQuickWindow*>(w.window);
+        REQUIRE(quick != nullptr);
+        quick->requestActivate();
+        REQUIRE(QTest::qWaitForWindowActive(quick));
+        edit(0, 0);
+        auto* words = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
+        REQUIRE(words != nullptr);
+        REQUIRE(QTest::qWaitFor([words] { return words->hasActiveFocus(); }, 5000));
+        REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 0), Q_ARG(int, 3)));
+        const auto selected = [words] {
+            return words->hasActiveFocus() && words->property("selectedText").toString() == QStringLiteral("Wel");
+        };
+        REQUIRE(selected());
+
+        auto* font = w.control("ribbonFontFamily");
+        REQUIRE(QMetaObject::invokeMethod(font, "clicked"));
+        REQUIRE(font->property("open").toBool());
+        seventhslide::test::type_text(quick, QStringLiteral("wide"));
+        CHECK(font->property("search").toString() == QStringLiteral("wide"));
+        // Picked as Return is let go: held, it would type over the words.
+        QTest::keyPress(quick, Qt::Key_Return);
+        CHECK(font->property("open").toBool());
+        QTest::keyRelease(quick, Qt::Key_Return);
+        CHECK_FALSE(font->property("open").toBool());
+        const auto family = [&style_at](int offset) {
+            return style_at(offset).value(QStringLiteral("family")).toString();
+        };
+        CHECK(family(1) == QStringLiteral("SSFixture Wide"));
+        CHECK(family(5) != QStringLiteral("SSFixture Wide"));
+        CHECK(QTest::qWaitFor(selected, 5000));
+        end_edit(false);
+
+        // Left open, the menu goes with the window.
+        REQUIRE(QMetaObject::invokeMethod(font, "clicked"));
+        REQUIRE(font->property("open").toBool());
+        w.edit()->cancel();
+        QTest::qWait(0);
+        CHECK_FALSE(font->property("open").toBool());
+    }
 }
 
 TEST_CASE("The sidebar edits a Freeform shape", "[ui][slide-editor]")
@@ -2016,14 +2064,14 @@ TEST_CASE("A ribbon menu shut from outside opens at the next press", "[ui][slide
     EditorWindow w;
     w.open_freeform("Menu");
     QTest::qWait(0);
-    auto* font = w.control("ribbonFontFamily");
-    QObject* menu = menu_of(font);
-    REQUIRE(font->setProperty("open", true));
+    auto* output = w.control("slideEditorOutput");
+    QObject* menu = menu_of(output);
+    REQUIRE(output->setProperty("open", true));
     QTest::qWait(0);
     REQUIRE(menu->property("visible").toBool());
     REQUIRE(QMetaObject::invokeMethod(menu, "close"));
     QTest::qWait(0);
-    CHECK_FALSE(font->property("open").toBool());
+    CHECK_FALSE(output->property("open").toBool());
 }
 
 // Each menu keeps whether it is open (no open-menu flags in state), and one open when the window goes goes with it.
@@ -2046,7 +2094,7 @@ TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-edi
     w.open_freeform("Menu");
     REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
     QTest::qWait(0);
-    for (const char* name : {"ribbonFontFamily", "ribbonAlign", "slideEditorOutput"}) {
+    for (const char* name : {"ribbonAlign", "slideEditorOutput"}) {
         INFO(name);
         auto* control = w.control(name);
         QObject* menu = menu_of(control);
@@ -3276,5 +3324,10 @@ TEST_CASE("Each sidebar section rules off every row it shows but the first, and 
         w.objects()->selectObject(QStringLiteral("te_bible_text"));
         REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("verse_numbers"), true).isEmpty());
         check_sidebar_rules(w);
+        const auto family = [&w] { return w.selection().value(QStringLiteral("verse_font_family")); };
+        REQUIRE(family().isValid());
+        CHECK(w.shown("sideVerseFont") == family());
+        w.pick("sideVerseFont", QStringLiteral("Liberation Serif"));
+        CHECK(family().toString() == QStringLiteral("Liberation Serif"));
     }
 }

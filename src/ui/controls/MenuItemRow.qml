@@ -106,15 +106,17 @@ Rectangle {
                                            : (entry.icon.length ? Icons.url(entry.icon, entry._glyphInk, 2) : "")
             sourceSize: Qt.size(14, 14)
         }
-        Column {
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             spacing: 2
             Text {
                 id: labelText
+                Layout.fillWidth: true
                 text: entry.label
                 color: entry._ink
                 font.pixelSize: Style.fontBody
+                elide: Text.ElideRight
             }
             Text {
                 visible: entry.detail.length > 0
