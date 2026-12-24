@@ -5,9 +5,18 @@
 import { expect } from '@playwright/test';
 
 /** ``text`` as a whole-string pattern. */
-export function exactly(text) {
+function exactly(text) {
   return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 }
+
+/** Every library tab, in the strip's order: the first LIBRARY_STRIP_TABS,
+ *  then those behind its arrow. */
+export const LIBRARY_TABS = [
+  'Songs', 'Freeform', 'Bibles', 'Videos', 'Images', 'Audio', 'Browser', 'Live',
+];
+
+// How many tabs the strip shows before its arrow (library.js STRIP_TABS).
+const LIBRARY_STRIP_TABS = 5;
 
 export class RemotePage {
   constructor(page, app) {
@@ -52,6 +61,7 @@ export class RemotePage {
     this.librarySearchClear = page.locator('#libSearchClear');
     this.libraryList = page.locator('#libList');
     this.libraryRows = this.libraryList.locator('.list-item');
+    this.libraryTitles = this.libraryRows.locator('.row-title');
     this.bibleSelect = page.locator('#bibleSelectBtn');
     this.bibleMenu = page.locator('#bibleMenu');
     this.bibleReference = page.locator('#bibleQuickRef');
@@ -63,9 +73,8 @@ export class RemotePage {
     // Controller
     this.live = page.locator('#u_lines');
     this.lines = this.live.locator('.lyric-line');
-    this.currentLine = this.live.locator('.lyric-line.current');
     // The live line's words, without the verse code shown beside them.
-    this.currentWords = this.currentLine.locator('.line-content');
+    this.currentWords = this.live.locator('.lyric-line.current .line-content');
     this.thumbs = this.live.locator('.img-thumb-ctrl');
     this.mediaPreview = this.live.locator('.media-preview-img');
     this.next = page.locator('#btnNext');
@@ -230,24 +239,13 @@ export class RemotePage {
 
   // --- Library ---------------------------------------------------------------
 
-  /** Every library tab, in the strip's order: the first five, then those
-   *  behind its arrow. */
-  get libraryTabLabels() {
-    return ['Songs', 'Freeform', 'Bibles', 'Videos', 'Images', 'Audio', 'Browser', 'Live'];
-  }
-
-  /** How many tabs the strip shows before its arrow (library.js STRIP_TABS). */
-  get libraryStripTabs() {
-    return 5;
-  }
-
   libraryTab(label) {
     return this.libraryTabs.getByRole('button', { name: label, exact: true });
   }
 
   /** Show tab ``label``, turning the strip to its page first. */
   async showLibrary(label) {
-    const behind = this.libraryTabLabels.indexOf(label) >= this.libraryStripTabs;
+    const behind = LIBRARY_TABS.indexOf(label) >= LIBRARY_STRIP_TABS;
     const onMore = await this.libraryTabs.evaluate((el) => el.classList.contains('on-more'));
     if (behind !== onMore) await (behind ? this.moreTabs : this.firstTabs).click();
     await this.libraryTab(label).click();
@@ -327,9 +325,7 @@ export class RemotePage {
   }
 
   async closeControllerMenu() {
-    if (await this.controllerMenu.evaluate((el) => el.classList.contains('open'))) {
-      await this.controllerMenuButton.click();
-    }
+    await this.controllerMenuButton.click();
     await expect(this.controllerMenu).not.toHaveClass(/\bopen\b/);
   }
 

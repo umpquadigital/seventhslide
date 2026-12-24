@@ -9,7 +9,12 @@ import { Observer } from './observer.mjs';
 import { RemotePage } from './remote-page.mjs';
 
 export { expect };
-export { exactly } from './remote-page.mjs';
+
+/** Wait until the image ``locator`` names has decoded a picture. */
+export async function expectLoaded(locator) {
+  await expect.poll(() => locator.evaluate((img) => img.complete && img.naturalWidth),
+    { message: 'the picture to load' }).toBeGreaterThan(0);
+}
 
 export const test = base.extend({
   /** What the test's library holds beyond the usual (``launchApp``'s
@@ -18,17 +23,12 @@ export const test = base.extend({
 
   app: async ({ library }, use, testInfo) => {
     const app = await launchApp(testInfo.outputPath('app'), library);
-    let exited;
-    try {
-      await use(app);
-    } finally {
-      exited = app.unexpectedExit;
-      await app.stop();
-      await testInfo.attach('app.log', { path: app.logPath, contentType: 'text/plain' });
-      // Said beside a test that failed already, which keeps its own error.
-      if (exited) testInfo.annotations.push({ type: 'app exited', description: exited });
+    await use(app);
+    await app.stop();
+    await testInfo.attach('app.log', { path: app.logPath, contentType: 'text/plain' });
+    if (app.unexpectedExit) {
+      throw new Error(`The app exited during the test (${app.unexpectedExit}); see app.log`);
     }
-    if (exited) throw new Error(`The app exited during the test (${exited}); see app.log`);
   },
 
   observer: async ({ app }, use) => {

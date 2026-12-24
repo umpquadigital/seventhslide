@@ -28,14 +28,12 @@ test('a wrong PIN is refused and the right one lets the device in', async ({ rem
 test('signing in keeps no token in the page or in the socket\'s address', async ({ remotePage: remote }) => {
   // The browser holds the token in an HttpOnly cookie, where no script on
   // the page can read it, and sends it with the socket's upgrade.
-  const urls = [];
-  remote.page.on('websocket', (ws) => urls.push(ws.url()));
   const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/v1/sign-in'));
   await remote.signIn();
   // Nor does the answer hold it, where a script on the page could.
   expect(await (await answer).json()).toEqual({ ok: true });
-  expect(urls.length).toBeGreaterThan(0);
-  for (const url of urls) expect(new URL(url).searchParams.has('token')).toBe(false);
+  expect(remote.sockets.length).toBeGreaterThan(0);
+  for (const ws of remote.sockets) expect(new URL(ws.url()).searchParams.has('token')).toBe(false);
   expect(await remote.page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   expect(await remote.page.evaluate(() => document.cookie)).toBe('');
   await expect.poll(() => remote.openSockets()).toBe(1);
@@ -202,8 +200,7 @@ test('a connection that goes silent shows Reconnecting and connects again', asyn
 });
 
 test('a device asks for the PIN again when the app restarts', async ({ app, observer, remote }) => {
-  await observer.run('service.open', { service: app.fixture.serviceId });
-  await remote.expectService('Sunday Service');
+  await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
 
   // Tokens do not outlive the app, so the page's is refused: it asks for the
   // PIN rather than retrying behind "Reconnecting".

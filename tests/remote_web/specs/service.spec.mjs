@@ -23,8 +23,7 @@ test('the panel shows the service the console has open, and offers no edits', as
   await expect(remote.serviceList.locator('[draggable="true"]')).toHaveCount(0);
 
   // The console opens another; the panel follows.
-  await observer.run('service.open', { service: app.fixture.otherServiceId });
-  await remote.expectService('Good Friday');
+  await remote.openServiceFrom(observer, app.fixture.otherServiceId, 'Good Friday');
   await expect(remote.serviceList).toBeEmpty();
 });
 

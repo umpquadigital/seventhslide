@@ -107,6 +107,7 @@ test('books that come after the reference was cleared are not suggested', async 
   await remote.bibleReference.fill('Jo');
   await expect.poll(answers.held).toBe(1);
   await remote.bibleReferenceClear.click();
+  await expect(remote.bibleReferenceClear).toBeHidden();
   await answers.letGo();
   await expect(remote.bibleSuggestions).toHaveCount(0);
 

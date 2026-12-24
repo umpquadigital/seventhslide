@@ -7,6 +7,8 @@ async function songWithOneSecond(remote, observer) {
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
   await remote.openControllerMenu();
+  // The server's default, as the console shows it.
+  await expect(remote.advanceInterval).toHaveValue(String(observer.advance.main.intervalSec));
   await remote.advanceInterval.fill('1');
   await remote.advanceInterval.press('Tab');
   await observer.waitFor((s) => s.autoAdvance.stacks.main?.intervalSec === 1, 'a one-second interval');
@@ -17,7 +19,7 @@ const noneAdvancing = (s) => Object.values(s.autoAdvance.stacks).every((a) => !a
 
 test('it moves through the slides on its own and stops at the end', async ({ remote, observer }) => {
   await songWithOneSecond(remote, observer);
-  await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });  // close the menu
+  await remote.closeControllerMenu();
 
   await remote.autoAdvance.click();
   await expect(remote.autoAdvance).toHaveClass(/\bis-on\b/);
@@ -34,7 +36,7 @@ test('Loop goes round to the first slide again', async ({ remote, observer }) =>
   await remote.page.locator('label[for="autoAdvanceLoop"] ~ .toggle-switch').click();
   await expect(remote.advanceLoop).toBeChecked();
   await observer.waitFor((s) => s.autoAdvance.stacks.main?.loop === true, 'Loop on');
-  await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });
+  await remote.closeControllerMenu();
 
   await remote.autoAdvance.click();
   await observer.waitFor((s) => s.program.line === 4, 'the second slide', 4_000);
@@ -59,7 +61,7 @@ test('a change sends only the setting changed, and leaves the others as they are
 
 test('turning it off stops it', async ({ remote, observer }) => {
   await songWithOneSecond(remote, observer);
-  await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });
+  await remote.closeControllerMenu();
   await remote.autoAdvance.click();
   await observer.waitFor((s) => s.autoAdvance.stacks.main.enabled, 'Main advancing');
   await remote.autoAdvance.click();
@@ -72,14 +74,7 @@ test('turning it off stops it', async ({ remote, observer }) => {
 
 test('the interval is the stack\'s, and one that is no number of seconds is not sent',
   async ({ remote, observer }) => {
-    await remote.playFromLibrary('Songs', 'Amazing Grace');
-    await remote.openControllerMenu();
-    // The server's default, as the console shows it.
-    await expect(remote.advanceInterval).toHaveValue(String(observer.advance.main.intervalSec));
-    await remote.advanceInterval.fill('1');
-    await remote.advanceInterval.press('Tab');
-    await observer.waitFor((s) => s.autoAdvance.stacks.main?.intervalSec === 1, 'a one-second interval');
-
+    await songWithOneSecond(remote, observer);
     const before = remote.sent.length;
     await remote.advanceInterval.fill('');
     await remote.advanceInterval.press('Tab');

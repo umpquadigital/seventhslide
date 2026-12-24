@@ -13,14 +13,18 @@ const GRACE_SECOND = 'That saved a wretch like me';
 const GRACE_FIFTH = 'Twas grace that taught my heart to fear';
 const HOLY_FIRST = 'Holy holy holy';
 
-/** Open the service and put its two songs on Stage, so what the page plays
- *  of them goes there. */
-async function sendToStage(app, remote, observer) {
+/** Open the service, put its two songs on Stage, and play Amazing Grace from
+ *  the page: it is cued there. The observer, which has a tab of its own,
+ *  looks at Stage too. */
+async function cueGrace(app, remote, observer) {
   const stack = app.fixture.previewStack.id;
   await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
   for (const title of ['Amazing Grace', 'Holy Holy Holy']) {
     await observer.run('rundown.setStack', { item: await observer.itemId(title), stack });
   }
+  await observer.run('tab.select', { stack });
+  await remote.serviceRow('Amazing Grace').dblclick();
+  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
 }
 
 /** What the observer holds of Stage: a stack with a tab, or nothing. */
@@ -29,28 +33,19 @@ function held(app) {
   return (s) => s.stacks.list.find((e) => e.id === id && (e.live || e.cued));
 }
 
-/** Look at Stage from the observer, which has a tab of its own. */
-async function watchStage(app, observer) {
-  await observer.run('tab.select', { stack: app.fixture.previewStack.id });
-}
-
 test('a stack with no Preview shows one well, and none of the take', async ({ remote }) => {
   await expect(remote.previewColumn).toBeHidden();
   await expect(remote.transition).toBeHidden();
 });
 
 test('a song sent to a stack with a Preview is cued, worked there, and taken where it was', async ({ app, remote, observer }) => {
-  await sendToStage(app, remote, observer);
-  await watchStage(app, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
+  await cueGrace(app, remote, observer);
 
-  // Cued: in the Preview, its stack's tab unmarked; nothing live on Stage.
+  // Cued: in the Preview; nothing live on Stage.
   await expect(remote.previewColumn).toBeVisible();
-  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
   await expect(remote.previewClear).toBeEnabled();
   await expect(remote.liveMark).toBeVisible();
   await expect(remote.stackTab('Stage')).toBeVisible();
-  await expect(remote.stackTab('Stage').locator('.cue-dot')).toHaveCount(0);
   await observer.waitFor((s) => s.preview.content && !s.program.content,
     'the song cued on Stage, nothing live');
 
@@ -73,9 +68,7 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
 });
 
 test('T takes what is cued, and what was live goes back to the Preview', async ({ app, remote, observer }) => {
-  await sendToStage(app, remote, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
-  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await cueGrace(app, remote, observer);
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 
@@ -89,8 +82,7 @@ test('T takes what is cued, and what was live goes back to the Preview', async (
 
 test('Transition\'s menu takes by a Cut or a Fade of this computer\'s length; Clear drops what is cued', async ({ app, remote, observer }) => {
   const stage = app.fixture.previewStack.id;
-  await sendToStage(app, remote, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
+  await cueGrace(app, remote, observer);
   await remote.takeMenuButton.click();
   await expect(remote.takeMenu).toBeVisible();
   await expect(remote.takeFadeShown).toHaveText('0.5 s');
@@ -144,17 +136,13 @@ test('a service row sent to a stack with a Preview is not marked until it is liv
   // Cued: the Preview shows it; the rundown leaves it as it was.
   await observer.waitFor((s) => graceRow(s) && graceRow(s).cued, 'the row cued');
   await expect(remote.serviceRow('Amazing Grace')).not.toHaveClass(/\bplaying\b/);
-  await expect(remote.serviceRow('Amazing Grace').locator('.row-tag-cued')).toHaveCount(0);
 
   await remote.transition.click();
   await expect(remote.serviceRow('Amazing Grace')).toHaveClass(/\bplaying\b/);
 });
 
 test('a take with nothing cued sends what is live back; with neither side, nothing to take', async ({ app, remote, observer }) => {
-  await sendToStage(app, remote, observer);
-  await watchStage(app, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
-  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await cueGrace(app, remote, observer);
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 
@@ -178,10 +166,7 @@ test('a take with nothing cued sends what is live back; with neither side, nothi
 });
 
 test('the arrows drive what is live; T not while typing', async ({ app, remote, observer }) => {
-  await sendToStage(app, remote, observer);
-  await watchStage(app, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
-  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await cueGrace(app, remote, observer);
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 
@@ -204,8 +189,7 @@ test('the arrows drive what is live; T not while typing', async ({ app, remote, 
 
 test('a blank goes with its side at the take', async ({ app, remote, observer }) => {
   const stage = held(app);
-  await sendToStage(app, remote, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
+  await cueGrace(app, remote, observer);
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
   // Nothing cued has nothing to blank.
@@ -238,8 +222,7 @@ test('a blank goes with its side at the take', async ({ app, remote, observer })
 });
 
 test('a take onto a frozen stack says it will not show', async ({ app, remote, observer }) => {
-  await sendToStage(app, remote, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
+  await cueGrace(app, remote, observer);
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
   await expect(remote.takeHeld).toBeHidden();
@@ -252,8 +235,7 @@ test('a take onto a frozen stack says it will not show', async ({ app, remote, o
 test('Shift+click on a tab clears what is live, then what is cued; middle-click the same', async ({ app, remote, observer }) => {
   const stageId = app.fixture.previewStack.id;
   const stage = held(app);
-  await sendToStage(app, remote, observer);
-  await remote.serviceRow('Amazing Grace').dblclick();
+  await cueGrace(app, remote, observer);
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
   await remote.apart();

@@ -23,7 +23,7 @@ test('the tab shown is kept across a reload', async ({ remote }) => {
 
 test('Audio lists its folders and files, and a double-click plays one', async ({ remote, observer }) => {
   await remote.showLibrary('Audio');
-  await expect(remote.libraryRows.locator('.row-title'))
+  await expect(remote.libraryTitles)
     .toHaveText(['Preludes', 'Gathering pad.wav', 'Postlude.flac', 'Tone.wav']);
 
   await remote.libraryRow('Tone.wav').dblclick();
@@ -37,12 +37,12 @@ test('Audio lists its folders and files, and a double-click plays one', async ({
 
   await remote.apart();
   await remote.libraryRow('Preludes').dblclick();
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['..', 'Prelude in G.mp3']);
+  await expect(remote.libraryTitles).toHaveText(['..', 'Prelude in G.mp3']);
 });
 
 test('Browser lists the pages, and one plays with Previous and Reload', async ({ remote, observer }) => {
   await remote.showLibrary('Browser');
-  await expect(remote.libraryRows.locator('.row-title'))
+  await expect(remote.libraryTitles)
     .toHaveText(['Announcements', 'Countdown', 'Welcome slides']);
 
   await remote.libraryRow('Countdown').dblclick();

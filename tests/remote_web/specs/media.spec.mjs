@@ -1,12 +1,6 @@
 // Pictures, video and audio: the Images and Videos tabs, and the transport.
 
-import { expect, test } from '../harness/test.mjs';
-
-/** Wait until the image ``locator`` names has decoded a picture. */
-async function expectLoaded(locator) {
-  await expect.poll(() => locator.evaluate((img) => img.complete && img.naturalWidth),
-    { message: 'the picture to load' }).toBeGreaterThan(0);
-}
+import { expect, expectLoaded, test } from '../harness/test.mjs';
 
 test.describe('pictures', () => {
   test.beforeEach(async ({ remote }) => {
@@ -14,7 +8,7 @@ test.describe('pictures', () => {
   });
 
   test('folders come first, then pictures, each with its thumbnail', async ({ remote }) => {
-    await expect(remote.libraryRows.locator('.row-title'))
+    await expect(remote.libraryTitles)
       .toHaveText(['Backgrounds', 'Seasons', 'city.png', 'snow.png', 'sunrise.png']);
     await expectLoaded(remote.libraryRow('city.png').locator('img'));
   });
@@ -22,7 +16,7 @@ test.describe('pictures', () => {
   test('a folder opens on a double-click, and ".." comes back', async ({ remote }) => {
     await remote.libraryRow('Backgrounds').dblclick();
     // A folder keeps its own order.
-    await expect(remote.libraryRows.locator('.row-title')).toHaveText(['..', 'ocean.png', 'forest.png']);
+    await expect(remote.libraryTitles).toHaveText(['..', 'ocean.png', 'forest.png']);
     await remote.libraryRow('..').dblclick();
     await expect(remote.libraryRows).toHaveCount(5);
 
