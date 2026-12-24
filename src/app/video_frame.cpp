@@ -13,7 +13,6 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
-#include <memory>
 
 namespace seventhslide::app {
 namespace {
@@ -156,11 +155,9 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
                    || (at != AV_NOPTS_VALUE && at >= target);
         }
     };
-    if (cover) {
-        // A picture stored with the file (cover art) is its one frame.
-        if (avcodec_send_packet(decoder.get(), &stream->attached_pic) >= 0) {
-            drain();
-        }
+    // A picture stored with the file (cover art) is its one frame.
+    if (cover && avcodec_send_packet(decoder.get(), &stream->attached_pic) >= 0) {
+        drain();
     }
     while (!cover && !done && av_read_frame(format.get(), packet.get()) >= 0) {
         if (packet->stream_index == index && avcodec_send_packet(decoder.get(), packet.get()) >= 0) {
@@ -168,11 +165,9 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
         }
         av_packet_unref(packet.get());
     }
-    if (!done) {
-        // The end of the file: what the decoder still holds.
-        if (avcodec_send_packet(decoder.get(), nullptr) >= 0) {
-            drain();
-        }
+    // The end of the file: what the decoder still holds.
+    if (!done && avcodec_send_packet(decoder.get(), nullptr) >= 0) {
+        drain();
     }
     if (!kept) {
         return {};
