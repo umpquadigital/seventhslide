@@ -39,7 +39,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from _check import ROOT, blank, line_of, report, source_files, unused
+from _check import ROOT, arguments, blank, line_of, report, source_files, unused
 
 TS = "src/i18n/seventhslide_en.ts"
 CALL = re.compile(r"(?<![\w.])(?:qsTr|tr|QT_TR_N?_NOOP|QT_TRANSLATE_N?_NOOP|\w+::tr"
@@ -68,26 +68,6 @@ WEB = "src/remote/web"
 # ``n === 1 ? qsTr("1 file")``: the one's form written out beside the many's.
 PAIR = re.compile(r"[=!]==?\s*1\s*\?\s*(?:qsTr|tr|\w+::tr)\s*\(\s*\"[^\"]*(?<![%\w])1\s")
 
-
-def call_args(text: str, code: str, start: int) -> list[str] | None:
-    """The arguments of the call whose ``(`` is at ``start``, as written,
-    split at the top level's commas; None for one that does not end."""
-    args, depth, at = [], 0, start + 1
-    for i in range(start, len(code)):
-        c = code[i]
-        if c in "([{":
-            depth += 1
-        elif c in ")]}":
-            depth -= 1
-            if depth == 0:
-                args.append(text[at:i])
-                return [a for a in args if a.strip()] if len(args) == 1 else args
-        elif c == "," and depth == 1:
-            args.append(text[at:i])
-            at = i + 1
-    return None
-
-
 STRING = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'")
 
 
@@ -109,9 +89,7 @@ def counted_strings() -> tuple[set[str], list[str]]:
             continue
         code = blank(text)
         for m in CALL.finditer(code):
-            args = call_args(text, code, m.end() - 1)
-            if not args:
-                continue
+            args = arguments(code, m.end() - 1, text)
             name = m.group(0).rstrip("( \t")
             src_at = 1 if name.endswith(("translate", "QT_TRANSLATE_NOOP", "QT_TRANSLATE_N_NOOP")) else 0
             if len(args) <= src_at:
