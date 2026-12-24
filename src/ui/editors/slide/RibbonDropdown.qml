@@ -6,16 +6,12 @@ import "../../js/RowLabels.js" as RowLabels
 // A choice on the ribbon: the app's dropdown field over its menu. ``options``
 // are [{value, label}]; ``value`` is the current one; ``picked(value)`` asks
 // for a change. ``label`` is the quiet caption before the field.
-// The dropdown keeps whether its menu is open; Escape or a press anywhere
-// shuts it, and so does hiding the field (the window closing).
 Row {
     id: drop
     property string label: ""
     property var options: []
     property var value
     property int fieldWidth: Style.fieldMediumW
-    /// Its menu is showing.
-    property bool open: false
     /// A glyph before the text; none when empty.
     property string icon: ""
     /// In the sidebar: the shorter control height.
@@ -53,30 +49,25 @@ Row {
         text: drop.currentLabel
         icon: drop.icon
         fontSize: drop.compact || drop.bar ? Style.fontBody : Style.ribbonFont
-        open: drop.open
+        open: menu.visible
         accessibleName: drop.accessibleName
         enabled: drop.enabled
-        onClicked: drop.open = !drop.open
+        onClicked: menu.toggle()
     }
     AppMenu {
         id: menu
         anchorItem: fieldItem
         minWidth: fieldItem.width
-        visible: drop.open && drop.visible
-        onVisibleChanged: if (visible) menu.place()
-        // Escape or a press elsewhere closed it: the flag goes too, or the
-        // next press on the field would only "close" it.
-        onClosed: drop.open = false
         Repeater {
             // Built when it opens: an editor has many of these.
-            model: drop.open ? drop.options : []
+            model: menu.visible ? drop.options : []
             delegate: MenuItemRow {
                 required property var modelData
                 label: String(modelData.label)
                 checkable: true
                 checked: modelData.value === drop.value
                 onTriggered: {
-                    drop.open = false
+                    menu.close()
                     drop.picked(modelData.value)
                 }
             }
