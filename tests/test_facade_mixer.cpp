@@ -4,7 +4,7 @@
 #include "library_registry_controller.hpp"
 #include "mixer_controller.hpp"
 #include "output_settings_controller.hpp"
-#include "session_facade.hpp"
+#include "facade_helpers.hpp"
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -33,6 +33,7 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
+using seventhslide::test::new_stack;
 namespace audio = seventhslide::audio;
 
 namespace {
@@ -74,11 +75,6 @@ QStringList listen_rows(const SessionFacade& facade)
         rows.append(key + QStringLiteral(": ") + map.value(QStringLiteral("label")).toString());
     }
     return rows;
-}
-
-QString new_stack_id(SessionFacade& facade)
-{
-    return facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
 }
 
 }  // namespace
@@ -183,8 +179,7 @@ TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]
     auto& mixer = *facade.library_show().mixer();
 
     // A stack added gets a strip at the defaults, in the stacks' order.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = new_stack_id(facade);
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(mixer.stacks()->rows().back().id == lobby.toStdString());
     REQUIRE(mixer.stacks()->rows().back().name == QStringLiteral("Lobby"));
     REQUIRE(model_strip(*mixer.stacks(), lobby.toStdString()) == ChannelMix{});
@@ -321,8 +316,7 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     SessionFacade facade;
     REQUIRE(facade.init_libraries(tmp.path));
     auto& mixer = *facade.library_show().mixer();
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = new_stack_id(facade);
+    const auto lobby = new_stack(facade, "Lobby", "info");
     const auto cue = audio::cue_strip_id(lobby.toStdString());
     const auto cue_row = [&]() -> const MixerChannelModel::Row* {
         const auto& rows = mixer.stacks()->rows();
@@ -362,8 +356,7 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     CHECK(cue_row() == nullptr);
     CHECK_FALSE(mixer.library_mix().stacks.contains(cue));
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Hall"), QStringLiteral("info")).isEmpty());
-    const auto hall = new_stack_id(facade);
+    const auto hall = new_stack(facade, "Hall", "info");
     const auto hall_cue = QString::fromStdString(audio::cue_strip_id(hall.toStdString()));
     REQUIRE(facade.library_show().stacks()->setStackPreview(hall, true).isEmpty());
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), hall_cue, -6.0).isEmpty());

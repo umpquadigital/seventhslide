@@ -17,7 +17,7 @@
 #include "line_map_model.hpp"
 #include "service_list_model.hpp"
 #include "service_item_model.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "memory_rundown_rows.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
@@ -48,6 +48,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
+using seventhslide::test::new_stack;
 
 namespace {
 
@@ -537,10 +538,7 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
-                .isEmpty());
-    const QString lobby =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
 
     std::vector<ServiceItem> items;
@@ -568,10 +566,7 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower Third"), QStringLiteral("titles"))
-                .isEmpty());
-    const QString lower =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lower = new_stack(facade, "Lower Third", "titles");
 
     ServiceItem pinned = make_song_item("Pinned");
     pinned.data["stack_id"] = lower.toStdString();
@@ -627,10 +622,7 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
-                .isEmpty());
-    const QString lobby =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lobby = new_stack(facade, "Lobby", "info");
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));

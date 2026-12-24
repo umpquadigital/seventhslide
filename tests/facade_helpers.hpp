@@ -13,6 +13,9 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <QString>
+#include <QVariantMap>
+
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -58,6 +61,14 @@ inline std::int64_t insert_song(app::SessionFacade& facade, const std::string& t
     song.lyrics = lyrics;
     song.verse_order = order;
     return facade.song_repo()->insert(song);
+}
+
+/// Add a stack to the library show; its id.
+inline QString new_stack(app::SessionFacade& facade, const char* name, const char* icon = "")
+{
+    auto* stacks = facade.library_show().stacks();
+    REQUIRE(stacks->addStack(QString::fromUtf8(name), QString::fromUtf8(icon)).isEmpty());
+    return stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
 }
 
 }  // namespace seventhslide::test

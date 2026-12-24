@@ -222,8 +222,7 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().live()->play_song(demo_song());
 
     facade.library_show().live()->toggleGlobalBlank();
@@ -1131,14 +1130,13 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
     REQUIRE_FALSE(facade.library_show().stacks()->showStackTabs());
     REQUIRE(facade.library_show().stacks()->occupiedStacks().isEmpty());
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->stacks().size() == 2);
     REQUIRE_FALSE(facade.library_show().stacks()->showStackTabs());
 
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("song")).toString()
             == QStringLiteral("main"));
 
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), lobby).isEmpty());
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("image"), lobby).isEmpty());
 
@@ -1162,8 +1160,7 @@ TEST_CASE("SessionFacade refuses a stale stack order without losing stacks", "[a
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
 
     REQUIRE_FALSE(facade.library_show().stacks()->reorderStacks({lobby, QStringLiteral("gone")}).isEmpty());
     REQUIRE(facade.library_show().stacks()->stacks().size() == 2);
@@ -1182,8 +1179,7 @@ TEST_CASE("SessionFacade setStackTypeDefault persists one type", "[app][stacks]"
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
 
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), lobby).isEmpty());
@@ -1217,8 +1213,7 @@ TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app]
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
 
     int defaults_changed = 0;
     int stacks_changed = 0;
@@ -1259,8 +1254,7 @@ TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks]
     seventhslide::render::ScenePresenter* presenter =
         host.hold_presenter(QStringLiteral("out-main"));
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();
@@ -1412,8 +1406,7 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_main()});
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const QString lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lobby = new_stack(facade, "Lobby", "info");
     const QString main_id = QStringLiteral("main");
 
     facade.library_show().live()->play_song(demo_song());
@@ -1471,8 +1464,7 @@ TEST_CASE("SessionFacade stack list and armed target notify only on change", "[a
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_main()});
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const QString lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lobby = new_stack(facade, "Lobby", "info");
 
     int occupied = 0;
     int armed = 0;
@@ -1668,9 +1660,7 @@ struct AudioFacade {
             facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, name);
         }
         facade.refresh_library();
-        REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("layers")).isEmpty());
-        audio_stack =
-            facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+        audio_stack = new_stack(facade, "Audio", "layers");
         REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("audio"), audio_stack).isEmpty());
     }
 
@@ -1852,9 +1842,7 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaPlaying(); }, 5000));
 
     // A second audio stack gets a second player.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().stacks()->armSendTo(lobby);
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
     REQUIRE(t.stack(lobby).audio_mode_active());
@@ -1909,9 +1897,7 @@ TEST_CASE("Audio items play through the Audio Mixer on their stack's strip", "[a
                             5000));
 
     // A stack added later gets a strip of its own.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().stacks()->armSendTo(lobby);
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
     REQUIRE(mixer.strip(audio::StripKind::Stack, lobby.toStdString()) ==
@@ -2187,9 +2173,7 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
 
     // Main shows the video; the other output leaves it out, so the background
     // behind its song plays on.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Videos"), QStringLiteral("video")).isEmpty());
-    const auto stack_id =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto stack_id = new_stack(facade, "Videos", "video");
     facade.library_show().stacks()->setFocusedStackId(stack_id);
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("video"), stack_id).isEmpty());
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
@@ -2299,9 +2283,7 @@ TEST_CASE("Two stacks' videos play at once, each heard on its own stack", "[app]
         facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, name, name);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Front"), QStringLiteral("info")).isEmpty());
-    const auto front =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
     auto& mixer = facade.library_show().mixer()->mixer();
     const auto meter = [&](const QString& stack) {
@@ -2687,9 +2669,7 @@ TEST_CASE("A take onto a stack under another stack's live video leaves both play
     AudioFacade t;
     auto& facade = t.facade;
     add_videos(t, {"back.mp4", "front.mp4"});
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Front"), QStringLiteral("info")).isEmpty());
-    const auto front =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     auto& mixer = facade.library_show().mixer()->mixer();

@@ -1133,9 +1133,7 @@ TEST_CASE("A source live on one stack and cued on another is received once, hear
     REQUIRE(facade.open_memory_database());
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby =
-        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, true).isEmpty());
     auto* sources = facade.library_show().live_sources();
     const std::string cam = "ndi:CAM";

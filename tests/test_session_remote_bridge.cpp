@@ -12,7 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "memory_rundown_rows.hpp"
 #include "memory_show_setup.hpp"
 #include "fake_live_receiver.hpp"
@@ -59,6 +59,7 @@
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
+using seventhslide::test::new_stack;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ShowConsole;
@@ -923,8 +924,7 @@ TEST_CASE("Bridge: two remotes keep their own stack tabs", "[app][remote][bridge
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main")});
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     const auto main = facade.library_show().session().focused_stack_id();
     facade.library_show().live()->play_song(demo_song());  // on main
     facade.library_show().stacks()->armSendTo(lobby);
@@ -1016,8 +1016,7 @@ TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridg
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main")});
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     const auto main = facade.library_show().session().focused_stack_id();
 
     facade.library_show().live()->play_song(demo_song());  // on main

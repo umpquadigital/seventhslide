@@ -254,8 +254,7 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     CHECK(swapping.isEmpty());
 
     // A take on a stack the Controller does not show trades nothing there.
-    REQUIRE(stacks->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(stacks->setStackPreview(lobby, true).isEmpty());
     stacks->armSendTo(lobby);
     facade.library_show().live()->play_song(other);

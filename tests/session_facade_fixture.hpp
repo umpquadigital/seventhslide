@@ -87,6 +87,7 @@ namespace seventhslide::test::facade {
 
 using seventhslide::test::element_text;
 using seventhslide::test::insert_song;
+using seventhslide::test::new_stack;
 
 inline OutputConfig make_main()
 {
