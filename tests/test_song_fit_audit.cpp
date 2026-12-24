@@ -19,7 +19,6 @@
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/build/song_layout.hpp>
-#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
@@ -506,8 +505,7 @@ TEST_CASE("Songs paint as planned, inside their box, with every line and chord",
 TEST_CASE("Songs paint as planned with real fonts in every look", "[.audit][song][chords]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_song_fit(looks(), measurer, &measurer.faces());
 }
@@ -523,8 +521,7 @@ TEST_CASE("A song saved as Freeform paints as it did, with real fonts in every l
           "[.audit][song][freeform][convert]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_song_conversion(looks(), measurer);
 }

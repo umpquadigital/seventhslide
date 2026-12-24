@@ -193,8 +193,7 @@ seventhslide::model::BiblePassage long_passage()
 TEST_CASE("bench: live session hot paths", "[.bench]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 20),
@@ -314,8 +313,7 @@ TEST_CASE("bench: text paint", "[.bench]")
     // What one output pays to draw text each frame: the lyrics box, a title
     // overlay that wraps, and a clock (whose text only exists at paint time).
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
@@ -549,8 +547,7 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     // What one output pays per tick while a background video plays (or a
     // clock runs): the whole slide composited again.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
@@ -628,8 +625,7 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     // it could do instead. A card is about 320x180; 640x360 is the same card
     // on a 2x screen.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
@@ -780,8 +776,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
                              / static_cast<double>(reads.size());
 
     // The slide each output shows, over the video.
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 1), make_output("Stage", 1920, 1080, 2, 1)});
@@ -964,8 +959,7 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
     // compare against a cache that is always warm, to see whether the
     // emptying costs anything worth an LRU.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
@@ -1036,8 +1030,7 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
 TEST_CASE("bench: bible layout", "[.bench]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     OutputConfig oc;
@@ -1301,8 +1294,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     // one-off font-resolution cost (reported separately); averaging that over a
     // timed loop makes a cheap steady-state tick look like an expensive one.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
@@ -1648,8 +1640,7 @@ TEST_CASE("bench: freeform rebuild", "[.bench]")
     // or settings change. This is that rebuild, and the document copies and
     // normalize pass that come with it beside the compile itself.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 4),
@@ -1812,8 +1803,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     namespace sc = seventhslide::scene;
     using seventhslide::canvas::Effects;
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
@@ -1996,8 +1986,7 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
         frame.fill(QColor::fromHsv(i * 40, 160, 200));
         frames.push_back(frame);
     }
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
     session.set_outputs({make_output("Main", 1920, 1080, 0, 1), make_output("Stage", 1920, 1080, 2, 1)});
@@ -2343,8 +2332,7 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
     // copied once, as they do).
     using seventhslide::model::TransitionType;
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
@@ -2422,8 +2410,7 @@ TEST_CASE("bench: transition frames", "[.bench]")
     // 1366x768 window.
     using seventhslide::model::TransitionType;
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");

@@ -116,8 +116,7 @@ void show_video(SceneFrame& frame, const std::string& source)
 TEST_CASE("bench: presenting a frame", "[.bench]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     seventhslide::session::Session session(measurer);
     const SceneFrame layered = layered_frame(session);

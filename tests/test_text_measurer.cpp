@@ -77,8 +77,7 @@ TEST_CASE("QtTextMeasurer measures real fonts", "[layout][metrics]")
 {
     seventhslide::test::ensure_qt_application();
 
-    FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     QtTextMeasurer measurer(fonts);
 
     const std::string family = "Liberation Sans";
@@ -386,8 +385,7 @@ TEST_CASE("Words are measured in their box's case", "[layout][metrics][case]")
 {
     using seventhslide::canvas::TextCase;
     seventhslide::test::ensure_qt_application();
-    FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     QtTextMeasurer measurer(fonts);
 
     const FontStyle typed{.family = "Liberation Sans", .size_px = 48.0};
