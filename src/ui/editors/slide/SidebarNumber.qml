@@ -7,7 +7,8 @@ import SeventhSlide
 // (SlideObjectsSession.ranges), a theme setting's
 // (SlideThemeSession.settingRanges), or a paragraph's (the caret's own while
 // text is open, else the box's). ``percent`` shows a share (0 to 1) as a
-// percentage; the field's numbers and its commit are then the percentage.
+// percentage; the field's numbers and its commit are then the percentage, its
+// unit "%" and its step 5.
 NumberField {
     id: field
     required property SlideEditState dialog
@@ -29,6 +30,8 @@ NumberField {
 
     compact: true
     fieldWidth: 84
+    unit: field.percent ? "%" : ""
+    step: field.percent ? 5 : 1
     minValue: field.range ? field.range.min * field.unitScale : null
     maxValue: field.range ? field.range.max * field.unitScale : null
     value: field.percent ? Math.round(field.stored * 100) : field.stored

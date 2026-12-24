@@ -4,9 +4,7 @@ import SeventhSlide
 // Size and position
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has
-    dialog: sec.side.dialog
     sectionId: "geometry"
     title: qsTr("Size and position")
     SidebarRow {
@@ -59,8 +57,6 @@ SidebarSection {
             dialog: sec.dialog
             prop: "opacity"
             percent: true
-            unit: "%"
-            step: 5
         }
     }
 }

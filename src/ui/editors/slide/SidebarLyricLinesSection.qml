@@ -4,9 +4,7 @@ import SeventhSlide
 // A theme's lyrics box: the lines
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.lyrics
-    dialog: sec.side.dialog
     sectionId: "lines"
     title: qsTr("Lines")
     SidebarRow {

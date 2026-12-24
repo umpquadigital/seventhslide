@@ -5,9 +5,7 @@ import SeventhSlide
 // it does at the end.
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.dialog.selSupports("clock")
-    dialog: sec.side.dialog
     sectionId: "clock"
     title: qsTr("Clock")
 

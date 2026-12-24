@@ -7,7 +7,8 @@ import SeventhSlide
 // which tells each row whether it is the first one shown.
 Rectangle {
     id: section
-    required property SlideEditState dialog
+    required property var side // SlideSidebar
+    readonly property SlideEditState dialog: section.side.dialog
     required property string sectionId
     property string title: ""
     default property alias rows: body.data

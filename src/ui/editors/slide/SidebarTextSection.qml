@@ -4,12 +4,10 @@ import SeventhSlide
 // Text options
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     /// An indicator that names verses, not only the slide's number.
     readonly property bool showsVerses: sec.side.type === "indicator"
                                         && sec.side.sel.indicator_shows !== "slide_number"
     visible: sec.side.textLike && sec.side.type !== "table"
-    dialog: sec.side.dialog
     sectionId: "text"
     title: qsTr("Text options")
     SidebarRow {

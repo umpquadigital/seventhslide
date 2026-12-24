@@ -4,9 +4,7 @@ import SeventhSlide
 // A theme's passage box: its verse numbers and how its verses break into slides.
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.passage
-    dialog: sec.side.dialog
     sectionId: "verses"
     title: qsTr("Verses")
     SidebarRow {

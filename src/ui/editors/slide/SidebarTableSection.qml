@@ -5,9 +5,7 @@ import SeventhSlide
 // A table: its size, its look, and its cells' words
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.side.type === "table"
-    dialog: sec.side.dialog
     sectionId: "table"
     title: qsTr("Table")
     SidebarRow {

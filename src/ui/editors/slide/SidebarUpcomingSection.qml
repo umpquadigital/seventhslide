@@ -5,10 +5,8 @@ import SeventhSlide
 // come it shows.
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     readonly property bool bible: sec.dialog.themeContext === "bible"
     visible: sec.side.upcoming
-    dialog: sec.side.dialog
     sectionId: "upcoming"
     title: qsTr("Upcoming lines")
     SidebarRow {

@@ -8,23 +8,16 @@ import SeventhSlide
 // own. The font's "Same as box" hands the family back.
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     /// ``active_line`` | ``other_lines``: the properties' prefix.
     required property string line
     readonly property var sel: sec.side.sel
     readonly property string tag: sec.line === "active_line" ? "Active" : "Others"
     /// The span the line's own size is held to (0 hands it back to the box).
-    readonly property var sizeRange: sec.side.dialog.selRanges[sec.line + "_size"]
+    readonly property var sizeRange: sec.dialog.selRanges[sec.line + "_size"]
 
     /// The line's own value of ``field`` (empty, 0 or null: the box's).
     function own(field) { return sec.sel[sec.line + "_" + field] }
-    /// A flag as painted: the line's where it has one, else the box's.
-    function flag(field) {
-        const v = sec.own(field)
-        return v === null || v === undefined ? !!sec.sel[field] : !!v
-    }
 
-    dialog: sec.side.dialog
     sectionId: sec.line
 
     // The family and the size on one row, the B I U and the colour below.
@@ -54,16 +47,11 @@ SidebarSection {
     SidebarRow {
         wide: true
         label: ""
-        RibbonStrip {
+        SidebarStyle {
             id: styleStrip
-            compact: true
             objectName: "side" + sec.tag + "Style"
-            items: [
-                { id: "bold", label: "B", bold: true, hint: qsTr("Bold"), on: sec.flag("bold") },
-                { id: "italic", label: "I", italic: true, hint: qsTr("Italic"), on: sec.flag("italic") },
-                { id: "underline", label: "U", underline: true, hint: qsTr("Underline"), on: sec.flag("underline") }
-            ]
-            onClicked: function (id) { sec.side.setProp(sec.line + "_" + id, !sec.flag(id)) }
+            dialog: sec.dialog
+            prefix: sec.line + "_"
         }
         Item { width: sec.width - 20 - 8 - styleStrip.width - colorSwatch.width; height: 1 }
         RibbonSwatch {

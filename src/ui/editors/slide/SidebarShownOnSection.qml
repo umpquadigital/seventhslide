@@ -4,9 +4,7 @@ import SeventhSlide
 // A theme element: which slides show it, and whether it stays up on a blank.
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.dialog.isTextTheme
-    dialog: sec.side.dialog
     sectionId: "slides"
     title: qsTr("Shown on")
     SidebarRow {

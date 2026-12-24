@@ -12,6 +12,9 @@ refuses the cycle), so it holds it untyped and says what it is in a comment:
 ``required property var panel // ServicePanel``. Its ``panel.X`` names are
 checked against that type and the QML types it is built on.
 
+A file has what the QML type at its root declares, so either property may be
+declared there, where ``dialog`` may also be ``readonly``.
+
     python3 tools/panel_refs.py    # exit 1 when a panel uses one that does not exist
 """
 import pathlib
@@ -20,7 +23,7 @@ import sys
 
 from _check import ROOT_OBJECT, blank, problem_at, report, source_files
 
-DIALOG_RE = re.compile(r'^\s{4}required property (\w+) dialog\s*$', re.M)
+DIALOG_RE = re.compile(r'^\s{4}(?:required|readonly) property (\w+) dialog\b', re.M)
 # Read from the text as written: the type is in a comment.
 UNTYPED_RE = re.compile(r'^\s{4}required property var (\w+)\s*//\s*(\w+)\s*$', re.M)
 
@@ -46,36 +49,37 @@ QT_ITEM_MEMBERS = {
 }
 
 
-def type_members(name: str, types: dict[str, str]) -> set[str]:
-    """``name``'s members and those of the types under it: the QML types in
-    ``types`` (src/ui's code, by type), then a Qt Quick Item's."""
-    out: set[str] = set()
-    while True:
-        if name not in types:
-            return out | QT_ITEM_MEMBERS
-        out |= members(types[name])
+def with_bases(name: str, types: dict[str, str]) -> str:
+    """The text of ``name`` and of the QML types under it that are in
+    ``types`` (src/ui's files, by type)."""
+    out = ""
+    while name in types:
+        out += types[name]
         base = ROOT_OBJECT.search(types[name])
-        if not base:
-            return out
-        name = base.group(1)
+        name = base.group(1) if base else ""
+    return out
+
+
+def code_of(text: str) -> str:
+    return blank(text, strings=False)
 
 
 def main() -> int:
-    types: dict[str, str] = {}
-    panels: list[tuple[str, str, str, str, str]] = []  # path, text, code, state's type, its name
-    for rel, text in source_files(["src/ui"], {".qml"}):
-        code = blank(text, strings=False)
-        types.setdefault(pathlib.PurePosixPath(rel).stem, code)
-        m = DIALOG_RE.search(code)
+    files = list(source_files(["src/ui"], {".qml"}))
+    types = {pathlib.PurePosixPath(rel).stem: text for rel, text in files}
+    panels: list[tuple[str, str, str, str]] = []  # path, text, state's type, its name
+    for rel, text in files:
+        declared = with_bases(pathlib.PurePosixPath(rel).stem, types)
+        m = DIALOG_RE.search(code_of(declared))
         if m:
-            panels.append((rel, text, code, m.group(1), "dialog"))
-        panels += [(rel, text, code, m.group(2), m.group(1)) for m in UNTYPED_RE.finditer(text)]
+            panels.append((rel, text, m.group(1), "dialog"))
+        panels += [(rel, text, m.group(2), m.group(1)) for m in UNTYPED_RE.finditer(declared)]
     problems = []
-    for rel, text, code, state, name in panels:
-        declared = type_members(state, types)
+    for rel, text, state, name in panels:
+        has = members(code_of(with_bases(state, types))) | QT_ITEM_MEMBERS
         problems += [f"{problem_at(rel, text, m.start())} ({state} has no {m.group(1)})"
-                     for m in re.finditer(rf'\b{name}\.(\w+)', code)
-                     if m.group(1) not in declared]
+                     for m in re.finditer(rf'\b{name}\.(\w+)', code_of(text))
+                     if m.group(1) not in has]
     return report("panel references", problems)
 
 
