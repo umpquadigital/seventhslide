@@ -383,6 +383,48 @@ TEST_CASE("An entry in trouble for ten seconds fails: it is reported and its tur
     CHECK_FALSE(show.runner.problems().contains(1));
 }
 
+TEST_CASE("Trouble that passes and comes again counts afresh", "[signage][runner]")
+{
+    Show show;
+    show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0),
+                    make(2, "song", song_data(1), 8 * k_second)};
+    const auto trouble = [&](std::string_view stack) {
+        return stack == show.main && show.on(show.main) == 1;
+    };
+    show.trouble = trouble;
+    show.publish();
+    show.drive(9 * k_second);
+    show.trouble = {};
+    show.drive(9 * k_second);
+    show.trouble = trouble;
+    // In trouble again from 9 seconds: ten seconds of it are up at 19.
+    show.drive(18 * k_second);
+    CHECK(show.on(show.main) == 1);
+    CHECK(show.runner.problems().empty());
+    show.drive(19 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.runner.problems().contains(1));
+}
+
+TEST_CASE("An entry alone on a stack with Loop on that stays in trouble is tried anew every ten seconds",
+          "[signage][runner]")
+{
+    Show show;
+    show.looping = {show.main};
+    show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0)};
+    show.trouble = [&](std::string_view stack) { return stack == show.main; };
+    show.publish();
+    show.drive(9 * k_second);
+    const auto* stack = show.session.find_stack(show.main);
+    REQUIRE(stack != nullptr);
+    const auto first = stack->program.media_instance();
+    show.drive(10 * k_second);
+    CHECK(show.on(show.main) == 1);
+    CHECK(stack->program.media_instance() != first);
+    // Its trouble counts from when it landed again.
+    CHECK(show.run().wake == 20 * k_second);
+}
+
 TEST_CASE("A due entry whose files are not here is passed over and reported", "[signage][runner]")
 {
     Show show;
@@ -511,7 +553,7 @@ TEST_CASE("Stopping clears what the schedule plays, and leaves the rest", "[sign
     show.drive(k_second);
     CHECK(show.on(show.lobby) == 1);
     CHECK_FALSE(show.session.auto_advance(show.lobby).enabled);
-    CHECK(show.runner.stop());
+    show.runner.stop();
     CHECK(show.runner.states().empty());
     CHECK(show.session.occupied_stacks().empty());
     // The stack steps again as the operator had it.

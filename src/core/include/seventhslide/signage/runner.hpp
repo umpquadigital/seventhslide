@@ -102,8 +102,8 @@ public:
     /// plan says.
     Outcome run(Instant now, const Probe& probe);
     /// Clear every stack it plays on, give each the auto-advance it had
-    /// before, and forget what it did. True when a stack cleared.
-    bool stop();
+    /// before, and forget what it did.
+    void stop();
 
     /// What each stack is doing.
     [[nodiscard]] const StackStates& states() const noexcept { return states_; }
