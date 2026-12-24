@@ -193,11 +193,6 @@ void ScheduleController::playing_changed()
 
 void ScheduleController::edited()
 {
-    follow_soon();
-}
-
-void ScheduleController::follow_soon()
-{
     if (std::exchange(follow_queued_, true)) {
         return;
     }

@@ -127,7 +127,8 @@ public:
     /// showing: a turn may have ended, or be in trouble.
     void playing_changed();
     /// An entry was added, moved, removed or edited, or the show's stacks
-    /// set: the schedule is read again.
+    /// set: the schedule is read again, once, after what asks for it has
+    /// finished.
     void edited();
 
     /// Entry ``entry_id``'s settings: ``{itemType, pace, stackId, speedMs,
@@ -180,8 +181,6 @@ private:
     /// Read the schedule again: the Runner's timings, which entries are
     /// ready, and what it says of each; while running, play them.
     void follow();
-    /// ``follow``, once, after what asks for it has finished.
-    void follow_soon();
     /// Why the schedule's times cannot be read here; empty when they can.
     [[nodiscard]] QString zone_refusal() const;
     /// Why ``starts_at`` and ``ends_at`` cannot be an entry's times; empty

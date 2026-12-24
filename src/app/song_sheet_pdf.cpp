@@ -107,11 +107,6 @@ public:
                + inner_.measure_width(parts.bass, chord_);
     }
 
-    [[nodiscard]] int line_height_px(const layout::FontStyle& style) const override
-    {
-        return inner_.line_height_px(style);
-    }
-
     [[nodiscard]] layout::FontMetrics font_metrics(const layout::FontStyle& style) override
     {
         return inner_.font_metrics(style);

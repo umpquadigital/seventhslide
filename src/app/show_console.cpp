@@ -286,16 +286,15 @@ ScheduleController& ShowConsole::open_schedule(std::int64_t program_id,
     });
     connect(schedule, &ScheduleController::errorOccurred, this, &ShowConsole::errorOccurred);
     // The steps of the stacks it plays end its entries' turns.
-    connect(&engine.advance(), &AdvanceTimer::stepped, schedule,
-            [schedule](const std::vector<session::StackAdvance>& steps) { schedule->stepped(steps); });
+    connect(&engine.advance(), &AdvanceTimer::stepped, schedule, &ScheduleController::stepped);
     // A video or sound ended, a page or a source started showing or stopped.
-    const auto playing = [schedule] { schedule->playing_changed(); };
+    const auto playing = &ScheduleController::playing_changed;
     connect(playback(), &PlaybackController::programMediaEnded, schedule, playing);
     connect(web_sources(), &WebSources::stateChanged, schedule, playing);
     connect(live_sources(), &LiveSources::stateChanged, schedule, playing);
     // An entry added, moved, removed or edited; the program's stacks set.
-    connect(rundown(), &RundownController::liveChanged, schedule, [schedule](bool) { schedule->edited(); });
-    connect(stacks(), &StackController::stacksChanged, schedule, [schedule] { schedule->edited(); });
+    connect(rundown(), &RundownController::liveChanged, schedule, &ScheduleController::edited);
+    connect(stacks(), &StackController::stacksChanged, schedule, &ScheduleController::edited);
     return *schedule;
 }
 
