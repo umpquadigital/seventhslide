@@ -433,7 +433,6 @@ struct LineType {
     [[nodiscard]] bool operator==(const LineType&) const noexcept = default;
 };
 
-/// Where a click on the object takes the show.
 /// The parts' stored forms, under the object's keys for each.
 void to_json(nlohmann::json& j, const Crop& v);
 void from_json(const nlohmann::json& j, Crop& v);

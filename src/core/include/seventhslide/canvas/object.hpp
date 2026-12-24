@@ -3,8 +3,8 @@
 // The one placed thing on a canvas: a Freeform slide's object, a theme's
 // element (which wraps one), and what the scene paints. Its geometry is
 // BoxFrame, its typography BoxType; the rest is its parts (parts.hpp): what
-// fills it, its outline, its effects, its paragraph, picture, video, table and
-// link. A part is absent from the stored JSON while it is the default. Some
+// fills it, its outline, its effects, its paragraph, picture, video and
+// table. A part is absent from the stored JSON while it is the default. Some
 // fields are stored under flat keys of the object's own (fill, stroke,
 // filename, object_fit, shape_kind, ...) rather than inside their part.
 //
@@ -155,8 +155,8 @@ struct Object : BoxFrame, BoxType {
     /// What it follows as a ``ClockMode::Timer``, kept while it is not one.
     ClockTimer clock_timer;
 
-    /// How the object comes and goes: a cut unless it dissolves. Per object;
-    /// there is no document or slide value to inherit.
+    /// How the object comes and goes. A cut takes its slide's transition, when
+    /// the slide has one (freeform/compile.cpp).
     model::Transition transition;
 
     [[nodiscard]] bool operator==(const Object&) const noexcept = default;
