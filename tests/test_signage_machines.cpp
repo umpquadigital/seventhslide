@@ -163,9 +163,7 @@ void keep_send(seventhslide::db::Database& db, const seventhslide::crypto::Signi
 TEST_CASE("The Signage page lists the machines found on this network, and those known to the library only",
           "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& machines = *facade.signageMachines();
     const auto uid = seventhslide::db::library_uid(*facade.open_library().database());
 
@@ -691,9 +689,7 @@ TEST_CASE_METHOD(Lobby,
 TEST_CASE("An editor sends any machine of the library a program, and sees what it was sent against what it plays",
           "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& machines = *facade.signageMachines();
     auto& db = *facade.open_library().database();
     const auto uid = seventhslide::db::library_uid(db);
@@ -816,9 +812,7 @@ TEST_CASE("An editor sends any machine of the library a program, and sees what i
 
 TEST_CASE("Two machines sent a program since deleted are each listed as such", "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& machines = *facade.signageMachines();
     auto& db = *facade.open_library().database();
     const auto uid = seventhslide::db::library_uid(db);
@@ -881,9 +875,7 @@ TEST_CASE("Two machines sent a program since deleted are each listed as such", "
 
 TEST_CASE("The Signage page says what each machine runs, and an editor tells it when to update", "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& machines = *facade.signageMachines();
     const auto uid = seventhslide::db::library_uid(*facade.open_library().database());
     SignageRepository repo(*facade.open_library().database());

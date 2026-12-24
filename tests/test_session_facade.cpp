@@ -56,9 +56,7 @@ namespace refusal = seventhslide::app::refusal;
 
 TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     auto cur = facade.getAppSettings();
     REQUIRE_FALSE(cur.contains(QStringLiteral("previewVideoMode")));
@@ -160,9 +158,7 @@ TEST_CASE("This computer's settings outlive a damaged machine.json, and a change
 
 TEST_CASE("A stack's auto-advance settings are always whole: the defaults where it has none", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::session::AutoAdvanceState defaults;
     const auto check_defaults = [&](const QVariantMap& state) {
         CHECK(state.value(QStringLiteral("enabled")) == QVariant(defaults.enabled));
@@ -185,9 +181,7 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
           "presented once",
           "[app][auto-advance]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& show = facade.library_show();
     auto song = demo_song();
     song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
@@ -234,9 +228,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
           "next steps",
           "[app][auto-advance]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& show = facade.library_show();
     auto& advance = show.engine().advance();
     auto* stacks = show.stacks();
@@ -802,10 +794,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
 
 TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.ready());
 
     const auto sid = insert_song(facade, "Amazing Grace", "[V1]\nline\n\n[C1]\nchorus", "V1 C1");
@@ -850,10 +839,7 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
           "follows the profile",
           "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& show = facade.library_show();
     auto* themes = show.themes();
     const QString main = QStringLiteral("Main");
@@ -1255,10 +1241,7 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
 
 TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* profiles = facade.profiles();
     QSignalSpy changed(profiles, &seventhslide::app::ProfileController::profilesChanged);
     QSignalSpy switched(profiles, &seventhslide::app::ProfileController::profileSwitched);
@@ -1510,9 +1493,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
 
 TEST_CASE("A failure with no return value reaches the operator", "[app][errors]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     std::vector<QString> errors;
     QObject::connect(&facade, &SessionFacade::errorOccurred,
                      [&errors](const QString& message) { errors.push_back(message); });
@@ -1873,9 +1854,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
 
 TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stacks][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* stacks = facade.library_show().stacks();
     const auto main = stacks->stacks().front().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());

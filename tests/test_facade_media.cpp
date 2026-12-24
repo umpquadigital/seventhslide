@@ -28,9 +28,7 @@ namespace refusal = seventhslide::app::refusal;
 
 TEST_CASE("An image folder goes into a service as its images, one by one", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Img svc")) > 0);
 
     using seventhslide::db::MediaKind;
@@ -69,9 +67,7 @@ TEST_CASE("An image folder goes into a service as its images, one by one", "[app
 
 TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "x.png", "X");
@@ -96,9 +92,7 @@ TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
 
 TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
@@ -135,9 +129,7 @@ TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
 
 TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "loose.png", "Loose");
@@ -240,9 +232,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
 
 TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Vid folders")) > 0);
 
     const seventhslide::test::TempDir tmp;
@@ -316,9 +306,7 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
 
 TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[app][media-browser][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const seventhslide::test::TempDir tmp;
     const auto& root = tmp.path;
@@ -430,9 +418,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
 TEST_CASE("A video or an audio file a service plays is hidden when deleted, alone or in a folder",
           "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
@@ -470,9 +456,7 @@ TEST_CASE("A video or an audio file a service plays is hidden when deleted, alon
 // Files and folders deleted together go in one step.
 TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto service = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service > 0);
     REQUIRE(facade.library_show().rundown()->openService(service));
@@ -505,9 +489,7 @@ TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser
 TEST_CASE("A media folder whose files cannot be taken out is not deleted either",
           "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     repo->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
@@ -559,9 +541,7 @@ TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[ap
 
 TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
     using seventhslide::app::MediaBrowserModel;
@@ -867,9 +847,7 @@ TEST_CASE("Media files resolve by name inside the media folder only", "[app][med
 
 TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Names")) > 0);
 
     REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("../../slide.png")));
@@ -899,9 +877,7 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
 
 TEST_CASE("A media file not here says what sync knows of it", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* media = facade.media();
     using seventhslide::app::FileArrival;
     QSignalSpy changed(media, &seventhslide::app::MediaController::arrivalsChanged);
@@ -959,9 +935,7 @@ TEST_CASE("A media file not here says what sync knows of it", "[app][media]")
 
 TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][media][sync]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     using seventhslide::db::MediaKind;
     for (const auto* name : {"a.png", "b.png", "c.png", "d.png"}) {
         facade.media_repo()->upsert_file(MediaKind::Image, name, name);
@@ -999,9 +973,7 @@ TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][medi
 
 TEST_CASE("What is live says what of it is still on its way", "[app][media][sync]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(MediaKind::Image, "a.png", "A");

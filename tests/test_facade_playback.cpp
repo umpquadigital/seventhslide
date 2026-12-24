@@ -48,9 +48,7 @@ TEST_CASE("SessionFacade video and preview notifications are their own signals",
     // Playback pulls a frame 30 times a second. That must not look like a
     // session change (every QML binding, every remote section), but the video
     // properties still have to follow ordinary mutations.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
 
     int sessions = 0;
@@ -152,9 +150,7 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
 
 TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][alsoplay]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const auto all = facade.library_show().stacks()->stacks();
     const auto main = all.front().toMap().value(QStringLiteral("id")).toString();
@@ -226,9 +222,7 @@ TEST_CASE("SessionFacade blank toggles refresh output roles", "[app]")
 // not a copy held by whichever stack tab has focus.
 TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus", "[app][outputs][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().live()->play_song(demo_song());
 
@@ -246,9 +240,7 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
 
 TEST_CASE("SessionFacade open_memory_database seeds Main output", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.ready());
     REQUIRE(facade.library_show().outputs()->rowCount() >= 1);
     REQUIRE(facade.library_show().outputs()->data(facade.library_show().outputs()->index(0),
@@ -299,9 +291,7 @@ TEST_CASE("SessionFacade line map + jumpToLine + shortcuts", "[app]")
 TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
           "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const auto stacks = facade.library_show().stacks()->stacks();
     const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
@@ -366,9 +356,7 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
 // blank it is, so lifting it shows the video where it has got to.
 TEST_CASE("SessionFacade Blank never pauses media", "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
     REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
@@ -390,9 +378,7 @@ TEST_CASE("SessionFacade Blank never pauses media", "[app][stacks]")
 
 TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
     REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
@@ -421,9 +407,7 @@ TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
 
 TEST_CASE("SessionFacade playBible standalone", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::model::BibleVerse;
     std::vector<BibleVerse> verses{
@@ -731,9 +715,7 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
 
 TEST_CASE("SessionFacade playSong standalone from library", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     Song lib;
     lib.title = "Live From Library";
@@ -761,9 +743,7 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
 
 TEST_CASE("SessionFacade playImage standalone", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("welcome.png")));
     REQUIRE(facade.library_show().program()->imageMode());
@@ -887,9 +867,7 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
 
 TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Foldback"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
@@ -1130,9 +1108,7 @@ TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinati
 
 TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     REQUIRE(facade.library_show().stacks()->stacks().size() == 1);
     REQUIRE(facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString()
@@ -1167,9 +1143,7 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
 
 TEST_CASE("SessionFacade refuses a stale stack order without losing stacks", "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto lobby = new_stack(facade, "Lobby", "info");
 
     REQUIRE_FALSE(facade.library_show().stacks()->reorderStacks({lobby, QStringLiteral("gone")}).isEmpty());
@@ -1185,9 +1159,7 @@ TEST_CASE("SessionFacade refuses a stale stack order without losing stacks", "[a
 
 TEST_CASE("SessionFacade setStackTypeDefault persists one type", "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
@@ -1220,9 +1192,7 @@ TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app]
 {
     // The Settings dialog's checkmarks bind to typeDefaults. Repointing a type
     // leaves the stack list as it was, so stacksChanged alone cannot carry it.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto lobby = new_stack(facade, "Lobby", "info");
 
     int defaults_changed = 0;
@@ -1255,9 +1225,7 @@ TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app]
 
 TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks][present]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -1412,9 +1380,7 @@ TEST_CASE("Playback ticks move the position and leave the rest of the media stat
 
 TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][signals][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     const QString lobby = new_stack(facade, "Lobby", "info");
     const QString main_id = QStringLiteral("main");
@@ -1470,9 +1436,7 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
 
 TEST_CASE("SessionFacade stack list and armed target notify only on change", "[app][signals][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     const QString lobby = new_stack(facade, "Lobby", "info");
 
@@ -1500,9 +1464,7 @@ TEST_CASE("SessionFacade stack list and armed target notify only on change", "[a
 
 TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signals][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(facade.library_show().program()->lines()->rowCount() > 0);
@@ -1522,9 +1484,7 @@ TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signa
 
 TEST_CASE("SessionFacade resets the outputs model only when output rows change", "[app][signals]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
 
     int resets = 0;
@@ -1547,9 +1507,7 @@ TEST_CASE("SessionFacade resets the outputs model only when output rows change",
 
 TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[app][outputs][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const std::string output_id = facade.library_show().session().primary_output()->id;
     REQUIRE_FALSE(output_id.empty());
 
@@ -1611,9 +1569,7 @@ TEST_CASE("Output ids survive reopening the library", "[app][outputs]")
 
 TEST_CASE("Playing a library song keeps the open service's name", "[app][service]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto service_id = facade.service_repo()->create_service("Sunday AM");
     REQUIRE(facade.library_show().rundown()->openService(static_cast<qint64>(service_id)));
@@ -1628,9 +1584,7 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
 
 TEST_CASE("Renaming a blanked or frozen output keeps it blanked or frozen", "[app][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(facade.library_show().live()->toggleOutputBlank(first_output_id(facade)));
     REQUIRE(facade.library_show().live()->toggleOutputFreeze(first_output_id(facade)));
@@ -2428,7 +2382,6 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
 // click a step of the slide.
 TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][builds]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
     const auto videos = tmp.path / "videos";
     std::filesystem::create_directories(videos);
@@ -2437,8 +2390,7 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
         std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36.mp4",
         videos / "clip.mp4");
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_media_root(tmp.path);
     facade.set_outputs({make_main()});
     const auto id = add_library_freeform(facade, "Clip", 1);

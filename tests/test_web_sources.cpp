@@ -48,9 +48,7 @@ qint64 save_page(SessionFacade& facade, const QString& url, int width = 1920, in
 
 TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com/clock"), 1280, 720, 1.25);
@@ -100,9 +98,7 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
 
 TEST_CASE("A web page in a service plays as it was added", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Web svc")) > 0);
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
@@ -144,9 +140,7 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
 
 TEST_CASE("The controller says why a live page is not showing", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = save_page(facade, QStringLiteral("example.com"));
 
     // No renderer in this build: the plate stays black, and the controller says why.
@@ -174,9 +168,7 @@ TEST_CASE("The controller says why a live page is not showing", "[app][web]")
 
 TEST_CASE("The controller sends the live page to an address typed", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = save_page(facade, QStringLiteral("example.com/welcome"));
 
     // No page live: there is nothing to send.
@@ -251,9 +243,7 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
 
 TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com"));
@@ -289,9 +279,7 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
 
 TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com"));
@@ -322,9 +310,7 @@ TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
 TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at the take",
           "[app][web][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto main = facade.library_show().stacks()->focusedStackId();
@@ -386,9 +372,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
 
 TEST_CASE("A page replaced on the air keeps its last picture for the change", "[app][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto main = facade.library_show().stacks()->focusedStackId();
@@ -415,9 +399,7 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
 
 TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][web][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = save_page(facade, QStringLiteral("example.com"));
     REQUIRE(facade.library_show().live()->playWebPage(id));
     const auto stack = facade.library_show().session().focused_stack().id();
@@ -472,8 +454,7 @@ TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app
     seventhslide::test::ensure_qt_application();
     using seventhslide::render::frame_period;
     seventhslide::render::OutputWindowHost host;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_output_host(&host);
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
