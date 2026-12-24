@@ -162,7 +162,7 @@ struct ResolvedText {
                                                 layout::ITextMeasurer& measurer, int cue = -1);
 
 /// Opaque cache key for a slide's painted pixels: objects, field substitution,
-/// deck background theme, and live indicator content (cue verses). A linked
+/// the slide's background, and live indicator content (cue verses). A linked
 /// box that shows upcoming cues is keyed by every cue after its own, not by
 /// those one measurer fits, so the key holds whichever measurer paints it.
 /// Ignores document name and selection.

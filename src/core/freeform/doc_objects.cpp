@@ -1,5 +1,5 @@
-// Objects on a slide: stacking, construction, canvas mapping, geometry,
-// groups and locks.
+// Objects on a slide: stacking order, construction, and moving objects and
+// decks to another canvas.
 
 #include "seventhslide/freeform/doc_edit.hpp"
 
