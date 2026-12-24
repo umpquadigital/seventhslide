@@ -724,6 +724,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     bool waited_before = false;
 
     while (!stop_) {
+        av_packet_unref(packet.get());  // the last one read
         const auto asked = StampPacer::Clock::now();
         const int read = av_read_frame(input.get(), packet.get());
         const bool waited =
@@ -738,7 +739,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         if (packet->stream_index != video_index
             && (!sound || packet->stream_index != audio_index)) {
             waited_before = waited;
-            av_packet_unref(packet.get());
             continue;
         }
         waited_before = waited && packet->pts == AV_NOPTS_VALUE;
@@ -747,7 +747,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
             const double stamp = static_cast<double>(packet->pts) * av_q2d(stream->time_base);
             const auto ahead = pacer.wait(stamp, StampPacer::Clock::now(), waited);
             if (ahead.count() > 0 && !wait(static_cast<int>(ahead.count()))) {
-                av_packet_unref(packet.get());
                 return;
             }
         }
@@ -787,7 +786,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         spares.push_back(std::move(replaced));
                     }
                     if (on_frame_ && !unless_stopped(on_frame_)) {
-                        av_packet_unref(packet.get());
                         return;
                     }
                 }
@@ -846,7 +844,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                 }
             }
         }
-        av_packet_unref(packet.get());
     }
 }
 
