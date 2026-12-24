@@ -1,7 +1,7 @@
 #pragma once
 
-// The golden fixtures under fixtures/ in the source tree, for the tests that
-// check against them.
+// The fixtures under fixtures/ in the source tree: the golden files tests
+// check against, and the videos they play.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -33,6 +33,13 @@ namespace seventhslide::test {
     nlohmann::json j;
     in >> j;
     return j;
+}
+
+/// Copy the video ``fixtures/video/<fixture>`` to ``to``, making its folder.
+inline void copy_video(std::string_view fixture, const std::filesystem::path& to)
+{
+    std::filesystem::create_directories(to.parent_path());
+    std::filesystem::copy_file(fixtures_dir("video") / fixture, to);
 }
 
 }  // namespace seventhslide::test

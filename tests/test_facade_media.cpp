@@ -1,5 +1,6 @@
 // Image and video libraries through the facade (MediaController).
 
+#include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "test_temp_dir.hpp"
@@ -605,10 +606,7 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
 
     using seventhslide::db::MediaKind;
     const auto videos = facade.media_root() / "videos";
-    std::filesystem::create_directories(videos);
-    std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                   / "solid_3366cc_64x36.mp4",
-                               videos / "real.mp4");
+    seventhslide::test::copy_video("solid_3366cc_64x36.mp4", videos / "real.mp4");
     std::ofstream(videos / "junk.mp4") << "not a video";
     facade.media_repo()->upsert_file(MediaKind::Video, "real.mp4", "Real");
     facade.media_repo()->upsert_file(MediaKind::Video, "junk.mp4", "Junk");
@@ -697,11 +695,8 @@ TEST_CASE("Media that arrives after its rows shows in them without reopening",
     REQUIRE(facade.media()->mediaFileUrl(MediaKindQml::Image, QStringLiteral("late.png")).isEmpty());
 
     const auto root = facade.media_root();
-    std::filesystem::create_directories(root / "videos");
     std::filesystem::create_directories(root / "images");
-    std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                   / "solid_3366cc_64x36.mp4",
-                               root / "videos" / "late.mp4");
+    seventhslide::test::copy_video("solid_3366cc_64x36.mp4", root / "videos" / "late.mp4");
     QImage picture(64, 36, QImage::Format_RGB32);
     picture.fill(Qt::red);
     REQUIRE(picture.save(QString::fromStdString((root / "images" / "late.png").string())));

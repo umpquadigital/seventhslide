@@ -1,5 +1,6 @@
 // Playing, outputs, destinations and stacks through the facade (playback, output and stack controllers).
 
+#include "fixture_files.hpp"
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "memory_rundown_rows.hpp"
@@ -33,6 +34,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -42,6 +44,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::copy_video;
 
 TEST_CASE("SessionFacade video and preview notifications are their own signals", "[app][signals]")
 {
@@ -1255,12 +1258,8 @@ TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    const auto videos = tmp.path / "videos";
-    std::filesystem::create_directories(videos);
     // A 64x36 clip of solid #3366cc.
-    std::filesystem::copy_file(
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36.mp4",
-        videos / "clip.mp4");
+    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
 
     SessionFacade facade;
     seventhslide::render::OutputWindowHost host;
@@ -1292,11 +1291,8 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    const auto fixture =
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36_20s.mp4";
     for (const char* folder : {"videos", "theme_backgrounds"}) {
-        std::filesystem::create_directories(tmp.path / folder);
-        std::filesystem::copy_file(fixture, tmp.path / folder / "clip.mp4");
+        copy_video("solid_3366cc_64x36_20s.mp4", tmp.path / folder / "clip.mp4");
     }
     SessionFacade facade;
     facade.set_media_root(tmp.path);
@@ -1351,11 +1347,7 @@ TEST_CASE("Playback ticks move the position and leave the rest of the media stat
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    const auto videos = tmp.path / "videos";
-    std::filesystem::create_directories(videos);
-    std::filesystem::copy_file(
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36.mp4",
-        videos / "clip.mp4");
+    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
 
     SessionFacade facade;
     facade.set_media_root(tmp.path);
@@ -1610,16 +1602,31 @@ struct AudioFacade {
     AudioFacade()
     {
         REQUIRE(facade.open_database(dir.path / "library.db"));
-        const auto audio = facade.media_root() / "audio";
-        std::filesystem::create_directories(audio);
-        // Registered under the names they have.
         for (const char* name : {"bed.wav", "lobby.wav", "prelude.wav"}) {
-            seventhslide::test::write_tone_wav(audio / name, 1.0);
-            facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, name);
+            add_tone(name, 1.0);
         }
-        facade.refresh_library();
         audio_stack = new_stack(facade, "Audio", "layers");
         REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("audio"), audio_stack).isEmpty());
+    }
+
+    /// Add an audio file of ``seconds`` to the library, titled with its name.
+    void add_tone(const char* name, double seconds)
+    {
+        const auto audio = facade.media_root() / "audio";
+        std::filesystem::create_directories(audio);
+        seventhslide::test::write_tone_wav(audio / name, seconds);
+        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, name);
+        facade.refresh_library();
+    }
+
+    /// Add 8 s videos with a sound track to the library, titled with their names.
+    void add_videos(std::initializer_list<const char*> names)
+    {
+        for (const char* name : names) {
+            copy_video("tone_3366cc_64x36_8s.mp4", facade.media_root() / "videos" / name);
+            facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, name, name);
+        }
+        facade.refresh_library();
     }
 
     [[nodiscard]] const seventhslide::session::StackRuntime& stack(const QString& id)
@@ -1707,15 +1714,8 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
 {
     AudioFacade t;
     auto& facade = t.facade;
-    const auto media = facade.media_root();
-    seventhslide::test::write_tone_wav(media / "audio" / "long.wav", 8.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    std::filesystem::create_directories(media / "videos");
-    std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                   / "tone_3366cc_64x36_8s.mp4",
-                               media / "videos" / "clip.mp4");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, "clip.mp4", "clip.mp4");
-    facade.refresh_library();
+    t.add_tone("long.wav", 8.0);
+    t.add_videos({"clip.mp4"});
 
     const auto output = facade.library_show().session().outputs().front();
     OutputListener listener(facade.library_show().mixer()->mixer(), output.id);
@@ -1887,9 +1887,7 @@ TEST_CASE("Audio played again announces its length once its file opens", "[app][
     // Long enough that it does not end while the test waits: its end
     // announces the media state as well, and would hide a length not
     // announced.
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "hymn.wav", 10.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "hymn.wav", "hymn.wav");
-    facade.refresh_library();
+    t.add_tone("hymn.wav", 10.0);
     facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
     // What the seek bar reads each time it hears the media state change.
     double announced = 0.0;
@@ -2021,12 +2019,8 @@ TEST_CASE("A video's sound plays through the Audio Mixer on its stack's strip",
     auto& facade = t.facade;
     auto& mixer = facade.library_show().mixer()->mixer();
     const auto main_meter = [&] { return mixer.meter(audio::StripKind::Stack, "main").level_db[0]; };
-    const auto videos = facade.media_root() / "videos";
-    std::filesystem::create_directories(videos);
     // A clip with a 440 Hz sound track, at -18 dBFS.
-    std::filesystem::copy_file(
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "tone_3366cc_64x36_8s.mp4",
-        videos / "talk.mp4");
+    copy_video("tone_3366cc_64x36_8s.mp4", facade.media_root() / "videos" / "talk.mp4");
 
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("talk.mp4")));
     REQUIRE(t.stack(QStringLiteral("main")).video_mode_active());
@@ -2098,11 +2092,7 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     // composed only to look for it), and let go when the stage is cleared.
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    const auto loops = facade.media_root() / "theme_backgrounds";
-    std::filesystem::create_directories(loops);
-    std::filesystem::copy_file(
-        std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video" / "solid_3366cc_64x36_20s.mp4",
-        loops / "loop.mp4");
+    copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
     auto main = make_main();
     seventhslide::test::set_look(main, {{"background_type", "video"},
                                         {"background_video", "/static/theme_backgrounds/loop.mp4"}});
@@ -2127,14 +2117,8 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    const auto loops = facade.media_root() / "theme_backgrounds";
-    const auto videos = facade.media_root() / "videos";
-    std::filesystem::create_directories(loops);
-    std::filesystem::create_directories(videos);
-    const auto fixture = std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                       / "solid_3366cc_64x36_20s.mp4";
-    std::filesystem::copy_file(fixture, loops / "loop.mp4");
-    std::filesystem::copy_file(fixture, videos / "clip.mp4");
+    copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
+    copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
 
     auto main = make_main();
     auto thirds = make_main();
@@ -2256,15 +2240,7 @@ TEST_CASE("Two stacks' videos play at once, each heard on its own stack", "[app]
     namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
-    const auto media = facade.media_root();
-    std::filesystem::create_directories(media / "videos");
-    for (const char* name : {"back.mp4", "front.mp4"}) {
-        std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                       / "tone_3366cc_64x36_8s.mp4",
-                                   media / "videos" / name);
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, name, name);
-    }
-    facade.refresh_library();
+    t.add_videos({"back.mp4", "front.mp4"});
     const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
     auto& mixer = facade.library_show().mixer()->mixer();
@@ -2305,15 +2281,7 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
 {
     AudioFacade t;
     auto& facade = t.facade;
-    const auto media = facade.media_root();
-    std::filesystem::create_directories(media / "videos");
-    for (const char* name : {"one.mp4", "two.mp4"}) {
-        std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                       / "tone_3366cc_64x36_8s.mp4",
-                                   media / "videos" / name);
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, name, name);
-    }
-    facade.refresh_library();
+    t.add_videos({"one.mp4", "two.mp4"});
     // The video's own change, and the song's that replaces it, each on its
     // kind's themes.
     const auto set_video_transition = [&](const char* type) {
@@ -2373,12 +2341,8 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
 TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][builds]")
 {
     seventhslide::test::TempDir tmp;
-    const auto videos = tmp.path / "videos";
-    std::filesystem::create_directories(videos);
     // A 64x36 clip of solid #3366cc.
-    std::filesystem::copy_file(
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36.mp4",
-        videos / "clip.mp4");
+    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
 
     MemoryFacade facade;
     facade.set_media_root(tmp.path);
@@ -2447,21 +2411,6 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
 
 namespace {
 
-/// An AudioFacade whose media folder also holds 8 s videos with a sound
-/// track, by ``names``, and whose stack ``stack`` has a Preview.
-void add_videos(AudioFacade& t, std::initializer_list<const char*> names)
-{
-    const auto videos = t.facade.media_root() / "videos";
-    std::filesystem::create_directories(videos);
-    for (const char* name : names) {
-        std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                       / "tone_3366cc_64x36_8s.mp4",
-                                   videos / name);
-        t.facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, name, name);
-    }
-    t.facade.refresh_library();
-}
-
 [[nodiscard]] const seventhslide::session::StackRuntime& preview_of(AudioFacade& t,
                                                                     const QString& id)
 {
@@ -2479,7 +2428,7 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
-    add_videos(t, {"one.mp4", "two.mp4"});
+    t.add_videos({"one.mp4", "two.mp4"});
     const auto main = QStringLiteral("main");
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     auto* playback = facade.library_show().playback();
@@ -2591,10 +2540,7 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
     namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
-    const auto audio_dir = facade.media_root() / "audio";
-    seventhslide::test::write_tone_wav(audio_dir / "long.wav", 6.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 6.0);
     REQUIRE(facade.library_show().stacks()->setStackPreview(t.audio_stack, true).isEmpty());
     auto* playback = facade.library_show().playback();
     auto& mixer = facade.library_show().mixer()->mixer();
@@ -2648,7 +2594,7 @@ TEST_CASE("A take onto a stack under another stack's live video leaves both play
     namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
-    add_videos(t, {"back.mp4", "front.mp4"});
+    t.add_videos({"back.mp4", "front.mp4"});
     const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
@@ -2682,9 +2628,7 @@ TEST_CASE("An audio take comes in and goes back as its output's fades say",
 {
     AudioFacade t;
     auto& facade = t.facade;
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "long.wav", 6.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 6.0);
     set_output_fades(facade, QStringLiteral("Main"), 300, 600);
     REQUIRE(facade.library_show().stacks()->setStackPreview(t.audio_stack, true).isEmpty());
     auto* playback = facade.library_show().playback();
@@ -2729,9 +2673,7 @@ TEST_CASE("Each output fades an audio item by its own fades", "[app][audio][tran
 {
     AudioFacade t;
     auto& facade = t.facade;
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "long.wav", 6.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 6.0);
     const auto stage = add_output(facade, QStringLiteral("Stage"));
     // The room cuts; the stage brings it up over 400 ms and down over 800 ms.
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
@@ -2771,13 +2713,7 @@ TEST_CASE("A video's sound goes with its picture on each output, over that outpu
 {
     AudioFacade t;
     auto& facade = t.facade;
-    const auto media = facade.media_root();
-    std::filesystem::create_directories(media / "videos");
-    std::filesystem::copy_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / "video"
-                                   / "tone_3366cc_64x36_8s.mp4",
-                               media / "videos" / "clip.mp4");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, "clip.mp4", "clip.mp4");
-    facade.refresh_library();
+    t.add_videos({"clip.mp4"});
     const auto stage = add_output(facade, QStringLiteral("Stage"));
     // What replaces the video: a song, which comes in over a fade on Main and
     // cuts on Stage, each by its own output's Song theme.
@@ -2828,9 +2764,7 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
 {
     AudioFacade t;
     auto& facade = t.facade;
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "long.wav", 6.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 6.0);
     const auto stage = add_output(facade, QStringLiteral("Stage"));
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
     set_output_fades(facade, stage, 0, 900);
@@ -2909,9 +2843,7 @@ TEST_CASE("An audio file's own fades bring it in and out through a Preview's tak
 {
     AudioFacade t;
     auto& facade = t.facade;
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "long.wav", 8.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 8.0);
     // The output cuts; only the file says fade.
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
     REQUIRE(facade.media()
@@ -2956,9 +2888,7 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
 {
     AudioFacade t;
     auto& facade = t.facade;
-    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "long.wav", 8.0);
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "long.wav", "long.wav");
-    facade.refresh_library();
+    t.add_tone("long.wav", 8.0);
     const auto main_id = output_id(facade, QStringLiteral("Main"));
     const auto stack = t.audio_stack.toStdString();
     auto* playback = facade.library_show().playback();
