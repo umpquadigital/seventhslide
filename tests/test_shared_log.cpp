@@ -437,8 +437,7 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     REQUIRE(laptop.sync().files_applied == 1);

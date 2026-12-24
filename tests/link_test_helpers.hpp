@@ -368,14 +368,25 @@ inline std::string why(const Computer& c)
 }
 
 /// A library put online on ``church``: founded, shared, its first file sent.
-inline MemberLog::Founded put_online(Computer& church)
+/// ``files``, pictures and videos by media path with their bytes, are in it
+/// too, or in place of its own of that path.
+inline MemberLog::Founded put_online(Computer& church, const std::map<std::string, std::string>& files = {})
 {
     seventhslide::test::fill_library(church.db);
-    church.put_file("images/ab12.png", "lilies");
-    church.put_file("videos/cd34.mp4", "welcome");
-    church.put_file("audio/ef56.mp3", "prelude");
-    const auto uid = seventhslide::db::library_uid(church.db);
-    church.share(uid);
+    std::map<std::string, std::string> all{
+        {"images/ab12.png", "lilies"}, {"videos/cd34.mp4", "welcome"}, {"audio/ef56.mp3", "prelude"}};
+    for (const auto& [path, bytes] : files) {
+        if (all.insert_or_assign(path, bytes).second) {
+            const std::string table = path.starts_with("videos/") ? "video_files" : "image_files";
+            const auto name = path.substr(path.find('/') + 1);
+            church.db.exec("INSERT INTO " + table + " (filename, display_name) VALUES ('" + name + "', '" + name
+                           + "')");
+        }
+    }
+    for (const auto& [path, bytes] : all) {
+        church.put_file(path, bytes);
+    }
+    church.share(seventhslide::db::library_uid(church.db));
     auto founded = church.members().found(k_passphrase, k_quick);
     church.engine.share_everything();
     REQUIRE(church.sync().changes_sent > 0);
@@ -389,6 +400,14 @@ inline void join_through(Computer& joiner, const std::string& uid, const std::st
     joiner.share(uid);
     joiner.members().join(seventhslide::sync::read_invite(code));
     joiner.link.connect_to("127.0.0.1", port, key, {{uid, joiner.join_entry()}});
+}
+
+/// ``joiner`` joins ``church``'s library through it, on an invite of its own.
+inline void join_library(Computer& joiner, Computer& church, const MemberLog::Founded& founded,
+                         Role role = Role::Editor)
+{
+    join_through(joiner, church.uid, church.members().invite(role, k_expires, founded.admin), church.key(),
+                 church.port());
 }
 
 }  // namespace seventhslide::test::link_fixture
