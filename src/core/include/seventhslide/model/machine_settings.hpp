@@ -82,8 +82,9 @@ enum class NdiTransport {
     /// Several TCP connections per receiver, so one held-up packet does not
     /// hold up everything behind it.
     MultiTcp,
-    /// One TCP connection per receiver, pictures and sound together: for
-    /// networks UDP does not get through, as some Wi-Fi.
+    /// One TCP connection per receiver, pictures and sound together, so the
+    /// sound waits behind each picture: for networks UDP does not get through,
+    /// as some Wi-Fi.
     SingleTcp,
 };
 
