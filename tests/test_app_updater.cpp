@@ -13,7 +13,6 @@
 #include "file_test_helpers.hpp"
 #include "http_stub.hpp"
 #include "signed_release.hpp"
-#include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -570,7 +569,8 @@ TEST_CASE("A build without the release key does not check", "[app-updater]")
 TEST_CASE("A check that gets no answer gives up", "[app-updater]")
 {
     Fixture f;
-    seventhslide::test::SilentServer github;
+    // A network that takes the request and never answers.
+    seventhslide::test::HttpStub github;
     f.updater.set_releases_url(github.url());
     f.updater.set_transfer_timeout(std::chrono::milliseconds(300));
     const auto [ok, message] = f.check();
