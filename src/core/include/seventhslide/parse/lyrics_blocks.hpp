@@ -80,9 +80,6 @@ inline constexpr std::array<VerseType, 8> k_verse_types{{
 /// The type whose code letter is ``code`` (lower case), or null.
 [[nodiscard]] const VerseType* verse_type_for_code(char code) noexcept;
 
-/// ``k_verse_types`` labels.
-[[nodiscard]] const std::vector<std::string_view>& verse_type_names();
-
 /// ``Verse`` / ``verse`` / ``Pre-Chorus`` -> canonical label. Empty / unknown / ``None`` -> empty.
 [[nodiscard]] std::string canonicalize_verse_type(std::string_view type);
 

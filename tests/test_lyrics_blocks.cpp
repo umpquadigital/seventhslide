@@ -43,7 +43,6 @@ TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
     using seventhslide::parse::verse_code_from_label;
     using seventhslide::parse::verse_indicator_text;
     using seventhslide::parse::verse_label_from_code;
-    using seventhslide::parse::verse_type_names;
 
     REQUIRE(canonicalize_verse_type("verse") == "Verse");
     REQUIRE(canonicalize_verse_type("Pre-Chorus") == "Pre-Chorus");
@@ -77,8 +76,7 @@ TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
     REQUIRE(huge.number == 99);
     REQUIRE(verse_label_from_code("c99999999999999999999").number == 99);
 
-    REQUIRE(verse_type_names().size() >= 7);
-    REQUIRE(verse_type_names().front() == "Verse");
+    REQUIRE(seventhslide::parse::k_verse_types.front().name == "Verse");
 }
 
 TEST_CASE("title / section helpers", "[parse][lyrics]")
@@ -313,7 +311,6 @@ TEST_CASE("validate_verse_order and blank lines", "[parse][lyrics]")
 TEST_CASE("verse type table drives codes and labels", "[parse][lyrics]")
 {
     namespace parse = seventhslide::parse;
-    REQUIRE(parse::verse_type_names().size() == parse::k_verse_types.size());
     for (const auto& type : parse::k_verse_types) {
         REQUIRE(parse::verse_type_for_code(type.code) == &type);
         const auto code = parse::verse_code_from_label(type.name, 3);

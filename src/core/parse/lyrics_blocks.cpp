@@ -256,18 +256,6 @@ const VerseType* verse_type_for_code(char code) noexcept
     return util::find_by(k_verse_types, code, &VerseType::code);
 }
 
-const std::vector<std::string_view>& verse_type_names()
-{
-    static const std::vector<std::string_view> names = [] {
-        std::vector<std::string_view> out;
-        for (const auto& type : k_verse_types) {
-            out.push_back(type.name);
-        }
-        return out;
-    }();
-    return names;
-}
-
 std::string canonicalize_verse_type(std::string_view type)
 {
     const auto* found = verse_type_named(util::trim_view(type));
