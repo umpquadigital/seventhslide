@@ -22,7 +22,6 @@
 #include <QAbstractItemModel>
 #include <QSignalSpy>
 
-#include <algorithm>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -35,50 +34,33 @@ namespace {
 
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
+using seventhslide::test::wait_for_reply;
 
 /// ``importSongs``, waited for: what it came to.
 QVariantMap import_songs(LibraryController& library, const QStringList& paths)
 {
-    QSignalSpy spy(&library, &LibraryController::songsImported);
-    const auto id = library.importSongs(paths);
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
-    for (const auto& args : spy) {
-        if (args.at(0).toLongLong() == id) {
-            return args.at(1).toMap();
-        }
-    }
-    return {};
+    return wait_for_reply<QVariantMap>(library, &LibraryController::songsImported, library.importSongs(paths));
 }
 
 /// ``readSongFiles``, waited for: its rows.
 QVariantList read_song_files(LibraryController& library, const QStringList& paths)
 {
-    QSignalSpy spy(&library, &LibraryController::songFilesRead);
-    const auto id = library.readSongFiles(paths);
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
-    for (const auto& args : spy) {
-        if (args.at(0).toLongLong() == id) {
-            return args.at(1).toList();
-        }
-    }
-    return {};
+    return wait_for_reply<QVariantList>(library, &LibraryController::songFilesRead, library.readSongFiles(paths));
 }
 
 /// ``importBible``, waited for: what it came to.
 QVariantMap import_bible(BibleLibraryController& bibles, const QString& path)
 {
-    QSignalSpy spy(&bibles, &BibleLibraryController::bibleImported);
-    const auto id = bibles.importBible(path);
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
-    for (const auto& args : spy) {
-        if (args.at(0).toLongLong() == id) {
-            return args.at(1).toMap();
-        }
-    }
-    return {};
+    return wait_for_reply<QVariantMap>(bibles, &BibleLibraryController::bibleImported, bibles.importBible(path));
+}
+
+/// A ProPresenter 7 file in ``dir``: a format the app knows and does not support.
+std::filesystem::path unreadable_pro(const std::filesystem::path& dir)
+{
+    const auto file = dir / "Sunday.pro";
+    std::ofstream out(file, std::ios::binary);
+    out.write("\x0a\x05hi\0\x12", 6);
+    return file;
 }
 
 }  // namespace
@@ -1437,11 +1419,7 @@ TEST_CASE("importSongs takes every song format and says what it could not", "[ap
 {
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
-    const auto unreadable = tmp_dir.path / "Sunday.pro";
-    {
-        std::ofstream out(unreadable, std::ios::binary);
-        out.write("\x0a\x05hi\0\x12", 6);
-    }
+    const auto unreadable = unreadable_pro(tmp_dir.path);
     const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
     const auto result = import_songs(*facade.library(), {
         QString::fromStdString((dir / "environments.cho").string()),
@@ -1462,11 +1440,7 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
 {
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
-    const auto unreadable = tmp_dir.path / "Sunday.pro";
-    {
-        std::ofstream out(unreadable, std::ios::binary);
-        out.write("\x0a\x05hi\0\x12", 6);
-    }
+    const auto unreadable = unreadable_pro(tmp_dir.path);
     const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
     const QStringList paths{
         QString::fromStdString((dir / "environments.cho").string()),
