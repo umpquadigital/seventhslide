@@ -59,7 +59,7 @@ ShowConsole::ShowConsole(QString id,
                                              tabs.freeform, tabs.media, tabs.web, tabs.live,
                                              this))
     , output_previews_(std::make_unique<OutputPreviewController>(engine.session(), engine.playback(),
-                                                                 library, engine.resources().previews(),
+                                                                 engine.resources().previews(),
                                                                  id_, this))
     , rundown_(std::make_unique<RundownController>(engine.session(), tabs.library, tabs.bibles,
                                                    tabs.media, tabs.freeform, tabs.web, tabs.live,

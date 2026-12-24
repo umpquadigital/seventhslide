@@ -27,7 +27,6 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
-class OpenLibrary;
 class PlaybackController;
 class SideView;
 class LiveSources;
@@ -46,7 +45,6 @@ public:
     /// every URL here, so the image provider asks that show.
     OutputPreviewController(const session::Session& session,
                             const PlaybackController& playback,
-                            const OpenLibrary& library,
                             PreviewResources& previews,
                             QString show_id,
                             QObject* parent = nullptr);
@@ -107,7 +105,6 @@ signals:
 private:
     const session::Session& session_;
     const PlaybackController& playback_;
-    const OpenLibrary& library_;
     PreviewResources& previews_;
     const QString show_id_;
     render::OutputWindowHost* host_ = nullptr;
