@@ -19,9 +19,17 @@
 #include <filesystem>
 #include <functional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace seventhslide::link {
+
+/// The reply to a request that was refused or failed: ``why``, in words for
+/// people.
+[[nodiscard]] inline nlohmann::json failure(const std::string& why)
+{
+    return {{"ok", false}, {"error", why}};
+}
 
 /// The name the commands find the program running with ``data`` by; a name
 /// made from the path begins with ``prefix`` ("seventhslide-server").

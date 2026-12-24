@@ -1,5 +1,6 @@
 #include "seventhslide/server/control.hpp"
 
+#include "seventhslide/link/local_control.hpp"
 #include "seventhslide/server/server.hpp"
 
 #include <algorithm>
@@ -9,16 +10,8 @@
 #include <vector>
 
 namespace seventhslide::server {
-namespace {
 
 using nlohmann::json;
-
-json failure(const std::string& why)
-{
-    return {{"ok", false}, {"error", why}};
-}
-
-}  // namespace
 
 QString control_name(const std::filesystem::path& data)
 {
@@ -49,7 +42,7 @@ void Control::listen(const std::filesystem::path& data)
 void Control::answer(const json& request, const std::function<void(json)>& reply)
 {
     if (!request.is_object() || !request.contains("command") || !request["command"].is_string()) {
-        reply(failure("That is not a request this server knows."));
+        reply(link::failure("That is not a request this server knows."));
         return;
     }
     const auto command = request["command"].get<std::string>();
@@ -60,7 +53,7 @@ void Control::answer(const json& request, const std::function<void(json)>& reply
     if (command == "join") {
         const auto code = request.find("code");
         if (code == request.end() || !code->is_string()) {
-            reply(failure("Give the invite."));
+            reply(link::failure("Give the invite."));
             return;
         }
         server_.join(code->get<std::string>(), reply);
@@ -78,12 +71,12 @@ void Control::answer(const json& request, const std::function<void(json)>& reply
     }
     const auto library = request.find("library");
     if (library == request.end() || !library->is_string()) {
-        reply(failure("Name the library."));
+        reply(link::failure("Name the library."));
         return;
     }
     const auto choice = choose_library(server_.library_uids(), library->get<std::string>());
     if (!choice.error.empty()) {
-        reply(failure(choice.error));
+        reply(link::failure(choice.error));
         return;
     }
     if (command == "admin") {
@@ -93,13 +86,13 @@ void Control::answer(const json& request, const std::function<void(json)>& reply
     if (command == "address") {
         const auto computer = request.find("computer");
         if (computer == request.end() || !computer->is_string()) {
-            reply(failure("Name the computer."));
+            reply(link::failure("Name the computer."));
             return;
         }
         std::optional<std::vector<std::string>> addresses;
         if (const auto it = request.find("addresses"); it != request.end()) {
             if (!it->is_array() || !std::ranges::all_of(*it, [](const json& a) { return a.is_string(); })) {
-                reply(failure("Addresses are a list of them."));
+                reply(link::failure("Addresses are a list of them."));
                 return;
             }
             addresses = it->get<std::vector<std::string>>();
@@ -111,7 +104,7 @@ void Control::answer(const json& request, const std::function<void(json)>& reply
         reply(server_.leave(choice.uid));
         return;
     }
-    reply(failure("That is not a request this server knows."));
+    reply(link::failure("That is not a request this server knows."));
 }
 
 json ask_server(const std::filesystem::path& data, const json& request, int timeout_ms)

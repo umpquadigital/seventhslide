@@ -11,6 +11,7 @@
 #include "refusals.hpp"
 #include "store_problems.hpp"
 #include "sync_off.hpp"
+#include "utf8_text.hpp"
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
@@ -18,6 +19,7 @@
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/link/local_control.hpp>
 #include <seventhslide/link/off_thread.hpp>
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/platform/computer_name.hpp>
@@ -109,11 +111,6 @@ bool is_there(const fs::path& root)
 {
     std::error_code ec;
     return fs::is_directory(root, ec);
-}
-
-QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
 }
 
 QStringList q_list(const std::vector<std::string>& strings)
@@ -215,11 +212,6 @@ QString utilization_text(std::int64_t used, std::int64_t limit)
     };
     return limit > 0 ? SyncController::tr("%1 of %2 GB used").arg(number(used), number(limit))
                      : SyncController::tr("%1 GB used, no limit").arg(number(used));
-}
-
-json failure(const std::string& why)
-{
-    return {{"ok", false}, {"error", why}};
 }
 
 }  // namespace
@@ -625,7 +617,7 @@ QString SyncController::setReachAddresses(const QString& addresses)
 {
     auto typed = link::read_typed_addresses(addresses.toStdString());
     if (!typed.not_an_address.empty()) {
-        return tr("“%1” is not an address.").arg(QString::fromStdString(typed.not_an_address));
+        return tr("“%1” is not an address.").arg(q(typed.not_an_address));
     }
     if (typed.too_many) {
         return tr("A computer gives %n address(es) at most.", nullptr, static_cast<int>(sync::k_most_addresses));
@@ -1836,16 +1828,16 @@ QString SyncController::refreshLibrary(const QString& id_text, bool keepCopy)
                        if (auto* sync = node_->library(uid); out.held_again && sync != nullptr) {
                            hold(id, *sync);
                        }
-                       auto reply = out.problem.empty() ? json{{"ok", true}} : failure(out.problem);
+                       auto reply = out.problem.empty() ? json{{"ok", true}} : link::failure(out.problem);
                        if (out.copied && copy_to) {
                            auto* registry = facade_.open_library().registry();
                            const auto listed = registry != nullptr ? registry->attach(*copy_to, copy_name)
                                                                    : library::LibraryResult::failure("");
                            if (!listed.ok()) {
-                               reply = failure(tr("A copy of the library is in %1, but could not be listed here: "
-                                                  "add it from that folder.")
-                                                   .arg(q(copy_to->string()))
-                                                   .toStdString());
+                               reply = link::failure(tr("A copy of the library is in %1, but could not be listed here: "
+                                                        "add it from that folder.")
+                                                         .arg(q(copy_to->string()))
+                                                         .toStdString());
                            }
                            facade_.libraries()->refresh();
                        }
@@ -1891,7 +1883,8 @@ void SyncController::finish_stop(const std::string& id, bool heard)
     const auto* registry = facade_.open_library().registry();
     const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
     if (held == nullptr && (!unheld_.contains(id) || entry == nullptr)) {
-        done(QStringLiteral("stopSyncing"), failure(tr("That library is no longer on this computer.").toStdString()));
+        done(QStringLiteral("stopSyncing"),
+             link::failure(tr("That library is no longer on this computer.").toStdString()));
         return;
     }
     const auto root = held != nullptr ? held->sync->root() : entry->root;
@@ -1907,10 +1900,10 @@ void SyncController::finish_stop(const std::string& id, bool heard)
         unheld_[id] = {was.uid, was_held ? std::optional(NotHeld::Unreadable) : was.reason};
         follow_registry();
         done(QStringLiteral("stopSyncing"),
-             failure(tr("The library's sync folder could not be moved aside (%1), so it still counts as "
-                        "synced here. Try “Stop syncing” again.")
-                         .arg(q(ec.message()))
-                         .toStdString()));
+             link::failure(tr("The library's sync folder could not be moved aside (%1), so it still counts as "
+                              "synced here. Try “Stop syncing” again.")
+                               .arg(q(ec.message()))
+                               .toStdString()));
         return;
     }
     if (was_held) {
@@ -1925,10 +1918,10 @@ void SyncController::finish_stop(const std::string& id, bool heard)
     } catch (const std::exception& ex) {
         follow_open_library();
         done(QStringLiteral("stopSyncing"),
-             failure(tr("The library stopped syncing, but could not be made a library of its "
-                        "own. %1 Do not put it online again until it is.")
-                         .arg(report_entry_error(__func__, ex))
-                         .toStdString()));
+             link::failure(tr("The library stopped syncing, but could not be made a library of its "
+                              "own. %1 Do not put it online again until it is.")
+                               .arg(report_entry_error(__func__, ex))
+                               .toStdString()));
         return;
     }
     follow_registry();  // a copy of it here may be no copy now
