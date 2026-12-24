@@ -51,11 +51,11 @@ struct Send {
 
 /// Now, by this computer's clock, in a Send's form.
 [[nodiscard]] std::string send_time_now();
-/// The first time after ``t`` (a Send's time) in that form: one millisecond on.
-[[nodiscard]] std::string send_time_after(std::string_view t);
-/// The time a new Send is dated: now, or just after ``newest`` (the newest
-/// Send's time, or empty for none) when that is not before now, so the new
-/// one is the newest whatever this computer's clock says.
+/// The time a new Send is dated: now, or a millisecond after ``newest`` (the
+/// newest Send's time, or empty for none) when that is not before now, so the
+/// new one is the newest whatever this computer's clock says. Throws
+/// ``std::invalid_argument`` for a ``newest`` that is no time and not before
+/// now.
 [[nodiscard]] std::string next_send_time(std::string_view newest);
 /// How far past a clock a Send may be dated and count.
 inline constexpr std::int64_t k_send_ahead_ms = 60LL * 60 * 1000;

@@ -65,22 +65,17 @@ std::string send_time_now()
     return text_of_time(QDateTime::currentDateTimeUtc());
 }
 
-std::string send_time_after(std::string_view t)
-{
-    const auto read = time_of(t);
-    if (!read) {
-        throw std::invalid_argument("Not a Send's time: " + std::string(t));
-    }
-    return text_of_time(read->addMSecs(1));
-}
-
 std::string next_send_time(std::string_view newest)
 {
     auto now = send_time_now();
-    if (!newest.empty() && newest >= now) {
-        return send_time_after(newest);
+    if (newest < now) {
+        return now;
     }
-    return now;
+    const auto read = time_of(newest);
+    if (!read) {
+        throw std::invalid_argument("Not a Send's time: " + std::string(newest));
+    }
+    return text_of_time(read->addMSecs(1));
 }
 
 bool is_ahead(std::string_view t, std::int64_t now_ms)

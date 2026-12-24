@@ -87,8 +87,6 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
     CHECK(newer(c, a));
     CHECK_FALSE(newer(a, a));
 
-    // Times compare as text, one millisecond apart at the least.
-    CHECK(seventhslide::signage::send_time_after("2026-12-01T10:00:00.999Z") == "2026-12-01T10:00:01.000Z");
     CHECK(seventhslide::signage::is_send_time(seventhslide::signage::send_time_now()));
     CHECK_FALSE(seventhslide::signage::is_send_time("2026-12-01T10:00:00Z"));
 
@@ -96,8 +94,9 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
     using seventhslide::signage::next_send_time;
     CHECK(seventhslide::signage::is_send_time(next_send_time({})));
     CHECK(next_send_time("2026-12-01T10:00:00.000Z") > "2026-12-01T10:00:00.000Z");
-    const std::string ahead = "2999-01-01T00:00:00.000Z";
-    CHECK(next_send_time(ahead) == seventhslide::signage::send_time_after(ahead));
+    CHECK(next_send_time("2999-01-01T00:00:00.000Z") == "2999-01-01T00:00:00.001Z");
+    CHECK(next_send_time("2999-12-01T10:00:00.999Z") == "2999-12-01T10:00:01.000Z");
+    CHECK_THROWS_AS(next_send_time("yesterday"), std::invalid_argument);
 }
 
 TEST_CASE("The library keeps the newest Send to each machine, with its edition, naming nothing", "[signage][send][db]")

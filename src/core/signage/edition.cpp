@@ -25,6 +25,7 @@
 #include <charconv>
 #include <iterator>
 #include <limits>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -158,6 +159,26 @@ static_assert(std::size(k_kind_names) == static_cast<std::size_t>(Font) + 1);
 [[nodiscard]] std::string entry_name(Kind kind, std::string_view of)
 {
     return of.empty() ? kind_name(kind) : kind_name(kind) + "/" + std::string(of);
+}
+
+/// The files ``content`` uses, by path under the media folder: each entry's
+/// (``needs_of``), its outputs' theme backgrounds, and its fonts'.
+[[nodiscard]] std::set<std::string> edition_files(const EditionContent& content)
+{
+    std::set<std::string> out;
+    for (const auto& oc : content.program.outputs) {
+        for (auto& path : db::files_owned("signage_outputs", oc.id, oc.to_persist_dict())) {
+            out.insert(std::move(path));
+        }
+    }
+    for (const auto& e : content.program.entries) {
+        const auto needs = needs_of(e.item_type, e.data);
+        out.insert(needs.files.begin(), needs.files.end());
+    }
+    for (const auto& f : content.fonts) {
+        out.insert(std::string(model::k_fonts_subdir) + "/" + f.filename);
+    }
+    return out;
 }
 
 /// Writes an edition's parts, an entry at a time.
@@ -384,24 +405,6 @@ std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_
     }
     std::ranges::sort(out.fonts, {}, &db::LibraryFont::filename);
     out.program = std::move(*program);
-    return out;
-}
-
-std::set<std::string> edition_files(const EditionContent& content)
-{
-    std::set<std::string> out;
-    for (const auto& oc : content.program.outputs) {
-        for (auto& path : db::files_owned("signage_outputs", oc.id, oc.to_persist_dict())) {
-            out.insert(std::move(path));
-        }
-    }
-    for (const auto& e : content.program.entries) {
-        const auto needs = needs_of(e.item_type, e.data);
-        out.insert(needs.files.begin(), needs.files.end());
-    }
-    for (const auto& f : content.fonts) {
-        out.insert(std::string(model::k_fonts_subdir) + "/" + f.filename);
-    }
     return out;
 }
 
