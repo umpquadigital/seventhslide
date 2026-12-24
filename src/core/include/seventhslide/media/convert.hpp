@@ -27,19 +27,14 @@ struct MediaProbe {
     bool has_video = false;
     bool has_audio = false;
     /// The picture as it plays: a phone video stored sideways with a note to
-    /// turn it a quarter (``rotation``) is given here turned, as tall as it
-    /// shows.
+    /// turn it a quarter is given here turned, as tall as it shows.
     int width = 0;
     int height = 0;
-    /// Degrees the stored picture is turned to play (0, 90, 180, 270).
-    int rotation = 0;
     /// Frames per second; 0 when unknown.
     double fps = 0.0;
     /// Seconds; 0 when unknown (an image).
     double duration_s = 0.0;
     std::int64_t size_bytes = 0;
-    /// Bits per second over the whole file; 0 when unknown.
-    std::int64_t bit_rate = 0;
     std::string video_codec;
     std::string audio_codec;
     /// The sound's samples a second and channels; 0 when unknown.
@@ -152,12 +147,6 @@ using ConvertChoice = std::variant<VideoConvert, AudioConvert, ImageConvert>;
 [[nodiscard]] std::string_view extension_of(ImageFormat format) noexcept;
 [[nodiscard]] std::string_view extension_of(const ConvertChoice& choice) noexcept;
 
-/// What the format is called: "MP4", "WebM", "MOV", "MKV"; "MP3", "M4A",
-/// "WAV", "FLAC", "Ogg"; "JPEG", "PNG", "WebP".
-[[nodiscard]] std::string_view format_label(VideoFormat format) noexcept;
-[[nodiscard]] std::string_view format_label(AudioFormat format) noexcept;
-[[nodiscard]] std::string_view format_label(ImageFormat format) noexcept;
-
 /// The picture's size after the conversion, as (width, height), or nullopt
 /// when it keeps its own. A preset (not ``exact``) names the shorter side:
 /// 720 makes 1920 × 1080 into 1280 × 720 and 1080 × 1920 into 720 × 1280;
@@ -169,12 +158,6 @@ using ConvertChoice = std::variant<VideoConvert, AudioConvert, ImageConvert>;
                                                              const MediaProbe& source,
                                                              bool exact,
                                                              bool even) noexcept;
-
-/// Whether ``format`` can hold ``codec``. Auto and Copy always fit (a copy
-/// that does not is ffmpeg's to refuse).
-[[nodiscard]] bool video_codec_fits(VideoFormat format, VideoCodec codec) noexcept;
-[[nodiscard]] bool audio_codec_fits(VideoFormat format, AudioCodec codec) noexcept;
-[[nodiscard]] bool audio_codec_fits(AudioFormat format, AudioCodec codec) noexcept;
 
 /// A codec as JSON names it: "auto", "copy", "h264", "h265", "vp9", "av1",
 /// "prores"; "aac", "mp3", "opus", "vorbis", "flac", "pcm", "alac".
@@ -269,14 +252,6 @@ struct NeededEncoder {
                                                            const MediaProbe& source,
                                                            std::string_view ffmpeg_error);
 
-/// Whether ``kind``'s ``format`` key is a sound format (a video converted to
-/// one becomes a sound file).
-[[nodiscard]] bool is_audio_format_key(std::string_view format) noexcept;
-
-/// The ffmpeg muxer that writes ``choice``'s format: given with ``-f``, so
-/// the output's own name (a staging name) does not have to say it.
-[[nodiscard]] std::string_view muxer_of(const ConvertChoice& choice) noexcept;
-
 /// ffmpeg's arguments to read ``source_path`` and write ``dest_path``
 /// (overwriting it: the caller names a staging file, whatever its
 /// extension; the format is given with ``-f``), with its progress on
@@ -293,17 +268,10 @@ struct NeededEncoder {
 /// Nullopt for any other line, and for a time when the duration is unknown.
 [[nodiscard]] std::optional<double> ffmpeg_progress(std::string_view line, double duration_s);
 
-/// What the conversion changed, for the new file's title: "720p" (an
-/// image's "1440 × 1080"), the format when the extension changes, a codec
-/// that is not the format's own ("H.265"), "30 fps", "128 kbps", "mono".
-/// Empty when nothing changed but the encoding.
-[[nodiscard]] std::vector<std::string> convert_tags(const ConvertChoice& choice,
-                                                    const MediaProbe& source,
-                                                    std::string_view source_extension);
-
 /// The new file's title: the source's title with its extension taken off,
-/// the tags in brackets ("converted" when there are none), then the new
-/// extension: ``Sunrise.mp4`` to ``Sunrise (720p, WebM).webm``.
+/// what the conversion changed in brackets ("converted" for nothing but the
+/// encoding), then the new extension: ``Sunrise.mp4`` to
+/// ``Sunrise (720p, WebM).webm``.
 [[nodiscard]] std::string converted_title(std::string_view source_title,
                                           const ConvertChoice& choice,
                                           const MediaProbe& source,

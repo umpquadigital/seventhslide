@@ -32,7 +32,6 @@ std::string format_video_countdown(double position_sec, double duration_sec)
     if (!(duration_sec > 0.0) || !std::isfinite(duration_sec) || !std::isfinite(position_sec)) {
         return {};
     }
-    // currentTime - duration gives the negative remaining time.
     const double delta = position_sec - duration_sec;
     // The length is the file's own word: a damaged one may claim any number.
     const int total = static_cast<int>(

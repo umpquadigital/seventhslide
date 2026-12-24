@@ -44,9 +44,9 @@ std::string string_or(const nlohmann::json& j, const char* key)
     return it != j.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-/// The degrees a stream's picture is turned to play, from its rotate tag
-/// (older files) or its display matrix (newer ones), as 0, 90, 180 or 270.
-int stream_rotation(const nlohmann::json& stream)
+/// Whether a stream's picture is turned a quarter to play, one way or the
+/// other: its rotate tag (older files) or its display matrix (newer ones).
+bool plays_on_its_side(const nlohmann::json& stream)
 {
     double degrees = 0.0;
     if (const auto tags = stream.find("tags"); tags != stream.end() && tags->is_object()) {
@@ -60,8 +60,7 @@ int stream_rotation(const nlohmann::json& stream)
             }
         }
     }
-    const long quarter = std::lround(degrees / 90.0);
-    return static_cast<int>(((quarter % 4) + 4) % 4) * 90;
+    return std::lround(degrees / 90.0) % 2 != 0;
 }
 
 /// ffprobe's "30000/1001" (or "25/1", or "0/0" for unknown).
@@ -101,15 +100,14 @@ constexpr bool holds(std::uint32_t set, Codec codec)
     return ((set >> static_cast<unsigned>(codec)) & 1U) != 0;
 }
 
-// What each format and codec is, in one place: a format or codec added is a
-// row added. Rows are in their enum's order (checked below), so a value is
-// its row's index.
+// What each format and codec is: one added is a row added, and its name for
+// people goes in format_display_name or codec_display_name. Rows are in their
+// enum's order (checked below), so a value is its row's index.
 
 struct VideoFormatFacts {
     VideoFormat id;
     std::string_view key;        ///< as a choice names it
     std::string_view extension;
-    std::string_view label;      ///< as a title tags it
     std::string_view muxer;      ///< ffmpeg's -f
     VideoCodec video;            ///< what Auto is
     AudioCodec audio;
@@ -118,15 +116,15 @@ struct VideoFormatFacts {
 };
 
 constexpr std::array<VideoFormatFacts, 4> k_video_format_facts = {{
-    {VideoFormat::Mp4, "mp4", ".mp4", "MP4", "mp4", VideoCodec::H264, AudioCodec::Aac,
+    {VideoFormat::Mp4, "mp4", ".mp4", "mp4", VideoCodec::H264, AudioCodec::Aac,
      codec_set({VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1}),
      codec_set({AudioCodec::Aac, AudioCodec::Mp3, AudioCodec::Opus, AudioCodec::Alac})},
-    {VideoFormat::Webm, "webm", ".webm", "WebM", "webm", VideoCodec::Vp9, AudioCodec::Opus,
+    {VideoFormat::Webm, "webm", ".webm", "webm", VideoCodec::Vp9, AudioCodec::Opus,
      codec_set({VideoCodec::Vp9, VideoCodec::Av1}), codec_set({AudioCodec::Opus, AudioCodec::Vorbis})},
-    {VideoFormat::Mov, "mov", ".mov", "MOV", "mov", VideoCodec::ProRes, AudioCodec::Pcm,
+    {VideoFormat::Mov, "mov", ".mov", "mov", VideoCodec::ProRes, AudioCodec::Pcm,
      codec_set({VideoCodec::H264, VideoCodec::H265, VideoCodec::ProRes}),
      codec_set({AudioCodec::Aac, AudioCodec::Pcm, AudioCodec::Alac})},
-    {VideoFormat::Mkv, "mkv", ".mkv", "MKV", "matroska", VideoCodec::H264, AudioCodec::Aac, k_any_codec,
+    {VideoFormat::Mkv, "mkv", ".mkv", "matroska", VideoCodec::H264, AudioCodec::Aac, k_any_codec,
      k_any_codec & ~codec_set({AudioCodec::Alac})},
 }};
 
@@ -134,19 +132,18 @@ struct AudioFormatFacts {
     AudioFormat id;
     std::string_view key;
     std::string_view extension;
-    std::string_view label;
     std::string_view muxer;
-    AudioCodec codec;            ///< what Auto is
-    std::uint32_t codecs;
+    AudioCodec audio;            ///< what Auto is
+    std::uint32_t audio_codecs;
 };
 
 constexpr std::array<AudioFormatFacts, 5> k_audio_format_facts = {{
-    {AudioFormat::Mp3, "mp3", ".mp3", "MP3", "mp3", AudioCodec::Mp3, codec_set({AudioCodec::Mp3})},
-    {AudioFormat::M4a, "m4a", ".m4a", "M4A", "ipod", AudioCodec::Aac,
+    {AudioFormat::Mp3, "mp3", ".mp3", "mp3", AudioCodec::Mp3, codec_set({AudioCodec::Mp3})},
+    {AudioFormat::M4a, "m4a", ".m4a", "ipod", AudioCodec::Aac,
      codec_set({AudioCodec::Aac, AudioCodec::Alac})},
-    {AudioFormat::Wav, "wav", ".wav", "WAV", "wav", AudioCodec::Pcm, codec_set({AudioCodec::Pcm})},
-    {AudioFormat::Flac, "flac", ".flac", "FLAC", "flac", AudioCodec::Flac, codec_set({AudioCodec::Flac})},
-    {AudioFormat::Ogg, "ogg", ".ogg", "Ogg", "ogg", AudioCodec::Opus,
+    {AudioFormat::Wav, "wav", ".wav", "wav", AudioCodec::Pcm, codec_set({AudioCodec::Pcm})},
+    {AudioFormat::Flac, "flac", ".flac", "flac", AudioCodec::Flac, codec_set({AudioCodec::Flac})},
+    {AudioFormat::Ogg, "ogg", ".ogg", "ogg", AudioCodec::Opus,
      codec_set({AudioCodec::Opus, AudioCodec::Vorbis})},
 }};
 
@@ -154,52 +151,49 @@ struct ImageFormatFacts {
     ImageFormat id;
     std::string_view key;        ///< "jpeg" is read as "jpg"
     std::string_view extension;
-    std::string_view label;
     std::string_view muxer;
     std::string_view encoder;    ///< ffmpeg's -c:v
 };
 
 constexpr std::array<ImageFormatFacts, 3> k_image_format_facts = {{
-    {ImageFormat::Jpeg, "jpg", ".jpg", "JPEG", "image2", "mjpeg"},
-    {ImageFormat::Png, "png", ".png", "PNG", "image2", "png"},
-    {ImageFormat::Webp, "webp", ".webp", "WebP", "webp", "libwebp"},
+    {ImageFormat::Jpeg, "jpg", ".jpg", "image2", "mjpeg"},
+    {ImageFormat::Png, "png", ".png", "image2", "png"},
+    {ImageFormat::Webp, "webp", ".webp", "webp", "libwebp"},
 }};
 
 struct VideoCodecFacts {
     VideoCodec id;
     std::string_view key;
-    std::string_view tag;        ///< as a title tags it
     std::string_view encoder;    ///< ffmpeg's -c:v; none for Auto (its format's) and Copy
 };
 
 constexpr std::array<VideoCodecFacts, 7> k_video_codec_facts = {{
-    {VideoCodec::Auto, "auto", "H.264", ""},
-    {VideoCodec::Copy, "copy", "H.264", ""},
-    {VideoCodec::H264, "h264", "H.264", "libx264"},
-    {VideoCodec::H265, "h265", "H.265", "libx265"},
-    {VideoCodec::Vp9, "vp9", "VP9", "libvpx-vp9"},
-    {VideoCodec::Av1, "av1", "AV1", "libsvtav1"},
-    {VideoCodec::ProRes, "prores", "ProRes", "prores_ks"},
+    {VideoCodec::Auto, "auto", ""},
+    {VideoCodec::Copy, "copy", ""},
+    {VideoCodec::H264, "h264", "libx264"},
+    {VideoCodec::H265, "h265", "libx265"},
+    {VideoCodec::Vp9, "vp9", "libvpx-vp9"},
+    {VideoCodec::Av1, "av1", "libsvtav1"},
+    {VideoCodec::ProRes, "prores", "prores_ks"},
 }};
 
 struct AudioCodecFacts {
     AudioCodec id;
     std::string_view key;
-    std::string_view tag;
     int bitrate_kbps;            ///< a lossy codec's when none is chosen; 0 for the others
     std::string_view encoder;    ///< ffmpeg's -c:a; none for Auto (its format's) and Copy
 };
 
 constexpr std::array<AudioCodecFacts, 9> k_audio_codec_facts = {{
-    {AudioCodec::Auto, "auto", "", 0, ""},
-    {AudioCodec::Copy, "copy", "", 0, ""},
-    {AudioCodec::Aac, "aac", "AAC", 192, "aac"},
-    {AudioCodec::Mp3, "mp3", "", 192, "libmp3lame"},
-    {AudioCodec::Opus, "opus", "Opus", 128, "libopus"},
-    {AudioCodec::Vorbis, "vorbis", "Vorbis", 160, "libvorbis"},
-    {AudioCodec::Flac, "flac", "", 0, "flac"},
-    {AudioCodec::Pcm, "pcm", "", 0, "pcm_s16le"},
-    {AudioCodec::Alac, "alac", "ALAC", 0, "alac"},
+    {AudioCodec::Auto, "auto", 0, ""},
+    {AudioCodec::Copy, "copy", 0, ""},
+    {AudioCodec::Aac, "aac", 192, "aac"},
+    {AudioCodec::Mp3, "mp3", 192, "libmp3lame"},
+    {AudioCodec::Opus, "opus", 128, "libopus"},
+    {AudioCodec::Vorbis, "vorbis", 160, "libvorbis"},
+    {AudioCodec::Flac, "flac", 0, "flac"},
+    {AudioCodec::Pcm, "pcm", 0, "pcm_s16le"},
+    {AudioCodec::Alac, "alac", 0, "alac"},
 }};
 
 template <typename Table>
@@ -278,24 +272,15 @@ void push(std::vector<std::string>& args, std::initializer_list<std::string_view
     }
 }
 
-std::string with_k(int kbps)
-{
-    return std::to_string(kbps) + "k";
-}
-
 VideoCodec resolved(VideoFormat format, VideoCodec codec)
 {
     return codec == VideoCodec::Auto ? facts(format).video : codec;
 }
 
-AudioCodec resolved(VideoFormat format, AudioCodec codec)
+template <typename Format>
+AudioCodec resolved(Format format, AudioCodec codec)
 {
     return codec == AudioCodec::Auto ? facts(format).audio : codec;
-}
-
-AudioCodec resolved(AudioFormat format, AudioCodec codec)
-{
-    return codec == AudioCodec::Auto ? facts(format).codec : codec;
 }
 
 /// ffmpeg has the encoder ``facts`` names (Auto and Copy name none).
@@ -308,9 +293,18 @@ bool encodable(const Facts& facts, const MissingEncoders& missing)
 constexpr bool is_auto_or_copy(VideoCodec c) { return c == VideoCodec::Auto || c == VideoCodec::Copy; }
 constexpr bool is_auto_or_copy(AudioCodec c) { return c == AudioCodec::Auto || c == AudioCodec::Copy; }
 
-bool fits(VideoFormat format, VideoCodec codec) { return video_codec_fits(format, codec); }
+/// Whether ``format`` can hold ``codec``. Auto and Copy always fit (a copy
+/// that does not is ffmpeg's to refuse).
+bool fits(VideoFormat format, VideoCodec codec)
+{
+    return is_auto_or_copy(codec) || holds(facts(format).video_codecs, codec);
+}
+
 template <typename Format>
-bool fits(Format format, AudioCodec codec) { return audio_codec_fits(format, codec); }
+bool fits(Format format, AudioCodec codec)
+{
+    return is_auto_or_copy(codec) || holds(facts(format).audio_codecs, codec);
+}
 
 /// The first of ``codecs`` (a menu's) that fits ``format`` and ffmpeg has the
 /// encoder of; nullopt for none.
@@ -376,7 +370,7 @@ std::vector<NeededEncoder> needed_encoders(const ConvertChoice& choice, const Me
             } else if constexpr (std::is_same_v<T, AudioConvert>) {
                 need_codec(resolved(c.format, c.codec));
             } else {
-                need(std::string{format_label(c.format)}, facts(c.format).encoder);
+                need(format_display_name(extension_of(c.format)), facts(c.format).encoder);
             }
         },
         choice);
@@ -392,7 +386,7 @@ void push_audio_codec(std::vector<std::string>& args, AudioCodec codec, int kbps
     }
     push(args, {"-c:a", facts(codec).encoder});
     if (const int standard = facts(codec).bitrate_kbps; standard > 0) {
-        push(args, {"-b:a", with_k(kbps > 0 ? kbps : standard)});
+        push(args, {"-b:a", std::to_string(kbps > 0 ? kbps : standard) + "k"});
     }
 }
 
@@ -506,37 +500,31 @@ std::vector<std::string> image_args(const ImageConvert& choice, const MediaProbe
     return args;
 }
 
-/// The codec ``key`` names in ``j``, one of ``table``'s; Auto when it is
-/// missing, nullopt when it names none.
-template <typename Table>
-auto codec_or_auto(const nlohmann::json& j, const char* key, const Table& table)
-    -> std::optional<decltype(Table::value_type::id)>
+/// The format or codec ``name`` names in ``table``: ``fallback`` when it is
+/// empty, nullopt when no row has it.
+template <typename Table, typename Id>
+std::optional<Id> id_or(const Table& table, std::string_view name, Id fallback)
 {
-    const std::string name = util::to_lower(string_or(j, key));
-    const auto* row = row_named(table, name.empty() ? std::string_view("auto") : name);
-    if (row == nullptr) {
-        return std::nullopt;
+    if (name.empty()) {
+        return fallback;
     }
-    return row->id;
+    const auto* row = row_named(table, name);
+    return row != nullptr ? std::optional{row->id} : std::nullopt;
 }
 
 /// A sound-only choice from ``j``, whatever kind the source is.
 std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohmann::json& j)
 {
     AudioConvert c;
-    if (!format.empty()) {
-        const auto* row = row_named(k_audio_format_facts, format);
-        if (row == nullptr) {
-            return std::nullopt;
-        }
-        c.format = row->id;
-    }
-    c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
-    const auto codec = codec_or_auto(j, "codec", k_audio_codec_facts);
-    if (!codec || !audio_codec_fits(c.format, *codec)) {
+    const auto id = id_or(k_audio_format_facts, format, c.format);
+    const auto codec =
+        id_or(k_audio_codec_facts, util::to_lower(string_or(j, "codec")), AudioCodec::Auto);
+    if (!id || !codec || !fits(*id, *codec)) {
         return std::nullopt;
     }
+    c.format = *id;
     c.codec = *codec;
+    c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
     // A number no int holds reads as -1, which is refused below.
     c.sample_rate = util::int_from(number_or(j, "sampleRate", 0)).value_or(-1);
     c.channels = util::int_from(number_or(j, "channels", 0)).value_or(-1);
@@ -590,6 +578,69 @@ std::string_view title_stem(std::string_view title)
     return title.substr(0, dot);
 }
 
+/// What the conversion changed, for the new file's title: "720p" (an
+/// image's "1440 × 1080"), the format when the extension changes, a video
+/// codec chosen by name ("H.265") or a sound one that is not the format's
+/// own, "30 fps", "128 kbps", "mono".
+/// Empty when nothing changed but the encoding.
+std::vector<std::string> convert_tags(const ConvertChoice& choice,
+                                      const MediaProbe& source,
+                                      std::string_view source_extension)
+{
+    std::vector<std::string> tags;
+    const std::string from = util::to_lower(source_extension);
+    const bool new_format = from != extension_of(choice)
+                            // .jpeg and .jpg are one format.
+                            && !(from == ".jpeg" && extension_of(choice) == ".jpg");
+    std::visit(
+        [&](const auto& c) {
+            using T = std::decay_t<decltype(c)>;
+            if constexpr (std::is_same_v<T, VideoConvert>) {
+                if (const auto size = scaled_size(c.height, source, c.exact_height, true)) {
+                    // Named by its shorter side, as 1080p is.
+                    const int shorter = size->first > 0 ? std::min(size->first, size->second)
+                                                        : size->second;
+                    tags.push_back(std::to_string(shorter) + "p");
+                }
+                if (new_format) {
+                    tags.push_back(format_display_name(extension_of(choice)));
+                }
+                if (!is_auto_or_copy(c.video_codec)) {
+                    tags.push_back(codec_display_name(codec_key(c.video_codec)));
+                }
+                if (c.fps > 0 && std::lround(source.fps) != c.fps) {
+                    tags.push_back(std::to_string(c.fps) + " fps");
+                }
+            } else if constexpr (std::is_same_v<T, AudioConvert>) {
+                if (new_format) {
+                    tags.push_back(format_display_name(extension_of(choice)));
+                }
+                const AudioCodec codec = resolved(c.format, c.codec);
+                if (!is_auto_or_copy(c.codec) && codec != facts(c.format).audio) {
+                    tags.push_back(codec_display_name(codec_key(codec)));
+                }
+                if (c.bitrate_kbps > 0 && facts(codec).bitrate_kbps > 0) {
+                    tags.push_back(std::to_string(c.bitrate_kbps) + " kbps");
+                }
+                if (c.channels == 1) {
+                    tags.emplace_back("mono");
+                }
+            } else {
+                // A picture's size is its pixels, as the dialog offers it.
+                if (const auto size = scaled_size(c.height, source, c.exact_height, false)) {
+                    tags.push_back(size->first > 0 ? std::to_string(size->first) + " \u00d7 "
+                                                         + std::to_string(size->second)
+                                                   : std::to_string(size->second) + "p");
+                }
+                if (new_format) {
+                    tags.push_back(format_display_name(extension_of(choice)));
+                }
+            }
+        },
+        choice);
+    return tags;
+}
+
 } // namespace
 
 std::vector<std::string> ffprobe_args(const fs::path& source)
@@ -627,9 +678,8 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
             probe.has_video = true;
             probe.width = util::int_from(number_or(stream, "width", 0)).value_or(0);
             probe.height = util::int_from(number_or(stream, "height", 0)).value_or(0);
-            probe.rotation = stream_rotation(stream);
-            if (probe.rotation == 90 || probe.rotation == 270) {
-                // Stored sideways, played upright: give it as it plays.
+            if (plays_on_its_side(stream)) {
+                // Give it as it plays.
                 std::swap(probe.width, probe.height);
             }
             probe.video_codec = string_or(stream, "codec_name");
@@ -646,7 +696,6 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
     }
     probe.duration_s = number_or(*format, "duration", 0.0);
     probe.size_bytes = util::int_from<std::int64_t>(number_or(*format, "size", 0.0)).value_or(0);
-    probe.bit_rate = util::int_from<std::int64_t>(number_or(*format, "bit_rate", 0.0)).value_or(0);
     return probe;
 }
 
@@ -657,22 +706,17 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         return std::nullopt;
     }
     const std::string format = util::to_lower(string_or(j, "format"));
-    if (kind == "audio" || (kind == "video" && is_audio_format_key(format))) {
+    if (kind == "audio" || (kind == "video" && row_named(k_audio_format_facts, format) != nullptr)) {
         return audio_choice(format, j);
     }
     if (kind == "video") {
         VideoConvert c;
-        if (!format.empty()) {
-            const auto* row = row_named(k_video_format_facts, format);
-            if (row == nullptr) {
-                return std::nullopt;
-            }
-            c.format = row->id;
-        }
+        const auto id = id_or(k_video_format_facts, format, c.format);
         const auto height = height_from(j, true);
-        if (!height) {
+        if (!id || !height) {
             return std::nullopt;
         }
+        c.format = *id;
         c.height = *height;
         c.exact_height = bool_or_false(j, "exactHeight");
         c.fps = util::int_from(number_or(j, "fps", 0)).value_or(-1);
@@ -687,10 +731,11 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         } else if (!quality.empty() && quality != "balanced") {
             return std::nullopt;
         }
-        const auto video = codec_or_auto(j, "videoCodec", k_video_codec_facts);
-        const auto audio = codec_or_auto(j, "audioCodec", k_audio_codec_facts);
-        if (!video || !audio || !video_codec_fits(c.format, *video)
-            || !audio_codec_fits(c.format, *audio)) {
+        const auto video =
+            id_or(k_video_codec_facts, util::to_lower(string_or(j, "videoCodec")), VideoCodec::Auto);
+        const auto audio =
+            id_or(k_audio_codec_facts, util::to_lower(string_or(j, "audioCodec")), AudioCodec::Auto);
+        if (!video || !audio || !fits(c.format, *video) || !fits(c.format, *audio)) {
             return std::nullopt;
         }
         // A picture kept as it is cannot be resized or retimed.
@@ -704,44 +749,17 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
     }
     if (kind == "image") {
         ImageConvert c;
-        if (!format.empty()) {
-            const auto* row = row_named(k_image_format_facts, format == "jpeg" ? "jpg" : format);
-            if (row == nullptr) {
-                return std::nullopt;
-            }
-            c.format = row->id;
-        }
+        const auto id = id_or(k_image_format_facts, format == "jpeg" ? "jpg" : format, c.format);
         const auto height = height_from(j, false);
-        if (!height) {
+        if (!id || !height) {
             return std::nullopt;
         }
+        c.format = *id;
         c.height = *height;
         c.exact_height = bool_or_false(j, "exactHeight");
         return c;
     }
     return std::nullopt;
-}
-
-bool is_audio_format_key(std::string_view format) noexcept
-{
-    return row_named(k_audio_format_facts, format) != nullptr;
-}
-
-bool video_codec_fits(VideoFormat format, VideoCodec codec) noexcept
-{
-    return codec == VideoCodec::Auto || codec == VideoCodec::Copy
-           || holds(facts(format).video_codecs, codec);
-}
-
-bool audio_codec_fits(VideoFormat format, AudioCodec codec) noexcept
-{
-    return codec == AudioCodec::Auto || codec == AudioCodec::Copy
-           || holds(facts(format).audio_codecs, codec);
-}
-
-bool audio_codec_fits(AudioFormat format, AudioCodec codec) noexcept
-{
-    return codec == AudioCodec::Auto || codec == AudioCodec::Copy || holds(facts(format).codecs, codec);
 }
 
 std::vector<std::string> encoders_args()
@@ -796,7 +814,7 @@ AudioCodec made_codec(VideoFormat format, AudioCodec codec, const MissingEncoder
 
 AudioCodec made_codec(AudioFormat format, AudioCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).codec, first_made(k_audio_codecs, format, missing), missing);
+    return made_as(codec, facts(format).audio, first_made(k_audio_codecs, format, missing), missing);
 }
 
 bool sound_is_lossy(VideoFormat format, AudioCodec codec)
@@ -971,21 +989,6 @@ std::string_view extension_of(const ConvertChoice& choice) noexcept
     return std::visit([](const auto& c) { return extension_of(c.format); }, choice);
 }
 
-std::string_view format_label(VideoFormat format) noexcept
-{
-    return facts(format).label;
-}
-
-std::string_view format_label(AudioFormat format) noexcept
-{
-    return facts(format).label;
-}
-
-std::string_view format_label(ImageFormat format) noexcept
-{
-    return facts(format).label;
-}
-
 std::optional<std::pair<int, int>> scaled_size(int chosen,
                                                const MediaProbe& source,
                                                bool exact,
@@ -1044,14 +1047,9 @@ std::vector<std::string> ffmpeg_args(const ConvertChoice& choice,
     args.insert(args.end(), std::make_move_iterator(coding.begin()),
                 std::make_move_iterator(coding.end()));
     args.emplace_back("-f");
-    args.emplace_back(muxer_of(choice));
+    args.emplace_back(std::visit([](const auto& c) { return facts(c.format).muxer; }, choice));
     args.push_back(dest_path.string());
     return args;
-}
-
-std::string_view muxer_of(const ConvertChoice& choice) noexcept
-{
-    return std::visit([](const auto& c) { return facts(c.format).muxer; }, choice);
 }
 
 std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
@@ -1071,70 +1069,7 @@ std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
     if (std::from_chars(value.data(), value.data() + value.size(), us).ec != std::errc{}) {
         return std::nullopt;  // "N/A"
     }
-    if (us < 0) {
-        return 0.0;
-    }
-    const double fraction = static_cast<double>(us) / 1'000'000.0 / duration_s;
-    return fraction > 1.0 ? 1.0 : fraction;
-}
-
-std::vector<std::string> convert_tags(const ConvertChoice& choice,
-                                      const MediaProbe& source,
-                                      std::string_view source_extension)
-{
-    std::vector<std::string> tags;
-    const std::string from = util::to_lower(source_extension);
-    const bool new_format = from != extension_of(choice)
-                            // .jpeg and .jpg are one format.
-                            && !(from == ".jpeg" && extension_of(choice) == ".jpg");
-    std::visit(
-        [&](const auto& c) {
-            using T = std::decay_t<decltype(c)>;
-            if constexpr (std::is_same_v<T, VideoConvert>) {
-                if (const auto size = scaled_size(c.height, source, c.exact_height, true)) {
-                    // Named by its shorter side, as 1080p is.
-                    const int shorter = size->first > 0 ? std::min(size->first, size->second)
-                                                        : size->second;
-                    tags.push_back(std::to_string(shorter) + "p");
-                }
-                if (new_format) {
-                    tags.emplace_back(format_label(c.format));
-                }
-                if (c.video_codec != VideoCodec::Auto && c.video_codec != VideoCodec::Copy) {
-                    tags.emplace_back(facts(c.video_codec).tag);
-                }
-                if (c.fps > 0 && std::lround(source.fps) != c.fps) {
-                    tags.push_back(std::to_string(c.fps) + " fps");
-                }
-            } else if constexpr (std::is_same_v<T, AudioConvert>) {
-                if (new_format) {
-                    tags.emplace_back(format_label(c.format));
-                }
-                const AudioCodec codec = resolved(c.format, c.codec);
-                if (c.codec != AudioCodec::Auto && c.codec != AudioCodec::Copy
-                    && codec != resolved(c.format, AudioCodec::Auto)) {
-                    tags.emplace_back(facts(codec).tag);
-                }
-                if (c.bitrate_kbps > 0 && facts(codec).bitrate_kbps > 0) {
-                    tags.push_back(std::to_string(c.bitrate_kbps) + " kbps");
-                }
-                if (c.channels == 1) {
-                    tags.emplace_back("mono");
-                }
-            } else {
-                // A picture's size is its pixels, as the dialog offers it.
-                if (const auto size = scaled_size(c.height, source, c.exact_height, false)) {
-                    tags.push_back(size->first > 0 ? std::to_string(size->first) + " \u00d7 "
-                                                         + std::to_string(size->second)
-                                                   : std::to_string(size->second) + "p");
-                }
-                if (new_format) {
-                    tags.emplace_back(format_label(c.format));
-                }
-            }
-        },
-        choice);
-    return tags;
+    return std::clamp(static_cast<double>(us) / 1'000'000.0 / duration_s, 0.0, 1.0);
 }
 
 std::string converted_title(std::string_view source_title,
@@ -1181,7 +1116,7 @@ std::string format_duration(double seconds)
     if (!(seconds > 0.0)) {
         return {};
     }
-    const auto total = static_cast<long long>(std::llround(seconds));
+    const long long total = std::llround(seconds);
     const long long h = total / 3600;
     const long long m = (total / 60) % 60;
     const long long s = total % 60;
