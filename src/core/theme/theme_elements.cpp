@@ -22,6 +22,7 @@
 
 namespace seventhslide::theme {
 namespace {
+using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
 using seventhslide::json::str_or;
@@ -163,6 +164,8 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
                        && binding != ElementBinding::BibleText);
     out.effects = own_frame
                   && (out.fill || type == ObjectType::Image || type == ObjectType::Video);
+    out.ignore_blank = own_frame && type != ObjectType::Table
+                       && binding != ElementBinding::Lyrics && binding != ElementBinding::BibleText;
     return out;
 }
 
@@ -239,6 +242,9 @@ void to_json(nlohmann::json& j, const Element& v)
     if (v.show_when != ShowWhen::Always) {
         j["show_when"] = std::string(to_string(v.show_when));
     }
+    if (v.ignore_blank) {
+        j["ignore_blank"] = true;
+    }
     if (has_body(v.binding)) {
         nlohmann::json body = nlohmann::json::object();
         for (const auto& row : body_fields()) {
@@ -262,6 +268,7 @@ void from_json(const nlohmann::json& j, Element& v)
     v.visibility.rule = slide_rule_from_string(str_or(j, "slide_rule", "all"));
     v.visibility.count = std::clamp(int_or(j, "slide_count", 1), 1, 99);
     v.show_when = show_when_from_string(str_or(j, "show_when", "always"));
+    v.ignore_blank = bool_or(j, "ignore_blank", false);
 
     const auto& body = j.contains("body") && j.at("body").is_object() ? j.at("body")
                                                                      : nlohmann::json::object();
@@ -773,6 +780,10 @@ std::vector<layout::OverlayBox> title_boxes(const ElementSet& set, const Element
         static_cast<canvas::BoxType&>(box) = o;
         box.rotation = o.rotation;
         box.z = o.z;
+        if (el.ignore_blank) {
+            box.id = o.id;
+            box.ignores_blank = true;
+        }
         box.effects = o.effects;
         box.paragraph = o.paragraph;
         for (const auto& rich : model::parse_markup_lines(o.text)) {

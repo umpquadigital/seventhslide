@@ -1164,6 +1164,40 @@ TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui
     CHECK_FALSE(only_when_shown());
 }
 
+TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    const auto offered = [&w] {
+        auto* toggle = qobject_cast<QQuickItem*>(w.control("sideIgnoreBlank"));
+        REQUIRE(toggle != nullptr);
+        return toggle->isVisible();
+    };
+    const auto ignores = [&w] {
+        return w.selection().value(QStringLiteral("ignore_blank")).toBool();
+    };
+    for (const auto& [kind, body] : {std::pair{"song", "te_lyrics"}, std::pair{"bible", "te_bible_text"}}) {
+        INFO("theme " << kind);
+        w.open_theme(kind);
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        REQUIRE(offered());
+        REQUIRE_FALSE(ignores());
+        w.toggle("sideIgnoreBlank");
+        CHECK(ignores());
+        CHECK(w.control("sideIgnoreBlank")->property("checked").toBool());
+
+        // What plays always goes.
+        w.objects()->selectObject(QString::fromLatin1(body));
+        REQUIRE(w.state->property("hasSel").toBool());
+        CHECK_FALSE(offered());
+        REQUIRE(w.edit()->save().isEmpty());
+    }
+
+    // A Freeform slide is not a theme.
+    w.open_freeform("Card");
+    REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+    CHECK_FALSE(offered());
+}
+
 TEST_CASE("The sidebar sets a Freeform indicator's label gap", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -2872,7 +2906,7 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
         REQUIRE(w.objects()->insert(QString::fromLatin1(kind)).isEmpty());
         QTest::qWait(0);
         const QVariantMap supports = w.objects()->property("supports").toMap();
-        REQUIRE(supports.size() == 13);
+        REQUIRE(supports.size() == 14);
         for (auto it = supports.cbegin(); it != supports.cend(); ++it) {
             INFO(it.key().toStdString());
             QVariant shown;

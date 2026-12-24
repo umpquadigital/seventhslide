@@ -630,6 +630,15 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
         snap.outgoing = layer.content.outgoing();
         snap.content_progress = layer.content.progress();
         snap.elapsed_ms = layer.elapsed_ms;
+        // A slide that moves would carry an object a blank leaves up off and
+        // back in: it fades instead.
+        const auto keeps = [](const scene::SceneFrame& frame) {
+            return frame.is_blank && !frame.objects.empty();
+        };
+        if (model::transition_moves(snap.content_type)
+            && (keeps(*snap.outgoing) || keeps(*snap.current))) {
+            snap.content_type = model::TransitionType::Fade;
+        }
     }
     snap.background = layer.background.current();
     if (layer.background.is_fading() && layer.background.outgoing()) {

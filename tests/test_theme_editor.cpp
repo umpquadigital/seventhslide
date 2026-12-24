@@ -471,31 +471,35 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
 
     const auto text = object_controls(ObjectType::Text, ElementBinding::Static);
     CHECK(text == ObjectControls{.runs = true, .weight = true, .font = true, .color = true,
-                                 .align = true, .fit_type = true, .effects = true, .fill = true});
-    // A body's size decides where its slides break, so it is not fitted; it
-    // keeps its frame. A clock has no runs; a table no frame.
+                                 .align = true, .fit_type = true, .effects = true, .fill = true,
+                                 .ignore_blank = true});
+    // A body's size decides where its slides break, so it is not fitted, and a
+    // blank always takes it; it keeps its frame. A clock has no runs; a table
+    // no frame.
     auto body = text;
     body.fit_type = false;
+    body.ignore_blank = false;
     CHECK(object_controls(ObjectType::Text, ElementBinding::Lyrics) == body);
     CHECK(object_controls(ObjectType::Text, ElementBinding::BibleText) == body);
     CHECK(object_controls(ObjectType::Clock, ElementBinding::Static)
           == ObjectControls{.weight = true, .font = true, .color = true, .align = true,
-                            .clock = true, .effects = true, .fill = true});
+                            .clock = true, .effects = true, .fill = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Table, ElementBinding::Static)
           == ObjectControls{.font = true, .color = true, .align = true});
     CHECK(object_controls(ObjectType::Shape, ElementBinding::Static)
-          == ObjectControls{.shape = true, .effects = true, .fill = true});
+          == ObjectControls{.shape = true, .effects = true, .fill = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Indicator, ElementBinding::Indicator)
           == ObjectControls{.font = true, .color = true, .align = true, .indicator = true,
-                            .fit_type = true, .effects = true, .fill = true});
+                            .fit_type = true, .effects = true, .fill = true,
+                            .ignore_blank = true});
     // A countdown's time is the video's: no 24-hour or seconds.
     CHECK_FALSE(object_controls(ObjectType::Clock, ElementBinding::Countdown).clock);
     CHECK(object_controls(ObjectType::Clock, ElementBinding::Countdown).fill);
     // A picture fits; the areas paint what the service brings, with no frame.
     CHECK(object_controls(ObjectType::Image, ElementBinding::Static)
-          == ObjectControls{.fit = true, .effects = true});
+          == ObjectControls{.fit = true, .effects = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Video, ElementBinding::Static)
-          == ObjectControls{.fit = true, .effects = true});
+          == ObjectControls{.fit = true, .effects = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Image, ElementBinding::ImageArea) == ObjectControls{.fit = true});
     CHECK(object_controls(ObjectType::Image, ElementBinding::VideoArea) == ObjectControls{});
     CHECK(object_controls(ObjectType::Image, ElementBinding::WebArea) == ObjectControls{.fit = true});

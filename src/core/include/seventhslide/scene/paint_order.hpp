@@ -61,7 +61,7 @@ struct PaintStep {
 [[nodiscard]] bool paints_media(const SceneFrame& frame) noexcept;
 
 /// ``frame``'s content, back to front, every step ``PaintSide::Incoming``.
-/// A blank frame has none.
+/// A blank frame has only the objects that ignore a blank.
 [[nodiscard]] std::vector<PaintStep> paint_order(const SceneFrame& frame);
 
 /// How the two frames of a change share their content.

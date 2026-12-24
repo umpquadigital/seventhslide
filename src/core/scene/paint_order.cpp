@@ -103,9 +103,6 @@ void append_slots(std::vector<PaintStep>& out,
 
 void append_objects(std::vector<PaintStep>& out, const SceneFrame& frame, PaintSide side)
 {
-    if (frame.is_blank) {
-        return;
-    }
     for (std::size_t i = 0; i < frame.objects.size(); ++i) {
         out.push_back({.part = PaintPart::Object,
                        .side = side,
@@ -154,7 +151,7 @@ std::vector<PaintStep> paint_order(const SceneFrame& outgoing,
             }
         }
     }
-    if (!how.match_objects || outgoing.is_blank || incoming.is_blank) {
+    if (!how.match_objects) {
         append_objects(steps, outgoing, PaintSide::Outgoing);
         append_objects(steps, incoming, PaintSide::Incoming);
         sort_back_to_front(steps);

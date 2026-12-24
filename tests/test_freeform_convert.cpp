@@ -1,5 +1,6 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "freeform_test_helpers.hpp"
 #include <seventhslide/build/bible_layout.hpp>
@@ -891,6 +892,8 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     auto title = th::title_text_element();
     title.object.id = "te_title";
     title.object.z = 20;
+    // One that ignores a blank paints as an object, not a title box.
+    title.ignore_blank = GENERATE(false, true);
     th::add_element(design.titles, title);
     th::add_element(design.titles, band("te_title_back", 10, "#00ff00"));
     th::use_design(in.outputs[0], design);

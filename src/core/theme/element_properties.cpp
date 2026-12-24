@@ -73,6 +73,10 @@ constexpr std::array k_properties = {
                  el.show_when = *when;
                  return EditResult::success();
              }},
+    Property{"ignore_blank",
+             [](Element& el, const json& v) {
+                 return freeform::set_flag_field(el.ignore_blank, v);
+             }},
 };
 
 }  // namespace
@@ -124,6 +128,7 @@ json element_property_values(const Element& el)
     values["rule"] = std::string(to_string(el.visibility.rule));
     values["count"] = el.visibility.count;
     values["show_when"] = std::string(to_string(el.show_when));
+    values["ignore_blank"] = el.ignore_blank;
     // After the object's: an object has chord properties of the same names.
     for (const auto& row : body_fields()) {
         row.value(row, el.body, values);

@@ -145,6 +145,8 @@ struct OverlayBox : canvas::BoxRect, canvas::BoxType {
     ChordStyle chords;
     /// Freeform object id when this box was compiled from a document object.
     std::string id;
+    /// A title box that stays up on a blank (its theme element's setting).
+    bool ignores_blank = false;
     /// Its place in the frame's stack when it paints as a box of its own (a
     /// title slide's, from its element's z). A box an object carries goes by
     /// the object's ``SceneObject::z``.

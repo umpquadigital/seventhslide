@@ -564,7 +564,7 @@ void paint_scene_objects(QPainter& painter,
                          const PaintContext& ctx,
                          std::optional<double> builds_at_ms)
 {
-    if (frame.is_blank || frame.objects.empty()) {
+    if (frame.objects.empty()) {
         return;
     }
     // Its clocks read this frame's own video and timers.

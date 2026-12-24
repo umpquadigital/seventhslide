@@ -376,6 +376,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"rule", "first"},
         {"count", 3},
         {"show_when", "song_copyright"},
+        {"ignore_blank", true},
         {"active_line_family", "Georgia"},
         {"active_line_size", 40},
         {"active_line_bold", true},

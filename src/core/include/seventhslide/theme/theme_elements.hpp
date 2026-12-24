@@ -150,6 +150,9 @@ struct ObjectControls {
     bool effects = false;
     /// A fill and a line: a shape's, or the frame behind a box's words.
     bool fill = false;
+    /// Staying up on a blank: any theme element but the lyrics, the passage
+    /// and the media areas.
+    bool ignore_blank = false;
 
     [[nodiscard]] bool operator==(const ObjectControls&) const noexcept = default;
 };
@@ -300,6 +303,8 @@ struct Element {
     ElementVisibility visibility;
     /// Live condition on top of ``visibility`` (the per-song copyright toggle).
     ShowWhen show_when = ShowWhen::Always;
+    /// It stays up when a blank applies (``object_controls`` says which can).
+    bool ignore_blank = false;
     /// Rail caption. Empty -> derived from binding / type / text.
     std::string label;
     BodyOptions body;

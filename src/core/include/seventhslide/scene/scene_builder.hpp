@@ -249,8 +249,9 @@ struct SceneObjectVideo {
                                                              int slide_index,
                                                              int step);
 
-/// Blank ``frame``: its content goes. Its background stays, unless it is a
-/// background theme's that blanks too: the theme says so, or
+/// Blank ``frame``: its content goes, but for the objects that ignore a blank
+/// and, unseen, the video a countdown among them counts. Its background stays,
+/// unless it is a background theme's that blanks too: the theme says so, or
 /// ``blank_backgrounds`` does for them all.
 void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds = false);
 
