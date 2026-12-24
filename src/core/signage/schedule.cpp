@@ -2,23 +2,11 @@
 
 #include "seventhslide/model/content.hpp"
 
-#include <chrono>
+#include <QDateTime>
+#include <QString>
 
 namespace seventhslide::signage {
 namespace {
-
-/// The number ``text`` spells in digits alone; none for anything else.
-[[nodiscard]] std::optional<int> digits(std::string_view text)
-{
-    int out = 0;
-    for (const char c : text) {
-        if (c < '0' || c > '9') {
-            return std::nullopt;
-        }
-        out = out * 10 + (c - '0');
-    }
-    return out;
-}
 
 /// "8 seconds", "1 second".
 [[nodiscard]] std::string seconds(std::int64_t ms)
@@ -85,24 +73,17 @@ std::string speed_refusal(std::string_view item_type, std::int64_t speed_ms)
 
 bool is_local_time(std::string_view text)
 {
-    // yyyy-MM-ddTHH:mm:ss
-    if (text.size() != 19 || text[4] != '-' || text[7] != '-' || text[10] != 'T'
-        || text[13] != ':' || text[16] != ':') {
+    // Qt drops a byte order mark in front, which text compared by its bytes
+    // cannot have.
+    if (text.size() != std::string_view("2026-03-29T09:00:00").size()) {
         return false;
     }
-    const auto year = digits(text.substr(0, 4));
-    const auto month = digits(text.substr(5, 2));
-    const auto day = digits(text.substr(8, 2));
-    const auto hour = digits(text.substr(11, 2));
-    const auto minute = digits(text.substr(14, 2));
-    const auto second = digits(text.substr(17, 2));
-    if (!year || !month || !day || !hour || !minute || !second) {
-        return false;
-    }
-    const std::chrono::year_month_day date{std::chrono::year{*year},
-                                           std::chrono::month{static_cast<unsigned>(*month)},
-                                           std::chrono::day{static_cast<unsigned>(*day)}};
-    return date.ok() && *hour < 24 && *minute < 60 && *second < 60;
+    // In UTC as it is read: read as this computer's own time, one in an hour
+    // its clocks skip would read as another. Read back as written: nothing
+    // that reads as a time another way.
+    const auto utc = QString::fromUtf8(text) + QLatin1Char('Z');
+    const auto read = QDateTime::fromString(utc, Qt::ISODate);
+    return read.isValid() && read.toString(Qt::ISODate) == utc;
 }
 
 std::string times_refusal(std::string_view starts_at, std::string_view ends_at)

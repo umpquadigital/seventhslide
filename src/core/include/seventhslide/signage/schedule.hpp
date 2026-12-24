@@ -18,7 +18,7 @@
 // ``autoplay`` and ``loop`` set from its speed (``play_data``), and they are
 // never stored (``content_data``).
 //
-// Seam: plain C++20 + nlohmann/json.
+// Seam: Qt Core (a time read as one) and nlohmann/json.
 
 #include "seventhslide/model/signage_program.hpp"
 
