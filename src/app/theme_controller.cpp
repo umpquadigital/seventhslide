@@ -828,7 +828,7 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
     QVariantList out;
     for (const auto& run : runs) {
         // The run before the first change is not one.
-        if (run.segment.chip_id.empty()) {
+        if (run.chip_id.empty()) {
             continue;
         }
         selection.content_themes = run.picks;

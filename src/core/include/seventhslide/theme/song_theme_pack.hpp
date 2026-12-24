@@ -30,17 +30,14 @@ namespace seventhslide::theme {
 /// names it. Stored as is in every language: the editor shows it translated.
 inline constexpr std::string_view k_default_arrangement_name = "Default";
 
-/// One run of the play order under a single theme chip (or inherit before the first).
-struct ThemeChipSegment {
-    /// Canonical ``TH1`` / empty when this run inherits (no chip yet).
-    std::string chip_id;
-    /// Verse-order substring without theme tokens (may be empty).
-    std::string verse_order;
-};
-
-/// One run of the play order and the picks it plays with.
+/// One run of the play order under a single theme chip, and the picks it plays
+/// with.
 struct ThemeRun {
-    ThemeChipSegment segment;
+    /// Canonical (``TH1``); empty for the run before the first chip.
+    std::string chip_id;
+    /// The run's codes in lower case, without its chip; empty when another chip
+    /// or nothing comes right after it.
+    std::string verse_order;
     /// Its chip's picks with Previous and Above settled
     /// (``OutputThemeMap::following``): what the content tier picks while it
     /// plays. Empty for the run before the first chip.
@@ -56,9 +53,9 @@ using ChipMaps = std::map<std::string, OutputThemeMap, std::less<>>;
 /// any case of a chip id is the one chip, anything that is not one is dropped.
 [[nodiscard]] ChipMaps chip_maps_from_json(const nlohmann::json& j);
 
-/// ``verse_order`` split at its theme chips (``split_order_by_theme_chips``),
-/// each run with what it plays with under ``chips``: its chip's picks laid
-/// over those of the chip before it in the order.
+/// ``verse_order`` split at its theme chips (``TH1 T1 V1 TH2 C1`` is ``t1 v1``
+/// under TH1 and ``c1`` under TH2), each run with what it plays with under
+/// ``chips``: its chip's picks laid over those of the chip before it in the order.
 [[nodiscard]] std::vector<ThemeRun> theme_runs(const ChipMaps& chips, std::string_view verse_order);
 
 /// What the theme change at token ``place`` of ``verse_order`` takes for
@@ -129,10 +126,6 @@ private:
                                                        std::string_view order);
 
 [[nodiscard]] bool verse_order_has_theme_chips(std::string_view verse_order) noexcept;
-
-/// Split ``TH1 T1 V1 TH2 C1`` into ``[{TH1,"t1 v1"},{TH2,"c1"}]``.
-[[nodiscard]] std::vector<ThemeChipSegment> split_order_by_theme_chips(
-    std::string_view verse_order);
 
 /// ``th1`` / ``TH1`` -> ``TH1``; anything else -> empty.
 [[nodiscard]] std::string canonical_theme_chip_id(std::string_view token);

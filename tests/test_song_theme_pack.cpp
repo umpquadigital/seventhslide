@@ -12,7 +12,7 @@ using nlohmann::json;
 using seventhslide::theme::canonical_theme_chip_id;
 using seventhslide::theme::k_inherit_above;
 using seventhslide::theme::SongThemeMap;
-using seventhslide::theme::split_order_by_theme_chips;
+using seventhslide::theme::theme_runs;
 using seventhslide::theme::verse_order_has_theme_chips;
 
 namespace {
@@ -57,14 +57,14 @@ TEST_CASE("canonical theme chip ids", "[theme][song_pack]")
 
 TEST_CASE("split verse order by theme chips", "[theme][song_pack]")
 {
-    const auto segs = split_order_by_theme_chips("TH1 T1 V1 TH2 C1");
+    const auto segs = theme_runs({}, "TH1 T1 V1 TH2 C1");
     REQUIRE(segs.size() == 2);
     REQUIRE(segs[0].chip_id == "TH1");
     REQUIRE(segs[0].verse_order == "t1 v1");
     REQUIRE(segs[1].chip_id == "TH2");
     REQUIRE(segs[1].verse_order == "c1");
 
-    const auto leading = split_order_by_theme_chips("V1 TH1 C1");
+    const auto leading = theme_runs({}, "V1 TH1 C1");
     REQUIRE(leading.size() == 2);
     REQUIRE(leading[0].chip_id.empty());
     REQUIRE(leading[0].verse_order == "v1");
