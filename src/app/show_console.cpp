@@ -88,8 +88,7 @@ void ShowConsole::wire_side(SideView& side)
             &SideView::mediaPositionChanged);
     connect(this, &ShowConsole::focusedStackChanged, &side, &SideView::liveSourceStateChanged);
     connect(this, &ShowConsole::focusedStackChanged, &side, &SideView::webStateChanged);
-    side.set_web_sources(&engine_.web_sources());
-    side.set_live_sources(&engine_.live_sources());
+    side.set_sources(engine_.web_sources(), engine_.live_sources());
 }
 
 // The controllers know nothing of each other: each says what changed, and

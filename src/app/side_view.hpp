@@ -84,6 +84,10 @@ public:
     SideView(session::Session& session, session::StackSide side, QObject* parent = nullptr);
     ~SideView() override;
 
+    /// Where web pages are drawn and live sources received; set once by the
+    /// show.
+    void set_sources(WebSources& web, LiveSources& live);
+
     [[nodiscard]] session::StackSide side() const noexcept { return side_; }
     [[nodiscard]] bool preview() const noexcept { return side_ == session::StackSide::Preview; }
     [[nodiscard]] bool occupied() const;
@@ -118,8 +122,6 @@ public:
     [[nodiscard]] bool webLoading() const;
     [[nodiscard]] QString webUrl() const;
     [[nodiscard]] bool webCanGoBack() const;
-    /// Where the pages are drawn; set once by the show.
-    void set_web_sources(WebSources* sources);
 
     [[nodiscard]] bool liveSourceMode() const;
     /// The source's key (``ndi:HOST (Camera 1)``); empty outside live source
@@ -127,8 +129,6 @@ public:
     [[nodiscard]] QString live_source_key() const;
     [[nodiscard]] QString liveSourceProblem() const;
     [[nodiscard]] bool liveSourceLost() const;
-    /// Where live sources are received; set once by the show.
-    void set_live_sources(LiveSources* sources);
 
     // --- moving within the side ---
     Q_INVOKABLE bool nextSlide();
@@ -192,6 +192,7 @@ private:
     session::Session& session_;
     session::StackSide side_;
     std::unique_ptr<LineMapModel> lines_;
+    /// Null until ``set_sources``.
     WebSources* web_sources_ = nullptr;
     LiveSources* live_sources_ = nullptr;
 };
