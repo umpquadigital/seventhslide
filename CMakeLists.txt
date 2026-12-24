@@ -187,8 +187,8 @@ find_package(Qt6 6.8 QUIET COMPONENTS GuiPrivate)
 # Qt WebEngine draws the Browser tab's pages on the outputs. It is large and
 # optional: without it, pages are kept and go into services but show nothing.
 option(SEVENTHSLIDE_WEBENGINE "Draw web pages with Qt WebEngine where it is installed" ON)
-# A build that is for Qt WebEngine (CI's job that tests it) stops here without
-# it, rather than building and testing nothing of it.
+# A build that is for Qt WebEngine (CI's job that tests it, the macOS app)
+# stops here without it, rather than building and testing nothing of it.
 option(SEVENTHSLIDE_REQUIRE_WEBENGINE "Fail to configure without Qt WebEngine" OFF)
 set(SEVENTHSLIDE_HAS_WEBENGINE OFF)
 if(SEVENTHSLIDE_WEBENGINE)
@@ -218,6 +218,13 @@ if(SEVENTHSLIDE_REQUIRE_WEBENGINE AND NOT SEVENTHSLIDE_HAS_WEBENGINE)
     list(JOIN _webengine_missing ", " _webengine_missing)
     message(FATAL_ERROR "SEVENTHSLIDE_REQUIRE_WEBENGINE is on, and Qt WebEngine is not built in: "
         "${_webengine_missing}")
+endif()
+# A package that carries Qt carries the QML modules that the files in these
+# folders import (packaging/linux/deploy_qt.cmake, and macos_app in
+# src/app/CMakeLists.txt). src/signage/qml imports none that src/ui does not.
+set(SEVENTHSLIDE_QML_DIRS "${CMAKE_SOURCE_DIR}/src/ui")
+if(SEVENTHSLIDE_HAS_WEBENGINE)
+    list(APPEND SEVENTHSLIDE_QML_DIRS "${CMAKE_SOURCE_DIR}/src/app/web_page")
 endif()
 # QML modules (src/ui and src/app) use the standard :/qt/qml/ resource prefix.
 qt_policy(SET QTP0001 NEW)
@@ -352,6 +359,9 @@ if(SEVENTHSLIDE_BUILD_APP)
     # runs only with the Qt it was tried with: the one
     # .github/actions/linux-deps installs.
     if(SEVENTHSLIDE_BUNDLE_QT)
+        # Each folder in quotes of its own: a ; would end CONTENT, which Qt
+        # passes on unquoted.
+        list(JOIN SEVENTHSLIDE_QML_DIRS "\" \"" _ss_qml_dirs)
         set(_ss_deploy_qt_tried 6.8.3)
         if(NOT Qt6_VERSION VERSION_EQUAL _ss_deploy_qt_tried)
             message(FATAL_ERROR "packaging/linux/deploy_qt.cmake is tried with Qt "
@@ -365,8 +375,7 @@ if(SEVENTHSLIDE_BUILD_APP)
             OUTPUT_SCRIPT _ss_deploy_script
             CONTENT "
 set(_ss_executable \"$<TARGET_FILE:seventhslide>\")
-set(_ss_qml_source \"${CMAKE_SOURCE_DIR}/src/ui\")
-set(_ss_cpp_source \"${CMAKE_SOURCE_DIR}/src/app\")
+set(_ss_qml_dirs \"${_ss_qml_dirs}\")
 set(_ss_qt_qml \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}\")
 set(_ss_qmlimportscanner \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBEXECS}/qmlimportscanner\")
 include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")

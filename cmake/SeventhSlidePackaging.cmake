@@ -76,7 +76,7 @@ if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
         set(CPACK_DEBIAN_PACKAGE_DEPENDS "${_ss_deb_depends}")
     else()
         # Ubuntu's Qt: what the program loads, not links. The QML modules
-        # src/ui and webengine_renderer.cpp import; the plugins for the
+        # src/ui and src/app/web_page import; the plugins for the
         # Wayland platform, SVG, SQLite and WebEngine's process; and, if
         # there, the platform themes the system's file dialogs come through.
         set(CPACK_DEBIAN_PACKAGE_DEPENDS

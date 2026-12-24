@@ -41,7 +41,7 @@ fi
 # them.
 "$windeployqt" --release --no-compiler-runtime --force-openssl \
     --skip-plugin-types qmltooling \
-    --qmldir "$source_dir/src/ui" --qmldir "$source_dir/src/app" \
+    --qmldir "$source_dir/src/ui" \
     "$out/seventhslide.exe"
 # The library is SQLite: windeployqt brings every SQL driver MSYS2 has
 # (Firebird, MariaDB, PostgreSQL, ODBC), whose client libraries it has not.
