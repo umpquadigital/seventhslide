@@ -138,14 +138,6 @@ inline bool settle_all(std::initializer_list<Computer*> computers, ServerHost& h
         ms);
 }
 
-/// An invite naming ``church``, at no address: the computer joining waits to
-/// be reached (``Reach::set_invite_addresses``).
-inline std::string invite_to_reach(Computer& church, const seventhslide::crypto::SigningKey& admin)
-{
-    return church.members().invite(Role::Viewer, k_expires, admin, {},
-                                   seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}});
-}
-
 /// ``church`` puts its library on the server: invited as a viewer given the
 /// locked admin key, as a person would for a computer always on, and reached
 /// out to where it is, with no key expected.

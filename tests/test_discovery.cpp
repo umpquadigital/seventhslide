@@ -108,6 +108,32 @@ void join(Computer& joiner, Computer& church, const MemberLog::Founded& founded,
     joiner.sync();
 }
 
+/// The church with its library online, and a laptop joined to it.
+struct ChurchAndLaptop {
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    MemberLog::Founded founded{put_online(church)};
+    ChurchAndLaptop() { join(laptop, church, founded); }
+};
+
+/// ``far`` holds an invite to ``church``'s library that names the church at
+/// no address ``far`` can dial, and waits to be reached: the invite's id.
+std::string invite_far(Computer& church, Computer& far, const MemberLog::Founded& founded)
+{
+    const auto invite = seventhslide::sync::read_invite(invite_to_reach(church, founded.admin));
+    far.share(church.uid);
+    far.members().join(invite);
+    far.reread();
+    return invite.invite.id;
+}
+
+/// Whether ``from`` has a connection to ``to``, ready.
+bool ready(const Computer& from, const Computer& to)
+{
+    const auto* peer = from.link.peer_with(to.key());
+    return peer != nullptr && peer->ready();
+}
+
 void drop_all(std::initializer_list<Computer*> computers)
 {
     for (auto* c : computers) {
@@ -308,10 +334,10 @@ TEST_CASE("Keys announced by the thousand push out no computer of a library, onl
           "longest ago",
           "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
+    const auto& founded = pair.founded;
     std::string office;
     {
         // A member that is not connected now.
@@ -351,11 +377,11 @@ TEST_CASE("Keys announced by the thousand push out no computer of a library, onl
 
 TEST_CASE("Computers of a library on one network find each other, one connection each", "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
+    const auto& founded = pair.founded;
     Computer office{"office", "Office"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
     join(office, church, founded);
     drop_all({&church, &laptop, &office});
 
@@ -417,10 +443,10 @@ TEST_CASE("A computer reaches the library's server at its address, and again aft
 TEST_CASE("An address that answers with another key is tried again only after a wait",
           "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
+    const auto& founded = pair.founded;
     // A computer on the list whose address is the church's: whoever answers
     // there is not it.
     Computer pretend{"pretend", "Pretend server"};
@@ -441,16 +467,14 @@ TEST_CASE("An address that answers with another key is tried again only after a 
     CHECK(wrong.first_to(3) >= 900);
     // Never connected to it. A try still on its way when the time is up (a
     // handshake can take a while on a busy computer) is not a connection.
-    const auto* to_pretend = laptop.link.peer_with(pretend.key());
-    CHECK((to_pretend == nullptr || !to_pretend->ready()));
+    CHECK_FALSE(ready(laptop, pretend));
 }
 
 TEST_CASE("An address that never answers is given up, for the computer's others", "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
     // The church's old address takes the connection and says nothing.
     QTcpServer silent;
     REQUIRE(silent.listen(QHostAddress::LocalHost));
@@ -531,10 +555,9 @@ TEST_CASE("A computer is reached at a name, looked up as any other", "[discovery
 
 TEST_CASE("Two computers reaching each other at once keep one connection", "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
     drop_all({&church, &laptop});
 
     church.link.connect_to("127.0.0.1", laptop.port(), laptop.key());
@@ -601,8 +624,7 @@ TEST_CASE("A computer invited at an address is reached out to, and nothing else 
     const auto far_address = "127.0.0.1:" + std::to_string(far.port());
 
     // The invite names the church, at no address the other can dial.
-    const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{"church", church.key(), {}});
+    const auto code = invite_to_reach(church, founded.admin);
     const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
     Reach here(church.link, church.root.path / "addresses.json", quick_reach());
 
@@ -655,12 +677,7 @@ TEST_CASE("A computer invited at an address is still waited for after a restart"
     const auto founded = put_online(church);
     const auto far_address = "127.0.0.1:" + std::to_string(far.port());
     const auto file = church.root.path / "addresses.json";
-    const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{"church", church.key(), {}});
-    const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
-    far.share(church.uid);
-    far.members().join(seventhslide::sync::read_invite(code));
-    far.reread();
+    const auto invite_id = invite_far(church, far, founded);
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     {
@@ -703,12 +720,7 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
     church.link.peers().front()->close(QStringLiteral("the old server stops"));
     REQUIRE(settle({&church, &old}));
 
-    const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{"church", church.key(), {}});
-    const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
-    far.share(church.uid);
-    far.members().join(seventhslide::sync::read_invite(code));
-    far.reread();
+    const auto invite_id = invite_far(church, far, founded);
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     Reach here(church.link, church.root.path / "addresses.json", quick_reach());
@@ -767,12 +779,7 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     const std::string other(32, 'b');
     church.link.add_library({other, "church", std::make_shared<FolderStore>(church.root.path / "other" / "sync"),
                              church.root.path / "other" / "media", {}, {}, {}, {}});
-    const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{"church", church.key(), {}});
-    const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
-    far.share(church.uid);
-    far.members().join(seventhslide::sync::read_invite(code));
-    far.reread();
+    const auto invite_id = invite_far(church, far, founded);
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     Reach here(church.link, church.root.path / "addresses.json", quick_reach());
@@ -939,11 +946,11 @@ TEST_CASE("Connected some other way, a computer heard on the network moves there
 
 TEST_CASE("Addresses further off wait for the network at the start, and give way to it", "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
+    const auto& founded = pair.founded;
     Computer far{"far", "Far computer"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
     join(far, church, founded, Role::Viewer);
     // Far off, at an address that never answers; the church right here.
     far.members().set_addresses({"192.0.2.1:9"});
@@ -980,10 +987,7 @@ TEST_CASE("Addresses further off wait for the network at the start, and give way
         wait_until([&] { return laptop.link.peer_with(far.key()) != nullptr; }, 1000);
         reach.heard(far.key().fingerprint(), QHostAddress::LocalHost, far.port());
         // Well before the 15 s an attempt that never answers would hold it up.
-        REQUIRE(wait_until([&] {
-            const auto* peer = laptop.link.peer_with(far.key());
-            return peer != nullptr && peer->ready();
-        }, 5000));
+        REQUIRE(wait_until([&] { return ready(laptop, far); }, 5000));
     }
     SECTION("heard here but not reachable here, what is further off is not held up")
     {
@@ -1024,11 +1028,11 @@ TEST_CASE("An attempt that gives way leaves one coming from the other end to get
     // Takes the connection and says nothing, so the attempt stays on its way.
     QTcpServer silent;
     REQUIRE(silent.listen(QHostAddress(QStringLiteral("127.0.0.2"))));
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
+    const auto& founded = pair.founded;
     Computer far{"far", "Far computer"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
     join(far, church, founded, Role::Viewer);
     far.members().set_addresses({"127.0.0.2:" + std::to_string(silent.serverPort())});
     far.changed(church.uid);
@@ -1094,10 +1098,7 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
             reach.start();
             reach.set_typed_addresses(fingerprint, {right});
             CHECK(reach.typed_addresses(fingerprint) == std::vector<std::string>{right});
-            REQUIRE(wait_until([&] {
-                const auto* peer = laptop.link.peer_with(server.key());
-                return peer != nullptr && peer->ready();
-            }));
+            REQUIRE(wait_until([&] { return ready(laptop, server); }));
         }
         CHECK(Reach(laptop.link, file, quick_reach()).typed_addresses(fingerprint) == std::vector<std::string>{right});
         // On no list.
@@ -1120,10 +1121,7 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
         reach.start();
         reach.set_typed_addresses(fingerprint, {"192.0.2.2:9", right, right});
         CHECK(reach.typed_addresses(fingerprint) == std::vector<std::string>{"192.0.2.2:9", right});
-        REQUIRE(wait_until([&] {
-            const auto* peer = laptop.link.peer_with(server.key());
-            return peer != nullptr && peer->ready();
-        }));
+        REQUIRE(wait_until([&] { return ready(laptop, server); }));
         // One taken away, and the other kept.
         reach.set_typed_addresses(fingerprint, {right});
         CHECK(Reach(laptop.link, file, quick_reach()).typed_addresses(fingerprint) == std::vector<std::string>{right});
@@ -1152,8 +1150,7 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
                 return w.contains(QStringLiteral("not the one expected"));
             });
         }));
-        const auto* peer = laptop.link.peer_with(server.key());
-        CHECK((peer == nullptr || !peer->ready()));
+        CHECK_FALSE(ready(laptop, server));
     }
 }
 
@@ -1176,27 +1173,31 @@ Reach::Options reach_far()
     return o;
 }
 
-/// ``home`` and ``stage`` members of ``church``'s library, connected to the church
-/// alone, each with what the other's entry on the list says.
-void members_apart(Computer& church, Computer& home, Computer& stage, const MemberLog::Founded& founded)
-{
-    join(home, church, founded);
-    join(stage, church, founded, Role::Viewer);
-    home.link.connect_to("127.0.0.1", church.port(), church.key());
-    REQUIRE(settle({&church, &home, &stage}));
-    REQUIRE(home.list().find("stage") != nullptr);
-    REQUIRE(stage.list().find("home") != nullptr);
-    drop_all({&church, &home, &stage});
-}
+/// The church's server, and two members of its library that were connected to
+/// it alone, each with what the other's entry on the list says; none is
+/// connected now.
+struct Apart {
+    Computer church{"church", "Church server"};
+    Computer home{"home", "Home laptop"};
+    Computer stage{"stage", "Stage display"};
+    Apart()
+    {
+        const auto founded = put_online(church);
+        join(home, church, founded);
+        join(stage, church, founded, Role::Viewer);
+        home.link.connect_to("127.0.0.1", church.port(), church.key());
+        REQUIRE(settle({&church, &home, &stage}));
+        REQUIRE(home.list().find("stage") != nullptr);
+        REQUIRE(stage.list().find("home") != nullptr);
+        drop_all({&church, &home, &stage});
+    }
+};
 
 /// Connect ``c`` to ``church``, and wait for it to be let in.
 void connect_to_church(Computer& c, Computer& church)
 {
     c.link.connect_to("127.0.0.1", church.port(), church.key());
-    REQUIRE(wait_until([&] {
-        const auto* peer = c.link.peer_with(church.key());
-        return peer != nullptr && peer->ready();
-    }));
+    REQUIRE(wait_until([&] { return ready(c, church); }));
 }
 
 }  // namespace
@@ -1204,11 +1205,10 @@ void connect_to_church(Computer& c, Computer& church)
 TEST_CASE("Two members connected to a third are told where the other is, and reach each other there",
           "[discovery][introductions]")
 {
-    Computer church{"church", "Church server"};
-    Computer home{"home", "Home laptop"};
-    Computer stage{"stage", "Stage display"};
-    const auto founded = put_online(church);
-    members_apart(church, home, stage, founded);
+    Apart apart;
+    auto& church = apart.church;
+    auto& home = apart.home;
+    auto& stage = apart.stage;
     church.link.shared().is_local = nothing_local;
 
     Reach home_reach(home.link, {}, reach_far());
@@ -1217,10 +1217,7 @@ TEST_CASE("Two members connected to a third are told where the other is, and rea
     connect_to_church(stage, church);
     home_reach.start();
     stage_reach.start();
-    REQUIRE(wait_until([&] {
-        const auto* peer = home.link.peer_with(stage.key());
-        return peer != nullptr && peer->ready();
-    }));
+    REQUIRE(wait_until([&] { return ready(home, stage); }));
     CHECK(home_reach.introduced_at(stage.key().fingerprint())
           == std::vector<std::string>{"127.0.0.1:" + std::to_string(stage.port())});
     CHECK(stage_reach.introduced_at(home.key().fingerprint())
@@ -1234,11 +1231,10 @@ TEST_CASE("Two members connected to a third are told where the other is, and rea
 TEST_CASE("A computer that does not share its address is introduced to nobody, nor told of anyone",
           "[discovery][introductions]")
 {
-    Computer church{"church", "Church server"};
-    Computer home{"home", "Home laptop"};
-    Computer stage{"stage", "Stage display"};
-    const auto founded = put_online(church);
-    members_apart(church, home, stage, founded);
+    Apart apart;
+    auto& church = apart.church;
+    auto& home = apart.home;
+    auto& stage = apart.stage;
     church.link.shared().is_local = nothing_local;
     stage.link.set_share_address(false);
 
@@ -1255,19 +1251,15 @@ TEST_CASE("A computer that does not share its address is introduced to nobody, n
 
     // Turned on, it asks, and both are told.
     stage.link.set_share_address(true);
-    REQUIRE(wait_until([&] {
-        const auto* peer = home.link.peer_with(stage.key());
-        return peer != nullptr && peer->ready();
-    }));
+    REQUIRE(wait_until([&] { return ready(home, stage); }));
 }
 
 TEST_CASE("An address of this place's own networks is not passed on", "[discovery][introductions]")
 {
-    Computer church{"church", "Church server"};
-    Computer home{"home", "Home laptop"};
-    Computer stage{"stage", "Stage display"};
-    const auto founded = put_online(church);
-    members_apart(church, home, stage, founded);
+    Apart apart;
+    auto& church = apart.church;
+    auto& home = apart.home;
+    auto& stage = apart.stage;
     // The church sees both at loopback, which is its own: not told.
 
     Reach home_reach(home.link, {}, reach_far());
@@ -1302,10 +1294,9 @@ TEST_CASE("An address of this computer's own networks is not taken when told of 
 
 TEST_CASE("A connection refused at once leaves nothing of itself to the next check", "[discovery]")
 {
-    Computer church{"church", "Church PC"};
-    Computer laptop{"laptop", "Laptop"};
-    const auto founded = put_online(church);
-    join(laptop, church, founded);
+    ChurchAndLaptop pair;
+    auto& church = pair.church;
+    auto& laptop = pair.laptop;
     drop_all({&church, &laptop});
 
     // No route to the broadcast address, on Linux and macOS alike: refused
@@ -1335,12 +1326,11 @@ TEST_CASE("A connection refused at once leaves nothing of itself to the next che
 
 TEST_CASE("An introduction to a wrong address gets nothing, and is not tried in a loop", "[discovery][introductions]")
 {
-    Computer church{"church", "Church server"};
-    Computer home{"home", "Home laptop"};
-    Computer stage{"stage", "Stage display"};
+    Apart apart;
+    auto& church = apart.church;
+    auto& home = apart.home;
+    auto& stage = apart.stage;
     Computer pretend{"pretend", "Another computer"};
-    const auto founded = put_online(church);
-    members_apart(church, home, stage, founded);
     church.link.shared().is_local = nothing_local;
     // The stage says it takes connections where another computer does, and does
     // not reach out itself.
@@ -1379,11 +1369,10 @@ TEST_CASE("Few introductions are kept, and fewer taken a minute", "[discovery][i
 
 TEST_CASE("One that comes back by another connection is introduced again", "[discovery][introductions]")
 {
-    Computer church{"church", "Church server"};
-    Computer home{"home", "Home laptop"};
-    Computer stage{"stage", "Stage display"};
-    const auto founded = put_online(church);
-    members_apart(church, home, stage, founded);
+    Apart apart;
+    auto& church = apart.church;
+    auto& home = apart.home;
+    auto& stage = apart.stage;
     church.link.shared().is_local = nothing_local;
     int told = 0;
     QObject::connect(&home.link, &seventhslide::link::Link::introduced,
