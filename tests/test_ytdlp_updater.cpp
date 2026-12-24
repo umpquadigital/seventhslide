@@ -338,7 +338,7 @@ TEST_CASE("Checks on their own come at most once a day, with a copy installed an
     // turns, and a check it starts says so (``changed``) as it starts.
     const auto checks = [&f] {
         QSignalSpy changed(&f.updater, &YtdlpUpdater::changed);
-        f.updater.start(std::chrono::milliseconds(0), std::chrono::hours(1));
+        f.updater.start(std::chrono::milliseconds(0));
         QCoreApplication::processEvents();
         return !changed.isEmpty();
     };

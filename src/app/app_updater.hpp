@@ -142,10 +142,8 @@ public:
 
     /// Remove what an earlier run downloaded; then check ``first`` after
     /// this call (if ``autoCheck`` is on), and again whenever a day has
-    /// passed since the last check, looking every ``every``. The app's own
-    /// calls use a minute and an hour.
-    void start(std::chrono::milliseconds first = std::chrono::minutes(1),
-               std::chrono::milliseconds every = std::chrono::hours(1));
+    /// passed since the last check, looking every hour.
+    void start(std::chrono::milliseconds first = std::chrono::minutes(1));
 
     /// Check GitHub now; nothing while ``busy``. Once it is over, ``failed``
     /// and ``status`` say what it came to.

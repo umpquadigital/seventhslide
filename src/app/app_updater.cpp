@@ -79,7 +79,7 @@ AppUpdater::~AppUpdater()
     }
 }
 
-void AppUpdater::start(std::chrono::milliseconds first, std::chrono::milliseconds every)
+void AppUpdater::start(std::chrono::milliseconds first)
 {
     if (!checks_) {
         return;
@@ -89,11 +89,11 @@ void AppUpdater::start(std::chrono::milliseconds first, std::chrono::millisecond
     }
     // The first check is not held to a day: a day-old reply is all the app
     // would otherwise know of, and it starts knowing nothing.
-    QTimer::singleShot(first, this, [this, every] {
+    QTimer::singleShot(first, this, [this] {
         if (autoCheck() && !busy()) {
             fetch_releases();
         }
-        timer_.start(every);
+        timer_.start(std::chrono::hours(1));
     });
 }
 
