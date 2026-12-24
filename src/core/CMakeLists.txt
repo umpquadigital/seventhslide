@@ -214,6 +214,7 @@ add_library(seventhslide_core STATIC
     build/title_slides.cpp
 
     sync/admin_key.cpp
+    sync/capture.cpp
     sync/change_file.cpp
     sync/change_notes.cpp
     sync/envelope.cpp
@@ -226,6 +227,7 @@ add_library(seventhslide_core STATIC
     sync/projection.cpp
     sync/projection_writer.cpp
     sync/replicated_state.cpp
+    sync/rows.cpp
     sync/shared_log.cpp
     sync/snapshot.cpp
     sync/state_rules.cpp

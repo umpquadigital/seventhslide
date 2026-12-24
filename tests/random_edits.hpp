@@ -89,7 +89,8 @@ inline void delete_media_folder(db::Database& db, const std::filesystem::path& m
 /// the uids too, which decide the order changes are made and applied in, and
 /// every synced time it writes. One draw of the generator for each
 /// ``below``, so the same seed edits the same way for as long as the kinds
-/// drawn from do not change.
+/// drawn from do not change. Which of two
+/// draws comes first is never left to the compiler.
 class RandomEdits {
 public:
     /// What ``edit`` draws from: ``Today`` the kinds the first sync tests
@@ -143,8 +144,8 @@ public:
                     + std::to_string(i) + ", 'song', json_object('title', title, 'lyrics', lyrics), '" + uid()
                     + "' FROM songs WHERE id = " + std::to_string(i + 1));
         }
-        db.exec("INSERT INTO style_profiles (name, data, uid) VALUES ('Default', '{\"songs\":{\"1\":{},\"2\":{}}}', '"
-                + uid() + "')");
+        db.exec("INSERT INTO style_profiles (name, data, uid) VALUES ('Default', "
+                "'{\"songs\":{\"1\":{},\"2\":{}},\"song_verse_orders\":{}}', '" + uid() + "')");
     }
 
     /// What ``Wider`` edits find besides ``fill``'s, called right after it:
@@ -280,7 +281,8 @@ public:
             if (const auto page = pick(db, "web_pages"); page && below(2) == 0 && deletes) {
                 (void)pages.remove_item(*page);
             } else if (song) {
-                db.exec("UPDATE style_profiles SET data = '{\"songs\":{\"" + std::to_string(*song) + "\":{}}}'");
+                db.exec("UPDATE style_profiles SET data = '{\"songs\":{\"" + std::to_string(*song)
+                        + "\":{}},\"song_verse_orders\":{}}'");
             }
             break;
         case 14:
@@ -439,9 +441,10 @@ private:
         const int part = below(6);
         if (!id || part <= 1) {
             const auto service = below(3) == 0 ? std::nullopt : pick(db, "services");
+            const auto order = std::to_string(below(4));
             db.exec("INSERT INTO timers (service_id, name, length_s, sort_order, uid) VALUES ("
                     + (service ? std::to_string(*service) : "NULL") + ", 'new', " + std::to_string(60 + n) + ", "
-                    + std::to_string(below(4)) + ", '" + uid() + "')");
+                    + order + ", '" + uid() + "')");
             return;
         }
         if (part == 2 && deletes) {

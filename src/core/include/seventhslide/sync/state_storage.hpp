@@ -48,6 +48,11 @@ public:
     /// without them.
     void load_values(ReplicatedState& state, const std::set<RecordId>& records);
 
+    /// Reads into ``state`` the contexts the rules ask for of ``records`` that
+    /// it does not hold: of those a change joined to it elsewhere than here
+    /// (``fold``) is of.
+    void load_contexts(ReplicatedState& state, const std::set<RecordId>& records);
+
     /// The content kept under ``fingerprint``. Throws ``std::out_of_range``
     /// when there is none.
     [[nodiscard]] std::string content(std::string_view fingerprint);
@@ -68,7 +73,6 @@ public:
     void fold(ReplicatedState& state, const ReplicatedState& changes);
 
 private:
-    void load_contexts(ReplicatedState& state, const std::set<RecordId>& records);
     void save_records(const ReplicatedState& state, const ReplicatedState& changes);
     void save_values(const ReplicatedState& state, const std::set<RecordId>& records);
 

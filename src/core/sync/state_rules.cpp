@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <functional>
 #include <iterator>
+#include <map>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -53,34 +55,6 @@ std::vector<Counting> counting_deletes(const ReplicatedState& state, const Recor
 const std::string* owner_in(const FieldWrite& write)
 {
     return write.value.get_ptr<const std::string*>();
-}
-
-struct NamedInKey {
-    RecordId id;
-    bool owner = false;
-};
-
-/// The records an entry's key names; none for a record of another kind.
-std::vector<NamedInKey> named_in_key(const RecordId& entry)
-{
-    std::vector<NamedInKey> out;
-    if (!db::is_entry(entry.table)) {
-        return out;
-    }
-    const auto add = [&](std::string_view column, std::string_view target, bool owner) {
-        if (const auto key = db::key_column_value(entry.table, entry.key, column); !key.empty()) {
-            out.push_back({{std::string(target), std::string(key)}, owner});
-        }
-    };
-    for (const auto& owner : db::owner_references(entry.table)) {
-        add(owner.field, owner.target, true);
-    }
-    for (const auto& name : db::k_sync_key_names) {
-        if (name.table == entry.table) {
-            add(name.column, name.target, false);
-        }
-    }
-    return out;
 }
 
 /// Works out a state's view. Each record rescued is followed forward to what it
@@ -478,6 +452,28 @@ StateView Judge::view()
 
 }  // namespace
 
+std::vector<NamedInKey> named_in_key(const RecordId& entry)
+{
+    std::vector<NamedInKey> out;
+    if (!db::is_entry(entry.table)) {
+        return out;
+    }
+    const auto add = [&](std::string_view column, std::string_view target, bool owner) {
+        if (const auto key = db::key_column_value(entry.table, entry.key, column); !key.empty()) {
+            out.push_back({{std::string(target), std::string(key)}, owner});
+        }
+    };
+    for (const auto& owner : db::owner_references(entry.table)) {
+        add(owner.field, owner.target, true);
+    }
+    for (const auto& name : db::k_sync_key_names) {
+        if (name.table == entry.table) {
+            add(name.column, name.target, false);
+        }
+    }
+    return out;
+}
+
 bool StateView::shows(const RecordId& id) const
 {
     const auto it = records.find(id);
@@ -524,43 +520,88 @@ std::vector<std::string> read_words(const WordList& list)
     return present;
 }
 
-json without_names(const RecordId& id, std::string_view field, const json& value, const NamePredicate& keep)
+namespace {
+
+/// The references inside the JSON of ``field`` of record ``id``.
+auto references_in(const RecordId& id, std::string_view field)
+{
+    return db::k_sync_references | std::views::filter([&id, field](const db::SyncReference& ref) {
+               if (ref.table != id.table || ref.in == db::RefIn::Column) {
+                   return false;
+               }
+               return ref.in == db::RefIn::Setting ? field == "value" && ref.field == id.key
+                                                   : ref.field.substr(0, ref.field.find('.')) == field;
+           });
+}
+
+/// The member of a JSON column's object ``ref`` is in, or the list it is in.
+std::string member_of(const db::SyncReference& ref)
+{
+    const auto path = ref.field.substr(ref.field.find('.') + 1);
+    return std::string(path.substr(0, path.find('.')));
+}
+
+/// The JSON ``value``, a column's, holds as text; nullopt for what is not JSON.
+std::optional<json> parsed(const json& value)
 {
     const auto* text = value.get_ptr<const std::string*>();
-    std::optional<json> parsed;
+    return text != nullptr ? seventhslide::json::parse_limited(*text, seventhslide::json::k_max_depth) : std::nullopt;
+}
+
+/// The record ``key`` names by ``ref``; nullopt for what is no key.
+std::optional<RecordId> named_by(const db::SyncReference& ref, const json& key)
+{
+    const auto* name = key.get_ptr<const std::string*>();
+    return name != nullptr ? std::optional(RecordId{std::string(ref.target), *name}) : std::nullopt;
+}
+
+/// The record ``entry`` of a list names by ``ref`` (``RefIn::JsonMembers``);
+/// nullopt for one that names none.
+std::optional<RecordId> named_by_entry(const db::SyncReference& ref, const json& entry)
+{
+    const std::string member(ref.field.substr(ref.field.rfind('.') + 1));
+    return entry.is_object() && entry.contains(member) ? named_by(ref, entry.at(member)) : std::nullopt;
+}
+
+/// Where ``list`` holds ``entry``, past the first ``before`` equal to it; its
+/// end when it does not.
+json::iterator nth_of(json& list, const json& entry, int before)
+{
+    auto at = std::ranges::find(list, entry);
+    for (; before > 0 && at != list.end(); --before) {
+        at = std::ranges::find(std::next(at), list.end(), entry);
+    }
+    return at;
+}
+
+}  // namespace
+
+json without_names(const RecordId& id, std::string_view field, const json& value, const NamePredicate& keep)
+{
+    auto references = references_in(id, field);
+    if (references.empty()) {
+        return value;
+    }
+    auto held = parsed(value);
+    if (!held) {
+        return value;
+    }
     bool changed = false;
-    for (const auto& ref : db::k_sync_references) {
-        const bool in_setting = ref.in == db::RefIn::Setting;
-        const auto column = in_setting ? std::string_view("value") : ref.field.substr(0, ref.field.find('.'));
-        if (text == nullptr || ref.in == db::RefIn::Column || ref.table != id.table || column != field
-            || (in_setting && ref.field != id.key)) {
-            continue;
-        }
-        if (!parsed) {
-            parsed = seventhslide::json::parse_limited(*text, seventhslide::json::k_max_depth);
-            if (!parsed) {
-                return value;
-            }
-        }
-        const auto kept = [&](const json& key) {
-            const auto* name = key.get_ptr<const std::string*>();
-            return name == nullptr || keep({std::string(ref.target), *name});
-        };
-        if (in_setting) {
-            if (!kept(*parsed)) {
+    for (const auto& ref : references) {
+        const auto kept = [&keep](const std::optional<RecordId>& named) { return !named || keep(*named); };
+        if (ref.in == db::RefIn::Setting) {
+            if (!kept(named_by(ref, *held))) {
                 return json(nullptr).dump();
             }
             continue;
         }
-        const auto path = ref.field.substr(column.size() + 1);
-        const std::string member(path.substr(0, path.find('.')));
-        const auto it = parsed->is_object() ? parsed->find(member) : parsed->end();
-        if (it == parsed->end()) {
+        const auto it = held->is_object() ? held->find(member_of(ref)) : held->end();
+        if (it == held->end()) {
             continue;
         }
         if (it->is_object() && ref.in == db::RefIn::JsonKeys) {
             for (auto entry = it->begin(); entry != it->end();) {
-                if (kept(entry.key())) {
+                if (kept(named_by(ref, entry.key()))) {
                     ++entry;
                 } else {
                     entry = it->erase(entry);
@@ -568,21 +609,115 @@ json without_names(const RecordId& id, std::string_view field, const json& value
                 }
             }
         } else if (it->is_array() && ref.in == db::RefIn::JsonMembers) {
-            const std::string named(path.substr(member.size() + 1));
-            const auto gone = [&](const json& entry) {
-                return entry.is_object() && entry.contains(named) && !kept(entry[named]);
-            };
             json left = json::array();
-            std::ranges::remove_copy_if(*it, std::back_inserter(left), gone);
+            std::ranges::copy_if(*it, std::back_inserter(left),
+                                 [&](const json& entry) { return kept(named_by_entry(ref, entry)); });
             changed = changed || left.size() != it->size() || left.empty();
             if (left.empty()) {
-                parsed->erase(it);
+                held->erase(it);
             } else {
                 *it = std::move(left);
             }
         }
     }
-    return changed ? json(parsed->dump()) : value;
+    return changed ? json(held->dump()) : value;
+}
+
+json with_names(const RecordId& id, std::string_view field, const json& value, const json& from,
+                const NamePredicate& put)
+{
+    auto references = references_in(id, field);
+    if (references.empty()) {
+        return value;
+    }
+    auto held = parsed(value);
+    const auto had = parsed(from);
+    if (!held || !had) {
+        return value;
+    }
+    bool changed = false;
+    for (const auto& ref : references) {
+        const auto back = [&put](const std::optional<RecordId>& named) { return named && put(*named); };
+        const auto member = member_of(ref);
+        const auto old = had->is_object() ? had->find(member) : had->end();
+        if (!held->is_object() || old == had->end()) {
+            continue;
+        }
+        if (ref.in == db::RefIn::JsonKeys && old->is_object()) {
+            for (const auto& [key, what] : old->items()) {
+                if (!back(named_by(ref, key))) {
+                    continue;
+                }
+                auto& now = (*held)[member];
+                if (now.is_null() || (now.is_object() && !now.contains(key))) {
+                    now[key] = what;
+                    changed = true;
+                }
+            }
+        } else if (ref.in == db::RefIn::JsonMembers && old->is_array()) {
+            const auto here = held->find(member);
+            json now = here != held->end() && !here->is_null() ? *here : json::array();
+            if (!now.is_array()) {
+                continue;
+            }
+            const auto size = now.size();
+            // Equal entries are matched in order: how many of each have been.
+            std::map<json, int> met;
+            auto after = now.begin();
+            for (const auto& entry : *old) {
+                if (const auto at = nth_of(now, entry, met[entry]++); at != now.end()) {
+                    after = std::next(at);
+                } else if (back(named_by_entry(ref, entry))) {
+                    after = std::next(now.insert(after, entry));
+                }
+            }
+            if (now.size() != size) {
+                (*held)[member] = std::move(now);
+                changed = true;
+            }
+        }
+    }
+    return changed ? json(held->dump()) : value;
+}
+
+std::set<NameInPlace> names_in_json(const RecordId& id, std::string_view field, const json& value)
+{
+    std::set<NameInPlace> out;
+    auto references = references_in(id, field);
+    if (references.empty()) {
+        return out;
+    }
+    const auto held = parsed(value);
+    if (!held) {
+        return out;
+    }
+    for (const auto& ref : references) {
+        const auto add = [&](std::optional<RecordId> named) {
+            if (named) {
+                out.emplace(ref.field, std::move(*named));
+            }
+        };
+        if (ref.in == db::RefIn::Setting) {
+            add(named_by(ref, *held));
+            continue;
+        }
+        const auto it = held->is_object() ? held->find(member_of(ref)) : held->end();
+        if (it == held->end()) {
+            continue;
+        }
+        if (ref.in == db::RefIn::JsonKeys) {
+            if (it->is_object()) {
+                for (const auto& entry : it->items()) {
+                    add(named_by(ref, entry.key()));
+                }
+            }
+        } else if (ref.in == db::RefIn::JsonMembers && it->is_array()) {
+            for (const auto& entry : *it) {
+                add(named_by_entry(ref, entry));
+            }
+        }
+    }
+    return out;
 }
 
 std::optional<json> read_field(const ReplicatedState& state, const StateView& view, const RecordId& id,
