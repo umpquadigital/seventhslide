@@ -47,10 +47,6 @@ if(WIN32)
     endforeach()
     set(SEVENTHSLIDE_TEST_DLL_PATHS "${_ss_dll_dirs}" CACHE STRING
         "Folders the tests' DLLs are in, put on PATH when ctest runs them (Windows)")
-    if(CMAKE_VERSION VERSION_LESS 3.22)
-        message(WARNING "CMake 3.22 or later puts the DLLs' folders on PATH for ctest; "
-            "put them on PATH yourself before running it.")
-    endif()
 endif()
 
 # The tests are a program per layer, each linking only the libraries its
@@ -129,12 +125,8 @@ function(seventhslide_add_tests name)
     endif()
     # PRE_TEST avoids running the binary at build time (conda Qt + system
     # libmpv can fail OpenSSL symbol checks during CatchAddTests discovery).
-    if(WIN32 AND NOT CMAKE_VERSION VERSION_LESS 3.22)
-        catch_discover_tests(${target} DISCOVERY_MODE PRE_TEST
-            DL_PATHS ${SEVENTHSLIDE_TEST_DLL_PATHS} PROPERTIES LABELS ${name})
-    else()
-        catch_discover_tests(${target} DISCOVERY_MODE PRE_TEST PROPERTIES LABELS ${name})
-    endif()
+    catch_discover_tests(${target} DISCOVERY_MODE PRE_TEST
+        DL_PATHS ${SEVENTHSLIDE_TEST_DLL_PATHS} PROPERTIES LABELS ${name})
 endfunction()
 
 # util, model, parse, layout, canvas, freeform, theme, db, build, scene, session

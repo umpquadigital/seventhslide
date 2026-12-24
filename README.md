@@ -108,7 +108,7 @@ Video the next time SeventhSlide starts.
 
 ## Building from source
 
-You need CMake 3.21 or later, a C++20 compiler, Qt 6.8 or later, OpenSSL 3.0
+You need CMake 3.24 or later, a C++20 compiler, Qt 6.8 or later, OpenSSL 3.0
 or later, libmpv and FFmpeg. With those installed, run:
 
 ```bash
