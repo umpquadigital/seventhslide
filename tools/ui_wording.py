@@ -28,8 +28,6 @@ gives, and in a string of its JavaScript that reads as words (a capital
 first and a space in it, no code); and on an entry of NAMES, PROPER or
 IN_SENTENCE that nothing needs. SKIP's files are not read. Comments are not
 read.
-
-    python3 tools/ui_wording.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

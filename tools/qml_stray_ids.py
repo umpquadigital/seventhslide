@@ -13,8 +13,6 @@ not look inside a function nested in another (a callback passed to `map` or
 `typeof name` as a use. So each file's code is scanned for the other files'
 ids: `name.member` or `typeof name`, where the file does not declare `name` in
 any way (an id, a property, a function, a variable, a parameter).
-
-    python3 tools/qml_stray_ids.py    # exit 1 and list each one found
 """
 import collections
 import pathlib

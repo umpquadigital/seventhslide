@@ -16,8 +16,6 @@ when tests/, src/, tools/ or the CMake files name it in one of these ways:
 
 A directory's README.md and the fixture fonts' licence are read by people,
 not tests, so they are not checked.
-
-    python3 tools/fixture_refs.py    # exit 1 and list each one nothing reads
 """
 import json
 import pathlib

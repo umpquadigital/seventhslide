@@ -7,8 +7,6 @@ that is no test's leaves nothing out, and the test it meant, renamed, runs
 where it cannot pass; so each must be the name of a test case in tests/,
 written out as it is: no character a pattern reads otherwise, which could
 leave out more than it names.
-
-    python3 tools/excluded_tests.py    # exit 1 and list each name that is no test's
 """
 from __future__ import annotations
 

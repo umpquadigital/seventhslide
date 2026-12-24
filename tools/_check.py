@@ -1,8 +1,9 @@
 """What the tree checks share: the files they read, where a match is, what an
 object or a call holds, and how they report.
 
-Each check imports it as ``_check``; ``python3 tools/X.py`` puts tools/ on
-``sys.path`` from any directory.
+``python3 tools/X.py`` runs a check, from any directory: it lists each problem
+it finds and exits 1 for any. Run so, tools/ is on ``sys.path`` and the check
+imports this as ``_check``.
 """
 from __future__ import annotations
 

@@ -9,8 +9,6 @@ has ``onSubmitted``: the card's ``submit()``, which does nothing while the
 accept is off, or the step the field is for. In a card with
 no accept (``acknowledge: true``), ``onCommitted`` does too: Enter keeps what
 was typed. This fails on a field that does neither. Comments are not read.
-
-    python3 tools/card_enter.py    # exit 1 and list each one found
 """
 import re
 import sys

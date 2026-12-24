@@ -10,8 +10,6 @@ when it does not fit. This fails on a ``static_cast`` to an integer type whose
 argument reads a double from JSON (``get<double>()``, ``num_or(``) or from a
 reader of another program's numbers (``number_or(``, ``number_of(``), in src/,
 wherever the cast breaks its line.
-
-    python3 tools/json_int_casts.py    # exit 1 and list each one found
 """
 import re
 import sys

@@ -6,8 +6,6 @@ is the check that keeps the layering in docs/CODING.md true. A module may
 include its own headers and those of any module in a lower tier. Modules in
 the same tier are independent of each other.
 
-    python3 tools/core_layers.py        # exit 1 and list each wrong include
-
 Core must not include src/devsupport either (that library is for tests
 only).
 """

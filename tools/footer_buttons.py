@@ -14,8 +14,6 @@ on, in src/ui's QML:
   save it.
 
 ALLOWED entries that match nothing fail too. Comments are not read.
-
-    python3 tools/footer_buttons.py    # exit 1 and list each one found
 """
 import re
 import sys

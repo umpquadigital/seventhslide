@@ -15,8 +15,6 @@ its keys to what opens inside it. This fails on, in src/ui's QML:
   few widths.
 
 ALLOWED entries that match nothing fail too. Comments are not read.
-
-    python3 tools/modal_windows.py    # exit 1 and list each one found
 """
 import re
 import sys

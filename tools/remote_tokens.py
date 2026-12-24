@@ -14,8 +14,6 @@ fails when
 
 Tokens the remote needs that the app has no use for (a touch target, the
 phone's safe areas) are ``--remote-...`` and may not be colours.
-
-    python3 tools/remote_tokens.py
 """
 import json
 import re

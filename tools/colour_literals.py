@@ -17,8 +17,6 @@ QML and JavaScript, on
 colours are, and ColorPicker draws a spectrum and starts on white; both are
 left out. ALLOWED lists the few others that are right as they are; one that
 matches nothing fails too. Comments are not read.
-
-    python3 tools/colour_literals.py    # exit 1 and list each one found
 """
 import re
 import sys

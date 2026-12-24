@@ -8,8 +8,6 @@ fails on a file in src/ui/controls whose ``MouseArea`` or ``TapHandler`` has an
 has a ``RowKeys``, which sets a row's. ALLOWED lists the few whose click is not
 a control's, with why; an entry that matches nothing fails too. Comments are
 not read.
-
-    python3 tools/control_roles.py    # exit 1 and list each one found
 """
 import re
 import sys
