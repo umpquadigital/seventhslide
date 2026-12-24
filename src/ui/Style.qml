@@ -560,6 +560,8 @@ QtObject {
     readonly property int controlH: 26
     /// A row in a grouped list (settings rows, stacks, outputs).
     readonly property int groupRowH: 40
+    /// Between the two lists of a GroupPairs.
+    readonly property int groupPairGap: 14
     /// A row in the slide editor's sidebar, whose controls are compact.
     readonly property int sidebarRowH: 32
     /// How far a switched-off row's name and tile fade (a Bible that is off).

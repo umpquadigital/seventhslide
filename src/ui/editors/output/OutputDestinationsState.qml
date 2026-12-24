@@ -28,8 +28,8 @@ QtObject {
     /// The editor said it changed during the last ``edit``, while shown.
     property bool changedWhileEditing: false
     /// The output's canvas in pixels (as General has it, saved or not): the
-    /// size a destination matches, or scales down from. A machine's, driven by
-    /// whichever output a program sends it, take a usual one's.
+    /// size a destination matches, or scales down from. Not used for a
+    /// machine's, driven by whichever output a program sends it.
     property int canvasW: 1920
     property int canvasH: 1080
 
@@ -406,10 +406,6 @@ QtObject {
         })
     }
 
-    function destMatchesOutput(dest) {
-        return !dest || !(dest.maxHeight > 0) && dest.video !== false
-    }
-
     /// The size ``dest`` is drawn at: the output's, or the tallest option no
     /// taller than its own (the canvas may have shrunk since it was picked).
     function destSize(dest) {
@@ -421,52 +417,34 @@ QtObject {
         return options.find(o => o.h <= dest.maxHeight) || options[options.length - 1]
     }
 
-    function destSizeText(dest) {
-        if (state.destAudioOnly(dest))
-            return qsTr("No video")
-        const size = state.destSize(dest)
-        if (!size)
-            return ""
-        // No width of its own: it takes its output's shape, whatever output
-        // drives it.
-        if (!(size.w > 0))
-            return state.destMatchesOutput(dest) ? qsTr("As its output") : size.label
-        return qsTr("%1 × %2").arg(size.w).arg(size.h)
-    }
-
-    /// Send ``dest``'s format to the host and show the result.
-    function setDestinationFormat(id, maxHeight, video) {
-        state.change(id, () => state.editor.setFormat(id, maxHeight, video))
-    }
-
-    /// Draw ``id`` as its output is (``on``), or let it have a size of its
-    /// own, starting from the output's.
-    function setDestinationMatchesOutput(id, on) {
-        state.setDestinationFormat(id, on ? 0 : state.canvasH, true)
-    }
-
-    /// ``dest`` can be sent as sound alone: an NDI source not matching the
-    /// output.
-    function destCanBeAudioOnly(dest) {
-        return !!dest && !!dest.soundAloneCapable && !state.destMatchesOutput(dest)
-    }
-
     function destAudioOnly(dest) {
         return !!dest && dest.video === false
     }
 
-    /// Send ``id`` as sound alone (``on``), or with its picture again.
-    function setDestinationAudioOnly(id, on) {
-        const dest = state.destinationById(id)
-        if (dest)
-            state.setDestinationFormat(id, dest.maxHeight || state.canvasH, !on)
+    /// The Size dropdown: as the output is (0), each height it can be held
+    /// to, and sound alone (-1) for one that can be sent so.
+    function destSizeChoices(dest) {
+        const sizes = state.destSizeOptions()
+        // One with no width takes the shape of whichever output drives it.
+        const pixels = size => size && size.w > 0 ? qsTr("%1 × %2").arg(size.w).arg(size.h) : ""
+        const choices = [{ value: 0, label: qsTr("Match output"), note: pixels(sizes[0]) },
+                         ...sizes.map(size => ({ value: size.h, label: size.label, note: pixels(size) }))]
+        if (dest && dest.soundAloneCapable)
+            choices.push({ value: -1, label: qsTr("Audio only"), note: "" })
+        return choices
     }
 
-    /// Draw ``id`` no taller than ``height``, in the output's shape.
-    function setDestinationSize(id, height) {
-        const dest = state.destinationById(id)
-        if (dest)
-            state.setDestinationFormat(id, height, dest.video !== false)
+    /// The one of ``destSizeChoices`` that ``dest`` has; none while the canvas
+    /// has no size to hold it to.
+    function destSizeChoice(dest) {
+        if (state.destAudioOnly(dest))
+            return -1
+        return dest && dest.maxHeight > 0 ? state.destSize(dest)?.h : 0
+    }
+
+    /// Give ``id`` one of ``destSizeChoices``, by its value.
+    function setDestinationSize(id, choice) {
+        state.change(id, () => state.editor.setFormat(id, Math.max(0, choice), choice !== -1))
     }
 
     /// The Frame rate dropdown: the usual ones, and Custom (-1).

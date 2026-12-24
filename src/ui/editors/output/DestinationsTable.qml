@@ -266,10 +266,6 @@ Item {
 
                             // Its settings on an island, as Settings' pages
                             // have them, so they stand off the dark well.
-                            GroupHeading {
-                                topGap: 0
-                                text: qsTr("Destination")
-                            }
                             GroupList {
                                 width: parent.width
 
@@ -475,10 +471,9 @@ Item {
                                 }
                             }
 
-                            // How it is drawn: as the output is unless switched
-                            // off, then smaller in its shape, or (NDI) as sound
-                            // alone. A display's smaller picture fills its
-                            // screen.
+                            // How it is drawn: as the output is, smaller in its
+                            // shape, or (NDI) as sound alone. A display's smaller
+                            // picture fills its screen.
                             GroupHeading {
                                 visible: panel.dialog.destSizable(panel.dest)
                                 text: qsTr("Format")
@@ -488,41 +483,12 @@ Item {
                                 width: parent.width
 
                                 SettingRow {
-                                    label: qsTr("Match output")
-                                    ToggleSwitch {
-                                        checked: panel.dialog.destMatchesOutput(panel.dest)
-                                        onToggled: panel.dialog.setDestinationMatchesOutput(
-                                                       panel.dest.id,
-                                                       !panel.dialog.destMatchesOutput(panel.dest))
-                                    }
-                                }
-                                SettingRow {
-                                    visible: panel.dialog.destCanBeAudioOnly(panel.dest)
-                                    label: qsTr("Audio only")
-                                    ToggleSwitch {
-                                        checked: panel.dialog.destAudioOnly(panel.dest)
-                                        onToggled: panel.dialog.setDestinationAudioOnly(
-                                                       panel.dest.id,
-                                                       !panel.dialog.destAudioOnly(panel.dest))
-                                    }
-                                }
-                                SettingRow {
                                     label: qsTr("Size")
                                     OptionField {
                                         width: panel.controlW
-                                        enabled: !panel.dialog.destMatchesOutput(panel.dest)
-                                                 && !panel.dialog.destAudioOnly(panel.dest)
-                                        text: panel.dialog.destSizeText(panel.dest)
-                                        // An option without a width takes its output's shape.
-                                        options: panel.dialog.destSizeOptions().map(o => ({
-                                            value: o.h,
-                                            label: o.label,
-                                            note: o.w > 0 ? qsTr("%1 × %2").arg(o.w).arg(o.h) : ""
-                                        }))
-                                        value: {
-                                            const size = panel.dialog.destSize(panel.dest)
-                                            return size ? size.h : undefined
-                                        }
+                                        options: panel.dialog.destSizeChoices(panel.dest)
+                                        value: panel.dialog.destSizeChoice(panel.dest)
+                                        detail: options.find(o => o.value === value)?.note ?? ""
                                         onPicked: function (value) {
                                             panel.dialog.setDestinationSize(panel.dest.id, value)
                                         }

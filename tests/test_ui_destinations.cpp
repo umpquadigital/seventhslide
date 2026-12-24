@@ -340,7 +340,7 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         {"setDestinationAlpha", true, true, false},
         {"setDestinationBmdKeying", QStringLiteral("external"), true, false},
         {"setDestinationPremultiplied", false, true, false},
-        {"setDestinationMatchesOutput", false, true, false},
+        {"setDestinationSize", 720, true, false},
         // A pick from a menu says it was not taken, so the menu stays open to
         // pick another.
         {"setDestinationBmdDevice", QStringLiteral("k"), false, true},
@@ -931,16 +931,41 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
         return scrolled_to(fields.front(), 12);
     };
     const auto size_field = [&] { return field_of("Size"); };
-    const auto shows = [&](const char* text) {
-        return size_field()->property("text").toString() == QString::fromUtf8(text);
+    // The Size field's choice, and the size it comes to.
+    const auto shows = [&](const char* choice, const char* pixels) {
+        const QQuickItem* field = size_field();
+        CHECK(field->property("text").toString() == QString::fromUtf8(choice));
+        CHECK(field->property("detail").toString() == QString::fromUtf8(pixels));
+    };
+    const auto pick_size = [&](const char* choice) {
+        click(w, centre_of(size_field()));
+        CHECK(size_field()->property("open").toBool());
+        QQuickItem* menu = nullptr;
+        for (QQuickItem* row : visible_qml_items_of(w->contentItem(), "MenuItemRow")) {
+            if (row->property("label").toString() == QString::fromUtf8(choice)) {
+                menu = row;
+            }
+        }
+        INFO(choice);
+        REQUIRE(menu != nullptr);
+        click(w, centre_of(menu));
+        CHECK_FALSE(size_field()->property("open").toBool());
+    };
+    // What the Size menu offers, each with its size.
+    const auto offered = [&](const char* id) {
+        QStringList choices;
+        const QVariant dest = call(tab.dests, "destinationById", QString::fromLatin1(id));
+        for (const auto& o : call(tab.dests, "destSizeChoices", dest).toList()) {
+            const auto m = o.toMap();
+            choices << (m.value(QStringLiteral("label")).toString() + QLatin1Char(' ')
+                        + m.value(QStringLiteral("note")).toString()).trimmed();
+        }
+        return choices;
     };
 
-    // Matching, the size is the output's and cannot be picked.
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Destination")) != nullptr);
+    // It starts as the output is.
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) != nullptr);
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
-    CHECK(shows("1920 × 1080"));
-    CHECK_FALSE(size_field()->isEnabled());
+    shows("Match output", "1920 × 1080");
 
     // Its frame rate is its own even so: 30 until another is picked.
     const auto rate_shown = [&] { return field_of("Frame rate")->property("text").toString(); };
@@ -1008,50 +1033,36 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
         return scrolled_to(control_on_row(tab.panel, label, "ToggleSwitch"), 12);
     };
 
-    // Its switch lets it have its own, starting from the output's, and the
-    // host keeps it.
-    click(w, centre_of(switch_of("Match output")));
-    CHECK(size_field()->isEnabled());
-    CHECK(shows("1920 × 1080"));
-    CHECK(stored("n1").max_height == 1080);
-
-    // The sizes: the output's, then the usual heights under it, as wide as
-    // the output's shape makes them, rounded to an even width.
-    QStringList offered;
-    for (const auto& o : call(tab.dests, "destSizeOptions").toList()) {
-        const auto m = o.toMap();
-        offered << QStringLiteral("%1x%2").arg(m.value(QStringLiteral("w")).toInt())
-                       .arg(m.value(QStringLiteral("h")).toInt());
-    }
-    CHECK(offered == QStringList{QStringLiteral("1920x1080"), QStringLiteral("1280x720"),
-                                 QStringLiteral("960x540"), QStringLiteral("854x480"),
-                                 QStringLiteral("640x360")});
-
-    // Picked from its menu.
-    click(w, centre_of(size_field()));
-    CHECK(size_field()->property("open").toBool());
-    QQuickItem* item = visible_text_under(w->contentItem(), QStringLiteral("480p"));
-    REQUIRE(item != nullptr);
-    click(w, centre_of(item));
-    CHECK_FALSE(size_field()->property("open").toBool());
-    CHECK(shows("854 × 480"));
+    // The output's own size, then the usual heights under it, as wide as the
+    // output's shape makes them, rounded to an even width; and an NDI source
+    // can carry the sound alone.
+    CHECK(offered("n1")
+          == QStringList{QStringLiteral("Match output 1920 × 1080"), QStringLiteral("1080p 1920 × 1080"),
+                         QStringLiteral("720p 1280 × 720"), QStringLiteral("540p 960 × 540"),
+                         QStringLiteral("480p 854 × 480"), QStringLiteral("360p 640 × 360"),
+                         QStringLiteral("Audio only")});
+    pick_size("480p");
+    shows("480p", "854 × 480");
     CHECK(stored("n1").max_height == 480);
 
     // A smaller canvas keeps the pick while it fits; under it, the pick is
     // the canvas's own size.
     REQUIRE(state->setProperty("canvasW", QStringLiteral("1280")));
     REQUIRE(state->setProperty("canvasH", QStringLiteral("720")));
-    CHECK(shows("854 × 480"));
+    shows("480p", "854 × 480");
     REQUIRE(state->setProperty("canvasW", QStringLiteral("800")));
     REQUIRE(state->setProperty("canvasH", QStringLiteral("450")));
-    CHECK(shows("800 × 450"));
+    shows("450p", "800 × 450");
+    // With no width typed there is no size to say.
+    REQUIRE(state->setProperty("canvasW", QString()));
+    shows("", "");
+    REQUIRE(state->setProperty("canvasW", QStringLiteral("800")));
 
-    // An NDI source not matching can carry the sound alone: no size then,
-    // and its sound is on, and stays on while it is.
+    // Sound alone has no frame rate, and its sound is on, and stays on while
+    // it is.
     CHECK(switch_of("Send audio")->isEnabled());
-    click(w, centre_of(switch_of("Audio only")));
-    CHECK_FALSE(size_field()->isEnabled());
-    CHECK(shows("No video"));
+    pick_size("Audio only");
+    shows("Audio only", "");
     CHECK_FALSE(field_of("Frame rate")->isEnabled());
     CHECK(rate_shown() == QStringLiteral("No video"));
     CHECK_FALSE(stored("n1").video);
@@ -1059,35 +1070,31 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     CHECK(switch_of("Send audio")->property("checked").toBool());
     CHECK_FALSE(switch_of("Send audio")->isEnabled());
 
-    // Matching again, it follows the output, picture and all; audio only
-    // goes with the rest of what did not match.
-    click(w, centre_of(switch_of("Match output")));
-    CHECK_FALSE(size_field()->isEnabled());
-    CHECK(shows("800 × 450"));
+    // A size again brings its picture back, and matching follows the output.
+    pick_size("360p");
+    shows("360p", "640 × 360");
     CHECK(rate_shown() == QStringLiteral("60 fps"));
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
+    CHECK(stored("n1").max_height == 360);
+    CHECK(stored("n1").video);
+    pick_size("Audio only");
+    pick_size("Match output");
+    shows("Match output", "800 × 450");
     CHECK(stored("n1").max_height == 0);
     CHECK(stored("n1").video);
-    click(w, centre_of(switch_of("Match output")));
-    CHECK(shows("800 × 450"));
-    CHECK_FALSE(switch_of("Audio only")->property("checked").toBool());
-    CHECK(stored("n1").max_height == 450);
 
     // A display has a size of its own too (drawn smaller, filling its
     // screen), but only NDI carries sound alone.
     select("d1");
-    CHECK_FALSE(size_field()->isEnabled());
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
-    click(w, centre_of(switch_of("Match output")));
-    CHECK(size_field()->isEnabled());
-    CHECK(stored("d1").max_height == 450);
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
+    shows("Match output", "800 × 450");
+    CHECK_FALSE(offered("d1").contains(QStringLiteral("Audio only")));
+    pick_size("360p");
+    CHECK(stored("d1").max_height == 360);
 
     // A Blackmagic card's video mode decides its size and frame rate: no
     // choice offered.
     select("b1");
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) == nullptr);
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Match output")) == nullptr);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Size")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
 
     ui.check_no_warnings();

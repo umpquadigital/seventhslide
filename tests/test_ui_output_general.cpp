@@ -28,6 +28,8 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::control_on_row;
+using seventhslide::test::is_qml_type;
+using seventhslide::test::laid_out;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
@@ -207,6 +209,50 @@ TEST_CASE("An output's General tab switches each content type on and off",
     CHECK(videos->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK(disabled().empty());
+
+    ui.check_no_warnings();
+}
+
+TEST_CASE("An output's General tab has its short switches two across", "[ui][output-edit][general]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    OperatorUi ui(facade);
+    const GeneralTab tab(ui);
+
+    // The box the row labelled ``label`` is in, in the window.
+    const auto box = [&tab](const char* label) {
+        const QQuickItem* list = tab.on_row(label, "ToggleSwitch");
+        while (list != nullptr && !is_qml_type(list, "GroupList")) {
+            list = list->parentItem();
+        }
+        REQUIRE(list != nullptr);
+        return list->mapRectToScene(list->boundingRect());
+    };
+    const auto side_by_side = [&box](const char* left, const char* right) {
+        CHECK(box(right).left() - box(left).right() == 14);
+        CHECK(box(right).top() == box(left).top());
+    };
+    side_by_side("Songs", "Bibles");
+    CHECK(box("Browser") == box("Songs"));
+    CHECK(box("Live") == box("Bibles"));
+    side_by_side("Ignore global Blank", "Ignore global Freeze");
+    CHECK(box("Blank hides background themes").top() - box("Ignore global Blank").bottom() == 14);
+
+    // Together they are as wide as a list of full rows, as one stack alone is.
+    const QRectF full = box("Fades apply to play/pause");
+    CHECK(box("Songs").left() == full.left());
+    CHECK(box("Bibles").right() == full.right());
+    CHECK(box("Main").width() == full.width());
+
+    // The last of an odd number goes on down the first box.
+    auto* stacks = facade.library_show().stacks();
+    REQUIRE(stacks->addStack(QStringLiteral("Titles"), QStringLiteral("titles")).isEmpty());
+    REQUIRE(stacks->addStack(QStringLiteral("Notes"), QStringLiteral("titles")).isEmpty());
+    laid_out(ui.window());
+    side_by_side("Main", "Titles");
+    CHECK(box("Notes") == box("Main"));
+    CHECK(box("Main").height() > box("Titles").height());
 
     ui.check_no_warnings();
 }

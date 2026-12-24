@@ -57,10 +57,6 @@ ModalWindow {
         editor: card.machines ? card.machines.destinationEditor : null
         outputId: card.machineId
         outputName: card.machine ? String(card.machine.name) : ""
-        // Whichever output a program sends it drives it: a usual one's size
-        // is where Match output starts from when switched off.
-        canvasW: 1920
-        canvasH: 1080
         shown: card.open && card.page === "destinations"
         onReported: function (error) { shell.errorText = error }
         onRemoveAsked: function (id, message) {

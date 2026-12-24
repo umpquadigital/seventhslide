@@ -439,7 +439,7 @@ bool OutputWindowHost::set_destination_audio(const QString& dest_id, bool audio)
     }
     if (!audio && !dest->video) {
         return fail(QStringLiteral(
-            "This destination sends sound alone. Turn Audio only off to stop its sound."));
+            "This destination sends sound alone. Give it a size to stop its sound."));
     }
     dest->audio = audio;
     // The sender stays up: receivers keep the picture while the sound starts

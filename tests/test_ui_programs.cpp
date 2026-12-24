@@ -672,6 +672,15 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(call(dests, "setDestinationAudioDevice", screen.value(QStringLiteral("id")), QStringLiteral("hdmi-0"))
               .toBool());
     CHECK(repo.load_machine_destinations("lobby").front().value("audio_device", std::string()) == "hdmi-0");
+    // Its size is a height alone: whichever output drives it gives the shape.
+    const auto sizes = call(dests, "destSizeChoices", call(dests, "selectedDestination")).toList();
+    REQUIRE(sizes.size() == 8);
+    CHECK(sizes[0].toMap().value(QStringLiteral("label")) == QStringLiteral("Match output"));
+    CHECK(sizes[1].toMap().value(QStringLiteral("label")) == QStringLiteral("2160p"));
+    CHECK(sizes[1].toMap().value(QStringLiteral("note")).toString().isEmpty());
+    call(dests, "setDestinationSize", screen.value(QStringLiteral("id")), 720);
+    CHECK(repo.load_machine_destinations("lobby").front().value("max_height", 0) == 720);
+    CHECK(call(dests, "destSizeChoice", call(dests, "selectedDestination")).toInt() == 720);
     call(card, "close");
     QTest::qWait(20);
     CHECK_FALSE(card->property("open").toBool());
