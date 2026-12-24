@@ -105,12 +105,11 @@ void normalize(Document& doc);
 /// ``can_start_section`` is false.
 [[nodiscard]] EditResult set_cue_section_start(Document& doc, int index, bool on);
 
-/// Grow/shrink slide ``slide_index`` so it ends at ``last_cue`` (inclusive).
-[[nodiscard]] EditResult move_span_end(Document& doc, std::string_view output_id,
-                                       int slide_index, int last_cue);
-
-/// Place a slide thumb after ``last_cue`` on one deck (left-list drag). Shrinks
-/// earlier slides when the drop is above the current span; refuses empties.
+/// Place a slide thumb after ``last_cue`` on one deck (left-list drag): the
+/// slide ends there, and the cues it had after that go to the next slide, if
+/// there is one.
+/// Shrinks earlier slides when the drop is above the current span; refuses to
+/// leave a slide that had lines without any.
 [[nodiscard]] EditResult place_slide_thumb(Document& doc, std::string_view output_id,
                                            int slide_index, int last_cue);
 

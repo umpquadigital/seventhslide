@@ -45,7 +45,6 @@ using seventhslide::freeform::make_clock_object;
 using seventhslide::freeform::make_indicator_object;
 using seventhslide::freeform::make_table_object;
 using seventhslide::freeform::make_text_object;
-using seventhslide::freeform::move_span_end;
 using seventhslide::freeform::normalize;
 using seventhslide::freeform::place_slide_thumb;
 using seventhslide::freeform::prune_invalid_fields;
@@ -1218,21 +1217,13 @@ TEST_CASE("line-control reorder refuses a slide with no lines", "[freeform][edit
     REQUIRE(validate(doc).empty());
 }
 
-TEST_CASE("move_span_end grows and shrinks a slide's cue span", "[freeform][edit]")
-{
-    auto doc = load_doc("line_control_fortress.json");
-    REQUIRE(move_span_end(doc, "out-main", 0, 5));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 0, 0, 1, 1}));
-    REQUIRE(move_span_end(doc, "out-main", 0, 1));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 1, 1, 1, 1, 1}));
-    REQUIRE(validate(doc).empty());
-}
-
 TEST_CASE("place_slide_thumb remaps cues like the cue-map handle", "[freeform][edit]")
 {
     auto doc = load_doc("line_control_fortress.json");
     REQUIRE(place_slide_thumb(doc, "out-main", 0, 5));
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 0, 0, 1, 1}));
+    REQUIRE(place_slide_thumb(doc, "out-main", 0, 1));
+    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 1, 1, 1, 1, 1}));
     REQUIRE(validate(doc).empty());
 
     doc = load_doc("line_control_fortress.json");
@@ -1266,6 +1257,42 @@ TEST_CASE("place_slide_thumb packs earlier slides when a later thumb moves up", 
     REQUIRE(place_slide_thumb(doc, "out-main", 1, 2));
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 2, 2, 2, 2, 2}));
     REQUIRE(validate(doc).empty());
+}
+
+TEST_CASE("place_slide_thumb gives slides with no lines the lines they are dragged onto",
+          "[freeform][edit]")
+{
+    struct Drag {
+        std::vector<int> map;
+        int slide;
+        int last_cue;
+        std::vector<int> expected;  // empty: refused
+    };
+    // Four slides over five lines.
+    const std::vector<Drag> drags{
+        // The slides before it that have none get one each on the way.
+        {{0, 0, 0, 0, 3}, 3, 3, {0, 1, 2, 3, 3}},
+        {{0, 0, 0, 0, 0}, 2, 2, {0, 1, 2, 3, 3}},
+        {{0, 0, 0, 3, 3}, 1, 2, {0, 0, 1, 3, 3}},
+        // Lines past its new end go to the next slide, though it had none.
+        {{0, 0, 0, 3, 3}, 0, 0, {0, 1, 1, 3, 3}},
+        // A slide after it that has none keeps none.
+        {{0, 0, 1, 1, 1}, 1, 4, {0, 0, 1, 1, 1}},
+        // One before or after it would lose its only line.
+        {{0, 1, 2, 3, 3}, 3, 2, {}},
+        {{0, 1, 2, 3, 3}, 1, 2, {}},
+    };
+    for (const auto& drag : drags) {
+        auto doc = make_document("x", {"out-main"});
+        doc.line_control = true;
+        doc.cues.resize(5);
+        auto& deck = doc.decks[0];
+        deck.slides.resize(4);
+        deck.line_to_slide = drag.map;
+        INFO("slide " << drag.slide << " onto line " << drag.last_cue);
+        CHECK(place_slide_thumb(doc, "out-main", drag.slide, drag.last_cue).ok == !drag.expected.empty());
+        CHECK(deck.line_to_slide == (drag.expected.empty() ? drag.map : drag.expected));
+    }
 }
 
 TEST_CASE("insert_cue inherits the previous cue's slide", "[freeform][edit]")
