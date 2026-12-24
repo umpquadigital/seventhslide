@@ -8,6 +8,11 @@ const JOHN_3 = [
   'Whoever believes in him is not condemned.',
 ];
 
+/** The passages the page asked to play, in order. */
+function played(remote) {
+  return remote.commands('bible.play').map(({ args }) => `${args.book} ${args.chapter}`);
+}
+
 test.beforeEach(async ({ remote }) => {
   await remote.showLibrary('Bibles');
   await expect(remote.bibleSelect).toHaveText('Sample Bible');
@@ -40,6 +45,78 @@ test('Enter plays every verse the reference found', async ({ remote, observer })
   await observer.waitFor((s) => s.program.content === 'bible', 'the passage live');
   expect(remote.commands('bible.play').at(-1).args)
     .toMatchObject({ book: 'Psalms', chapter: 23, verseStart: 1, verseEnd: 2 });
+});
+
+test('Enter plays the reference as it reads, however soon after typing', async ({ remote }) => {
+  await remote.bibleReference.fill('Ps 23');
+  await expect(remote.verses).toHaveCount(2);
+  await remote.enterReference('John 3');
+  await expect(remote.verses).toHaveCount(3);
+  await expect.poll(() => played(remote)).toEqual(['John 3']);
+
+  // Nor are the books suggested for what was typed before its answer.
+  await remote.bibleReference.fill('Jo');
+  await expect(remote.bibleSuggestions).toHaveText(['John']);
+  await remote.enterReference('Ps 23');
+  await expect(remote.verses).toHaveCount(2);
+  await expect.poll(() => played(remote)).toEqual(['John 3', 'Psalms 23']);
+  await expect(remote.bibleReference).toHaveValue('Ps 23');
+
+  // One that finds nothing, or none at all, plays nothing.
+  await remote.enterReference('Hezekiah 1');
+  await expect(remote.libraryEmpty).toHaveText('Could not find "Hezekiah 1" in this bible.');
+  await remote.bibleReference.fill('Ps 23');
+  await expect(remote.verses).toHaveCount(2);
+  await remote.enterReference('');
+  await expect(remote.verses).toHaveCount(0);
+  await remote.enterReference('John 3');
+  await expect.poll(() => played(remote)).toEqual(['John 3', 'Psalms 23', 'John 3']);
+});
+
+test('Enter takes the book highlighted, typed on since', async ({ remote }) => {
+  await remote.bibleReference.fill('J');
+  await expect(remote.bibleSuggestions).toHaveText(['John']);
+  await remote.enterReference('Jo');
+  await expect(remote.bibleReference).toHaveValue('John ');
+  expect(played(remote)).toEqual([]);
+});
+
+test('Enter does not play an earlier reference whose verses come late', async ({ remote }) => {
+  const answers = await remote.holdAnswers('bible.resolve');
+  await remote.bibleReference.fill('Ps 23');
+  await expect.poll(answers.held).toBe(1);
+  await remote.bibleReference.fill('John 3');
+  await answers.letGo();
+  await remote.bibleReference.press('Enter');
+  await expect.poll(() => played(remote)).toEqual(['John 3']);
+});
+
+test('Enter plays once its verses come, however late', async ({ remote }) => {
+  const answers = await remote.holdAnswers('bible.resolve');
+  await remote.enterReference('John 3');
+  await expect.poll(answers.held).toBe(1);
+  // Past the pause that would have looked it up without Enter.
+  await remote.letPass(400);
+  expect(remote.commands('bible.resolve')).toHaveLength(1);
+  await answers.letGo();
+  await expect.poll(() => played(remote)).toEqual(['John 3']);
+});
+
+test('books that come after the reference was cleared are not suggested', async ({ remote }) => {
+  const answers = await remote.holdAnswers('bible.suggestBooks');
+  await remote.bibleReference.fill('Jo');
+  await expect.poll(answers.held).toBe(1);
+  await remote.bibleReferenceClear.click();
+  await answers.letGo();
+  await expect(remote.bibleSuggestions).toHaveCount(0);
+
+  // Nor are they for a moment, until typing pauses.
+  const more = await remote.holdAnswers('bible.suggestBooks');
+  await remote.bibleReference.fill('Jo');
+  await expect.poll(more.held).toBe(1);
+  await remote.bibleReference.fill('');
+  await more.letGo();
+  expect(await remote.bibleSuggestions.count()).toBe(0);
 });
 
 test('a reference that finds nothing says why, unless books are suggested', async ({ remote }) => {
