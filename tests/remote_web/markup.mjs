@@ -2,26 +2,13 @@
 // stylesheet styles is used by index.html or a module (dead rules go), every
 // token tokens.css defines is used, and every element a module finds by id
 // (`$('id')`) exists. lint.mjs runs it.
-//
-//     node markup.mjs
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(here, '..', '..', 'src', 'remote', 'web');
-
-function readDir(dir, ext) {
-  return fs.readdirSync(path.join(web, dir))
-    .filter((f) => f.endsWith(ext))
-    .map((f) => ({ file: `${dir}/${f}`, text: fs.readFileSync(path.join(web, dir, f), 'utf8') }));
-}
+import { clientFiles, read } from './tree.mjs';
 
 export function checkMarkup() {
-  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
-  const modules = readDir('js', '.js');
-  const sheets = readDir('css', '.css');
+  const html = read('src/remote/web/index.html');
+  const modules = clientFiles('js');
+  const sheets = clientFiles('css');
   const code = [html, ...modules.map((m) => m.text)].join('\n');
   // Every word the markup and modules say, as a class could be named.
   const words = new Set(code.match(/[\w-]+/g));
@@ -53,10 +40,4 @@ export function checkMarkup() {
     }
   }
   return problems;
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const problems = checkMarkup();
-  for (const p of problems) console.error(p);
-  process.exit(problems.length ? 1 : 0);
 }

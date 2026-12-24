@@ -1,11 +1,6 @@
-// What CTest runs as remote_web_lint (tests/CMakeLists.txt): that every
-// remote command is answered for (commands.mjs), every glyph the client
-// draws exists (glyphs.mjs), its markup, stylesheets and modules agree
-// (markup.mjs) and every picture it asks for is served (thumbs.mjs),
-// then ESLint over the
-// bundled client and these tests, or a skip when it is not installed here.
-// Above all ESLint finds a name used and never declared or imported, which
-// the browser would report only when that line runs.
+// What CTest runs as remote_web_lint (tests/CMakeLists.txt): the four checks
+// below, each said in its own file, then ESLint over the bundled client and
+// these tests, or a skip when it is not installed here (README.md).
 //
 //     node lint.mjs [eslint arguments]
 

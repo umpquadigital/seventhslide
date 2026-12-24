@@ -3,7 +3,7 @@
 // library of its own.
 //
 //     SEVENTHSLIDE_REMOTE_FIXTURE_DIR=out SEVENTHSLIDE_REMOTE_FIXTURE_PORT=18731
-//     ./seventhslide_tests_remote "[.remote_web]"
+//     ./seventhslide_tests_remote_app "[.remote_web]"
 //
 // SEVENTHSLIDE_REMOTE_FIXTURE_SONGS=N adds N songs ("Hymn 001" ...), for a
 // test of a list longer than a page.
