@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::test {
@@ -61,6 +62,20 @@ namespace seventhslide::test {
     for (const auto& item : line.items) {
         if (item.kind == layout::ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty()) {
             out.push_back(*item.cell.chord);
+        }
+    }
+    return out;
+}
+
+/// ``chord_names`` of each of ``lines``, laid out or painted, one after the
+/// other.
+template <class Lines>
+[[nodiscard]] std::vector<std::string> chord_names_of(const Lines& lines)
+{
+    std::vector<std::string> out;
+    for (const auto& line : lines) {
+        for (auto& name : chord_names(line.chords)) {
+            out.push_back(std::move(name));
         }
     }
     return out;

@@ -301,13 +301,7 @@ struct SongCase {
 
 constexpr SongCase k_songs[] = {
     {"chords", "We Have This Hope",
-     "---[Verse:1]---\n"
-     "[G]Soon the heavens will [C]open [G]wide,\n"
-     "Christ will [D]come to claim His [G]bride.\n"
-     "All the [C]universe will [G]sing,\n"
-     "Halle[Em]lujah! [D]Christ is [G]King!\n"
-     "We have this hope, this faith and God's great love.\n"
-     "We are united in Christ.\n",
+     seventhslide::test::k_sample_song_lyrics,
      "v1"},
     {"long_lines", "Amazing Grace",
      "---[Verse:1]---\n"

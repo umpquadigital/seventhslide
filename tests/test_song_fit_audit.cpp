@@ -43,21 +43,14 @@
 #include <string>
 #include <vector>
 
-using seventhslide::layout::ChordItemKind;
 using seventhslide::test::chord_names;
+using seventhslide::test::chord_names_of;
 using seventhslide::test::words_only;
 
 namespace {
 
 constexpr const char* k_songs[] = {
-    // The designer's sample.
-    "---[Verse:1]---\n"
-    "[G]Soon the heavens will [C]open [G]wide,\n"
-    "Christ will [D]come to claim His [G]bride.\n"
-    "All the [C]universe will [G]sing,\n"
-    "Halle[Em]lujah! [D]Christ is [G]King!\n"
-    "We have this hope, this faith and God's great love.\n"
-    "We are united in Christ.\n",
+    seventhslide::test::k_sample_song_lyrics,
     // Long lines, long chord names, chords alone, inside words and at the end,
     // styled words, sentences and clauses to split at.
     "---[Verse:1]---\n"
@@ -172,29 +165,27 @@ struct Look {
 [[nodiscard]] std::vector<std::string> song_chords(std::string_view song)
 {
     std::vector<std::string> out;
-    std::size_t start = 0;
-    while (start < song.size()) {
-        auto nl = song.find('\n', start);
-        if (nl == std::string_view::npos) {
-            nl = song.size();
-        }
-        const auto line = song.substr(start, nl - start);
+    for (const auto line : seventhslide::util::split(song, "\n")) {
         if (!line.starts_with("---[")) {
             for (auto& name : chord_names(seventhslide::layout::parse_chord_line(line))) {
                 out.push_back(std::move(name));
             }
         }
-        start = nl + 1;
     }
     return out;
 }
 
-/// A slide's rows as words and chords, whichever box drew them.
-struct PaintedRow {
-    std::string words;
-    std::vector<std::string> chords;
-    [[nodiscard]] bool operator==(const PaintedRow&) const = default;
-};
+/// A slide's row as its words and then its chords, ``Amazinggrace [G][D]``,
+/// whichever box drew it. No space is in the words, so chords drawn as words
+/// do not read as chords.
+[[nodiscard]] std::string painted_row(std::string row, const std::vector<std::string>& chords)
+{
+    row += ' ';
+    for (const auto& chord : chords) {
+        row += "[" + chord + "]";
+    }
+    return row;
+}
 
 /// The text a row reads, for messages.
 [[nodiscard]] std::string row_text(const seventhslide::scene::SceneTextLine& row)
@@ -224,17 +215,13 @@ void audit_song_fit(const std::vector<Look>& audited,
                 seventhslide::build::compute_song_layout(theme, measurer, song, "v1 c1");
 
             // No chord lost, in parts or whole.
-            std::vector<std::string> laid_chords;
             for (const auto& ln : layout.lines) {
-                for (auto& name : chord_names(ln.chords)) {
-                    laid_chords.push_back(std::move(name));
-                }
                 if (!ln.chord_text.empty()) {
                     CHECK(seventhslide::layout::strip_chords(ln.chord_text) == ln.text);
                 }
             }
             if (look.show_chords) {
-                CHECK(laid_chords == song_chords(song));
+                CHECK(chord_names_of(layout.lines) == song_chords(song));
             }
 
             // Every line is shown, and is active on exactly one slide.
@@ -287,26 +274,16 @@ void audit_song_fit(const std::vector<Look>& audited,
                                                          .letter_spacing = look.letter_spacing};
                     const auto chord_font = seventhslide::layout::chord_font(font, chord_style);
                     // Only one character or one chord name may be wider than the box.
-                    bool uncuttable = false;
-                    if (row.has_chords) {
-                        const auto& items = row.chords.items;
-                        uncuttable = items.size() == 1
-                            && (seventhslide::util::utf8_length(items[0].cell.syllable) <= 1
-                                || (items[0].cell.chord
-                                    && measurer.measure_width(*items[0].cell.chord, chord_font)
-                                           > theme.song.width));
-                        // A chord that overhangs its word, alone in the row.
-                        if (!uncuttable) {
-                            for (const auto& item : items) {
-                                uncuttable = uncuttable
-                                    || (item.kind == ChordItemKind::Cell && item.cell.chord
-                                        && measurer.measure_width(*item.cell.chord, chord_font)
-                                               > theme.song.width);
-                            }
-                        }
-                    } else {
-                        uncuttable = seventhslide::util::utf8_length(row_text(row)) <= 1;
-                    }
+                    const auto& items = row.chords.items;
+                    const auto wide_chord = [&](const seventhslide::layout::ChordLineItem& item) {
+                        return item.cell.chord
+                            && measurer.measure_width(*item.cell.chord, chord_font) > theme.song.width;
+                    };
+                    const bool uncuttable = row.has_chords
+                        ? (items.size() == 1
+                           && seventhslide::util::utf8_length(items[0].cell.syllable) <= 1)
+                            || std::ranges::any_of(items, wide_chord)
+                        : seventhslide::util::utf8_length(row_text(row)) <= 1;
                     INFO("row: " << row_text(row));
                     CHECK((row.metrics->width <= theme.song.width + 0.01 || uncuttable));
                 }
@@ -373,12 +350,12 @@ void check_converted_output(const seventhslide::build::SlideBuildResult& built,
                                                                static_cast<int>(g), &measurer);
         seventhslide::scene::measure_text_content(text, measurer);
         double song_height = 0.0;
-        std::vector<PaintedRow> song_rows;
+        std::vector<std::string> song_rows;
         for (const auto& row : text.lines) {
             song_height += row.margin_top_px + row.metrics->height;
-            song_rows.push_back({words_only(row_text(row)),
-                                 row.has_chords ? chord_names(row.chords)
-                                                : std::vector<std::string>{}});
+            song_rows.push_back(painted_row(words_only(row_text(row)),
+                                            row.has_chords ? chord_names(row.chords)
+                                                           : std::vector<std::string>{}));
         }
         for (const auto& obj : deck.slides[g].objects) {
             if (!obj.cue_linked) {
@@ -387,35 +364,23 @@ void check_converted_output(const seventhslide::build::SlideBuildResult& built,
             const auto box = seventhslide::freeform::compile_text_object(
                 doc, deck, static_cast<int>(g), obj, values, measurer);
             const auto laid = seventhslide::layout::lay_out_overlay(box, measurer);
-            std::vector<PaintedRow> freeform_rows;
+            std::vector<std::string> freeform_rows;
             for (const auto& row : laid.rows) {
-                PaintedRow painted;
+                std::string words;
                 for (const auto& run : row.runs) {
                     if (run.text != "-") {
-                        painted.words += words_only(run.text);
+                        words += words_only(run.text);
                     }
                 }
+                std::vector<std::string> chords;
                 for (const auto& chord : row.chords) {
-                    painted.chords.push_back(chord.text);
+                    chords.push_back(chord.text);
                 }
-                freeform_rows.push_back(std::move(painted));
+                freeform_rows.push_back(painted_row(std::move(words), chords));
             }
             ++slides;
-            const auto read_rows = [](const std::vector<PaintedRow>& rows) {
-                std::string out;
-                for (const auto& row : rows) {
-                    out += row.words;
-                    for (const auto& chord : row.chords) {
-                        out += "[" + chord + "]";
-                    }
-                    out += " | ";
-                }
-                return out;
-            };
-            INFO("output " << o << ", slide " << g << ": song " << song_rows.size() << " rows "
-                           << song_height << " px: " << read_rows(song_rows) << "\nfreeform "
-                           << freeform_rows.size() << " rows " << laid.height
-                           << " px: " << read_rows(freeform_rows));
+            INFO("output " << o << ", slide " << g << ": song " << song_height << " px, freeform "
+                           << laid.height << " px");
             CHECK(song_rows == freeform_rows);
             CHECK(std::abs(laid.height - song_height) <= 1.0);
             // The same place on every row: as wide, on the same baseline.
@@ -424,7 +389,7 @@ void check_converted_output(const seventhslide::build::SlideBuildResult& built,
                 for (std::size_t r = 0; r < laid.rows.size(); ++r) {
                     const auto& song_row = text.lines[r];
                     y += song_row.margin_top_px;
-                    INFO("row " << r << ": " << song_rows[r].words);
+                    INFO("row " << r << ": " << song_rows[r]);
                     CHECK(std::abs(laid.rows[r].width - song_row.metrics->width) <= 1.0);
                     CHECK(std::abs(laid.rows[r].y - y) <= 1.0);
                     if (!laid.rows[r].runs.empty()) {

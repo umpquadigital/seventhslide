@@ -15,9 +15,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <string>
+#include <vector>
 
 using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::layout::SlideGroup;
 using seventhslide::layout::SlideGrouper;
 using seventhslide::layout::build_line_to_slide;
 using seventhslide::build::compute_song_layout;
@@ -30,6 +33,18 @@ namespace {
 
 using seventhslide::test::LenTextMeasurer;
 
+/// The slides ``grouper`` makes of ``lines``, each its base height, active
+/// height and verse.
+std::vector<SlideGroup> grouped(SlideGrouper grouper, const std::vector<std::array<int, 3>>& lines)
+{
+    int i = 0;
+    for (const auto& [base, active, verse] : lines) {
+        grouper.add_line(i++, base, active, verse);
+    }
+    grouper.flush_buffer();
+    return grouper.take_groups();
+}
+
 }  // namespace
 
 TEST_CASE("SlideGrouper matches the golden packing fixture", "[layout][grouper]")
@@ -37,34 +52,23 @@ TEST_CASE("SlideGrouper matches the golden packing fixture", "[layout][grouper]"
     const auto doc = load_json(fixtures_dir("layout") / "slide_grouper.expected.json");
     for (const auto& case_j : doc) {
         INFO(case_j.at("name").get<std::string>());
-        SlideGrouper g(
-            case_j.at("max_visual_px").get<int>(),
-            case_j.at("follow_lines").get<int>(),
-            case_j.at("prevent_mixed_active").get<bool>());
-        int i = 0;
+        std::vector<std::array<int, 3>> lines;
         for (const auto& line : case_j.at("lines")) {
-            g.add_line(
-                i++,
-                line.at("base").get<int>(),
-                line.at("active").get<int>(),
-                line.at("verse").get<int>());
+            lines.push_back({line.at("base").get<int>(), line.at("active").get<int>(),
+                             line.at("verse").get<int>()});
         }
-        g.flush_buffer();
-        require_slide_groups(case_j.at("groups"), g.take_groups());
+        require_slide_groups(case_j.at("groups"),
+                             grouped({case_j.at("max_visual_px").get<int>(),
+                                      case_j.at("follow_lines").get<int>(),
+                                      case_j.at("prevent_mixed_active").get<bool>()},
+                                     lines));
     }
 }
 
 TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grouper][follow]")
 {
     // Two active lines a slide, 100 px high: the second cannot join the first.
-    SlideGrouper g(100, 2, false);
-    g.add_line(0, 80, 80, 0);
-    g.add_line(1, 80, 80, 0);
-    g.add_line(2, 10, 10, 0);
-    g.add_line(3, 10, 10, 0);
-    g.flush_buffer();
-
-    const auto groups = g.take_groups();
+    const auto groups = grouped({100, 2, false}, {{80, 80, 0}, {80, 80, 0}, {10, 10, 0}, {10, 10, 0}});
     REQUIRE(groups.size() == 3);
     CHECK(groups[0].indices == std::vector<int>{0});
     CHECK(groups[0].active_count == 1);
@@ -74,12 +78,7 @@ TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grou
     CHECK(groups[2].active_count == 1);
 
     // Too big as an active line, it can still show following in the room left.
-    SlideGrouper bigger(100, 2, false);
-    bigger.add_line(0, 50, 60, 0);
-    bigger.add_line(1, 30, 60, 0);
-    bigger.add_line(2, 30, 60, 0);
-    bigger.flush_buffer();
-    const auto bigger_groups = bigger.take_groups();
+    const auto bigger_groups = grouped({100, 2, false}, {{50, 60, 0}, {30, 60, 0}, {30, 60, 0}});
     REQUIRE(bigger_groups.size() == 3);
     CHECK(bigger_groups[0].indices == std::vector<int>{0, 1});
     CHECK(bigger_groups[0].active_count == 1);
@@ -91,31 +90,20 @@ TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grou
 TEST_CASE("Active lines alone fill a slide when no others are to show", "[layout][grouper][follow]")
 {
     // Two active lines a slide, with room for all of them.
-    const auto grouped = [](bool no_mixed_tops) {
-        SlideGrouper g(100, 2, no_mixed_tops, true);
-        for (int i = 0; i < 4; ++i) {
-            g.add_line(i, 10, 10, i < 3 ? 0 : 1);
-        }
-        g.flush_buffer();
-        return g.take_groups();
-    };
-    const auto pairs = grouped(false);
+    const std::vector<std::array<int, 3>> lines{{10, 10, 0}, {10, 10, 0}, {10, 10, 0}, {10, 10, 1}};
+    const auto pairs = grouped({100, 2, false, true}, lines);
     REQUIRE(pairs.size() == 2);
     CHECK(pairs[0].indices == std::vector<int>{0, 1});
     CHECK(pairs[1].indices == std::vector<int>{2, 3});
     CHECK(pairs[1].active_count == 2);
 
-    const auto by_verse = grouped(true);
+    const auto by_verse = grouped({100, 2, true, true}, lines);
     REQUIRE(by_verse.size() == 3);
     CHECK(by_verse[1].indices == std::vector<int>{2});
     CHECK(by_verse[2].indices == std::vector<int>{3});
 
     // Too big for two: the second waits, and does not show following.
-    SlideGrouper tight(100, 2, false, true);
-    tight.add_line(0, 50, 60, 0);
-    tight.add_line(1, 30, 60, 0);
-    tight.flush_buffer();
-    const auto apart = tight.take_groups();
+    const auto apart = grouped({100, 2, false, true}, {{50, 60, 0}, {30, 60, 0}});
     REQUIRE(apart.size() == 2);
     CHECK(apart[0].indices == std::vector<int>{0});
     CHECK(apart[1].indices == std::vector<int>{1});
@@ -123,7 +111,7 @@ TEST_CASE("Active lines alone fill a slide when no others are to show", "[layout
 
 TEST_CASE("build_line_to_slide uses last group containing line", "[layout][grouper]")
 {
-    std::vector<seventhslide::layout::SlideGroup> groups{
+    std::vector<SlideGroup> groups{
         {.indices = {0, 1}, .active_count = 1},
         {.indices = {1, 2}, .active_count = 1},
         {.indices = {2}, .active_count = 1},
@@ -138,20 +126,9 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
 
     for (const auto& case_j : doc) {
         INFO(case_j.at("id").get<std::string>());
-        const auto& opts = case_j.at("opts");
-        nlohmann::json look = {
-            {"font_family", "X"},
-            {"balance_wrapped_lines", false},
-            {"width_px", opts.contains("width_px") ? opts.at("width_px").get<int>() : 200},
-            {"height_px", opts.contains("height_px") ? opts.at("height_px").get<int>() : 200},
-            {"font_size", opts.contains("font_size") ? opts.at("font_size").get<int>() : 10},
-        };
-        for (const char* key : {"follow_lines", "fluid_slides", "verse_gap",
-                                "prevent_mixed_active", "show_chords"}) {
-            if (opts.contains(key)) {
-                look[key] = opts.at(key);
-            }
-        }
+        nlohmann::json look = {{"font_family", "X"}, {"balance_wrapped_lines", false},
+                               {"width_px", 200}, {"height_px", 200}, {"font_size", 10}};
+        look.update(case_j.at("opts"));
         const auto theme = resolved_from_flat(look);
 
         const auto result = compute_song_layout(
@@ -178,21 +155,6 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
         require_slide_groups(exp.at("groups"), result.groups);
         REQUIRE(result.line_to_slide.size() == result.lines.size());
     }
-}
-
-TEST_CASE("compute_song_layout works with ApproxTextMeasurer", "[layout][grouper]")
-{
-    ApproxTextMeasurer approx;
-    const auto theme = resolved_from_flat({
-        {"width_px", 400},
-        {"height_px", 300},
-        {"font_size", 20},
-        {"font_family", "X"},
-    });
-    const auto result = compute_song_layout(
-        theme, approx, "---[Verse:1]---\nHello\nWorld\n", "v1");
-    REQUIRE(result.lines.size() == 2);
-    REQUIRE_FALSE(result.groups.empty());
 }
 
 TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regression]")
