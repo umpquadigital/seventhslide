@@ -34,33 +34,23 @@
 #include <string>
 #include <utility>
 
+using seventhslide::layout::OverlayBox;
 using seventhslide::layout::parse_chord_line;
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
-using seventhslide::model::TextStyle;
+using seventhslide::render::paint_overlay_box;
 using seventhslide::render::paint_scene_objects;
 using seventhslide::render::paint_text_content;
 using seventhslide::render::render_scene_frame_image;
 #include "scene_object_helpers.hpp"
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneObject;
 using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::count_pixels;
 
 namespace {
-
-/// Each of ``overlay``'s boxes, in order, as a title slide's paint.
-void paint_overlay_scene(QPainter& painter,
-                         const seventhslide::layout::OverlayScene& overlay,
-                         const seventhslide::render::PaintContext& ctx = {})
-{
-    for (const auto& box : overlay.boxes) {
-        seventhslide::render::paint_overlay_box(painter, box, ctx);
-    }
-}
 
 [[nodiscard]] QImage paint_onto_black(const std::function<void(QPainter&)>& paint, QSize size = {800, 400})
 {
@@ -125,30 +115,21 @@ void paint_overlay_scene(QPainter& painter,
 
 [[nodiscard]] SceneTextContent make_line_box(SceneTextBoxStyle box, const std::string& text)
 {
-    SceneTextContent content;
-    content.box = std::move(box);
-    SceneTextLine line;
-    line.runs = RichLine{TextSpan{text, {}}};
-    content.lines.push_back(std::move(line));
-    return content;
+    return {.box = std::move(box), .lines = {SceneTextLine{.runs = {TextSpan{text, {}}}}}};
 }
 
 /// ``words`` in white from the top left of a box ``width`` by ``height``.
 [[nodiscard]] SceneTextContent sample_text(const std::string& family, int size, bool bold, const std::string& words,
                                            int width, int height)
 {
-    SceneTextBoxStyle box;
-    box.x = 0;
-    box.y = 0;
-    box.width = width;
-    box.height = height;
-    box.font_family = family;
-    box.font_size = size;
-    box.color = "#ffffff";
-    box.align = "left";
-    box.valign = "top";
-    box.bold = bold;
-    return make_line_box(std::move(box), words);
+    return make_line_box({.width = width,
+                          .height = height,
+                          .font_family = family,
+                          .font_size = size,
+                          .bold = bold,
+                          .align = "left",
+                          .valign = "top"},
+                         words);
 }
 
 /// A Freeform frame with one clock on it, a 24-hour one 10 px from the top left.
@@ -216,38 +197,18 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
 
     SECTION("centered line produces ink")
     {
-        SceneTextBoxStyle box;
-        box.x = 0;
-        box.y = 0;
-        box.width = 400;
-        box.height = 200;
-        box.font_family = "Liberation Sans";
-        box.font_size = 48;
-        box.color = "#ffffff";
-        box.align = "center";
-        box.valign = "middle";
-
-        const QImage img = paint_onto_black(
-            [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Hello")); }, {400, 200});
+        const auto text = make_line_box({.width = 400, .height = 200}, "Hello");
+        const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {400, 200});
 
         REQUIRE(count_ink(img) > 50);
     }
 
     SECTION("overflow is clipped to the box")
     {
-        SceneTextBoxStyle box;
-        box.x = 40;
-        box.y = 40;
-        box.width = 80;
-        box.height = 36;
-        box.font_family = "Liberation Sans";
-        box.font_size = 64;
-        box.color = "#ffffff";
-        box.align = "left";
-        box.valign = "top";
-
-        const QImage img = paint_onto_black(
-            [&](QPainter& p) { paint_text_content(p, make_line_box(box, "CLIPME")); }, {240, 180});
+        const auto text = make_line_box(
+            {.x = 40, .y = 40, .width = 80, .height = 36, .font_size = 64, .align = "left", .valign = "top"},
+            "CLIPME");
+        const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {240, 180});
 
         REQUIRE(any_ink_in(img, 40, 40, 120, 76));
         REQUIRE_FALSE(any_ink_outside(img, 40, 40, 120, 76));
@@ -256,19 +217,8 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
     SECTION("left vs right align shifts ink")
     {
         auto paint_align = [](const std::string& align) {
-            SceneTextBoxStyle box;
-            box.x = 0;
-            box.y = 0;
-            box.width = 400;
-            box.height = 120;
-            box.font_family = "Liberation Sans";
-            box.font_size = 40;
-            box.color = "#ffffff";
-            box.align = align;
-            box.valign = "middle";
-
-            return paint_onto_black(
-                [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Align")); }, {400, 120});
+            const auto text = make_line_box({.width = 400, .height = 120, .font_size = 40, .align = align}, "Align");
+            return paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {400, 120});
         };
 
         const QImage left = paint_align("left");
@@ -279,19 +229,8 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
     SECTION("top vs bottom valign shifts ink")
     {
         auto paint_valign = [](const std::string& valign) {
-            SceneTextBoxStyle box;
-            box.x = 0;
-            box.y = 0;
-            box.width = 300;
-            box.height = 240;
-            box.font_family = "Liberation Sans";
-            box.font_size = 36;
-            box.color = "#ffffff";
-            box.align = "center";
-            box.valign = valign;
-
-            return paint_onto_black(
-                [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Vert")); }, {300, 240});
+            const auto text = make_line_box({.width = 300, .height = 240, .font_size = 36, .valign = valign}, "Vert");
+            return paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {300, 240});
         };
 
         const QImage top = paint_valign("top");
@@ -302,16 +241,8 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
     SECTION("chord line paints without crash")
     {
         SceneTextContent content;
-        content.box.width = 500;
-        content.box.height = 160;
-        content.box.font_family = "Liberation Sans";
-        content.box.font_size = 40;
-        content.box.color = "#ffffff";
-        content.box.align = "left";
-        content.box.valign = "top";
-
-        SceneTextLine line{.chords = parse_chord_line("[C]Hello [G]world"), .has_chords = true};
-        content.lines.push_back(std::move(line));
+        content.box = {.width = 500, .height = 160, .font_size = 40, .align = "left", .valign = "top"};
+        content.lines = {SceneTextLine{.chords = parse_chord_line("[C]Hello [G]world"), .has_chords = true}};
 
         const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {500, 160});
         REQUIRE(count_ink(img) > 50);
@@ -328,14 +259,10 @@ TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][l
     frame.canvas_height = 200;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
-    SceneTextContent text;
-    text.box = {40, 40, 320, 120, "Liberation Sans", 20};
+    auto text = make_line_box({.x = 40, .y = 40, .width = 320, .height = 120, .font_size = 20}, "Hi");
     text.box.fill.color = "#0000ff";
     text.box.line.color = "#ff0000";
     text.box.line.width = 4;
-    SceneTextLine line;
-    line.runs = {TextSpan{"Hi", {}}};
-    text.lines = {line};
     frame.text = text;
 
     const auto render = [&frame] {
@@ -375,27 +302,9 @@ TEST_CASE("paint_text_content raises bible verse superscript spans", "[render][b
 
     auto paint = [](int rise_pct) {
         SceneTextContent content;
-        content.box.width = 400;
-        content.box.height = 120;
-        content.box.font_family = "Liberation Sans";
-        content.box.font_size = 48;
-        content.box.color = "#ffffff";
-        content.box.align = "left";
-        content.box.valign = "bottom";
-
-        SceneTextLine line;
-        TextSpan verse;
-        verse.text = "3:16";
-        verse.style.size_pct = 50;
-        verse.style.baseline_rise_pct = rise_pct;
-        verse.style.margin_right_pct = 40;
-        verse.style.color = "#ffffff";
-        line.runs.push_back(std::move(verse));
-        TextSpan body;
-        body.text = "AAAA";
-        line.runs.push_back(std::move(body));
-        content.lines.push_back(std::move(line));
-
+        content.box = {.width = 400, .height = 120, .align = "left", .valign = "bottom"};
+        const TextSpan verse{"3:16", {.size_pct = 50, .baseline_rise_pct = rise_pct, .margin_right_pct = 40}};
+        content.lines = {SceneTextLine{.runs = {verse, TextSpan{"AAAA", {}}}}};
         return paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {400, 120});
     };
 
@@ -410,32 +319,10 @@ TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
     seventhslide::test::ensure_qt_application();
 
     auto paint = [](int rise_pct) {
-        seventhslide::layout::OverlayScene overlay;
-        seventhslide::layout::OverlayBox box;
-        box.x = 0;
-        box.y = 0;
-        box.w = 400;
-        box.h = 120;
-        box.font_family = "Liberation Sans";
-        box.font_size = 48;
-        box.font_color = "#ffffff";
-        box.text_align = "left";
-        box.vertical_align = "bottom";
-
-        seventhslide::model::RichLine line;
-        seventhslide::model::TextSpan verse;
-        verse.text = "3:16";
-        verse.style.size_pct = 50;
-        verse.style.baseline_rise_pct = rise_pct;
-        verse.style.color = "#ffffff";
-        line.push_back(std::move(verse));
-        seventhslide::model::TextSpan body;
-        body.text = "AAAA";
-        line.push_back(std::move(body));
-        box.lines.push_back(std::move(line));
-        overlay.boxes.push_back(std::move(box));
-
-        return paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {400, 120});
+        OverlayBox box{{0, 0, 400, 120}, {.text_align = "left", .vertical_align = "bottom"}};
+        const TextSpan verse{"3:16", {.size_pct = 50, .baseline_rise_pct = rise_pct}};
+        box.lines = {RichLine{verse, TextSpan{"AAAA", {}}}};
+        return paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {400, 120});
     };
 
     const QImage baseline = paint(0);
@@ -447,21 +334,9 @@ TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    seventhslide::layout::OverlayScene overlay;
-    seventhslide::layout::OverlayBox box;
-    box.x = 20;
-    box.y = 20;
-    box.w = 200;
-    box.h = 80;
-    box.font_family = "Liberation Sans";
-    box.font_size = 32;
-    box.font_color = "#ffffff";
-    box.text_align = "center";
-    box.vertical_align = "middle";
-    box.lines.push_back({seventhslide::model::TextSpan{"Title", {}}});
-    overlay.boxes.push_back(std::move(box));
-
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {400, 200});
+    OverlayBox box{{20, 20, 200, 80}, {.font_size = 32}};
+    box.lines = {RichLine{TextSpan{"Title", {}}}};
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {400, 200});
 
     REQUIRE(any_ink_in(img, 20, 20, 220, 100));
     REQUIRE_FALSE(any_ink_outside(img, 20, 20, 220, 100));
@@ -471,24 +346,10 @@ TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
 {
     seventhslide::test::ensure_qt_application();
 
-    seventhslide::layout::OverlayScene overlay;
-    seventhslide::layout::OverlayBox box;
-    box.x = 10;
-    box.y = 10;
-    box.w = 120;
-    box.h = 160;
-    box.font_family = "Liberation Sans";
-    box.font_size = 28;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
-    box.vertical_align = "top";
-    box.line_height = 1.15;
+    OverlayBox box{{10, 10, 120, 160}, {.font_size = 28, .text_align = "left", .vertical_align = "top"}};
     // Wider than one line at 28px in a 120px box - must wrap (word + break-word).
-    box.lines.push_back({seventhslide::model::TextSpan{
-        "Amazing Grace How Sweet the Sound That Saved", {}}});
-    overlay.boxes.push_back(std::move(box));
-
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {200, 200});
+    box.lines = {RichLine{TextSpan{"Amazing Grace How Sweet the Sound That Saved", {}}}};
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {200, 200});
 
     REQUIRE(any_ink_in(img, 10, 10, 130, 170));
     REQUIRE_FALSE(any_ink_outside(img, 10, 10, 130, 170));
@@ -511,19 +372,7 @@ TEST_CASE("a frame's body paints, and a blank frame's does not", "[render]")
     frame.canvas_height = 300;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
-
-    SceneTextContent text;
-    text.box.width = 400;
-    text.box.height = 300;
-    text.box.font_family = "Liberation Sans";
-    text.box.font_size = 48;
-    text.box.color = "#ffffff";
-    text.box.align = "center";
-    text.box.valign = "middle";
-    SceneTextLine line;
-    line.runs = RichLine{TextSpan{"Live", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = text;
+    frame.text = make_line_box({.width = 400, .height = 300}, "Live");
 
     SECTION("normal frame paints ink")
     {
@@ -543,20 +392,9 @@ TEST_CASE("a body span rgb() paints that color, not the box color", "[render][co
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneTextContent text;
-    text.box.width = 200;
-    text.box.height = 80;
-    text.box.font_family = "Liberation Sans";
-    text.box.font_size = 64;
+    auto text = sample_text("Liberation Sans", 64, false, "M", 200, 80);
     text.box.color = "#0000ff";
-    text.box.align = "left";
-    text.box.valign = "top";
-    SceneTextLine line;
-    TextStyle style;
-    style.color = "rgb(255, 0, 0)";
-    line.runs = RichLine{TextSpan{"M", style}};
-    text.lines.push_back(std::move(line));
-
+    text.lines[0].runs[0].style.color = "rgb(255, 0, 0)";
     const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {200, 80});
 
     REQUIRE(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) < 40 && qBlue(px) < 40; }) > 0);
@@ -576,20 +414,9 @@ TEST_CASE("a themed text element paints in its box", "[render]")
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
 
-    seventhslide::layout::OverlayBox box;
-    box.x = 10;
-    box.y = 220;
-    box.w = 380;
-    box.h = 70;
-    box.font_family = "Liberation Sans";
-    box.font_size = 28;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
-    box.vertical_align = "middle";
-    box.lines.push_back({seventhslide::model::TextSpan{"John 3:16", {}}});
-    box.lines.push_back({seventhslide::model::TextSpan{"KJV", {}}});
-    SceneObject so{.id = "te_bible_ref", .text = box};
-    frame.objects.push_back(std::move(so));
+    OverlayBox box{{10, 220, 380, 70}, {.font_size = 28, .text_align = "left"}};
+    box.lines = {RichLine{TextSpan{"John 3:16", {}}}, RichLine{TextSpan{"KJV", {}}}};
+    frame.objects.push_back({.id = "te_bible_ref", .text = std::move(box)});
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
 
@@ -604,20 +431,9 @@ TEST_CASE("a themed text element and clock paint together", "[render]")
     auto frame = clock_frame(28);
     frame.mode = SceneMode::Song;
 
-    seventhslide::layout::OverlayBox box;
-    box.x = 10;
-    box.y = 220;
-    box.w = 380;
-    box.h = 70;
-    box.font_family = "Liberation Sans";
-    box.font_size = 20;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
-    box.vertical_align = "middle";
-    box.lines.push_back({seventhslide::model::TextSpan{"Writer", {}}});
-    box.lines.push_back({seventhslide::model::TextSpan{"© 2020", {}}});
-    SceneObject text_obj{.id = "te_copyright", .text = box};
-    frame.objects.push_back(std::move(text_obj));
+    OverlayBox box{{10, 220, 380, 70}, {.font_size = 20, .text_align = "left"}};
+    box.lines = {RichLine{TextSpan{"Writer", {}}}, RichLine{TextSpan{"© 2020", {}}}};
+    frame.objects.push_back({.id = "te_copyright", .text = std::move(box)});
 
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
@@ -757,28 +573,9 @@ TEST_CASE("an indicator object draws active verse codes", "[render]")
     frame.canvas_width = 400;
     frame.canvas_height = 300;
 
-    seventhslide::layout::OverlayBox box;
-    box.x = 10;
-    box.y = 250;
-    box.w = 200;
-    box.h = 40;
-    box.font_family = "Liberation Sans";
-    box.font_size = 24;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
-    box.vertical_align = "top";
-    seventhslide::model::RichLine line;
-    seventhslide::model::TextSpan active;
-    active.text = "V1 ";
-    active.style.bold = true;
-    seventhslide::model::TextSpan other;
-    other.text = "C1";
-    other.style.color = "#808080";
-    line.push_back(std::move(active));
-    line.push_back(std::move(other));
-    box.lines.push_back(std::move(line));
-    SceneObject so{.id = "te_indicator", .text = std::move(box)};
-    frame.objects.push_back(std::move(so));
+    OverlayBox box{{10, 250, 200, 40}, {.font_size = 24, .text_align = "left", .vertical_align = "top"}};
+    box.lines = {RichLine{TextSpan{"V1 ", {.bold = true}}, TextSpan{"C1", {.color = "#808080"}}}};
+    frame.objects.push_back({.id = "te_indicator", .text = std::move(box)});
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
 
@@ -792,20 +589,8 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
     seventhslide::layout::QtFontFaces faces(fonts);
 
     auto paint_glyph = [&](const std::string& family, bool bold) {
-        SceneTextContent text;
-        text.box.width = 400;
-        text.box.height = 200;
-        text.box.font_family = family;
-        text.box.font_size = 110;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        SceneTextLine line;
-        TextStyle st;
-        st.bold = bold;
-        line.runs = RichLine{TextSpan{"I", st}};
-        text.lines.push_back(std::move(line));
-
+        auto text = sample_text(family, 110, false, "I", 400, 200);
+        text.lines[0].runs[0].style.bold = bold;
         return paint_scaled(text, faces, 1.0, {400, 200}, QPainter::TextAntialiasing);
     };
 
@@ -849,29 +634,11 @@ TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][b
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    SceneTextContent text;
-    text.box.width = 1800;
-    text.box.height = 200;
-    text.box.font_family = "EB Garamond";
-    text.box.font_size = 110;
-    text.box.color = "#ffffff";
-    text.box.align = "left";
-    text.box.valign = "top";
+    const auto plain = sample_text("EB Garamond", 110, false, "Early morning song", 1800, 200);
+    auto mixed = plain;
+    mixed.lines[0].runs = {TextSpan{"Early ", {}}, TextSpan{"morning", {.bold = true}}, TextSpan{" song", {}}};
 
-    SceneTextLine line;
-    TextStyle bold_style;
-    bold_style.bold = true;
-    line.runs = RichLine{
-        TextSpan{"Early ", {}},
-        TextSpan{"morning", bold_style},
-        TextSpan{" song", {}},
-    };
-    text.lines.push_back(std::move(line));
-
-    SceneTextContent plain = text;
-    plain.lines[0].runs = RichLine{TextSpan{"Early morning song", {}}};
-
-    const int bold_ink = count_ink(paint_scaled(text, faces, 1.0, {1800, 200}, QPainter::TextAntialiasing));
+    const int bold_ink = count_ink(paint_scaled(mixed, faces, 1.0, {1800, 200}, QPainter::TextAntialiasing));
     const int plain_ink = count_ink(paint_scaled(plain, faces, 1.0, {1800, 200}, QPainter::TextAntialiasing));
     INFO("bold_ink=" << bold_ink << " plain_ink=" << plain_ink);
     REQUIRE(bold_ink > plain_ink);
@@ -883,20 +650,10 @@ TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    SceneTextBoxStyle box;
-    box.x = 0;
-    box.y = 0;
-    box.width = 1800;
-    box.height = 120;
-    box.font_family = "Liberation Sans";
-    box.font_size = 48;
-    box.color = "#ffffff";
-    box.align = "left";
-    box.valign = "top";
-
-    const auto content = make_line_box(
-        box,
-        "1:27 He it is, who coming after me is preferred before me, whose sandal strap I am not worthy to loose.");
+    const auto content = sample_text(
+        "Liberation Sans", 48, false,
+        "1:27 He it is, who coming after me is preferred before me, whose sandal strap I am not worthy to loose.",
+        1800, 120);
 
     const QImage full = paint_scaled(content, faces, 1.0, {1800, 120}, QPainter::TextAntialiasing);
     const int full_right = ink_box(full).right();
@@ -929,25 +686,10 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
         seventhslide::layout::FontStyle{.family = family, .size_px = 110.0, .bold = true});
     REQUIRE(probe.needs_synthetic_embolden());
 
-    auto make_content = [&](bool bold) {
-        SceneTextContent text;
-        text.box.width = 800;
-        text.box.height = 200;
-        text.box.font_family = family;
-        text.box.font_size = 110;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        SceneTextLine line;
-        TextStyle st;
-        st.bold = bold;
-        line.runs = RichLine{TextSpan{"Hamburg", st}};
-        text.lines.push_back(std::move(line));
-        return text;
-    };
-
     auto ink_at_scale = [&](bool bold, double scale) {
-        return count_ink(paint_scaled(make_content(bold), faces, scale, {400, 200}, QPainter::TextAntialiasing));
+        auto text = sample_text(family, 110, false, "Hamburg", 800, 200);
+        text.lines[0].runs[0].style.bold = bold;
+        return count_ink(paint_scaled(text, faces, scale, {400, 200}, QPainter::TextAntialiasing));
     };
 
     const int full_plain = ink_at_scale(false, 1.0);
@@ -1074,25 +816,13 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    auto content = [](bool underline) {
-        SceneTextContent text;
-        text.box.width = 1900;
-        text.box.height = 200;
-        text.box.font_size = 60;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        SceneTextLine line;
-        TextStyle st;
-        st.underline = underline;
-        line.runs = RichLine{TextSpan{"Underlined", st}};
-        text.lines.push_back(std::move(line));
-        return text;
-    };
+    const auto plain = sample_text("Liberation Sans", 60, false, "Underlined", 1900, 200);
+    auto underlined = plain;
+    underlined.lines[0].runs[0].style.underline = true;
 
     const double preview_scale = 320.0 / 1920.0;
-    const int plain_ink = count_ink(paint_scaled(content(false), faces, preview_scale, {320, 60}));
-    const int underlined_ink = count_ink(paint_scaled(content(true), faces, preview_scale, {320, 60}));
+    const int plain_ink = count_ink(paint_scaled(plain, faces, preview_scale, {320, 60}));
+    const int underlined_ink = count_ink(paint_scaled(underlined, faces, preview_scale, {320, 60}));
     REQUIRE(plain_ink > 0);
     REQUIRE(underlined_ink > plain_ink);
 }
@@ -1107,37 +837,26 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
     const auto* faces = &measurer.faces();
 
     SceneTextContent text;
-    text.box = {30, 30, 740, 340, "Liberation Sans", 40};
+    text.box = {.x = 30, .y = 30, .width = 740, .height = 340, .font_size = 40};
     SceneTextLine styled;
     styled.runs = seventhslide::model::parse_inline_markup("Plain <b>bold</b> <i>it</i> <size=60>big</size>");
     SceneTextLine chords{.chords = parse_chord_line("[G]Amazing [D]grace"), .has_chords = true};
     text.lines = {styled, chords};
 
-    seventhslide::layout::OverlayScene overlay;
-    seventhslide::layout::OverlayBox box;
-    box.x = 40;
-    box.y = 40;
-    box.w = 300;
-    box.h = 300;
-    box.font_family = "Liberation Sans";
-    box.font_size = 36;
-    box.lines.push_back(seventhslide::model::parse_inline_markup(
-        "A title long enough to wrap, with <b>bold</b>"));
-    overlay.boxes.push_back(box);
+    OverlayBox box{{40, 40, 300, 300}, {.font_size = 36}};
+    box.lines = {seventhslide::model::parse_inline_markup("A title long enough to wrap, with <b>bold</b>")};
 
     const QImage text_lazy = paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); });
-    const QImage overlay_lazy =
-        paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); });
+    const QImage box_lazy = paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box, {.faces = faces}); });
 
     seventhslide::scene::measure_text_content(text, measurer);
-    overlay.boxes[0].layout = seventhslide::layout::lay_out_overlay(overlay.boxes[0], measurer);
+    box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
     REQUIRE(text.lines[0].metrics.has_value());
-    REQUIRE(overlay.boxes[0].layout->rows.size() > 1);
+    REQUIRE(box.layout->rows.size() > 1);
 
     REQUIRE(count_ink(text_lazy) > 0);
     REQUIRE(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); }) == text_lazy);
-    REQUIRE(paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); })
-            == overlay_lazy);
+    REQUIRE(paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box, {.faces = faces}); }) == box_lazy);
 }
 
 // Paint takes a measured frame's word for where text goes: it does not measure
@@ -1149,12 +868,7 @@ TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
 
-    SceneTextContent text;
-    text.box = {0, 0, 800, 400, "Liberation Sans", 40};
-    text.box.align = "left";
-    SceneTextLine line;
-    line.runs = seventhslide::model::parse_inline_markup("Hello");
-    text.lines = {line};
+    auto text = make_line_box({.width = 800, .height = 400, .font_size = 40, .align = "left"}, "Hello");
     seventhslide::scene::measure_text_content(text, measurer);
     const auto text_left = [&] {
         return ink_box(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); })).left();
@@ -1163,24 +877,14 @@ TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics
     text.lines[0].metrics->x[0] += 200.0;
     REQUIRE(text_left() - at == 200);
 
-    seventhslide::layout::OverlayScene overlay;
-    seventhslide::layout::OverlayBox box;
-    box.x = 0;
-    box.y = 0;
-    box.w = 800;
-    box.h = 400;
-    box.font_family = "Liberation Sans";
-    box.font_size = 40;
-    box.text_align = "left";
-    box.lines.push_back(seventhslide::model::parse_inline_markup("Hello"));
+    OverlayBox box{{0, 0, 800, 400}, {.font_size = 40, .text_align = "left"}};
+    box.lines = {seventhslide::model::parse_inline_markup("Hello")};
     box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
-    overlay.boxes.push_back(box);
     const auto box_left = [&] {
-        return ink_box(paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); }))
-            .left();
+        return ink_box(paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box, {.faces = faces}); })).left();
     };
     const int box_at = box_left();
-    overlay.boxes[0].layout->rows[0].runs[0].x += 150.0;
+    box.layout->rows[0].runs[0].x += 150.0;
     REQUIRE(box_left() - box_at == 150);
 }
 
@@ -1203,22 +907,11 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
 {
     seventhslide::test::ensure_qt_application();
     SceneTextContent content;
-    content.box.width = 400;
-    content.box.height = 200;
-    content.box.font_family = "Liberation Sans";
-    content.box.font_size = 40;
-    content.box.color = "#ffffff";
-    content.box.align = "left";
-    content.box.valign = "top";
-    SceneTextLine active;
-    active.runs = RichLine{TextSpan{"Active", {}}};
-    active.type.color = "#ff0000";
-    active.type.bold = true;
-    SceneTextLine other;
-    other.runs = RichLine{TextSpan{"Other", {}}};
-    other.type.color = "#0000ff";
-    other.type.size = 20;
-    content.lines = {active, other};
+    content.box = {.width = 400, .height = 200, .font_size = 40, .align = "left", .valign = "top"};
+    content.lines = {
+        SceneTextLine{.runs = {TextSpan{"Active", {}}}, .type = {.bold = true, .color = "#ff0000"}},
+        SceneTextLine{.runs = {TextSpan{"Other", {}}}, .type = {.size = 20, .color = "#0000ff"}},
+    };
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {400, 200});
 
@@ -1236,18 +929,10 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
 TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::layout::OverlayBox box;
-    box.x = 150;
-    box.y = 150;
-    box.w = 100;
-    box.h = 100;
-    box.font_size = 40;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
-    box.vertical_align = "top";
-    box.lines.push_back({{"MM"}});
+    OverlayBox box{{150, 150, 100, 100}, {.font_size = 40, .text_align = "left", .vertical_align = "top"}};
+    box.lines = {RichLine{TextSpan{"MM", {}}}};
     const auto paint = [&] {
-        return paint_onto_black([&](QPainter& p) { seventhslide::render::paint_overlay_box(p, box); }, {400, 400});
+        return paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {400, 400});
     };
     const auto lit = [](const QImage& img, const QRect& area) {
         return seventhslide::test::count_pixels_in(img, area, [](QRgb px) { return qRed(px) > 128; });
@@ -1273,20 +958,11 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
 
     // A title or Freeform box, laid out first as a built frame is.
     const auto overlay_image = [&](const char* text, TextCase text_case) {
-        seventhslide::layout::OverlayScene overlay;
-        seventhslide::layout::OverlayBox box;
-        box.x = 20;
-        box.y = 20;
-        box.w = 300;
-        box.h = 360;
-        box.font_family = "Liberation Sans";
-        box.font_size = 36;
+        OverlayBox box{{20, 20, 300, 360}, {.font_size = 36, .text_case = text_case}};
         box.show_chords = true;
-        box.text_case = text_case;
-        box.lines.push_back(seventhslide::model::parse_inline_markup(text));
+        box.lines = {seventhslide::model::parse_inline_markup(text)};
         box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
-        overlay.boxes.push_back(std::move(box));
-        return paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); });
+        return paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box, {.faces = faces}); });
     };
     const QImage cased = overlay_image("[Am]A mighty fortress is our God", TextCase::Upper);
     REQUIRE(count_ink(cased) > 0);
@@ -1296,8 +972,7 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
     // A song's body box.
     const auto body_image = [&](const char* text, TextCase text_case) {
         SceneTextContent content;
-        content.box = {30, 30, 740, 340, "Liberation Sans", 40};
-        content.box.text_case = text_case;
+        content.box = {.x = 30, .y = 30, .width = 740, .height = 340, .font_size = 40, .text_case = text_case};
         SceneTextLine chords{.chords = parse_chord_line(text), .has_chords = true};
         content.lines = {chords};
         seventhslide::scene::measure_text_content(content, measurer);
