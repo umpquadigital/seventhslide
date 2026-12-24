@@ -11,7 +11,7 @@ Item {
     property int canvasWidth: 1920
     property int canvasHeight: 1080
     property real scaleFactor: 1
-    /// Back-to-front ``{id,x,y,w,h,rotation,locked}`` in canvas pixels.
+    /// Back-to-front ``{id,x,y,width,height,rotation,locked}`` in canvas pixels.
     property var objects: []
     /// The ids of the objects selected.
     property var selectedIds: []

@@ -17,18 +17,12 @@ namespace seventhslide::app {
 class CanvasInteract : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int canvasWidth READ canvasWidth WRITE setCanvasWidth NOTIFY canvasChanged)
-    Q_PROPERTY(int canvasHeight READ canvasHeight WRITE setCanvasHeight NOTIFY canvasChanged)
-    /// Back-to-front ``{id,x,y,w,h,rotation}``.
-    Q_PROPERTY(QVariantList objects MEMBER objects_ NOTIFY objectsChanged)
+    Q_PROPERTY(int canvasWidth MEMBER canvas_w_)
+    Q_PROPERTY(int canvasHeight MEMBER canvas_h_)
+    /// Back-to-front, as the session gives them: ``{id,x,y,width,height,rotation}``.
+    /// The rectangles the tools give back have ``w`` and ``h``.
+    Q_PROPERTY(QVariantList objects MEMBER objects_)
 public:
-    explicit CanvasInteract(QObject* parent = nullptr);
-
-    [[nodiscard]] int canvasWidth() const noexcept { return canvas_w_; }
-    void setCanvasWidth(int w);
-    [[nodiscard]] int canvasHeight() const noexcept { return canvas_h_; }
-    void setCanvasHeight(int h);
-
     Q_INVOKABLE [[nodiscard]] QString hitHandle(qreal stageX, qreal stageY, const QVariantMap& rect,
                                                 qreal scale) const;
     Q_INVOKABLE [[nodiscard]] QString hitObject(qreal canvasX, qreal canvasY) const;
@@ -44,10 +38,6 @@ public:
                                                            const QStringList& excludeIds,
                                                            bool enabled) const;
     Q_INVOKABLE [[nodiscard]] int cursorFor(const QString& handle) const;
-
-signals:
-    void canvasChanged();
-    void objectsChanged();
 
 private:
     int canvas_w_ = geom::k_reference_canvas.width;
