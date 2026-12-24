@@ -469,7 +469,7 @@ void stamp_linked_overlays(freeform::Document& doc, freeform::Deck& deck)
 [[nodiscard]] freeform::BackgroundCopy slide_background(const theme::ThemeBackground& bg)
 {
     auto copy = freeform::background_copy_of(
-        bg.fill(), model::transition_from_fade(bg.enable_fade, bg.fade_duration));
+        bg, model::transition_from_fade(bg.enable_fade, bg.fade_duration));
     if (copy.waits_for_copy()) {
         auto& file = copy.background.kind == freeform::SlideBackgroundKind::Video
                          ? copy.background.video

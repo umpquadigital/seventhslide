@@ -170,8 +170,7 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
                                                 const canvas::BoxRect& at,
                                                 geom::CanvasSize canvas);
 
-/// Background layer ``oc`` paints, or ``fill`` when a slide brings its own. A
-/// type other than image / video carries neither path.
+/// Background layer ``theme`` paints, or ``fill`` when a slide brings its own.
 [[nodiscard]] SceneBackground background_of(
     const theme::ResolvedTheme& theme,
     const std::optional<layout::BackgroundFill>& fill = std::nullopt);

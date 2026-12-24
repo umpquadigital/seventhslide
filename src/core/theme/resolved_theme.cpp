@@ -304,28 +304,15 @@ void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_vie
     }
 }
 
-layout::BackgroundFill ThemeBackground::fill() const
-{
-    return {.type = type, .color = color, .image = image, .video = video};
-}
-
 ThemeBackground read_theme_background(const nlohmann::json& style)
 {
-    ThemeBackground background;
     // One reading of the fill keys and one of the fade's, the ones a Freeform
     // slide copying a theme uses. A style that is not an object keeps the
-    // ThemeBackground defaults, which are the same strings the fill reader uses.
-    if (const auto fill = layout::background_fill_from_style(style)) {
-        background.type = fill->type;
-        background.color = fill->color;
-        background.image = fill->image;
-        background.video = fill->video;
-    }
+    // defaults.
     const auto fade = layout::background_fade_from_style(style);
-    background.enable_fade = fade.enabled;
-    background.fade_duration = fade.duration_ms;
-    background.blanks = json::bool_or(style, "background_blanks", background.blanks);
-    return background;
+    return {layout::background_fill_from_style(style).value_or(layout::BackgroundFill{}),
+            fade.enabled, fade.duration_ms,
+            json::bool_or(style, "background_blanks", false)};
 }
 
 ResolvedTheme resolve_styles(const nlohmann::json& text_style,

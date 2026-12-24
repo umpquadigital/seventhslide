@@ -127,7 +127,8 @@ TEST_CASE("a resolved background paints the fill its theme names", "[layout][bg]
           nlohmann::json{{"background_type", "video"}, {"background_video", "/b.mp4"}},
           nlohmann::json::object()}) {
         INFO(style.dump());
-        REQUIRE(seventhslide::theme::read_theme_background(style).fill()
-                == background_fill_from_style(style).value());
+        const auto background = seventhslide::theme::read_theme_background(style);
+        const seventhslide::layout::BackgroundFill& fill = background;
+        REQUIRE(fill == background_fill_from_style(style).value());
     }
 }
