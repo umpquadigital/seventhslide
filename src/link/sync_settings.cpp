@@ -1,10 +1,10 @@
 #include "seventhslide/link/sync_settings.hpp"
 
 #include "seventhslide/library/store_file.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
 
-#include <cctype>
 #include <stdexcept>
 
 namespace seventhslide::link {
@@ -60,12 +60,7 @@ std::optional<SyncSettings> settings_in(const json& j)
 
 std::optional<std::int64_t> read_upload_cap(std::string_view text)
 {
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) {
-        text.remove_prefix(1);
-    }
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) {
-        text.remove_suffix(1);
-    }
+    text = util::trim_view(text);
     if (text.empty() || text == "none") {
         return 0;
     }
@@ -73,7 +68,7 @@ std::optional<std::int64_t> read_upload_cap(std::string_view text)
     std::int64_t kbit = 0;
     std::size_t i = 0;
     bool digits = false;
-    for (; i < text.size() && std::isdigit(static_cast<unsigned char>(text[i])); ++i) {
+    for (; i < text.size() && util::is_digit(text[i]); ++i) {
         kbit = kbit * 10 + (text[i] - '0');
         digits = true;
         if (kbit > k_most_upload_cap_kbit) {
@@ -84,7 +79,7 @@ std::optional<std::int64_t> read_upload_cap(std::string_view text)
     if (i < text.size() && (text[i] == '.' || text[i] == ',')) {
         ++i;
         std::int64_t place = 100;
-        for (; i < text.size() && std::isdigit(static_cast<unsigned char>(text[i])); ++i) {
+        for (; i < text.size() && util::is_digit(text[i]); ++i) {
             if (place == 0 && text[i] != '0') {
                 return std::nullopt;  // finer than a kilobit
             }

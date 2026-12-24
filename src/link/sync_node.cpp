@@ -12,6 +12,7 @@
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/read_file.hpp"
+#include "seventhslide/util/strings.hpp"
 #include "seventhslide/version.hpp"
 
 #include <QDateTime>
@@ -22,7 +23,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cctype>
 #include <set>
 #include <string>
 #include <system_error>
@@ -94,7 +94,7 @@ std::string address_with_port(const std::string& address, std::uint16_t port)
         out = address + ":" + std::to_string(port);
     }
     const auto at = sync::parse_address(out);
-    if (!at || std::ranges::any_of(at->host, [](unsigned char c) { return std::isspace(c) != 0; })
+    if (!at || std::ranges::any_of(at->host, util::is_space)
         || (out.starts_with('[') && QHostAddress(QString::fromStdString(at->host)).protocol() != QAbstractSocket::IPv6Protocol)) {
         return {};
     }

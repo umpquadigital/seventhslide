@@ -2,12 +2,12 @@
 
 #include "seventhslide/sync/admin_key.hpp"
 #include "seventhslide/util/error_text.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <QDateTime>
 #include <QLoggingCategory>
 
 #include <algorithm>
-#include <cctype>
 #include <stdexcept>
 #include <vector>
 
@@ -32,17 +32,9 @@ std::string text(const json& request, const char* name)
     return it->get<std::string>();
 }
 
-std::string lower(std::string_view s)
-{
-    std::string out(s);
-    std::ranges::transform(out, out.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return out;
-}
-
 sync::Role role_of(const json& request)
 {
-    const auto role = sync::role_from_name(lower(text(request, "role")));
+    const auto role = sync::role_from_name(util::to_lower(text(request, "role")));
     if (!role) {
         throw Refused("A computer is an editor, a viewer or a signage machine.");
     }
@@ -88,7 +80,7 @@ Found find_computer(const sync::Members& list, std::string_view who)
     if (who.empty()) {
         return {nullptr, "Name the computer."};
     }
-    const auto wanted = lower(who);
+    const auto wanted = util::to_lower(who);
     std::vector<const sync::Member*> by_name;
     std::vector<const sync::Member*> by_id;
     for (const auto& [machine, m] : list.members) {
@@ -98,7 +90,7 @@ Found find_computer(const sync::Members& list, std::string_view who)
         if (machine == wanted) {
             return {&m, {}};
         }
-        if (lower(m.name) == wanted) {
+        if (util::to_lower(m.name) == wanted) {
             by_name.push_back(&m);
         }
         if (machine.starts_with(wanted)) {
@@ -124,7 +116,7 @@ FoundInvite find_invite(const sync::Members& list, std::string_view id)
     if (id.empty()) {
         return {std::nullopt, "Name the invite, by its id."};
     }
-    const auto wanted = lower(id);
+    const auto wanted = util::to_lower(id);
     std::vector<sync::InviteMade> matches;
     for (const auto& [invite_id, made] : list.invites) {
         if (invite_id == wanted) {
