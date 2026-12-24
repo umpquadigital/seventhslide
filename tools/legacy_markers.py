@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Check that src/ keeps no path for what an earlier build made.
 
-No build of SeventhSlide was released, so nothing reads what an earlier one
-wrote: a library at another schema version is refused (db/schema.hpp), and no
-reader keeps a fallback for an old name (docs/CODING.md). A ``k_legacy_``
-name, or a comment justifying code by an earlier build, an older install,
-a pre-release or what has always been, is how such a path comes back. This
-fails on any of MARKERS in src/, unless ALLOWED says why it is right there,
-and on an allowance that matches nothing.
+Until the first stable release nothing reads what an earlier build wrote: a
+library at another schema version is refused (db/schema.hpp), and no reader
+keeps a fallback for an old name (docs/CODING.md). A ``k_legacy_`` name, or a
+comment justifying code by an earlier build, an older install, a pre-release
+or what has always been, is how such a path comes back. This fails on any of
+MARKERS in src/, unless ALLOWED says why it is right there, and on an allowance
+that matches nothing.
 
     python3 tools/legacy_markers.py    # exit 1 and list each one found
 """
