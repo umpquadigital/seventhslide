@@ -10,6 +10,7 @@
 
 #include "session_facade_fixture.hpp"
 #include "test_wait.hpp"
+#include "wav_fixture.hpp"
 
 #include "output_preview_controller.hpp"
 #include "web_library_controller.hpp"
@@ -252,29 +253,13 @@ TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[
     {
         constexpr int rate = 48000;
         constexpr int frames = rate * 10;
-        std::string wav = "RIFF____WAVEfmt ";
-        const auto u32 = [&wav](std::uint32_t v) {
-            for (int i = 0; i < 4; ++i) {
-                wav.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
-            }
-        };
-        const auto u16 = [&wav](std::uint16_t v) {
-            wav.push_back(static_cast<char>(v & 0xff));
-            wav.push_back(static_cast<char>(v >> 8));
-        };
-        u32(16); u16(1); u16(2); u32(rate); u32(rate * 4); u16(4); u16(16);
-        wav += "data";
-        u32(frames * 4);
+        std::ofstream out(dir.path / "tone.wav", std::ios::binary);
+        seventhslide::test::write_wav_header(out, 1, 2, rate, 16, frames * 4);
         for (int i = 0; i < frames; ++i) {
             const auto v = static_cast<std::int16_t>(16384 * std::sin(2 * std::numbers::pi * 440.0 * i / rate));
-            u16(static_cast<std::uint16_t>(v));
-            u16(static_cast<std::uint16_t>(v));
+            const std::int16_t both[] = {v, v};
+            out.write(reinterpret_cast<const char*>(both), sizeof both);
         }
-        const auto size = static_cast<std::uint32_t>(wav.size() - 8);
-        for (int i = 0; i < 4; ++i) {
-            wav[4 + i] = static_cast<char>((size >> (8 * i)) & 0xff);
-        }
-        write("tone.wav", wav);
     }
     write("synth.html", "<body><script>const c = new AudioContext(); const o = c.createOscillator();"
                         "const g = c.createGain(); g.gain.value = 0.5; o.connect(g);"
