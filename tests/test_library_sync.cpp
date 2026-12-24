@@ -68,29 +68,79 @@ LibrarySync::Options quick()
     return o;
 }
 
-/// A library put online in a folder, with the window's own connection to it.
-struct Online {
+/// A library in a folder, its member list founded, with the window's own
+/// connection to it and its store's folder. No sync of it is made yet.
+struct FoundedLibrary {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
     std::filesystem::path root{dir.path / "library"};
     Identity me{"church", "Church PC", SigningKey::generate()};
-    Database window;
-    std::string uid;
+    Database window{filled(root)};
+    std::string uid{seventhslide::db::library_uid(window)};
+    FolderStore store{seventhslide::library::sync_root(root)};
+    MemberLog::Founded founded{MemberLog(store, me, uid).found(k_passphrase, k_quick)};
+
+    /// An editor's invite to it.
+    std::string invite() { return MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin); }
+    /// ``who`` is on its list, as an editor.
+    void add_member(const Identity& who)
+    {
+        MemberLog(store, who, uid).join(seventhslide::sync::read_invite(invite()));
+    }
+    /// The change files of its own in the store.
+    std::vector<std::int64_t> sent() { return store.sequences(Numbered::Changes, "church"); }
+
+private:
+    static Database filled(const std::filesystem::path& folder)
+    {
+        std::filesystem::create_directories(folder);
+        auto db = Database::open_file(seventhslide::library::database_file(folder));
+        seventhslide::db::ensure_schema(db);
+        seventhslide::test::fill_library(db);
+        return db;
+    }
+};
+
+/// A library put online: ``FoundedLibrary``, synced, everything in it shared.
+struct Online : FoundedLibrary {
+    std::unique_ptr<LibrarySync> sync{std::make_unique<LibrarySync>(root, uid, me, nullptr, quick())};
+    Online() { sync->share_everything(); }
+};
+
+/// ``FoundedLibrary`` with a laptop on its list that has said nothing yet, so
+/// that no change file may go; the sync lets go of what may after every sync,
+/// and its stores fail as ``faults`` says.
+struct HeldBack : FoundedLibrary {
+    Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    std::shared_ptr<FaultPlan> faults{std::make_shared<FaultPlan>()};
     std::unique_ptr<LibrarySync> sync;
 
-    Online()
-        : window((std::filesystem::create_directories(root),
-                  Database::open_file(seventhslide::library::database_file(root))))
+    HeldBack() { add_member(laptop); }
+    HeldBack(const HeldBack&) = delete;
+    HeldBack& operator=(const HeldBack&) = delete;
+    /// A held call let go before the sync goes, which waits for its thread.
+    ~HeldBack() { faults->clear(); }
+    void make_sync()
     {
-        seventhslide::db::ensure_schema(window);
-        seventhslide::test::fill_library(window);
-        uid = seventhslide::db::library_uid(window);
-        FolderStore store(seventhslide::library::sync_root(root));
-        MemberLog(store, me, uid).found(k_passphrase, k_quick);
-        sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, quick());
-        sync->share_everything();
+        auto options = quick();
+        options.prune_every_ms = 0;
+        options.store = seventhslide::test::faulty(faults);
+        sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
     }
-    std::vector<std::int64_t> sent() { return sync->store().sequences(Numbered::Changes, "church"); }
+    /// Its first change file is sent.
+    void share()
+    {
+        sync->share_everything();
+        REQUIRE(wait_until([&] { return sent().size() == 1 && !sync->busy(); }));
+    }
+    /// A second is, and a snapshot holds both (written here as any computer
+    /// due one would).
+    void edit_and_snapshot()
+    {
+        window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+        REQUIRE(wait_until([&] { return sent().size() == 2 && !sync->busy(); }));
+        SyncEngine(window, store, root / "media", me).snapshot();
+    }
 };
 
 /// Once ``sync``'s thread has done what was asked of it before this.
@@ -175,22 +225,13 @@ TEST_CASE("A library's size, which a computer joining is told, is its newest sna
           "that fit",
           "[librarysync]")
 {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    const auto root = dir.path / "library";
-    std::filesystem::create_directories(seventhslide::library::media_root(root) / "images");
-    auto window = Database::open_file(seventhslide::library::database_file(root));
-    seventhslide::db::ensure_schema(window);
-    seventhslide::test::fill_library(window);
-    seventhslide::test::write_file_bytes(seventhslide::library::media_root(root) / "images" / "ab12.png",
-                                         std::string(1234, 'l'));
-    const Identity me{"church", "Church PC", SigningKey::generate()};
-    const auto uid = seventhslide::db::library_uid(window);
-    FolderStore store(seventhslide::library::sync_root(root));
-    MemberLog(store, me, uid).found(k_passphrase, k_quick);
+    FoundedLibrary o;
+    const auto pictures = seventhslide::library::media_root(o.root) / "images";
+    std::filesystem::create_directories(pictures);
+    seventhslide::test::write_file_bytes(pictures / "ab12.png", std::string(1234, 'l'));
     auto options = quick();
     options.snapshot_after = 1;
-    LibrarySync sync(root, uid, me, nullptr, options);
+    LibrarySync sync(o.root, o.uid, o.me, nullptr, options);
     sync.share_everything();
     REQUIRE(wait_until([&] { return sync.report().snapshots_written > 0 && !sync.busy(); }));
 
@@ -824,43 +865,22 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
 TEST_CASE("Old files go once every member has said it has them, and what each said is kept; old snapshots go",
           "[librarysync][housekeeping]")
 {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    const auto root = dir.path / "library";
-    std::filesystem::create_directories(root);
-    Identity me{"church", "Church PC", SigningKey::generate()};
-    auto window = Database::open_file(seventhslide::library::database_file(root));
-    seventhslide::db::ensure_schema(window);
-    seventhslide::test::fill_library(window);
-    const auto uid = seventhslide::db::library_uid(window);
-    FolderStore store(seventhslide::library::sync_root(root));
-    const auto founded = MemberLog(store, me, uid).found(k_passphrase, k_quick);
-    // A laptop has joined; it has said nothing here yet.
-    Identity laptop{"laptop", "Laptop", SigningKey::generate()};
-    MemberLog(store, laptop, uid)
-        .join(seventhslide::sync::read_invite(
-            MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
+    HeldBack o;
+    auto& sync = o.sync;
+    auto& store = o.store;
+    auto& faults = o.faults;
 
     // Snapshots of the format before parts, which nothing reads.
-    const auto old_snapshots = seventhslide::library::sync_root(root) / "snapshots";
+    const auto old_snapshots = seventhslide::library::sync_root(o.root) / "snapshots";
     std::filesystem::create_directories(old_snapshots / "church");
     std::ofstream(old_snapshots / "church" / "0000000002.json") << "{}";
 
-    auto options = quick();
-    options.prune_every_ms = 0;  // after every sync
-    const auto faults = std::make_shared<FaultPlan>();
-    options.store = seventhslide::test::faulty(faults);
-    auto sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
-    const auto release = qScopeGuard([&] { faults->clear(); });
-    sync->share_everything();
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 1 && !sync->busy(); }));
+    o.make_sync();
+    o.share();
     // They go, once.
     CHECK_FALSE(std::filesystem::exists(old_snapshots));
     CHECK_FALSE(store.remove_old_snapshots());
-    window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 2 && !sync->busy(); }));
-    // A snapshot holds both (written here as any computer due one would).
-    SyncEngine(window, store, root / "media", me).snapshot();
+    o.edit_and_snapshot();
 
     // The laptop, never heard from, holds them.
     sync->sync_now();
@@ -891,7 +911,7 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
 
     // What it said is kept, for after a restart.
     sync.reset();
-    const auto kept = nlohmann::json::parse(std::ifstream(seventhslide::library::sync_root(root) / "progress.json"));
+    const auto kept = nlohmann::json::parse(std::ifstream(seventhslide::library::sync_root(o.root) / "progress.json"));
     CHECK(kept["laptop"]["applied"]["church"] == 2);
 }
 
@@ -1034,22 +1054,12 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
           "at once, and a computer waiting on them says so",
           "[librarysync]")
 {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    const auto root = dir.path / "church";
-    std::filesystem::create_directories(root);
-    Identity me{"church", "Church PC", SigningKey::generate()};
-    auto window = Database::open_file(seventhslide::library::database_file(root));
-    seventhslide::db::ensure_schema(window);
-    seventhslide::test::fill_library(window);
-    const auto uid = seventhslide::db::library_uid(window);
-    FolderStore store(seventhslide::library::sync_root(root));
-    const auto founded = MemberLog(store, me, uid).found(k_passphrase, k_quick);
-    auto church = std::make_unique<LibrarySync>(root, uid, me, nullptr, quick());
-    church->share_everything();
-    REQUIRE(wait_until([&] {
-        return store.sequences(Numbered::Changes, "church").size() == 1 && !church->busy();
-    }));
+    Online o;
+    auto& church = o.sync;
+    auto& window = o.window;
+    auto& store = o.store;
+    const auto& uid = o.uid;
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !church->busy(); }));
 
     // "fedora" joined before an invite had to prove itself, and the church
     // took in what it wrote. Its join counts no longer.
@@ -1057,7 +1067,7 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     const auto send_from = [&](const Identity& who, const std::string& edit) { send_edit(store, uid, who, edit); };
     Identity fedora{"fedora", "Fedora", SigningKey::generate()};
     store.write(Numbered::Members, "fedora", 1,
-                unproved_join(fedora, uid, founded.admin,
+                unproved_join(fedora, uid, o.founded.admin,
                               seventhslide::sync::read_members(store, uid).heads));
     REQUIRE(seventhslide::sync::read_members(store, uid).find("fedora") == nullptr);
     send_from(fedora, "UPDATE songs SET key = 'F' WHERE title = 'Amazing Grace'");
@@ -1076,35 +1086,27 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     REQUIRE(wait_until([&] { return !church->busy(); }));
     CHECK(church->store().snapshots() == snapshots);
     window.exec("UPDATE songs SET title = 'It Is Well With My Soul' WHERE id = 2");
-    REQUIRE(wait_until([&] {
-        return store.sequences(Numbered::Changes, "church").size() == 2 && !church->busy();
-    }));
+    REQUIRE(wait_until([&] { return o.sent().size() == 2 && !church->busy(); }));
     // A member's file, which the church builds on too.
     Identity pew{"pew", "Pew PC", SigningKey::generate()};
-    MemberLog(store, pew, uid)
-        .join(seventhslide::sync::read_invite(
-            MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
+    o.add_member(pew);
     send_from(pew, "UPDATE songs SET lyrics = '[V1]\nfrom the pew' WHERE title = 'Amazing Grace'");
     church->sync_now();
     REQUIRE(wait_until([&] { return church->applied_files()->contains("pew") && !church->busy(); }));
     window.exec("UPDATE services SET name = 'Divine Service'");
-    REQUIRE(wait_until([&] {
-        return store.sequences(Numbered::Changes, "church").size() == 3 && !church->busy();
-    }));
+    REQUIRE(wait_until([&] { return o.sent().size() == 3 && !church->busy(); }));
     CHECK(church->store().snapshots() == snapshots);  // the one it wrote holds the fedora's
 
     // A laptop joining gets every file but the fedora's, which its gate
     // refuses, and the pew's, not come yet; and no snapshot yet: the church's
     // second file waits.
-    const auto laptop_root = dir.path / "laptop";
+    const auto laptop_root = o.dir.path / "laptop";
     Identity laptop{"laptop", "Laptop", SigningKey::generate()};
     bool busy = false;
     auto joiner = std::make_unique<LibrarySync>(laptop_root, uid, laptop, [&busy] { return busy; }, quick());
     int turns = 0;
     QObject::connect(joiner.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
-    MemberLog(joiner->store(), laptop, uid)
-        .join(seventhslide::sync::read_invite(
-            MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
+    MemberLog(joiner->store(), laptop, uid).join(seventhslide::sync::read_invite(o.invite()));
     copy_files(store, joiner->store(), Numbered::Members);
     joiner->sync_now();
     REQUIRE(wait_until([&] { return joiner->report().joined && !joiner->busy(); }));
@@ -1646,34 +1648,15 @@ TEST_CASE("A problem syncing a library apart leaves it apart", "[librarysync][ap
 TEST_CASE("A library whose member list cannot be listed lets no file go, says why, and syncs once it can",
           "[librarysync]")
 {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    const auto root = dir.path / "library";
-    std::filesystem::create_directories(root);
-    Identity me{"church", "Church PC", SigningKey::generate()};
-    auto window = Database::open_file(seventhslide::library::database_file(root));
-    seventhslide::db::ensure_schema(window);
-    seventhslide::test::fill_library(window);
-    const auto uid = seventhslide::db::library_uid(window);
-    FolderStore store(seventhslide::library::sync_root(root));
-    const auto founded = MemberLog(store, me, uid).found(k_passphrase, k_quick);
-    // A laptop on the list, not heard from yet.
-    const Identity laptop{"laptop", "Laptop", SigningKey::generate()};
-    MemberLog(store, laptop, uid)
-        .join(seventhslide::sync::read_invite(MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
-    auto options = quick();
-    options.prune_every_ms = 0;
-    const auto faults = std::make_shared<FaultPlan>();
-    options.store = seventhslide::test::faulty(faults);
-    auto sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
-    const auto release = qScopeGuard([&] { faults->clear(); });
     int readable = 0;
+    HeldBack o;
+    auto& sync = o.sync;
+    auto& store = o.store;
+    auto& faults = o.faults;
+    o.make_sync();
     QObject::connect(sync.get(), &LibrarySync::listReadable, [&] { ++readable; });
-    sync->share_everything();
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 1 && !sync->busy(); }));
-    window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 2 && !sync->busy(); }));
-    SyncEngine(window, store, root / "media", me).snapshot();
+    o.share();
+    o.edit_and_snapshot();
     sync->sync_now();
     REQUIRE(wait_until([&] { return !sync->busy(); }));
     REQUIRE(store.sequences(Numbered::Changes, "church").size() == 2);  // the laptop holds them back
@@ -1689,7 +1672,7 @@ TEST_CASE("A library whose member list cannot be listed lets no file go, says wh
                + faults->calls(StoreOp::SetAsideSnapshot) + faults->calls(StoreOp::SetAsidePart)
                + faults->calls(StoreOp::Write, "members/");
     };
-    const auto members = seventhslide::library::sync_root(root) / "members";
+    const auto members = seventhslide::library::sync_root(o.root) / "members";
     auto unlistable = seventhslide::test::unlistable(*faults, "members/");
     const int before = irreversible();
     sync->sync_now();
@@ -1737,38 +1720,21 @@ TEST_CASE("A store option that gives no store is refused as the library is made"
 TEST_CASE("A member list that cannot be read again after a sync applied files lets no file go by the list read before",
           "[librarysync]")
 {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    const auto root = dir.path / "library";
-    std::filesystem::create_directories(root);
-    Identity me{"church", "Church PC", SigningKey::generate()};
-    auto window = Database::open_file(seventhslide::library::database_file(root));
-    seventhslide::db::ensure_schema(window);
-    seventhslide::test::fill_library(window);
-    const auto uid = seventhslide::db::library_uid(window);
-    FolderStore store(seventhslide::library::sync_root(root));
-    const auto founded = MemberLog(store, me, uid).found(k_passphrase, k_quick);
-    const Identity laptop{"laptop", "Laptop", SigningKey::generate()};
-    MemberLog(store, laptop, uid)
-        .join(seventhslide::sync::read_invite(MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
-    auto options = quick();
-    options.prune_every_ms = 0;  // after every sync
-    const auto faults = std::make_shared<FaultPlan>();
-    options.store = seventhslide::test::faulty(faults);
-    auto sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
+    HeldBack o;
+    auto& sync = o.sync;
+    auto& store = o.store;
+    auto& faults = o.faults;
+    o.make_sync();
     std::optional<seventhslide::test::Scoped> unreadable;
     const auto release = qScopeGuard([&] {
         unreadable.reset();
         faults->clear();
     });
-    sync->share_everything();
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 1 && !sync->busy(); }));
-    window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 2 && !sync->busy(); }));
-    SyncEngine(window, store, root / "media", me).snapshot();
+    o.share();
+    o.edit_and_snapshot();
     // The laptop has said it holds both: by the list, they may go.
     sync->heard_progress("laptop", {{"church", 2}});
-    send_edit(store, uid, laptop, "UPDATE songs SET key = 'F' WHERE title = 'It Is Well'");
+    send_edit(store, o.uid, o.laptop, "UPDATE songs SET key = 'F' WHERE title = 'It Is Well'");
 
     // The list reads as the sync begins; once it has read the laptop's file
     // to apply it, the list's folder cannot be read.
@@ -1783,7 +1749,7 @@ TEST_CASE("A member list that cannot be read again after a sync applied files le
     sync->sync_now();
     REQUIRE(wait_until([&] { return armed && !sync->busy(); }));
     CHECK(faults->fired(laptops_file) == 1);
-    CHECK(window.query_int("SELECT COUNT(*) FROM songs WHERE key = 'F'", -1) == 1);
+    CHECK(o.window.query_int("SELECT COUNT(*) FROM songs WHERE key = 'F'", -1) == 1);
     CHECK(sync->applied_files()->at("laptop") == 1);
     // The list was read again after, and could not be.
     CHECK(faults->fired(unreadable->ids().front()) > 0);
