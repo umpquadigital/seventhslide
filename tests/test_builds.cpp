@@ -2,6 +2,7 @@
 // cursor through them, the frames each step shows, and how a build paints.
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -26,6 +27,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
+#include <QRect>
 
 #include <algorithm>
 #include <limits>
@@ -771,13 +773,8 @@ TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
         seventhslide::render::paint_scene_objects(p, frame, {}, 500.0);
     }
     const auto lit = [&](int from, int to) {
-        int n = 0;
-        for (int x = from; x < to; ++x) {
-            for (int y = 0; y < 100; ++y) {
-                n += qRed(img.pixel(x, y)) > 128 ? 1 : 0;
-            }
-        }
-        return n;
+        return seventhslide::test::count_pixels_in(img, QRect(from, 0, to - from, 100),
+                                                   [](QRgb px) { return qRed(px) > 128; });
     };
     CHECK(lit(0, 150) > 0);
     CHECK(lit(250, 400) == 0);

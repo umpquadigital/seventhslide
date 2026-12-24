@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -32,6 +33,7 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
+using seventhslide::test::count_pixels;
 
 namespace {
 
@@ -547,13 +549,7 @@ TEST_CASE("Fade through black shows neither slide at its middle", "[render][tran
         REQUIRE(presenter.is_fading());
         presenter.set_fade_progress_for_test(t);
         const QImage& img = presenter.surface(QSize(200, 100), QColor(Qt::black));
-        int lit = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                lit += qGray(img.pixel(x, y)) > 40 ? 1 : 0;
-            }
-        }
-        return lit;
+        return count_pixels(img, [](QRgb px) { return qGray(px) > 40; });
     };
     using seventhslide::model::TransitionType;
     // Through black, the middle is the black between them; a fade's middle
@@ -740,22 +736,13 @@ TEST_CASE("A change during a change fades from the picture as it stands", "[rend
         frame.text->box.color = colour;
         return seventhslide::scene::share_frame(frame);
     };
-    const auto count = [](const QImage& img, auto&& is) {
-        int n = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                n += is(QColor(img.pixel(x, y))) ? 1 : 0;
-            }
-        }
-        return n;
-    };
-    const auto reddish = [](const QColor& c) { return c.red() > 60 && c.red() > c.blue() + 20; };
+    const auto reddish = [](QRgb px) { return qRed(px) > 60 && qRed(px) > qBlue(px) + 20; };
 
     seventhslide::render::ScenePresenter presenter;
     REQUIRE(presenter.present(slide("AAAA", "#ff0000")));
     REQUIRE(presenter.present(slide("BBBB", "#0000ff")));
     presenter.set_fade_progress_for_test(0.5);
-    const int red_mid = count(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish);
+    const int red_mid = count_pixels(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish);
     REQUIRE(red_mid > 0);
 
     // The next slide comes before that change is done: it starts from the
@@ -763,9 +750,9 @@ TEST_CASE("A change during a change fades from the picture as it stands", "[rend
     REQUIRE(presenter.present(slide("CCCC", "#00ff00")));
     REQUIRE(presenter.is_fading());
     presenter.set_fade_progress_for_test(0.0);
-    CHECK(count(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish) > red_mid / 2);
+    CHECK(count_pixels(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish) > red_mid / 2);
     presenter.set_fade_progress_for_test(1.0);
-    CHECK(count(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish) == 0);
+    CHECK(count_pixels(presenter.surface(QSize(200, 100), QColor(Qt::black)), reddish) == 0);
 }
 
 TEST_CASE("Moving transitions put each slide where the motion has it", "[render][transition]")

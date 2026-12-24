@@ -8,6 +8,7 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/stack.hpp>
 #include "icon_image_provider.hpp"
+#include "pixel_compare.hpp"
 #include "test_qml.hpp"
 #include "test_qt_app.hpp"
 
@@ -67,14 +68,7 @@ private:
 
 bool has_ink(const QImage& img)
 {
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            if (qAlpha(img.pixel(x, y)) != 0) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return seventhslide::test::count_pixels(img, [](QRgb px) { return qAlpha(px) != 0; }) > 0;
 }
 
 } // namespace

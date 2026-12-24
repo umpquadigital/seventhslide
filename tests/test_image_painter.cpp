@@ -117,16 +117,7 @@ SceneFrame shape_and_text(int shape_z, int text_z)
 
 int blue_pixels(const QImage& img)
 {
-    int n = 0;
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            const QRgb px = img.pixel(x, y);
-            if (qBlue(px) > 120 && qRed(px) < 120) {
-                ++n;
-            }
-        }
-    }
-    return n;
+    return seventhslide::test::count_pixels(img, [](QRgb px) { return qBlue(px) > 120 && qRed(px) < 120; });
 }
 
 } // namespace

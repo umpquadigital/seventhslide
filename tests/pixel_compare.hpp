@@ -66,23 +66,35 @@ namespace seventhslide::test {
     return sum / static_cast<double>(n);
 }
 
-/// Ink count inside ``rect`` (clipped to image bounds): pixels with a channel
-/// above ``tol``.
-[[nodiscard]] inline int count_ink_in(const QImage& img, QRect rect, int tol = 8)
+/// How many pixels inside ``rect`` (clipped to image bounds) are wanted:
+/// ``wanted`` is asked with each one's ``QRgb``.
+template <class Wanted>
+[[nodiscard]] int count_pixels_in(const QImage& img, QRect rect, Wanted wanted)
 {
-    if (img.isNull()) {
-        return 0;
-    }
     rect = rect.intersected(img.rect());
     int n = 0;
     for (int y = rect.top(); y <= rect.bottom(); ++y) {
         for (int x = rect.left(); x <= rect.right(); ++x) {
-            if (!near_black(img.pixel(x, y), tol)) {
+            if (wanted(img.pixel(x, y))) {
                 ++n;
             }
         }
     }
     return n;
+}
+
+/// How many pixels of the whole image are wanted.
+template <class Wanted>
+[[nodiscard]] int count_pixels(const QImage& img, Wanted wanted)
+{
+    return count_pixels_in(img, img.rect(), wanted);
+}
+
+/// Ink count inside ``rect`` (clipped to image bounds): pixels with a channel
+/// above ``tol``.
+[[nodiscard]] inline int count_ink_in(const QImage& img, QRect rect, int tol = 8)
+{
+    return count_pixels_in(img, rect, [tol](QRgb px) { return !near_black(px, tol); });
 }
 
 /// Count pixels that are not near-black.

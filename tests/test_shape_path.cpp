@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 
 #include "../src/app/freeform_shape_item.hpp"
@@ -17,6 +18,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPen>
+#include <QRect>
 
 #include <algorithm>
 #include <cmath>
@@ -437,14 +439,8 @@ TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shap
         REQUIRE(item.setProperty("scaleFactor", scale));
 
         const QImage img = painted(item);
-        // Walk in from the mid-left edge until the border ends.
-        int px = 0;
-        for (int x = 0; x < 100; ++x) {
-            if (qRed(img.pixel(x, 100)) > 128) {
-                ++px;
-            }
-        }
-        return px;
+        // The border's pixels, from the mid-left edge in.
+        return seventhslide::test::count_pixels_in(img, QRect(0, 100, 100, 1), [](QRgb px) { return qRed(px) > 128; });
     };
 
     // A 20px design border centred on the edge shows half its width inside the
