@@ -19,11 +19,9 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <optional>
 #include <set>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -48,12 +46,37 @@ using seventhslide::test::oc_from_oracle;
 
 namespace {
 
-}  // namespace
-
-
-namespace {
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::oracle_dir;
+
+/// What the sessions here measure text with. It holds no state.
+ApproxTextMeasurer g_measurer;
+
+/// The output "Main", with the id "out-main".
+[[nodiscard]] OutputConfig main_output()
+{
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    return oc;
+}
+
+/// Add a stack to ``session``, in front of those it has. ``behind_main`` puts it
+/// behind Main instead, which must be the only one there.
+seventhslide::model::StackMutationResult add_stack(Session& session, const char* name,
+                                                   const char* icon, bool behind_main = false)
+{
+    auto stacks = session.stack_defs();
+    auto added = seventhslide::model::add_stack(stacks, name, icon);
+    REQUIRE(added.ok);
+    if (behind_main) {
+        REQUIRE(seventhslide::model::reorder_stacks(
+                    stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
+                    .ok);
+    }
+    session.set_stacks(std::move(stacks), session.type_defaults());
+    return added;
+}
 
 [[nodiscard]] std::string first_line_text(const seventhslide::scene::SceneFrame& frame)
 {
@@ -68,14 +91,12 @@ using seventhslide::test::oracle_dir;
 TEST_CASE("Session play_song matches the song fixtures end to end", "[session][oracle]")
 {
     const auto manifest = load_json(oracle_dir() / "manifest.json");
-    ApproxTextMeasurer measurer;
-
     for (const auto& id_j : manifest.at("fixtures")) {
         const auto id = id_j.get<std::string>();
         INFO(id);
         const auto oracle = load_json(oracle_dir() / (id + ".json"));
 
-        Session session(measurer);
+        Session session(g_measurer);
         session.set_outputs({oc_from_oracle(oracle.at("outputs").at(0))});
 
         Song song;
@@ -110,12 +131,9 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
 TEST_CASE("Session plays a rundown song's theme chips over the service's themes",
           "[session][theme_chips]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    auto oc = main_output();
     oc.song_themes = {ThemeEntry{"t1", "T", seventhslide::test::flat_style({{"font_size", 56}})},
                       ThemeEntry{"t2", "T2", seventhslide::test::flat_style({{"font_size", 72}})}};
     oc.bg_themes = {ThemeEntry{"base", "Base", {{"background_color", "#101010"}}},
@@ -162,12 +180,9 @@ TEST_CASE("Session plays a rundown song's theme chips over the service's themes"
 
 TEST_CASE("Session service select + nav + blank commands", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     oc.song_themes = {ThemeEntry{"t1", "T", seventhslide::test::flat_style({{"font_size", 56}})}};
     oc.bg_themes = {ThemeEntry{"b1", "B", {{"background_color", "#000000"}}}};
@@ -282,12 +297,9 @@ TEST_CASE("The rundown's revision moves when another service opens, or its items
 
 TEST_CASE("An output switched off is left out of the build; media clears slides", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    auto main = main_output();
     seventhslide::test::set_look(main, {{"width_px", 800}, {"height_px", 600}});
     OutputConfig fold;
     fold.name = "Fold";
@@ -340,11 +352,8 @@ TEST_CASE("An output switched off is left out of the build; media clears slides"
 
 TEST_CASE("Session play_bible and clear_all_stacks", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}});
     session.set_outputs({oc});
 
@@ -363,11 +372,8 @@ TEST_CASE("Session play_bible and clear_all_stacks", "[session]")
 
 TEST_CASE("Session bible chrome and scene extras", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}});
     session.set_outputs({oc});
 
@@ -393,11 +399,8 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
 
 TEST_CASE("Session image playlist + scene extras + nav", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     oc.canvas_width = 800;
     oc.canvas_height = 600;
     seventhslide::test::set_look(oc, {{"image_enabled", true}, {"image_fit", "contain"}});
@@ -440,12 +443,8 @@ TEST_CASE("Session image playlist + scene extras + nav", "[session]")
 
 TEST_CASE("Session service image item loads playlist", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
     ServiceItem img;
     img.item_type = "image";
@@ -461,16 +460,13 @@ TEST_CASE("Session service image item loads playlist", "[session]")
 TEST_CASE("A rundown item's own picks are the content tier, for its own category only",
           "[session][theme]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
     // Each media theme is told apart by how a picture comes in.
     const auto media_theme = [](std::string id, int ms) {
         return ThemeEntry{id, id,
                           {{"transitions", {{"image", {{"type", "fade"}, {"duration_ms", ms}}}}}}};
     };
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    auto oc = main_output();
     oc.media_themes = {media_theme("m-default", 100), media_theme("m-service", 200),
                        media_theme("m-item", 300)};
     oc.category_defaults = {{"media", {{"theme", "m-default"}}}};
@@ -506,8 +502,7 @@ TEST_CASE("A rundown item's own picks are the content tier, for its own category
 TEST_CASE("What a lost live source shows is each output's media theme's, by the same tiers",
           "[session][theme][live]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
     const auto output = [](std::string id) {
         OutputConfig oc;
         oc.name = id;
@@ -557,12 +552,9 @@ TEST_CASE("What a lost live source shows is each output's media theme's, by the 
 
 TEST_CASE("Session video extras + play/pause", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     auto design = seventhslide::test::design_of(oc);
     seventhslide::test::add_element(design.video, seventhslide::test::countdown_element());
@@ -600,11 +592,8 @@ TEST_CASE("Session video extras + play/pause", "[session]")
 
 TEST_CASE("Session copyright + indicator chrome", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     auto design = seventhslide::test::design_of(oc);
     seventhslide::test::add_element(design.song, seventhslide::test::indicator_element());
@@ -642,11 +631,8 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
 
 TEST_CASE("Session fills the licence on a song's title slide", "[session][copyright][title]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     auto design = seventhslide::test::design_of(oc);
     seventhslide::test::set_copyright_text(design, "Licence {ccli-license}");
@@ -683,11 +669,8 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
 
 TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    Session session(g_measurer);
+    auto main = main_output();
     OutputConfig lt;
     lt.name = "Lower Third";
     lt.id = "out-lt";
@@ -696,12 +679,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     hidden.id = "out-fold";
     session.set_outputs({main, lt, hidden});
 
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "simple_two_outputs.json");
-    REQUIRE(in);
-    json j;
-    in >> j;
-
+    const auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
     LiveFreeformContent live;
     live.name = "Welcome";
     live.document = seventhslide::freeform::Document::from_json(j);
@@ -734,22 +712,14 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 
 TEST_CASE("Session play_freeform line-control fortress spans", "[session][freeform]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    Session session(g_measurer);
+    auto main = main_output();
     OutputConfig lt;
     lt.name = "Lower Third";
     lt.id = "out-lt";
     session.set_outputs({main, lt});
 
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "line_control_fortress.json");
-    REQUIRE(in);
-    json j;
-    in >> j;
-
+    const auto j = load_json(fixtures_dir("freeform") / "line_control_fortress.json");
     LiveFreeformContent live;
     live.document = seventhslide::freeform::Document::from_json(j);
     session.play_freeform(std::move(live));
@@ -775,12 +745,9 @@ TEST_CASE("Session play_freeform line-control fortress spans", "[session][freefo
 
 TEST_CASE("Session freeze holds the paint packet while the cursor moves", "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    auto main = main_output();
     seventhslide::test::set_look(main, {{"width_px", 1000}, {"height_px", 800}});
     OutputConfig fold;
     fold.name = "Fold";
@@ -870,25 +837,12 @@ TEST_CASE("Session freeze holds the paint packet while the cursor moves", "[sess
 
 TEST_CASE("Session composites two occupied stacks back to front", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Atmosphere", "video");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Atmosphere", "video", /*behind_main=*/true);
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Image;
-    media.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(media), added.id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
     Song song;
     song.title = "Hymn";
@@ -917,12 +871,8 @@ TEST_CASE("Session reaches one side of a stack by its slot", "[session][stacks]"
     using seventhslide::session::Slot;
     using seventhslide::session::StackSide;
 
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lower thirds", "titles");
-    REQUIRE(added.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    Session session(g_measurer);
+    const auto added = add_stack(session, "Lower thirds", "titles");
 
     const auto* stack = session.find_stack(added.id);
     REQUIRE(stack != nullptr);
@@ -941,16 +891,9 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     using seventhslide::session::StackSide;
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
-    auto stacks = session.stack_defs();
-    auto lower = seventhslide::model::add_stack(stacks, "Lower thirds", "titles");
-    REQUIRE(lower.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
+    const auto lower = add_stack(session, "Lower thirds", "titles");
     REQUIRE(session.preview_stack_ids().empty());
 
     // An id naming no stack is passed over.
@@ -979,10 +922,7 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
 
     // The stack list edited: the stack kept keeps its Preview and what is
     // cued in it; one added has none.
-    auto more = session.stack_defs();
-    auto added = seventhslide::model::add_stack(more, "Atmosphere", "video");
-    REQUIRE(added.ok);
-    session.set_stacks(more, session.type_defaults());
+    const auto added = add_stack(session, "Atmosphere", "video");
     stack = session.find_stack(main_id);
     REQUIRE(stack->preview);
     CHECK(stack->preview->occupied());
@@ -1007,16 +947,9 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
 
 TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
     OutputConfig sanctuary;
     sanctuary.name = "Sanctuary";
@@ -1031,10 +964,7 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
     song.verse_order = "v1";
     session.play_song(std::move(song), std::string(seventhslide::model::k_default_stack_id));
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Image;
-    media.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(media), added.id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1048,13 +978,9 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
 
 TEST_CASE("Session output disabled_content_types leaves those layers out", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Titles", "titles");
-    REQUIRE(added.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Titles", "titles");
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
     OutputConfig sanctuary;
@@ -1064,10 +990,7 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     thirds.disabled_content_types = {"video", "image"};
     session.set_outputs({sanctuary, thirds});
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Video;
-    media.data = {{"filename", "clip.mp4"}};
-    session.play_media(std::move(media), main_id);
+    session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
 
     // Only what it leaves out is on air: an empty frame there, the video elsewhere.
     auto frames = session.scene_frames();
@@ -1101,17 +1024,11 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
 
 TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Image;
-    media.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(media), main_id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, main_id);
     REQUIRE(session.toggle_stack_freeze(main_id));
     REQUIRE(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
 
@@ -1129,11 +1046,8 @@ TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[se
 TEST_CASE("An output with no size of its own presents every frame on the reference canvas",
           "[session][canvas]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     oc.canvas_width = 0;
     oc.canvas_height = 0;
     session.set_outputs({oc});
@@ -1159,17 +1073,11 @@ TEST_CASE("An output with no size of its own presents every frame on the referen
 TEST_CASE("Session frozen output leaves a type out at once, and holds it for coming back",
           "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Image;
-    media.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(media), std::string(seventhslide::model::k_default_stack_id));
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}},
+                       std::string(seventhslide::model::k_default_stack_id));
     REQUIRE(session.toggle_output_freeze("out-main"));
     REQUIRE(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
 
@@ -1186,13 +1094,9 @@ TEST_CASE("Session video background plays unless a content video is on top of th
 {
     using seventhslide::layout::BackgroundType;
     using seventhslide::scene::SceneMode;
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Top", "titles");
-    REQUIRE(added.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Top", "titles");
     const std::string back_id(seventhslide::model::k_default_stack_id);
 
     OutputConfig sanctuary;
@@ -1215,10 +1119,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
         return s;
     };
     const auto video = [] {
-        LiveMediaContent media;
-        media.kind = seventhslide::model::ContentKind::Video;
-        media.data = {{"filename", "clip.mp4"}};
-        return media;
+        return LiveMediaContent{ContentKind::Video, {{"filename", "clip.mp4"}}};
     };
 
     // The video on top has the output's picture to itself. The output leaving
@@ -1255,25 +1156,12 @@ TEST_CASE("Session video background plays unless a content video is on top of th
 
 TEST_CASE("Session select_service_item leaves other stacks sticky", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
-    LiveMediaContent media;
-    media.kind = seventhslide::model::ContentKind::Image;
-    media.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(media), added.id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
     ServiceItem song;
     song.item_type = "song";
@@ -1282,10 +1170,7 @@ TEST_CASE("Session select_service_item leaves other stacks sticky", "[session][s
                  {"verse_order", "v1"}};
     session.open_service(1, {}, {song});
     // open_service clears stacks - re-send atmosphere after the rundown is loaded.
-    LiveMediaContent again;
-    again.kind = seventhslide::model::ContentKind::Image;
-    again.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(again), added.id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
     REQUIRE(session.select_service_item(0));
 
     REQUIRE(session.occupied_stacks().size() == 2);
@@ -1298,20 +1183,10 @@ TEST_CASE("Session select_service_item leaves other stacks sticky", "[session][s
 
 TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
     Song lobby_song;
     lobby_song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
@@ -1348,20 +1223,10 @@ TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
 
 TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
     session.arm_send_to(added.id);
 
     Song library_song;
@@ -1393,16 +1258,9 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     using seventhslide::session::StackSide;
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
-    auto stacks = session.stack_defs();
-    auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
+    const auto lobby = add_stack(session, "Lobby", "info");
 
     // Three songs, each planned for the main stack; the third plays a
     // picture with it.
@@ -1466,12 +1324,8 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
 
 TEST_CASE("Session also-play fires a companion onto another stack", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
     auto stacks = session.stack_defs();
     auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
@@ -1508,12 +1362,8 @@ TEST_CASE("Session also-play fires a companion onto another stack", "[session][s
 
 TEST_CASE("Session also-play fires the whole set from any member", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
     auto stacks = session.stack_defs();
     auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
@@ -1554,12 +1404,8 @@ TEST_CASE("Session also-play fires the whole set from any member", "[session][st
 
 TEST_CASE("Session also-play skips a companion that resolves to the same stack", "[session][stacks]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
     ServiceItem first;
     first.item_id = 1;
@@ -1594,16 +1440,13 @@ using seventhslide::test::Players;
 /// A session with one output and a second stack, "Audio", in front of Main
 /// that audio plays on by default.
 struct AudioSession {
-    ApproxTextMeasurer measurer;
-    Session session{measurer};
+    Session session{g_measurer};
     std::string main_id{seventhslide::model::k_default_stack_id};
     std::string audio_id;
 
     AudioSession()
     {
-        OutputConfig oc;
-        oc.name = "Main";
-        oc.id = "out-main";
+        auto oc = main_output();
         seventhslide::test::set_look(oc, {{"video_enabled", true}});
         session.set_outputs({oc});
         auto stacks = session.stack_defs();
@@ -1630,18 +1473,12 @@ Song one_line_song()
 TEST_CASE("Every stack's video plays on a player of its own, whatever the focus",
           "[session][stacks][video]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
 
-    auto stacks = session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto lobby = add_stack(session, "Lobby", "info");
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Players players;
@@ -1680,11 +1517,8 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
 
 TEST_CASE("Playing a second video on a stack starts it fresh", "[session][stacks][video]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
     const std::string main_id(seventhslide::model::k_default_stack_id);
@@ -1709,11 +1543,8 @@ TEST_CASE("Playing a second video on a stack starts it fresh", "[session][stacks
 
 TEST_CASE("Play on media that played to its end starts it over", "[session][stacks][video]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
     const std::string main_id(seventhslide::model::k_default_stack_id);
@@ -1742,18 +1573,12 @@ TEST_CASE("Play on media that played to its end starts it over", "[session][stac
 
 TEST_CASE("Each stack's video transport drives its own player", "[session][stacks][video]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    Session session(g_measurer);
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
 
-    auto stacks = session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto lobby = add_stack(session, "Lobby", "info");
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Players players;
@@ -1926,10 +1751,7 @@ TEST_CASE("Each audio stack has its own player, alongside the video", "[session]
 {
     AudioSession t;
     auto& session = t.session;
-    auto stacks = session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto lobby = add_stack(session, "Lobby", "info");
 
     CountingPlayer video;
     Players players{&video};
@@ -2014,17 +1836,10 @@ TEST_CASE("Audio links with other service items through Also play", "[session][s
 
 TEST_CASE("Session refresh_freeform updates only stacks playing that library item", "[session][freeform]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    session.set_outputs({oc});
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
 
-    auto stacks = session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto lobby = add_stack(session, "Lobby", "info");
     const std::string main_id(seventhslide::model::k_default_stack_id);
 
     const auto library_freeform = [](std::int64_t id, const std::string& name) {
@@ -2191,9 +2006,7 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
 {
     CountingMeasurer measurer;
     Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    auto oc = main_output();
     seventhslide::test::set_look(oc, {{"image_enabled", true}, {"video_enabled", true}});
     session.set_outputs({oc});
 
