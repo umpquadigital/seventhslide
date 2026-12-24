@@ -497,11 +497,101 @@ TEST_CASE("A passage and a media area hide by their conditions", "[scene][condit
     }
 }
 
+TEST_CASE("A song's slides say their number and how often their verse has played",
+          "[scene][conditions][values]")
+{
+    auto in = song_input("t1 v1 c1 v2 c1");
+    auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.song,
+                    box("te_place", "{slide-num}/{slide-count} {current-verse-plays} {output-name}"));
+    th::add_element(design.song, box("te_end", "end", when("last-slide", Comparison::NotEmpty)));
+    th::add_element(design.song, box("te_again", "again", when("current-verse-plays", Comparison::More, "1")));
+    th::use_design(in.outputs[0], design);
+    const auto built = [&in] {
+        ApproxTextMeasurer measurer;
+        return build_slides(in, measurer);
+    }();
+    std::vector<std::string> places;
+    for (int i = 1; i < built.outputs.at(0).slide_count(); ++i) {
+        const auto frame = song_frame(in, built, i);
+        places.push_back(element_text(frame, "te_place") + element_text(frame, "te_end")
+                         + element_text(frame, "te_again"));
+    }
+    // Numbered as an indicator does: the title slide is its design's own, and
+    // is no verse.
+    CHECK(places
+          == std::vector<std::string>{"1/4 1 Main", "2/4 1 Main", "3/4 1 Main", "4/4 2 Mainendagain"});
+}
+
+TEST_CASE("Lyrics with no sections play none again", "[scene][conditions][values]")
+{
+    auto in = song_input("v1");
+    in.song.lyrics = "One\n\nTwo\n\nThree\n";
+    auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.song, box("te_again", "again", when("current-verse-plays", Comparison::NotEmpty)));
+    th::use_design(in.outputs[0], design);
+    ApproxTextMeasurer measurer;
+    REQUIRE(build_slides(in, measurer).outputs.at(0).slide_count() > 1);
+    CHECK(slides_showing(in, [](const SceneFrame& frame) {
+              return !element_text(frame, "te_again").empty();
+          }).empty());
+}
+
+TEST_CASE("An image folder's slides are its pictures", "[scene][conditions][values]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.selection.kind = ContentKind::Image;
+    in.outputs = song_input("v1").outputs;
+    auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.image, box("te_place", "{media-title} {slide-num}/{slide-count}"));
+    auto after = box("te_after", "after");
+    after.visibility = {SlideRule::ExceptFirst, 1};
+    th::add_element(design.image, after);
+    th::use_design(in.outputs[0], design);
+    const auto built = build_slides(in, measurer);
+    const auto picture = [&built](int index) {
+        seventhslide::scene::SceneExtras extras;
+        extras.values = {{"media-title", "Camp"}};
+        extras.image.emplace();
+        extras.image->index = index;
+        extras.image->count = 3;
+        return build_scene_frame(
+            {built.outputs.at(0), SceneMode::Image, 1920, 1080, 0, std::move(extras)});
+    };
+    CHECK(element_text(picture(0), "te_place") == "Camp 1/3");
+    CHECK(element_text(picture(0), "te_after").empty());
+    CHECK(element_text(picture(2), "te_place") == "Camp 3/3");
+    CHECK(element_text(picture(2), "te_after") == "after");
+}
+
+TEST_CASE("A slide with no number has none to show", "[scene][conditions][values]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.selection.kind = ContentKind::Video;
+    in.outputs = song_input("v1").outputs;
+    auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.video, box("te_place", "On {output-name}{slide-num}{slide-count}"));
+    th::use_design(in.outputs[0], design);
+    const auto built = build_slides(in, measurer);
+    CHECK(element_text(build_scene_frame({built.outputs.at(0), SceneMode::Video, 1920, 1080, 0, {}}),
+                       "te_place")
+          == "On Main");
+
+    auto song = song_input("t1 v1");
+    design = th::design_of(song.outputs[0]);
+    design.titles = {box("te_title", "Plays{current-verse-plays}")};
+    th::use_design(song.outputs[0], design);
+    CHECK(overlay_text(song_frame(song, build_slides(song, measurer), 0)) == "Plays");
+}
+
 TEST_CASE("A conversion keeps what each slide's conditions show", "[freeform][convert][conditions]")
 {
     ApproxTextMeasurer measurer;
     auto in = song_input("v1 v2");
     auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.song, box("te_place", "Slide {slide-num}"));
     th::add_element(design.song, box("te_typed", "Then { Next-Verse }\nor {-Next-Verse-Num}"));
     th::add_element(design.song, box("te_later", "On {current-verse}",
                                      when("current-verse-num", Comparison::More, "1")));
@@ -519,6 +609,8 @@ TEST_CASE("A conversion keeps what each slide's conditions show", "[freeform][co
         return out;
     };
     CHECK(slides_with("On {current-verse}") == std::vector<bool>{false, true});
+    // Only a song's section tokens stay tokens in a Freeform document.
+    CHECK(slides_with("Slide 2") == std::vector<bool>{false, true});
     // However it was typed, it is one a Freeform item fills.
     CHECK(slides_with("Then {next-verse}") == std::vector<bool>{true, true});
     CHECK(slides_with("or {-next-verse-num}") == std::vector<bool>{true, true});

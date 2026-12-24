@@ -623,6 +623,16 @@ void StackRuntime::sync_values(const StackBuildContext& ctx)
         scene_extras_.values = layout::song_template_vars(song_, ctx.ccli_licence_number);
     } else if (mode == scene::SceneMode::Bible) {
         scene_extras_.values = scene::bible_ref_token_values(bible_);
+    } else if (media_.kind != model::ContentKind::Empty) {
+        // An image folder played whole is called by its own name.
+        auto title = json::str_or(media_.data, "folder_name");
+        if (title.empty()) {
+            model::ServiceItem item;
+            item.item_type = model::to_string(media_.kind);
+            item.data = media_.data;
+            title = item.title();
+        }
+        scene_extras_.values = {{"media-title", std::move(title)}};
     } else {
         scene_extras_.values.clear();
     }

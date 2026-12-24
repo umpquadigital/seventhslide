@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -231,10 +232,21 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
     }
     vars["songbooks"] = books;
     vars["authors"] = model::join_author_names(song.authors);
+    const auto credited = [&song](std::string_view role) {
+        std::vector<model::Author> out;
+        std::ranges::copy_if(song.authors, std::back_inserter(out), [role](const auto& author) {
+            return std::ranges::find(author.roles, role, &model::AuthorRole::type)
+                   != author.roles.end();
+        });
+        return model::join_author_names(out);
+    };
+    vars["words-by"] = credited(model::k_author_role_words);
+    vars["music-by"] = credited(model::k_author_role_music);
     vars["key"] = playing_key_text(song);
     vars["written-key"] = song.key;
     vars["capo"] = song.capo > 0 ? std::to_string(song.capo) : std::string();
     vars["meter"] = song.meter;
+    vars["topics"] = util::join(song.topics, ", ");
     vars["copyright"] = song.copyright;
     vars["ccli-number"] = song.ccli_song_number;
     vars["ccli-license"] = std::string(ccli_licence);

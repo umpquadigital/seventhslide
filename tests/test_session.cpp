@@ -1999,6 +1999,11 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
     Session session(measurer);
     auto oc = main_output();
     seventhslide::test::set_look(oc, {{"image_enabled", true}, {"video_enabled", true}});
+    auto design = seventhslide::test::design_of(oc);
+    auto place = seventhslide::test::title_text_element("{media-title} {slide-num}/{slide-count}");
+    place.object.id = "te_place";
+    seventhslide::test::add_element(design.image, place);
+    seventhslide::test::use_design(oc, design);
     session.set_outputs({oc});
 
     session.play_media({ContentKind::Image,
@@ -2006,9 +2011,11 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
                          {"images", nlohmann::json::array({"a.png", "b.png"})}}});
     auto& stack = session.focused_stack().program;
     REQUIRE(session.scene_frames().at(0).image->url == "/static/images/a.png");
+    CHECK(element_text(session.scene_frames().at(0), "te_place") == "Slides 1/2");
     // The place moves without a build: the frame follows it.
     REQUIRE(stack.set_image_index(1));
     CHECK(session.scene_frames().at(0).image->url == "/static/images/b.png");
+    CHECK(element_text(session.scene_frames().at(0), "te_place") == "Slides 2/2");
 
     session.play_media(
         {ContentKind::Video, {{"filename", "clip.mp4"}, {"title", "Clip"}, {"autoplay", true}}});

@@ -226,6 +226,19 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
     CHECK(filled("{song-title}\nCapo {-capo}", plain) == "It Is Well");
 }
 
+TEST_CASE("A song's words and music are credited apart", "[layout][overlay]")
+{
+    seventhslide::model::Song song;
+    song.authors = {{"Ada", {{"words", {}}}}, {"Bob", {{"music", {}}, {"words", {}}}}, "Cy"};
+    song.topics = {"Grace", "Hope"};
+    const auto values = song_template_vars(song);
+    CHECK(values.at("authors") == "Ada, Bob, Cy");
+    CHECK(values.at("words-by") == "Ada, Bob");
+    CHECK(values.at("music-by") == "Bob");
+    CHECK(values.at("topics") == "Grace, Hope");
+    CHECK(song_template_vars({}).at("words-by").empty());
+}
+
 TEST_CASE("A key filled into a title keeps its case", "[layout][overlay][case]")
 {
     OverlayBox tpl;
@@ -261,10 +274,13 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "songbook-number:Psalter",
         "tune:Psalter",
         "authors",
+        "words-by",
+        "music-by",
         "key",
         "written-key",
         "capo",
         "meter",
+        "topics",
         "copyright",
         "ccli-number",
         "ccli-license",
@@ -272,10 +288,14 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "current-verse-num",
         "current-verse-type",
         "current-verse-type-s",
+        "current-verse-plays",
         "next-verse",
         "next-verse-num",
         "next-verse-type",
         "next-verse-type-s",
+        "slide-num",
+        "slide-count",
+        "output-name",
         "alert-message",
     };
     CHECK(names == expected);
@@ -337,10 +357,17 @@ TEST_CASE("A picker lists the tokens a design's own items fill", "[layout][overl
         "next-verse-num",
         "next-verse-type",
         "next-verse-type-s",
+        "slide-num",
+        "slide-count",
+        "output-name",
         "alert-message",
     };
     CHECK(token_names(ElementContext::Bible, {"Hymnal"}) == expected);
-    CHECK(token_names(ElementContext::Video, {"Hymnal"}) == std::vector<std::string>{"alert-message"});
+    CHECK(token_names(ElementContext::Image, {"Hymnal"})
+          == std::vector<std::string>{"media-title", "slide-num", "slide-count", "output-name",
+                                      "alert-message"});
+    CHECK(token_names(ElementContext::Video, {"Hymnal"})
+          == std::vector<std::string>{"media-title", "output-name", "alert-message"});
     // One not listed is known all the same: it fills with nothing, where a
     // token of no value at all stays as written.
     const auto pool = value_pool({});

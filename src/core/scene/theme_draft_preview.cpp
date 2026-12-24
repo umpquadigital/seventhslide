@@ -280,12 +280,15 @@ namespace {
 /// conditions on: the same fixture song / passage the sample body comes from,
 /// so the copyright and reference boxes preview with real-looking content. The
 /// section tokens are ``context``'s: a title slide's, a passage's or a song's.
-[[nodiscard]] std::map<std::string, std::string> sample_token_pool(theme::ElementContext context)
+[[nodiscard]] std::map<std::string, std::string> sample_token_pool(theme::ElementContext context,
+                                                                   std::string_view output_name)
 {
     model::Song song;
     song.title = "We Have This Hope";
     song.show_copyright = true;
-    song.authors = {"Wayne Hooper"};
+    song.authors = {{"Wayne Hooper",
+                     {{std::string(model::k_author_role_words), {}},
+                      {std::string(model::k_author_role_music), {}}}}};
     song.copyright = "© 1962";
     song.ccli_song_number = "7201044";
 
@@ -300,6 +303,13 @@ namespace {
 
     auto values = layout::song_template_vars(song, "123456");
     values.merge(bible_ref_token_values(passage));
+    // The only slide, as the elements' slide rules have it.
+    values.insert({{"media-title", "Title"},
+                   {"output-name", std::string(output_name)},
+                   {"slide-num", "1"},
+                   {"slide-count", "1"},
+                   {"last-slide", "yes"},
+                   {"current-verse-plays", "1"}});
     auto pool = theme::value_pool(values);
     auto sections =
         context == theme::ElementContext::Song || context == theme::ElementContext::Titles
@@ -421,7 +431,7 @@ namespace {
         };
         const auto& all = resolved.elements.at(*elements_ctx);
         const auto sample = designer_stage ? std::map<std::string, std::string>{}
-                                           : sample_token_pool(*elements_ctx);
+                                           : sample_token_pool(*elements_ctx, output_name);
         auto objects = build_theme_element_objects(
             designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
             false, suppress_id, picture_stand_in, upcoming);
