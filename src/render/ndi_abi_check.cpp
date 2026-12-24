@@ -23,63 +23,54 @@
 
 namespace ss = seventhslide::render::ndi;
 
+/// Our struct ``T`` is as large as the SDK's.
+#define SAME_SIZE(T) \
+    static_assert(sizeof(ss::T) == sizeof(NDIlib_##T), #T " size drifted from the SDK")
+/// Its field ``f`` is where the SDK's is.
+#define SAME_FIELD(T, f) static_assert(offsetof(ss::T, f) == offsetof(NDIlib_##T, f))
+/// Our entry point ``f`` is called as the SDK's is (see "Function signatures").
+#define SAME_CALL(f) \
+    static_assert(std::is_same_v<decltype(ss::Api::f), normalized_fn_t<decltype(&NDIlib_##f)>>)
+
 // ---------------------------------------------------------------------------
 // NDIlib_send_create_t
 // ---------------------------------------------------------------------------
-static_assert(sizeof(ss::send_create_t) == sizeof(NDIlib_send_create_t),
-              "send_create_t size drifted from the SDK");
-static_assert(offsetof(ss::send_create_t, p_ndi_name) == offsetof(NDIlib_send_create_t, p_ndi_name));
-static_assert(offsetof(ss::send_create_t, p_groups) == offsetof(NDIlib_send_create_t, p_groups));
-static_assert(offsetof(ss::send_create_t, clock_video) == offsetof(NDIlib_send_create_t, clock_video));
-static_assert(offsetof(ss::send_create_t, clock_audio) == offsetof(NDIlib_send_create_t, clock_audio));
+SAME_SIZE(send_create_t);
+SAME_FIELD(send_create_t, p_ndi_name);
+SAME_FIELD(send_create_t, p_groups);
+SAME_FIELD(send_create_t, clock_video);
+SAME_FIELD(send_create_t, clock_audio);
 
 // ---------------------------------------------------------------------------
 // NDIlib_video_frame_v2_t
 // ---------------------------------------------------------------------------
-static_assert(sizeof(ss::video_frame_v2_t) == sizeof(NDIlib_video_frame_v2_t),
-              "video_frame_v2_t size drifted from the SDK");
-static_assert(offsetof(ss::video_frame_v2_t, xres) == offsetof(NDIlib_video_frame_v2_t, xres));
-static_assert(offsetof(ss::video_frame_v2_t, yres) == offsetof(NDIlib_video_frame_v2_t, yres));
-static_assert(offsetof(ss::video_frame_v2_t, FourCC) == offsetof(NDIlib_video_frame_v2_t, FourCC));
-static_assert(offsetof(ss::video_frame_v2_t, frame_rate_N)
-              == offsetof(NDIlib_video_frame_v2_t, frame_rate_N));
-static_assert(offsetof(ss::video_frame_v2_t, frame_rate_D)
-              == offsetof(NDIlib_video_frame_v2_t, frame_rate_D));
-static_assert(offsetof(ss::video_frame_v2_t, picture_aspect_ratio)
-              == offsetof(NDIlib_video_frame_v2_t, picture_aspect_ratio));
-static_assert(offsetof(ss::video_frame_v2_t, frame_format_type)
-              == offsetof(NDIlib_video_frame_v2_t, frame_format_type));
-static_assert(offsetof(ss::video_frame_v2_t, timecode)
-              == offsetof(NDIlib_video_frame_v2_t, timecode));
-static_assert(offsetof(ss::video_frame_v2_t, p_data) == offsetof(NDIlib_video_frame_v2_t, p_data));
-static_assert(offsetof(ss::video_frame_v2_t, line_stride_in_bytes)
-              == offsetof(NDIlib_video_frame_v2_t, line_stride_in_bytes));
-static_assert(offsetof(ss::video_frame_v2_t, p_metadata)
-              == offsetof(NDIlib_video_frame_v2_t, p_metadata));
-static_assert(offsetof(ss::video_frame_v2_t, timestamp)
-              == offsetof(NDIlib_video_frame_v2_t, timestamp));
+SAME_SIZE(video_frame_v2_t);
+SAME_FIELD(video_frame_v2_t, xres);
+SAME_FIELD(video_frame_v2_t, yres);
+SAME_FIELD(video_frame_v2_t, FourCC);
+SAME_FIELD(video_frame_v2_t, frame_rate_N);
+SAME_FIELD(video_frame_v2_t, frame_rate_D);
+SAME_FIELD(video_frame_v2_t, picture_aspect_ratio);
+SAME_FIELD(video_frame_v2_t, frame_format_type);
+SAME_FIELD(video_frame_v2_t, timecode);
+SAME_FIELD(video_frame_v2_t, p_data);
+SAME_FIELD(video_frame_v2_t, line_stride_in_bytes);
+SAME_FIELD(video_frame_v2_t, p_metadata);
+SAME_FIELD(video_frame_v2_t, timestamp);
 
 // ---------------------------------------------------------------------------
 // NDIlib_audio_frame_v3_t
 // ---------------------------------------------------------------------------
-static_assert(sizeof(ss::audio_frame_v3_t) == sizeof(NDIlib_audio_frame_v3_t),
-              "audio_frame_v3_t size drifted from the SDK");
-static_assert(offsetof(ss::audio_frame_v3_t, sample_rate)
-              == offsetof(NDIlib_audio_frame_v3_t, sample_rate));
-static_assert(offsetof(ss::audio_frame_v3_t, no_channels)
-              == offsetof(NDIlib_audio_frame_v3_t, no_channels));
-static_assert(offsetof(ss::audio_frame_v3_t, no_samples)
-              == offsetof(NDIlib_audio_frame_v3_t, no_samples));
-static_assert(offsetof(ss::audio_frame_v3_t, timecode)
-              == offsetof(NDIlib_audio_frame_v3_t, timecode));
-static_assert(offsetof(ss::audio_frame_v3_t, FourCC) == offsetof(NDIlib_audio_frame_v3_t, FourCC));
-static_assert(offsetof(ss::audio_frame_v3_t, p_data) == offsetof(NDIlib_audio_frame_v3_t, p_data));
-static_assert(offsetof(ss::audio_frame_v3_t, channel_stride_in_bytes)
-              == offsetof(NDIlib_audio_frame_v3_t, channel_stride_in_bytes));
-static_assert(offsetof(ss::audio_frame_v3_t, p_metadata)
-              == offsetof(NDIlib_audio_frame_v3_t, p_metadata));
-static_assert(offsetof(ss::audio_frame_v3_t, timestamp)
-              == offsetof(NDIlib_audio_frame_v3_t, timestamp));
+SAME_SIZE(audio_frame_v3_t);
+SAME_FIELD(audio_frame_v3_t, sample_rate);
+SAME_FIELD(audio_frame_v3_t, no_channels);
+SAME_FIELD(audio_frame_v3_t, no_samples);
+SAME_FIELD(audio_frame_v3_t, timecode);
+SAME_FIELD(audio_frame_v3_t, FourCC);
+SAME_FIELD(audio_frame_v3_t, p_data);
+SAME_FIELD(audio_frame_v3_t, channel_stride_in_bytes);
+SAME_FIELD(audio_frame_v3_t, p_metadata);
+SAME_FIELD(audio_frame_v3_t, timestamp);
 
 // ---------------------------------------------------------------------------
 // Enum / constant values
@@ -148,52 +139,34 @@ using normalized_fn_t = typename normalized_fn<T>::type;
 static_assert(std::is_pointer_v<NDIlib_send_instance_t>);
 static_assert(sizeof(NDIlib_send_instance_t) == sizeof(ss::send_instance_t));
 
-static_assert(std::is_same_v<decltype(ss::Api::initialize),
-                             normalized_fn_t<decltype(&NDIlib_initialize)>>);
-static_assert(std::is_same_v<decltype(ss::Api::destroy),
-                             normalized_fn_t<decltype(&NDIlib_destroy)>>);
-static_assert(std::is_same_v<decltype(ss::Api::version),
-                             normalized_fn_t<decltype(&NDIlib_version)>>);
-static_assert(std::is_same_v<decltype(ss::Api::is_supported_CPU),
-                             normalized_fn_t<decltype(&NDIlib_is_supported_CPU)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_create),
-                             normalized_fn_t<decltype(&NDIlib_send_create)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_destroy),
-                             normalized_fn_t<decltype(&NDIlib_send_destroy)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_send_video_async_v2),
-                             normalized_fn_t<decltype(&NDIlib_send_send_video_async_v2)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_get_no_connections),
-                             normalized_fn_t<decltype(&NDIlib_send_get_no_connections)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_send_audio_v3),
-                             normalized_fn_t<decltype(&NDIlib_send_send_audio_v3)>>);
+SAME_CALL(initialize);
+SAME_CALL(destroy);
+SAME_CALL(version);
+SAME_CALL(is_supported_CPU);
+SAME_CALL(send_create);
+SAME_CALL(send_destroy);
+SAME_CALL(send_send_video_async_v2);
+SAME_CALL(send_get_no_connections);
+SAME_CALL(send_send_audio_v3);
 
 // ---------------------------------------------------------------------------
 // Finding and receiving (live sources)
 // ---------------------------------------------------------------------------
-static_assert(sizeof(ss::source_t) == sizeof(NDIlib_source_t), "source_t size drifted from the SDK");
-static_assert(offsetof(ss::source_t, p_ndi_name) == offsetof(NDIlib_source_t, p_ndi_name));
-static_assert(offsetof(ss::source_t, p_url_address) == offsetof(NDIlib_source_t, p_url_address));
+SAME_SIZE(source_t);
+SAME_FIELD(source_t, p_ndi_name);
+SAME_FIELD(source_t, p_url_address);
 
-static_assert(sizeof(ss::find_create_t) == sizeof(NDIlib_find_create_t),
-              "find_create_t size drifted from the SDK");
-static_assert(offsetof(ss::find_create_t, show_local_sources)
-              == offsetof(NDIlib_find_create_t, show_local_sources));
-static_assert(offsetof(ss::find_create_t, p_groups) == offsetof(NDIlib_find_create_t, p_groups));
-static_assert(offsetof(ss::find_create_t, p_extra_ips)
-              == offsetof(NDIlib_find_create_t, p_extra_ips));
+SAME_SIZE(find_create_t);
+SAME_FIELD(find_create_t, show_local_sources);
+SAME_FIELD(find_create_t, p_groups);
+SAME_FIELD(find_create_t, p_extra_ips);
 
-static_assert(sizeof(ss::recv_create_v3_t) == sizeof(NDIlib_recv_create_v3_t),
-              "recv_create_v3_t size drifted from the SDK");
-static_assert(offsetof(ss::recv_create_v3_t, source_to_connect_to)
-              == offsetof(NDIlib_recv_create_v3_t, source_to_connect_to));
-static_assert(offsetof(ss::recv_create_v3_t, color_format)
-              == offsetof(NDIlib_recv_create_v3_t, color_format));
-static_assert(offsetof(ss::recv_create_v3_t, bandwidth)
-              == offsetof(NDIlib_recv_create_v3_t, bandwidth));
-static_assert(offsetof(ss::recv_create_v3_t, allow_video_fields)
-              == offsetof(NDIlib_recv_create_v3_t, allow_video_fields));
-static_assert(offsetof(ss::recv_create_v3_t, p_ndi_recv_name)
-              == offsetof(NDIlib_recv_create_v3_t, p_ndi_recv_name));
+SAME_SIZE(recv_create_v3_t);
+SAME_FIELD(recv_create_v3_t, source_to_connect_to);
+SAME_FIELD(recv_create_v3_t, color_format);
+SAME_FIELD(recv_create_v3_t, bandwidth);
+SAME_FIELD(recv_create_v3_t, allow_video_fields);
+SAME_FIELD(recv_create_v3_t, p_ndi_recv_name);
 static_assert(ss::k_recv_color_bgrx_bgra == NDIlib_recv_color_format_BGRX_BGRA);
 static_assert(ss::k_recv_bandwidth_lowest == NDIlib_recv_bandwidth_lowest);
 static_assert(ss::k_recv_bandwidth_highest == NDIlib_recv_bandwidth_highest);
