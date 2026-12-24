@@ -48,6 +48,9 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <initializer_list>
+#include <string>
+#include <string_view>
 
 namespace fs = std::filesystem;
 
@@ -101,6 +104,24 @@ namespace {
     return oc;
 }
 
+/// Put ``bytes`` in the open library as the file ``name``, called ``title``.
+void add_file(SessionFacade& facade, MediaKind kind, std::string_view name, std::string_view title,
+              const std::string& bytes)
+{
+    write_file(facade.media_root() / seventhslide::db::media_subdir(kind) / name, bytes);
+    facade.media_repo()->upsert_file(kind, name, title);
+}
+
+/// Add these fixture fonts to the open library.
+void add_fonts(SessionFacade& facade, std::initializer_list<std::string_view> files)
+{
+    seventhslide::app::FontStore fonts(*facade.open_library().database(), facade.media_root());
+    for (const auto file : files) {
+        CAPTURE(file);
+        REQUIRE(fonts.import_file(seventhslide::test::fixture_font(file)).error.empty());
+    }
+}
+
 /// A document with a picture and a line of text in ``family`` on each output.
 [[nodiscard]] ff::Document sample_document(std::string name, const std::vector<std::string>& outputs,
                                            const std::string& picture, std::string_view family)
@@ -128,24 +149,14 @@ namespace {
 TEST_CASE("A Freeform file goes from one library to another with its folders, files and fonts",
           "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
+    MediaFacade from;
     const auto picture = png_bytes(Qt::red);
 
     // The library it leaves: a 16:9 output and a 4:3 one.
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080), output(from, "src-stage", "Stage", 1024, 768)});
-    write_file(from_root.path / "images" / "aaa.png", picture);
-    from.media_repo()->upsert_file(MediaKind::Image, "aaa.png", "Sunrise");
-    {
-        seventhslide::app::FontStore fonts(*from.open_library().database(), from_root.path);
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")).error.empty());
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")).error.empty());
-    }
+    add_file(from, MediaKind::Image, "aaa.png", "Sunrise", picture);
+    add_fonts(from, {"SSFixtureSans-Regular.ttf", "SSFixtureSans-Bold.ttf"});
     auto* repo = from.freeformLibrary()->repo();
     const auto easter = repo->folders().create("Easter");
     model::FreeformItem welcome;
@@ -187,12 +198,9 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
 
     // The library it comes into: other ids, a 4K output and a laptop's, and
     // the picture already, under a name of its own.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-uhd", "Projector", 3840, 2160), output(to, "dst-laptop", "Laptop", 1366, 768)});
-    write_file(to_root.path / "images" / "zzz.png", picture);
-    to.media_repo()->upsert_file(MediaKind::Image, "zzz.png", "Old sunrise");
+    add_file(to, MediaKind::Image, "zzz.png", "Old sunrise", picture);
 
     auto& import = *to.freeformImport();
     const auto summary = wait_for_read(import, import.readFile(url_of(file)));
@@ -254,7 +262,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     REQUIRE(own);
     CHECK(own->owner == in_easter[0].uid);
     CHECK(ff::own_media_title(own->name) == "Sunrise.png");
-    CHECK(read_file(ff::own_media_path(to_root.path, *own)) == picture);
+    CHECK(read_file(ff::own_media_path(to.media_root(), *own)) == picture);
     CHECK(image.x == 200);
     CHECK(image.w == 800);
     // The library lists what it had, and nothing more.
@@ -268,7 +276,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     REQUIRE(other_own);
     CHECK(other_own->owner == at_top[0].uid);
     CHECK(other_own->owner != own->owner);
-    CHECK(read_file(ff::own_media_path(to_root.path, *other_own)) == picture);
+    CHECK(read_file(ff::own_media_path(to.media_root(), *other_own)) == picture);
 
     // The fonts come once the font controller has taken them.
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
@@ -283,16 +291,11 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
 
 TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir root;
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(root.path);
+    MediaFacade from;
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
     for (const char* fn : {"shown.png", "left.png"}) {
-        write_file(root.path / "images" / fn, png_bytes(Qt::red));
-        from.media_repo()->upsert_file(MediaKind::Image, fn, fn);
+        add_file(from, MediaKind::Image, fn, fn, png_bytes(Qt::red));
     }
     // Its text box's fill was a picture before it was a colour.
     model::FreeformItem card;
@@ -321,18 +324,12 @@ TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][
 
 TEST_CASE("Items that share a picture each have it before the import commits", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
+    MediaFacade from;
     const auto picture = png_bytes(Qt::red);
 
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
-    write_file(from_root.path / "images" / "aaa.png", picture);
-    from.media_repo()->upsert_file(MediaKind::Image, "aaa.png", "Sunrise");
+    add_file(from, MediaKind::Image, "aaa.png", "Sunrise", picture);
     auto* repo = from.freeformLibrary()->repo();
     QVariantList ids;
     for (const char* name : {"Welcome", "Notices", "Offering"}) {
@@ -346,9 +343,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
         exporter, exporter.exportFreeformFile(ids, {}, url_of(out.path / "Shared")));
     REQUIRE(exported.value(QStringLiteral("ok")).toBool());
 
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-main", "Main", 1920, 1080)});
     auto& import = *to.freeformImport();
     const bool linked = GENERATE(true, false);
@@ -359,7 +354,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
     REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(out.path / "Shared.ssfb")))
                       .contains(QStringLiteral("error")));
 
-    const auto staging = to_root.path / std::string(model::k_freeform_media_subdir);
+    const auto staging = to.media_root() / std::string(model::k_freeform_media_subdir);
     const auto staged = [&] {
         int count = 0;
         std::error_code ec;
@@ -391,7 +386,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
         const auto own = ff::own_media_of(doc->decks[0].slides[0].objects[0].filename);
         REQUIRE(own);
         CHECK(own->owner == item.uid);
-        files.push_back(ff::own_media_path(to_root.path, *own));
+        files.push_back(ff::own_media_path(to.media_root(), *own));
         CHECK(read_file(files.back()) == picture);
     }
     REQUIRE(files.size() == 3);
@@ -403,39 +398,27 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
 
 TEST_CASE("A viewer's library takes no import, and a file that is not one is refused", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    facade.set_media_root(root.path);
-    write_file(root.path / "not-a-bundle.ssfb", "these are not the bytes of a ZIP archive at all, no");
+    MediaFacade facade;
+    const auto file = facade.media_root() / "not-a-bundle.ssfb";
+    write_file(file, "these are not the bytes of a ZIP archive at all, no");
 
     auto& import = *facade.freeformImport();
-    const auto damaged = wait_for_read(import, import.readFile(url_of(root.path / "not-a-bundle.ssfb")));
+    const auto damaged = wait_for_read(import, import.readFile(url_of(file)));
     CHECK_FALSE(damaged.value(QStringLiteral("error")).toString().isEmpty());
 
     facade.set_read_only(true);
-    const auto viewer = wait_for_read(import, import.readFile(url_of(root.path / "not-a-bundle.ssfb")));
+    const auto viewer = wait_for_read(import, import.readFile(url_of(file)));
     CHECK(viewer.value(QStringLiteral("error")).toString().contains(QStringLiteral("viewer")));
 }
 
 TEST_CASE("A service's package carries every row, and imports as a service", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
-
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
+    MediaFacade from;
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
-    write_file(from_root.path / "videos" / "v1.mp4", "video bytes");
-    from.media_repo()->upsert_file(MediaKind::Video, "v1.mp4", "Welcome loop");
-    write_file(from_root.path / "images" / "p1.png", png_bytes(Qt::green));
-    write_file(from_root.path / "images" / "p2.png", png_bytes(Qt::blue));
-    from.media_repo()->upsert_file(MediaKind::Image, "p1.png", "Bake sale");
-    from.media_repo()->upsert_file(MediaKind::Image, "p2.png", "Picnic");
+    add_file(from, MediaKind::Video, "v1.mp4", "Welcome loop", "video bytes");
+    add_file(from, MediaKind::Image, "p1.png", "Bake sale", png_bytes(Qt::green));
+    add_file(from, MediaKind::Image, "p2.png", "Picnic", png_bytes(Qt::blue));
 
     const auto service_id = from.library()->createService(QStringLiteral("Sunday 30 November"));
     REQUIRE(service_id > 0);
@@ -514,9 +497,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         CHECK(opened->rundown->audio_fades["src-main"] == nlohmann::json{{"fade_in_ms", 500}});
     }
 
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-hd", "Projector", 1280, 720)});
     auto& import = *to.freeformImport();
     const auto summary = wait_for_read(import, import.readFile(url_of(file)));
@@ -567,7 +548,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
 
     // The video is the library's, in a folder named for the service.
     const auto video = rows[4].data["filename"].get<std::string>();
-    CHECK(fs::exists(to_root.path / "videos" / video));
+    CHECK(fs::exists(to.media_root() / "videos" / video));
     CHECK(rows[4].data["loop"] == true);
     const auto video_folders = to.media_repo()->folders(MediaKind::Video).children(std::nullopt);
     REQUIRE(video_folders.size() == 1);
@@ -687,18 +668,11 @@ TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its pa
 TEST_CASE("A package carries each kind of row, each file once, and a row whose file is not here",
           "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
+    MediaFacade from;
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
-    write_file(from_root.path / "images" / "p1.png", png_bytes(Qt::green));
-    from.media_repo()->upsert_file(MediaKind::Image, "p1.png", "Bake sale.png");  // a title with its extension
-    write_file(from_root.path / "audio" / "a1.mp3", "sound bytes");
-    from.media_repo()->upsert_file(MediaKind::Audio, "a1.mp3", "Offering");
+    add_file(from, MediaKind::Image, "p1.png", "Bake sale.png", png_bytes(Qt::green));  // a title with its extension
+    add_file(from, MediaKind::Audio, "a1.mp3", "Offering", "sound bytes");
 
     const auto service_id = from.library()->createService(QStringLiteral("Evening"));
     auto* services = from.service_repo();
@@ -749,9 +723,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
 
     // Into a library of another shape altogether: the media rows need no
     // output, so the service comes in with its items left out.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-square", "Square", 1080, 1080)});
     auto& import = *to.freeformImport();
     REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
@@ -773,13 +745,10 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
 
 TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir root;
     const seventhslide::test::TempDir other_root;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    facade.set_media_root(root.path);
+    MediaFacade facade;
+    const auto root = facade.media_root();
     std::vector<std::string> ids;
     seventhslide::exchange::BundleSource source;
     for (const auto& oc : facade.library_show().session().outputs()) {
@@ -799,10 +768,10 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
         CHECK(facade.freeformLibrary()->repo()->list_items().empty());
         CHECK(facade.media_repo()->list_files(MediaKind::Image, false).empty());
         std::error_code ec;
-        for (const auto& e : fs::recursive_directory_iterator(root.path / "images", ec)) {
+        for (const auto& e : fs::recursive_directory_iterator(root / "images", ec)) {
             CHECK_FALSE(e.is_regular_file());  // no copy, staged or adopted
         }
-        for (const auto& e : fs::recursive_directory_iterator(root.path / "freeform_media", ec)) {
+        for (const auto& e : fs::recursive_directory_iterator(root / "freeform_media", ec)) {
             CHECK_FALSE(e.is_regular_file());  // nor an item's own
         }
     };
@@ -823,24 +792,15 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     const auto moved = wait_for_import(import, moved_id);
     CHECK_FALSE(moved.value(QStringLiteral("ok")).toBool());
     CHECK(moved.value(QStringLiteral("error")).toString().contains(QStringLiteral("library changed")));
-    facade.set_media_root(root.path);
+    facade.set_media_root(root);
     nothing_left();
 }
 
 TEST_CASE("An import keeps the library's own face in a slot it fills", "[freeform-files][app][font]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
-    {
-        seventhslide::app::FontStore fonts(*from.open_library().database(), from_root.path);
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")).error.empty());
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")).error.empty());
-    }
+    MediaFacade from;
+    add_fonts(from, {"SSFixtureSans-Regular.ttf", "SSFixtureSans-Bold.ttf"});
     std::vector<std::string> ids;
     for (const auto& oc : from.library_show().session().outputs()) {
         ids.push_back(oc.id);
@@ -857,15 +817,13 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
                 .toBool());
 
     // The library it comes into has its own SSFixture Sans Regular: other bytes, one slot.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     auto own = read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
     own += std::string(4, '\0');
     write_file(out.path / "own-regular.ttf", own);
     std::string own_name;
     {
-        seventhslide::app::FontStore fonts(*to.open_library().database(), to_root.path);
+        seventhslide::app::FontStore fonts(*to.open_library().database(), to.media_root());
         const auto added = fonts.import_file(out.path / "own-regular.ttf");
         REQUIRE(added.error.empty());
         REQUIRE(added.faces.size() == 1);
@@ -899,23 +857,15 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
 
 TEST_CASE("A package's files come in once a folder, in their rows' order", "[freeform-files][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
+    MediaFacade from;
     const auto green = png_bytes(Qt::green);
     const auto blue = png_bytes(Qt::blue);
     const auto red = png_bytes(Qt::red);
-    write_file(from_root.path / "images" / "p1.png", green);
-    write_file(from_root.path / "images" / "p2.png", green);  // the same bytes under another name
-    write_file(from_root.path / "images" / "p3.png", blue);
-    write_file(from_root.path / "images" / "p4.png", red);
-    for (const auto* name : {"p1.png", "p2.png", "p3.png", "p4.png"}) {
-        from.media_repo()->upsert_file(MediaKind::Image, name, name);
-    }
+    add_file(from, MediaKind::Image, "p1.png", "p1.png", green);
+    add_file(from, MediaKind::Image, "p2.png", "p2.png", green);  // the same bytes under another name
+    add_file(from, MediaKind::Image, "p3.png", "p3.png", blue);
+    add_file(from, MediaKind::Image, "p4.png", "p4.png", red);
     const auto service_id = from.library()->createService(QStringLiteral("Morning"));
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "One"));
@@ -931,11 +881,8 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
 
     // The library it comes into has the red picture already, deleted from
     // it while something still showed it.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
-    write_file(to_root.path / "images" / "own-red.png", red);
-    to.media_repo()->upsert_file(MediaKind::Image, "own-red.png", "Red");
+    MediaFacade to;
+    add_file(to, MediaKind::Image, "own-red.png", "Red", red);
     to.media_repo()->set_file_visible(MediaKind::Image, "own-red.png", false);
     auto& import = *to.freeformImport();
     REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
@@ -967,14 +914,10 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
 
 TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[freeform-files][app][font]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir to_root;
     // A file whose manifest calls SSFixture Sans Regular "Zzz".
     seventhslide::exchange::BundleSource source;
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     std::vector<std::string> ids;
     for (const auto& oc : to.library_show().session().outputs()) {
         ids.push_back(oc.id);
@@ -996,7 +939,7 @@ TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[
     write_file(out.path / "own-regular.ttf", own);
     std::string own_name;
     {
-        seventhslide::app::FontStore fonts(*to.open_library().database(), to_root.path);
+        seventhslide::app::FontStore fonts(*to.open_library().database(), to.media_root());
         const auto added = fonts.import_file(out.path / "own-regular.ttf");
         REQUIRE(added.error.empty());
         own_name = added.faces.front().filename;
@@ -1222,11 +1165,8 @@ const std::array<QColor, 4> k_poster{QColor(220, 20, 120), QColor(255, 255, 255)
 
 TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was made", "[freeform-files][app][pixels]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
-    const seventhslide::test::TempDir bare_root;
+    MediaFacade from;
     const auto back = quarters_png(64, 36, k_back);
     const auto photo = quarters_png(40, 30, k_photo);
     const auto texture = quarters_png(16, 16, k_texture);
@@ -1234,22 +1174,13 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
 
     // Where it is made: a 16:9 output and a 4:3 one, its files and a font of
     // two styles.
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080), output(from, "src-stage", "Stage", 1024, 768)});
     for (const auto& [name, bytes] : {std::pair{"back.png", back}, std::pair{"photo.png", photo},
                                       std::pair{"texture.png", texture}, std::pair{"poster.png", poster}}) {
-        write_file(from_root.path / "images" / name, bytes);
-        from.media_repo()->upsert_file(MediaKind::Image, name, name);
+        add_file(from, MediaKind::Image, name, name, bytes);
     }
-    write_file(from_root.path / "videos" / "clip.mp4", "video bytes");
-    from.media_repo()->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
-    {
-        seventhslide::app::FontStore fonts(*from.open_library().database(), from_root.path);
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureWide-Regular.ttf")).error.empty());
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureWide-Bold.ttf")).error.empty());
-    }
+    add_file(from, MediaKind::Video, "clip.mp4", "Clip", "video bytes");
+    add_fonts(from, {"SSFixtureWide-Regular.ttf", "SSFixtureWide-Bold.ttf"});
     from.fonts()->library_fonts_changed();
     const auto from_outputs = from.library_show().session().outputs();
     const auto made = pixel_document(from_outputs);
@@ -1271,15 +1202,11 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     // Where it goes: other ids and names, outputs of both shapes and a smaller
     // 16:9 one; a picture of its own under the name the photo had, and the
     // background picture already, under another.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-front", "Front", 1920, 1080), output(to, "dst-side", "Side", 1024, 768),
                     output(to, "dst-small", "Small", 1280, 720)});
-    write_file(to_root.path / "images" / "photo.png", quarters_png(40, 30, k_texture));
-    to.media_repo()->upsert_file(MediaKind::Image, "photo.png", "Another photo");
-    write_file(to_root.path / "images" / "own-back.png", back);
-    to.media_repo()->upsert_file(MediaKind::Image, "own-back.png", "Back");
+    add_file(to, MediaKind::Image, "photo.png", "Another photo", quarters_png(40, 30, k_texture));
+    add_file(to, MediaKind::Image, "own-back.png", "Back", back);
 
     auto& import = *to.freeformImport();
     const auto bring = [&](const QStringList& mapping) {
@@ -1316,9 +1243,7 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     CHECK(looks_like(first.pixel(1920 * 4 / 10 + 1080 * 3 / 40, 1080 / 2 + 1080 * 3 / 40), k_texture[0]));
     {
         // Without its font and its files, it paints otherwise.
-        SessionFacade bare;
-        REQUIRE(bare.open_memory_database());
-        bare.set_media_root(bare_root.path);
+        MediaFacade bare;
         bare.set_outputs(from_outputs);
         const auto main_bare = paint_slides(bare, made, from_outputs, "src-main");
         REQUIRE(main_bare.size() == 2);
@@ -1388,17 +1313,12 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
 TEST_CASE("A song or passage in a package paints, imported, as it played in its service",
           "[freeform-files][app][pixels]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir from_root;
-    const seventhslide::test::TempDir to_root;
+    MediaFacade from;
     const auto dawn = quarters_png(64, 36, k_back);
 
     // Where it is made: songs and passages on Main in the wide font, over a
     // picture their background theme owns.
-    SessionFacade from;
-    REQUIRE(from.open_memory_database());
-    from.set_media_root(from_root.path);
     auto main = output(from, "src-main", "Main", 1920, 1080);
     main.song_themes = {model::ThemeEntry{
         "wide-song", "Wide",
@@ -1416,12 +1336,8 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
     main.category_defaults = {{"song", {{"theme", "wide-song"}, {"bg", "dawn"}}},
                               {"bible", {{"theme", "wide-verse"}, {"bg", "dawn"}}}};
     from.set_outputs({main});
-    write_file(from_root.path / "theme_backgrounds" / "dawn.png", dawn);
-    {
-        seventhslide::app::FontStore fonts(*from.open_library().database(), from_root.path);
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureWide-Regular.ttf")).error.empty());
-        REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureWide-Bold.ttf")).error.empty());
-    }
+    write_file(from.media_root() / "theme_backgrounds" / "dawn.png", dawn);
+    add_fonts(from, {"SSFixtureWide-Regular.ttf", "SSFixtureWide-Bold.ttf"});
     from.fonts()->library_fonts_changed();
 
     const auto service_id = from.library()->createService(QStringLiteral("Sunday 30 November"));
@@ -1453,9 +1369,7 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
 
     // Where it goes: an output of that size by another id and name, and no
     // themes or font of its own.
-    SessionFacade to;
-    REQUIRE(to.open_memory_database());
-    to.set_media_root(to_root.path);
+    MediaFacade to;
     to.set_outputs({output(to, "dst-front", "Front", 1920, 1080)});
     auto& import = *to.freeformImport();
     const auto summary = wait_for_read(import, import.readFile(url_of(file)));
@@ -1490,7 +1404,7 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
             CHECK(slide.background.kind == ff::SlideBackgroundKind::Image);
             const auto own = ff::own_media_of(slide.background.image);
             REQUIRE(own);
-            CHECK(fs::exists(ff::own_media_path(to_root.path, *own)));
+            CHECK(fs::exists(ff::own_media_path(to.media_root(), *own)));
         }
         CHECK(to.media_repo()->list_files(MediaKind::Image, false).empty());
         const auto before = paint_slides(from, played[r], from_outputs, "src-main");
