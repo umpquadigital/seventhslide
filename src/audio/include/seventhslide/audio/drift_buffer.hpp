@@ -8,10 +8,8 @@
 // reads slightly faster or slower (at most 0.5%) to hold that, resampling
 // smoothly rather than dropping or repeating frames. While the clocks agree
 // it passes the sound through untouched. Far over its target, as after the
-// sink stalled, it drops back to the target at once, faded across. And when
-// the sink ran dry and what it missed then comes all at once (the engine's
-// timer woke late and caught up), it drops that backlog as the sound starts
-// again, rather than playing late from then on (see ``drop_backlog``).
+// sink stalled, it drops back to the target at once, faded across; see
+// ``Backlog`` for what comes all at once after the sink ran dry.
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
