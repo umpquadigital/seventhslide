@@ -229,14 +229,20 @@ private:
         /// Leaving: a take sent its item back to its stack's Preview, where it
         /// is Cued once it has played out.
         bool then_cued = false;
-        /// Leaving audio: the fades it went with, on each output.
+        /// Audio: its stack's fades on each output as of the last sync it was
+        /// Live in, which it leaves by: once the stack has moved on, its fades
+        /// are another item's.
         session::ByOutput<model::AudioFades> fades;
         /// Live: its end has been announced (``programMediaEnded``).
         bool end_announced = false;
 
         /// What the session drives: the joined pair, or the audio transport.
-        [[nodiscard]] media::IMediaPlayer& player() noexcept;
-        [[nodiscard]] const media::IMediaPlayer& player() const noexcept;
+        [[nodiscard]] media::IMediaPlayer& player() const noexcept;
+        /// The outputs or a well show and drive it now.
+        [[nodiscard]] bool shown() const noexcept
+        {
+            return state == State::Live || state == State::Cued;
+        }
     };
     using Decks = std::map<std::uint64_t, MediaDeck>;
 
@@ -277,10 +283,6 @@ private:
                    float target,
                    const session::ByOutput<int>& ms,
                    bool from_nothing = false);
-    /// A take moved ``deck``'s item to its stack's Program: its sound to the
-    /// stack's strip, coming up from nothing (``take_in_ms``). Nothing loads
-    /// or seeks: it plays on as it was.
-    void take_in(MediaDeck& deck, const session::StackRuntime& st);
     /// A take sent ``deck``'s item back to its stack's Preview: playing, it
     /// plays on, fading on each output over the take's change there (a video)
     /// or the output's fade out (audio), Leaving, then is Cued; still, or cut
@@ -345,7 +347,6 @@ private:
     /// reached its end since it was last told of.
     void announce_ends();
     void start_tick();
-    void stop_tick();
     void on_tick();
     /// The clock moved: announce it, and the play state and length if they
     /// changed since a tick last looked.
@@ -380,9 +381,6 @@ private:
     /// What the media state last announced (media_state_announced).
     ClockState last_clock_;
     QElapsedTimer leaving_clock_;
-    /// Each live audio item's fades on each output, by its instance, as of
-    /// the last sync.
-    std::map<std::uint64_t, session::ByOutput<model::AudioFades>> last_fades_;
     /// The video objects on the slides, on ``leaving_clock_``.
     ObjectVideos objects_;
     BackgroundVideo background_;

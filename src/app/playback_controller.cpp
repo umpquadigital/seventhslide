@@ -49,14 +49,9 @@ namespace {
 
 }  // namespace
 
-media::IMediaPlayer& PlaybackController::MediaDeck::player() noexcept
+media::IMediaPlayer& PlaybackController::MediaDeck::player() const noexcept
 {
     return video ? static_cast<media::IMediaPlayer&>(*av) : *transport;
-}
-
-const media::IMediaPlayer& PlaybackController::MediaDeck::player() const noexcept
-{
-    return video ? static_cast<const media::IMediaPlayer&>(*av) : *transport;
 }
 
 PlaybackController::PlaybackController(session::Session& session,
@@ -119,21 +114,10 @@ QImage PlaybackController::video_picture(std::string_view source) const
     return {};
 }
 
-namespace {
-
-/// A deck the outputs or a well show and drive now: Live, or Cued.
-template <typename Deck>
-[[nodiscard]] bool shown(const Deck& deck) noexcept
-{
-    return deck.state == Deck::State::Live || deck.state == Deck::State::Cued;
-}
-
-}  // namespace
-
 bool PlaybackController::any_video_shown() const noexcept
 {
     return std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
-        return entry.second.video && shown(entry.second);
+        return entry.second.video && entry.second.shown();
     });
 }
 
@@ -141,7 +125,7 @@ bool PlaybackController::shown_videos_settled() const noexcept
 {
     return std::all_of(decks_.begin(), decks_.end(), [this](const auto& entry) {
         const auto& deck = entry.second;
-        if (!deck.video || !shown(deck)) {
+        if (!deck.video || !deck.shown()) {
             return true;
         }
         if (deck.picture->is_playing()) {
@@ -250,10 +234,7 @@ PlaybackController::Decks::iterator PlaybackController::end_deck(Decks::iterator
         deck.until_ms = now;
         return std::next(it);
     }
-    // An audio item goes as each output's fades said, as of the last sync:
-    // its stack may hold another item by now, with fades of its own.
-    const auto found = last_fades_.find(it->first);
-    deck.fades = found != last_fades_.end() ? found->second : session::ByOutput<model::AudioFades>{};
+    // An audio item goes as each output's fades said while it was live.
     const auto out_ms = each_ms(deck.fades, &model::AudioFades::fade_out_ms);
     if (longest_ms(out_ms) <= 0
         && longest_ms(each_ms(deck.fades, &model::AudioFades::overlap_ms)) <= 0) {
@@ -477,7 +458,10 @@ void PlaybackController::sync_backends()
     for (const auto& [instance, st] : live) {
         auto& deck = decks_.at(instance);
         if (deck.state == MediaDeck::State::Cued) {
-            take_in(deck, *st);
+            // A take moved it here: its sound from nothing on each output, up
+            // as a new item of its kind comes in there. Nothing loads or
+            // seeks: it plays on as it was.
+            fade_sound(deck, 1.0f, take_in_ms(deck, st->id), true);
         } else if (deck.state == MediaDeck::State::Leaving) {
             // An item that is live again before it had played out (a take
             // back and forth) keeps its deck, coming in again over its
@@ -491,6 +475,7 @@ void PlaybackController::sync_backends()
         if (deck.video) {
             sync_video(deck, *st);
         } else {
+            deck.fades = session_.audio_fades_on(st->id);
             sync_audio(deck, *st);
         }
     }
@@ -528,14 +513,6 @@ void PlaybackController::sync_backends()
             mixer_.fade_source(deck.sound.get(), {}, 0.0f, std::chrono::milliseconds(0));
         }
     }
-    // What each audio item fades by, read while its stack still plays it:
-    // once the stack has moved on, its fades are another item's.
-    last_fades_.clear();
-    for (const auto& [instance, st] : live) {
-        if (!decks_.at(instance).video) {
-            last_fades_[instance] = session_.audio_fades_on(st->id);
-        }
-    }
     if (any_audio_playing() || any_audio_opening() || any_leaving()) {
         start_tick();
     }
@@ -551,14 +528,6 @@ session::ByOutput<int> PlaybackController::take_in_ms(const MediaDeck& deck,
                       : each_ms(session_.audio_fades_on(stack_id), &model::AudioFades::fade_in_ms);
 }
 
-void PlaybackController::take_in(MediaDeck& deck, const session::StackRuntime& st)
-{
-    // From nothing on each output, up as a new item of its kind comes in
-    // there; the move itself (sync_video, sync_audio) is unbroken.
-    fade_sound(deck, 1.0f, take_in_ms(deck, st.id), true);
-    deck.state = MediaDeck::State::Live;
-}
-
 void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& st)
 {
     // A video goes with the take's change on each output: the stack's there,
@@ -567,8 +536,8 @@ void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& 
     session::ByOutput<int> ms;
     if (deck.video) {
         ms = session_.content_change_ms_by_output(st.id);
-    } else if (const auto was = last_fades_.find(st.media_instance()); was != last_fades_.end()) {
-        ms = each_ms(was->second, &model::AudioFades::fade_out_ms);
+    } else {
+        ms = each_ms(deck.fades, &model::AudioFades::fade_out_ms);
     }
     if (longest_ms(ms) <= 0 || deck.strip.empty() || !deck.player().is_playing()) {
         cue(deck, st);
@@ -657,8 +626,7 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
         // How each output's fades bring this item in: over what was just
         // let go on this stack, it overlaps it there, or cuts it where the
         // overlap is none.
-        const auto fades = session_.audio_fades_on(st.id);
-        const auto overlap = each_ms(fades, &model::AudioFades::overlap_ms);
+        const auto overlap = each_ms(deck.fades, &model::AudioFades::overlap_ms);
         bool overlapping = false;
         for (auto& [instance, going] : decks_) {
             if (going.video || going.state != MediaDeck::State::Leaving || !going.fresh
@@ -678,7 +646,7 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
         deck.loaded_path = load_path;
         // Up over each output's fade in, or its overlap where it overlaps
         // the one going and that is longer.
-        auto in_ms = each_ms(fades, &model::AudioFades::fade_in_ms);
+        auto in_ms = each_ms(deck.fades, &model::AudioFades::fade_in_ms);
         if (overlapping) {
             for (auto& [output_id, ms] : in_ms) {
                 ms = std::max(ms, ms_on(overlap, output_id));
@@ -706,7 +674,7 @@ bool PlaybackController::any_audio_playing() const
 {
     return std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
         const auto& deck = entry.second;
-        return !deck.video && shown(deck) && deck.sound->is_playing();
+        return !deck.video && deck.shown() && deck.sound->is_playing();
     });
 }
 
@@ -714,7 +682,7 @@ bool PlaybackController::any_audio_opening() const
 {
     return std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
         const auto& deck = entry.second;
-        if (deck.video || !shown(deck)) {
+        if (deck.video || !deck.shown()) {
             return false;
         }
         // Once the decoder has filled what it keeps ahead (or ended, or
@@ -886,17 +854,12 @@ void PlaybackController::start_tick()
     }
 }
 
-void PlaybackController::stop_tick()
-{
-    tick_->stop();
-}
-
 bool PlaybackController::program_media_open(std::string_view stack_id) const
 {
     return std::ranges::any_of(decks_, [&](const auto& kept) {
         const auto& deck = kept.second;
         return deck.state == MediaDeck::State::Live && deck.stack_id == stack_id
-               && (deck.video ? deck.picture->has_media() : deck.sound->has_media());
+               && deck.player().has_media();
     });
 }
 
@@ -933,7 +896,7 @@ void PlaybackController::on_tick()
     const bool active = videos || audio || opening || background.active || objects.active
                         || leaving || frame_changed;
     for (auto& [instance, deck] : decks_) {
-        if (deck.video && shown(deck)) {
+        if (deck.video && deck.shown()) {
             deck.av->keep_in_step();
         }
     }
@@ -943,10 +906,14 @@ void PlaybackController::on_tick()
         session_.sync_playback();
     }
     for (auto& [instance, deck] : decks_) {
-        if (!deck.video && !deck.loaded_path.empty() && !deck.sound->has_media()) {
-            qWarning("SeventhSlide: could not decode audio: %s", deck.loaded_path.c_str());
-            deck.loaded_path.clear();
+        if (deck.loaded_path.empty() || deck.player().has_media()
+            || (deck.video && !deck.shown())) {
+            continue;
         }
+        qWarning("SeventhSlide: %s: %s",
+                 deck.video ? "mpv could not open video" : "could not decode audio",
+                 deck.loaded_path.c_str());
+        deck.loaded_path.clear();
     }
     if (!active) {
         // What last ran (audio reaching its end) shows where it stopped.
@@ -955,18 +922,11 @@ void PlaybackController::on_tick()
         // A file may have reached its end since it was asked above: it is
         // told before the ticks stop, or never.
         announce_ends();
-        stop_tick();
+        tick_->stop();
         return;
     }
     // Windows and sinks already have the new frame images above; the scene
     // frames themselves only moved in playback position, which is not painted.
-    for (auto& [instance, deck] : decks_) {
-        if (deck.video && shown(deck) && !deck.picture->has_media()
-            && !deck.loaded_path.empty()) {
-            qWarning("SeventhSlide: mpv could not open video: %s", deck.loaded_path.c_str());
-            deck.loaded_path.clear();
-        }
-    }
     // Only the frame images moved, and only when a clip actually advanced:
     // a repeat frame would reload every operator preview for the same pixels.
     if (frame_changed) {
@@ -981,7 +941,7 @@ void PlaybackController::on_tick()
     if (videos && shown_videos_settled() && !audio && !opening && !background.active
         && !objects.active && !leaving) {
         announce_ends();
-        stop_tick();
+        tick_->stop();
     }
 }
 
