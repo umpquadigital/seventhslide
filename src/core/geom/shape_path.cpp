@@ -41,40 +41,33 @@ constexpr double k_kappa = 0.5522847498307936;
                         ShapePoint{x, y}};
 }
 
-/// Closed polygon through ``pts`` (first point becomes the subpath start).
+/// Closed polygon through ``pts``, three or more (first point becomes the
+/// subpath start).
 [[nodiscard]] ShapePath polygon_path(const std::vector<ShapePoint>& pts)
 {
-    ShapePath path;
-    if (pts.size() < 3) {
-        return path;
-    }
     ShapeSubpath sub;
     sub.start = pts.front();
     sub.segments.reserve(pts.size() - 1);
     for (std::size_t i = 1; i < pts.size(); ++i) {
         sub.segments.push_back(line_to(pts[i].x, pts[i].y));
     }
-    path.subpaths.push_back(std::move(sub));
-    return path;
+    return ShapePath{{sub}};
 }
 
-/// Vertices of a regular ``n``-gon inscribed in the box's ellipse, first at top.
-/// With ``alternate``, each is followed by one at ``inner`` of the radius, as in
-/// a star.
-[[nodiscard]] std::vector<ShapePoint> radial_vertices(double w, double h, int n, double inner,
-                                                      bool alternate)
+/// ``steps`` vertices round the box's ellipse, first at top, each second one at
+/// ``inner`` of the radius: 1 for a regular polygon, less for a star.
+[[nodiscard]] std::vector<ShapePoint> radial_vertices(double w, double h, int steps, double inner)
 {
     const double cx = w * 0.5;
     const double cy = h * 0.5;
     const double rx = w * 0.5;
     const double ry = h * 0.5;
-    const int steps = alternate ? n * 2 : n;
     const double sweep = (2.0 * std::numbers::pi) / static_cast<double>(steps);
     const double start = -std::numbers::pi / 2.0; // 12 o'clock
     std::vector<ShapePoint> out;
     out.reserve(static_cast<std::size_t>(steps));
     for (int i = 0; i < steps; ++i) {
-        const double r = (alternate && (i % 2 == 1)) ? inner : 1.0;
+        const double r = i % 2 == 1 ? inner : 1.0;
         const double a = start + sweep * static_cast<double>(i);
         out.push_back(ShapePoint{cx + rx * r * std::cos(a), cy + ry * r * std::sin(a)});
     }
@@ -147,9 +140,8 @@ constexpr double k_kappa = 0.5522847498307936;
 [[nodiscard]] ShapePath drawn_path(double w, double h, const ShapeAdjust& adj)
 {
     const auto& pts = adj.path;
-    ShapePath path;
     if (pts.size() < 2) {
-        return path;
+        return {};
     }
     const auto n = pts.size();
     const auto p = [&](std::size_t i) { return ShapePoint{pts[i].x * w, pts[i].y * h}; };
@@ -184,6 +176,7 @@ constexpr double k_kappa = 0.5522847498307936;
         }
         sub.segments.push_back(cubic_to(c1.x, c1.y, c2.x, c2.y, b.x, b.y));
     }
+    ShapePath path;
     path.subpaths.push_back(std::move(sub));
     return path;
 }
@@ -255,12 +248,12 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
 
     switch (kind) {
     case ShapeKind::Rectangle:
-        return polygon_path({{0, 0}, {w, 0}, {w, h}, {0, h}});
+        break;
 
     case ShapeKind::RoundedRect: {
         const double r = adj.corner * std::min(w, h);
         if (r <= 0.0) {
-            return polygon_path({{0, 0}, {w, 0}, {w, h}, {0, h}});
+            break;
         }
         const double k = r * k_kappa;
         ShapeSubpath sub;
@@ -275,9 +268,7 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
             line_to(0, r),
             cubic_to(0, r - k, r - k, 0, r, 0),
         };
-        ShapePath path;
-        path.subpaths.push_back(std::move(sub));
-        return path;
+        return ShapePath{{sub}};
     }
 
     case ShapeKind::Ellipse:
@@ -294,10 +285,10 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
         return polygon_path({{w * 0.5, 0}, {w, h * 0.5}, {w * 0.5, h}, {0, h * 0.5}});
 
     case ShapeKind::Polygon:
-        return polygon_path(radial_vertices(w, h, adj.points, 1.0, false));
+        return polygon_path(radial_vertices(w, h, adj.points, 1.0));
 
     case ShapeKind::Star:
-        return polygon_path(radial_vertices(w, h, adj.points, adj.inner, true));
+        return polygon_path(radial_vertices(w, h, adj.points * 2, adj.inner));
 
     case ShapeKind::Arrow: {
         const double shaft = adj.thickness * h;
@@ -318,18 +309,17 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
         const double top = (h - shaft) * 0.5;
         const double bottom = top + shaft;
         const double head = adj.head * w;
-        const double left_neck = head;
         const double right_neck = w - head;
         return polygon_path({{0, h * 0.5},
-                             {left_neck, 0},
-                             {left_neck, top},
+                             {head, 0},
+                             {head, top},
                              {right_neck, top},
                              {right_neck, 0},
                              {w, h * 0.5},
                              {right_neck, h},
                              {right_neck, bottom},
-                             {left_neck, bottom},
-                             {left_neck, h}});
+                             {head, bottom},
+                             {head, h}});
     }
 
     case ShapeKind::Cloud:
