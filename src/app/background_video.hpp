@@ -1,13 +1,12 @@
 #pragma once
 
 // A theme's background video: the one the first of the frames composed for
-// the outputs shows plays, looping, and its latest picture goes to the
-// windows as their background video frame. It plays beside a content video
-// for an output with something else on top: a video's own frame has a plain
+// the outputs shows plays, looping. It plays beside a content video for an
+// output with something else on top: a video's own frame has a plain
 // background.
 //
-// A PlaybackController owns one, ticks it on its clock and takes each picture
-// as it comes.
+// A PlaybackController owns one, ticks it on its clock, takes each picture as
+// it comes and hands it to the outputs.
 
 #include "av_player.hpp"
 #include "show_resources.hpp"
@@ -23,10 +22,6 @@
 #include <utility>
 #include <vector>
 
-namespace seventhslide::render {
-class OutputWindowHost;
-}
-
 namespace seventhslide::app {
 
 class BackgroundVideo {
@@ -39,18 +34,13 @@ public:
     {
     }
 
-    /// The windows the picture goes to; null detaches. They are handed it when
-    /// it is next taken.
-    void set_output_host(render::OutputWindowHost* host) noexcept { windows_ = host; }
-
     /// Play the background video the first of ``frames`` has, shown or blanked,
     /// or stop the one playing when none does. True when one plays: the ticks go on.
     [[nodiscard]] bool sync(const std::vector<scene::SharedSceneFrame>& frames);
     /// Whether one plays, then ``take_picture``.
     [[nodiscard]] PlayerTick tick();
-    /// Take its latest picture and hand it to the windows; true when it is
-    /// another.
-    bool take_picture();
+    /// Take its latest picture; true when it is another.
+    [[nodiscard]] bool take_picture();
 
     /// Null until the first ``sync``.
     [[nodiscard]] render::MpvMediaPlayer* player() const noexcept { return player_.get(); }
@@ -61,7 +51,6 @@ private:
 
     const IShowResources& resources_;
     const std::function<void()> on_frame_;
-    render::OutputWindowHost* windows_ = nullptr;
     std::unique_ptr<render::MpvMediaPlayer> player_;
     std::string loaded_path_;
     QImage frame_;

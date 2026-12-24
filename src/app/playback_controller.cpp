@@ -89,9 +89,7 @@ PlaybackController::~PlaybackController()
 void PlaybackController::set_output_host(render::OutputWindowHost* host)
 {
     windows_ = host;
-    objects_.set_output_host(host);
-    background_.set_output_host(host);
-    give_windows_content();
+    give_windows();
 }
 
 QImage PlaybackController::video_picture(std::string_view source) const
@@ -775,8 +773,8 @@ void PlaybackController::take_pictures()
     const bool background = background_.take_picture();
     const bool objects = objects_.take_pictures();
     const auto content = take_content_pictures();
-    if (content.shown) {
-        give_windows_content();
+    if (background || objects || content.shown) {
+        give_windows();
     }
     if (background || objects || content.shown || content.cued) {
         pictures_moved_ = true;
@@ -784,10 +782,17 @@ void PlaybackController::take_pictures()
     }
 }
 
-void PlaybackController::give_windows_content() const
+void PlaybackController::give_windows() const
 {
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
+        windows_->set_source_frames("video", objects_.frames());
+        // Left out when there is none: the outputs are told once, as it stops
+        // (sync_background_video). One frozen then refuses that, and keeps
+        // its picture for the change it thaws with.
+        if (!background_.frame().isNull()) {
+            windows_->set_background_video_frame(background_.frame());
+        }
     }
 }
 
@@ -834,7 +839,7 @@ bool PlaybackController::publish_content_frames()
     // Published every tick, moved or not: a presenter ignores a repeat itself,
     // and one that starts later is given the last published pictures
     // (OutputSurfaces).
-    give_windows_content();
+    give_windows();
     return moved;
 }
 
@@ -844,6 +849,9 @@ void PlaybackController::sync_background_video(const std::vector<scene::SharedSc
     // it, and with nothing to drive it stops itself on its next pass.
     if (background_.sync(frames)) {
         start_tick();
+    } else if (windows_ != nullptr) {
+        // None once it has stopped; one that would not load leaves the last.
+        windows_->set_background_video_frame(background_.frame());
     }
 }
 
@@ -902,8 +910,15 @@ void PlaybackController::on_tick()
     }
     if (videos || leaving) {
         frame_changed = publish_content_frames() || frame_changed;
-    } else if (audio) {
-        session_.sync_playback();
+    } else {
+        // A background's on every tick, moved or not: a frozen output refuses
+        // it, and once thawed shows it only if given it again.
+        if (background.active || objects.moved) {
+            give_windows();
+        }
+        if (audio) {
+            session_.sync_playback();
+        }
     }
     for (auto& [instance, deck] : decks_) {
         if (deck.loaded_path.empty() || deck.player().has_media()

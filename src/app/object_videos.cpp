@@ -2,7 +2,6 @@
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/static_media.hpp>
-#include <seventhslide/render/output_window_host.hpp>
 
 #include <QImage>
 
@@ -130,10 +129,7 @@ PlayerTick ObjectVideos::tick(qint64 now_ms)
         }
     }
     done.moved = take_pictures();
-    if (held_.expire(now_ms, frames_)) {
-        give_windows();
-        done.moved = true;
-    }
+    done.moved = held_.expire(now_ms, frames_) || done.moved;
     return done;
 }
 
@@ -166,17 +162,7 @@ bool ObjectVideos::take_pictures()
             moved = true;
         }
     }
-    if (moved) {
-        give_windows();
-    }
     return moved;
-}
-
-void ObjectVideos::give_windows() const
-{
-    if (windows_ != nullptr) {
-        windows_->set_source_frames("video", frames_);
-    }
 }
 
 }  // namespace seventhslide::app
