@@ -19,41 +19,48 @@ using nlohmann::json;
     return digits;
 }
 
-// One sentence for each limit, read the same for a stored document and an edit.
-[[nodiscard]] std::string too_many_decks()
-{
-    return "A Freeform item may have decks for at most " + grouped(k_max_decks) + " outputs.";
-}
+/// What a document holds, as the limits count it.
+struct Held {
+    /// The most cues in one list: the document's own, or a deck's flow.
+    std::size_t cues = 0;
+    /// The most text, in bytes, of one cue or object.
+    std::size_t text = 0;
+    std::size_t decks = 0;
+    /// The most slides on one deck.
+    std::size_t slides = 0;
+    /// The most objects on one slide.
+    std::size_t on_slide = 0;
+    std::size_t objects = 0;
+    std::size_t animations = 0;
+};
 
-[[nodiscard]] std::string too_many_slides()
+/// The first limit ``held`` is past, as a sentence for people; empty when it
+/// is within them all.
+[[nodiscard]] std::string refusal(const Held& held)
 {
-    return "A deck may hold at most " + grouped(k_max_slides_per_deck) + " slides.";
-}
-
-[[nodiscard]] std::string too_many_cues()
-{
-    return "A Freeform item may hold at most " + grouped(k_max_cues) + " cues.";
-}
-
-[[nodiscard]] std::string too_many_on_slide()
-{
-    return "A slide may hold at most " + grouped(k_max_objects_per_slide) + " objects.";
-}
-
-[[nodiscard]] std::string too_many_objects()
-{
-    return "A Freeform item may hold at most " + grouped(k_max_objects) + " objects.";
-}
-
-[[nodiscard]] std::string too_many_animations()
-{
-    return "A Freeform item may hold at most " + grouped(k_max_animations) + " animations.";
-}
-
-[[nodiscard]] std::string too_much_text()
-{
-    return "A cue or an object may hold at most " + grouped(k_max_text_bytes / (1024 * 1024))
-           + " MB of text.";
+    if (held.cues > k_max_cues) {
+        return "A Freeform item may hold at most " + grouped(k_max_cues) + " cues.";
+    }
+    if (held.text > k_max_text_bytes) {
+        return "A cue or an object may hold at most " + grouped(k_max_text_bytes / (1024 * 1024))
+               + " MB of text.";
+    }
+    if (held.decks > k_max_decks) {
+        return "A Freeform item may have decks for at most " + grouped(k_max_decks) + " outputs.";
+    }
+    if (held.slides > k_max_slides_per_deck) {
+        return "A deck may hold at most " + grouped(k_max_slides_per_deck) + " slides.";
+    }
+    if (held.on_slide > k_max_objects_per_slide) {
+        return "A slide may hold at most " + grouped(k_max_objects_per_slide) + " objects.";
+    }
+    if (held.objects > k_max_objects) {
+        return "A Freeform item may hold at most " + grouped(k_max_objects) + " objects.";
+    }
+    if (held.animations > k_max_animations) {
+        return "A Freeform item may hold at most " + grouped(k_max_animations) + " animations.";
+    }
+    return {};
 }
 
 /// ``j[key]`` when it is an array, else null.
@@ -105,68 +112,84 @@ using nlohmann::json;
     return bytes;
 }
 
-}  // namespace
-
-std::string limits_refusal(const json& blob)
+/// What the stored document ``blob`` holds, by the lengths of its lists.
+[[nodiscard]] Held held_by(const json& blob)
 {
+    Held held;
     if (const auto* cues = list_at(blob, "cues")) {
-        if (cues->size() > k_max_cues) {
-            return too_many_cues();
-        }
+        held.cues = cues->size();
         for (const auto& cue : *cues) {
-            if (const auto* text = seventhslide::json::find(cue, "text"); text != nullptr
-                && text_size(*text) > k_max_text_bytes) {
-                return too_much_text();
+            if (const auto* text = seventhslide::json::find(cue, "text")) {
+                held.text = std::max(held.text, text_size(*text));
             }
         }
     }
     const auto* decks = list_at(blob, "decks");
     if (decks == nullptr) {
-        return {};
+        return held;
     }
-    if (decks->size() > k_max_decks) {
-        return too_many_decks();
-    }
-    std::size_t objects = 0;
-    std::size_t animations = 0;
+    held.decks = decks->size();
     for (const auto& deck : *decks) {
-        if (const auto* flow = list_at(deck, "cue_flow"); flow != nullptr
-            && flow->size() > k_max_cues) {
-            return too_many_cues();
+        if (const auto* flow = list_at(deck, "cue_flow")) {
+            held.cues = std::max(held.cues, flow->size());
         }
         const auto* slides = list_at(deck, "slides");
         if (slides == nullptr) {
             continue;
         }
-        if (slides->size() > k_max_slides_per_deck) {
-            return too_many_slides();
-        }
+        held.slides = std::max(held.slides, slides->size());
         for (const auto& slide : *slides) {
-            const auto* list = list_at(slide, "objects");
-            if (list == nullptr) {
+            const auto* objects = list_at(slide, "objects");
+            if (objects == nullptr) {
                 continue;
             }
-            if (list->size() > k_max_objects_per_slide) {
-                return too_many_on_slide();
-            }
-            objects += list->size();
-            if (objects > k_max_objects) {
-                return too_many_objects();
-            }
-            for (const auto& obj : *list) {
-                if (stored_text_bytes(obj) > k_max_text_bytes) {
-                    return too_much_text();
-                }
-                if (const auto* anims = list_at(obj, "animations")) {
-                    animations += anims->size();
-                    if (animations > k_max_animations) {
-                        return too_many_animations();
-                    }
+            held.on_slide = std::max(held.on_slide, objects->size());
+            held.objects += objects->size();
+            for (const auto& obj : *objects) {
+                held.text = std::max(held.text, stored_text_bytes(obj));
+                if (const auto* animations = list_at(obj, "animations")) {
+                    held.animations += animations->size();
                 }
             }
         }
     }
-    return {};
+    return held;
+}
+
+/// The same for a document in memory.
+[[nodiscard]] Held held_by(const Document& doc)
+{
+    Held held;
+    held.cues = doc.cues.size();
+    for (const auto& cue : doc.cues) {
+        held.text = std::max(held.text, cue.text.size());
+    }
+    held.decks = doc.decks.size();
+    for (const auto& deck : doc.decks) {
+        held.cues = std::max(held.cues, deck.cue_flow.size());
+        held.slides = std::max(held.slides, deck.slides.size());
+        for (const auto& slide : deck.slides) {
+            held.on_slide = std::max(held.on_slide, slide.objects.size());
+            held.objects += slide.objects.size();
+            for (const auto& obj : slide.objects) {
+                held.text = std::max(held.text, text_bytes(obj));
+                held.animations += obj.animations.size();
+            }
+        }
+    }
+    return held;
+}
+
+}  // namespace
+
+std::string limits_refusal(const json& blob)
+{
+    return refusal(held_by(blob));
+}
+
+std::string limits_refusal(const Document& doc)
+{
+    return refusal(held_by(doc));
 }
 
 LoadedSize loaded_size(const json& blob)
@@ -198,50 +221,6 @@ LoadedSize loaded_size(const json& blob)
         size.slides = longest * decks->size();
     }
     return size;
-}
-
-std::string limits_refusal(const Document& doc)
-{
-    if (doc.cues.size() > k_max_cues) {
-        return too_many_cues();
-    }
-    for (const auto& cue : doc.cues) {
-        if (cue.text.size() > k_max_text_bytes) {
-            return too_much_text();
-        }
-    }
-    if (doc.decks.size() > k_max_decks) {
-        return too_many_decks();
-    }
-    std::size_t objects = 0;
-    std::size_t animations = 0;
-    for (const auto& deck : doc.decks) {
-        if (deck.cue_flow.size() > k_max_cues) {
-            return too_many_cues();
-        }
-        if (deck.slides.size() > k_max_slides_per_deck) {
-            return too_many_slides();
-        }
-        for (const auto& slide : deck.slides) {
-            if (slide.objects.size() > k_max_objects_per_slide) {
-                return too_many_on_slide();
-            }
-            objects += slide.objects.size();
-            if (objects > k_max_objects) {
-                return too_many_objects();
-            }
-            for (const auto& obj : slide.objects) {
-                if (text_bytes(obj) > k_max_text_bytes) {
-                    return too_much_text();
-                }
-                animations += obj.animations.size();
-                if (animations > k_max_animations) {
-                    return too_many_animations();
-                }
-            }
-        }
-    }
-    return {};
 }
 
 }  // namespace seventhslide::freeform
