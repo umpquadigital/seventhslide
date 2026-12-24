@@ -34,6 +34,10 @@ TEST_CASE("label_to_code maps OpenLyrics labels", "[parse][lyrics]")
     REQUIRE(label_to_code("Ending:1") == "e1");
     REQUIRE(label_to_code("Intro:1") == "i1");
     REQUIRE(label_to_code("Other:1") == "o1");
+    // No number is the first; without one at the end, every digit counts.
+    REQUIRE(label_to_code("Chorus") == "c1");
+    REQUIRE(label_to_code("Verse:2 (x3) slow") == "v23");
+    REQUIRE(label_to_code("Verse:1ab") == "v1");
 }
 
 TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
@@ -449,6 +453,7 @@ TEST_CASE("Verse labels find a verse and the next free number", "[parse][lyrics]
     CHECK(parse::next_free_verse_number(labels, "Verse", 3) == 4);
     CHECK(parse::next_free_verse_number(labels, "Verse", 3, 2) == 3);
     CHECK(parse::next_free_verse_number(labels, "Bridge", 0) == 1);
+    CHECK(parse::next_free_verse_number(labels, "Bridge", 200) == 99);
 
     std::vector<std::string> full;
     for (int n = 2; n <= 99; ++n) {
