@@ -19,14 +19,15 @@ class MemoryRundownRows : public app::IRundownRows {
 public:
     /// These rows, in order, as given. A row added later is given the next
     /// id free.
-    explicit MemoryRundownRows(std::vector<model::ServiceItem> rows,
-                               std::optional<app::RundownHeader> header = app::RundownHeader{})
+    explicit MemoryRundownRows(std::vector<model::ServiceItem> rows)
         : rows_(std::move(rows))
-        , header_(std::move(header))
     {
     }
 
-    [[nodiscard]] std::optional<app::RundownHeader> header() override { return header_; }
+    [[nodiscard]] std::optional<app::RundownHeader> header() override
+    {
+        return app::RundownHeader{};
+    }
     [[nodiscard]] std::vector<model::ServiceItem> list() override { return rows_; }
     [[nodiscard]] std::optional<model::ServiceItem> get(std::int64_t item_id) override
     {
@@ -94,7 +95,6 @@ private:
     }
 
     std::vector<model::ServiceItem> rows_;
-    std::optional<app::RundownHeader> header_;
 };
 
 /// ``rows``, kept in memory, for a rundown to open.

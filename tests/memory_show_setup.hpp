@@ -2,7 +2,8 @@
 
 // A show's setup kept in memory (app::IShowSetup): what a test hands a
 // controller in place of the library's, to see what it keeps, or to refuse
-// to keep anything.
+// to keep anything. It has no theme priority, no Loops, no Audio Mixer and no
+// key.
 
 #include "show_setup.hpp"
 
@@ -35,14 +36,7 @@ public:
 
     std::vector<model::OutputConfig> outputs;
     app::ShowStacks kept_stacks;
-    std::vector<std::string> priority;
-    std::string key;
-    /// The stacks each have a Loop (``keeps_loops``).
-    bool loops = false;
-    /// The Audio Mixer is kept (``keeps_mix``), as ``kept_mix``.
-    bool keep_mix = false;
-    std::optional<library::LibraryMix> kept_mix;
-    /// Every save throws, and nothing is kept.
+    /// Each save of outputs or stacks throws, and nothing is kept.
     bool refuse = false;
     int outputs_saved = 0;
     int stacks_saved = 0;
@@ -73,20 +67,16 @@ public:
         kept_stacks = next;
         ++stacks_saved;
     }
-    [[nodiscard]] bool keeps_loops() const override { return loops; }
-    [[nodiscard]] std::vector<std::string> theme_priority() const override { return priority; }
-    [[nodiscard]] bool keeps_mix() const override { return keep_mix; }
-    [[nodiscard]] std::optional<library::LibraryMix> mix() override { return kept_mix; }
-    [[nodiscard]] bool listen_kept() const override { return kept_mix.has_value(); }
-    [[nodiscard]] std::optional<QString> save_mix(const library::LibraryMix& next) override
+    [[nodiscard]] bool keeps_loops() const override { return false; }
+    [[nodiscard]] std::vector<std::string> theme_priority() const override { return {}; }
+    [[nodiscard]] bool keeps_mix() const override { return false; }
+    [[nodiscard]] std::optional<library::LibraryMix> mix() override { return std::nullopt; }
+    [[nodiscard]] bool listen_kept() const override { return false; }
+    [[nodiscard]] std::optional<QString> save_mix(const library::LibraryMix& /*next*/) override
     {
-        if (refuse) {
-            return QStringLiteral("The setup refuses to keep the levels");
-        }
-        kept_mix = next;
         return std::nullopt;
     }
-    [[nodiscard]] std::string store_key() const override { return key; }
+    [[nodiscard]] std::string store_key() const override { return {}; }
 
 private:
     void refuse_if_asked() const

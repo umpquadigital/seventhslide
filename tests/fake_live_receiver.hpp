@@ -13,6 +13,7 @@
 #include <QImage>
 #include <QPointer>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -98,11 +99,8 @@ struct FakeLiveReceivers {
     }
     [[nodiscard]] int running() const
     {
-        int n = 0;
-        for (const auto& r : made) {
-            n += r ? 1 : 0;
-        }
-        return n;
+        return static_cast<int>(
+            std::ranges::count_if(made, [](const auto& r) { return !r.isNull(); }));
     }
     [[nodiscard]] FakeLiveReceiver* last() const { return made.empty() ? nullptr : made.back().data(); }
 };
