@@ -50,8 +50,7 @@ struct TimedAnimation {
 };
 
 struct StepPlan {
-    /// The objects shown before the step plays, and once it has.
-    std::set<std::string> shown_before;
+    /// The objects shown once the step has played.
     std::set<std::string> shown_after;
     /// The videos started on a click that play once the step has.
     std::set<std::string> playing_after;

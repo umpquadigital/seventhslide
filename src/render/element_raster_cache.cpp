@@ -160,9 +160,8 @@ void ElementRasterCache::insert(Entry entry)
     entries_.push_back(std::move(entry));
     // Over budget: release the rasters drawn longest ago, never the new one.
     while (bytes_ > budget_bytes_ && entries_.size() > 1) {
-        const auto oldest = std::min_element(
-            entries_.begin(), std::prev(entries_.end()),
-            [](const Entry& a, const Entry& b) { return a.last_pass < b.last_pass; });
+        const auto oldest = std::ranges::min_element(
+            entries_.begin(), std::prev(entries_.end()), {}, &Entry::last_pass);
         bytes_ -= static_cast<std::size_t>(oldest->raster.sizeInBytes());
         entries_.erase(oldest);
     }

@@ -539,16 +539,12 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
                 apply_upcoming_style(line, obj);
             }
         }
-        // Line breaks do not count in a cue's chord offsets, so not in its length.
-        const std::string plain =
-            model::plain_text_lines(model::parse_markup_lines(cue_display_markup(deck, cue)));
-        const auto breaks = static_cast<std::size_t>(std::ranges::count(plain, '\n'));
-        out.lengths.push_back(plain.size() - breaks);
         out.chords.push_back(cue_display_chords(deck, cue));
 
         bool space = false;
         if (c != span.first_cue && c != span.last_cue + 1 && continues_line(deck, cue, spaced)) {
-            if (plain.empty()) {
+            if (model::plain_text_lines(model::parse_markup_lines(cue_display_markup(deck, cue)))
+                    .empty()) {
                 out.spaces_before.push_back(0);
                 continue;
             }

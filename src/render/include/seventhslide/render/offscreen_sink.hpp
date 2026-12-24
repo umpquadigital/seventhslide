@@ -106,11 +106,10 @@ public:
         /// The transport's own keyer is on (Blackmagic).
         bool keying = false;
         /// A stream's (SRT): where it is ("waiting", "sending", ... as
-        /// stream::state_name says), the encoder it opened and whether that
-        /// is hardware, its bitrate, and why it is retrying or failed.
+        /// stream::state_name says), the encoder it opened, its bitrate, and
+        /// why it is retrying or failed.
         QString stream_state;
         QString encoder;
-        bool hardware_encoder = false;
         int bitrate_kbps = 0;
         QString error;
         /// The picture is keyed and nothing in it is see-through: keyed, it

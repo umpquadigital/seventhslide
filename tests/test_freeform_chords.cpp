@@ -141,7 +141,6 @@ TEST_CASE("Editing a linked box shows the follow cues and their chords", "[freef
     CHECK(edit.first_cue == 0);
     CHECK(edit.owned == 1);
     CHECK(edit.upcoming == 1);
-    CHECK(edit.lengths == std::vector<std::size_t>{13, 19});
     CHECK(edit.chords
           == std::vector<std::vector<ChordMark>>{{{8, "G"}}, {{4, "D"}, {14, "G"}}});
     const auto lines = seventhslide::model::parse_markup_lines(edit.markup);
