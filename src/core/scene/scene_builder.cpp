@@ -174,33 +174,24 @@ void append_visual_fragments(SceneTextContent& content,
     return std::max(1, box.width);
 }
 
+/// ``text`` as the rows it wraps to in ``content``'s box, set in ``type``.
+/// Unwrapped without a measurer.
 void append_wrapped_text(SceneTextContent& content,
                          std::string_view text,
                          SceneLineRole role,
                          const canvas::LineType& type,
                          int margin_top_px,
-                         const layout::RunMeasurer& measure,
-                         const SceneTextBoxStyle& box)
-{
-    const auto fragments = layout::wrap_marked_text_to_width(
-        text, measure, static_cast<double>(text_avail_w(box)));
-    append_visual_fragments(content, fragments, text, role, type, margin_top_px);
-}
-
-void append_wrapped_text(SceneTextContent& content,
-                         std::string_view text,
-                         SceneLineRole role,
-                         const canvas::LineType& type,
-                         int margin_top_px,
-                         layout::ITextMeasurer* measurer,
-                         const SceneTextBoxStyle& box)
+                         layout::ITextMeasurer* measurer)
 {
     if (!measurer || text.empty()) {
         append_runs_line(content, text, role, type, margin_top_px);
         return;
     }
-    append_wrapped_text(content, text, role, type, margin_top_px,
-                        layout::bind_run_measurer(*measurer, layout::make_font_style(box, type)), box);
+    const auto measure =
+        layout::bind_run_measurer(*measurer, layout::make_font_style(content.box, type));
+    const auto fragments = layout::wrap_marked_text_to_width(
+        text, measure, static_cast<double>(text_avail_w(content.box)));
+    append_visual_fragments(content, fragments, text, role, type, margin_top_px);
 }
 
 /// ``chords`` as the rows it wraps to in ``content``'s box at the size it is
@@ -244,7 +235,6 @@ void append_layout_line(SceneTextContent& content,
                         const canvas::LineType& baked,
                         int margin_top_px,
                         layout::ITextMeasurer* measurer,
-                        const SceneTextBoxStyle& box,
                         bool rewrap)
 {
     if (ln.has_chord_layout) {
@@ -256,15 +246,11 @@ void append_layout_line(SceneTextContent& content,
     // follow-lines); a line painted in another font is wrapped again at it.
     // Follow leftovers can also come from a later theme chip; wrap with this
     // slide's box so leftover room is filled at the current font.
-    const bool type_rewrap =
-        measurer != nullptr && layout::make_font_style(box, type) != layout::make_font_style(box, baked);
-    const bool follow_rewrap = measurer != nullptr && role == SceneLineRole::Follow;
-    if (type_rewrap || follow_rewrap || (rewrap && measurer != nullptr)) {
-        append_wrapped_text(content, ln.text, role, type, margin_top_px, measurer, box);
-        return;
-    }
-
-    if (!ln.wrap_fragments.empty()) {
+    const bool wrap_again = measurer != nullptr
+                            && (rewrap || role == SceneLineRole::Follow
+                                || layout::make_font_style(content.box, type)
+                                       != layout::make_font_style(content.box, baked));
+    if (!wrap_again && !ln.wrap_fragments.empty()) {
         const auto first_row = content.lines.size();
         append_visual_fragments(content, ln.wrap_fragments, ln.text, role, type, margin_top_px);
         if (ln.evened) {
@@ -275,8 +261,7 @@ void append_layout_line(SceneTextContent& content,
         return;
     }
 
-    // Layout did not bake fragments for this line: wrap at the box here.
-    append_wrapped_text(content, ln.text, role, type, margin_top_px, measurer, box);
+    append_wrapped_text(content, ln.text, role, type, margin_top_px, measurer);
 }
 
 }  // namespace
@@ -330,7 +315,7 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
             margin = theme.behavior.verse_gap;
         }
 
-        append_layout_line(content, ln, role, *type, others, margin, measurer, content.box, rewrap);
+        append_layout_line(content, ln, role, *type, others, margin, measurer, rewrap);
     }
     return content;
 }
