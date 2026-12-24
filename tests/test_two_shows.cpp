@@ -6,6 +6,7 @@
 
 #include "memory_rundown_rows.hpp"
 #include "memory_show_setup.hpp"
+#include "mixer_test_helpers.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -17,8 +18,6 @@
 #include <QCoreApplication>
 #include <QSignalSpy>
 
-#include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <memory>
 #include <stdexcept>
@@ -56,23 +55,6 @@ std::string live_title(const ShowConsole& show)
     const auto& program = show.session().focused_stack().program;
     return program.occupied() ? program.song().title : std::string();
 }
-
-/// A steady sound, counting how often a block reads it.
-class Tone final : public seventhslide::audio::AudioSource {
-public:
-    void read(float* out, std::size_t frames) override
-    {
-        ++reads;
-        std::fill_n(out, frames * seventhslide::audio::k_channels, 0.25f);
-    }
-    std::atomic<int> reads{0};
-};
-
-class Audible final : public seventhslide::audio::OutputAudioSink {
-public:
-    void push(const float* /*frames*/, std::size_t /*count*/) override { ++pushes; }
-    int pushes = 0;
-};
 
 }  // namespace
 
@@ -180,10 +162,9 @@ TEST_CASE("A second show's outputs are previewed only, and its sound reaches no 
     CHECK(&mixer != &facade.audio().mixer());
     CHECK(&facade.library_show().engine().audio_mixer() == &facade.audio().mixer());
     CHECK_FALSE(facade.audio().mixer().listen_only());
-    Audible sink;
+    seventhslide::test::TestSink sink;
     CHECK_FALSE(mixer.add_sink(lobby.toStdString(), &sink));
-    std::vector<float> listen(seventhslide::audio::k_block_frames * seventhslide::audio::k_channels);
-    mixer.process(listen.data(), seventhslide::audio::k_block_frames);
+    seventhslide::test::mix_block(mixer);
     CHECK(sink.pushes == 0);
     mixer.remove_sink(&sink);
 
@@ -235,7 +216,7 @@ TEST_CASE("A second show is heard on the one clock while it is open, and not aft
     auto* other = facade.open_show(setup_with("Lobby"));
     REQUIRE(other != nullptr);
     const auto stack = other->session().stack_defs().front().id;
-    Tone tone;
+    seventhslide::test::TestSource tone(0.25f, 0.25f);
     other->engine().audio_mixer().add_source(stack, &tone);
 
     // The facade's engine runs on its timer: the second show's mixer is on it.

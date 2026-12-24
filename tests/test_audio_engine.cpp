@@ -1,13 +1,13 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "mixer_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "../src/audio/devices_internal.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/audio_file_player.hpp>
-#include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/audio/device_sink.hpp>
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
@@ -47,6 +47,12 @@ namespace audio = seventhslide::audio;
 namespace media = seventhslide::media;
 using seventhslide::library::ChannelMix;
 using Catch::Approx;
+using seventhslide::test::all_are;
+using seventhslide::test::fade_out;
+using seventhslide::test::mix_block;
+using seventhslide::test::TestSink;
+using seventhslide::test::TestSource;
+using seventhslide::test::wait_until;
 using namespace std::chrono_literals;
 
 namespace {
@@ -54,48 +60,9 @@ namespace {
 constexpr std::size_t k_block = audio::k_block_frames;
 constexpr double k_inf = std::numeric_limits<double>::infinity();
 
-/// Writes a constant frame, and counts how often it was read.
-class ConstSource final : public audio::AudioSource {
-public:
-    ConstSource(float left, float right) : left_(left), right_(right) {}
-    void read(float* out, std::size_t frames) override
-    {
-        ++reads;
-        for (std::size_t f = 0; f < frames; ++f) {
-            out[f * 2] = left_;
-            out[f * 2 + 1] = right_;
-        }
-    }
-    std::atomic<int> reads{0};
-
-private:
-    float left_;
-    float right_;
-};
-
-/// Keeps what an output sends.
-class CaptureSink final : public audio::OutputAudioSink {
-public:
-    void push(const float* frames, std::size_t count) override
-    {
-        last.assign(frames, frames + count * audio::k_channels);
-        ++pushes;
-    }
-    std::vector<float> last;
-    int pushes = 0;
-};
-
 std::vector<float> block_of_silence()
 {
     return std::vector<float>(k_block * audio::k_channels, 0.0f);
-}
-
-/// One block through the mixer; the Listen mix.
-std::vector<float> mix_block(audio::Mixer& mixer)
-{
-    auto listen = block_of_silence();
-    mixer.process(listen.data(), k_block);
-    return listen;
 }
 
 float gain(double db)
@@ -160,8 +127,6 @@ std::filesystem::path fixture(const char* name)
     return std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / name;
 }
 
-using seventhslide::test::wait_until;
-
 /// Two stacks, two outputs: o1 shows stack a, o2 shows both.
 audio::Routing two_by_two()
 {
@@ -176,10 +141,10 @@ TEST_CASE("Mixer: each output carries the stacks it shows, after their faders",
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, -0.5f);
-    ConstSource b(0.25f, 0.25f);
-    CaptureSink o1;
-    CaptureSink o2;
+    TestSource a(0.5f, -0.5f);
+    TestSource b(0.25f, 0.25f);
+    TestSink o1;
+    TestSink o2;
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{-6.0, false, false});
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
@@ -196,7 +161,7 @@ TEST_CASE("Mixer: each output carries the stacks it shows, after their faders",
         REQUIRE(o2.last[f * 2 + 1] == Approx(-0.5f * gain(-6.0) + 0.25f));
     }
     // Nothing is on Listen by default: the headphones hear nothing.
-    REQUIRE(std::ranges::all_of(listen, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(listen, 0.0f));
 
     // An output's own fader comes after the sum.
     mixer.set_strip(audio::StripKind::Output, "o2", ChannelMix{-12.0, false, false});
@@ -210,10 +175,10 @@ TEST_CASE("Mixer: a muted stack is silent everywhere, but its meter still reads"
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    ConstSource b(0.25f, 0.25f);
-    CaptureSink o1;
-    CaptureSink o2;
+    TestSource a(0.5f, 0.5f);
+    TestSource b(0.25f, 0.25f);
+    TestSink o1;
+    TestSink o2;
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
     mixer.add_source("b", &b);
@@ -223,10 +188,10 @@ TEST_CASE("Mixer: a muted stack is silent everywhere, but its meter still reads"
 
     mix_block(mixer);  // the ramp down
     const auto listen = mix_block(mixer);
-    REQUIRE(std::ranges::all_of(o1.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(o1.last, 0.0f));
     REQUIRE(o2.last[0] == Approx(0.25f));
     // On Listen, but muted: still silent there.
-    REQUIRE(std::ranges::all_of(listen, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(listen, 0.0f));
     REQUIRE(mixer.meter(audio::StripKind::Stack, "a").level_db[0]
             == Approx(media::gain_to_db(0.5)).margin(0.01));
 }
@@ -234,8 +199,8 @@ TEST_CASE("Mixer: a muted stack is silent everywhere, but its meter still reads"
 TEST_CASE("Mixer: level, mute and Listen changes ramp across one block", "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    CaptureSink o1;
+    TestSource a(0.5f, 0.5f);
+    TestSink o1;
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
     mixer.add_source("a", &a);
     mixer.add_sink("o1", &o1);
@@ -249,11 +214,11 @@ TEST_CASE("Mixer: level, mute and Listen changes ramp across one block", "[audio
     REQUIRE(o1.last[(k_block / 2 - 1) * 2] == Approx(0.25f).margin(1e-6));
     REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.0f).margin(1e-7));
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(o1.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(o1.last, 0.0f));
 
     // Listen fades in the same way.
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, false});
-    REQUIRE(std::ranges::all_of(mix_block(mixer), [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(mix_block(mixer), 0.0f));
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, true});
     const auto listen = mix_block(mixer);
     REQUIRE(listen[0] == Approx(0.5f / k_block));
@@ -264,8 +229,8 @@ TEST_CASE("Mixer: Listen hears the stacks and outputs on it, clipped at full sca
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    ConstSource b(0.25f, -0.25f);
+    TestSource a(0.5f, 0.5f);
+    TestSource b(0.25f, -0.25f);
     mixer.set_strip(audio::StripKind::Stack, "b", ChannelMix{0.0, false, true});
     mixer.set_strip(audio::StripKind::Output, "o1", ChannelMix{-6.0, false, true});
     mixer.set_routing(two_by_two());
@@ -290,11 +255,11 @@ TEST_CASE("Mixer: a Listen-only mixer is metered and heard on Listen, and feeds 
 {
     audio::Mixer mixer(audio::Mixer::Feeds::ListenOnly);
     REQUIRE(mixer.listen_only());
-    ConstSource a(0.5f, 0.5f);
+    TestSource a(0.5f, 0.5f);
     mixer.set_strip(audio::StripKind::Output, "o1", ChannelMix{0.0, false, true});
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
     mixer.add_source("a", &a);
-    CaptureSink sink;
+    TestSink sink;
     CHECK_FALSE(mixer.add_sink("o1", &sink));
 
     const auto listen = mix_block(mixer);
@@ -308,7 +273,7 @@ TEST_CASE("Mixer: a Listen-only mixer is metered and heard on Listen, and feeds 
 TEST_CASE("Mixer: meters fall back at OBS's rate and hold their peak", "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource loud(0.5f, 0.25f);
+    TestSource loud(0.5f, 0.25f);
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
     mixer.add_source("a", &loud);
     mix_block(mixer);
@@ -335,8 +300,8 @@ TEST_CASE("Mixer: a removed source is never read again; an unrouted stack's are 
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    ConstSource stray(0.5f, 0.5f);
+    TestSource a(0.5f, 0.5f);
+    TestSource stray(0.5f, 0.5f);
     mixer.set_routing({{"a"}, {}});
     mixer.add_source("a", &a);
     mixer.add_source("not-a-stack", &stray);
@@ -351,7 +316,7 @@ TEST_CASE("Mixer: a removed source is never read again; an unrouted stack's are 
     REQUIRE(a.reads == at_removal);
 
     // A removed sink gets nothing more.
-    CaptureSink sink;
+    TestSink sink;
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
     mixer.add_sink("o1", &sink);
     mix_block(mixer);
@@ -370,7 +335,7 @@ TEST_CASE("Mixer: a removed source is never read again; an unrouted stack's are 
 TEST_CASE("Mixer: a removed source fades out across the next block", "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, -0.5f);
+    TestSource a(0.5f, -0.5f);
     // Set before it is routed, so Listen is on from the first block.
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, true});
     mixer.set_routing({{"a"}, {}});
@@ -380,17 +345,16 @@ TEST_CASE("Mixer: a removed source fades out across the next block", "[audio][mi
     mixer.remove_source(&a);
     const auto heard = mix_block(mixer);
     for (std::size_t f = 0; f < k_block; ++f) {
-        const float fade = 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block);
-        REQUIRE(heard[f * 2] == Approx(0.5f * fade).margin(1e-6));
-        REQUIRE(heard[f * 2 + 1] == Approx(-0.5f * fade).margin(1e-6));
+        REQUIRE(heard[f * 2] == Approx(0.5f * fade_out(f)).margin(1e-6));
+        REQUIRE(heard[f * 2 + 1] == Approx(-0.5f * fade_out(f)).margin(1e-6));
     }
-    REQUIRE(std::ranges::all_of(mix_block(mixer), [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(mix_block(mixer), 0.0f));
 }
 
 TEST_CASE("Mixer: a moved source plays on its new stack without a break", "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
+    TestSource a(0.5f, 0.5f);
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, true});
     mixer.set_strip(audio::StripKind::Stack, "b", ChannelMix{0.0, false, true});
     mixer.set_routing({{"a", "b"}, {}});
@@ -400,7 +364,7 @@ TEST_CASE("Mixer: a moved source plays on its new stack without a break", "[audi
     mixer.move_source(&a, "b");
     REQUIRE(a.reads == 1);  // not read ahead, as a removal would
     const auto heard = mix_block(mixer);
-    REQUIRE(std::ranges::all_of(heard, [](float v) { return v == 0.5f; }));
+    REQUIRE(all_are(heard, 0.5f));
     REQUIRE(mixer.meter(audio::StripKind::Stack, "b").level_db[0] > -7.0f);
     mixer.remove_source(&a);
 }
@@ -409,7 +373,7 @@ TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no
           "[audio][mixer][preview]")
 {
     audio::Mixer mixer;
-    ConstSource cued(0.5f, 0.5f);
+    TestSource cued(0.5f, 0.5f);
     const auto cue = audio::cue_strip_id("main");
     CHECK(cue != "main");
     audio::Routing routing;
@@ -418,7 +382,7 @@ TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no
     routing.outputs = {{"o1", {"main", cue}}};
     routing.cues = {cue};
     mixer.set_routing(routing);
-    CaptureSink sink;
+    TestSink sink;
     mixer.add_sink("o1", &sink);
     mixer.add_source(cue, &cued);
 
@@ -427,20 +391,20 @@ TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no
     CHECK(cued.reads == 1);
     CHECK(mixer.meter(audio::StripKind::Stack, cue).level_db[0] > -7.0f);
     REQUIRE(sink.pushes == 1);
-    CHECK(std::ranges::all_of(sink.last, [](float v) { return v == 0.0f; }));
-    CHECK(std::ranges::all_of(heard, [](float v) { return v == 0.0f; }));
+    CHECK(all_are(sink.last, 0.0f));
+    CHECK(all_are(heard, 0.0f));
 
     // On Listen, the operator hears it there alone.
     mixer.set_strip(audio::StripKind::Stack, cue, ChannelMix{0.0, false, true});
     mix_block(mixer);
     heard = mix_block(mixer);
-    CHECK(std::ranges::all_of(heard, [](float v) { return v == 0.5f; }));
-    CHECK(std::ranges::all_of(sink.last, [](float v) { return v == 0.0f; }));
+    CHECK(all_are(heard, 0.5f));
+    CHECK(all_are(sink.last, 0.0f));
 
     // Taken: moved to the stack's strip, it reaches the output unbroken.
     mixer.move_source(&cued, "main");
     mix_block(mixer);
-    CHECK(std::ranges::all_of(sink.last, [](float v) { return v == 0.5f; }));
+    CHECK(all_are(sink.last, 0.5f));
     mixer.remove_source(&cued);
     mixer.remove_sink(&sink);
 }
@@ -449,10 +413,10 @@ TEST_CASE("Mixer: an output leaving a type of sound out hears the rest of the st
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource video(0.5f, 0.5f);
-    ConstSource bed(0.25f, 0.25f);
-    CaptureSink thirds;
-    CaptureSink main;
+    TestSource video(0.5f, 0.5f);
+    TestSource bed(0.25f, 0.25f);
+    TestSink thirds;
+    TestSink main;
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{-6.0, false, true});
     mixer.set_routing({{"a"}, {{"thirds", {"a"}, {"video"}}, {"main", {"a"}}}});
     mixer.add_source("a", &video, "video");
@@ -478,7 +442,7 @@ TEST_CASE("Mixer: an output leaving a type of sound out hears the rest of the st
             == Approx(0.25f * gain(-6.0) * 0.5f).margin(1e-6));
     REQUIRE(main.last[(k_block / 2 - 1) * 2] == Approx(0.75f * gain(-6.0) * 0.5f).margin(1e-6));
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(thirds.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(thirds.last, 0.0f));
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, false});
     mix_block(mixer);
 
@@ -498,19 +462,16 @@ TEST_CASE("Mixer: one type handing over to another fades out only where it was c
           "[audio][mixer]")
 {
     audio::Mixer mixer;
-    ConstSource page(0.5f, 0.5f);
-    ConstSource video(0.25f, 0.25f);
-    CaptureSink thirds;
-    CaptureSink main;
-    const auto fade = [](std::size_t f) {
-        return 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block);
-    };
+    TestSource page(0.5f, 0.5f);
+    TestSource video(0.25f, 0.25f);
+    TestSink thirds;
+    TestSink main;
     mixer.set_routing({{"a"}, {{"thirds", {"a"}, {"web"}}, {"main", {"a"}}}});
     mixer.add_source("a", &page, "web");
     mixer.add_sink("thirds", &thirds);
     mixer.add_sink("main", &main);
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(thirds.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(thirds.last, 0.0f));
 
     // From what it leaves out to what it carries: none of the page reaches it,
     // its fade-out included.
@@ -519,7 +480,7 @@ TEST_CASE("Mixer: one type handing over to another fades out only where it was c
     mix_block(mixer);
     for (std::size_t f = 0; f < k_block; ++f) {
         REQUIRE(thirds.last[f * 2] == Approx(0.25f));
-        REQUIRE(main.last[f * 2] == Approx(0.25f + 0.5f * fade(f)).margin(1e-6));
+        REQUIRE(main.last[f * 2] == Approx(0.25f + 0.5f * fade_out(f)).margin(1e-6));
     }
     mix_block(mixer);
     REQUIRE(main.last[0] == Approx(0.25f));
@@ -530,19 +491,19 @@ TEST_CASE("Mixer: one type handing over to another fades out only where it was c
     mixer.remove_source(&video);
     mix_block(mixer);
     for (std::size_t f = 0; f < k_block; ++f) {
-        REQUIRE(thirds.last[f * 2] == Approx(0.25f * fade(f)).margin(1e-6));
-        REQUIRE(main.last[f * 2] == Approx(0.5f + 0.25f * fade(f)).margin(1e-6));
+        REQUIRE(thirds.last[f * 2] == Approx(0.25f * fade_out(f)).margin(1e-6));
+        REQUIRE(main.last[f * 2] == Approx(0.5f + 0.25f * fade_out(f)).margin(1e-6));
     }
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(thirds.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(thirds.last, 0.0f));
 
     // Stopping with nothing after it: the same, and then quiet.
     mixer.remove_source(&page);
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(thirds.last, [](float v) { return v == 0.0f; }));
-    REQUIRE(main.last[0] == Approx(0.5f * fade(0)).margin(1e-6));
+    REQUIRE(all_are(thirds.last, 0.0f));
+    REQUIRE(main.last[0] == Approx(0.5f * fade_out(0)).margin(1e-6));
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(main.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(main.last, 0.0f));
     mixer.remove_sink(&thirds);
     mixer.remove_sink(&main);
 }
@@ -550,9 +511,9 @@ TEST_CASE("Mixer: one type handing over to another fades out only where it was c
 TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    CaptureSink o1;
-    CaptureSink o2;
+    TestSource a(0.5f, 0.5f);
+    TestSink o1;
+    TestSink o2;
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
     mixer.add_sink("o1", &o1);
@@ -567,7 +528,7 @@ TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]
     mix_block(mixer);
     REQUIRE(o1.last[0] == Approx(0.5f * (1.0f - 0.5f / k_block)).margin(1e-6));
     REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.25f).margin(1e-6));
-    REQUIRE(std::ranges::all_of(o2.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(o2.last, 0.0f));
     REQUIRE(mixer.source_level(&a, "o1").value() == Approx(0.5f));
     REQUIRE(mixer.source_level(&a, "o2") == 0.0f);
     mix_block(mixer);
@@ -582,7 +543,7 @@ TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]
     mix_block(mixer);
     REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.5f).margin(1e-6));
     REQUIRE(mixer.source_level(&a, "o1") == 1.0f);
-    REQUIRE(std::ranges::all_of(o2.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(o2.last, 0.0f));
 
     // Every level at once.
     mixer.set_source_level(&a, 1.0f);
@@ -598,7 +559,7 @@ TEST_CASE("Mixer: a stack's strip hears a source at the loudest output carrying 
           "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
+    TestSource a(0.5f, 0.5f);
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, true});
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
@@ -613,11 +574,11 @@ TEST_CASE("Mixer: a stack's strip hears a source at the loudest output carrying 
     REQUIRE(mix_block(mixer)[0] == Approx(0.25f));
     REQUIRE(mixer.source_level(&a, {}) == 0.5f);
     mixer.fade_source(&a, "o2", 0.0f, 0ms);
-    REQUIRE(std::ranges::all_of(mix_block(mixer), [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(mix_block(mixer), 0.0f));
 
     // What no output carries from, a cue strip, hears the level outputs get
     // that are not named.
-    ConstSource cued(0.5f, 0.5f);
+    TestSource cued(0.5f, 0.5f);
     const auto cue = audio::cue_strip_id("a");
     auto routing = two_by_two();
     routing.cues = {cue};
@@ -638,9 +599,9 @@ TEST_CASE("Mixer: an output that comes to carry a source starts at the level of 
           "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    CaptureSink o1;
-    CaptureSink o2;
+    TestSource a(0.5f, 0.5f);
+    TestSink o1;
+    TestSink o2;
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
     mixer.add_source("a", &a);
     mixer.add_sink("o1", &o1);
@@ -656,13 +617,13 @@ TEST_CASE("Mixer: an output that comes to carry a source starts at the level of 
     REQUIRE(o2.last[0] == Approx(0.25f));
 
     // One faded before the routing names it keeps its level for when it does.
-    ConstSource b(0.5f, 0.5f);
+    TestSource b(0.5f, 0.5f);
     mixer.add_source("a", &b);
     mixer.fade_source(&b, "o3", 0.0f, 0ms);
     REQUIRE(mixer.source_level(&b, "o3") == 0.0f);
     auto routing = two_by_two();
     routing.outputs.push_back({"o3", {"a"}});
-    CaptureSink o3;
+    TestSink o3;
     mixer.set_routing(routing);
     mixer.add_sink("o3", &o3);
     mix_block(mixer);
@@ -679,9 +640,9 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had
           "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    CaptureSink o1;
-    CaptureSink o2;
+    TestSource a(0.5f, 0.5f);
+    TestSink o1;
+    TestSink o2;
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
     mixer.add_sink("o1", &o1);
@@ -693,13 +654,12 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had
     mixer.remove_source(&a);
     mix_block(mixer);
     for (std::size_t f = 0; f < k_block; ++f) {
-        const float fade = 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block);
-        REQUIRE(o1.last[f * 2] == Approx(0.5f * fade).margin(1e-6));
-        REQUIRE(o2.last[f * 2] == Approx(0.25f * fade).margin(1e-6));
+        REQUIRE(o1.last[f * 2] == Approx(0.5f * fade_out(f)).margin(1e-6));
+        REQUIRE(o2.last[f * 2] == Approx(0.25f * fade_out(f)).margin(1e-6));
     }
     mix_block(mixer);
-    REQUIRE(std::ranges::all_of(o1.last, [](float v) { return v == 0.0f; }));
-    REQUIRE(std::ranges::all_of(o2.last, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(o1.last, 0.0f));
+    REQUIRE(all_are(o2.last, 0.0f));
     mixer.remove_sink(&o1);
     mixer.remove_sink(&o2);
 }
@@ -707,8 +667,8 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had
 TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
-    ConstSource a(0.5f, 0.5f);
-    CaptureSink o2;
+    TestSource a(0.5f, 0.5f);
+    TestSink o2;
     mixer.set_routing(two_by_two());
     mixer.add_source("a", &a);
     mixer.add_sink("o2", &o2);
@@ -718,7 +678,7 @@ TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixe
     REQUIRE(mixer.source_level(&a, "o2").value() == Approx(0.99f).margin(1e-4));
 
     mixer.set_routing(two_by_two());
-    ConstSource other(0.0f, 0.0f);
+    TestSource other(0.0f, 0.0f);
     mixer.add_source("b", &other);
     mixer.move_source(&a, "b");
     mix_block(mixer);
@@ -862,7 +822,7 @@ TEST_CASE("DriftBuffer goes quiet when the engine stops, and fills again", "[aud
         buffer.pull(out.data(), k_block);
     }
     REQUIRE(buffer.underruns() >= 1);
-    REQUIRE(std::ranges::all_of(out, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(out, 0.0f));
     // Back again: silent until it holds its target, then the sound.
     for (int i = 0; i < 4; ++i) {
         buffer.push(in.data(), k_block);
@@ -1206,7 +1166,7 @@ TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting fr
     // It loads paused: silence, and the clock waits.
     REQUIRE_FALSE(player.is_playing());
     auto heard = read_frames(player, k_block);
-    REQUIRE(std::ranges::all_of(heard, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(heard, 0.0f));
     REQUIRE(player.position_sec() == 0.0);
 
     player.play();
@@ -1223,13 +1183,12 @@ TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting fr
     REQUIRE_FALSE(player.is_playing());
     heard = read_frames(player, k_block);
     for (std::size_t f = 0; f < k_block; ++f) {
-        const float fade = 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block);
-        REQUIRE(heard[f * 2] == Approx(ramp_at(4800 + f, frames) * fade).margin(1e-5));
+        REQUIRE(heard[f * 2] == Approx(ramp_at(4800 + f, frames) * fade_out(f)).margin(1e-5));
     }
     REQUIRE(heard[(k_block - 1) * 2] == 0.0f);
     REQUIRE(player.position_sec() == Approx(0.11));
     heard = read_frames(player, k_block);
-    REQUIRE(std::ranges::all_of(heard, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(heard, 0.0f));
     REQUIRE(player.position_sec() == Approx(0.11));
 
     // Played again mid-file, it fades in from where it stopped.
@@ -1396,8 +1355,7 @@ TEST_CASE("AudioFilePlayer fades out a file replaced while it plays", "[audio][p
     player.play();
     const auto heard = read_frames(player, 2 * k_block);
     for (std::size_t f = 0; f < k_block; ++f) {
-        const float fade = 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block);
-        REQUIRE(heard[f * 2] == Approx(ramp_at(f, frames / 2) + ramp_at(2400 + f, frames) * fade)
+        REQUIRE(heard[f * 2] == Approx(ramp_at(f, frames / 2) + ramp_at(2400 + f, frames) * fade_out(f))
                                     .margin(1e-5));
     }
     REQUIRE(heard[k_block * 2] == ramp_at(k_block, frames / 2));
@@ -1470,7 +1428,7 @@ TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][play
     player.seek(10.0);
     REQUIRE(player.position_sec() == Approx(0.25));
     const auto heard = read_frames(player, k_block);
-    REQUIRE(std::ranges::all_of(heard, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(heard, 0.0f));
     REQUIRE_FALSE(player.is_playing());
 }
 
@@ -1634,7 +1592,7 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
     auto out = block_of_silence();
     out[0] = 1.0f;
     player.read(out.data(), k_block);
-    REQUIRE(std::ranges::all_of(out, [](float v) { return v == 0.0f; }));
+    REQUIRE(all_are(out, 0.0f));
 }
 
 // --- AudioEngine -----------------------------------------------------------
@@ -1669,14 +1627,14 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
           "[audio][engine][shows]")
 {
     audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    ConstSource first(0.6f, 0.6f);
+    TestSource first(0.6f, 0.6f);
     engine.mixer().set_strip(audio::StripKind::Stack, "main", ChannelMix{0.0, false, true});
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &first);
 
     // The other show has a stack "main" too: its strip is its own.
     audio::Mixer other(audio::Mixer::Feeds::ListenOnly);
-    ConstSource second(0.5f, -0.5f);
+    TestSource second(0.5f, -0.5f);
     other.set_strip(audio::StripKind::Stack, "main", ChannelMix{-6.0, false, true});
     other.set_routing({{"main"}, {}});
     other.add_source("main", &second);
@@ -1708,7 +1666,7 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
 TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][engine]")
 {
     audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    ConstSource source(0.1f, 0.1f);
+    TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
 
@@ -1728,7 +1686,7 @@ TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
 {
     // miniaudio's null device keeps real time without making a sound.
     audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    ConstSource source(0.1f, 0.1f);
+    TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
 
@@ -1760,7 +1718,7 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     const auto devices = audio::playback_devices(Backend::Null);
     REQUIRE_FALSE(devices.empty());
     audio::AudioEngine engine(Backend::Null);
-    ConstSource source(0.1f, 0.1f);
+    TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
     const auto keeps_time = [&] {
@@ -1900,7 +1858,7 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
 
     // Before the engine, so a failed REQUIRE stops the engine's timer before
     // the source it reads goes.
-    ConstSource half(0.5f, 0.5f);
+    TestSource half(0.5f, 0.5f);
     audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     engine.mixer().add_source("main", &half);
@@ -2249,7 +2207,7 @@ TEST_CASE("PipeWireSource offers an output's mix as a microphone", "[audio][pipe
     }
     const QString recorder = QStandardPaths::findExecutable(QStringLiteral("pw-record"));
     audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    ConstSource tone(0.5f, 0.25f);
+    TestSource tone(0.5f, 0.25f);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     engine.mixer().add_source("main", &tone);
     engine.start_timer();
