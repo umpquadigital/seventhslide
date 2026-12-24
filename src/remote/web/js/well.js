@@ -4,47 +4,42 @@
 // over its side's sections (program / programLines / programImages, or
 // preview / previewLines / previewImages, which the server sends alike).
 
-import { el, emptyNote, glyph, retryPicture } from './dom.js';
-import { state } from './state.js';
+import { $, el, emptyNote, glyph, retryPicture } from './dom.js';
+import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
 const FOLLOW_ANCHOR = 0.37;
 // The least time between two pictures of a moving page or source.
 const PICTURE_MIN_MS = 120;
 
-/* A well over ``box``:
-   - ``side``: 'program' or 'preview', which its commands name;
-   - ``sections()``: its side's { shown, lines, images };
-   - ``cursor()``: the line it shows as current (the Program's may be one
-     asked for and not yet confirmed), or -1;
-   - ``ask(line)``: a line asked for, before the command goes (the
-     Program's shows it at once);
-   - ``advancing()``: whether its stack is advancing on its own, which it
-     then follows. */
-export function makeWell({ box, side, sections, cursor, ask = () => {}, advancing = () => false }) {
+/* The well in ``box`` of ``side``: 'program' or 'preview'. */
+export function makeWell(box, side) {
   const cued = side === 'preview';
   // Commands name the Preview; the Program is what they work by default.
   const sideArgs = cued ? { side: 'preview' } : {};
   // Keeping the current line in view: nav marks a move this device asked
-  // for; lastCursor and lastItem are what was last followed, and deck the
-  // build it was in; placed says the view has been placed since the last
-  // snapshot.
-  const follow = { nav: false, lastCursor: null, lastItem: null, deck: '', placed: false };
+  // for; line, item and deck (the build they are in) are the server's, as last
+  // drawn. No deck: a snapshot came, and the view is not placed yet.
+  const follow = { nav: false, line: null, item: null, deck: '' };
   // Its moving picture changes at most once every PICTURE_MIN_MS (at). One
   // asked for sooner waits (img, src) and is shown when the window ends; a
   // newer one takes its place.
   const pictureSwap = { at: -Infinity, timer: 0, img: null, src: '' };
 
-  function shown() { return sections().shown; }
-  function lines() { return sections().lines; }
-  function images() { return sections().images; }
+  function shown() { return state[side]; }
+  function lines() { return state[`${side}Lines`]; }
+  function images() { return state[`${side}Images`]; }
+
+  /* The line it shows as current: one asked for, or the server's; -1 for
+     none. */
+  function cursor() { return state.asked[side] ?? shown().line ?? -1; }
 
   function command(name, args) {
-    send(name, Object.assign({}, args, sideArgs));
+    send(name, { ...args, ...sideArgs });
   }
 
   function pick(line) {
-    ask(line);
+    state.asked[side] = line;
     render();
     command('slide.goTo', { line });
   }
@@ -372,9 +367,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function followCurrent(animated) {
-    if (!state.autoScroll) return;
-    follow.lastCursor = shown().line;
-    follow.lastItem = shown().item;
+    if (!$('autoScroll').checked) return;
     const mode = box.dataset.mode;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let target = null;
@@ -388,29 +381,19 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function followAfterRender() {
-    const { line: cur, item } = shown();
-    // Other rows in the box (a take, something sent, a new build of what is
-    // there): placed on the current line at once, as on a snapshot.
+    const { line, item } = shown();
     const deck = `${lines().stack}:${lines().build}`;
-    const newDeck = deck !== follow.deck;
-    follow.deck = deck;
-    if (!follow.placed || newDeck) {
-      follow.placed = true;
+    const placed = deck === follow.deck;
+    const moved = line !== follow.line || item !== follow.item;
+    Object.assign(follow, { line, item, deck });
+    if (!placed) {
+      // Other rows in the box (a take, something sent, a new build of what is
+      // there), or a snapshot: placed on the current line at once.
       followCurrent(false);
-      return;
-    }
-    const moved = cur !== follow.lastCursor || item !== follow.lastItem;
-    if (follow.nav) {
+    } else if (follow.nav || (moved && !cued && isAdvancing(focusedStackId()))) {
       follow.nav = false;
       followCurrent(true);
-      return;
     }
-    if (moved && advancing()) {
-      followCurrent(true);
-      return;
-    }
-    follow.lastCursor = cur;
-    follow.lastItem = item;
   }
 
   /* Draw what the side shows. Video and audio show no picture here: the
@@ -444,7 +427,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     navigated() { follow.nav = true; },
     /* A snapshot redraws everything: place the view again, without
        animating. */
-    resetFollow() { follow.placed = false; },
+    resetFollow() { follow.deck = ''; },
     followCurrent,
     command,
   };

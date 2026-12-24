@@ -6,22 +6,13 @@
 // is worked from the console only.
 
 import { $, clock, setPlayButton } from './dom.js';
-import { focusedEntry, previewCursor, stackEntry, state } from './state.js';
+import { focusedEntry, stackEntry, state } from './state.js';
 import { send } from './connection.js';
 import { makeWell } from './well.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 /* What is cued: the Preview's well. */
-const preview = makeWell({
-  box: $('p_lines'),
-  side: 'preview',
-  sections: () => ({
-    shown: state.preview, lines: state.previewLines, images: state.previewImages,
-  }),
-  cursor: previewCursor,
-  // Shown at once; the server's answer confirms it, or a refusal drops it.
-  ask: (line) => { state.previewPendingCursor = line; },
-});
+export const preview = makeWell($('p_lines'), 'preview');
 
 // The Fade's length, as the console's Transition menu keeps it: from a tenth
 // of a second to ten, a tenth at a time.
@@ -121,16 +112,6 @@ export function renderPreview() {
       `${clock(playback.positionSec)} / ${clock(playback.durationSec)}`;
   }
   preview.render();
-}
-
-/* A snapshot redraws everything: place the view again, without animating. */
-export function resetPreviewFollow() {
-  preview.resetFollow();
-}
-
-/* The menu's Follow switch turned on: back to the current line. */
-export function followPreview() {
-  preview.followCurrent(true);
 }
 
 /* T is the take, as on the console, once a press: held down, it
