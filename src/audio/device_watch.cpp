@@ -6,7 +6,7 @@
 #include <condition_variable>
 #include <functional>
 #include <mutex>
-#include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -69,21 +69,13 @@ struct DeviceWatch::Impl {
     bool take(std::optional<std::vector<DeviceInfo>> found)
     {
         auto list = std::move(found).value_or(std::vector<DeviceInfo>{});
-        std::vector<std::string> ids;
-        ids.reserve(list.size());
-        std::string default_id;
-        for (const auto& device : list) {
-            ids.push_back(device.id);
-            if (device.is_default) {
-                default_id = device.id;
-            }
-        }
-        std::ranges::sort(ids);
+        const auto key = [](const DeviceInfo& device) {
+            return std::pair(std::string_view(device.id), device.is_default);
+        };
         std::lock_guard lock(mu);
-        const bool changed = generation == 0 || ids != keys || default_id != default_key;
+        const bool changed =
+            generation == 0 || !std::ranges::is_permutation(list, devices, {}, key, key);
         devices = std::move(list);
-        keys = std::move(ids);
-        default_key = std::move(default_id);
         if (changed) {
             ++generation;
         }
@@ -96,9 +88,6 @@ struct DeviceWatch::Impl {
     std::condition_variable wake;
     bool stopping = false;
     std::vector<DeviceInfo> devices;
-    /// The devices' ids, sorted, and the default's.
-    std::vector<std::string> keys;
-    std::string default_key;
     std::uint64_t generation = 0;
     /// Held while ``on_change`` is called or replaced; never with ``mu``.
     std::mutex call_mu;
