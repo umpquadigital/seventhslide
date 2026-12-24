@@ -50,11 +50,7 @@ qt_add_qml_module(seventhslide_signage
 
 # Its QML type's header sits beside its source, where the generated type
 # registration and the tests find it by name, as applib's do.
-target_include_directories(seventhslide_signage
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-)
+target_include_directories(seventhslide_signage PUBLIC include "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_link_libraries(seventhslide_signage
     PUBLIC

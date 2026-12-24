@@ -23,10 +23,7 @@ add_library(seventhslide_remote STATIC
 
 add_library(SeventhSlide::remote ALIAS seventhslide_remote)
 
-target_include_directories(seventhslide_remote
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+target_include_directories(seventhslide_remote PUBLIC include)
 
 target_link_libraries(seventhslide_remote
     PUBLIC

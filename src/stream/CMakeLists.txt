@@ -10,19 +10,11 @@ add_library(seventhslide_stream STATIC
     srt_streamer.cpp
     stream_settings.cpp
     video_encoder.cpp
-    audio_encoder.hpp
-    video_encoder.hpp
-    include/seventhslide/stream/encoder_catalog.hpp
-    include/seventhslide/stream/srt_streamer.hpp
-    include/seventhslide/stream/stream_settings.hpp
 )
 
 add_library(SeventhSlide::stream ALIAS seventhslide_stream)
 
-target_include_directories(seventhslide_stream
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+target_include_directories(seventhslide_stream PUBLIC include)
 
 target_link_libraries(seventhslide_stream
     PUBLIC
@@ -34,8 +26,5 @@ target_link_libraries(seventhslide_stream
         ${CMAKE_DL_LIBS}
 )
 
-set_target_properties(seventhslide_stream PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    # No Qt here, so nothing for moc.
-    AUTOMOC OFF
-)
+# No Qt here, so nothing for moc.
+set_target_properties(seventhslide_stream PROPERTIES AUTOMOC OFF)

@@ -9,10 +9,7 @@ add_library(seventhslide_devsupport STATIC
 
 add_library(SeventhSlide::devsupport ALIAS seventhslide_devsupport)
 
-target_include_directories(seventhslide_devsupport
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+target_include_directories(seventhslide_devsupport PUBLIC include)
 
 target_link_libraries(seventhslide_devsupport PUBLIC SeventhSlide::core)
 target_link_libraries(seventhslide_devsupport PRIVATE seventhslide_warnings)
