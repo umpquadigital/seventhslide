@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/audio/stream_source.hpp>
@@ -11,13 +12,11 @@
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 
-#include <QColor>
-
 #include <cstdint>
-#include <cstdlib>
 #include <vector>
 
 using seventhslide::render::bmd_uyvy_to_image;
+using seventhslide::test::nearly_rgb;
 
 namespace {
 
@@ -38,11 +37,6 @@ std::vector<std::uint8_t> uyvy(int width, int height, int row_bytes, std::uint8_
     return out;
 }
 
-bool near(const QColor& c, int r, int g, int b)
-{
-    return std::abs(c.red() - r) <= 3 && std::abs(c.green() - g) <= 3 && std::abs(c.blue() - b) <= 3;
-}
-
 } // namespace
 
 TEST_CASE("A DeckLink input's YUV becomes RGB in its standard's colours", "[render][bmd][live]")
@@ -52,16 +46,19 @@ TEST_CASE("A DeckLink input's YUV becomes RGB in its standard's colours", "[rend
         const auto white = uyvy(1280, 720, 1280 * 2 + 64, 235, 128, 128);
         const QImage out = bmd_uyvy_to_image(white.data(), 1280, 720, 1280 * 2 + 64);
         REQUIRE(out.size() == QSize(1280, 720));
-        CHECK(near(out.pixelColor(640, 360), 255, 255, 255));
+        CHECK(nearly_rgb(out.pixel(640, 360), 255, 255, 255, 3));
         const auto black = uyvy(1280, 720, 1280 * 2, 16, 128, 128);
-        CHECK(near(bmd_uyvy_to_image(black.data(), 1280, 720, 1280 * 2).pixelColor(1, 1), 0, 0, 0));
+        CHECK(nearly_rgb(bmd_uyvy_to_image(black.data(), 1280, 720, 1280 * 2).pixel(1, 1),
+                         0, 0, 0, 3));
         const auto red = uyvy(1280, 720, 1280 * 2, 63, 102, 240);
-        CHECK(near(bmd_uyvy_to_image(red.data(), 1280, 720, 1280 * 2).pixelColor(9, 9), 255, 0, 0));
+        CHECK(nearly_rgb(bmd_uyvy_to_image(red.data(), 1280, 720, 1280 * 2).pixel(9, 9),
+                         255, 0, 0, 3));
     }
     // SD (BT.601): red has other numbers.
     {
         const auto red = uyvy(720, 486, 720 * 2, 81, 90, 240);
-        CHECK(near(bmd_uyvy_to_image(red.data(), 720, 486, 720 * 2).pixelColor(9, 9), 255, 0, 0));
+        CHECK(nearly_rgb(bmd_uyvy_to_image(red.data(), 720, 486, 720 * 2).pixel(9, 9),
+                         255, 0, 0, 3));
     }
     // An odd width keeps its last column; nonsense is no picture.
     {
