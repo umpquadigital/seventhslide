@@ -154,12 +154,9 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
                        && !column->property("selectionIsLinked").toBool();
             },
             5000));
-        CHECK(model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == -1);
-        CHECK_FALSE(column->property("selectionIsLinked").toBool());
         // And linking it again shows it.
         REQUIRE(facade.library_show().rundown()->linkItems({it[0], it[1]}).isEmpty());
         REQUIRE(wait_until([&] { return column->property("selectionIsLinked").toBool(); }, 5000));
-        CHECK(column->property("selectionIsLinked").toBool());
     }
 
     SECTION("the output strip")
@@ -200,6 +197,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         const auto item = facade.media_repo()->add_folder_item(MediaKind::Image, folder, "b.png");
         REQUIRE(item >= 0);
         facade.media()->library(MediaKindQml::Image)->setFolder(folder);
+        // The way up, then b.png.
         REQUIRE(wait_until(
             [&] {
                 return model->rowCount() == 2
@@ -207,9 +205,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
                               == QStringLiteral("parent");
             },
             5000));
-        REQUIRE(model->rowCount() == 2);  // the way up, then b.png
-        CHECK(call(browser, "browserEntry", 0).toMap().value(QStringLiteral("kind")).toString()
-              == QStringLiteral("parent"));
         entry = call(browser, "browserEntry", 1).toMap();
         CHECK(entry.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
         CHECK(entry.value(QStringLiteral("entryId")).toLongLong() == item);
@@ -250,15 +245,13 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
         {"images/a.png", {FileArrival::State::Downloading, 500, 1000}},
         {"images/c.png", {FileArrival::State::Nowhere, 0, 0}},
     });
+    // In the image browser, and in the service it is in.
     REQUIRE(wait_until(
         [&] {
             return marks().count(QStringLiteral("Downloading 50%")) == 2
                    && marks().count(QStringLiteral("Missing on every computer connected")) == 1;
         },
         5000));
-    // In the image browser, and in the service it is in.
-    CHECK(marks().count(QStringLiteral("Downloading 50%")) == 2);
-    CHECK(marks().count(QStringLiteral("Missing on every computer connected")) == 1);
     // What they say may hold another computer's name: never taken for markup.
     for (QQuickItem* mark : visible_qml_items_of(ui.window()->contentItem(), "ArrivalMark")) {
         for (QQuickItem* words : seventhslide::test::visible_items_of(mark, "QQuickText")) {
@@ -268,7 +261,6 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
 
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return marks().isEmpty(); }, 5000));
-    CHECK(marks().isEmpty());
     ui.check_no_warnings();
 }
 
@@ -305,7 +297,6 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     // Paused for what is live: it says so, and how to let it come.
     facade.media()->set_sync_paused(true);
     REQUIRE(wait_until([&] { return visible_text_under(note, QStringLiteral("Paused at 25%")) != nullptr; }, 5000));
-    CHECK(visible_text_under(note, QStringLiteral("Paused at 25%")) != nullptr);
     bool says_paused = false;
     for (QQuickItem* text : seventhslide::test::visible_items_of(note, "QQuickText")) {
         says_paused = says_paused || text->property("text").toString().contains(QStringLiteral("Pause during services"));
@@ -320,7 +311,6 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
         },
         5000));
     CHECK(visible_text_under(note, QStringLiteral("Live uses a file that is not on this computer.")) != nullptr);
-    CHECK(visible_text_under(note, QStringLiteral("Missing on every computer connected")) != nullptr);
     bool still_paused = false;
     for (QQuickItem* text : seventhslide::test::visible_items_of(note, "QQuickText")) {
         still_paused = still_paused || text->property("text").toString().contains(QStringLiteral("Pause during services"));
@@ -329,7 +319,6 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
 
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return notes().empty(); }, 5000));
-    CHECK(notes().empty());
     ui.check_no_warnings();
 }
 
@@ -442,7 +431,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     db->exec("DELETE FROM freeform_items WHERE name = 'one'");
     facade.fonts()->refresh();
     REQUIRE(wait_until([&] { return headings().isEmpty(); }, 5000));
-    CHECK(headings().isEmpty());
     db->exec(R"(INSERT INTO freeform_items (name, document)
                 VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
     facade.fonts()->refresh();
@@ -453,10 +441,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
                    && visible_text_under(sheet, QStringLiteral("No font for Gotham")) != nullptr;
         },
         5000));
-    CHECK(headings() ==QStringList{QStringLiteral("In this library"), QStringLiteral("Missing")});
     CHECK(visible_text_under(sheet, QStringLiteral("Gotham")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("Showing in Liberation Sans")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("No font for Gotham")) != nullptr);
     // And says where it is used.
     auto* uses = sheet->findChild<QQuickItem*>(QStringLiteral("fontUses"));
     REQUIRE(uses != nullptr);
@@ -482,20 +467,18 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     REQUIRE(one != nullptr);
     QTest::mouseDClick(ui.window(), Qt::LeftButton, Qt::NoModifier, centre_of(one));
     REQUIRE(wait_until([&] { return facade.slideEdit()->active(); }, 5000));
-    REQUIRE(facade.slideEdit()->active());
     CHECK(dialog->property("open").toBool());
     db->exec(R"(UPDATE freeform_items SET document = '{"objects":[{"font_family":"Gotham"}]}'
                 WHERE name = 'one')");
     facade.slideEdit()->cancel();
     REQUIRE(wait_until([&] { return !facade.slideEdit()->active() && !reread.isEmpty(); }, 5000));
-    CHECK_FALSE(facade.slideEdit()->active());
     CHECK(dialog->property("open").toBool());
-    CHECK_FALSE(reread.isEmpty());
 
     // What ships is the library's like anything else.
     CHECK(visible_text_under(sheet, QStringLiteral("Comes with SeventhSlide")) == nullptr);
     QObject* state = need_qml_object(dialog, "SettingsFontsState");
     call(state, "selectFamily", QStringLiteral("Carlito"));
+    // A family the library has says nothing of where it is used.
     REQUIRE(wait_until(
         [&] {
             return visible_text_under(sheet, QStringLiteral("Bold Italic")) != nullptr
@@ -503,11 +486,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
                    && !uses->isVisible();
         },
         5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Bold Italic")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("Rejoice always.")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("Add to Library")) == nullptr);
-    // A family the library has says nothing of where it is used.
-    CHECK_FALSE(uses->isVisible());
 
     // What is selected can be removed, and the page says what follows.
     const auto carlito = [&] { return seventhslide::db::FontRepository(*db).list_family("Carlito").size(); };
@@ -519,7 +498,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     const auto trash = [&] {
         click(ui.window(), centre_of(trash_button));
         REQUIRE(wait_until([&] { return !remove.isEmpty(); }, 5000));
-        REQUIRE(!remove.isEmpty());
         return remove.takeFirst().front().toString();
     };
     const auto say_yes = [&] {
@@ -785,9 +763,6 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
                    && visible_text_under(content, QStringLiteral("Line")) != nullptr;
         },
         5000));
-    CHECK_FALSE(well->property("mediaControls").toBool());
-    CHECK(visible_text_under(content, QStringLiteral("Next")) != nullptr);
-    CHECK(visible_text_under(content, QStringLiteral("Line")) != nullptr);
 
     // Audio replaces it on the same stack: the seek strip and the
     // Play/Pause - Blank - Freeze - Restart transport, and the mark, not words,
@@ -803,10 +778,6 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
         5000));
     CHECK(facade.library_show().program()->mediaTransport());
     CHECK_FALSE(facade.library_show().program()->videoMode());
-    CHECK(well->property("mediaControls").toBool());
-    CHECK(visible_text_under(content, QStringLiteral("Restart")) != nullptr);
-    CHECK(visible_text_under(content, QStringLiteral("Next")) == nullptr);
-    CHECK(visible_text_under(content, QStringLiteral("Line")) == nullptr);
     CHECK(visible_text_under(content, QStringLiteral("No live items.")) == nullptr);
     ui.check_no_warnings();
 }
@@ -935,6 +906,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "show");
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
+    // The open service is selected; both show, under their dates.
     REQUIRE(wait_until(
         [&] {
             return state->property("selectedId").toLongLong() == lib.service
@@ -942,11 +914,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && visible_text_under(sheet, QStringLiteral("Sunday Service")) != nullptr;
         },
         5000));
-
-    // The open service is selected; both show, under their dates.
-    CHECK(state->property("selectedId").toLongLong() == lib.service);
-    CHECK(visible_text_under(sheet, QStringLiteral("Good Friday")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("Sunday Service")) != nullptr);
 
     // A column's name sorts by it, and again turns it round: newest first,
     // then by name A to Z and Z to A.
@@ -964,14 +931,10 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && state->property("sortAscending").toBool();
         },
         5000));
-    CHECK(state->property("sortKey").toString() == QStringLiteral("name"));
-    CHECK(state->property("sortAscending").toBool());
     CHECK(first() == lib.other_service);
     click(ui.window(), centre_of(nameHead));
     REQUIRE(wait_until(
         [&] { return !state->property("sortAscending").toBool() && first() == lib.service; }, 5000));
-    CHECK_FALSE(state->property("sortAscending").toBool());
-    CHECK(first() == lib.service);
     QQuickItem* dateHead = visible_text_under(sheet, QStringLiteral("Date"));
     REQUIRE(dateHead != nullptr);
     click(ui.window(), centre_of(dateHead));
@@ -981,9 +944,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && !state->property("sortAscending").toBool() && first() == lib.other_service;
         },
         5000));
-    CHECK(state->property("sortKey").toString() == QStringLiteral("date"));
-    CHECK_FALSE(state->property("sortAscending").toBool());
-    CHECK(first() == lib.other_service);
 
     // A service's row shows its first slide; one with nothing to show, none.
     auto* thumbs = facade.serviceThumbs();
@@ -1024,16 +984,11 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && visible_text_under(content, QStringLiteral("No tags match")) != nullptr;
         },
         5000));
-    CHECK(menu->property("search").toString() == QStringLiteral("zz"));
-    CHECK(visible_text_under(content, QStringLiteral("Easter")) == nullptr);
-    CHECK(visible_text_under(content, QStringLiteral("No tags match")) != nullptr);
     // Escape closes the menu, and its search goes with it; the window stays.
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     REQUIRE(wait_until(
         [&] { return !menu->property("visible").toBool() && menu->property("search").toString().isEmpty(); },
         5000));
-    CHECK_FALSE(menu->property("visible").toBool());
-    CHECK(menu->property("search").toString().isEmpty());
     CHECK(dialog->property("open").toBool());
 
     // A tag picked narrows the page and leaves the list for a chip under
@@ -1050,7 +1005,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && visible_text_under(tagList, QStringLiteral("Easter")) != nullptr;
         },
         5000));
-    REQUIRE(menu->property("visible").toBool());
     CHECK_FALSE(chips->isVisible());
     QQuickItem* easter = visible_text_under(tagList, QStringLiteral("Easter"));
     REQUIRE(easter != nullptr);
@@ -1095,11 +1049,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && visible_text_under(sheet, QStringLiteral("Sunday Service")) != nullptr;
         },
         5000));
-    CHECK(state->property("filterTags").toStringList().isEmpty());
     CHECK(menu->property("visible").toBool());
-    CHECK_FALSE(chips->isVisible());
-    CHECK(visible_text_under(tagList, QStringLiteral("Easter")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("Sunday Service")) != nullptr);
 
     // From the search, Enter picks the first tag it leaves and clears it for
     // the next; Down steps onto the list, Enter picking that one.
@@ -1112,7 +1062,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && menu->property("cursor").toInt() == 0;
         },
         5000));
-    CHECK(menu->property("cursor").toInt() == 0);
     QTest::keyClick(ui.window(), Qt::Key_Return);
     REQUIRE(wait_until(
         [&] {
@@ -1120,8 +1069,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && menu->property("search").toString().isEmpty();
         },
         5000));
-    CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
-    CHECK(menu->property("search").toString().isEmpty());
     CHECK(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
     // Nothing left to step onto. The chips have no Clear: each drops by its ×.
@@ -1140,12 +1087,9 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && menu->property("cursor").toInt() == -1;
         },
         5000));
-    CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
-    CHECK(menu->property("cursor").toInt() == -1);
     state->setProperty("filterTags", QStringList{});
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
-    CHECK_FALSE(menu->property("visible").toBool());
     // A tag no service has is not narrowed to; one in use takes its case.
     call(state, "toggleTag", QStringLiteral("Nowhere"));
     CHECK(state->property("filterTags").toStringList().isEmpty());
@@ -1170,8 +1114,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
                    && !dialog->property("open").toBool();
         },
         5000));
-    CHECK(facade.library_show().rundown()->serviceId() == lib.other_service);
-    CHECK_FALSE(dialog->property("open").toBool());
 
     // Enter loads the one selected.
     call(dialog, "show");
@@ -1212,10 +1154,6 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
                    && general->property("draftDate").toString() == QStringLiteral("2026-04-03");
         },
         5000));
-    CHECK(settings->property("open").toBool());
-    CHECK(settings->property("tab").toString() == QStringLiteral("general"));
-    CHECK(general->property("draftName").toString() == QStringLiteral("Good Friday"));
-    CHECK(general->property("draftDate").toString() == QStringLiteral("2026-04-03"));
 
     // Nothing is kept until Save.
     REQUIRE(general->setProperty("draftName", QStringLiteral("Good Friday Vespers")));
@@ -1406,7 +1344,6 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
                    && visible_named(qobject_cast<QQuickItem*>(settings), QStringLiteral("serviceDateD")) != nullptr;
         },
         5000));
-    REQUIRE(general->property("draftDate").toString() == QStringLiteral("2026-04-03"));
 
     auto* root = qobject_cast<QQuickItem*>(settings);
     const QString order = seventhslide::app::DateText::dateOrder();
@@ -1448,9 +1385,6 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
         },
         5000));
     CHECK(general->property("draftDate").toString() == QStringLiteral("2026-04-03"));
-    CHECK(shown(QLatin1Char('D')) == QStringLiteral("03"));
-    CHECK(shown(QLatin1Char('M')) == QStringLiteral("04"));
-    CHECK(shown(QLatin1Char('Y')) == QStringLiteral("2026"));
     CHECK_FALSE(call(general, "hasChanges").toBool());
 
     // Full parts move on by themselves, each replacing what the next held.
@@ -1463,7 +1397,6 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     type(digits);
     REQUIRE(wait_until(
         [&] { return general->property("draftDate").toString() == QStringLiteral("2027-05-06"); }, 5000));
-    CHECK(general->property("draftDate").toString() == QStringLiteral("2027-05-06"));
 
     // Emptied, there is no date, and no time to set.
     for (const QChar c : order) {
@@ -1653,7 +1586,6 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     CHECK(made(export_page) == nullptr);
     REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
     REQUIRE(wait_until([&] { return made(export_page) != nullptr; }, 5000));
-    CHECK(made(export_page) != nullptr);
     // Kept: back on Themes, its page is the one made before.
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     QTest::qWait(30);
@@ -1801,7 +1733,6 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     // A length between the tenths shows as it is.
     call(dialog, "setFade", QStringLiteral("fade_out_ms"), QStringLiteral("250"));
     REQUIRE(wait_until([&] { return text_of(fade_out) == QStringLiteral("0.25 s"); }, 5000));
-    CHECK(text_of(fade_out) == QStringLiteral("0.25 s"));
     ui.check_no_warnings();
 }
 
@@ -1838,7 +1769,6 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
                           != nullptr;
         },
         5000));
-    CHECK(dialog->property("open").toBool());
     auto* card = qobject_cast<QQuickItem*>(dialog);
     REQUIRE(card != nullptr);
     CHECK(visible_named(card, QStringLiteral("audioFile_fade_in_ms"))->property("text").toString()
@@ -1859,11 +1789,8 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
                           == nlohmann::json{{"fade_in_ms", 800}, {"on_play_pause", false}};
         },
         5000));
-    CHECK_FALSE(dialog->property("open").toBool());
     CHECK(facade.media_repo()->get_file(seventhslide::db::MediaKind::Audio, filename)->title()
           == "Walk in" + extension);
-    CHECK(facade.media_repo()->audio_fades(filename)
-          == nlohmann::json{{"fade_in_ms", 800}, {"on_play_pause", false}});
     ui.check_no_warnings();
 }
 
@@ -1962,6 +1889,7 @@ TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the servi
     // Exporting is Service Settings' Export page, not this menu's.
     CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
     click(ui.window(), centre_of(label));
+    // The menu closed, and ⋯ is off with no service open.
     REQUIRE(wait_until(
         [&] {
             return facade.library_show().rundown()->serviceId() < 0
@@ -1969,11 +1897,6 @@ TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the servi
                    && visible_text_under(overlay, QStringLiteral("Close service")) == nullptr && !more->isEnabled();
         },
         5000));
-    CHECK(facade.library_show().rundown()->serviceId() < 0);
-    CHECK(facade.library_show().session().occupied_stacks().empty());
-    // The menu closed, and ⋯ is off with no service open.
-    CHECK(visible_text_under(overlay, QStringLiteral("Close service")) == nullptr);
-    CHECK_FALSE(more->isEnabled());
     ui.check_no_warnings();
 }
 
@@ -2206,7 +2129,6 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     REQUIRE(state->setProperty("kind", QStringLiteral("images")));
     REQUIRE(wait_until(
         [&] { return visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr; }, 5000));
-    CHECK(visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr);
     CHECK(export_to(dir.path / "images.zip").isEmpty());
     const auto images = entries_of(dir.path / "images.zip");
     CHECK_FALSE(images.empty());
@@ -2256,7 +2178,6 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     call(dialog, "show");
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No services yet")) != nullptr; }, 5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("No services yet")) != nullptr);
 
     call(state, "createService");
     // Service Settings opens on it, and then puts the caret in its title.
@@ -2461,7 +2382,6 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     CHECK_FALSE(output->property("open").toBool());
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(row));
     REQUIRE(wait_until([&] { return output->property("open").toBool(); }, 5000));
-    REQUIRE(output->property("open").toBool());
     CHECK(settings->property("open").toBool());
     // It draws over Settings: both sit on the window's content item.
     auto* outputSheet = qobject_cast<QQuickItem*>(output);
@@ -2510,9 +2430,6 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     click(ui.window(), centre_of(up));
     REQUIRE(wait_until(
         [&] { return first() == QStringLiteral("Stage") && !up->isEnabled() && down->isEnabled(); }, 5000));
-    CHECK(first() == QStringLiteral("Stage"));
-    CHECK_FALSE(up->isEnabled());
-    CHECK(down->isEnabled());
 
     // Renamed in its Output window, it stays the one picked.
     QObject* panel = need_qml_object(settings, "SettingsOutputsState");
@@ -2522,7 +2439,6 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
                 .contains(QStringLiteral("name")));
     REQUIRE(wait_until(
         [&] { return panel->property("shownName").toString() == QStringLiteral("Stage 2"); }, 5000));
-    CHECK(panel->property("shownName").toString() == QStringLiteral("Stage 2"));
     CHECK_FALSE(up->isEnabled());
     ui.check_no_warnings();
 }
@@ -2553,18 +2469,15 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     CHECK(switches[1]->property("checked").toBool());
 
     click(ui.window(), centre_of(switches[1]));
+    // Gone from the main page.
     REQUIRE(wait_until(
         [&] {
             return !facade.library_show().session().output_is_on(facade.library_show().session().outputs().back().id)
                    && !switches[1]->property("checked").toBool() && cards->property("count").toInt() == 1;
         },
         5000));
-    CHECK_FALSE(facade.library_show().session().output_is_on(
-        facade.library_show().session().outputs().back().id));
-    CHECK_FALSE(switches[1]->property("checked").toBool());
-    // Still listed here, to switch back on; gone from the main page.
+    // Still listed here, to switch back on.
     CHECK(visible_text_under(sheet, QStringLiteral("Stage")) != nullptr);
-    CHECK(cards->property("count").toInt() == 1);
     CHECK(settings->property("errorText").toString().isEmpty());
 
     // The last one on stays on, and says why.
@@ -2577,9 +2490,6 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
                        facade.library_show().session().outputs().front().id);
         },
         5000));
-    CHECK(facade.library_show().session().output_is_on(facade.library_show().session().outputs().front().id));
-    CHECK(switches[0]->property("checked").toBool());
-    CHECK_FALSE(settings->property("errorText").toString().isEmpty());
 
     click(ui.window(), centre_of(switches[1]));
     REQUIRE(wait_until(
@@ -2604,7 +2514,6 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     auto* sheet = qobject_cast<QQuickItem*>(settings);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr; }, 5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("No Bibles imported")) == nullptr);
 
     // Deleting the only one leaves the empty page, not an empty list.
@@ -2616,8 +2525,6 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
                    && visible_text_under(sheet, QStringLiteral("No Bibles imported")) != nullptr;
         },
         5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Sample Bible")) == nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("No Bibles imported")) != nullptr);
     ui.check_no_warnings();
 }
 
@@ -2644,14 +2551,11 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
                    && visible_text_under(sheet, QStringLiteral("SB")) != nullptr;
         },
         5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("SB")) != nullptr);
 
     // Renaming it out of the search shows "No matches", not an empty list.
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("sample")));
     call(state, "renameBible", id, QStringLiteral("Other Bible"));
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No matches")) != nullptr; }, 5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("No matches")) != nullptr);
 
     REQUIRE(state->setProperty("bibleSearchText", QString()));
     call(state, "setEnabled", id, false);
@@ -2740,7 +2644,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(wait_until(
         [&] { return row(QStringLiteral("Sample Bible"))->property("editing").toString() == QStringLiteral("name"); },
         5000));
-    CHECK(row(QStringLiteral("Sample Bible"))->property("editing").toString() == QStringLiteral("name"));
     type("Renamed Bible");
     QTest::keyClick(w, Qt::Key_Return);
     REQUIRE(wait_until(
@@ -2748,7 +2651,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
             return shown() == QStringLiteral("Renamed Bible") && names().contains(QStringLiteral("Renamed Bible"));
         },
         5000));
-    CHECK(shown() == QStringLiteral("Renamed Bible"));
     CHECK(row(QStringLiteral("Renamed Bible"))->property("editing").toString().isEmpty());
 
     // On the abbreviation, Escape drops the edit.
@@ -2759,8 +2661,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
                    == QStringLiteral("abbreviation");
         },
         5000));
-    CHECK(row(QStringLiteral("Renamed Bible"))->property("editing").toString()
-          == QStringLiteral("abbreviation"));
     type("NO");
     QTest::keyClick(w, Qt::Key_Escape);
     QTest::qWait(30);
@@ -2778,7 +2678,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     // Deleting the one showing shows the first that is left.
     call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(lib.bible)));
     REQUIRE(wait_until([&] { return shown() == QStringLiteral("Another Bible"); }, 5000));
-    CHECK(shown() == QStringLiteral("Another Bible"));
 
     // A search that leaves none.
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("zzz")));
@@ -2788,8 +2687,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
                    && visible_text_under(sheet, QStringLiteral("No matches")) != nullptr;
         },
         5000));
-    CHECK(state->property("shownBible").isNull());
-    CHECK(visible_text_under(sheet, QStringLiteral("No matches")) != nullptr);
     ui.check_no_warnings();
 }
 
