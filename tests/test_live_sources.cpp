@@ -457,6 +457,18 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
     host.release_presenter(out_id);
 }
 
+namespace {
+
+/// The colour in the middle of the first output.
+QColor shown_on_main(SessionFacade& facade)
+{
+    auto& show = facade.library_show();
+    const auto id = QString::fromStdString(show.session().primary_output()->id);
+    return centre(show.outputPreviews()->render_output_preview(id, QSize(160, 90)));
+}
+
+}  // namespace
+
 TEST_CASE("A live source whose signal is lost holds its last picture, or shows clear by its theme",
           "[app][live][theme]")
 {
@@ -473,10 +485,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
     auto* sources = facade.library_show().live_sources();
     const std::string key = "ndi:CAM";
     const auto main = QString::fromStdString(facade.library_show().session().primary_output()->name);
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    const auto shown = [&] {
-        return centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)));
-    };
+    const auto shown = [&] { return shown_on_main(facade); };
     REQUIRE(shown() == QColor(Qt::blue));
     // The theme's choice is on the live source's frame.
     const auto clear_when_lost = [&] {
@@ -577,10 +586,7 @@ TEST_CASE("A live source shown clear lets the stack beneath it show on the outpu
     REQUIRE(close != wide);
     close->draw(QColor(Qt::green));
     REQUIRE(facade.library_show().session().occupied_stacks().size() == 2);
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    const auto shown = [&] {
-        return centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)));
-    };
+    const auto shown = [&] { return shown_on_main(facade); };
     REQUIRE(shown() == QColor(Qt::green));
 
     // Held: the upper camera's last picture still covers the lower one.
@@ -973,9 +979,7 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     CHECK(receivers.last()->source_ == LiveSource{"ndi", "STAGE (Camera 1)"});
 
     // Off the network: black, and the Controller says it is waiting.
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
-          == QColor(Qt::black));
+    CHECK(shown_on_main(facade) == QColor(Qt::black));
     CHECK(facade.library_show().program()->liveSourceProblem().contains(QStringLiteral("Waiting")));
 
     // On: its picture, in the frame and for the Controller.
@@ -990,8 +994,7 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Live);
     REQUIRE(frames[0].live.has_value());
     CHECK(frames[0].live->area.enabled);  // the default theme's Video area
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
-          == QColor(Qt::blue));
+    CHECK(shown_on_main(facade) == QColor(Qt::blue));
     auto& show = facade.library_show();
     CHECK(show.outputPreviews()->live_source_frame(show.program()->live_source_key()).size()
           == QSize(1280, 720));
@@ -1187,11 +1190,10 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), name));
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
     QDeadlineTimer showing(10000);
     QColor seen;
     while (true) {
-        seen = centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)));
+        seen = shown_on_main(facade);
         if (seen.green() > 230 && seen.red() < 40 && seen.blue() < 40) {
             break;
         }
@@ -1403,9 +1405,7 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     }
     CHECK(facade.library_show().live_sources()->frames().begin()->second.image.size() == QSize(320, 180));
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
-          != QColor(Qt::black));
+    CHECK(shown_on_main(facade) != QColor(Qt::black));
     const auto* receiver = facade.library_show().live_sources()->receiver("stream:udp://127.0.0.1:23999");
     REQUIRE(receiver != nullptr);
     CHECK_FALSE(receiver->lost());
@@ -1453,7 +1453,6 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     // The Controller's rim and the Live tab's row say so.
     CHECK(facade.library_show().program()->liveSourceLost());
     CHECK(signal() == QStringLiteral("lost"));
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
-          != QColor(Qt::black));
+    CHECK(shown_on_main(facade) != QColor(Qt::black));
 }
 
