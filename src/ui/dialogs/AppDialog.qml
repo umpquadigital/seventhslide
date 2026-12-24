@@ -52,8 +52,7 @@ Item {
     signal closed()
 
     function close() {
-        if (root.open)
-            root.open = false
+        root.open = false
     }
 
     /// MessageDialog-style call site: one-off message, then show.
@@ -201,25 +200,19 @@ Item {
                         spacing: 8
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Item { Layout.fillWidth: true }
-
-                        FooterButtons {
-                            acceptLabel: root.acceptLabel
-                            cancelLabel: root.cancelLabel
-                            otherLabel: root.otherLabel
-                            acceptEnabled: root.acceptEnabled
-                            danger: root.danger
-                            closeOnly: root.acknowledge
-                            onAccepted: root.submit()
-                            onCanceled: root.close()
-                            onOtherChosen: {
-                                root.open = false
-                                root.otherChosen()
-                            }
+                    FooterButtons {
+                        Layout.alignment: Qt.AlignRight
+                        acceptLabel: root.acceptLabel
+                        cancelLabel: root.cancelLabel
+                        otherLabel: root.otherLabel
+                        acceptEnabled: root.acceptEnabled
+                        danger: root.danger
+                        closeOnly: root.acknowledge
+                        onAccepted: root.submit()
+                        onCanceled: root.close()
+                        onOtherChosen: {
+                            root.open = false
+                            root.otherChosen()
                         }
                     }
                 }
