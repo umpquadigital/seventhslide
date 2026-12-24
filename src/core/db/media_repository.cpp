@@ -348,20 +348,6 @@ std::int64_t MediaRepository::add_folder_item(MediaKind kind,
     return db_.last_insert_id();
 }
 
-std::unordered_map<std::int64_t, int> MediaRepository::folder_item_counts(MediaKind kind)
-{
-    const auto t = media_tables(kind);
-    auto q = exec(db_,
-                  QStringLiteral("SELECT folder_id, COUNT(*) FROM %1 GROUP BY folder_id")
-                      .arg(QLatin1String(t.items)),
-                  {}, "folder item counts");
-    std::unordered_map<std::int64_t, int> out;
-    while (q.next()) {
-        out[q.value(0).toLongLong()] = q.value(1).toInt();
-    }
-    return out;
-}
-
 std::vector<model::MediaFolderItem> MediaRepository::list_folder_items(MediaKind kind,
                                                                        std::int64_t folder_id)
 {

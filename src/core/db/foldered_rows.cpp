@@ -17,20 +17,6 @@ FolderedRepository::FolderedRepository(Database& db, std::string_view table,
 {
 }
 
-std::unordered_map<std::int64_t, int> FolderedRepository::folder_item_counts()
-{
-    auto q = exec(db_,
-                  QStringLiteral("SELECT folder_id, COUNT(*) FROM %1 "
-                                 "WHERE folder_id IS NOT NULL GROUP BY folder_id")
-                      .arg(sql_text(table_)),
-                  {}, noun_ + " folder counts");
-    std::unordered_map<std::int64_t, int> out;
-    while (q.next()) {
-        out[q.value(0).toLongLong()] = q.value(1).toInt();
-    }
-    return out;
-}
-
 bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
 {
     const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});

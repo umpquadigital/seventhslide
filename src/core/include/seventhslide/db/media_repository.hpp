@@ -16,7 +16,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -104,10 +103,6 @@ public:
     [[nodiscard]] std::int64_t add_folder_item(MediaKind kind,
                                                std::int64_t folder_id,
                                                std::string_view filename);
-    /// folder id -> number of items in it, for every folder of ``kind``.
-    /// One query instead of one per folder.
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts(MediaKind kind);
-
     [[nodiscard]] std::vector<model::MediaFolderItem> list_folder_items(MediaKind kind,
                                                                         std::int64_t folder_id);
     /// Put the items in ``folder_id`` in the order of ``ordered_item_ids``,

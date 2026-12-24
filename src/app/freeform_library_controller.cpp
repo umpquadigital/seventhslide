@@ -410,11 +410,6 @@ try {
     return -1;
 }
 
-std::unordered_map<std::int64_t, int> FreeformLibraryController::folder_item_counts()
-{
-    return repo_->folder_item_counts();
-}
-
 FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQuery& query)
 {
     ++browser_builds_;

@@ -182,8 +182,6 @@ QVariant MediaBrowserModel::data(const QModelIndex& index, int role) const
         return QString::fromStdString(e.name);
     case FilenameRole:
         return QString::fromStdString(e.filename);
-    case CountRole:
-        return e.count;
     case ThumbUrlRole:
         return QString::fromStdString(e.thumb_url);
     default:
@@ -197,7 +195,6 @@ QHash<int, QByteArray> MediaBrowserModel::roleNames() const
             {IdRole, "entryId"},
             {NameRole, "name"},
             {FilenameRole, "filename"},
-            {CountRole, "count"},
             {ThumbUrlRole, "thumbUrl"}};
 }
 

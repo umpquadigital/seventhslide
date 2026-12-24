@@ -21,7 +21,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace seventhslide::db {
@@ -35,8 +34,6 @@ public:
     /// Folder ``id``, the folders under it and every row in them, all or
     /// none. Returns the rows' ids.
     std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
-    /// Row count of every folder that has any; the root is not a folder.
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts();
     /// Row ``id`` into ``folder_id`` (nullopt = the root), at its end. False
     /// when there is no such row.
     bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id);

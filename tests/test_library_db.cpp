@@ -404,7 +404,6 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
     REQUIRE(rows.size() == 1);
     REQUIRE(rows[0].id == iid);
     REQUIRE(rows[0].thumb_key == stored->thumb_key);
-    REQUIRE(repo.folder_item_counts().at(folder) == 1);
 
     stored->name = "Renamed";
     repo.update_item(*stored);

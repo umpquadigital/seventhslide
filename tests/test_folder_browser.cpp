@@ -90,19 +90,18 @@ TEST_CASE("FolderBrowser search and the browser's leading rows", "[app][folder-b
     REQUIRE(children.size() == 1);
 
     // Searching: no "..", it is not a match.
-    auto rows = browser.folder_entries(children, {{inner, 3}});
+    auto rows = browser.folder_entries(children);
     REQUIRE(rows.size() == 1);
     REQUIRE(rows[0].kind == MediaBrowserEntry::Kind::Folder);
     REQUIRE(rows[0].id == inner);
     REQUIRE(rows[0].name == "Inner");
-    REQUIRE(rows[0].count == 3);
 
     REQUIRE(browser.set_search(QString()));
-    rows = browser.folder_entries(children, {});
+    rows = browser.folder_entries(children);
     REQUIRE(rows.size() == 2);
     REQUIRE(rows[0].kind == MediaBrowserEntry::Kind::Parent);
     REQUIRE(rows[0].name == "..");
-    REQUIRE(rows[1].count == 0);
+    REQUIRE(rows[1].id == inner);
 
     // A new tree (another library) starts over.
     browser.attach(repo.folders());

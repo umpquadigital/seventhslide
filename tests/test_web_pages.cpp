@@ -178,13 +178,12 @@ TEST_CASE("Web pages are stored, edited, filed and removed", "[web][db]")
     CHECK(repo.get_item(a_id)->name == "Welcome");
     CHECK(repo.get_item(a_id)->url == "https://example.com/welcome");
 
-    // Into a folder, and its count; reordered within it.
+    // Into a folder, and reordered within it.
     auto folders = repo.folders();
     const auto folder = folders.create("Screens");
     REQUIRE(repo.move_item(a_id, folder));
     REQUIRE(repo.move_item(*b.id, folder));
     CHECK(repo.list_items_in_folder(std::nullopt).empty());
-    CHECK(repo.folder_item_counts().at(folder) == 2);
     repo.reorder_items(folder, {*b.id, a_id});
     CHECK(names(repo.list_items_in_folder(folder)) == std::vector<std::string>{"Countdown", "Welcome"});
 

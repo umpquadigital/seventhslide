@@ -128,8 +128,7 @@ std::vector<model::Folder> FolderBrowser::children() const
 }
 
 std::vector<MediaBrowserEntry> FolderBrowser::folder_entries(
-    const std::vector<model::Folder>& folders,
-    const std::unordered_map<std::int64_t, int>& counts) const
+    const std::vector<model::Folder>& folders) const
 {
     std::vector<MediaBrowserEntry> entries;
     if (folder_ && query().isEmpty()) {
@@ -146,9 +145,6 @@ std::vector<MediaBrowserEntry> FolderBrowser::folder_entries(
         e.kind = MediaBrowserEntry::Kind::Folder;
         e.id = *folder.id;
         e.name = folder.name;
-        if (const auto it = counts.find(*folder.id); it != counts.end()) {
-            e.count = it->second;
-        }
         entries.push_back(std::move(e));
     }
     return entries;

@@ -25,7 +25,6 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace seventhslide::db {
@@ -58,9 +57,9 @@ public:
     [[nodiscard]] const FolderBrowser& folder_browser() const noexcept { return folders_; }
 
     /// Build the browser again for the folder shown, the search and the rows:
-    /// the shown folder's folders that match the search, with their item
-    /// counts, then ``file_rows``; empty with no library open. The shown
-    /// folder is followed first (``FolderBrowser::follow_folder``).
+    /// the shown folder's folders that match the search, then ``file_rows``;
+    /// empty with no library open. The shown folder is followed first
+    /// (``FolderBrowser::follow_folder``).
     void rebuild_browser();
 
     /// Show ``folder_id`` (-1: the root).
@@ -100,8 +99,6 @@ protected:
 
     /// A library is open to browse.
     [[nodiscard]] virtual bool attached() const = 0;
-    /// The number of items in each folder, by folder id.
-    [[nodiscard]] virtual std::unordered_map<std::int64_t, int> folder_item_counts() = 0;
     /// The shown folder's own rows that match ``query``.
     [[nodiscard]] virtual FileRows file_rows(const db::SearchQuery& query) = 0;
     /// The shown folder has another id or went, so ``folderId`` moved: say

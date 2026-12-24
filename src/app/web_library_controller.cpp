@@ -94,11 +94,6 @@ void WebLibraryController::detach()
     emit changed();
 }
 
-std::unordered_map<std::int64_t, int> WebLibraryController::folder_item_counts()
-{
-    return repo_->folder_item_counts();
-}
-
 FolderLibrary::FileRows WebLibraryController::file_rows(const db::SearchQuery& query)
 {
     const auto matches = [&](const std::string& text) {
