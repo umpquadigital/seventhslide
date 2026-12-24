@@ -2119,6 +2119,56 @@ TEST_CASE("A video's sound plays through the Audio Mixer on its stack's strip",
     REQUIRE(QTest::qWaitFor([&] { return main_meter() < -60.0f; }, 5000));
 }
 
+TEST_CASE("A playing item told to loop, or whose file is gone, plays on from where it is, or stops",
+          "[app][audio][mpv]")
+{
+    AudioFacade t;
+    auto& facade = t.facade;
+    auto* rundown = facade.library_show().rundown();
+    auto& session = facade.library_show().session();
+    auto* playback = facade.library_show().playback();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    const bool video = GENERATE(false, true);
+    INFO((video ? "a video" : "an audio item"));
+    if (video) {
+        t.add_videos({"talk.mp4"});
+        REQUIRE(add_video(*rundown, QStringLiteral("talk.mp4")));
+    } else {
+        t.add_tone("long.wav", 8.0);
+        REQUIRE(add_audio(*rundown, QStringLiteral("long.wav")));
+    }
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    const auto& stack = t.stack(video ? QStringLiteral("main") : t.audio_stack);
+    auto* player = stack.media_player();
+    REQUIRE(player != nullptr);
+    REQUIRE_FALSE(player->loop());
+    const auto pictured = [&] {
+        return std::ranges::any_of(playback->content_frames(),
+                                   [](const auto& shown) { return !shown.second.image.isNull(); });
+    };
+    REQUIRE(QTest::qWaitFor([&] { return player->position_sec() > 1.0 && pictured() == video; }, 10000));
+
+    const auto& item = session.service_items().front();
+    auto data = item.data;
+    data["loop"] = true;
+    REQUIRE(session.patch_service_item_data(*item.item_id, data));
+    REQUIRE(session.refresh_service_item(*item.item_id));
+    const double at = player->position_sec();
+    playback->sync_backends();
+    CHECK(player->position_sec() > at - 0.5);
+    CHECK(stack.media_player() == player);
+    CHECK(player->loop());
+    CHECK(player->is_playing());
+    CHECK(pictured() == video);
+    CHECK(QTest::qWaitFor([&] { return player->position_sec() > at + 0.1; }, 10000));
+
+    // Its file is not in the media folder any more.
+    facade.set_media_root(t.dir.path / "elsewhere");
+    playback->sync_backends();
+    CHECK_FALSE(player->has_media());
+    CHECK_FALSE(pictured());
+}
+
 TEST_CASE("Audio service items keep playing their files through renames", "[app][audio]")
 {
     AudioFacade t;
