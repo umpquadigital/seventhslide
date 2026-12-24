@@ -1158,6 +1158,200 @@ TEST_CASE("A theme indicator numbers every slide its design paints once", "[scen
     CHECK(numbers(false) == Numbers{"1/3", "2/3", "3/3"});
 }
 
+namespace {
+
+/// Every box's words on ``frame``: its title text, then its objects'.
+[[nodiscard]] std::vector<std::string> box_texts(const seventhslide::scene::SceneFrame& frame)
+{
+    std::vector<std::string> out;
+    const auto add = [&](const seventhslide::layout::OverlayBox& box) {
+        out.push_back(seventhslide::model::plain_text_lines(box.lines));
+    };
+    for (const auto& box : frame.overlay.boxes) {
+        add(box);
+    }
+    for (const auto& so : frame.objects) {
+        if (so.text) {
+            add(*so.text);
+        }
+    }
+    return out;
+}
+
+/// ``req``'s frame with the stage message ``message`` up.
+[[nodiscard]] seventhslide::scene::SceneFrame frame_with_message(
+    seventhslide::scene::SceneFrameRequest req, std::string message)
+{
+    req.extras.message = std::move(message);
+    return build_scene_frame(req);
+}
+
+}  // namespace
+
+TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][message]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.song.verse_order = "v1";
+    const auto frame_of = [&](const std::string& message, bool ignores_blank = false) {
+        auto oc = make_song_oc();
+        auto design = th::design_of(oc);
+        auto text = th::title_text_element("{alert-message}");
+        text.object.id = "te_message";
+        text.object.fill.color = "#ff0000";
+        text.ignore_blank = ignores_blank;
+        th::add_element(design.song, text);
+        th::use_design(oc, design);
+        in.outputs = {oc};
+        const auto built = build_slides(in, measurer);
+        return frame_with_message(
+            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}, &measurer}, message);
+    };
+    const auto has_box = [](const seventhslide::scene::SceneFrame& frame) {
+        return std::ranges::any_of(frame.objects,
+                                   [](const auto& so) { return so.id == "te_message"; });
+    };
+
+    const auto up = frame_of("Please stand");
+    CHECK(element_text(up, "te_message") == "Please stand");
+    const auto down = frame_of("");
+    CHECK_FALSE(has_box(down));
+    // The same slide, but for the message.
+    CHECK(up.unfilled.has_value());
+    CHECK(up.unfilled == down.unfilled);
+
+    auto blank = up;
+    seventhslide::scene::apply_scene_blank(blank);
+    CHECK(blank.objects.empty());
+    // One that ignores Blank stays, and is still the same frame but for the message.
+    auto kept = frame_of("Please stand", true);
+    auto gone = frame_of("", true);
+    seventhslide::scene::apply_scene_blank(kept);
+    seventhslide::scene::apply_scene_blank(gone);
+    CHECK(element_text(kept, "te_message") == "Please stand");
+    CHECK_FALSE(has_box(gone));
+    CHECK(kept.unfilled == gone.unfilled);
+}
+
+TEST_CASE("A stage message on a title slide is not title text", "[scene][message][title]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "A Mighty Fortress";
+    in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.song.verse_order = "t1 v1";
+    using Texts = std::vector<std::string>;
+    struct Shown {
+        Texts boxes;
+        bool lyrics = false;
+        [[nodiscard]] bool operator==(const Shown&) const = default;
+    };
+    const auto title_slide = [&](const std::string& markup, const std::string& message) {
+        auto oc = make_song_oc();
+        auto design = th::design_of(oc);
+        ThemeEntry entry;
+        entry.id = "t1";
+        entry.name = "Message";
+        entry.style = th::with_titles(json::object(), design, {th::title_text_element(markup)});
+        oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+        oc.song_themes = {entry};
+        in.outputs = {oc};
+        const auto built = build_slides(in, measurer);
+        const auto frame = frame_with_message(
+            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}, &measurer}, message);
+        return Shown{box_texts(frame), frame.text && !frame.text->lines.empty()};
+    };
+    // The song's opening lines show there, with a message up or without.
+    CHECK(title_slide("{alert-message}", "") == Shown{{}, true});
+    CHECK(title_slide("{alert-message}", "Go") == Shown{{"Go"}, true});
+    CHECK(title_slide("{-authors}\n{-alert-message}", "Go") == Shown{{"Go"}, true});
+    // Beside the title it is the title's.
+    CHECK(title_slide("{song-title}\n{-alert-message}", "")
+          == Shown{{"A Mighty Fortress"}, false});
+    CHECK(title_slide("{song-title}\n{-alert-message}", "Go")
+          == Shown{{"A Mighty Fortress\nGo"}, false});
+}
+
+TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "[scene][message][freeform]")
+{
+    ApproxTextMeasurer measurer;
+    seventhslide::freeform::Document doc;
+    doc.line_control = true;
+    doc.cues.resize(2);
+    doc.cues[0].text = "Welcome";
+    doc.cues[1].text = "Now: {-alert-message}";
+    doc.decks.push_back({.output_id = "out-main", .line_to_slide = {0, 0}});
+    doc.decks[0].slides.emplace_back();
+    auto box = seventhslide::freeform::make_text_object(doc, {1920, 1080});
+    box.cue_linked = true;
+    REQUIRE(th::add_object(doc, "out-main", 0, std::move(box)));
+    SlideBuildInput in;
+    in.kind = BuildKind::Freeform;
+    in.selection.kind = ContentKind::Freeform;
+    in.freeform.document = doc;
+    in.outputs = {make_song_oc()};
+    const auto built = build_slides(in, measurer);
+    const seventhslide::scene::SceneFrameRequest req{
+        built.outputs.at(0), SceneMode::Freeform, 1920, 1080, 0, {}, &measurer};
+    using Texts = std::vector<std::string>;
+    CHECK(box_texts(frame_with_message(req, "Go")) == Texts{"Welcome\nNow: Go"});
+    CHECK(box_texts(frame_with_message(req, "")) == Texts{"Welcome"});
+}
+
+TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[scene][message][freeform]")
+{
+    ApproxTextMeasurer measurer;
+    seventhslide::freeform::Document doc;
+    doc.decks.push_back({.output_id = "out-main"});
+    doc.decks[0].slides.emplace_back();
+    const auto add = [&](seventhslide::freeform::Object obj) {
+        REQUIRE(th::add_object(doc, "out-main", 0, std::move(obj)));
+    };
+    auto box = seventhslide::freeform::make_text_object(doc, {1920, 1080});
+    box.text = "Now: {-alert-message}";
+    add(box);
+    auto empty = seventhslide::freeform::make_text_object(doc, {1920, 1080});
+    empty.text = "";
+    empty.fill.color = "#ff0000";
+    add(empty);
+    auto table = seventhslide::freeform::make_table_object(doc, 1, 1, {1920, 1080});
+    table.table.cells = {"<b>{ Alert-Message }</b>\nHymn"};
+    add(table);
+
+    const auto shown = [&](const std::string& message) {
+        SlideBuildInput in;
+        in.kind = BuildKind::Freeform;
+        in.selection.kind = ContentKind::Freeform;
+        in.freeform.document = doc;
+        in.outputs = {make_song_oc()};
+        const auto built = build_slides(in, measurer);
+        const auto frame = frame_with_message(
+            {built.outputs.at(0), SceneMode::Freeform, 1920, 1080, 0, {}, &measurer}, message);
+        std::vector<std::string> out;
+        for (const auto& so : frame.objects) {
+            if (so.object && so.object->type == seventhslide::canvas::ObjectType::Table) {
+                out.push_back("table: " + so.object->table.cells.at(0));
+            } else {
+                out.push_back(so.text ? seventhslide::model::plain_text_lines(so.text->lines) : "");
+            }
+        }
+        return out;
+    };
+    using Texts = std::vector<std::string>;
+    // A box without the token stays, even an empty one.
+    CHECK(shown("a <b>x") == Texts{"Now: a <b>x", "", "table: <b>a &lt;b>x</b>\nHymn"});
+    CHECK(shown("") == Texts{"", "table: Hymn"});
+    // A document's own field of that name is a field.
+    doc.decks[0].slides[0].objects.pop_back();
+    doc.fields["alert-message"] = "Mine";
+    CHECK(shown("Go") == Texts{"Now: Mine", ""});
+}
+
 TEST_CASE("Each title slide names itself and the section after it", "[scene][indicator][title]")
 {
     ApproxTextMeasurer measurer;

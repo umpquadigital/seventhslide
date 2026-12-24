@@ -567,8 +567,8 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                 .slide_index = s,
                 .measurer = &measurer,
             };
-            // Section tokens stay live after the conversion, like indicators.
-            req.keep_section_tokens = true;
+            // These tokens stay live after the conversion, like indicators.
+            req.keep_live_tokens = true;
             req.extras.copyright_vars = opts.copyright_vars;
             req.extras.song_copyright = opts.song_copyright;
             req.extras.bible_ref_vars = opts.bible_ref_vars;
@@ -738,6 +738,8 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
             .slide_index = 0,
             .measurer = &measurer,
         };
+        // The message's token stays live after the conversion.
+        req.keep_live_tokens = true;
         req.extras.image = SceneImageMedia{};
         const auto frame = build_scene_frame(req);
         freeform::Slide design;

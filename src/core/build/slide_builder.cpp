@@ -267,7 +267,7 @@ void extend_follow_across_theme_segments(
         if (!layout.groups[gi].is_title) {
             continue;
         }
-        const bool has_overlay = gi < overlays.size() && !overlays[gi].empty();
+        const bool has_overlay = gi < overlays.size() && layout::has_title_text(overlays[gi]);
         if (gi < slide_themes.size()
             && build::should_show_title_upcoming(*slide_themes[gi], has_overlay)) {
             (void)build::show_upcoming_on_title(layout, gi,
@@ -430,7 +430,7 @@ void build_song(SlideBuildResult& result,
                 part_overlays[g] = title_overlay_for(working, input.song, input.ccli_licence_number,
                                                      code, section_after(title));
             }
-            const bool has_overlay = !std::ranges::all_of(part_overlays, &layout::OverlayScene::empty);
+            const bool has_overlay = std::ranges::any_of(part_overlays, layout::has_title_text);
             build::apply_title_slide_layout(part, working.theme, title_mode, has_overlay);
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));

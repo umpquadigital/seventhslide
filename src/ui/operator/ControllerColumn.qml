@@ -266,6 +266,15 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
             }
 
+            // Not for a signage program, which plays by its schedule.
+            ControllerMessageButton {
+                objectName: "messageButton"
+                visible: !root.scheduled
+                show: root.show
+                Layout.alignment: Qt.AlignVCenter
+                onPressed: root.interacted()
+            }
+
             // Options menu: follow live line and auto-advance timing.
             AppButton {
                 id: optsBtn

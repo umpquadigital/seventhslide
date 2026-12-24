@@ -76,6 +76,24 @@ QString LiveController::resolvePlannedStack(const QString& item_type,
         item_type.trimmed().toStdString(), item_override.trimmed().toStdString()));
 }
 
+QString LiveController::message() const
+{
+    return QString::fromStdString(session_.message());
+}
+
+void LiveController::sendMessage(const QString& text)
+try {
+    const auto line = text.simplified();
+    if (line == message()) {
+        return;
+    }
+    session_.set_message(line.toStdString());
+    emit messageChanged();
+    changed(false);
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+}
+
 void LiveController::toggleGlobalBlank()
 {
     set_global_blank(!global_blank());

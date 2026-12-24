@@ -45,6 +45,10 @@ inline constexpr std::string_view k_template_variables[] = {
     "next-verse-type-s",
 };
 
+/// The stage message's token. Not one of ``k_template_variables``, which read as
+/// empty without a value: this one stays as written until ``fill_message``.
+inline constexpr std::string_view k_message_token = "alert-message";
+
 /// Tokens of one songbook, which the token names after a colon:
 /// ``{songbook-number:Seventh-day Adventist Hymnal}`` is the song's number in
 /// that book, ``{tune:...}`` the tune it sets the words to there. The name
@@ -62,7 +66,8 @@ inline constexpr std::string_view k_songbook_variables[] = {
 
 /// Every token a theme can use for a song, in the order a picker lists them:
 /// ``k_template_variables``, with each of ``songbooks`` (book names, as the
-/// library has them) giving its ``k_songbook_variables`` after ``songbooks``.
+/// library has them) giving its ``k_songbook_variables`` after ``songbooks``,
+/// and ``k_message_token``.
 /// A book whose name holds a brace cannot be named in a token: it is left
 /// out.
 [[nodiscard]] std::vector<std::string> template_token_names(
@@ -224,6 +229,22 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] OverlayScene build_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& token_values);
+
+/// Whether ``text`` holds the stage message's token.
+[[nodiscard]] bool holds_message(std::string_view text);
+[[nodiscard]] bool holds_message(const OverlayBox& box);
+
+/// Put ``message`` (one line, plain text; empty for none) in place of its token
+/// in ``box``. A line it leaves blank goes, and so does one with
+/// ``{-alert-message}`` when there is no message.
+void fill_message(OverlayBox& box, std::string_view message);
+
+/// Whether any line of ``box`` has more than spaces.
+[[nodiscard]] bool has_words(const OverlayBox& box);
+
+/// Whether a title slide's ``overlay`` says anything of its own: a box with
+/// words only while a message is up does not count.
+[[nodiscard]] bool has_title_text(const OverlayScene& overlay);
 
 /// Title slide: song vars only (no slots).
 [[nodiscard]] OverlayScene build_title_overlay_scene(

@@ -667,6 +667,50 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
     REQUIRE(title_text() == "Licence 222");
 }
 
+TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[session][message]")
+{
+    ApproxTextMeasurer measurer;
+    Session session(measurer);
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
+    auto design = seventhslide::test::design_of(oc);
+    auto box = seventhslide::test::title_text_element("{alert-message}");
+    box.object.id = "te_message";
+    seventhslide::test::add_element(design.song, box);
+    seventhslide::test::use_design(oc, design);
+    session.set_outputs({oc});
+    Song song;
+    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
+    song.verse_order = "v1";
+    session.play_song(song);
+    const auto shown = [&] { return element_text(session.scene_frames().at(0), "te_message"); };
+    CHECK(shown().empty());
+
+    const auto build = session.focused_stack().program.build_id();
+    session.set_message("Go");
+    CHECK(shown() == "Go");
+    session.set_message("Stop");
+    CHECK(shown() == "Stop");
+    CHECK(session.focused_stack().program.build_id() == build);
+    // A slide's picture has no message.
+    const auto thumb = session.scene_frame_at({session.focused_stack_id()}, "out-main", 0);
+    REQUIRE(thumb.has_value());
+    CHECK(element_text(*thumb, "te_message").empty());
+
+    // A blank hides it and a freeze holds it, like any other element.
+    session.set_global_blank(true);
+    CHECK(shown().empty());
+    session.set_global_blank(false);
+    session.set_global_freeze(true);
+    CHECK(shown() == "Stop");
+    session.set_message("");
+    CHECK(shown() == "Stop");
+    session.set_global_freeze(false);
+    CHECK(shown().empty());
+}
+
 TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 {
     Session session(g_measurer);

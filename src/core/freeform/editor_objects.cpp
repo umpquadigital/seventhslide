@@ -3,6 +3,9 @@
 
 #include "seventhslide/freeform/editor.hpp"
 
+#include "seventhslide/freeform/tokens.hpp"
+#include "seventhslide/layout/overlays.hpp"
+
 #include <utility>
 
 namespace seventhslide::freeform {
@@ -10,6 +13,16 @@ namespace seventhslide::freeform {
 EditResult Editor::add_text()
 {
     return add_item([&](Document& doc) { return make_text_object(doc, current_canvas(doc)); });
+}
+
+EditResult Editor::add_message()
+{
+    return add_item([&](Document& doc) {
+        auto obj = make_text_object(doc, current_canvas(doc));
+        obj.text = field_token(layout::k_message_token, false);
+        obj.paragraph.shrink_to_fit = true;
+        return obj;
+    });
 }
 
 EditResult Editor::add_image(std::string filename)

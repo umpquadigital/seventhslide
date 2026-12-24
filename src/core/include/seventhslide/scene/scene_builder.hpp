@@ -43,9 +43,16 @@ struct SceneExtras {
     std::optional<SceneVideoMedia> video;
     std::optional<SceneWebMedia> web;
     std::optional<SceneLiveMedia> live;
+    /// The stage message up, on one line; empty for none. It shows where a
+    /// theme or a Freeform slide has ``layout::k_message_token``.
+    std::string message;
 
     [[nodiscard]] bool operator==(const SceneExtras&) const = default;
 };
+
+/// Stands in for the message in the pictures of themes and Freeform slides, and
+/// where the editor plays a slide's builds.
+inline constexpr std::string_view k_sample_message = "Message";
 
 /**
  * Explicit inputs for one output's current frame.
@@ -78,9 +85,10 @@ struct SceneFrameRequest {
     /// How the frame comes in, in place of what its theme or slide says, for
     /// the content and the background alike: a take's own transition.
     std::optional<model::Transition> transition;
-    /// Leave the section tokens in a theme's text boxes unfilled, so an item
-    /// converted to Freeform fills them as it plays (``document_from_build``).
-    bool keep_section_tokens = false;
+    /// Leave the section tokens and the message's unfilled in a theme's text
+    /// boxes, so an item converted to Freeform fills them as it plays
+    /// (``freeform_convert.hpp``).
+    bool keep_live_tokens = false;
 };
 
 [[nodiscard]] SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept;

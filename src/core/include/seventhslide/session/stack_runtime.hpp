@@ -99,6 +99,10 @@ struct StackBuildContext {
     const std::string& ccli_licence_number;
     /// The open service's theme picks (none when no service is open).
     const theme::OutputThemeMap& service_themes;
+    /// The stage message up (``Session::message``), for the frames that play
+    /// (``StackRuntime::scene_frames``) and not a slide's picture
+    /// (``scene_frame_at``).
+    std::string_view message = {};
 };
 
 /// The frames ``scene_frames`` built, and what they were built from.

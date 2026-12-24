@@ -51,6 +51,7 @@
 #include "theme_controller.hpp"
 #include "timers_controller.hpp"
 #include "web_library_controller.hpp"
+#include "live_controller.hpp"
 #include "live_library_controller.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -963,6 +964,7 @@ void SessionFacade::close_library()
     // A second show plays the library's files, and is the library's.
     close_show();
     // Drop live content first - mpv still holds files under the outgoing media root.
+    library_console_->live()->sendMessage({});
     library_console_->rundown()->clear();
     library_engine_->clear();
 

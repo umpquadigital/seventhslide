@@ -731,6 +731,7 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
         return {};
     }
     auto extras = frame_extras();
+    extras.message = ctx.message;
     const auto mode = scene_mode_for_frames();
     auto& cache = frame_cache_;
     const auto revision = ctx.measurer.revision();

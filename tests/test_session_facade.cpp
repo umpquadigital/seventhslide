@@ -1154,6 +1154,20 @@ TEST_CASE("A read-only library closing is not ready before it is not read-only",
     CHECK_FALSE(seen.front().second);
 }
 
+TEST_CASE("A stage message is one line, and closes with its library", "[app][message]")
+{
+    ViewedLibrary lib;
+    auto* live = lib.facade.library_show().live();
+    QSignalSpy changed(live, &seventhslide::app::LiveController::messageChanged);
+    live->sendMessage(QStringLiteral("  Please\n stand "));
+    CHECK(live->message() == QStringLiteral("Please stand"));
+    live->sendMessage(QStringLiteral("Please stand"));
+    CHECK(changed.count() == 1);
+    static_cast<seventhslide::app::ILibrarySwitcher&>(lib.facade).close_library();
+    CHECK(live->message().isEmpty());
+    CHECK(changed.count() == 2);
+}
+
 TEST_CASE("A library opened while another is active keeps its own outputs' settings here",
           "[app][library]")
 {

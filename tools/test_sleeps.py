@@ -174,7 +174,7 @@ ALLOWED = {
                                           "window let draw"),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
                                         "(ui_test_helpers.hpp)"),
-    "test_ui_loads.cpp": (2430, 0, "settles after clicks, keys and drags, its own and the click and "
+    "test_ui_loads.cpp": (2450, 0, "settles after clicks, keys and drags, its own and the click and "
                                    "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
     "test_ui_mixer.cpp": (470, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),

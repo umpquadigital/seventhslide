@@ -1091,7 +1091,7 @@ TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][t
     CHECK(seventhslide::freeform::cue_label_code(doc.cues[2]) == "t2");
 }
 
-TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freeform][convert]")
+TEST_CASE("document_from_build keeps a theme text's verse and message tokens live", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
     auto in = fortress_input();
@@ -1101,7 +1101,7 @@ TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freefo
     auto design = th::design_of(in.outputs[0]);
     auto text = th::title_text_element();
     text.object.id = "te_verse";
-    text.object.text = "{song-title}: {current-verse}\n{-next-verse} next";
+    text.object.text = "{song-title}: {current-verse}\n{-next-verse} next\n{alert-message}";
     text.object.bold = false;
     th::add_element(design.song, text);
     th::use_design(in.outputs[0], design);
@@ -1117,7 +1117,8 @@ TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freefo
             texts.push_back(obj.text);
         }
         CAPTURE(texts);
-        CHECK(std::ranges::find(texts, "Hymn: {current-verse}\n{-next-verse} next") != texts.end());
+        CHECK(std::ranges::find(texts, "Hymn: {current-verse}\n{-next-verse} next\n{alert-message}")
+              != texts.end());
     }
     CHECK(seventhslide::freeform::collect_field_names(doc).empty());
 }
@@ -1997,4 +1998,29 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     REQUIRE(side.transition.has_value());
     CHECK(side.transition->type == TransitionType::Push);
     CHECK(validate(doc).empty());
+}
+
+TEST_CASE("document_from_pictures keeps a theme text's message token live", "[freeform][convert]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.selection.kind = ContentKind::Image;
+    in.outputs = {make_oc("out-main", "Main", 1920, 1080)};
+    auto design = th::design_of(in.outputs[0]);
+    seventhslide::theme::Element text;
+    text.object.id = "te_message";
+    text.object.type = ObjectType::Text;
+    text.object.text = "{alert-message}";
+    text.object.w = 900;
+    text.object.h = 300;
+    th::add_element(design.image, text);
+    th::use_design(in.outputs[0], design);
+
+    const auto built = build_slides(in, measurer);
+    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter", {"a.png"});
+    REQUIRE(doc.decks.size() == 1);
+    REQUIRE(doc.decks[0].slides.size() == 1);
+    CHECK(std::ranges::count(doc.decks[0].slides[0].objects, "{alert-message}",
+                             &seventhslide::freeform::Object::text)
+          == 1);
 }

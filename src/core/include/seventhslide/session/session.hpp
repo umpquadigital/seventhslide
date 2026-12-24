@@ -96,6 +96,10 @@ public:
     {
         return ccli_licence_number_;
     }
+    /// The stage message (``SceneExtras::message``) from the next frame on;
+    /// empty takes it down. It is not saved, and builds nothing.
+    void set_message(std::string message) { message_ = std::move(message); }
+    [[nodiscard]] const std::string& message() const noexcept { return message_; }
 
     void set_stacks(std::vector<model::StackDef> defs, model::StackTypeDefaults defaults);
     [[nodiscard]] const std::vector<model::StackDef>& stack_defs() const noexcept
@@ -575,6 +579,7 @@ private:
     std::vector<std::string> theme_priority_;
     bool blank_backgrounds_ = false;
     std::string ccli_licence_number_;
+    std::string message_;
 
     std::vector<model::StackDef> stack_defs_;
     model::StackTypeDefaults type_defaults_;

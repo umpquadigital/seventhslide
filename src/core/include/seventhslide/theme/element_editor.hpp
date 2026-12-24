@@ -76,6 +76,8 @@ public:
     /// ``shape_kind`` is only used for Shape objects (empty -> rectangle).
     [[nodiscard]] freeform::EditResult insert(freeform::ObjectType type, ElementBinding binding,
                                               std::string_view shape_kind = {});
+    /// A text box for the stage message, holding ``layout::k_message_token``.
+    [[nodiscard]] freeform::EditResult insert_message();
 
     // Theme-wide edits: each is one undo step, and a value the theme already
     // has is no step at all.

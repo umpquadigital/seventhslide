@@ -37,11 +37,16 @@ struct TokenHit {
 /// already has a field of that name keeps the field.
 [[nodiscard]] bool is_section_token(const Document& doc, std::string_view name);
 
+/// True when ``name`` is filled as ``doc`` plays and is not a field: a section
+/// token, or the stage message's (``layout::k_message_token``). A document that
+/// already has a field of that name keeps the field.
+[[nodiscard]] bool is_live_token(const Document& doc, std::string_view name);
+
 /// Whether ``obj`` shows a section token: in its text or its cells, or, linked
 /// to the cues, in a cue's text or its own styling of one.
 [[nodiscard]] bool uses_section_tokens(const Document& doc, const Object& obj);
 
-/// Valid tokens across every text object, section tokens aside: the
+/// Valid tokens across every text object, live tokens aside: the
 /// document's fields. First occurrence of each name in document order.
 /// ``hide_line_if_empty`` is set when *any* occurrence spells the ``{-name}``
 /// form.

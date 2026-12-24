@@ -7,8 +7,10 @@
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/shrink_fit.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
+#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
@@ -1126,6 +1128,62 @@ theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int sli
                : theme::ElementContext::Song;
 }
 
+namespace {
+
+[[nodiscard]] bool holds_message(const SceneObject& so)
+{
+    if (so.text && layout::holds_message(*so.text)) {
+        return true;
+    }
+    return so.object && so.object->type == canvas::ObjectType::Table
+           && std::ranges::any_of(so.object->table.cells, [](const std::string& cell) {
+                  return layout::holds_message(cell);
+              });
+}
+
+/// Fill the stage message's token in ``frame``'s title text and objects. A box
+/// with the token that is left with no words goes, its fill and outline too.
+void show_message(SceneFrame& frame, const std::string& message)
+{
+    if (std::ranges::none_of(frame.objects, [](const auto& so) { return holds_message(so); })
+        && std::ranges::none_of(frame.overlay.boxes,
+                                [](const auto& box) { return layout::holds_message(box); })) {
+        return;
+    }
+    const auto& before = frame.unfilled.emplace(
+        SceneUnfilled{std::exchange(frame.overlay, {}), std::exchange(frame.objects, {})});
+    const auto fill = [&](layout::OverlayBox& box) {
+        if (!layout::holds_message(box)) {
+            return true;
+        }
+        layout::fill_message(box, message);
+        return layout::has_words(box);
+    };
+    for (auto box : before.overlay.boxes) {
+        if (fill(box)) {
+            frame.overlay.boxes.push_back(std::move(box));
+        }
+    }
+    for (auto so : before.objects) {
+        if (so.text && !fill(*so.text)) {
+            continue;
+        }
+        if (so.object && so.object->type == canvas::ObjectType::Table) {
+            for (auto& cell : so.object->table.cells) {
+                if (layout::holds_message(cell)) {
+                    layout::OverlayBox words;
+                    words.lines = model::parse_markup_lines(cell);
+                    layout::fill_message(words, message);
+                    cell = model::format_markup_lines(words.lines);
+                }
+            }
+        }
+        frame.objects.push_back(std::move(so));
+    }
+}
+
+}  // namespace
+
 SceneFrame build_scene_frame(const SceneFrameRequest& req)
 {
     const auto& rt = req.runtime;
@@ -1185,7 +1243,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     switch (req.mode) {
     case SceneMode::Song: {
         // A title slide with a theme overlay shows the overlay alone.
-        const bool title_with_overlay = title_design && !frame.overlay.empty();
+        const bool title_with_overlay = title_design && layout::has_title_text(frame.overlay);
         if (!title_with_overlay) {
             // A follow-lines active line may be larger than the box's type.
             const int largest = std::max({theme.song.font_size, theme.song.active_line.size,
@@ -1270,7 +1328,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         if (req.mode == SceneMode::Song || req.mode == SceneMode::Bible) {
             for (auto& [name, value] : slide_section_tokens(
                      rt, req.mode, frame.slide_index, req.line_index)) {
-                if (req.keep_section_tokens) {
+                if (req.keep_live_tokens) {
                     tokens.erase(name);
                 } else {
                     tokens.insert_or_assign(name, std::move(value));
@@ -1284,6 +1342,10 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(themed.begin()),
                              std::make_move_iterator(themed.end()));
         std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
+    }
+
+    if (!req.keep_live_tokens) {
+        show_message(frame, req.extras.message);
     }
 
     // Measured once here, so every paint of this frame only draws.
@@ -1302,7 +1364,12 @@ void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds)
     }
     frame.text = std::nullopt;
     frame.overlay = {};
-    std::erase_if(frame.objects, [](const SceneObject& obj) { return !obj.ignores_blank; });
+    const auto goes = [](const SceneObject& obj) { return !obj.ignores_blank; };
+    std::erase_if(frame.objects, goes);
+    if (frame.unfilled) {
+        frame.unfilled->overlay = {};
+        std::erase_if(frame.unfilled->objects, goes);
+    }
     // Nothing is left to build: a blank goes in by the slide's transition
     // alone, not for as long as its builds took.
     frame.builds_end_ms = 0;

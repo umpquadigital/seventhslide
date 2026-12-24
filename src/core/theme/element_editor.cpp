@@ -1,7 +1,9 @@
 #include "seventhslide/theme/element_editor.hpp"
 
 #include "seventhslide/freeform/document.hpp"
+#include "seventhslide/freeform/tokens.hpp"
 #include "seventhslide/geom/shape_path.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/theme/element_properties.hpp"
 
 #include <algorithm>
@@ -149,6 +151,20 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
         if (type == ObjectType::Text && binding == ElementBinding::Static) {
             el.object.text = "New text";
         }
+        return el;
+    });
+}
+
+EditResult Editor::insert_message()
+{
+    if (!ctx_) {
+        return EditResult::fail("this theme has no elements");
+    }
+    return add_item([&](Design& design) {
+        auto& set = design.elements;
+        auto el = make_element(ObjectType::Text, ElementBinding::Static, set.mint_id(), set.canvas);
+        el.object.text = freeform::field_token(layout::k_message_token, false);
+        el.object.paragraph.shrink_to_fit = true;
         return el;
     });
 }

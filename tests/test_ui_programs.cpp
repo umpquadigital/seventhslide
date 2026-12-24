@@ -121,6 +121,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     CHECK_FALSE(panel->property("itemStacksShown").toBool());
     CHECK(visible_named(content, "serviceSendButton") == nullptr);
     CHECK(visible_named(content, "stackTargetButton") == nullptr);
+    CHECK(visible_named(content, "messageButton") == nullptr);
     const auto side = facade.shown_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(facade.shown_show().stacks()->removeStack(side).isEmpty());
     QTest::qWait(20);

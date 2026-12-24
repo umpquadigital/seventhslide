@@ -1,6 +1,7 @@
 #include "seventhslide/freeform/tokens.hpp"
 
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -187,6 +188,12 @@ bool is_section_token(const Document& doc, std::string_view name)
     return parse::is_section_token(name) && !doc.fields.contains(std::string(name));
 }
 
+bool is_live_token(const Document& doc, std::string_view name)
+{
+    return is_section_token(doc, name)
+           || (name == layout::k_message_token && !doc.fields.contains(std::string(name)));
+}
+
 bool uses_section_tokens(const Document& doc, const Object& obj)
 {
     const auto has_one = [&](std::string_view text) {
@@ -216,7 +223,7 @@ std::vector<TokenHit> collect_document_tokens(const Document& doc)
     std::unordered_set<std::string> seen;
     for_each_document_text(doc, [&](std::string_view text) {
         for_each_token(text, [&](std::size_t, std::size_t, std::string_view name, bool hide) {
-            if (is_section_token(doc, name)) {
+            if (is_live_token(doc, name)) {
                 return;
             }
             if (seen.insert(std::string(name)).second) {

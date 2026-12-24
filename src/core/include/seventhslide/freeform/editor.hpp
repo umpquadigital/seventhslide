@@ -91,6 +91,8 @@ public:
 
     /// New objects on the current deck, laid out for the deck's canvas.
     [[nodiscard]] EditResult add_text();
+    /// A text box for the stage message, holding ``layout::k_message_token``.
+    [[nodiscard]] EditResult add_message();
     [[nodiscard]] EditResult add_image(std::string filename);
     [[nodiscard]] EditResult add_video(std::string filename);
     [[nodiscard]] EditResult add_table(int rows, int columns);
