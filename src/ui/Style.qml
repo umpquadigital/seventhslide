@@ -571,6 +571,10 @@ QtObject {
     /// A Library row's inset, and the gap after what leads it.
     readonly property int listRowInset: 10
     readonly property int listRowLeadGap: 10
+    /// The thumbnail or glyph box that leads a song's or a media tab's row,
+    /// 16:9 or near it.
+    readonly property int listRowThumbW: 40
+    readonly property int listRowThumbH: 22
     /// The gap between a list's rows, and the padding round a well's list.
     readonly property int listGap: 3
     readonly property int wellPad: 6

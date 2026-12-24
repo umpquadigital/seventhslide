@@ -196,11 +196,26 @@ LibraryTab {
             color: Style.panelRowBg(songDelegate.chosen, songHover.containsMouse)
             radius: Style.radiusSmall
 
-            Column {
+            Rectangle {
+                id: glyphBox
                 anchors.left: parent.left
+                anchors.leftMargin: Style.listRowInset
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.listRowThumbW
+                height: Style.listRowThumbH
+                radius: 2
+                color: Style.thumbWell
+                Image {
+                    anchors.centerIn: parent
+                    source: Icons.url("tile/song", Style.textCaption)
+                    sourceSize: Qt.size(18, 18)
+                }
+            }
+            Column {
+                anchors.left: glyphBox.right
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Style.listRowInset
+                anchors.leftMargin: Style.listRowLeadGap
                 anchors.rightMargin: Style.listRowInset
                 spacing: 2
 
