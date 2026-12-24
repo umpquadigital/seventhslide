@@ -271,11 +271,7 @@ add_library(SeventhSlide::core ALIAS seventhslide_core)
 configure_file(version.hpp.in
                ${CMAKE_CURRENT_BINARY_DIR}/include/seventhslide/version.hpp @ONLY)
 
-target_include_directories(seventhslide_core
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-)
+target_include_directories(seventhslide_core PUBLIC include "${CMAKE_CURRENT_BINARY_DIR}/include")
 
 target_link_libraries(seventhslide_core
     PUBLIC
@@ -290,7 +286,3 @@ if(APPLE)
     target_link_libraries(seventhslide_core PRIVATE
         "-framework CoreFoundation" "-framework SystemConfiguration")
 endif()
-
-set_target_properties(seventhslide_core PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-)

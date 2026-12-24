@@ -157,10 +157,7 @@ if(WIN32)
     target_sources(seventhslide_render PRIVATE output_window_win.cpp)
 endif()
 
-target_include_directories(seventhslide_render
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+target_include_directories(seventhslide_render PUBLIC include)
 # PRIVATE on purpose: bmd_runtime.hpp exposes no SDK type, so nothing downstream
 # needs (or gets) the DeckLink headers. SYSTEM: vendored, not held to our warnings.
 target_include_directories(seventhslide_render SYSTEM
@@ -189,10 +186,6 @@ target_link_libraries(seventhslide_render
 target_link_libraries(seventhslide_render PRIVATE seventhslide_warnings)
 
 target_compile_definitions(seventhslide_render PUBLIC SEVENTHSLIDE_WITH_MPV=1)
-
-set_target_properties(seventhslide_render PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-)
 
 # ---------------------------------------------------------------------------
 # Optional: prove ndi_abi.hpp matches the real NDI SDK headers.

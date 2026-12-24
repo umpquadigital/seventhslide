@@ -17,31 +17,11 @@ add_library(seventhslide_audio STATIC
     pipewire_source.cpp
     sound_layout.cpp
     stream_source.cpp
-    audio_decoder.hpp
-    devices_internal.hpp
-    ma_devices.hpp
-    include/seventhslide/audio/audio_engine.hpp
-    include/seventhslide/audio/audio_file_player.hpp
-    include/seventhslide/audio/audio_format.hpp
-    include/seventhslide/audio/audio_source.hpp
-    include/seventhslide/audio/device_sink.hpp
-    include/seventhslide/audio/device_watch.hpp
-    include/seventhslide/audio/drift_buffer.hpp
-    include/seventhslide/audio/ffmpeg.hpp
-    include/seventhslide/audio/frame_ring.hpp
-    include/seventhslide/audio/mixer.hpp
-    include/seventhslide/audio/mixer_link.hpp
-    include/seventhslide/audio/pipewire_source.hpp
-    include/seventhslide/audio/sound_layout.hpp
-    include/seventhslide/audio/stream_source.hpp
 )
 
 add_library(SeventhSlide::audio ALIAS seventhslide_audio)
 
-target_include_directories(seventhslide_audio
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+target_include_directories(seventhslide_audio PUBLIC include)
 
 target_link_libraries(seventhslide_audio
     PUBLIC
@@ -57,8 +37,5 @@ if(PIPEWIRE_FOUND)
     target_compile_definitions(seventhslide_audio PRIVATE SEVENTHSLIDE_WITH_PIPEWIRE=1)
 endif()
 
-set_target_properties(seventhslide_audio PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    # No Qt here, so nothing for moc.
-    AUTOMOC OFF
-)
+# No Qt here, so nothing for moc.
+set_target_properties(seventhslide_audio PROPERTIES AUTOMOC OFF)
