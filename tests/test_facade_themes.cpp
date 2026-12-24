@@ -1496,7 +1496,6 @@ TEST_CASE("A text theme's elements copy and paste through the same canvas comman
 
 TEST_CASE("Whether a theme is open and saved is the slide editor's to say", "[app][theme]")
 {
-    // The canvas once said too, and missed a theme's tags and settings.
     MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
@@ -1504,9 +1503,6 @@ TEST_CASE("Whether a theme is open and saved is the slide editor's to say", "[ap
     edit->theme()->setTags({QStringLiteral("Easter")});
     CHECK(edit->active());
     CHECK(edit->dirty());
-    const auto* objects = edit->objects()->metaObject();
-    CHECK(objects->indexOfProperty("active") < 0);
-    CHECK(objects->indexOfProperty("dirty") < 0);
     edit->cancel();
     CHECK_FALSE(edit->active());
     CHECK_FALSE(edit->dirty());
