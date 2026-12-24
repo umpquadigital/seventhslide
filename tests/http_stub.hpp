@@ -1,7 +1,7 @@
 #pragma once
 
-// An HTTP server on this computer that answers every request alike: GitHub,
-// as a test has it answer.
+// An HTTP server on this computer that answers every request alike, or none:
+// GitHub, as a test has it answer, or a network that stalls.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,9 +18,10 @@
 namespace seventhslide::test {
 
 /// Answers every request with ``response``, and keeps what it was asked.
+/// With no response it never answers, and keeps each connection open.
 class HttpStub {
 public:
-    explicit HttpStub(QByteArray response)
+    explicit HttpStub(QByteArray response = {})
         : response_(std::move(response))
     {
         REQUIRE(server_.listen(QHostAddress::LocalHost));
@@ -34,7 +35,8 @@ public:
                                      const QByteArray more = socket->readAll();
                                      request += more;
                                      asked += more;
-                                     if (!answered && asked.contains("\r\n\r\n")) {
+                                     if (!answered && !response_.isEmpty()
+                                         && asked.contains("\r\n\r\n")) {
                                          answered = true;
                                          socket->write(response_);
                                          if (!keep_open) {

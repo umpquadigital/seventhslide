@@ -13,7 +13,6 @@
 #include "http_stub.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
-#include "silent_server.hpp"
 #include "store_file_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -567,7 +566,8 @@ TEST_CASE("A list that fails leaves the one read before, and what was downloaded
 TEST_CASE("A list slow to come is waited for, and asked for once", "[update][signage][machine]")
 {
     Updating u;
-    const seventhslide::test::SilentServer github;
+    // A network that takes the request and never answers.
+    seventhslide::test::HttpStub github;
     u.options.releases_url = github.url();
     auto& updater = u.start();
     REQUIRE(seventhslide::test::wait_until([&] { return updater.checking(); }, 5000));

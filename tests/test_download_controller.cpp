@@ -9,7 +9,7 @@
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "fake_tool.hpp"
-#include "silent_server.hpp"
+#include "http_stub.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
@@ -250,7 +250,7 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
 {
     Library lib(fake_ytdlp(), true);
     // The app's own copy is being updated, and the update gets no answer.
-    seventhslide::test::SilentServer github;
+    seventhslide::test::HttpStub github;
     lib.facade.tools()->ytdlp()->set_release_base(github.url());
     lib.facade.tools()->ytdlp()->update();
     auto& download = *lib.facade.download();
