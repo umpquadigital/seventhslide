@@ -136,9 +136,7 @@ struct SectionCursor {
     const freeform::IndicatorLook& look = {});
 
 /// ``indicator_line`` as inline markup: ``<b>V1</b> <color=#808080>C1</color>``.
-[[nodiscard]] std::string format_indicator_markup(
-    const std::vector<IndicatorItem>& items,
-    double gap = freeform::k_default_indicator_gap);
+[[nodiscard]] std::string format_indicator_markup(const std::vector<IndicatorItem>& items, double gap);
 
 /**
  * Wall clock text.
