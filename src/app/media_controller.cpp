@@ -22,7 +22,6 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/model/static_media.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
@@ -394,7 +393,7 @@ std::optional<MediaController::MediaPlace> MediaController::place_of(db::MediaKi
     MediaPlace place;
     if (auto own = freeform::own_media_of(ref)) {
         place.path = freeform::own_media_path(library_.media_root(), *own);
-        place.sync_path = std::string(model::k_freeform_media_subdir) + "/" + own->place();
+        place.sync_path = own->sync_path();
         place.leaf = own->name;
         place.own = std::move(own);
         return place;

@@ -52,16 +52,6 @@ namespace {
 /// How wide an item's preview in a Freeform file is drawn.
 constexpr int k_preview_width = 480;
 
-}  // namespace
-
-[[nodiscard]] bool plain_name(std::string_view name)
-{
-    return !name.empty() && name != "." && name != ".."
-           && name.find_first_of("/\\") == std::string_view::npos;
-}
-
-namespace {
-
 /// Where the file ``ref`` (a library file's name, a document's own file, or
 /// a ``/static/...`` URL) is, what it is called, and its place as sync names
 /// it (``images/<name>``, ``freeform_media/<owner>/<name>``). Its path is left empty when it is not on this
@@ -80,7 +70,7 @@ struct FoundFile {
         // A document's own file, called what it was brought in as.
         auto path = freeform::own_media_path(index.media_root, *own);
         found.file.title = freeform::own_media_title(own->name);
-        found.sync_path = std::string(model::k_freeform_media_subdir) + "/" + own->place();
+        found.sync_path = own->sync_path();
         std::error_code ec;
         if (!index.media_root.empty() && fs::is_regular_file(path, ec)) {
             found.file.path = std::move(path);
@@ -102,7 +92,7 @@ struct FoundFile {
     } else {
         name = model::media_basename(ref);
     }
-    if (!plain_name(name)) {
+    if (!freeform::is_plain_file_name(name)) {
         return found;
     }
     fs::path path;
@@ -269,7 +259,7 @@ public:
     /// Library file ``filename`` of ``kind``, if it is here: its path.
     [[nodiscard]] std::optional<fs::path> here(db::MediaKind kind, const std::string& filename) const
     {
-        if (!plain_name(filename)) {
+        if (!freeform::is_plain_file_name(filename)) {
             return std::nullopt;
         }
         auto path = media_.media_root / std::string(db::media_subdir(kind)) / filename;

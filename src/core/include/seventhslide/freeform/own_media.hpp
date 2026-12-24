@@ -39,8 +39,16 @@ struct OwnMedia {
 
     /// "<owner>/<name>": where it is under ``freeform_media``.
     [[nodiscard]] std::string place() const { return owner + "/" + name; }
+    /// Where it is under the media folder, as sync names it:
+    /// "freeform_media/<owner>/<name>".
+    [[nodiscard]] std::string sync_path() const;
     friend bool operator==(const OwnMedia&, const OwnMedia&) = default;
 };
+
+/// ``name`` is one file's name in a folder, and nothing more: no folder in
+/// it, and no ``:``, with which Windows reads ``D:x.png`` as a file on
+/// another drive and joins nothing in front of it.
+[[nodiscard]] bool is_plain_file_name(std::string_view name) noexcept;
 
 /// Whether ``part`` can be an owner or a file's name here: letters, digits,
 /// '.', '_' and '-' only (what sync reads out of a URL), and not "." or "..".
