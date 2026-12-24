@@ -1010,36 +1010,6 @@ Window {
     CHECK(ringed(field));
 }
 
-TEST_CASE("Tab reaches each switch of Settings, and each has a name", "[ui][keyboard][settings]")
-{
-    MemoryFacade facade;
-    OperatorUi ui(facade);
-    QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
-    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
-    REQUIRE(settings != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
-    laid_out(window);
-
-    QSet<QQuickItem*> switches;
-    for (QQuickItem* at : visible_qml_items_of(settings, "ToggleSwitch")) {
-        INFO("switch " << at->objectName().toStdString());
-        CHECK_FALSE(name_of(at).empty());
-        if (at->isEnabled()) {
-            switches.insert(at);
-        }
-    }
-    REQUIRE(switches.size() > 1);
-    for (int i = 0; i < 80 && !switches.isEmpty(); ++i) {
-        QTest::keyClick(window, Qt::Key_Tab);
-        switches.remove(window->activeFocusItem());
-    }
-    CHECK(switches.isEmpty());
-    ui.check_no_warnings();
-}
-
 TEST_CASE("Tab comes to a list once, and the keys move between its rows and their switches", "[ui][keyboard][rows]")
 {
     QmlScene scene;
@@ -1336,6 +1306,20 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
             }
         }
         CHECK(round);
+        // Every switch of General that can be worked is among them; one that
+        // cannot has a name too.
+        if (std::string(page) == "general") {
+            int worked = 0;
+            for (QQuickItem* at : visible_qml_items_of(settings, "ToggleSwitch")) {
+                INFO("switch " << at->objectName().toStdString());
+                CHECK_FALSE(name_of(at).empty());
+                if (at->isEnabled()) {
+                    ++worked;
+                    CHECK(reached.contains(at));
+                }
+            }
+            CHECK(worked > 1);
+        }
         for (QQuickItem* list : visible_qml_items_of(settings, "WellList")) {
             if (list->property("count").toInt() > 0) {
                 CHECK(std::ranges::any_of(reached, [&](QQuickItem* at) { return list->isAncestorOf(at); }));
