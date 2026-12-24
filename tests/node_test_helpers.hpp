@@ -98,7 +98,6 @@ public:
     [[nodiscard]] const std::string& hello() const noexcept { return me_.machine; }
     [[nodiscard]] const std::filesystem::path& dir() const noexcept { return dir_; }
     [[nodiscard]] FaultPlan& faults() noexcept { return *faults_; }
-    [[nodiscard]] const std::shared_ptr<FaultPlan>& shared_faults() const noexcept { return faults_; }
     [[nodiscard]] link_fixture::FakeClock& clock() noexcept { return clock_; }
     /// How many times its libraries looked at the join wait's clock.
     [[nodiscard]] int join_looks() const { return join_looks_->load(); }

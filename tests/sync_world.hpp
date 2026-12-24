@@ -205,19 +205,12 @@ struct Refusal {
 /// One computer as the world read it.
 struct NodeRead {
     std::string name;
-    /// What it says in its hello, the same at every start.
-    std::string hello;
     /// Its machine id in the library now; empty when it holds none.
     std::string machine;
-    bool founder = false;
     /// It runs, and holds the library.
     bool holds = false;
     /// It holds the library, and is on the founder's list, not removed.
     bool live = false;
-    bool left = false;
-    bool removed = false;
-    /// Its leave reached the founder's list.
-    bool leave_arrived = false;
     /// Its library thread's report.
     bool joined = false;
     bool apart = false;
@@ -226,10 +219,6 @@ struct NodeRead {
     std::vector<std::string> not_applied;
     std::vector<std::string> waiting_on;
     std::map<std::string, std::int64_t> applied;
-    bool busy = false;
-    bool others_lack_own = false;
-    /// The computers it has a ready connection to, by hello.
-    std::vector<std::string> ready_peers;
     std::string trouble;
     bool not_held = false;
     /// The round's wait on its member list's own retry ran out of time
@@ -248,6 +237,7 @@ struct NodeRead {
 /// One computer over the whole run, its restarts and rejoins too.
 struct Life {
     std::string name;
+    /// What it says in its hello, the same at every start.
     std::string hello;
     /// Every machine id it held the library under.
     std::vector<std::string> machines;
