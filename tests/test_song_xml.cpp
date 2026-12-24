@@ -3,6 +3,7 @@
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 
 #include "../src/core/parse/song_readers.hpp"
@@ -13,8 +14,6 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,6 +21,7 @@
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::MessageMatches;
+using seventhslide::model::AuthorRole;
 using seventhslide::model::Song;
 using seventhslide::parse::SongXmlError;
 
@@ -43,10 +43,7 @@ std::vector<Song> songs_in_xml(std::string_view xml, std::string_view fallback_t
 /// ``songs_in_xml`` of the file at ``path``, named by its stem.
 std::vector<Song> songs_in_file(const std::filesystem::path& path)
 {
-    std::ifstream in(path, std::ios::binary);
-    REQUIRE(in);
-    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return songs_in_xml(seventhslide::util::decode_text(bytes), path.stem().string());
+    return songs_in_xml(seventhslide::util::decode_text(seventhslide::test::read_file(path)), path.stem().string());
 }
 
 nlohmann::json song_to_cmp(const Song& s)
@@ -67,13 +64,8 @@ nlohmann::json song_to_cmp(const Song& s)
 void require_matches_golden(const std::string& stem)
 {
     const auto dir = fixtures_dir("songs");
-    const auto xml = dir / (stem + ".xml");
-    const auto golden = dir / (stem + ".expected.json");
-    REQUIRE(std::filesystem::exists(xml));
-    REQUIRE(std::filesystem::exists(golden));
-
-    const auto songs = songs_in_file(xml);
-    const auto expected = load_json(golden);
+    const auto songs = songs_in_file(dir / (stem + ".xml"));
+    const auto expected = load_json(dir / (stem + ".expected.json"));
     REQUIRE(expected.is_array());
     REQUIRE(songs.size() == expected.size());
     for (std::size_t i = 0; i < songs.size(); ++i) {
@@ -93,9 +85,7 @@ TEST_CASE("The OpenLyrics reader matches the golden files", "[parse][song_xml]")
 
 TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse][song_xml]")
 {
-    const auto xml = fixtures_dir("songs") / "openlyrics_chords_markup.xml";
-    REQUIRE(std::filesystem::exists(xml));
-    const auto songs = songs_in_file(xml);
+    const auto songs = songs_in_file(fixtures_dir("songs") / "openlyrics_chords_markup.xml");
     REQUIRE(songs.size() == 1);
     REQUIRE(songs[0].title == "Chorded Song");
     const std::string expect =
@@ -126,10 +116,7 @@ TEST_CASE("The OpenLyrics reader merges OpenLyrics verse parts", "[parse][song_x
     const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     REQUIRE(songs[0].title == "Parts");
-    REQUIRE(songs[0].lyrics.find("---[Verse:1]---") != std::string::npos);
-    REQUIRE(songs[0].lyrics.find("---[Verse:1a]---") == std::string::npos);
-    REQUIRE(songs[0].lyrics.find("[---][---]") != std::string::npos);
-    REQUIRE(songs[0].lyrics.find("---[Chorus:1]---") != std::string::npos);
+    REQUIRE(songs[0].lyrics == "---[Verse:1]---\nA\n[---][---]\nB\n\n---[Chorus:1]---\nC");
 }
 
 TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_xml]")
@@ -152,28 +139,21 @@ TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_x
 )";
     const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
-    const auto& authors = songs[0].authors;
-    // Ada is credited twice in the file - one author, both roles.
-    REQUIRE(authors.size() == 5);
-    REQUIRE(authors[0].name == "Ada");
-    REQUIRE(authors[0].roles.size() == 2);
-    REQUIRE(authors[0].roles[0].type == seventhslide::model::k_author_role_words);
-    REQUIRE(authors[0].roles[1].type == seventhslide::model::k_author_role_music);
-    REQUIRE(authors[1].name == "Bo");
-    REQUIRE(authors[1].roles[0].type == seventhslide::model::k_author_role_translation);
-    REQUIRE(authors[1].roles[0].lang == "es");
-    REQUIRE(authors[2].roles.at(0).type == seventhslide::model::k_author_role_arrangement);
-    // A type this app has no slug for is still a credit: Other.
-    REQUIRE(authors[3].roles[0].type == seventhslide::model::k_author_role_other);
-    REQUIRE(authors[4].name == "Ed");
-    REQUIRE(authors[4].roles.empty());
+    CHECK(songs[0].authors
+          == std::vector<seventhslide::model::Author>{
+              // Ada is credited twice in the file - one author, both roles.
+              {"Ada", {AuthorRole{"words", {}}, AuthorRole{"music", {}}}},
+              {"Bo", {AuthorRole{"translation", "es"}}},
+              {"Cy", {AuthorRole{"arrangement", {}}}},
+              // A type this app has no slug for is still a credit: Other.
+              {"Di", {AuthorRole{"other", {}}}},
+              {"Ed"},
+          });
 }
 
 TEST_CASE("The OpenLyrics reader: rejects DOCTYPE", "[parse][song_xml]")
 {
-    const auto xml = fixtures_dir("songs") / "doctype_rejected.xml";
-    REQUIRE(std::filesystem::exists(xml));
-    REQUIRE_THROWS_MATCHES(songs_in_file(xml), SongXmlError,
+    REQUIRE_THROWS_MATCHES(songs_in_file(fixtures_dir("songs") / "doctype_rejected.xml"), SongXmlError,
                            MessageMatches(ContainsSubstring("DOCTYPE")));
 }
 
@@ -197,7 +177,6 @@ TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[pa
 
 TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[parse][song_xml]")
 {
-    using seventhslide::model::AuthorRole;
     Song song;
     song.title = "Grace & Peace";
     song.lyrics =
