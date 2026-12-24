@@ -116,6 +116,22 @@ inline bool is_qml_type(const QObject* object, const char* type)
     return false;
 }
 
+/// The MediaBrowser under ``root`` whose ``is_kind`` flag (isImage, isAudio,
+/// isFreeform...) is set. The test fails when there is none.
+inline QObject* browser_of(QObject* root, const char* is_kind)
+{
+    QObject* found = nullptr;
+    for (QObject* o : root->findChildren<QObject*>()) {
+        if (is_qml_type(o, "MediaBrowser") && o->property(is_kind).toBool()) {
+            found = o;
+            break;
+        }
+    }
+    INFO("media browser " << is_kind);
+    REQUIRE(found != nullptr);
+    return found;
+}
+
 /// The Controller's well of what is live (its Program's), under ``root``
 /// (the window): what a test of the live page, video or source looks in, as
 /// a stack with Preview on has a second well beside it.

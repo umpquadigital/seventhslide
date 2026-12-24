@@ -38,6 +38,7 @@
 #include <vector>
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::browser_of;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
@@ -196,17 +197,6 @@ QString row_text(const QAbstractItemModel& model, int row, const QByteArray& rol
     return model.data(model.index(row, 0), id).toString();
 }
 
-QObject* audio_browser(QObject* panel)
-{
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property("isAudio").toBool()) {
-            return o;
-        }
-    }
-    return nullptr;
-}
-
 std::string three_digits(int n)
 {
     const auto text = std::to_string(n);
@@ -242,8 +232,7 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel != nullptr);
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
-    QObject* browser = audio_browser(panel);
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isAudio");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Audio);
     laid_out(ui.window());
     QQuickItem* list = list_view_of(browser, model);
@@ -392,13 +381,7 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     SECTION("the row dragged") {}
     SECTION("the row dragged and one out of sight above") {
         above = in_view - 3;
-        QObject* browser = nullptr;
-        for (QObject* o : panel->findChildren<QObject*>()) {
-            if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
-                browser = o;
-            }
-        }
-        REQUIRE(browser != nullptr);
+        QObject* browser = browser_of(panel, "isImage");
         REQUIRE(QMetaObject::invokeMethod(browser, "selectFile",
                                           Q_ARG(QVariant, row_text(*model, above, "filename")),
                                           Q_ARG(QVariant, false)));

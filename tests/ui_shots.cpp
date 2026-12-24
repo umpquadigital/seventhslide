@@ -1009,14 +1009,7 @@ std::vector<Scene> main_window_scenes()
                      facade.media()->setMediaViewMode(QStringLiteral("icons"));
                      set(component(ui, "LibraryPanel"), "tabIndex", 4);
                      Shooter::settle(*ui.window());
-                     QObject* browser = nullptr;
-                     for (QObject* o : ui.window()->findChildren<QObject*>()) {
-                         if (seventhslide::test::is_qml_type(o, "MediaBrowser")
-                             && o->property("isImage").toBool()) {
-                             browser = o;
-                         }
-                     }
-                     REQUIRE(browser != nullptr);
+                     QObject* browser = seventhslide::test::browser_of(ui.window(), "isImage");
                      call(browser, "pick", QStringLiteral("file:Slide 37.png"), false);
                      call(browser, "pick", QStringLiteral("file:Slide 40.png"), true);
                      QObject* grid = nullptr;
@@ -1231,15 +1224,7 @@ std::vector<Scene> main_window_scenes()
                                  .isEmpty());
                      set(component(ui, "LibraryPanel"), "tabIndex", 5);
                      Shooter::settle(*ui.window());
-                     QObject* browser = nullptr;
-                     for (QObject* o : ui.window()->findChildren<QObject*>()) {
-                         if (QString::fromLatin1(o->metaObject()->className())
-                                 .startsWith(QStringLiteral("MediaBrowser_QMLTYPE_"))
-                             && o->property("isAudio").toBool()) {
-                             browser = o;
-                         }
-                     }
-                     REQUIRE(browser != nullptr);
+                     QObject* browser = seventhslide::test::browser_of(ui.window(), "isAudio");
                      call(browser, "selectFile", filename, false);
                      call(browser, "promptRename");
                  }});
@@ -1317,14 +1302,7 @@ std::vector<Scene> main_window_scenes()
     s.push_back({"main_browser_page", [](F& facade, OperatorUi& ui, const L&) {
                      set(component(ui, "LibraryPanel"), "tabIndex", 6);
                      Shooter::settle(*ui.window());
-                     QObject* browser = nullptr;
-                     for (QObject* o : ui.window()->findChildren<QObject*>()) {
-                         if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-                             && o->property("isWeb").toBool()) {
-                             browser = o;
-                         }
-                     }
-                     REQUIRE(browser != nullptr);
+                     QObject* browser = seventhslide::test::browser_of(ui.window(), "isWeb");
                      QObject* dialog = OperatorUi::component_under(browser, "WebPageDialog");
                      REQUIRE(dialog != nullptr);
                      auto* pages = facade.webLibrary()->browser();

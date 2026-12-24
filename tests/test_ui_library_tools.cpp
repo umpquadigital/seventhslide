@@ -177,16 +177,7 @@ qsizetype empty_notes(const OperatorUi& ui, QQuickItem* root)
 }
 
 /// The MediaBrowser whose ``is_kind`` flag (isImage, isAudio, isFreeform...) is set.
-QObject* browser_of(QObject* panel, const char* is_kind)
-{
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property(is_kind).toBool()) {
-            return o;
-        }
-    }
-    return nullptr;
-}
+using seventhslide::test::browser_of;
 
 }  // namespace
 
@@ -374,7 +365,6 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     click(w, centre_of(row_of(list, 0)));
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 4)));
     QObject* browser = browser_of(panel, "isImage");
-    REQUIRE(browser != nullptr);
     REQUIRE(wait_until([&] { return qobject_cast<QQuickItem*>(browser)->hasActiveFocus(); }, 5000));
     CHECK(qobject_cast<QQuickItem*>(browser)->hasActiveFocus());
 
@@ -1028,7 +1018,6 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     REQUIRE(panel->setProperty("tabIndex", 4));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isImage");
-    REQUIRE(browser != nullptr);
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -1092,7 +1081,6 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     REQUIRE(panel->setProperty("tabIndex", 4));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isImage");
-    REQUIRE(browser != nullptr);
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -1218,7 +1206,6 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     REQUIRE(panel->setProperty("tabIndex", 4));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isImage");
-    REQUIRE(browser != nullptr);
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -1286,7 +1273,6 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isAudio");
-    REQUIRE(browser != nullptr);
     REQUIRE(active_tab(panel) == browser);
     CHECK(browser->property("title").toString() == QStringLiteral("Audio"));
     QQuickItem* list =
@@ -1528,7 +1514,6 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
     REQUIRE(panel->setProperty("tabIndex", 3));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isVideo");
-    REQUIRE(browser != nullptr);
     REQUIRE(QMetaObject::invokeMethod(browser, "pick",
                                       Q_ARG(QVariant, QVariant(QStringLiteral("file:") + filename)),
                                       Q_ARG(QVariant, false)));
@@ -1564,7 +1549,6 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     REQUIRE(panel->setProperty("tabIndex", 1));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isFreeform");
-    REQUIRE(browser != nullptr);
     const auto has_choice = [](QObject* tab, const char* list, const QString& id) {
         for (const auto& c : tab->property(list).toList()) {
             if (c.toMap().value(QStringLiteral("id")).toString() == id) {
@@ -2151,7 +2135,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 6)));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isWeb");
-    REQUIRE(browser != nullptr);
     REQUIRE(active_tab(panel) == browser);
     CHECK(browser->property("title").toString() == QStringLiteral("Browser"));
     CHECK_FALSE(browser->property("offersConvert").toBool());

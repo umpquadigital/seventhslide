@@ -34,6 +34,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
@@ -131,13 +132,7 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
     REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
     REQUIRE(list->inherits("QQuickListView"));
@@ -184,13 +179,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     laid_out(qobject_cast<QQuickItem*>(panel)->window());
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 3);

@@ -31,6 +31,7 @@
 #include <vector>
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
@@ -222,14 +223,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
     REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property("isImage").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isImage");
     QObject* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* list = list_view_of(browser, model);
     REQUIRE(list != nullptr);
@@ -322,14 +316,7 @@ TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][s
     REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property("isImage").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isImage");
     QObject* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* grid = list_view_of(browser, model);
     REQUIRE(grid != nullptr);
@@ -405,14 +392,7 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->property("browser").value<QObject*>());
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 3);
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property("isFreeform").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isFreeform");
     auto* w = ui.window();
     const auto selected = [browser] { return id_set(browser->property("selectedItemIds")); };
     // Rows are by name: One, Three, Two.
