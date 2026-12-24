@@ -4,27 +4,20 @@
 // engine's format (audio_format.hpp). Used on one thread at a time - the
 // player's decode thread.
 
+#include "seventhslide/audio/ffmpeg.hpp"
+
 #include <atomic>
+#include <cstdint>
 #include <string>
 #include <vector>
-
-struct AVCodecContext;
-struct AVFormatContext;
-struct AVFrame;
-struct AVPacket;
-struct SwrContext;
 
 namespace seventhslide::audio {
 
 class AudioDecoder {
 public:
-    /// While ``*interrupt`` is true (when given), FFmpeg gives up whatever
-    /// it is waiting on - a file that is slow to read - and the call fails.
-    explicit AudioDecoder(const std::atomic<bool>* interrupt = nullptr);
-    ~AudioDecoder();
-
-    AudioDecoder(const AudioDecoder&) = delete;
-    AudioDecoder& operator=(const AudioDecoder&) = delete;
+    /// While ``interrupt`` is true, FFmpeg gives up whatever it is waiting
+    /// on - a file that is slow to read - and the call fails.
+    explicit AudioDecoder(const std::atomic<bool>& interrupt);
 
     /// Open ``path`` and its best audio track. False when FFmpeg cannot read
     /// it or it has no sound; then nothing else may be called.
@@ -56,19 +49,22 @@ public:
     bool seek(double position_sec);
 
 private:
-    void close();
     bool ensure_resampler(const AVFrame* frame);
+    /// ``count`` samples of ``in`` (null for what the resampler still holds)
+    /// into ``converted_``: how many came out, 0 for none yet, negative for a
+    /// failure.
+    int resample(const std::uint8_t** in, int count);
     bool convert(const AVFrame* frame, std::vector<float>& out);
     void flush_resampler(std::vector<float>& out);
     void append(const float* frames, int count, std::vector<float>& out);
 
-    const std::atomic<bool>* interrupt_ = nullptr;
+    const std::atomic<bool>& interrupt_;
     std::string path_;
-    AVFormatContext* format_ = nullptr;
-    AVCodecContext* codec_ = nullptr;
-    SwrContext* resampler_ = nullptr;
-    AVPacket* packet_ = nullptr;
-    AVFrame* frame_ = nullptr;
+    FormatPtr format_;
+    CodecPtr codec_;
+    SwrPtr resampler_;
+    PacketPtr packet_;
+    FramePtr frame_;
     int stream_ = -1;
     double time_base_ = 0.0;
     double start_sec_ = 0.0;
