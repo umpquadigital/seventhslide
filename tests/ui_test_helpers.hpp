@@ -124,6 +124,18 @@ inline QQuickItem* program_well(QObject* root)
     return root->findChild<QQuickItem*>(QStringLiteral("programWell"));
 }
 
+/// The visible item under ``root`` whose objectName is ``name``; null when
+/// there is none.
+inline QQuickItem* visible_named(QQuickItem* root, const QString& name)
+{
+    for (QQuickItem* item : visible_items_of(root, "QQuickItem")) {
+        if (item->objectName() == name) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
 /// The visible button (an AppButton, or a type built on it) under ``root``
 /// whose objectName is ``name``; null when there is none.
 inline QQuickItem* visible_button_under(QQuickItem* root, const QString& name)

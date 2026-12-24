@@ -56,6 +56,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
+using seventhslide::test::visible_named;
 
 // The operator UI is one QML module. A component that is not registered, or a
 // type that does not resolve, stops the whole window from loading - and no
@@ -437,14 +438,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     QTest::qWait(50);
 
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    const auto toggle = [sheet] {
-        for (QQuickItem* item : seventhslide::test::visible_items_of(sheet, "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("stackPreview")) {
-                return item;
-            }
-        }
-        return static_cast<QQuickItem*>(nullptr);
-    };
+    const auto toggle = [sheet] { return visible_named(sheet, QStringLiteral("stackPreview")); };
     REQUIRE(toggle() != nullptr);
     CHECK_FALSE(toggle()->property("checked").toBool());
     click(ui.window(), centre_of(toggle()));
@@ -798,16 +792,13 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     REQUIRE(state != nullptr);
     ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
-    QObject* gallery = qml_object(dialog, "OutputThemeGallery");
+    auto* gallery = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputThemeGallery"));
     REQUIRE(gallery != nullptr);
-    const auto button = [gallery](const QString& name) -> QQuickItem* {
-        for (auto* item : gallery->findChildren<QQuickItem*>(name)) {
-            if (item->isVisible()) {
-                return item;
-            }
-        }
-        FAIL("no button " << name.toStdString());
-        return nullptr;
+    const auto button = [gallery](const QString& name) {
+        QQuickItem* found = visible_button_under(gallery, name);
+        INFO("button " << name.toStdString());
+        REQUIRE(found != nullptr);
+        return found;
     };
     QQuickItem* edit = button(QStringLiteral("themeEditDesign"));
     QQuickItem* duplicate = button(QStringLiteral("themeDuplicate"));
@@ -1102,27 +1093,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     auto* program_well = seventhslide::test::program_well(window);
     REQUIRE(preview_well != nullptr);
     REQUIRE(program_well != nullptr);
-    // The item named ``name`` shown under ``root`` (anywhere in the window,
-    // popups and a list's rows included): found by walking the items.
-    const auto shown_in = [](QQuickItem* root, const QString& name) -> QQuickItem* {
-        std::vector<QQuickItem*> todo{root};
-        while (!todo.empty()) {
-            QQuickItem* item = todo.back();
-            todo.pop_back();
-            if (!item->isVisible()) {
-                continue;
-            }
-            if (item->objectName() == name) {
-                return item;
-            }
-            for (auto* child : item->childItems()) {
-                todo.push_back(child);
-            }
-        }
-        return nullptr;
-    };
     const auto shown = [&](const QString& name) {
-        return shown_in(window->contentItem(), name);
+        return visible_named(window->contentItem(), name);
     };
 
     // One well while the stack has no Preview.
@@ -1221,8 +1193,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Blanked in its own well, what is cued goes live blanked, and what was
     // live comes back as it was; taken back, each blank goes with its side.
     const std::string stack = main.toStdString();
-    auto* cued_blank = shown_in(preview_well, QStringLiteral("transport_blank"));
-    auto* live_blank = shown_in(program_well, QStringLiteral("transport_blank"));
+    auto* cued_blank = visible_named(preview_well, QStringLiteral("transport_blank"));
+    auto* live_blank = visible_named(program_well, QStringLiteral("transport_blank"));
     REQUIRE(cued_blank != nullptr);
     REQUIRE(live_blank != nullptr);
     REQUIRE(cued_blank->isEnabled());
@@ -1280,7 +1252,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(facade.library_show().session().stack_is_frozen(stack));
     CHECK(shown(QStringLiteral("takeHeld")) != nullptr);
-    auto* live_freeze = shown_in(program_well, QStringLiteral("transport_freeze"));
+    auto* live_freeze = visible_named(program_well, QStringLiteral("transport_freeze"));
     REQUIRE(live_freeze != nullptr);
     CHECK(live_freeze->isEnabled());
     CHECK(live_freeze->property("toggled").toBool());

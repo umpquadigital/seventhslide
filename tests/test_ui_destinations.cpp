@@ -42,6 +42,7 @@ using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::qml_object;
+using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 
@@ -765,14 +766,11 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
         }
         return out;
     };
-    const auto button = [&](const char* name) -> QQuickItem* {
-        for (auto* item : visible_qml_items_of(tab.panel, "AppButton")) {
-            if (item->objectName() == QString::fromLatin1(name)) {
-                return item;
-            }
-        }
-        FAIL("no button " << name);
-        return nullptr;
+    const auto button = [&](const char* name) {
+        QQuickItem* found = visible_button_under(tab.panel, QString::fromLatin1(name));
+        INFO("button " << name);
+        REQUIRE(found != nullptr);
+        return found;
     };
 
     // Stage, the last added, is selected: it can go up, not down.
@@ -897,12 +895,7 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
     QTest::qWait(50);
 
     const auto count = [&] { return tab.dests->property("destinations").toList().size(); };
-    QQuickItem* remove = nullptr;
-    for (auto* item : visible_qml_items_of(tab.panel, "AppButton")) {
-        if (item->objectName() == QStringLiteral("destinationRemove")) {
-            remove = item;
-        }
-    }
+    QQuickItem* remove = visible_button_under(tab.panel, QStringLiteral("destinationRemove"));
     REQUIRE(remove != nullptr);
     auto* confirm = ui.window()->findChild<QQuickItem*>(QStringLiteral("destinationRemoveConfirm"));
     REQUIRE(confirm != nullptr);

@@ -46,20 +46,10 @@ using seventhslide::db::SignageRepository;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::qml_object;
+using seventhslide::test::visible_named;
 using namespace seventhslide::test::ui;
 
 namespace {
-
-/// The visible item named ``name`` under ``root``; null for none.
-QQuickItem* visible_named(QQuickItem* root, const char* name)
-{
-    for (QQuickItem* item : seventhslide::test::visible_items_of(root, "QQuickItem")) {
-        if (item->objectName() == QLatin1String(name)) {
-            return item;
-        }
-    }
-    return nullptr;
-}
 
 /// The item named ``name`` in ``root``'s visual tree, shown or not; null
 /// for none.
@@ -172,14 +162,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     REQUIRE(stacks != nullptr);
     CHECK(stacks->property("loopsKept").toBool());
     auto* sheet = qobject_cast<QQuickItem*>(app_settings);
-    const auto loop_toggle = [sheet] {
-        for (QQuickItem* item : seventhslide::test::visible_items_of(sheet, "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("stackLoop")) {
-                return item;
-            }
-        }
-        return static_cast<QQuickItem*>(nullptr);
-    };
+    const auto loop_toggle = [sheet] { return visible_named(sheet, "stackLoop"); };
     // A new program's stack loops; switched off in its row, it does not.
     REQUIRE(loop_toggle() != nullptr);
     CHECK(loop_toggle()->property("checked").toBool());
@@ -348,19 +331,11 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     REQUIRE(panel != nullptr);
     CHECK(panel->property("scheduleShown").toBool());
     auto* window_item = qobject_cast<QQuickItem*>(panel);
-    const auto named = [window_item](const char* name) {
-        for (QQuickItem* item : seventhslide::test::visible_items_of(window_item, "QQuickItem")) {
-            if (item->objectName() == QString::fromLatin1(name)) {
-                return item;
-            }
-        }
-        return static_cast<QQuickItem*>(nullptr);
-    };
     // The entry's row says how long it plays, and when.
-    auto* line = named("entryLine");
+    auto* line = visible_named(window_item, "entryLine");
     REQUIRE(line != nullptr);
     CHECK(line->property("text").toString() == QStringLiteral("8 s a step · Now – Forever"));
-    REQUIRE(named("entrySettingsButton") != nullptr);
+    REQUIRE(visible_named(window_item, "entrySettingsButton") != nullptr);
     // Run is the Controller's, in Auto's place.
     QObject* controller = ui.find_component("ControllerColumn");
     REQUIRE(controller != nullptr);
@@ -393,17 +368,8 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     REQUIRE(QMetaObject::invokeMethod(starts, "choose", Q_ARG(QVariant, true), Q_ARG(QVariant, today)));
     CHECK(starts->property("at").toString().endsWith(QStringLiteral("T09:00:00")));
     // Its day, month and year fields show.
-    const auto visible_named = [&](const char* name) {
-        for (QQuickItem* item :
-             seventhslide::test::visible_items_of(qobject_cast<QQuickItem*>(settings), "QQuickItem")) {
-            if (item->objectName() == QLatin1String(name)) {
-                return true;
-            }
-        }
-        return false;
-    };
-    CHECK(visible_named("entryStartsD"));
-    CHECK(visible_named("entryStartsY"));
+    CHECK(visible_named(qobject_cast<QQuickItem*>(settings), "entryStartsD") != nullptr);
+    CHECK(visible_named(qobject_cast<QQuickItem*>(settings), "entryStartsY") != nullptr);
     starts->setProperty("day", QStringLiteral("30"));
     starts->setProperty("month", QStringLiteral("02"));
     starts->setProperty("year", QStringLiteral("20"));

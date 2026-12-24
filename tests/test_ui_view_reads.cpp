@@ -76,6 +76,7 @@ using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_button_under;
+using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
@@ -1373,17 +1374,6 @@ TEST_CASE("Service Settings: General keeps a time written as the locale writes i
 }
 
 namespace {
-
-/// The visible item under ``root`` named ``name``; null when there is none.
-QQuickItem* visible_named(QQuickItem* root, const QString& name)
-{
-    for (QQuickItem* item : seventhslide::test::visible_items_of(root, "QQuickItem")) {
-        if (item->objectName() == name) {
-            return item;
-        }
-    }
-    return nullptr;
-}
 
 /// Service Settings' Audio tile for output ``output_id``, shown on its
 /// Themes page; null when it is not.
