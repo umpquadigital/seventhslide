@@ -52,6 +52,9 @@ using seventhslide::test::oracle_dir;
 /// What the sessions here measure text with. It holds no state.
 ApproxTextMeasurer g_measurer;
 
+/// The stack every session starts with.
+const std::string main_id{seventhslide::model::k_default_stack_id};
+
 /// The output "Main", with the id "out-main".
 [[nodiscard]] OutputConfig main_output()
 {
@@ -70,9 +73,7 @@ seventhslide::model::StackMutationResult add_stack(Session& session, const char*
     auto added = seventhslide::model::add_stack(stacks, name, icon);
     REQUIRE(added.ok);
     if (behind_main) {
-        REQUIRE(seventhslide::model::reorder_stacks(
-                    stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                    .ok);
+        REQUIRE(seventhslide::model::reorder_stacks(stacks, {added.id, main_id}).ok);
     }
     session.set_stacks(std::move(stacks), session.type_defaults());
     return added;
@@ -350,26 +351,6 @@ TEST_CASE("An output switched off is left out of the build; media clears slides"
     REQUIRE(session.focused_stack().program.last_build().outputs[0].slide_count() == 0);
 }
 
-TEST_CASE("Session play_bible and clear_all_stacks", "[session]")
-{
-    Session session(g_measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}});
-    session.set_outputs({oc});
-
-    seventhslide::model::BiblePassage bible;
-    bible.chapter = 1;
-    bible.verses = {{1, "In the beginning."}};
-    session.play_bible(bible);
-    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Bible);
-    REQUIRE(session.focused_stack().program.player().total_lines() >= 1);
-    REQUIRE(session.focused_stack().program.player().all_line_labels()[0] == "1:1");
-
-    session.clear_all_stacks();
-    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Empty);
-    REQUIRE(session.focused_stack().program.player().total_lines() == 0);
-}
-
 TEST_CASE("Session bible chrome and scene extras", "[session]")
 {
     Session session(g_measurer);
@@ -383,7 +364,10 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     bible.ref = "John 3:16";
     bible.version = "KJV";
     session.play_bible(bible);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Bible);
     REQUIRE(session.focused_stack().program.bible_mode_active());
+    REQUIRE(session.focused_stack().program.player().total_lines() >= 1);
+    REQUIRE(session.focused_stack().program.player().all_line_labels().at(0) == "3:16");
     REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.at("reference") == "John 3:16");
     REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.at("version") == "KJV");
 
@@ -394,6 +378,8 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     REQUIRE(frames[0].text.has_value());
 
     session.clear_all_stacks();
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Empty);
+    REQUIRE(session.focused_stack().program.player().total_lines() == 0);
     REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.empty());
 }
 
@@ -889,7 +875,7 @@ TEST_CASE("Session composites two occupied stacks back to front", "[session][sta
     song.title = "Hymn";
     song.lyrics = "---[Verse:1]---\nPraise\n";
     song.verse_order = "v1";
-    session.play_song(std::move(song), std::string(seventhslide::model::k_default_stack_id));
+    session.play_song(std::move(song), main_id);
 
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 1);
@@ -930,7 +916,6 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
           "[session][stacks][preview]")
 {
     using seventhslide::session::StackSide;
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Session session(g_measurer);
     session.set_outputs({main_output()});
@@ -994,7 +979,7 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
 
     OutputConfig sanctuary;
     sanctuary.name = "Sanctuary";
-    sanctuary.enabled_stack_ids = {std::string(seventhslide::model::k_default_stack_id)};
+    sanctuary.enabled_stack_ids = {main_id};
     OutputConfig foyer;
     foyer.name = "Foyer";
     foyer.enabled_stack_ids = {added.id};
@@ -1003,7 +988,7 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
     Song song;
     song.lyrics = "---[Verse:1]---\nPraise\n";
     song.verse_order = "v1";
-    session.play_song(std::move(song), std::string(seventhslide::model::k_default_stack_id));
+    session.play_song(std::move(song), main_id);
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
@@ -1022,7 +1007,6 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     Session session(g_measurer);
 
     const auto added = add_stack(session, "Titles", "titles");
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     OutputConfig sanctuary;
     sanctuary.name = "Sanctuary";
@@ -1067,7 +1051,6 @@ TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[se
 {
     Session session(g_measurer);
     session.set_outputs({main_output()});
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, main_id);
     REQUIRE(session.toggle_stack_freeze(main_id));
@@ -1104,7 +1087,7 @@ TEST_CASE("An output with no size of its own presents every frame on the referen
     Song song;
     song.lyrics = "---[Verse:1]---\nPraise\n";
     song.verse_order = "v1";
-    session.play_song(std::move(song), std::string(seventhslide::model::k_default_stack_id));
+    session.play_song(std::move(song), main_id);
     const auto live = session.scene_frames().at(0);
     REQUIRE(live.mode != seventhslide::scene::SceneMode::Empty);
     CHECK(live.canvas_width == reference.width);
@@ -1117,8 +1100,7 @@ TEST_CASE("Session frozen output leaves a type out at once, and holds it for com
     Session session(g_measurer);
     session.set_outputs({main_output()});
 
-    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}},
-                       std::string(seventhslide::model::k_default_stack_id));
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, main_id);
     REQUIRE(session.toggle_output_freeze("out-main"));
     REQUIRE(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
 
@@ -1138,7 +1120,6 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     Session session(g_measurer);
 
     const auto added = add_stack(session, "Top", "titles");
-    const std::string back_id(seventhslide::model::k_default_stack_id);
 
     OutputConfig sanctuary;
     sanctuary.name = "Sanctuary";
@@ -1165,7 +1146,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
 
     // The video on top has the output's picture to itself. The output leaving
     // it out keeps the moving background behind its song.
-    session.play_song(song(), back_id);
+    session.play_song(song(), main_id);
     session.play_media(video(), added.id);
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1176,7 +1157,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     CHECK(frames[1].background.video == "/static/loop.mp4");
 
     // Alone on the output, the same.
-    REQUIRE(session.clear_stack(back_id));
+    REQUIRE(session.clear_stack(main_id));
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
     REQUIRE(frames[0].stacked_below.empty());
@@ -1186,7 +1167,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     REQUIRE(session.clear_stack(added.id));
 
     // Under a song, the song's background is on top of it, and still plays.
-    session.play_media(video(), back_id);
+    session.play_media(video(), main_id);
     session.play_song(song(), added.id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1239,12 +1220,12 @@ TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
     Song main_song;
     main_song.lyrics = "---[Verse:1]---\nAlpha\n[---][---]\nBeta\n";
     main_song.verse_order = "v1";
-    session.play_song(main_song, std::string(seventhslide::model::k_default_stack_id));
-    REQUIRE(session.focused_stack_id() == seventhslide::model::k_default_stack_id);
+    session.play_song(main_song, main_id);
+    REQUIRE(session.focused_stack_id() == main_id);
 
     REQUIRE(session.next_slide_on({added.id}));
     REQUIRE(session.runtime({added.id})->player().line_cursor() > 0);
-    REQUIRE(session.focused_stack_id() == seventhslide::model::k_default_stack_id);
+    REQUIRE(session.focused_stack_id() == main_id);
     REQUIRE(session.jump_to_line_on({added.id}, 0));
     REQUIRE(session.runtime({added.id})->player().line_cursor() == 0);
 
@@ -1255,7 +1236,7 @@ TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
                  {"verse_order", "v1"},
                  {"stack_id", added.id}};
     session.open_service(1, {}, {item});
-    session.play_song(main_song, std::string(seventhslide::model::k_default_stack_id));
+    session.play_song(main_song, main_id);
     const auto focused_before = session.focused_stack_id();
     REQUIRE(session.select_service_item(0, false));
     REQUIRE(session.focused_stack_id() == focused_before);
@@ -1282,13 +1263,12 @@ TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[se
     pinned.data = {{"title", "Pinned"},
                    {"lyrics", "---[Verse:1]---\nOne\n"},
                    {"verse_order", "v1"},
-                   {"stack_id", std::string(seventhslide::model::k_default_stack_id)}};
+                   {"stack_id", main_id}};
     session.open_service(1, {}, {pinned});
     REQUIRE(session.select_service_item(0));
-    REQUIRE(session.focused_stack_id() == seventhslide::model::k_default_stack_id);
-    REQUIRE(session.resolve_planned_stack("song",
-                                          seventhslide::model::service_item_stack_id(pinned))
-            == seventhslide::model::k_default_stack_id);
+    REQUIRE(session.focused_stack_id() == main_id);
+    REQUIRE(session.resolve_planned_stack("song", seventhslide::model::service_item_stack_id(pinned))
+            == main_id);
     REQUIRE(session.resolve_target_stack("song") == added.id);
 }
 
@@ -1297,7 +1277,6 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
 {
     using seventhslide::session::Land;
     using seventhslide::session::StackSide;
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Session session(g_measurer);
     session.set_outputs({main_output()});
@@ -1363,44 +1342,6 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     CHECK_FALSE(session.send_service_item_to(9, lobby.id));
 }
 
-TEST_CASE("Session also-play fires a companion onto another stack", "[session][stacks]")
-{
-    Session session(g_measurer);
-    session.set_outputs({main_output()});
-
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    REQUIRE(seventhslide::model::reorder_stacks(
-                stacks, {added.id, std::string(seventhslide::model::k_default_stack_id)})
-                .ok);
-    auto defaults = session.type_defaults();
-    defaults.for_type("image") = added.id;
-    session.set_stacks(stacks, defaults);
-
-    ServiceItem song;
-    song.item_id = 1;
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"},
-                 {"lyrics", "---[Verse:1]---\nOne\n"},
-                 {"verse_order", "v1"},
-                 {"also_play", json::array({2})}};
-
-    ServiceItem image;
-    image.item_id = 2;
-    image.item_type = "image";
-    image.data = {{"filename", "loop.jpg"}};
-
-    session.open_service(1, {}, {song, image});
-    REQUIRE(session.also_play_list_error(1, {2}).empty());
-    REQUIRE_FALSE(session.also_play_list_error(1, {1}).empty());
-    REQUIRE(session.select_service_item(0));
-    REQUIRE(session.focused_stack_id() == seventhslide::model::k_default_stack_id);
-    REQUIRE(session.service_item_index() == 0);
-    REQUIRE(session.runtime({std::string(seventhslide::model::k_default_stack_id)})->occupied());
-    REQUIRE(session.runtime({added.id})->occupied());
-}
-
 TEST_CASE("Session also-play fires the whole set from any member", "[session][stacks]")
 {
     Session session(g_measurer);
@@ -1435,12 +1376,22 @@ TEST_CASE("Session also-play fires the whole set from any member", "[session][st
     REQUIRE(session.also_play_set(1) == std::vector<std::int64_t>{1, 2});
     REQUIRE(session.also_play_set(2) == std::vector<std::int64_t>{1, 2});
     REQUIRE(session.also_play_set(3).empty());
+    REQUIRE(session.also_play_list_error(1, {2}).empty());
+    REQUIRE_FALSE(session.also_play_list_error(1, {1}).empty());
 
     // The image holds no link of its own, yet it still takes the song live.
     REQUIRE(session.select_service_item(1));
     REQUIRE(session.focused_stack_id() == added.id);
     REQUIRE(session.runtime({added.id})->service_item_id() == 2);
-    REQUIRE(session.runtime({std::string(seventhslide::model::k_default_stack_id)})->service_item_id() == 1);
+    REQUIRE(session.runtime({main_id})->service_item_id() == 1);
+
+    // The song takes the image live too, and the focus goes to the song's stack.
+    session.clear_all_stacks();
+    REQUIRE(session.select_service_item(0));
+    REQUIRE(session.focused_stack_id() == main_id);
+    REQUIRE(session.service_item_index() == 0);
+    REQUIRE(session.runtime({main_id})->occupied());
+    REQUIRE(session.runtime({added.id})->occupied());
 }
 
 TEST_CASE("Session also-play skips a companion that resolves to the same stack", "[session][stacks]")
@@ -1482,7 +1433,6 @@ using seventhslide::test::Players;
 /// that audio plays on by default.
 struct AudioSession {
     Session session{g_measurer};
-    std::string main_id{seventhslide::model::k_default_stack_id};
     std::string audio_id;
 
     AudioSession()
@@ -1520,7 +1470,6 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
     session.set_outputs({oc});
 
     const auto lobby = add_stack(session, "Lobby", "info");
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Players players;
     session.play_media({ContentKind::Video, {{"filename", "back.mp4"}}}, main_id);
@@ -1562,7 +1511,6 @@ TEST_CASE("Playing a second video on a stack starts it fresh", "[session][stacks
     auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     CountingPlayer player;
     session.play_media({ContentKind::Video, {{"filename", "first.mp4"}}}, main_id);
@@ -1588,7 +1536,6 @@ TEST_CASE("Play on media that played to its end starts it over", "[session][stac
     auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     CountingPlayer player;
     session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
@@ -1620,7 +1567,6 @@ TEST_CASE("Each stack's video transport drives its own player", "[session][stack
     session.set_outputs({oc});
 
     const auto lobby = add_stack(session, "Lobby", "info");
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     Players players;
     session.play_media({ContentKind::Video, {{"filename", "back.mp4"}}}, main_id);
@@ -1647,7 +1593,7 @@ TEST_CASE("Audio plays on its own default stack and adds no picture", "[session]
 {
     AudioSession t;
     auto& session = t.session;
-    session.play_song(one_line_song(), t.main_id);
+    session.play_song(one_line_song(), main_id);
     const auto song_only = session.scene_frames();
     REQUIRE(song_only.size() == 1);
 
@@ -1659,9 +1605,9 @@ TEST_CASE("Audio plays on its own default stack and adds no picture", "[session]
     REQUIRE_FALSE(audio->video_mode_active());
     REQUIRE(audio->playback().filename == "hymn.mp3");
     REQUIRE(audio->playback().is_playing);
-    REQUIRE_FALSE(session.runtime({t.main_id})->audio_mode_active());
+    REQUIRE_FALSE(session.runtime({main_id})->audio_mode_active());
     // The song is still live behind it.
-    REQUIRE(session.runtime({t.main_id})->content_kind() == ContentKind::Song);
+    REQUIRE(session.runtime({main_id})->content_kind() == ContentKind::Song);
 
     // The audio stack is in front, yet every output shows exactly what it
     // showed with the song alone, and reports the song's mode.
@@ -1731,9 +1677,9 @@ TEST_CASE("Each video or audio item is one instance while it stays", "[session][
     AudioSession t;
     auto& session = t.session;
     session.play_media({ContentKind::Audio, {{"filename", "bed.mp3"}}}, t.audio_id);
-    session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, t.main_id);
+    session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
     const auto* bed = session.runtime({t.audio_id});
-    const auto* clip = session.runtime({t.main_id});
+    const auto* clip = session.runtime({main_id});
     const auto first = bed->media_instance();
     REQUIRE(first != 0);
     REQUIRE(clip->media_instance() != 0);
@@ -1771,20 +1717,20 @@ TEST_CASE("A stack frozen before audio arrives keeps its picture", "[session][st
 {
     AudioSession t;
     auto& session = t.session;
-    session.play_song(one_line_song(), t.main_id);
+    session.play_song(one_line_song(), main_id);
     const auto showing = session.scene_frames();
-    REQUIRE(session.toggle_stack_freeze(t.main_id));
+    REQUIRE(session.toggle_stack_freeze(main_id));
 
     // Audio replaces the song on the frozen stack: the sound plays, and the
     // output keeps what it held until the stack is unfrozen.
-    session.play_media({ContentKind::Audio, {{"filename", "a.mp3"}}}, t.main_id);
-    REQUIRE(session.runtime({t.main_id})->audio_mode_active());
+    session.play_media({ContentKind::Audio, {{"filename", "a.mp3"}}}, main_id);
+    REQUIRE(session.runtime({main_id})->audio_mode_active());
     auto held = session.scene_frames();
     REQUIRE(held.size() == 1);
     REQUIRE(held.front().mode == seventhslide::scene::SceneMode::Song);
     REQUIRE(held.front().text == showing.front().text);
 
-    REQUIRE(session.toggle_stack_freeze(t.main_id));
+    REQUIRE(session.toggle_stack_freeze(main_id));
     REQUIRE(session.scene_frames().front().mode == seventhslide::scene::SceneMode::Empty);
 }
 
@@ -1797,12 +1743,12 @@ TEST_CASE("Each audio stack has its own player, alongside the video", "[session]
     CountingPlayer video;
     Players players{&video};
     session.set_players(players.source());
-    session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, t.main_id);
+    session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
     session.play_media({ContentKind::Audio, {{"filename", "bed.mp3"}}}, t.audio_id);
     session.play_media({ContentKind::Audio, {{"filename", "lobby.mp3"}}}, lobby.id);
     session.attach_players();
 
-    REQUIRE(session.runtime({t.main_id})->media_player() == &video);
+    REQUIRE(session.runtime({main_id})->media_player() == &video);
     REQUIRE(players.audio.size() == 2);
     auto* bed = session.runtime({t.audio_id});
     auto* lobby_stack = session.runtime({lobby.id});
@@ -1865,14 +1811,14 @@ TEST_CASE("Audio links with other service items through Also play", "[session][s
 
     // A song that also plays audio: both go live, each on its own stack.
     REQUIRE(session.select_service_item(0));
-    REQUIRE(session.runtime({t.main_id})->content_kind() == ContentKind::Song);
+    REQUIRE(session.runtime({main_id})->content_kind() == ContentKind::Song);
     REQUIRE(session.runtime({t.audio_id})->audio_mode_active());
     REQUIRE(session.runtime({t.audio_id})->playback().filename == "bed.mp3");
 
     // Audio that also plays a song.
     REQUIRE(session.select_service_item(2));
     REQUIRE(session.runtime({t.audio_id})->playback().filename == "prelude.mp3");
-    REQUIRE(session.runtime({t.main_id})->content_kind() == ContentKind::Song);
+    REQUIRE(session.runtime({main_id})->content_kind() == ContentKind::Song);
 }
 
 TEST_CASE("Session refresh_freeform updates only stacks playing that library item", "[session][freeform]")
@@ -1881,7 +1827,6 @@ TEST_CASE("Session refresh_freeform updates only stacks playing that library ite
     session.set_outputs({main_output()});
 
     const auto lobby = add_stack(session, "Lobby", "info");
-    const std::string main_id(seventhslide::model::k_default_stack_id);
 
     const auto library_freeform = [](std::int64_t id, const std::string& name) {
         LiveFreeformContent live;

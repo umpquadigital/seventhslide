@@ -42,20 +42,18 @@ using seventhslide::test::chip_pack;
 using seventhslide::test::input_for;
 using seventhslide::test::load_json;
 using seventhslide::test::song_input;
+using seventhslide::test::use_song_theme;
 
 namespace {
 
 using seventhslide::test::oracle_dir;
 
-/// A text theme whose Titles context holds one ``{song-title}`` box.
-ThemeEntry titled_text_theme(std::string id)
+/// A text theme's style, whose Titles context holds one ``{song-title}`` box.
+json titled_style()
 {
     auto box = seventhslide::test::title_text_element();
     box.object.font_size = 64;
-
-    ThemeEntry text{.id = std::move(id), .name = "Titles",
-                    .style = seventhslide::test::style_with_titles(json::object(), {box})};
-    return text;
+    return seventhslide::test::style_with_titles(json::object(), {box});
 }
 
 /// A one-slide Freeform item per deck, each holding a ``{title}`` = "Hello" box.
@@ -74,6 +72,34 @@ seventhslide::freeform::Document hello_document(const std::vector<std::string>& 
     doc.fields["title"] = "Hello";
     seventhslide::freeform::normalize(doc);
     return doc;
+}
+
+/// Whether the slide ``rt`` shows at cursor ``row`` has a line containing ``text``.
+[[nodiscard]] bool slide_at_row_shows(const seventhslide::build::OutputRuntime& rt, int row,
+                                      const std::string& text)
+{
+    const int slide = rt.line_to_slide.at(static_cast<std::size_t>(row));
+    for (const int idx : rt.layout.groups.at(static_cast<std::size_t>(slide)).indices) {
+        if (rt.layout.lines.at(static_cast<std::size_t>(idx)).text.find(text)
+            != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Each slide's lines, as layout has them.
+[[nodiscard]] std::vector<std::vector<std::string>> slide_lines(
+    const seventhslide::build::OutputRuntime& rt)
+{
+    std::vector<std::vector<std::string>> out;
+    for (const auto& group : rt.layout.groups) {
+        auto& slide = out.emplace_back();
+        for (const int idx : group.indices) {
+            slide.push_back(rt.layout.lines.at(static_cast<std::size_t>(idx)).text);
+        }
+    }
+    return out;
 }
 
 } // namespace
@@ -238,13 +264,8 @@ TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo o
 
 TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
 {
-    const ThemeEntry text = titled_text_theme("t1");
-
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
-    oc.song_themes = {text};
+    OutputConfig oc{.id = "out-main", .name = "Main"};
+    use_song_theme(oc, titled_style());
 
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
     in.song.title = "A Mighty Fortress";
@@ -296,17 +317,12 @@ TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[s
 
 TEST_CASE("a theme with its title design switched off paints no title overlay", "[session][title]")
 {
-    ThemeEntry text = titled_text_theme("t1");
-
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+    auto style = titled_style();
+    style["show_title_slides"] = false;
+    OutputConfig oc{.id = "out-main", .name = "Main"};
+    use_song_theme(oc, style);
 
     ApproxTextMeasurer measurer;
-
-    text.style["show_title_slides"] = false;
-    oc.song_themes = {text};
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
     in.song.title = "A Mighty Fortress";
     const auto off = build_slides(in, measurer);
@@ -319,8 +335,8 @@ TEST_CASE("a theme with its title design switched off paints no title overlay", 
 
     // The switch is not a delete: the same theme, switched back on, still has
     // its title design to paint.
-    text.style["show_title_slides"] = true;
-    oc.song_themes = {text};
+    style["show_title_slides"] = true;
+    use_song_theme(oc, style);
     in.outputs = {oc};
     const auto on = build_slides(in, measurer);
     REQUIRE(on.outputs[0].layout.groups[0].is_title);
@@ -333,21 +349,14 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
     // Two outputs, two theme libraries, one line cursor. The output that keeps
     // its title design still paints it; the one that switched its own off does
     // not - and the slides stay in step, because the cue is the song's.
-    ThemeEntry main_text = titled_text_theme("t1");
-    ThemeEntry stage_text = titled_text_theme("t2");
-    stage_text.style["show_title_slides"] = false;
+    OutputConfig main_oc{.id = "out-main", .name = "Main"};
+    use_song_theme(main_oc, titled_style());
 
-    OutputConfig main_oc;
-    main_oc.name = "Main";
-    main_oc.id = "out-main";
-    main_oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
-    main_oc.song_themes = {main_text};
-
-    OutputConfig stage_oc = main_oc;
-    stage_oc.name = "Stage";
-    stage_oc.id = "out-stage";
-    stage_oc.category_defaults = json{{"song", {{"theme", "t2"}}}};
-    stage_oc.song_themes = {stage_text};
+    ThemeEntry off{.id = "t2", .name = "Off", .style = titled_style()};
+    off.style["show_title_slides"] = false;
+    OutputConfig stage_oc{.id = "out-stage", .name = "Stage"};
+    stage_oc.category_defaults = {{"song", {{"theme", "t2"}}}};
+    stage_oc.song_themes = {off};
 
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {main_oc, stage_oc});
     in.song.title = "A Mighty Fortress";
@@ -430,7 +439,6 @@ TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_
         "TH1 v1 TH2 c1", {oc});
     in.song.theme_map = chip_pack("TH1 v1 TH2 c1", {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
                                                     {"TH2", {{"theme", "t-b"}, {"bg", "b-b"}}}});
-    in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -500,7 +508,6 @@ TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][t
                                   {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
                                    {"TH2", {{"theme", "t-b"}}},
                                    {"TH3", {{"bg", "@above"}}}});
-    in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -534,7 +541,6 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
         "TH1 v1 TH2 v2", {oc});
     in.song.theme_map =
         chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
-    in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -545,18 +551,7 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     REQUIRE_FALSE(first.is_title);
     REQUIRE(first.active_count == 1);
     REQUIRE(first.indices.size() >= 3);
-
-    bool saw_next_theme_line = false;
-    for (int idx : first.indices) {
-        if (idx < 0 || idx >= static_cast<int>(rt.layout.lines.size())) {
-            continue;
-        }
-        if (rt.layout.lines[static_cast<std::size_t>(idx)].text.find("Third")
-            != std::string::npos) {
-            saw_next_theme_line = true;
-        }
-    }
-    REQUIRE(saw_next_theme_line);
+    REQUIRE(slide_at_row_shows(rt, 0, "Third"));
 
     const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
@@ -641,19 +636,10 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.front();
-    const auto shown_on = [&](std::size_t slide) {
-        std::vector<std::string> out;
-        for (const int idx : rt.layout.groups.at(slide).indices) {
-            out.push_back(rt.layout.lines.at(static_cast<std::size_t>(idx)).text);
-        }
-        return out;
-    };
     // The title slide borrows the first slide's lines, and no more.
-    REQUIRE(rt.layout.groups.size() == 4);
-    CHECK(shown_on(0) == std::vector<std::string>{"One", "Two"});
-    CHECK(shown_on(1) == std::vector<std::string>{"One", "Two"});
-    CHECK(shown_on(2) == std::vector<std::string>{"Three"});
-    CHECK(shown_on(3) == std::vector<std::string>{"Four", "Five"});
+    REQUIRE(slide_lines(rt)
+            == std::vector<std::vector<std::string>>{
+                {"One", "Two"}, {"One", "Two"}, {"Three"}, {"Four", "Five"}});
     // The other lines' type is not used: the title's lines look as they will.
     CHECK(rt.theme.song.other_lines.color == "#ffcc00");
 
@@ -687,14 +673,8 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
     title.object.paragraph.margins.left = 12;
     title.object.paragraph.grow_to_fit = true;
     title.object.effects.text_outline = {.color = "#123456", .width = 2};
-    ThemeEntry titled = titled_text_theme("t1");
-    titled.style = seventhslide::test::style_with_titles(json::object(), {title});
-
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
-    oc.song_themes = {titled};
+    OutputConfig oc{.id = "out-main", .name = "Main"};
+    use_song_theme(oc, seventhslide::test::style_with_titles(json::object(), {title}));
     auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
     in.song.title = "Hope";
     const auto built = build_slides(in, measurer);
@@ -734,34 +714,6 @@ TEST_CASE("paging does not mix active lines across a theme chip", "[session][the
 }
 
 namespace {
-
-/// Whether the slide ``rt`` shows at cursor ``row`` has a line containing ``text``.
-[[nodiscard]] bool slide_at_row_shows(const seventhslide::build::OutputRuntime& rt, int row,
-                                      const std::string& text)
-{
-    const int slide = rt.line_to_slide.at(static_cast<std::size_t>(row));
-    for (const int idx : rt.layout.groups.at(static_cast<std::size_t>(slide)).indices) {
-        if (rt.layout.lines.at(static_cast<std::size_t>(idx)).text.find(text)
-            != std::string::npos) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/// Each slide's lines, as layout has them.
-[[nodiscard]] std::vector<std::vector<std::string>> slide_lines(
-    const seventhslide::build::OutputRuntime& rt)
-{
-    std::vector<std::vector<std::string>> out;
-    for (const auto& group : rt.layout.groups) {
-        auto& slide = out.emplace_back();
-        for (const int idx : group.indices) {
-            slide.push_back(rt.layout.lines.at(static_cast<std::size_t>(idx)).text);
-        }
-    }
-    return out;
-}
 
 [[nodiscard]] OutputConfig song_box(std::string id, int width_px, int lines_high)
 {
@@ -823,7 +775,6 @@ TEST_CASE("Song outputs walk the same rows when one box splits a long line", "[s
                          "certainly not fit in the small lower third box at all, it keeps going "
                          "and going and going.\nLine three\nLine four\nLine five",
                          "v1", {song_box("big", 1800, 4), song_box("small", 900, 2)});
-    in.song.title = "T";
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
     const auto& big = built.outputs[0];
@@ -854,7 +805,6 @@ TEST_CASE("A chord-only line keeps its row on outputs that hide chords", "[slide
     auto main = song_box("main", 1800, 1);  // one line a slide, chords hidden
     auto in = song_input("---[Verse:1]---\nFirst line\n[G] [D] [Em]\nSecond line", "v1",
                          {stage, main});
-    in.song.title = "T";
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
 
@@ -938,7 +888,6 @@ TEST_CASE("An output shows the slides at the end of a chain of outputs", "[slide
     show_slides_of(main, "main");
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\nLine three\nLine four", "v1",
                          {band, stage, main});
-    in.song.title = "T";
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[2].slide_count() == 2);
     CHECK_FALSE(built.outputs[2].follows_breaks(0));
@@ -970,7 +919,6 @@ TEST_CASE("A song output stays on another's empty slide until it has a line of i
     auto in = song_input("---[Verse:1]---\nFirst line\n[G] [D] [Em]\n"
                          "---[Verse:2]---\n[G] [D] [Em]\nSecond line",
                          "TH1 v1 TH2 v2", {stage_with_own_and_led(), main});
-    in.song.title = "T";
     in.song.theme_map = stage_theme_chips(in.song.verse_order, {"led", "own"});
     const auto built = build_slides(in, measurer);
     CHECK(slide_lines(built.outputs[0])
@@ -987,7 +935,6 @@ TEST_CASE("A song output shows another's slides while its theme says so",
                          "---[Verse:3]---\nC one\nC two\nC three\nC four",
                          "TH1 v1 TH2 v2 TH3 v3",
                          {stage_with_own_and_led(), song_box("main", 1800, 4)});
-    in.song.title = "T";
     in.song.theme_map = stage_theme_chips(in.song.verse_order, {"own", "led", "own"});
     const auto built = build_slides(in, measurer);
     const auto& stage_rt = built.outputs[0];
@@ -1010,7 +957,6 @@ TEST_CASE("A song output showing another's slides splits a line where that one d
                          "certainly not fit in the small lower third box at all, it keeps going "
                          "and going and going.\nLine three\nLine four\nLine five",
                          "v1");
-    in.song.title = "T";
     auto stage = song_box("stage", 1800, 4);
     show_slides_of(stage, "main");
 
@@ -1047,7 +993,6 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
     show_slides_of(band, "main");
     auto in = song_input("---[Verse:1]---\n[G]First line\n[G] [D] [Em]\nSecond line", "v1",
                          {song_box("main", 1800, 1), band});
-    in.song.title = "T";
     const auto built = build_slides(in, measurer);
     const auto& main_rt = built.outputs[0];
     const auto& band_rt = built.outputs[1];
@@ -1122,7 +1067,6 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     show_slides_of(stage, "main");
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\nLine three\nLine four", "v1",
                          {song_box("main", 1800, 4), stage});
-    in.song.title = "T";
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[1].layout.groups.at(0).indices.size() == 4);
 
