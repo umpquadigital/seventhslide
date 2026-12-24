@@ -40,7 +40,6 @@ Row {
     height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
-        first: true
         enabled: tab.dialog.hasSel
         tall: [
             SegmentedControl {
