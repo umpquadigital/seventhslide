@@ -51,6 +51,10 @@ namespace seventhslide::link {
 inline constexpr int k_max_unadmitted = 32;
 inline constexpr int k_max_unadmitted_per_address = 4;
 
+/// ``address``, an IPv4 one seen as IPv6 (``::ffff:``) as IPv4, as a listener
+/// taking both shows it.
+[[nodiscard]] QHostAddress plain_address(const QHostAddress& address);
+
 /// Whether connections from ``a`` and ``b`` count as from one address, for the
 /// limit above: an IPv4 address alone (as ``::ffff:...`` too, as a listener taking
 /// both shows it), an IPv6 one with all of its /64, which one home is given whole.

@@ -46,15 +46,6 @@ void contained(const char* problem, Work&& work)
 
 constexpr auto k_not_looked_over = "The link's connections could not be looked over:";
 
-/// ``address``, an IPv4 one seen as IPv6 (``::ffff:``) as IPv4, as a listener
-/// taking both shows it.
-QHostAddress plain_address(const QHostAddress& address)
-{
-    bool v4 = false;
-    const auto ipv4 = address.toIPv4Address(&v4);
-    return v4 ? QHostAddress(ipv4) : address;
-}
-
 /// ``address`` with ``port``, as the member list writes one ("host:port",
 /// "[v6]:port").
 std::string address_and_port(const QHostAddress& address, std::uint16_t port)
@@ -67,15 +58,17 @@ std::string address_and_port(const QHostAddress& address, std::uint16_t port)
 
 }  // namespace
 
+QHostAddress plain_address(const QHostAddress& address)
+{
+    bool v4 = false;
+    const auto ipv4 = address.toIPv4Address(&v4);
+    return v4 ? QHostAddress(ipv4) : address;
+}
+
 bool same_source(const QHostAddress& a, const QHostAddress& b)
 {
-    const auto plain = [](const QHostAddress& address) {
-        bool v4 = false;
-        const QHostAddress mapped(address.toIPv4Address(&v4));
-        return v4 ? mapped : address;
-    };
-    const auto x = plain(a);
-    const auto y = plain(b);
+    const auto x = plain_address(a);
+    const auto y = plain_address(b);
     if (x.protocol() != y.protocol()) {
         return false;
     }
@@ -90,11 +83,7 @@ Link::Link(sync::Identity me, QObject* parent)
     shared_.pieces.setMaxThreadCount(1);
     shared_.files.setMaxThreadCount(1);
     shared_.entries.setMaxThreadCount(1);
-    shared_.part_free = [this](const std::string& uid) {
-        for (auto* peer : peers_) {
-            peer->fetch_more(uid);
-        }
-    };
+    shared_.part_free = [this](const std::string& uid) { fetch_more(uid); };
     // What this computer could not keep, told, and tried again
     // (``Peer::not_taken``).
     shared_.troubled = [this](const std::string& uid, const std::string& why) {
@@ -227,9 +216,7 @@ void Link::refresh_vouches(const std::string& uid)
         [this, uid](bool) {
             const bool again = refreshing_[uid];
             refreshing_.erase(uid);
-            for (auto* peer : peers_) {
-                peer->fetch_more(uid);
-            }
+            fetch_more(uid);
             if (again) {
                 refresh_vouches(uid);
             }
@@ -420,9 +407,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
         }
         // What it was fetching, another may fetch.
         for (const auto& uid : shared_.fetches.release_all(peer)) {
-            for (auto* other : peers_) {
-                other->fetch_more(uid);
-            }
+            fetch_more(uid);
         }
         share_media_soon();
         peer->deleteLater();

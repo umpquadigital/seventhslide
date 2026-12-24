@@ -1,5 +1,6 @@
 #include "seventhslide/link/discovery.hpp"
 
+#include "seventhslide/link/link.hpp"
 #include "seventhslide/link/reach.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
@@ -144,14 +145,7 @@ void Discovery::read()
         }
         // The address is where it came from: what an announcement says
         // about itself is only its key and its port.
-        auto from = datagram.senderAddress();
-        if (from.protocol() == QAbstractSocket::IPv6Protocol) {
-            bool v4 = false;
-            const QHostAddress mapped(from.toIPv4Address(&v4));
-            if (v4) {
-                from = mapped;
-            }
-        }
+        const auto from = plain_address(datagram.senderAddress());
         if (!(options_.is_local ? options_.is_local(from) : is_local_address(from))) {
             continue;  // from beyond this place's networks, where none goes
         }
