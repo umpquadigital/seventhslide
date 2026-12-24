@@ -1374,7 +1374,6 @@ TEST_CASE("importSongs takes every song format and says what it could not", "[ap
         QString::fromStdString(unreadable.string()),
     });
     CHECK(result.value(QStringLiteral("count")).toInt() == 3);
-    CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Sunday.pro (ProPresenter 7): Format not supported")});
     CHECK(result.value(QStringLiteral("warnings")).toStringList()
@@ -1421,7 +1420,7 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
     const QVariantList chosen{holy.value(QStringLiteral("row")), swing.value(QStringLiteral("row"))};
     const auto result = library->importReadSongs(chosen);
     CHECK(result.value(QStringLiteral("count")).toInt() == 2);
-    CHECK(result.value(QStringLiteral("ok")).toBool());
+    CHECK(result.value(QStringLiteral("errors")).toStringList().isEmpty());
     CHECK(library->songs()->rowCount() == 2);
     CHECK(library->importReadSongs(chosen).value(QStringLiteral("count")).toInt() == 0);
     CHECK(library->songs()->rowCount() == 2);

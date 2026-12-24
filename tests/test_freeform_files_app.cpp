@@ -207,7 +207,6 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto summary = wait_for_read(import, import.readFile(url_of(file)));
     INFO(summary.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
-    CHECK(summary.value(QStringLiteral("kind")).toString() == QStringLiteral("bundle"));
     // Its size as Convert says one, from the same bytes.
     CHECK(summary.value(QStringLiteral("bytesText")).toString()
           == QString::fromStdString(seventhslide::media::format_file_size(
@@ -506,7 +505,6 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto summary = wait_for_read(import, import.readFile(url_of(file)));
     INFO(summary.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
-    CHECK(summary.value(QStringLiteral("kind")).toString() == QStringLiteral("package"));
     const auto service = summary.value(QStringLiteral("service")).toMap();
     CHECK(service.value(QStringLiteral("rows")).toInt() == 7);
     CHECK_FALSE(service.value(QStringLiteral("notes")).toStringList().isEmpty());  // the stack "lyrics"

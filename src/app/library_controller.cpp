@@ -279,12 +279,10 @@ try {
 
 namespace {
 
-/// What an import of ``count`` songs tells QML: {ok, count, errors,
-/// warnings}; ok when there is no error.
+/// What an import of ``count`` songs tells QML: {count, errors, warnings}.
 QVariantMap import_result(int count, const QStringList& errors, const QStringList& warnings = {})
 {
-    return {{QStringLiteral("ok"), errors.isEmpty()},
-            {QStringLiteral("count"), count},
+    return {{QStringLiteral("count"), count},
             {QStringLiteral("errors"), errors},
             {QStringLiteral("warnings"), warnings}};
 }

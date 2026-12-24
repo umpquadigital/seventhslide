@@ -299,11 +299,11 @@ qint64 FreeformImportController::readFile(const QString& url)
     return id;
 }
 
-/// ``{defaultFolderName, kind, items: [{index, name, folder, preview,
-/// refusal}], outputs: [{index, id, name, size, shape, choices: [{id, name,
-/// label}], suggested}], pictures, videos, bytes (and bytesText, as people
-/// read a size: "4.8 MB"), fonts, notIncluded,
-/// service: {name, rows, notes}}``; ``service`` only for a rundown.
+/// ``{defaultFolderName, items: [{index, name, folder, preview, refusal}],
+/// outputs: [{name, size, shape, choices: [{id, label}], suggested}],
+/// pictures, videos, bytes (and bytesText, as people read a size: "4.8 MB"),
+/// fonts, notIncluded, service: {name, rows, notes}}``; ``service`` only for
+/// a rundown.
 QVariantMap FreeformImportController::summary() const
 {
     QVariantMap out;
@@ -312,9 +312,6 @@ QVariantMap FreeformImportController::summary() const
         return out;
     }
     const auto& m = read_->manifest;
-    out.insert(QStringLiteral("kind"), read_->package ? QStringLiteral("package")
-                                       : m.items.size() == 1 ? QStringLiteral("item")
-                                                             : QStringLiteral("bundle"));
     out.insert(QStringLiteral("defaultFolderName"),
                m.items.size() == 1 && !read_->rundown ? QString() : q(read_name_));
 
@@ -341,13 +338,10 @@ QVariantMap FreeformImportController::summary() const
             const auto& lib = outputs[at];
             choices.push_back(QVariantMap{
                 {QStringLiteral("id"), q(lib.id)},
-                {QStringLiteral("name"), q(lib.name)},
                 {QStringLiteral("label"), tr("%1 · %2").arg(q(lib.name), size_text(lib.canvas))},
             });
         }
         rows.push_back(QVariantMap{
-            {QStringLiteral("index"), static_cast<int>(i)},
-            {QStringLiteral("id"), q(o.id)},
             {QStringLiteral("name"), q(o.name)},
             {QStringLiteral("size"), size_text(o.canvas)},
             {QStringLiteral("shape"), q(geom::canvas_aspect_label(o.canvas))},

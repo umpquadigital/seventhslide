@@ -180,8 +180,7 @@ public:
 
     /// Import song files of any kind parse::read_song_file reads (OpenLyrics,
     /// OpenSong, ChordPro, SongSelect, plain text). ``songsImported`` tells
-    /// {count, ok, errors: ["file: why"], warnings: ["title: what was
-    /// dropped"]}.
+    /// {count, errors: ["file: why"], warnings: ["title: what was dropped"]}.
     Q_INVOKABLE qint64 importSongs(const QStringList& local_paths);
 
     /// Read song files and hold their songs, saving nothing yet.
@@ -192,7 +191,7 @@ public:
     Q_INVOKABLE qint64 readSongFiles(const QStringList& local_paths);
 
     /// Save the songs ``readSongFiles`` holds at these ``row``s and let the
-    /// rest go. Returns {count, ok, errors: [..]}.
+    /// rest go. Returns {count, errors: [..]}.
     Q_INVOKABLE QVariantMap importReadSongs(const QVariantList& rows);
 
     /// Let go of the songs ``readSongFiles`` holds.
