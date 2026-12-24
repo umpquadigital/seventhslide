@@ -42,18 +42,13 @@ constexpr QmlField k_song_play_fields[] = {
     {"playSpelling", "play_spelling"},
 };
 
-QVariantMap song_theme_map_to_qvariant(const nlohmann::json& raw)
-{
-    const auto v = to_qvariant(theme::SongThemeMap::from_json(raw).to_json());
-    return v.isValid() ? v.toMap() : QVariantMap{};
-}
-
 }  // namespace
 
 QVariantMap song_to_qml(const model::Song& song)
 {
     auto out = to_qml_fields(song.to_json(), k_song_fields);
-    out.insert(QStringLiteral("themeMap"), song_theme_map_to_qvariant(song.theme_map));
+    out.insert(QStringLiteral("themeMap"),
+               to_qvariant(theme::SongThemeMap::from_json(song.theme_map).to_json()).toMap());
     return out;
 }
 
