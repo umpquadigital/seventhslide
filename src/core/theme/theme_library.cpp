@@ -207,17 +207,8 @@ std::vector<std::string> normalize_theme_tags(const nlohmann::json& raw)
 {
     std::vector<std::string> parts;
     if (raw.is_string()) {
-        std::string s = raw.get<std::string>();
-        std::string cur;
-        for (char c : s) {
-            if (c == ',') {
-                parts.push_back(cur);
-                cur.clear();
-            } else {
-                cur.push_back(c);
-            }
-        }
-        parts.push_back(cur);
+        const auto typed = util::split(raw.get_ref<const std::string&>(), ",");
+        parts.assign(typed.begin(), typed.end());
     } else if (raw.is_array()) {
         parts = json::strings_in(raw);
     } else {

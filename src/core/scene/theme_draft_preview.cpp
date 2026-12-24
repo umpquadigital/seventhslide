@@ -102,14 +102,10 @@ void append_plain_line(SceneTextContent& content,
 [[nodiscard]] std::vector<std::string> sample_song_lines()
 {
     std::vector<std::string> lines;
-    std::string_view rest = k_sample_song_lyrics;
-    while (!rest.empty()) {
-        const auto nl = rest.find('\n');
-        const auto line = rest.substr(0, nl);
+    for (const auto line : util::split(k_sample_song_lyrics, "\n")) {
         if (!line.empty() && !parse::is_verse_header(line)) {
             lines.push_back(layout::lyric_without_chords(line));
         }
-        rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
     }
     return lines;
 }
