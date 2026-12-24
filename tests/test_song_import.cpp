@@ -453,6 +453,18 @@ TEST_CASE("ChordPro without a title takes the first line of words", "[parse][son
         "x.cho", "{key: A}\n[A]Hallelu[E]jah!\nPraise him\n"));
     CHECK(imported.song.title == "Hallelujah");
 
+    // A bracket that is no part of a chord is kept, with the words after it.
+    const auto title_of = [](std::string_view lines) {
+        return only_song(read_song_bytes("x.cho", "{key: G}\n" + std::string(lines))).song.title;
+    };
+    CHECK(title_of("[G]Amazing [D]grace,\nHow sweet\n") == "Amazing grace");
+    CHECK(title_of("Amazing [G grace\nHow sweet\n") == "Amazing [G grace");
+    CHECK(title_of("Amazing] grace\nHow sweet\n") == "Amazing] grace");
+    CHECK(title_of("[[G]]Amazing\nHow sweet\n") == "]Amazing");
+    // Chords alone are no title; with a bracket left open they are words.
+    CHECK(title_of("[G] [D] [C]\n[G]How sweet\n") == "How sweet");
+    CHECK(title_of("[G] [D] [C\n[G]How sweet\n") == "[C");
+
     const auto two = read_song_bytes("x.cho", "{t: One}\nWords\n{new_song}\n{t: Two}\nMore\n");
     REQUIRE(two.songs.size() == 2);
     CHECK(two.songs[0].song.title == "One");
