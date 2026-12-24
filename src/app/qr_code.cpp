@@ -29,12 +29,6 @@ std::optional<qrcodegen::QrCode> encode(const QString& text)
 
 }  // namespace
 
-int extent(const QString& text)
-{
-    const auto code = encode(text);
-    return code ? code->getSize() + 2 * k_quiet_zone : 0;
-}
-
 QString svg(const QString& text)
 {
     const auto code = encode(text);
@@ -80,7 +74,8 @@ QString QrCode::url(const QString& text) const
 
 int QrCode::extent(const QString& text) const
 {
-    return qr_code::extent(text);
+    const auto code = qr_code::encode(text);
+    return code ? code->getSize() + 2 * qr_code::k_quiet_zone : 0;
 }
 
 }  // namespace seventhslide::app
