@@ -17,8 +17,8 @@
 #include "line_map_model.hpp"
 #include "service_list_model.hpp"
 #include "service_item_model.hpp"
-#include "facade_helpers.hpp"
 #include "memory_rundown_rows.hpp"
+#include "session_facade_fixture.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/content.hpp>
@@ -44,34 +44,12 @@
 
 using seventhslide::app::LineMapModel;
 using seventhslide::app::ServiceItemModel;
-using seventhslide::app::SessionFacade;
-using seventhslide::model::OutputConfig;
-using seventhslide::model::ServiceItem;
-using seventhslide::model::Song;
-using seventhslide::test::MemoryFacade;
+using seventhslide::test::facade::demo_song;
+using seventhslide::test::facade::make_main;
+using seventhslide::test::memory_rows;
 using seventhslide::test::new_stack;
 
 namespace {
-
-OutputConfig make_main()
-{
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    return oc;
-}
-
-Song demo_song()
-{
-    Song song;
-    song.title = "Test Song";
-    song.lyrics =
-        "[V1]\nPraise to the Lord\nThe Almighty\n\n[V2]\nO my soul praise Him\nFor He is "
-        "thy health";
-    song.verse_order = "v1 v2";
-    return song;
-}
 
 ServiceItem make_song_item(std::string title)
 {
@@ -418,10 +396,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("First"));
-    items.push_back(make_song_item("Second"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First"), make_song_item("Second")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 2);
@@ -438,9 +413,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     REQUIRE(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
 
     // A different set of rows still resets.
-    std::vector<ServiceItem> shorter;
-    shorter.push_back(make_song_item("First"));
-    facade.library_show().rundown()->open_rundown(2, seventhslide::test::memory_rows(std::move(shorter)));
+    facade.library_show().rundown()->open_rundown(2, memory_rows({make_song_item("First")}));
     REQUIRE(resets >= 1);
     REQUIRE(model->rowCount() == 1);
 }
@@ -459,7 +432,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
         }
         return items;
     };
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(rundown("Second")));
+    facade.library_show().rundown()->open_rundown(1, memory_rows(rundown("Second")));
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 3);
 
@@ -491,7 +464,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
     // The same rows with the middle one retitled: that row is read again in
     // full, the others for the stacks alone.
     changes.clear();
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(rundown("Second, again")));
+    facade.library_show().rundown()->open_rundown(1, memory_rows(rundown("Second, again")));
     CHECK(resets == 0);
     std::vector<int> full;
     for (const auto& change : changes) {
@@ -512,9 +485,7 @@ TEST_CASE("ServiceItemModel: stackId is empty until a row is pinned", "[app][ser
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("First"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 1);
@@ -536,9 +507,7 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
     const QString lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("First"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
@@ -566,10 +535,7 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     ServiceItem pinned = make_song_item("Pinned");
     pinned.data["stack_id"] = lower.toStdString();
 
-    std::vector<ServiceItem> items;
-    items.push_back(pinned);
-    items.push_back(make_song_item("Unpinned"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({pinned, make_song_item("Unpinned")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
@@ -596,9 +562,7 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
     ServiceItem orphan = make_song_item("Orphan");
     orphan.data["stack_id"] = "deleted-stack-id";
 
-    std::vector<ServiceItem> items;
-    items.push_back(orphan);
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({orphan}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
@@ -617,9 +581,7 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
 
     const QString lobby = new_stack(facade, "Lobby", "info");
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("First"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
@@ -648,10 +610,7 @@ TEST_CASE("ServiceItemModel: alsoPlayIds and alsoPlayWith", "[app][service_items
     child.item_type = "image";
     child.data = nlohmann::json{{"filename", "loop.jpg"}};
 
-    std::vector<ServiceItem> items;
-    items.push_back(parent);
-    items.push_back(child);
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, memory_rows({parent, child}));
 
     auto* model = facade.library_show().rundown()->items();
     const QVariantList ids =
@@ -672,13 +631,9 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_divider("Welcome"));
-    items.push_back(make_song_item("One"));
-    items.push_back(make_song_item("Two"));
-    items.push_back(make_divider("Message"));
-    items.push_back(make_song_item("Three"));
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(
+        1, memory_rows({make_divider("Welcome"), make_song_item("One"), make_song_item("Two"),
+                        make_divider("Message"), make_song_item("Three")}));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 5);
