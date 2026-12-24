@@ -46,6 +46,8 @@ namespace th = seventhslide::test;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 using seventhslide::test::element_text;
+using seventhslide::test::input_for;
+using seventhslide::test::song_input;
 
 namespace {
 
@@ -194,18 +196,13 @@ TEST_CASE("A theme's clock keeps what it is set to show", "[scene][clock]")
 TEST_CASE("A body box's margins keep its words inside the element", "[scene][paragraph][margins]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto& lyrics = th::element_in(design.song, "te_lyrics").object;
     lyrics.paragraph.margins = {20, 10, 30, 40};
     lyrics.fill.color = "#80000000";
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -267,16 +264,11 @@ TEST_CASE("build_scene_frame paints each context's own clock design", "[scene][c
 TEST_CASE("build_scene_frame fills the copyright notice's tokens", "[scene][copyright]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::set_copyright_text(design, "{-authors} / {-copyright} / {ccli-number}");
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
     const auto built = build_slides(in, measurer);
 
     Song meta;
@@ -298,16 +290,11 @@ TEST_CASE("build_scene_frame fills the copyright notice's tokens", "[scene][copy
 TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][copyright][show_when]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::set_copyright_text(design, "{-authors}");
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
     const auto built = build_slides(in, measurer);
 
     Song meta;
@@ -347,14 +334,9 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
         th::set_copyright_text(design, "NOTICE");
         th::use_design(oc, design);
 
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
+        auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
         in.song.title = "We Have This Hope";
-        in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "t1 v1";
         in.song.show_copyright = show_copyright;
-        in.outputs = {oc};
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs[0].layout.groups[0].is_title);
 
@@ -410,13 +392,8 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
         oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
         oc.song_themes = {text};
 
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
+        auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
         in.song.title = "A Mighty Fortress";
-        in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "t1 v1";
-        in.outputs = {oc};
         return build_slides(in, measurer);
     };
 
@@ -491,12 +468,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
 TEST_CASE("a slide rule counts the slides its own design paints", "[scene][elements][visibility]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "We Have This Hope";
-    in.song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n";
-    in.song.verse_order = "t1 v1 v2";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::set_copyright_text(design, "{-authors}");
@@ -504,7 +475,8 @@ TEST_CASE("a slide rule counts the slides its own design paints", "[scene][eleme
     notice.visibility.rule = seventhslide::theme::SlideRule::First;
     notice.visibility.count = 1;
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n", "t1 v1 v2", {oc});
+    in.song.title = "We Have This Hope";
     const auto built = build_slides(in, measurer);
 
     const auto& groups = built.outputs[0].layout.groups;
@@ -536,17 +508,14 @@ TEST_CASE("a slide rule counts the slides its own design paints", "[scene][eleme
 TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved"}};
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::element_in(design.bible, "te_bible_ref").object.text =
         "{book} {chapter}:{verses} ({version})";
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "For God so loved"}};
     const auto built = build_slides(in, measurer);
 
     seventhslide::model::BiblePassage passage;
@@ -568,21 +537,18 @@ TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]"
 TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
     std::string words;
     for (int i = 0; i < 80; ++i) {
         words += "word ";
     }
-    // Each verse fills more than half the box, so none share a slide.
-    in.bible.verses = {{16, words}, {17, words}};
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    // Each verse fills more than half the box, so none share a slide.
+    in.bible.verses = {{16, words}, {17, words}};
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.at(0);
     REQUIRE(rt.slide_count() >= 2);
@@ -616,13 +582,8 @@ TEST_CASE("build_scene_frame separates title slides from song body", "[scene][cl
         oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
         oc.song_themes = {text};
 
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
+        auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
         in.song.title = "A Mighty Fortress";
-        in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "t1 v1";
-        in.outputs = {oc};
 
         ApproxTextMeasurer measurer;
         const auto built = build_slides(in, measurer);
@@ -649,12 +610,8 @@ TEST_CASE("build_scene_frame separates title slides from song body", "[scene][cl
 TEST_CASE("build_scene_frame song lines roles and blank", "[scene]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    in.song.verse_order = "v1";
-    in.outputs.push_back(make_song_oc());
+    auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n", "v1",
+                         {make_song_oc()});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -732,11 +689,8 @@ TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
     doc.fields["title"] = "Hello";
     seventhslide::freeform::normalize(doc);
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {make_song_oc("Main")});
     in.freeform.document = std::move(doc);
-    in.outputs.push_back(make_song_oc("Main"));
 
     const auto built = build_slides(in, measurer);
     PlayerController player;
@@ -759,12 +713,9 @@ TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_color", "#abcdef"}, {"bible_text_box_x", 50}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 1;
     in.bible.verses = {{1, "In the beginning"}, {2, "And the earth"}};
-    in.outputs.push_back(oc);
 
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs[0].slide_texts.empty());
@@ -811,12 +762,9 @@ TEST_CASE("bible verse numbers become themed superscript spans", "[scene][bible]
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}, {"bible_verse_color", "#ffcc00"}, {"bible_verse_valign", "super"}, {"bible_verse_margin_right_pct", 40}, {"bible_verse_font_bold", true}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
-    in.outputs.push_back(oc);
 
     const auto built = build_slides(in, measurer);
     seventhslide::scene::SceneFrameRequest req{
@@ -848,16 +796,13 @@ TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bibl
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_fluid_verses", true}, {"bible_text_box_width", 1600}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 1;
     in.bible.verses = {
         {1, "In the beginning."},
         {2, "See 3:16 here."},
         {3, "It was good."},
     };
-    in.outputs.push_back(oc);
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[0].slide_texts.size() == 1);
@@ -894,10 +839,7 @@ TEST_CASE("build_scene_frame image/video force black background", "[scene]")
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"background_type", "image"}, {"background_color", "#ff00ff"}, {"background_image", "/static/theme_backgrounds/old.png"}, {"background_video", "/static/theme_backgrounds/loop.mp4"}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Empty;
-    in.selection.kind = ContentKind::Video;
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Video, {oc});
     const auto built = build_slides(in, measurer);
 
     seventhslide::scene::SceneExtras extras;
@@ -955,10 +897,7 @@ TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene
     }
     seventhslide::test::set_look(oc, {{"elements", set.to_json()}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Empty;
-    in.selection.kind = ContentKind::Web;
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Web, {oc});
     const auto built = build_slides(in, measurer);
     seventhslide::scene::SceneExtras extras;
     extras.web = seventhslide::scene::SceneWebMedia{.source = "page", .url = "https://example.com"};
@@ -991,13 +930,8 @@ TEST_CASE("build_scene_frame video background theme", "[scene]")
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"background_type", "video"}, {"background_color", "#102030"}, {"background_video", "/static/theme_backgrounds/loop.mp4"}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
     in.song.title = "Hi";
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
-    in.outputs.push_back(oc);
 
     const auto built = build_slides(in, measurer);
     seventhslide::scene::SceneFrameRequest req{
@@ -1029,14 +963,9 @@ TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene
                                       {"balance_wrapped_lines", false}, {"background_type", "color"},
                                       {"background_color", "#000000"}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics =
-        "---[Verse:1]---\n"
-        "one two three four five six seven eight nine ten\n";
-    in.song.verse_order = "v1";
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\n"
+                         "one two three four five six seven eight nine ten\n",
+                         "v1", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
@@ -1110,11 +1039,8 @@ TEST_CASE("build_scene_frame freeform objects and overlay", "[scene][freeform]")
     lt.name = "Lower Third";
     lt.id = "out-lt";
 
-    SlideBuildInput input;
-    input.kind = BuildKind::Freeform;
-    input.selection.kind = ContentKind::Freeform;
+    auto input = input_for(ContentKind::Freeform, {main, lt});
     input.freeform.document = seventhslide::freeform::Document::from_json(j);
-    input.outputs = {main, lt};
 
     const auto built = build_slides(input, measurer);
     PlayerController player;
@@ -1138,19 +1064,13 @@ TEST_CASE("build_scene_frame freeform objects and overlay", "[scene][freeform]")
 TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
-    in.song.verse_order = "v1 c1";
-
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto indicator = th::indicator_element();
     indicator.object.indicator_gap = 2.0;
     th::add_element(design.song, indicator);
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "v1 c1", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -1173,20 +1093,14 @@ TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]
 TEST_CASE("A title design shows its indicator beside its text", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "A title";
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "t1 v1";
-
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto title = th::title_text_element();
     title.object.id = "te_title";
     design.titles = {title, th::indicator_element()};
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
+    in.song.title = "A title";
 
     const auto built = build_slides(in, measurer);
     const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}});
@@ -1198,17 +1112,14 @@ TEST_CASE("An output that shows none of the passage names the verse the cursor i
           "[scene][bible_ref]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "One"}, {17, "Two"}};
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     std::erase_if(design.bible, [](const auto& el) { return el.object.id == "te_bible_text"; });
     th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "One"}, {17, "Two"}};
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.at(0);
     REQUIRE_FALSE(rt.theme.bible.shown);
@@ -1226,12 +1137,8 @@ TEST_CASE("An output that shows none of the passage names the verse the cursor i
 TEST_CASE("A theme indicator numbers every slide its design paints once", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "t1 v1 c1");
     in.song.title = "A Mighty Fortress";
-    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
-    in.song.verse_order = "t1 v1 c1";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto indicator = th::indicator_element();
@@ -1269,9 +1176,7 @@ TEST_CASE("A theme indicator numbers every slide its design paints once", "[scen
 TEST_CASE("Each title slide names itself and the section after it", "[scene][indicator][title]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = input_for(ContentKind::Song);
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
     auto oc = make_song_oc();
@@ -1312,13 +1217,6 @@ TEST_CASE("Each title slide names itself and the section after it", "[scene][ind
 TEST_CASE("A theme's text and indicators name the slide's verse and the next", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "A Mighty Fortress";
-    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
-    in.song.verse_order = "t1 v1 c1";
-
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto text = th::title_text_element();
@@ -1337,7 +1235,8 @@ TEST_CASE("A theme's text and indicators name the slide's verse and the next", "
     entry.style = th::with_titles(json::object(), design, {title, indicator});
     oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
     oc.song_themes = {entry};
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "t1 v1 c1", {oc});
+    in.song.title = "A Mighty Fortress";
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.at(0).slide_count() == 3);
@@ -1374,18 +1273,14 @@ TEST_CASE("A theme's text and indicators name the slide's verse and the next", "
 TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n\n---[Verse:3]---\nThree\n\n"
-                     "---[Verse:4]---\nFour\n";
-    in.song.verse_order = "V1 V2 V3 V3 V4";
-
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::add_element(design.song, th::indicator_element());
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input(
+        "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n\n---[Verse:3]---\nThree\n\n"
+        "---[Verse:4]---\nFour\n",
+        "V1 V2 V3 V3 V4", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -1466,11 +1361,8 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
     oc.name = "Main";
     oc.id = "out-main";
     const auto indicator_at = [&](const seventhslide::freeform::Document& d, int line) {
-        SlideBuildInput in;
-        in.kind = BuildKind::Freeform;
-        in.selection.kind = ContentKind::Freeform;
+        auto in = input_for(ContentKind::Freeform, {oc});
         in.freeform.document = d;
-        in.outputs = {oc};
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs.size() == 1);
         const auto& rt = built.outputs[0];
@@ -1508,18 +1400,12 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
 TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_lyrics]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
-    in.song.verse_order = "v1";
-
     auto oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_lyrics", false}});
     auto design = th::design_of(oc);
     th::add_element(design.song, th::indicator_element());
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n", "v1", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -1552,18 +1438,13 @@ TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_
 TEST_CASE("Follow-lines sets the active line and the other lines in their own types", "[scene][lines]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    in.song.verse_order = "v1";
     auto oc = make_song_oc();
     seventhslide::test::set_look(
         oc, {{"font_size", 48},  // a body key: the look's elements are made again
              {"follow_lines", 2},
              {"active_line", {{"family", "Georgia"}, {"bold", true}, {"underline", true}}},
              {"other_lines", {{"size", 24}, {"italic", true}, {"color", "#777777"}}}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n", "v1", {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -1612,10 +1493,7 @@ TEST_CASE("An audio frame cuts what its stack showed, whatever the themes say",
                                  {seventhslide::model::TransitionType::Fade, 600})}});
     oc.bg_themes.front().style["bg_enable_fade"] = true;
     oc.bg_themes.front().style["bg_fade_duration"] = 900;
-    SlideBuildInput in;
-    in.kind = BuildKind::Empty;
-    in.selection.kind = ContentKind::Audio;
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Audio, {oc});
     const auto built = build_slides(in, measurer);
     const auto audio = build_scene_frame({built.outputs[0], SceneMode::Audio, 1920, 1080, 0, {}});
     // Audio is no theme context: it paints nothing, and comes in as a stack
@@ -1645,10 +1523,7 @@ TEST_CASE("A frame changes by its own content type's transition", "[scene][trans
     oc.bg_themes.front().style["bg_enable_fade"] = true;
     oc.bg_themes.front().style["bg_fade_duration"] = 900;
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Empty;
-    in.selection.kind = ContentKind::Video;
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Video, {oc});
     const auto built = build_slides(in, measurer);
     seventhslide::scene::SceneExtras extras;
     extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/clip.mp4"};
@@ -1678,9 +1553,7 @@ TEST_CASE("A live source's frame takes what it shows once lost from its media th
 {
     ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
-    SlideBuildInput in;
-    in.kind = BuildKind::Empty;
-    in.selection.kind = ContentKind::Live;
+    auto in = input_for(ContentKind::Live);
     const auto live_frame = [&](const OutputConfig& output) {
         in.outputs = {output};
         const auto built = build_slides(in, measurer);
@@ -1748,25 +1621,17 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 
     // A passage, and a song's title slide.
     {
-        SlideBuildInput in;
-        in.kind = BuildKind::Bible;
-        in.selection.kind = ContentKind::Bible;
+        auto in = input_for(ContentKind::Bible, {oc});
         in.bible.chapter = 3;
         in.bible.verses = {{16, "For God so loved"}};
-        in.outputs.push_back(oc);
         const auto built = build_slides(in, measurer);
         const auto bible = build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}});
         REQUIRE(bible.text.has_value());
         CHECK(bible.text->z == 8);
     }
     {
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
+        auto in = song_input("---[Verse:1]---\nLine one\n", "t1 v1", {oc});
         in.song.title = "We Have This Hope";
-        in.song.lyrics = "---[Verse:1]---\nLine one\n";
-        in.song.verse_order = "t1 v1";
-        in.outputs.push_back(oc);
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs[0].layout.groups[0].is_title);
         const auto title_slide =
@@ -1785,10 +1650,7 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     }
 
     const auto media_frame = [&](SceneMode mode) {
-        SlideBuildInput in;
-        in.kind = BuildKind::Empty;
-        in.selection.kind = content_kind_of(mode);
-        in.outputs.push_back(oc);
+        auto in = input_for(content_kind_of(mode), {oc});
         const auto built = build_slides(in, measurer);
         seventhslide::scene::SceneExtras extras;
         extras.image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"};
@@ -1845,12 +1707,8 @@ TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upco
             th::add_element(design.titles, title);
         }
         th::use_design(oc, design);
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
-        in.song.lyrics = "---[Verse:1]---\nOne\nTwo\n---[Verse:2]---\nThree\nFour\n";
-        in.song.verse_order = std::string(order);
-        in.outputs = {oc};
+        auto in = song_input("---[Verse:1]---\nOne\nTwo\n---[Verse:2]---\nThree\nFour\n",
+                             std::string(order), {oc});
         return build_slides(in, measurer);
     };
     const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
@@ -1938,12 +1796,9 @@ TEST_CASE("An upcoming lines box in a Bible design shows the verses after the sl
         th::add_element(design.bible, make_element(ObjectType::Text, ElementBinding::Upcoming,
                                                    "te_next", {1920, 1080}));
         th::use_design(oc, design);
-        SlideBuildInput in;
-        in.kind = BuildKind::Bible;
-        in.selection.kind = ContentKind::Bible;
+        auto in = input_for(ContentKind::Bible, {oc});
         in.bible.chapter = 1;
         in.bible.verses = {{1, "In the beginning"}, {2, "And the earth"}};
-        in.outputs = {oc};
         return build_slides(in, measurer);
     };
     const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
