@@ -10,7 +10,6 @@
 #include <QFile>
 #include <QString>
 
-#include <algorithm>
 #include <mutex>
 #include <system_error>
 
@@ -169,28 +168,13 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
         stamp, stamp_head(preview_key, theme_identity) + std::string(tile_fonts));
 }
 
-QImage load_freeform_thumb(const std::filesystem::path& media_dir,
-                           std::int64_t freeform_id,
-                           int max_edge)
-{
-    const int tier = media_thumb_tier_for_request(max_edge, max_edge);
-    const auto dest = freeform_thumb_path(media_dir, freeform_id, tier);
-    if (dest.empty()) {
-        return {};
-    }
-    QImage img;
-    if (!img.load(QString::fromStdString(dest.string()))) {
-        return {};
-    }
-    return img;
-}
-
 QImage load_freeform_thumb_fitted(const std::filesystem::path& media_dir,
                                   std::int64_t freeform_id,
                                   const QSize& size)
 {
-    const int edge = std::max(1, std::max(size.width(), size.height()));
-    QImage loaded = load_freeform_thumb(media_dir, freeform_id, edge);
+    const int tier = media_thumb_tier_for_request(size.width(), size.height());
+    const auto path = freeform_thumb_path(media_dir, freeform_id, tier);
+    const QImage loaded = path.empty() ? QImage() : QImage(QString::fromStdString(path.string()));
     if (loaded.isNull() || size.isEmpty()) {
         return loaded;
     }
