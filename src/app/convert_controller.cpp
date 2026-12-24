@@ -13,6 +13,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/platform/tools.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <QMetaObject>
 #include <QPointer>
@@ -62,10 +63,9 @@ QVariantMap probe_error(const QString& why)
 
 /// The first line of a tool's error, which is the part that says what went
 /// wrong; the rest is detail for the log.
-QString first_line(const std::string& error)
+QString first_line(std::string_view error)
 {
-    const auto end = error.find('\n');
-    return QString::fromStdString(end == std::string::npos ? error : error.substr(0, end));
+    return QString::fromUtf8(util::first_line(error));
 }
 
 QString no_encoder_list()
@@ -108,7 +108,7 @@ QString why_not_written(const media::ConvertChoice& choice, const media::MediaPr
     while (rest.starts_with("Svt[info]") && rest.find('\n') != std::string_view::npos) {
         rest.remove_prefix(rest.find('\n') + 1);
     }
-    return first_line(std::string{rest});
+    return first_line(rest);
 }
 
 /// The kind of file ``choice`` makes.

@@ -23,6 +23,14 @@ TEST_CASE("util::trim strips ASCII whitespace only", "[util][strings]")
     REQUIRE(util::trim("\xC2\xA0x") == "\xC2\xA0x");
 }
 
+TEST_CASE("util::first_line ends at the first line break of either kind", "[util][strings]")
+{
+    REQUIRE(util::first_line(" one\ntwo") == " one");
+    REQUIRE(util::first_line("one\r\ntwo") == "one");
+    REQUIRE(util::first_line("one") == "one");
+    REQUIRE(util::first_line("\ntwo").empty());
+}
+
 TEST_CASE("util::digits_in keeps a text's digits, in order", "[util][strings]")
 {
     REQUIRE(util::digits_in("CCLI Song # 220-25") == "22025");
