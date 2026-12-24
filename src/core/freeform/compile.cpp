@@ -683,10 +683,7 @@ CompiledPlayback compile(const Document& doc,
                 }
                 cs.objects.push_back(std::move(compiled));
             }
-            std::stable_sort(cs.objects.begin(), cs.objects.end(),
-                             [](const CompiledObject& a, const CompiledObject& b) {
-                                 return a.z < b.z;
-                             });
+            std::ranges::stable_sort(cs.objects, {}, &CompiledObject::z);
             if (slide.transition) {
                 // The slide's own transition is every object's that has none.
                 for (auto& obj : cs.objects) {

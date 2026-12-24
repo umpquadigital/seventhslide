@@ -343,31 +343,9 @@ std::string without_key_changes(std::string_view text)
 std::string lyric_without_chords(std::string_view raw_line)
 {
     std::string s = strip_chords(raw_line);
-    // Collapse runs of ASCII spaces to one.
-    std::string collapsed;
-    collapsed.reserve(s.size());
-    bool prev_space = false;
-    for (char c : s) {
-        if (c == ' ') {
-            if (!prev_space) {
-                collapsed.push_back(' ');
-            }
-            prev_space = true;
-        } else {
-            collapsed.push_back(c);
-            prev_space = false;
-        }
-    }
-    // Strip ends.
-    std::size_t b = 0;
-    while (b < collapsed.size() && util::is_space(collapsed[b])) {
-        ++b;
-    }
-    std::size_t e = collapsed.size();
-    while (e > b && util::is_space(collapsed[e - 1])) {
-        --e;
-    }
-    return collapsed.substr(b, e - b);
+    const auto repeats = std::ranges::unique(s, [](char a, char b) { return a == ' ' && b == ' '; });
+    s.erase(repeats.begin(), repeats.end());
+    return util::trim(s);
 }
 
 std::string lyric_with_chords(std::string_view raw_line)

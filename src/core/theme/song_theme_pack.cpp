@@ -156,12 +156,9 @@ std::string canonical_theme_chip_id(std::string_view token)
 
 bool verse_order_has_theme_chips(std::string_view verse_order) noexcept
 {
-    for (auto tok : util::split_ws(verse_order)) {
-        if (parse::is_theme_code(util::to_lower(tok))) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(util::split_ws(verse_order), [](std::string_view tok) {
+        return parse::is_theme_code(util::to_lower(tok));
+    });
 }
 
 std::vector<ThemeChipSegment> split_order_by_theme_chips(std::string_view verse_order)

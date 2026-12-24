@@ -8,6 +8,7 @@
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/freeform/object_properties.hpp"
 #include "seventhslide/freeform/tokens.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -121,13 +122,8 @@ std::vector<FieldRow> Editor::field_rows() const
         row.hide = hit.hide_line_if_empty;
         rows.push_back(std::move(row));
     }
-    const auto is_used = [&](const std::string& name) {
-        return std::find_if(used.begin(), used.end(), [&](const TokenHit& hit) {
-                   return hit.name == name;
-               }) != used.end();
-    };
     for (const auto& [name, value] : doc_.fields) {
-        if (is_used(name)) {
+        if (util::find_by(used, name, &TokenHit::name) != nullptr) {
             continue;
         }
         FieldRow row;
