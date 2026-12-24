@@ -118,7 +118,6 @@ bool ZipWriter::write(std::string_view bytes)
 {
     out_.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     if (!out_) {
-        broken_ = true;
         return fail("Could not write the archive");
     }
     offset_ += bytes.size();
@@ -127,7 +126,7 @@ bool ZipWriter::write(std::string_view bytes)
 
 bool ZipWriter::begin_entry(std::string_view name, std::uint64_t size, std::uint32_t crc)
 {
-    if (broken_ || finished_) {
+    if (closed_) {
         return fail("The archive is closed");
     }
     if (name.empty() || name.front() == '/' || name.size() > 0xFFFFu) {
@@ -165,18 +164,18 @@ bool ZipWriter::begin_entry(std::string_view name, std::uint64_t size, std::uint
     put16(header, static_cast<std::uint16_t>(extra.size()));
     header += name;
     header += extra;
-    // Unusable until the entry is whole: whatever stops it part way (a
-    // throw included) leaves a directory that would not match the bytes.
-    broken_ = true;
+    // Closed until the entry is whole: whatever stops it part way (a throw
+    // included) leaves a directory that would not match the bytes.
+    closed_ = true;
     return write(header);
 }
 
 void ZipWriter::end_entry()
 {
-    broken_ = false;
     names_.insert(pending_.name);
     entries_.push_back(std::move(pending_));
     pending_ = {};
+    closed_ = false;
 }
 
 bool ZipWriter::add(std::string_view name, std::string_view bytes)
@@ -229,9 +228,10 @@ bool ZipWriter::add_file(std::string_view name, const std::filesystem::path& pat
 
 bool ZipWriter::finish()
 {
-    if (broken_ || finished_) {
+    if (closed_) {
         return fail("The archive is closed");
     }
+    closed_ = true;
     const std::uint64_t directory_offset = offset_;
     std::string directory;
     for (const auto& e : entries_) {
@@ -307,10 +307,8 @@ bool ZipWriter::finish()
     }
     out_.flush();
     if (!out_) {
-        broken_ = true;
         return fail("Could not write the archive");
     }
-    finished_ = true;
     return true;
 }
 
