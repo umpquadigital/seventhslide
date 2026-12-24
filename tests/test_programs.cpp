@@ -75,9 +75,7 @@ std::size_t theme_count(const std::vector<seventhslide::model::OutputConfig>& ou
 TEST_CASE("A program opens beside the library show as it plays, and closing it shows the library show",
           "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     auto& library = facade.library_show();
@@ -154,9 +152,7 @@ TEST_CASE("A program opens beside the library show as it plays, and closing it s
 TEST_CASE("A program's outputs, stacks and themes are its own, and the library's stay as they were",
           "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto library_outputs = seventhslide::db::ConfigRepository(*facade.open_library().database())
                                      .load_outputs();
     const auto library_themes = theme_count(library_outputs);
@@ -227,9 +223,7 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
 TEST_CASE("A program's levels and mutes are kept in it, and Listen on this computer",
           "[app][signage][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto* mixer = facade.shown_show().mixer();
@@ -255,9 +249,7 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
           "them",
           "[app][signage][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto* mixer = facade.shown_show().mixer();
@@ -294,9 +286,7 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
 TEST_CASE("A program with levels opened on a computer that has never opened it listens as new",
           "[app][signage][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     auto repo = programs_of(facade);
     const auto output = repo.load_outputs(id).front().id;
@@ -314,9 +304,7 @@ TEST_CASE("A program with levels opened on a computer that has never opened it l
 TEST_CASE("An output a program changes canvas on fits its Freeform entries' slides",
           "[app][signage][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     auto repo = programs_of(facade);
     const auto output = repo.load_outputs(id).front();
@@ -344,9 +332,7 @@ TEST_CASE("The theme designer edits the theme of the show it is opened in, and l
           "program that closes",
           "[app][signage][themes]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto& program = facade.shown_show();
@@ -372,9 +358,7 @@ TEST_CASE("The theme designer edits the theme of the show it is opened in, and l
 TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library none changes",
           "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* programs = facade.programs();
     CHECK(programs->editable());
     const auto id = make_program(facade, QStringLiteral("  Lobby "));
@@ -430,9 +414,7 @@ TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library
 
 TEST_CASE("A program changed or deleted on another computer is shown as it is now", "[app][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto repo = programs_of(facade);

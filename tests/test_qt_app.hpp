@@ -48,7 +48,7 @@ inline void ensure_qt_application()
     use_app_look();
 }
 
-/// The first member of a fixture whose other members need the application
+/// The first base or member of a fixture whose other members need the application
 /// (a SessionFacade measures text as it is built): members are constructed
 /// before the fixture's own constructor runs, so calling
 /// ``ensure_qt_application`` there is too late when the test runs alone.
