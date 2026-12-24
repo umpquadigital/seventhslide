@@ -1009,8 +1009,8 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
     QVariantList gaps;
     const std::function<void(QQuickItem*)> look = [&](QQuickItem* node) {
         if (QString::fromLatin1(node->metaObject()->className()).contains(QStringLiteral("OverlayTextItem"))
-            && !node->property("markup").toString().isEmpty()) {
-            gaps = node->property("gapsAbove").toList();
+            && !node->property("object").toMap().value(QStringLiteral("text")).toString().isEmpty()) {
+            gaps = node->property("object").toMap().value(QStringLiteral("gaps_above")).toList();
         }
         for (QQuickItem* child : node->childItems()) {
             look(child);

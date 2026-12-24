@@ -513,30 +513,9 @@ Rectangle {
                                 padding: Math.ceil(box.effectsPx)
                                 visible: !box.isEditing
                                 opacity: box.objectOpacity
-                                effects: box.obj.effects || ({})
-                                paragraph: box.obj.paragraph || ({})
                                 session: stage.session
-                                markup: String(box.obj.text || "")
+                                object: box.obj
                                 designScale: box.sc
-                                // The library's name: the output's painter finds
-                                // the font by it, not by the name Qt gave the file.
-                                fontFamily: String(box.obj.font_family || "")
-                                fontSize: Number(box.obj.font_size)
-                                fontColor: String(box.obj.font_color)
-                                bold: !!box.obj.bold
-                                italic: !!box.obj.italic
-                                underline: !!box.obj.underline
-                                textAlign: String(box.obj.align)
-                                verticalAlign: String(box.obj.valign)
-                                lineHeight: stage.dialog.objectLineHeight(box.obj)
-                                lineGap: stage.dialog.objectLineGap(box.obj)
-                                gapsAbove: box.obj.gaps_above || []
-                                letterSpacing: stage.dialog.objectLetterSpacing(box.obj)
-                                textCase: String(box.obj.text_case)
-                                showChords: !!box.obj.show_chords
-                                chordSizePct: Number(box.obj.chord_size_pct)
-                                chordGapPct: Number(box.obj.chord_gap_pct)
-                                chordColor: String(box.obj.chord_color || "")
                             }
                         }
                     }

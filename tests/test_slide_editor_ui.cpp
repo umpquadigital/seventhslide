@@ -465,7 +465,7 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
     // Words with effects are drawn by the output's painter on the stage, with
     // the effects handed over whole.
     CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
-        const auto effects = item->property("effects").toMap();
+        const auto effects = item->property("object").toMap().value(QStringLiteral("effects")).toMap();
         return effects.value(QStringLiteral("text_shadow")).toMap().value(QStringLiteral("on")).toBool()
                && item->property("padding").toDouble() > 0;
     }));
@@ -508,7 +508,7 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     CHECK(w.selection().value(QStringLiteral("bullets")).toString() == QStringLiteral("none"));
 
     CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
-        const auto paragraph = item->property("paragraph").toMap();
+        const auto paragraph = item->property("object").toMap().value(QStringLiteral("paragraph")).toMap();
         return paragraph.value(QStringLiteral("indent")).toDouble() == 24;
     }));
 }
@@ -2833,7 +2833,7 @@ TEST_CASE("A box showing the slide's lines draws in its library font", "[ui][sli
     QStringList drawn;
     for (const QQuickItem* words : seventhslide::test::visible_items_of(
              quick->contentItem(), "seventhslide::app::OverlayTextItem")) {
-        drawn << words->property("fontFamily").toString();
+        drawn << words->property("object").toMap().value(QStringLiteral("font_family")).toString();
     }
     CHECK(drawn == QStringList{family});
 }
