@@ -16,13 +16,10 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
-using seventhslide::freeform::Cue;
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::FieldRow;
@@ -35,23 +32,14 @@ using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
 using seventhslide::test::editor_of;
+using seventhslide::test::linked_doc;
+using seventhslide::test::load_doc;
 
 namespace {
 
 Document two_outputs()
 {
     return make_document("Welcome", {"out-main", "LT"});
-}
-
-Document load_fixture(const char* file)
-{
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform" / file);
-    REQUIRE(in);
-    nlohmann::json j;
-    in >> j;
-    auto doc = Document::from_json(j);
-    normalize(doc);
-    return doc;
 }
 
 } // namespace
@@ -329,25 +317,10 @@ TEST_CASE("Editor delete_field strips the tokens it owned", "[freeform][editor][
 TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues",
           "[freeform][editor][fields]")
 {
-    auto doc = make_document("Song", {"out-main"});
-    doc.line_control = true;
+    auto doc = linked_doc({"Hi {title} there {-title}", "Plain line"}, {0, 1});
     doc.fields["title"] = "Sunday";
-    doc.cues = {Cue{.id = "c1", .text = "Hi {title} there {-title}"},
-                Cue{.id = "c2", .text = "Plain line"}};
-    auto& deck = doc.decks.front();
-    deck.slides.resize(2);
-    deck.slides[0].id = "s1";
-    deck.slides[1].id = "s2";
-    deck.line_to_slide = {0, 1};
-    Object box;
-    box.id = "t1";
-    box.type = ObjectType::Text;
-    box.w = 1600;
-    box.h = 900;
-    box.cue_linked = true;
-    box.cue_overlays = {{"c1", "<b>Hi</b> {title} there {-title}"}, {"c2", "<i>Plain</i> line"}};
-    deck.slides[0].objects.push_back(box);
-    normalize(doc);
+    doc.decks.front().slides[0].objects[0].cue_overlays = {
+        {"c1", "<b>Hi</b> {title} there {-title}"}, {"c2", "<i>Plain</i> line"}};
 
     auto ed = editor_of(doc);
     const auto overlays = [&] { return ed.document().decks[0].slides[0].objects[0].cue_overlays; };
@@ -514,7 +487,7 @@ TEST_CASE("Editor: edits of one slide and of the slide list undo and redo as one
 
 TEST_CASE("Editor: undo puts back an order of slides with no lines among them", "[freeform][editor]")
 {
-    auto ed = editor_of(load_fixture("line_control_fortress.json"));
+    auto ed = editor_of(load_doc("line_control_fortress.json"));
     ed.select_slide(0);
     REQUIRE(ed.duplicate_slide());  // a slide with no lines, between the two that have them
     const auto before = ed.document();
@@ -638,7 +611,7 @@ TEST_CASE("Editor delete_cue is blocked when it would orphan a slide", "[freefor
 
 TEST_CASE("Editor turns line control off only with a flatten", "[freeform][editor]")
 {
-    auto ed = editor_of(load_fixture("line_control_fortress.json"));
+    auto ed = editor_of(load_doc("line_control_fortress.json"));
     REQUIRE(ed.line_control());
     REQUIRE_FALSE(ed.can_disable_line_control());
     ed.select_cue(0);
@@ -657,30 +630,13 @@ TEST_CASE("Editor turns line control off only with a flatten", "[freeform][edito
 // did not hold the line still marked.
 TEST_CASE("Editor keeps the line when the output changes", "[freeform][editor]")
 {
-    const auto canvas = nlohmann::json{{"width", 1920}, {"height", 1080}};
-    const auto slides = [](std::initializer_list<const char*> ids) {
-        auto out = nlohmann::json::array();
-        for (const char* id : ids) {
-            out.push_back({{"id", id}, {"objects", nlohmann::json::array()}});
-        }
-        return out;
-    };
-    auto doc = Document::from_json({
-        {"schema", "seventhslide.freeform"},
-        {"schema_version", 4},
-        {"name", "Lines"},
-        {"line_control", true},
-        {"next_id", 100},
-        {"cues", {{{"id", "c1"}, {"text", "one"}},
-                  {{"id", "c2"}, {"text", "two"}},
-                  {{"id", "c3"}, {"text", "three"}},
-                  {{"id", "c4"}, {"text", "four"}}}},
-        {"decks",
-         {{{"output", "out-main"}, {"canvas", canvas}, {"line_to_slide", {0, 0, 1, 2}},
-           {"slides", slides({"s1", "s2", "s3"})}},
-          {{"output", "LT"}, {"canvas", canvas}, {"line_to_slide", {0, 1, 2, 3}},
-           {"slides", slides({"s4", "s5", "s6", "s7"})}}}},
-    });
+    auto doc = two_outputs();
+    doc.line_control = true;
+    doc.cues = {{.text = "one"}, {.text = "two"}, {.text = "three"}, {.text = "four"}};
+    doc.decks[0].slides.resize(3);
+    doc.decks[0].line_to_slide = {0, 0, 1, 2};
+    doc.decks[1].slides.resize(4);
+    doc.decks[1].line_to_slide = {0, 1, 2, 3};
     normalize(doc);
     auto ed = editor_of(doc, "LT");
 
