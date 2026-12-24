@@ -1027,20 +1027,13 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     delete_confirmed(panel);
     REQUIRE(wait_until(
         [&] {
-            for (const auto& f : facade.media_repo()->list_files(seventhslide::db::MediaKind::Image)) {
-                if (f.filename == "c.png") {
-                    return false;
-                }
-            }
-            return browser->property("selectedFilenames").toStringList().isEmpty();
+            return !facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "c.png").has_value()
+                   && browser->property("selectedFilenames").toStringList().isEmpty();
         },
         5000));
-    QStringList left;
-    for (const auto& f : facade.media_repo()->list_files(seventhslide::db::MediaKind::Image)) {
-        left.push_back(QString::fromStdString(f.filename));
-    }
-    CHECK_FALSE(left.contains(QStringLiteral("c.png")));
-    CHECK(left.contains(QStringLiteral("d.png")));
+    const auto kept = facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "d.png");
+    REQUIRE(kept.has_value());
+    CHECK(kept->library_visible);
     CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
     ui.check_no_warnings();
 }
@@ -1212,11 +1205,10 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     CHECK(warned.contains(QStringLiteral("every computer")));
     // Asked, not done.
     QTest::qWait(10);  // time for a delete to come, which must not
-    bool still_there = false;
-    for (const auto& f : facade.media_repo()->list_files(seventhslide::db::MediaKind::Image)) {
-        still_there = still_there || QString::fromStdString(f.filename) == picked;
-    }
-    CHECK(still_there);
+    const auto still_there =
+        facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, picked.toStdString());
+    REQUIRE(still_there.has_value());
+    CHECK(still_there->library_visible);
     ui.check_no_warnings();
 }
 
