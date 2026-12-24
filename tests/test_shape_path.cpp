@@ -475,7 +475,6 @@ TEST_CASE("A cloud callout is a cloud and three bubbles", "[geom][shape][drawn]"
 TEST_CASE("A drawn outline goes through its points, curved where they are smooth",
           "[geom][shape][drawn]")
 {
-    using seventhslide::geom::PathPoint;
     using seventhslide::geom::SegmentKind;
     ShapeAdjust adjust;
     adjust.path = {{0, 0}, {1, 0}, {1, 1}};

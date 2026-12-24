@@ -6,9 +6,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::model::format_inline_markup;
 using seventhslide::model::k_forced_split;
-using seventhslide::model::plain_text;
 using seventhslide::parse::base_verse_code;
 using seventhslide::parse::has_verse_order;
 using seventhslide::parse::is_verse_header;

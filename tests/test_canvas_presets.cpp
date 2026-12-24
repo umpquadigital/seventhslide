@@ -11,7 +11,6 @@
 #include <vector>
 
 using seventhslide::geom::CanvasShape;
-using seventhslide::geom::CanvasSize;
 using seventhslide::geom::canvas_aspect_label;
 using seventhslide::geom::canvas_preset_title;
 using seventhslide::geom::canvas_shape_heading;

@@ -98,9 +98,6 @@
 using namespace seventhslide::test::rundown_adds;
 
 namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
-namespace CanvasDistributeQml = seventhslide::app::CanvasDistributeQml;
-namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
-namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::finish_preview;

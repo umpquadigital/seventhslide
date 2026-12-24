@@ -18,7 +18,6 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::model::Author;
 using seventhslide::model::BiblePassage;
 using seventhslide::model::PassageVerse;
 using seventhslide::model::ServiceItem;

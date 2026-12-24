@@ -172,7 +172,6 @@ TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill
 
 TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][editor]")
 {
-    using seventhslide::geom::ShapeAdjust;
     using seventhslide::geom::ShapeKind;
 
     Editor ed;

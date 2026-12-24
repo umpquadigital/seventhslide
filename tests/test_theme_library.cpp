@@ -148,7 +148,6 @@ TEST_CASE("theme_library keeps the title-slide switch on a song theme", "[theme]
 
 TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
 {
-    using seventhslide::theme::ElementContext;
     // A whole design and every setting, as the designer's draft of a theme
     // used to carry them.
     nlohmann::json all = seventhslide::theme::default_elements().to_json();

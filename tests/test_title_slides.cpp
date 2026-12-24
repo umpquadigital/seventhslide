@@ -11,8 +11,6 @@
 
 #include <string>
 
-using seventhslide::layout::FontStyle;
-using seventhslide::layout::ITextMeasurer;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::SlideGroup;
 using seventhslide::build::apply_title_slide_layout;
@@ -20,7 +18,6 @@ using seventhslide::build::apply_title_upcoming;
 using seventhslide::build::compute_song_layout;
 using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::title_slide_mode_active;
-using seventhslide::model::OutputConfig;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 using seventhslide::test::require_slide_groups;

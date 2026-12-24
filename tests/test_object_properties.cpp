@@ -208,7 +208,6 @@ TEST_CASE("Effects are set a field at a time and kept in range", "[freeform][pro
 TEST_CASE("A fill's kind says what paints; a line is its colour, width and dash",
           "[freeform][properties][fill][line]")
 {
-    using seventhslide::canvas::FillKind;
     using seventhslide::canvas::fill_paints;
     using seventhslide::canvas::line_paints;
     using seventhslide::canvas::paints_frame;

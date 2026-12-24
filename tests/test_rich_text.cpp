@@ -483,8 +483,6 @@ TEST_CASE("reconcile_rich_lines pairs lines from both ends", "[model][rich_text]
 
 TEST_CASE("A gap survives markup, even a gap of nothing", "[model][rich_text]")
 {
-    using seventhslide::model::format_inline_markup;
-    using seventhslide::model::parse_inline_markup;
     for (const int pct : {0, 40, 400}) {
         const std::string markup =
             "<gap=" + std::to_string(pct) + ">3:16</gap> For God";

@@ -29,7 +29,6 @@
 #include <vector>
 
 using namespace seventhslide::test::facade;
-using seventhslide::app::ProgramsController;
 using seventhslide::db::SignageRepository;
 using seventhslide::session::Land;
 

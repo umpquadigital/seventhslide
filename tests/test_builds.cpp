@@ -424,7 +424,6 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
 
 TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")
 {
-    using seventhslide::session::OutputNavState;
     seventhslide::session::PlayerController player;
     // A: one slide of three steps over both lines. B: a slide per line.
     player.reset_maps({{.output_id = "a", .line_to_slide = {0, 0}, .index = 0, .slide_steps = {3}},
