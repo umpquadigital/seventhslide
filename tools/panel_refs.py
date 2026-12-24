@@ -2,9 +2,10 @@
 """Check that every `dialog.X` an extracted QML panel uses exists on its state.
 
 A dialog's panels reach its view-model through one typed property,
-``required property SomethingState dialog``. QML resolves the names used on it
-lazily, so a name that does not exist is `undefined` at runtime, not a build
-error - this is the check that catches it, for every panel in src/ui.
+``required property SomethingState dialog``. A name that does not exist on it
+is `undefined` at run time, not a build error. qmllint reports one, but not
+inside a function nested in another; this reads every use, in every panel of
+src/ui.
 
 A delegate that the object it reaches into creates cannot name that type (Qt
 refuses the cycle), so it holds it untyped and says what it is in a comment:
@@ -15,8 +16,9 @@ checked against that type and the QML types it is built on.
 """
 import pathlib
 import re
+import sys
 
-from _check import blank, source_files
+from _check import ROOT_OBJECT, blank, problem_at, report, source_files
 
 DIALOG_RE = re.compile(r'^\s{4}required property (\w+) dialog\s*$', re.M)
 # Read from the text as written: the type is in a comment.
@@ -52,48 +54,30 @@ def type_members(name: str, types: dict[str, str]) -> set[str]:
         if name not in types:
             return out | QT_ITEM_MEMBERS
         out |= members(types[name])
-        base = re.search(r'^([A-Z]\w*)\s*\{', types[name], re.M)
+        base = ROOT_OBJECT.search(types[name])
         if not base:
             return out
         name = base.group(1)
 
 
-def code(text: str) -> str:
-    """``text`` without its comments; strings stay."""
-    return blank(text, strings=False)
-
-
 def main() -> int:
     types: dict[str, str] = {}
-    by_state: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    panels: list[tuple[str, str, str, str, str]] = []  # path, text, code, state's type, its name
     for rel, text in source_files(["src/ui"], {".qml"}):
-        path = pathlib.PurePosixPath(rel)
-        panel_code = code(text)
-        types.setdefault(path.stem, panel_code)
-        panel = (path.name, panel_code)
-        m = DIALOG_RE.search(panel_code)
+        code = blank(text, strings=False)
+        types.setdefault(pathlib.PurePosixPath(rel).stem, code)
+        m = DIALOG_RE.search(code)
         if m:
-            by_state.setdefault((m.group(1), "dialog"), []).append(panel)
-        for m in UNTYPED_RE.finditer(text):
-            by_state.setdefault((m.group(2), m.group(1)), []).append(panel)
-    bad = 0
-    for (state, name), users in sorted(by_state.items()):
-        print(f"== {state}")
-        bad += check(type_members(state, types), name, users)
-    return 1 if bad else 0
-
-
-def check(declared: set[str], name: str, panels: list[tuple[str, str]]) -> int:
-    """Each panel's (file name, code) uses of ``name``, against ``declared``."""
-    bad = 0
-    for panel, panel_code in panels:
-        used = set(re.findall(rf'\b{name}\.(\w+)', panel_code))
-        missing = sorted(u for u in used if u not in declared)
-        print(f"{panel:32} uses {len(used):3}  missing: {missing or 'none'}")
-        bad += len(missing)
-    print("OK" if not bad else f"{bad} unresolved reference(s)")
-    return 1 if bad else 0
+            panels.append((rel, text, code, m.group(1), "dialog"))
+        panels += [(rel, text, code, m.group(2), m.group(1)) for m in UNTYPED_RE.finditer(text)]
+    problems = []
+    for rel, text, code, state, name in panels:
+        declared = type_members(state, types)
+        problems += [f"{problem_at(rel, text, m.start())} ({state} has no {m.group(1)})"
+                     for m in re.finditer(rf'\b{name}\.(\w+)', code)
+                     if m.group(1) not in declared]
+    return report("panel references", problems)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

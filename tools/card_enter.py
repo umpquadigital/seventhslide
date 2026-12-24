@@ -15,26 +15,12 @@ was typed. This fails on a field that does neither. Comments are not read.
 import re
 import sys
 
-from _check import blank, closing, line_of, own_text, report, source_files
+from _check import ROOT_OBJECT, blank, built_on, closing, line_of, own_text, report, source_files
 
-ROOT = re.compile(r"^\s*(?:pragma[^\n]*\n|import[^\n]*\n|\s)*([A-Z]\w*)\s*\{")
 SAYS_ENTER = re.compile(r"\bsignal\s+submitted\s*\(")
 SUBMITS = re.compile(r"\bonSubmitted\s*:")
 COMMITS = re.compile(r"\bonCommitted\s*:")
 NO_ACCEPT = re.compile(r"\backnowledge\s*:\s*true\b")
-
-
-def built_on(roots: dict[str, str], bases: set[str]) -> set[str]:
-    """Every type whose chain of roots reaches one of ``bases``."""
-    found = set(bases)
-    for name in roots:
-        seen, at = set(), name
-        while at in roots and at not in seen and at not in found:
-            seen.add(at)
-            at = roots[at]
-        if at in found:
-            found |= seen
-    return found
 
 
 def main() -> int:
@@ -43,19 +29,19 @@ def main() -> int:
     says_enter = set()
     for rel, code in files.items():
         name = rel.rsplit("/", 1)[-1][:-4]
-        m = ROOT.match(code)
+        m = ROOT_OBJECT.search(code)
         if m:
             roots[name] = m.group(1)
             if SAYS_ENTER.search(own_text(code, m.end() - 1)):
                 says_enter.add(name)
-    cards = built_on(roots, {"AppDialog"})
-    fields = built_on(roots, says_enter)
+    cards = built_on(roots.items(), {"AppDialog"})
+    fields = built_on(roots.items(), says_enter)
     card = re.compile(r"\b(?:" + "|".join(sorted(cards)) + r")\s*\{")
     field = re.compile(r"\b(?:" + "|".join(sorted(fields)) + r")\s*\{")
 
     problems = []
     for rel, code in files.items():
-        m = ROOT.match(code)
+        m = ROOT_OBJECT.search(code)
         if m and m.group(1) in cards:
             spans = [m.end() - 1]
         else:

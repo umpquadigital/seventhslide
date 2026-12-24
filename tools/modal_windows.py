@@ -21,7 +21,7 @@ ALLOWED entries that match nothing fail too. Comments are not read.
 import re
 import sys
 
-from _check import blank, problem_at, report, source_files, unused
+from _check import ROOT_OBJECT, blank, problem_at, report, source_files, unused
 
 BASE = "src/ui/controls/ModalWindow.qml"
 # File: why it covers the window itself.
@@ -33,7 +33,6 @@ ALLOWED = {
     "src/ui/controls/DragGhost.qml": "a dragged row's ghost, over every panel",
 }
 SHELL = re.compile(r"(?<![\w.])WindowShell\s*\{")
-ROOT = re.compile(r"^\s*([A-Z]\w*)\s*\{", re.M)
 COVER = re.compile(r"Window\.window\.contentItem")
 WINDOW_SIZE = re.compile(r"^\s*(?:width|height)\s*:\s*Math\.min\(\s*\d", re.M)
 CARD = re.compile(r"(?<![\w.])App(?:Prompt)?Dialog\s*\{")
@@ -44,7 +43,7 @@ def main() -> int:
     problems, used = [], set()
     for rel, text in source_files(["src/ui"], {".qml"}, skip={BASE}):
         code = blank(text)
-        root = ROOT.search(code)
+        root = ROOT_OBJECT.search(code)
         if SHELL.search(code) and root and root.group(1) != "ModalWindow":
             problems.append(f"{problem_at(rel, text, root.start(1))} (a window: make it a ModalWindow)")
         for m in COVER.finditer(code):
