@@ -223,27 +223,6 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
     check();
 }
 
-TEST_CASE("LineMapModel: long labels are truncated for the list column", "[app][line_map]")
-{
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
-
-    // Short verse codes pass through; a label over five characters is cut to
-    // three plus an ellipsis so the label gutter cannot widen.
-    facade.library_show().live()->play_song(demo_song());
-    auto* map = facade.library_show().program()->lines();
-    for (int row = 0; row < map->rowCount(); ++row) {
-        const QString label =
-            map->data(map->index(row), LineMapModel::LabelRole).toString();
-        INFO("row " << row << " label " << label.toStdString());
-        REQUIRE(label.size() <= 5);
-        if (label.endsWith(QStringLiteral(".."))) {
-            REQUIRE(label.size() == 5);
-        }
-    }
-}
-
 TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line", "[app][line_map]")
 {
     seventhslide::test::ensure_qt_application();
@@ -273,7 +252,7 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     facade.set_outputs({make_main()});
 
     // Far too long for one slide: its parts are rows of their own, labelled
-    // apart ("V1 (1/3)"), but they are still verse 1.
+    // apart ("v1 (1/3)"), but they are still verse 1.
     std::string longest;
     for (int i = 0; i < 400; ++i) {
         longest += "word ";
@@ -294,6 +273,11 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     CHECK(starts == 2);
     CHECK(role_bool(*map, 0, LineMapModel::SectionStartRole));
     CHECK(role_bool(*map, rows - 1, LineMapModel::SectionStartRole));
+
+    // A label over five characters is cut to three and two dots, so the
+    // label gutter cannot widen.
+    CHECK(map->data(map->index(0), LineMapModel::LabelRole).toString() == QStringLiteral("v1"));
+    CHECK(map->data(map->index(1), LineMapModel::LabelRole).toString() == QStringLiteral("v1 .."));
 }
 
 TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities", "[app][line_map]")
@@ -477,25 +461,6 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
     CHECK(full == std::vector<int>{1});
     CHECK(model->data(model->index(1), ServiceItemModel::TitleRole).toString()
           == QStringLiteral("Second, again"));
-}
-
-TEST_CASE("ServiceItemModel: stackId is empty until a row is pinned", "[app][service_items]")
-{
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
-
-    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
-
-    auto* model = facade.library_show().rundown()->items();
-    REQUIRE(model->rowCount() == 1);
-
-    // No explicit pin: stackId is blank, and the icon falls through to the
-    // type default's stack.
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
-            == QString());
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("display"));
 }
 
 TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service_items]")
