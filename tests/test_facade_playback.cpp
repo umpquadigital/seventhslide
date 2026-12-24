@@ -2231,6 +2231,58 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     CHECK(facade.library_show().playback()->background_frame().isNull());
 }
 
+TEST_CASE("A frozen output keeps its background video's picture for the change it thaws with",
+          "[app][video]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
+    auto main = make_main();
+    seventhslide::test::set_look(main, {{"background_type", "video"},
+                                        {"background_video", "/static/theme_backgrounds/loop.mp4"},
+                                        {"bg_enable_fade", true},
+                                        {"bg_fade_duration", 5000}});
+    facade.set_outputs({main});
+    seventhslide::render::OutputWindowHost host;
+    const auto main_id = QStringLiteral("out-main");
+    auto* output = host.hold_presenter(main_id);
+    facade.set_output_host(&host);
+    auto* playback = facade.library_show().playback();
+    const auto corner = [&] {
+        return output->surface(QSize(160, 90), Qt::black).pixelColor(2, 2);
+    };
+
+    facade.library_show().live()->play_song(demo_song());
+    REQUIRE(QTest::qWaitFor([&] {
+        output->settle();
+        return corner().blue() > 150;
+    }, 5000));
+
+    // Frozen, its theme changes to a plain color; thawed, the video stops.
+    const auto frozen = [&] { return output->current_frame()->is_frozen; };
+    REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
+    REQUIRE(QTest::qWaitFor(frozen, 5000));
+    seventhslide::test::set_look(main, {{"background_type", "color"},
+                                        {"background_color", "#aa0000"}});
+    facade.set_outputs({main});
+    REQUIRE(facade.library_show().session().scene_frame("out-main")->background.type
+            == seventhslide::layout::BackgroundType::Video);
+    REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
+    REQUIRE(QTest::qWaitFor([&] { return !frozen(); }, 5000));
+    REQUIRE(playback->background_frame().isNull());
+
+    // The outputs are given their pictures again: at the start of its change
+    // it still shows the video.
+    playback->sync_backends();
+    output->set_fade_progress_for_test(0.0);
+    CHECK(corner().blue() > 150);
+
+    output->set_fade_progress_for_test(1.0);
+    CHECK(corner().red() > 150);
+    CHECK(corner().blue() < 50);
+    host.release_presenter(main_id);
+}
+
 TEST_CASE("A background video plays beside a content video an output leaves out",
           "[app][video][mpv]")
 {
