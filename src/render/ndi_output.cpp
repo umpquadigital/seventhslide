@@ -23,7 +23,7 @@
 namespace seventhslide::render {
 namespace {
 
-/// Receivers and tally are asked for about twice a second.
+/// Receivers are asked for about twice a second.
 constexpr int k_status_poll_ms = 500;
 
 /// NDI timecodes count 100 ns.
@@ -337,11 +337,7 @@ void NdiSink::set_alpha_enabled(bool on)
 
 OffscreenSink::Status NdiSink::status() const
 {
-    Status s;
-    s.receivers = connections_;
-    s.on_program = on_program_;
-    s.on_preview = on_preview_;
-    return s;
+    return {.receivers = connections_};
 }
 
 bool NdiSink::on_start(QSize size)
@@ -377,8 +373,6 @@ bool NdiSink::on_start(QSize size)
         return false;
     }
     connections_ = 0;
-    on_program_ = false;
-    on_preview_ = false;
     status_timer_->start();
     pictures_ = std::make_unique<VideoPath>(*api_, sender_);
     attach_audio();
@@ -399,8 +393,6 @@ void NdiSink::on_stop()
     api_ = nullptr;
     name_utf8_.clear();
     connections_ = -1;
-    on_program_ = false;
-    on_preview_ = false;
 }
 
 void NdiSink::deliver(const QImage& image, bool changed)
@@ -417,21 +409,12 @@ void NdiSink::poll_status()
     if (api_ == nullptr || sender_ == nullptr) {
         return;
     }
-    const int connections = connections_;
-    const bool on_program = on_program_;
-    const bool on_preview = on_preview_;
-    if (api_->send_get_no_connections != nullptr) {
-        // Timeout 0: never block the GUI thread.
-        connections_ = api_->send_get_no_connections(sender_, 0);
+    if (api_->send_get_no_connections == nullptr) {
+        return;
     }
-    if (api_->send_get_tally != nullptr) {
-        ndi::tally_t tally;
-        if (api_->send_get_tally(sender_, &tally, 0)) {
-            on_program_ = tally.on_program;
-            on_preview_ = tally.on_preview;
-        }
-    }
-    if (connections != connections_ || on_program != on_program_ || on_preview != on_preview_) {
+    // Timeout 0: never block the GUI thread.
+    const int connections = api_->send_get_no_connections(sender_, 0);
+    if (std::exchange(connections_, connections) != connections) {
         emit statusChanged();
     }
 }

@@ -99,11 +99,8 @@ public:
     /// What the destination list shows about a running sink. A transport
     /// leaves the fields it has nothing to say about at their defaults.
     struct Status {
-        /// Receivers connected (NDI); -1 when unknown.
+        /// Receivers connected (NDI); -1 where none are counted.
         int receivers = -1;
-        /// Program / preview tally from a downstream switcher (NDI).
-        bool on_program = false;
-        bool on_preview = false;
         /// The broadcast mode a fixed-format transport opened (Blackmagic).
         QString mode_name;
         /// The transport's own keyer is on (Blackmagic).

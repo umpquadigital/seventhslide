@@ -131,12 +131,6 @@ inline constexpr std::int32_t k_frame_video = 1;
 inline constexpr std::int32_t k_frame_audio = 2;
 inline constexpr std::int32_t k_frame_error = 4;
 
-/// ``NDIlib_tally_t``.
-struct tally_t {
-    bool on_program = false;
-    bool on_preview = false;
-};
-
 // Pin our own layout so an accidental field reorder is caught at compile time
 // even without the SDK present. The ABI-check target compares these same
 // offsets against the genuine header.
@@ -172,8 +166,6 @@ static_assert(offsetof(audio_frame_v3_t, channel_stride_in_bytes) == 40);
 static_assert(offsetof(audio_frame_v3_t, p_metadata) == 48);
 static_assert(offsetof(audio_frame_v3_t, timestamp) == 56);
 
-static_assert(sizeof(tally_t) == 2);
-
 static_assert(sizeof(source_t) == 16);
 static_assert(offsetof(source_t, p_ndi_name) == 0);
 static_assert(offsetof(source_t, p_url_address) == 8);
@@ -201,10 +193,8 @@ struct Api {
     send_instance_t (*send_create)(const send_create_t*) = nullptr;
     void (*send_destroy)(send_instance_t) = nullptr;
     void (*send_send_video_async_v2)(send_instance_t, const video_frame_v2_t*) = nullptr;
-    /// Optional, each: without it a sender says nothing of its receivers, or
-    /// of being on program or preview.
+    /// Optional: without it a sender says nothing of its receivers.
     int (*send_get_no_connections)(send_instance_t, std::uint32_t timeout_ms) = nullptr;
-    bool (*send_get_tally)(send_instance_t, tally_t*, std::uint32_t timeout_ms) = nullptr;
     /// Optional: a runtime without it (before NDI 4.5) sends no audio.
     void (*send_send_audio_v3)(send_instance_t, const audio_frame_v3_t*) = nullptr;
 
