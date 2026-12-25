@@ -4,13 +4,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fake_tool.hpp"
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -36,19 +36,10 @@ namespace {
 /// A file at ``path``, executable unless ``exec`` is false.
 fs::path write_tool(const fs::path& path, bool exec = true)
 {
-    fs::create_directories(path.parent_path());
-    {
-        std::ofstream out{path};
-        out << "#!/bin/sh\nexit 0\n";
-    }
-    if (exec) {
-        fs::permissions(path, fs::perms::owner_exec | fs::perms::owner_read
-                                  | fs::perms::owner_write,
-                        fs::perm_options::replace);
-    } else {
-        fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write,
-                        fs::perm_options::replace);
-    }
+    seventhslide::test::write_file(path, "#!/bin/sh\nexit 0\n");
+    fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write
+                              | (exec ? fs::perms::owner_exec : fs::perms::none),
+                    fs::perm_options::replace);
     return path;
 }
 

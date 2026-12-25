@@ -6,6 +6,7 @@
 
 #include "test_qt_app.hpp"
 #include "fake_tool.hpp"
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "tool_jobs.hpp"
 #include "tools_controller.hpp"
@@ -17,7 +18,6 @@
 #include <seventhslide/platform/tools.hpp>
 
 #include <charconv>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,6 +32,7 @@ using seventhslide::app::ToolsController;
 using seventhslide::platform::ToolSearch;
 using seventhslide::platform::ToolSource;
 using seventhslide::test::need_fake_tool;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -68,7 +69,8 @@ bool wait_delivered(const Report& report, int ms = seventhslide::test::k_tool_wa
     return QTest::qWaitFor([&report] { return report.delivered; }, ms);
 }
 
-/// One job of a stand-in tool called "fake", whose body is ``script``.
+/// A runner, and a first job for it: of a stand-in tool called "fake", whose
+/// body is ``script``.
 struct FakeJob : private seventhslide::test::QtBootstrap {
     const seventhslide::test::TempDir tmp;
     ToolJobs jobs;
@@ -194,27 +196,19 @@ TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools
 TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
           "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
     // Each waits until a file named after its argument appears.
-    const auto tool = need_fake_tool(tmp.path, "fake",
-                                     "while [ ! -e \"$1\" ]; do sleep 0.05; done\n");
-    ToolJobs jobs;
-    Report first;
+    FakeJob fake("while [ ! -e \"$1\" ]; do sleep 0.05; done\n");
     Report second;
     Report other;
-    ToolJobSpec spec;
-    spec.program = tool;
-    spec.tool = "a";
-    spec.args = {(tmp.path / "go1").string()};
-    const qint64 id1 = jobs.start(spec, &jobs, into(first));
-    spec.args = {(tmp.path / "go2").string()};
-    const qint64 id2 = jobs.start(spec, &jobs, into(second));
-    spec.tool = "b";
-    spec.args = {(tmp.path / "go3").string()};
-    jobs.start(spec, &jobs, into(other));
+    fake.spec.args = {(fake.tmp.path / "go1").string()};
+    const qint64 id1 = fake.start();
+    fake.spec.args = {(fake.tmp.path / "go2").string()};
+    const qint64 id2 = fake.jobs.start(fake.spec, &fake.jobs, into(second));
+    fake.spec.tool = "other";
+    fake.spec.args = {(fake.tmp.path / "go3").string()};
+    fake.jobs.start(fake.spec, &fake.jobs, into(other));
 
-    auto states = jobs.jobs();
+    const auto states = fake.jobs.jobs();
     REQUIRE(states.size() == 3);
     CHECK(states[0].id == id1);
     CHECK(states[0].state == ToolJobState::Running);
@@ -222,44 +216,39 @@ TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
     CHECK(states[1].state == ToolJobState::Queued);
     CHECK(states[2].state == ToolJobState::Running);
 
-    std::ofstream{tmp.path / "go1"} << "";
-    REQUIRE(wait_delivered(first));
-    CHECK(first.job.state == ToolJobState::Done);
+    write_file(fake.tmp.path / "go1", "");
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.state == ToolJobState::Done);
     CHECK_FALSE(second.delivered);
     REQUIRE(QTest::qWaitFor(
-        [&jobs, id2] {
-            const auto running = jobs.running("a");
+        [&fake, id2] {
+            const auto running = fake.jobs.running("fake");
             return running.has_value() && running->id == id2;
         },
         10000));
 
-    std::ofstream{tmp.path / "go2"} << "";
-    std::ofstream{tmp.path / "go3"} << "";
+    write_file(fake.tmp.path / "go2", "");
+    write_file(fake.tmp.path / "go3", "");
     REQUIRE(wait_delivered(second));
     REQUIRE(wait_delivered(other));
     CHECK(second.job.state == ToolJobState::Done);
     CHECK(other.job.state == ToolJobState::Done);
-    CHECK_FALSE(jobs.busy());
+    CHECK_FALSE(fake.jobs.busy());
 }
 
 TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    const auto tool = need_fake_tool(tmp.path, "fake", "sleep 30\n");
-    ToolJobs jobs;
-    Report first;
+    FakeJob fake("sleep 30\n");
     Report second;
-    ToolJobSpec spec{.tool = "a", .program = tool};
-    jobs.start(spec, &jobs, into(first));
-    jobs.start(spec, &jobs, into(second));
-    REQUIRE(jobs.jobs().size() == 2);
-    jobs.cancel_all();
+    fake.start();
+    fake.jobs.start(fake.spec, &fake.jobs, into(second));
+    REQUIRE(fake.jobs.jobs().size() == 2);
+    fake.jobs.cancel_all();
     REQUIRE(wait_delivered(second));
     CHECK(second.job.state == ToolJobState::Cancelled);
-    REQUIRE(wait_delivered(first, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
-    CHECK(first.job.state == ToolJobState::Cancelled);
-    CHECK_FALSE(jobs.busy());
+    REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
+    CHECK_FALSE(fake.jobs.busy());
 }
 
 TEST_CASE("A job whose context is gone ends without its callback", "[tools][jobs]")
