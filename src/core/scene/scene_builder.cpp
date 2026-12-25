@@ -996,7 +996,7 @@ std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, i
 FrameTiming frame_timing(const SceneFrameRequest& req)
 {
     const auto& rt = req.runtime;
-    const int slide_index = req.slide_index >= 0 ? req.slide_index : rt.index;
+    const int slide_index = std::max(0, req.slide_index);
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     FrameTiming timing;
     // Each content type changes by its own context's transition; an
@@ -1008,8 +1008,7 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
         model::transition_from_fade(theme.background.enable_fade, theme.background.fade_duration);
     // A Freeform slide carries its own transitions, nothing of a theme's:
     // a background transition it leaves unset is a cut.
-    const bool freeform_slide = slide_index >= 0
-        && slide_index < static_cast<int>(rt.compiled_slides.size());
+    const bool freeform_slide = slide_index < static_cast<int>(rt.compiled_slides.size());
     if (freeform_slide) {
         const auto& cs = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
         timing.content = cs.transition;
@@ -1109,7 +1108,7 @@ void show_message(SceneFrame& frame, const std::string& message)
 SceneFrame build_scene_frame(const SceneFrameRequest& req)
 {
     const auto& rt = req.runtime;
-    const int slide_index = req.slide_index >= 0 ? req.slide_index : rt.index;
+    const int slide_index = std::max(0, req.slide_index);
 
     SceneFrame frame;
     frame.output_id = rt.output_id;
@@ -1118,7 +1117,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.canvas_width = canvas.width;
     frame.canvas_height = canvas.height;
     frame.mode = req.mode;
-    frame.slide_index = std::max(0, slide_index);
+    frame.slide_index = slide_index;
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     const auto* own_background = util::at(rt.slide_bg_overrides, slide_index);

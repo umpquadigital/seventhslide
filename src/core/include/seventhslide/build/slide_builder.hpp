@@ -80,7 +80,6 @@ struct OutputRuntime {
     /// (``ThemeBehavior::slide_breaks_from``): the body box shrinks the type of
     /// one that does not fit. A missing entry is not.
     std::vector<bool> led_slides;
-    int index = 0;
 
     [[nodiscard]] int slide_count() const noexcept;
     /// The theme the given slide was laid out with.
