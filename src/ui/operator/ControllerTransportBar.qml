@@ -30,6 +30,9 @@ RowLayout {
 
     readonly property bool playing: bar.well.view.mediaPlaying
 
+    /// A Preview clears its cue where a Program freezes.
+    readonly property string third: bar.well.cued ? "clear" : "freeze"
+
     /// What each button says and does, and the glyph beside its word: the
     /// steps' and the player's own, as the web remote draws them.
     readonly property var actions: ({
@@ -47,9 +50,11 @@ RowLayout {
 
     Repeater {
         id: buttons
-        model: bar.well.mediaControls ? bar.well.mediaTransport
-             : bar.well.webControls ? bar.well.webTransport
-             : bar.well.slideTransport
+        // Reads only which kind the well shows: the buttons are made anew
+        // when that changes, and not otherwise.
+        model: bar.well.mediaControls ? ["mediaToggle", "blank", bar.third, "mediaRestart"]
+             : bar.well.webControls ? ["webBack", "blank", bar.third, "webReload"]
+             : ["prev", "blank", bar.third, "next"]
         delegate: AppButton {
             id: transportBtn
             required property string modelData

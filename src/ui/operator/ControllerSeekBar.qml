@@ -16,12 +16,20 @@ RowLayout {
     Layout.preferredHeight: 38
     visible: seekRow.well.mediaControls
 
+    /// ``sec`` as the bar reads it: "1:05", and past an hour "1:15:03", as
+    /// the web remote's clock does.
+    function clock(sec) {
+        const t = Math.max(0, Math.floor(sec))
+        const two = n => String(n).padStart(2, "0")
+        const h = Math.floor(t / 3600)
+        const m = Math.floor((t % 3600) / 60)
+        return (h > 0 ? h + ":" + two(m) : m) + ":" + two(t % 60)
+    }
+
     Text {
         Layout.preferredWidth: Math.max(40, implicitWidth)
         horizontalAlignment: Text.AlignRight
-        text: seekRow.well.formatMediaClock(
-                  seekSlider.pressed ? seekSlider.value
-                                     : seekRow.well.view.mediaPositionSec)
+        text: seekRow.clock(seekSlider.pressed ? seekSlider.value : seekRow.well.view.mediaPositionSec)
         color: Style.iconSoft
         font.pixelSize: Style.fontBody
         font.weight: Font.Medium
@@ -89,7 +97,7 @@ RowLayout {
     Text {
         Layout.preferredWidth: Math.max(40, implicitWidth)
         horizontalAlignment: Text.AlignLeft
-        text: seekRow.well.formatMediaClock(seekRow.well.view.mediaDurationSec)
+        text: seekRow.clock(seekRow.well.view.mediaDurationSec)
         color: Style.iconSoft
         font.pixelSize: Style.fontBody
         font.weight: Font.Medium

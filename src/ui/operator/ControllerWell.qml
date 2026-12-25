@@ -63,19 +63,10 @@ ColumnLayout {
 
     /// Video or audio -> seek strip + Play/Pause-Blank-Freeze-Restart transport.
     readonly property bool mediaControls: well.view.mediaTransport
-    // Constant, so the transport Repeater rebuilds only when the mode flips.
-    // A Preview clears its cue where a Program freezes.
-    readonly property var slideTransport: well.cued ? ["prev", "blank", "clear", "next"]
-                                                    : ["prev", "blank", "freeze", "next"]
-    readonly property var mediaTransport: well.cued
-                                          ? ["mediaToggle", "blank", "clear", "mediaRestart"]
-                                          : ["mediaToggle", "blank", "freeze", "mediaRestart"]
     /// A web page: the address bar, and Previous (the page before, after a
     /// link) / Reload in place of the slide steps, Previous where the
     /// slides' is.
     readonly property bool webControls: well.view.webMode
-    readonly property var webTransport: well.cued ? ["webBack", "blank", "clear", "webReload"]
-                                                  : ["webBack", "blank", "freeze", "webReload"]
 
     /// The side it shows is blanked: on every output for a Program, at the
     /// take for a Preview.
@@ -110,21 +101,6 @@ ColumnLayout {
     function clearCue() {
         if (well.cued)
             well.show.stacks.clearPreview(well.show.stacks.focusedId)
-    }
-
-    /// ``sec`` as the transport reads it: "1:05", and past an hour
-    /// "1:15:03", as the web remote's clock does.
-    function formatMediaClock(sec) {
-        const t = Math.max(0, Math.floor(Number(sec) || 0))
-        const h = Math.floor(t / 3600)
-        const m = Math.floor((t % 3600) / 60)
-        const s = t % 60
-        const ss = (s < 10 ? "0" : "") + s
-        if (h > 0) {
-            const mm = (m < 10 ? "0" : "") + m
-            return h + ":" + mm + ":" + ss
-        }
-        return m + ":" + ss
     }
 
     /// Scroll the line list / image gallery to the live item.
