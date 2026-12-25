@@ -6,10 +6,12 @@
 #include <seventhslide/music/transpose.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -178,6 +180,29 @@ TEST_CASE("chord names are written as stored and as shown", "[music][chord]")
     CHECK(chord_display(*parse_chord("F#MA7")) == "F♯MA7");
     CHECK(chord_display(*parse_chord("Ebma7")) == "E♭ma7");
     CHECK(chord_display(*parse_chord("Bbo7")) == "B♭o7");
+
+    // A sharp or flat right after the root is no part of it: the numbers
+    // altered there stand in parentheses, and read back as the same chord.
+    const std::vector<std::array<const char*, 3>> altered = {
+        {"Bb#5", "Bb(#5)", "B♭(♯5)"},       {"B♭♯5", "Bb(♯5)", "B♭(♯5)"},
+        {"F#b5b9", "F#(b5b9)", "F♯(♭5♭9)"}, {"Bb#9sus4/F", "Bb(#9)sus4/F", "B♭(♯9)sus4/F"},
+        {"(Bb#5)", "(Bb(#5))", "(B♭(♯5))"}, {"F#(#5)", "F#(#5)", "F♯(♯5)"},
+        {"Abb5", "Ab(b5)", "A♭(♭5)"},       {"F♯♯5b9/C#", "F#(♯5b9)/C#", "F♯(♯5♭9)/C♯"},
+        {"Bbb#5", "Bbb(#5)", "B♭♭(♯5)"},    {"Cbb7", "Cbb7", "C♭♭7"},
+        {"Bb7#5", "Bb7#5", "B♭7♯5"},        {"F#5", "F#5", "F♯5"},
+    };
+    for (const auto& [name, stored, shown] : altered) {
+        INFO(name);
+        const auto chord = parse_chord(name);
+        REQUIRE(chord);
+        CHECK(chord_text(*chord) == stored);
+        CHECK(chord_display(*chord) == shown);
+        const auto again = parse_chord(stored);
+        REQUIRE(again);
+        CHECK(again->root == chord->root);
+        CHECK(again->bass == chord->bass);
+        CHECK(chord_text(*again) == stored);
+    }
 
     // A label is shown for any marker; only a chord name gets signs.
     CHECK(chord_label("Bb") == "B♭");
@@ -380,6 +405,14 @@ TEST_CASE("chords move with the song and are spelled for its new key", "[music][
     CHECK(moved({"C/E#"}, "C", 2) == std::vector<std::string>{"D/G"});
     // A key written oddly moves into one with its usual name: A# up two is C.
     CHECK(moved({"A#", "Bb", "D#"}, "A#", 2) == std::vector<std::string>{"C", "C", "F"});
+
+    // A chord on a flat with a raised fifth stays one on a sharp or a natural.
+    CHECK(moved({"Eb", "Bb#5"}, "Eb", -4) == std::vector<std::string>{"B", "F#(#5)"});
+    CHECK(moved({"Eb", "Bb#5"}, "Eb", 2) == std::vector<std::string>{"F", "C(#5)"});
+    CHECK(moved({"F", "C(#5)", "(C(#5)/E)"}, "F", -6)
+          == std::vector<std::string>{"B", "F#(#5)", "(F#(#5)/A#)"});
+    CHECK(moved({"Abb5", "Ab(b5)"}, "Ab", 2) == std::vector<std::string>{"Bb(b5)", "Bb(b5)"});
+    CHECK(moved({"F##5"}, "B", 1) == std::vector<std::string>{"G(#5)"});
 
     // Where the new key has two names, the spelling picks one.
     CHECK(transpose_chord_text("G", {-1, key("G"), Spelling::Flats}) == "Gb");

@@ -50,7 +50,7 @@ int fifths(Note note) noexcept
     return k_natural_fifths[letter_index(note.letter)] + (k_letters * note.accidental);
 }
 
-std::optional<NoteRead> read_note(std::string_view text) noexcept
+std::optional<NoteRead> read_note(std::string_view text, int most) noexcept
 {
     if (text.empty() || text.front() < 'A' || text.front() > 'G') {
         return std::nullopt;
@@ -61,7 +61,7 @@ std::optional<NoteRead> read_note(std::string_view text) noexcept
     NoteRead read;
     read.note.letter = k_by_alphabet[static_cast<std::size_t>(text.front() - 'A')];
     read.length = 1;
-    for (int count = 0; count < k_max_accidental; ++count) {
+    for (int count = 0; count < most; ++count) {
         const auto rest = text.substr(read.length);
         const auto sign = std::ranges::find_if(
             k_signs, [rest](const Sign& s) { return rest.starts_with(s.text); });

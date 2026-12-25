@@ -58,9 +58,10 @@ struct NoteRead {
 };
 
 /// The note at the start of ``text``: a capital letter A to G, then up to
-/// two sharps (``#`` or ``♯``) or two flats (``b`` or ``♭``). Nullopt when
+/// ``most`` sharps (``#`` or ``♯``) or flats (``b`` or ``♭``). Nullopt when
 /// ``text`` does not begin with one.
-[[nodiscard]] std::optional<NoteRead> read_note(std::string_view text) noexcept;
+[[nodiscard]] std::optional<NoteRead> read_note(std::string_view text,
+                                                int most = k_max_accidental) noexcept;
 
 /// ``note`` as stored in lyrics: ``F#``, ``Bb``, ``Ebb``.
 [[nodiscard]] std::string note_text(Note note);
