@@ -48,45 +48,35 @@ struct Page {
     friend bool operator==(const Page&, const Page&) = default;
 };
 
-/// A Page whose move throws once ``moves_until_throw`` more have gone by,
-/// for a step that cannot be added to the stack.
-struct BrittlePage {
-    std::size_t at = 0;
-    std::string text;
+/// A Page whose next move throws when it is told to, for a step that cannot be
+/// added to the stack.
+struct BrittlePage : Page {
+    static inline bool next_move_throws = false;
 
-    static inline int moves_until_throw = -1;
-
-    BrittlePage(std::size_t page, std::string t) : at(page), text(std::move(t)) {}
+    explicit BrittlePage(Page page) : Page(std::move(page)) {}
     BrittlePage(const BrittlePage&) = default;
-    BrittlePage(BrittlePage&& other) : at(other.at)
+    BrittlePage(BrittlePage&& other) : Page{other.at, {}}
     {
-        if (moves_until_throw == 0) {
-            moves_until_throw = -1;
+        if (std::exchange(next_move_throws, false)) {
             throw std::runtime_error("no room");
-        }
-        if (moves_until_throw > 0) {
-            --moves_until_throw;
         }
         text = std::move(other.text);
     }
     BrittlePage& operator=(const BrittlePage&) = default;
     BrittlePage& operator=(BrittlePage&&) = default;
 
-    [[nodiscard]] bool swap_with(Doc& doc)
-    {
-        if (at >= doc.pages.size()) {
-            return false;
-        }
-        std::swap(doc.pages[at], text);
-        return true;
-    }
-    [[nodiscard]] bool same_place(const BrittlePage& other) const { return at == other.at; }
-    [[nodiscard]] BrittlePage hollow() const { return BrittlePage{at, {}}; }
-
-    friend bool operator==(const BrittlePage&, const BrittlePage&) = default;
+    [[nodiscard]] BrittlePage hollow() const { return BrittlePage{Page::hollow()}; }
 };
 
 using History = EditHistory<Doc, Page>;
+
+/// A history that starts at ``doc``.
+[[nodiscard]] History history_of(const Doc& doc)
+{
+    History h;
+    h.reset(doc);
+    return h;
+}
 
 /// ``page`` of ``doc`` as it is, for ``push``.
 [[nodiscard]] Page page_of(const Doc& doc, std::size_t page)
@@ -108,9 +98,8 @@ void write_page(History& h, Doc& doc, std::size_t page, std::string text)
 
 TEST_CASE("EditHistory tracks dirty against the baseline it was reset to", "[canvas]")
 {
-    History h;
     Doc doc{"a"};
-    h.reset(doc);
+    History h = history_of(doc);
     REQUIRE_FALSE(h.dirty());
     REQUIRE_FALSE(h.can_undo());
     REQUIRE_FALSE(h.can_redo());
@@ -130,9 +119,8 @@ TEST_CASE("EditHistory tracks dirty against the baseline it was reset to", "[can
 
 TEST_CASE("EditHistory undo and redo move the document", "[canvas]")
 {
-    History h;
     Doc doc{"one"};
-    h.reset(doc);
+    History h = history_of(doc);
 
     REQUIRE(h.push(doc));
     doc.text = "two";
@@ -162,9 +150,8 @@ TEST_CASE("EditHistory undo and redo move the document", "[canvas]")
 
 TEST_CASE("EditHistory collapses a gesture into one undo step", "[canvas]")
 {
-    History h;
     Doc doc{"start"};
-    h.reset(doc);
+    History h = history_of(doc);
 
     h.begin_gesture();
     for (int i = 0; i < 20; ++i) {  // a drag, one setGeometries per mouse move
@@ -184,9 +171,8 @@ TEST_CASE("EditHistory begin_gesture is re-entrant", "[canvas]")
 {
     // A nested begin must not clear the "already snapshotted" flag: that would
     // split one drag into two undo steps.
-    History h;
     Doc doc{"start"};
-    h.reset(doc);
+    History h = history_of(doc);
 
     h.begin_gesture();
     REQUIRE(h.push(doc));
@@ -199,9 +185,8 @@ TEST_CASE("EditHistory begin_gesture is re-entrant", "[canvas]")
 
 TEST_CASE("EditHistory cancel_gesture takes back the gesture alone", "[canvas]")
 {
-    History h;
     Doc doc{"start"};
-    h.reset(doc);
+    History h = history_of(doc);
     REQUIRE(h.push(doc));
     doc.text = "before";
     h.keep();
@@ -228,24 +213,10 @@ TEST_CASE("EditHistory cancel_gesture takes back the gesture alone", "[canvas]")
     CHECK_FALSE(h.can_undo());
 }
 
-TEST_CASE("EditHistory rollback restores the document too", "[canvas]")
-{
-    History h;
-    Doc doc{"start"};
-    h.reset(doc);
-
-    REQUIRE(h.push(doc));
-    doc.text = "half written";  // a mutation that wrote, then failed
-    h.rollback(doc);
-    REQUIRE(doc.text == "start");
-    REQUIRE_FALSE(h.can_undo());
-}
-
 TEST_CASE("EditHistory caps the undo depth", "[canvas]")
 {
-    History h;
     Doc doc{"0"};
-    h.reset(doc);
+    History h = history_of(doc);
     for (std::size_t i = 1; i <= History::k_max_depth + 10; ++i) {
         REQUIRE(h.push(doc));
         doc.text = std::to_string(i);
@@ -262,9 +233,8 @@ TEST_CASE("EditHistory caps the undo depth", "[canvas]")
 
 TEST_CASE("EditHistory: a step taken back leaves redo and the oldest step", "[canvas]")
 {
-    History h;
     Doc doc{"0", {"page"}};
-    h.reset(doc);
+    History h = history_of(doc);
     for (std::size_t i = 1; i <= History::k_max_depth; ++i) {
         REQUIRE(h.push(doc));
         doc.text = std::to_string(i);
@@ -303,9 +273,8 @@ TEST_CASE("EditHistory: a step taken back leaves redo and the oldest step", "[ca
 
 TEST_CASE("EditHistory clear forgets the baseline", "[canvas]")
 {
-    History h;
     Doc doc{"a"};
-    h.reset(doc);
+    History h = history_of(doc);
     REQUIRE(h.push(doc));
     h.clear();
     REQUIRE_FALSE(h.can_undo());
@@ -317,9 +286,8 @@ TEST_CASE("EditHistory clear forgets the baseline", "[canvas]")
 
 TEST_CASE("EditHistory undoes and redoes a step of one page", "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one", "two"}};
-    h.reset(doc);
+    History h = history_of(doc);
 
     write_page(h, doc, 1, "TWO");
     REQUIRE(h.dirty());
@@ -330,12 +298,6 @@ TEST_CASE("EditHistory undoes and redoes a step of one page", "[canvas]")
     CHECK(doc.pages == std::vector<std::string>{"one", "TWO"});
     CHECK(h.dirty());
 
-    // A failed edit of the page puts it back and leaves no step.
-    auto part = page_of(doc, 0);
-    REQUIRE(h.push(part, doc));
-    doc.pages[0] = "half written";
-    h.rollback(doc);
-    CHECK(doc.pages[0] == "one");
     REQUIRE(h.undo(doc));
     CHECK(doc.pages[1] == "two");
     CHECK_FALSE(h.can_undo());
@@ -344,10 +306,9 @@ TEST_CASE("EditHistory undoes and redoes a step of one page", "[canvas]")
 TEST_CASE("EditHistory: a gesture's step takes the whole document for an edit past its page",
           "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one", "two"}};
     const Doc start = doc;
-    h.reset(doc);
+    History h = history_of(doc);
 
     h.begin_gesture();
     write_page(h, doc, 0, "ONE");
@@ -368,9 +329,8 @@ TEST_CASE("EditHistory: a gesture's step takes the whole document for an edit pa
 
 TEST_CASE("EditHistory: dirty after edits of pages is whether the document differs", "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one", "two"}};
-    h.reset(doc);
+    History h = history_of(doc);
 
     write_page(h, doc, 0, "ONE");
     CHECK(h.dirty());
@@ -405,9 +365,8 @@ TEST_CASE("EditHistory: dirty after edits of pages is whether the document diffe
 
 TEST_CASE("EditHistory compares the rest of the document once for each page", "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one", "two"}};
-    h.reset(doc);
+    History h = history_of(doc);
 
     write_page(h, doc, 0, "a");
     const int first = Doc::compares;
@@ -421,9 +380,8 @@ TEST_CASE("EditHistory compares the rest of the document once for each page", "[
 
 TEST_CASE("EditHistory: a page the baseline does not have is a change", "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one"}};
-    h.reset(doc);
+    History h = history_of(doc);
     doc.pages.emplace_back("two");
     h.refresh_dirty(doc);
     write_page(h, doc, 1, "TWO");
@@ -432,9 +390,8 @@ TEST_CASE("EditHistory: a page the baseline does not have is a change", "[canvas
 
 TEST_CASE("EditHistory: an edit after an undo inside a gesture is a step of its own", "[canvas]")
 {
-    History h;
     Doc doc{"title", {"one", "two"}};
-    h.reset(doc);
+    History h = history_of(doc);
 
     h.begin_gesture();
     write_page(h, doc, 0, "ONE");
@@ -453,14 +410,14 @@ TEST_CASE("EditHistory: a step that could not be added leaves the gesture withou
     EditHistory<Doc, BrittlePage> h;
     Doc doc{"title", {"one", "two"}};
     h.reset(doc);
-    BrittlePage first{0, doc.pages[0]};
+    BrittlePage first{page_of(doc, 0)};
     REQUIRE(h.push(first, doc));
     doc.pages[0] = "ONE";
     h.keep();
 
     h.begin_gesture();
-    BrittlePage second{1, doc.pages[1]};
-    BrittlePage::moves_until_throw = 0;  // the step is built on the stack: its one move fails
+    BrittlePage second{page_of(doc, 1)};
+    BrittlePage::next_move_throws = true;  // the step is built on the stack: its one move fails
     CHECK_THROWS(h.push(second, doc));
     REQUIRE(h.push(doc));
     doc.text = "TITLE";

@@ -9,7 +9,6 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/geom/canvas.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -42,17 +41,6 @@ namespace {
     for (auto& el : style.at("elements").at(std::string(ctx))) {
         if (el.value("id", "") == id) {
             return &el;
-        }
-    }
-    return nullptr;
-}
-
-[[nodiscard]] const seventhslide::scene::SceneObject* scene_object(
-    const seventhslide::scene::SceneFrame& frame, std::string_view id)
-{
-    for (const auto& so : frame.objects) {
-        if (so.id == id) {
-            return &so;
         }
     }
     return nullptr;
@@ -104,8 +92,7 @@ TEST_CASE("canvas sizes fall back to the reference canvas", "[geom][canvas]")
 
 TEST_CASE("a deck records its canvas and fits onto another", "[freeform][canvas]")
 {
-    freeform::Deck deck;
-    deck.output_id = "out-main";
+    freeform::Deck deck{.output_id = "out-main"};
     REQUIRE(deck.canvas == k_reference_canvas);
     freeform::Slide slide;
     freeform::Object obj;
@@ -124,8 +111,7 @@ TEST_CASE("a deck records its canvas and fits onto another", "[freeform][canvas]
     freeform::fit_deck_to_canvas(deck, {3840, 2160});
     REQUIRE(deck == fitted);
 
-    nlohmann::json j;
-    freeform::to_json(j, deck);
+    nlohmann::json j = deck;
     freeform::Deck back;
     freeform::from_json(j, back);
     REQUIRE(back.canvas == CanvasSize{3840, 2160});
@@ -139,9 +125,7 @@ TEST_CASE("only a deck whose output names another valid canvas needs a fit", "[f
 {
     freeform::Document doc;
     for (const char* id : {"out-main", "out-stage", "out-gone"}) {
-        freeform::Deck deck;
-        deck.output_id = id;
-        doc.decks.push_back(deck);
+        doc.decks.push_back({.output_id = id});
     }
 
     SECTION("every deck already matches, is invalid, or has no output")
@@ -259,8 +243,7 @@ TEST_CASE("fit_element_set lays a design out on the output's canvas", "[theme][c
 
 TEST_CASE("set_elements_canvas declares a canvas without moving anything", "[theme][canvas]")
 {
-    nlohmann::json style = nlohmann::json::object();
-    style["elements"] = theme::default_elements().to_json();
+    nlohmann::json style = {{"elements", theme::default_elements().to_json()}};
     theme::set_elements_canvas(style, {1280, 720});
     REQUIRE(element_json(style, "song", "te_lyrics")->at("x").get<double>() == Approx(320));
     REQUIRE(theme::ElementSet::from_json(style.at("elements")).canvas == CanvasSize{1280, 720});
@@ -308,7 +291,7 @@ TEST_CASE("the stock song design paints inside every output canvas", "[theme][ca
             built.outputs[0], seventhslide::scene::SceneMode::Song, canvas.width, canvas.height,
             0, {}, &measurer,
         };
-        req.extras.values = seventhslide::layout::song_template_vars(song, "");
+        req.extras = seventhslide::test::song_extras(song);
         const auto frame = seventhslide::scene::build_scene_frame(req);
 
         // The stock design is laid out for the canvas as a resize lays it out.
@@ -321,7 +304,7 @@ TEST_CASE("the stock song design paints inside every output canvas", "[theme][ca
         REQUIRE(box.x + box.width <= canvas.width);
         REQUIRE(box.y + box.height <= canvas.height);
 
-        const auto* notice = scene_object(frame, "te_copyright");
+        const auto* notice = seventhslide::test::object(frame, "te_copyright");
         REQUIRE(notice != nullptr);
         REQUIRE(notice->text.has_value());
         REQUIRE(notice->text->font_size == mapping.font_size(20));
@@ -430,8 +413,7 @@ TEST_CASE("a resized picture or shape keeps its proportions; a text box's frame 
 TEST_CASE("a resized deck comes back as it was, and doubles exactly for 4K",
           "[freeform][canvas][resize]")
 {
-    freeform::Deck deck;
-    deck.output_id = "out-main";
+    freeform::Deck deck{.output_id = "out-main"};
     freeform::Slide slide;
     auto text = placed<freeform::Object>(freeform::ObjectType::Text, 320, 340, 1280, 400, "o_text");
     text.font_size = 47;
@@ -514,9 +496,7 @@ TEST_CASE("resizing an output's deck moves that deck alone", "[freeform][canvas]
 
 TEST_CASE("resize_elements carries a design over once, and back", "[theme][canvas][resize]")
 {
-    nlohmann::json style = nlohmann::json::object();
-    style["elements"] = theme::default_elements().to_json();
-    style["verse_gap"] = 30;
+    nlohmann::json style = {{"elements", theme::default_elements().to_json()}, {"verse_gap", 30}};
     element_json(style, "song", "te_copyright")->emplace("visible", false);
     const auto original = style;
 

@@ -78,15 +78,23 @@ struct FreeformEditor {
     [[nodiscard]] const Object& object(const std::string& id) const { return *ed.find(id); }
 };
 
+/// ``count`` boxes added to ``t``: their ids.
+template <class Editor>
+[[nodiscard]] std::vector<std::string> add_boxes(Editor& t, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        REQUIRE(t.add());
+    }
+    return t.ids();
+}
+
 }  // namespace
 
 TEMPLATE_TEST_CASE("undo keeps the selected objects that still exist", "[canvas_editor]",
                    ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 2);
     t.ed.select(ids[0]);
     REQUIRE(t.ed.nudge_selected(5, 0));
     REQUIRE(t.ed.undo());
@@ -105,8 +113,7 @@ TEMPLATE_TEST_CASE("typing into a box not selected sets its words and flags as o
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     t.ed.clear_selection();
     const Object before = t.object(id);
     REQUIRE_FALSE(before.bold);
@@ -132,10 +139,7 @@ TEMPLATE_TEST_CASE("delete leaves nothing selected", "[canvas_editor]", ThemeEdi
                    FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 3);
     t.ed.select(ids[1]);
     REQUIRE(t.ed.delete_selected());
     CHECK(t.ed.selected_ids().empty());
@@ -149,8 +153,7 @@ TEMPLATE_TEST_CASE("a locked selection refuses delete and moves", "[canvas_edito
                    ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     t.ed.select(id);
     REQUIRE(t.ed.set_selected_locked(true));
     const double x = t.object(id).x;
@@ -164,10 +167,7 @@ TEMPLATE_TEST_CASE("copy and paste land on top, keep groups together, and undo a
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 3);
     t.ed.select(ids[0]);
     t.ed.select(ids[1], true);
     REQUIRE(t.ed.group_selected());
@@ -199,9 +199,7 @@ TEMPLATE_TEST_CASE("the same copy pasted twice lands twice, each a step and a gr
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 2);
     t.ed.select_ids(ids);
     REQUIRE(t.ed.group_selected());
     REQUIRE(t.ed.copy_selected());
@@ -237,11 +235,7 @@ TEMPLATE_TEST_CASE("a group made from a group is one flat group", "[canvas_edito
                    FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 4);
     const auto group = [&](std::size_t i) { return t.object(ids[i]).group_id; };
     t.ed.select_ids({ids[0], ids[1]});
     REQUIRE(t.ed.group_selected());
@@ -279,9 +273,7 @@ TEMPLATE_TEST_CASE("a group is picked, aligned, flipped and locked together unti
 {
     using seventhslide::canvas::Align;
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 2);
     REQUIRE(t.ed.set_geometry(ids[0], 40, 40, 80, 40, 0));
     REQUIRE(t.ed.set_geometry(ids[1], 200, 80, 80, 40, 0));
     t.ed.select_ids(ids);
@@ -319,10 +311,7 @@ TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[can
     using seventhslide::canvas::Align;
     using seventhslide::canvas::FlipAxis;
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 3);
     REQUIRE(t.ed.set_geometry(ids[0], 40, 60, 200, 100, 0));
     t.ed.select(ids[0]);
     REQUIRE(t.ed.set_property("align", "left"));
@@ -361,10 +350,7 @@ TEMPLATE_TEST_CASE("a selection with a gap moves through the stack", "[canvas_ed
                                     Move{ZOrderOp::ToBack, {0, 2, 1, 3}}}) {
         INFO(static_cast<int>(op));
         TestType t;
-        for (int i = 0; i < 4; ++i) {
-            REQUIRE(t.add());
-        }
-        const auto ids = t.ids();
+        const auto ids = add_boxes(t, 4);
         t.ed.select_ids({ids[0], ids[2]});
         REQUIRE(t.ed.can_reorder_selected(op));
         REQUIRE(t.ed.reorder_selected(op));
@@ -387,8 +373,7 @@ TEMPLATE_TEST_CASE("a flipped object stays flipped as it moves", "[canvas_editor
     using seventhslide::canvas::Align;
     using seventhslide::canvas::FlipAxis;
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     t.ed.select(id);
     REQUIRE(t.ed.flip_selected(FlipAxis::Horizontal));
     REQUIRE(t.ed.flip_selected(FlipAxis::Vertical));
@@ -405,8 +390,7 @@ TEMPLATE_TEST_CASE("flip is one undo step, alignment included", "[canvas_editor]
                    ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     t.ed.select(id);
     REQUIRE(t.ed.set_property("align", "left"));
     REQUIRE(t.ed.flip_selected(seventhslide::canvas::FlipAxis::Horizontal));
@@ -421,8 +405,7 @@ TEMPLATE_TEST_CASE("a rotation is kept within one turn, flipped or set", "[canva
                    ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     t.ed.select(id);
 
     // Upright, flipped: 0, not -0.
@@ -446,8 +429,7 @@ TEMPLATE_TEST_CASE("a geometry that is not all numbers is refused and changes no
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
+    const auto id = add_boxes(t, 1).front();
     REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, 0));
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double inf = std::numeric_limits<double>::infinity();
@@ -463,9 +445,7 @@ TEMPLATE_TEST_CASE("a reorder with nowhere to go succeeds without a step", "[can
                    ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 2);
     t.ed.select(ids[1]);
     CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::ToFront));
     REQUIRE(t.ed.reorder_selected(ZOrderOp::ToFront));
@@ -480,9 +460,7 @@ TEMPLATE_TEST_CASE("a refused edit, or one that changes nothing, leaves redo as 
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    REQUIRE(t.add());
-    REQUIRE(t.add());
-    const auto ids = t.ids();
+    const auto ids = add_boxes(t, 2);
     t.ed.select(ids[0]);
     REQUIRE(t.ed.set_selected_locked(true));
     t.ed.select(ids[1]);
@@ -648,11 +626,20 @@ private:
 TEST_CASE("an edit that fails partway inside a gesture leaves the gesture's edits as they were",
           "[canvas_editor]")
 {
+    // With the text first, the gesture's step starts as the box's place alone;
+    // the note is beyond it, so the step must take the whole document before it.
+    const bool note_first = GENERATE(true, false);
+    CAPTURE(note_first);
     ScratchEditor ed;
     const auto start = ed.doc();
     ed.begin_gesture();
-    REQUIRE(ed.write_note("kept", Ends::Done));
+    if (note_first) {
+        REQUIRE(ed.write_note("kept", Ends::Done));
+    }
     REQUIRE(ed.write_text("kept", Ends::Done));
+    if (!note_first) {
+        REQUIRE(ed.write_note("kept", Ends::Done));
+    }
     const auto kept = ed.doc();
 
     CHECK_FALSE(ed.write_note("half", Ends::Refused));
@@ -669,6 +656,8 @@ TEST_CASE("an edit that fails partway inside a gesture leaves the gesture's edit
     REQUIRE(ed.undo());
     CHECK(ed.doc() == start);
     CHECK_FALSE(ed.can_undo());
+    REQUIRE(ed.redo());
+    CHECK(ed.doc() == kept);
 }
 
 TEST_CASE("an edit that throws changes nothing and leaves no undo step", "[canvas_editor]")
@@ -691,35 +680,6 @@ TEST_CASE("an edit that throws changes nothing and leaves no undo step", "[canva
     REQUIRE(ed.undo());
     CHECK(ed.doc() == start);
     CHECK_FALSE(ed.can_undo());
-}
-
-TEST_CASE("an edit that fails partway after a gesture's edits reach past one place leaves them",
-          "[canvas_editor]")
-{
-    // The gesture's step starts as the box's place alone; the note is
-    // beyond it, so the step must take the whole document before it.
-    ScratchEditor ed;
-    const auto start = ed.doc();
-    ed.begin_gesture();
-    REQUIRE(ed.write_text("kept", Ends::Done));
-    REQUIRE(ed.write_note("kept", Ends::Done));
-    const auto kept = ed.doc();
-
-    CHECK_FALSE(ed.write_text("half", Ends::Refused));
-    CHECK(ed.doc() == kept);
-    CHECK_THROWS(ed.write_text("half", Ends::Throws));
-    CHECK(ed.doc() == kept);
-    CHECK_FALSE(ed.write_note("half", Ends::Refused));
-    CHECK(ed.doc() == kept);
-    CHECK_THROWS(ed.write_note("half", Ends::Throws));
-    CHECK(ed.doc() == kept);
-    ed.end_gesture();
-
-    REQUIRE(ed.undo());
-    CHECK(ed.doc() == start);
-    CHECK_FALSE(ed.can_undo());
-    REQUIRE(ed.redo());
-    CHECK(ed.doc() == kept);
 }
 
 TEST_CASE("an edit of one place copies none of the document", "[canvas_editor]")
