@@ -72,6 +72,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: [screen.machine.name, screen.machine.hosts.join(", ")].filter(part => part.length > 0).join(" @ ")
+            textFormat: Text.PlainText
             color: Style.textSoft
             font.pixelSize: 18
             wrapMode: Text.Wrap
