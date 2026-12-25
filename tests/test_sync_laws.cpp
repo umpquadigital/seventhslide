@@ -643,8 +643,8 @@ TEST_CASE("A library nobody touched has nothing to send, and what a user did is 
 
 TEST_CASE("The rules, the projection and capture name no table: db's lists say what each table is", "[sync][laws]")
 {
-    for (const auto* file : {"capture.cpp", "file_changes.cpp", "projection.cpp", "projection_writer.cpp",
-                             "replicated_state.cpp", "rows.cpp", "state_rules.cpp"}) {
+    for (const auto* file : {"capture.cpp", "copies.cpp", "file_changes.cpp", "library_state.cpp", "projection.cpp",
+                             "projection_writer.cpp", "replicated_state.cpp", "rows.cpp", "state_rules.cpp"}) {
         INFO(file);
         std::ifstream in(std::string(SEVENTHSLIDE_SYNC_SRC_DIR) + "/" + file);
         const std::string source{std::istreambuf_iterator<char>(in), {}};

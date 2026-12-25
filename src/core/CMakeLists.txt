@@ -217,11 +217,13 @@ add_library(seventhslide_core STATIC
     sync/capture.cpp
     sync/change_file.cpp
     sync/change_notes.cpp
+    sync/copies.cpp
     sync/envelope.cpp
     sync/file_changes.cpp
     sync/folder_store.cpp
     sync/gate.cpp
     sync/housekeeping.cpp
+    sync/library_state.cpp
     sync/media_pieces.cpp
     sync/member_list.cpp
     sync/projection.cpp
