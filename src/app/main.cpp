@@ -356,7 +356,7 @@ int main(int argc, char* argv[])
     // open only once the engine exists and the event loop runs (exec() has
     // started), or their surfaces stay black while in-app previews, which
     // paint inside the QML window, look fine.
-    QTimer::singleShot(0, &session, [&session]() { session.set_audience_outputs_enabled(true); });
+    QTimer::singleShot(0, &session, [&session]() { session.enable_audience_outputs(); });
 #if defined(__APPLE__)
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif

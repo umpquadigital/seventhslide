@@ -803,7 +803,7 @@ struct OutputsFixture {
     {
         facade.set_outputs({make_output("Main"), make_output("Lobby")});
         facade.set_output_host(&host);
-        facade.set_audience_outputs_enabled(true);
+        facade.enable_audience_outputs();
     }
 
     /// The destinations section's entry of output ``id``.

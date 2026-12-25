@@ -1223,7 +1223,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     facade.set_output_host(&host);
-    facade.set_audience_outputs_enabled(true);
+    facade.enable_audience_outputs();
     OperatorUi ui(facade);
     QTest::qWait(50);
 

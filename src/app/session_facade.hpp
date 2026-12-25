@@ -268,7 +268,7 @@ public:
     void set_web_renderer_factory(WebRendererFactory factory);
     /// Open persisted display / NDI / camera destinations. Call after the QML
     /// engine has a window, so audience surfaces share a live graphics stack.
-    void set_audience_outputs_enabled(bool on);
+    void enable_audience_outputs();
     /// Play the Audio Mixer's Listen mix where this computer's settings say:
     /// the default sound device, one chosen, or none (the mixer keeps time on
     /// a silent timer then, and while the device will not open). Until this
