@@ -13,9 +13,10 @@
 // share over black. (Qt's RGB32 copy would un-premultiply it, making a 50%
 // white pixel full white.)
 //
-// Each reads RGB32, ARGB32 and ARGB32_Premultiplied pictures as they are, and
-// writes into memory the caller keeps, so a frame costs no picture of its own:
-// the bytes are those of the picture converted to the format first.
+// Each reads ARGB32_Premultiplied pictures, which is what the compositor
+// paints, as they are, and writes into memory the caller keeps, so a frame
+// costs no picture of its own. A picture in any other format is converted
+// first.
 // Seam: Qt Gui only.
 
 #include <QByteArray>
@@ -75,8 +76,8 @@ bool encode_yuyv_into(const QImage& image, QByteArray& out);
 
 /**
  * ``image``'s BGRA bytes with ``alpha`` carried as it says, straight into
- * ``rows`` rows of ``dst_stride`` bytes at ``dst``. An RGB32 picture is
- * opaque already, so for BgraAlpha::Opaque its bytes are copied as they are.
+ * ``rows`` rows of ``dst_stride`` bytes at ``dst``. ``dst`` and the stride
+ * are multiples of 4: whole pixels are written.
  *
  * Each row takes as much of the picture's row as fits; what is left of a
  * row, and every row below the picture, is cleared. False when the image is
