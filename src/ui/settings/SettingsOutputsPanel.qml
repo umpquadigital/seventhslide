@@ -78,7 +78,7 @@ Item {
                 primary: true
                 label: qsTr("New")
                 icon: "plus"
-                enabled: !!panel.dialog.session && panel.dialog.session.ready
+                enabled: panel.dialog.session.ready
                 onClicked: panel.dialog.addOutput()
             }
         }

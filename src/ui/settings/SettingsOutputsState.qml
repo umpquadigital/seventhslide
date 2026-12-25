@@ -8,16 +8,16 @@ import "../js/Reorder.js" as Reorder
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     /// The show whose outputs these pages edit.
-    property ShowConsole show
-    readonly property OutputListModel outputs: state.show ? state.show.outputs : null
+    required property ShowConsole show
+    readonly property OutputListModel outputs: state.show.outputs
 
     /// The id of the output picked, which a rename leaves alone; ``shownId``,
     /// ``shownIndex`` and ``shownName`` are that output's, or the first's
     /// while none is.
     property string selectedId: ""
-    readonly property var ids: state.outputs ? state.outputs.ids : []
+    readonly property var ids: state.outputs.ids
     readonly property int shownIndex: Reorder.shownIndex(state.ids, state.selectedId)
     readonly property string shownId: state.shownIndex >= 0 ? state.ids[state.shownIndex] : ""
     readonly property string shownName: state.shownIndex >= 0 ? state.outputs.names[state.shownIndex] : ""
@@ -36,8 +36,6 @@ QtObject {
     }
 
     function addOutput() {
-        if (!state.show)
-            return
         const created = state.show.outputSettings.createOutput(qsTr("Output"))
         if (created.error) {
             state.reported(created.error)
@@ -70,8 +68,7 @@ QtObject {
     }
 
     function performDeleteOutput(name) {
-        if (state.show)
-            state.reported(state.show.outputSettings.deleteOutput(name))
+        state.reported(state.show.outputSettings.deleteOutput(name))
     }
 
     /// Whether the output picked can move ``step`` rows (-1 up, 1 down).
@@ -81,7 +78,7 @@ QtObject {
 
     /// Move the output picked ``step`` rows (-1 up, 1 down).
     function moveShown(step) {
-        if (!state.show || !state.canMoveShown(step))
+        if (!state.canMoveShown(step))
             return
         const names = state.outputs.names
         const from = state.shownIndex
@@ -94,7 +91,7 @@ QtObject {
     function setOutputOn(id, on) {
         state.selectedId = id
         const at = state.ids.indexOf(id)
-        if (state.show && at >= 0)
+        if (at >= 0)
             state.reported(state.show.outputSettings.setOutputOn(state.outputs.names[at], on))
     }
 }
