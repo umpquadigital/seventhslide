@@ -45,19 +45,14 @@ SlideThemeSession::SlideThemeSession(SlideEditSession& owner)
     : QObject(&owner)
     , owner_(owner)
 {
-    follow(*owner_.themes_);
+    follow();
 }
 
-void SlideThemeSession::follow(ThemeController& themes)
+void SlideThemeSession::follow()
 {
-    // An upload under way was for the show it left.
-    if (followed_ != nullptr) {
-        QObject::disconnect(followed_, nullptr, this, nullptr);
-    }
-    followed_ = &themes;
-    connect(followed_, &ThemeController::assetUploadFinished, this,
+    connect(owner_.themes_, &ThemeController::assetUploadFinished, this,
             &SlideThemeSession::on_asset_upload_finished);
-    connect(followed_, &ThemeController::assetDrafted, this,
+    connect(owner_.themes_, &ThemeController::assetDrafted, this,
             [this](qint64 request_id, const QString& url) {
                 if (request_id == pending_upload_) {
                     pending_url_ = url;
@@ -101,13 +96,12 @@ void SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& out
 void SlideThemeSession::setContextTransition(const QString& type, int duration_ms,
                                              const QString& direction)
 {
-    if (!owner_.text_theme_mode()) {
+    const auto ctx = owner_.theme_editor_.context();
+    if (!owner_.text_theme_mode() || !ctx) {
         return;
     }
-    const auto spec = spec_from_qml(type, duration_ms, direction);
     auto style = owner_.theme_editor_.design().style;
-    theme::set_context_transition(style, theme::element_context_from_string(owner_.theme_context_),
-                                  spec);
+    theme::set_context_transition(style, *ctx, spec_from_qml(type, duration_ms, direction));
     commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
@@ -217,9 +211,6 @@ void SlideThemeSession::on_asset_upload_finished(qint64 request_id, const QStrin
 
 void SlideThemeSession::put_asset_slot(const QString& slot, const QString& url)
 {
-    if (slot != QLatin1String("bg") && slot != QLatin1String("bg_video")) {
-        return;
-    }
     const bool video = slot == QLatin1String("bg_video");
     auto style = owner_.theme_editor_.design().style;
     style[video ? "background_video" : "background_image"] = url.toStdString();
@@ -261,10 +252,10 @@ QVariantMap SlideThemeSession::settingRanges() const
 QVariantList SlideThemeSession::insertKinds() const
 {
     QVariantList out;
-    if (!owner_.text_theme_mode()) {
+    const auto ctx = owner_.theme_editor_.context();
+    if (!owner_.text_theme_mode() || !ctx) {
         return out;
     }
-    const auto ctx = theme::element_context_from_string(owner_.theme_context_);
     const auto has = [&](theme::ElementBinding binding) {
         return std::ranges::any_of(owner_.theme_editor_.current(), [&](const theme::Element& el) {
             return el.binding == binding;
@@ -274,7 +265,7 @@ QVariantList SlideThemeSession::insertKinds() const
     if (ctx == theme::ElementContext::Song && !has(theme::ElementBinding::Lyrics)) {
         out.push_back(insert_kind("lyrics", tr("Lyrics box"), "song", "text", "lyrics"));
     }
-    if (theme::binding_fits_context(ctx, theme::ElementBinding::Upcoming)) {
+    if (theme::binding_fits_context(*ctx, theme::ElementBinding::Upcoming)) {
         out.push_back(insert_kind("upcoming", tr("Upcoming lines"), "advance", "text", "upcoming"));
     }
     if (ctx == theme::ElementContext::Bible && !has(theme::ElementBinding::BibleText)) {
@@ -282,7 +273,7 @@ QVariantList SlideThemeSession::insertKinds() const
     }
     out.push_back(insert_kind("image", tr("Picture"), "image", "image", "static"));
     out.push_back(insert_kind("shape", tr("Shape"), "shape", "shape", "static", "shape"));
-    if (theme::binding_fits_context(ctx, theme::ElementBinding::Indicator)) {
+    if (theme::binding_fits_context(*ctx, theme::ElementBinding::Indicator)) {
         out.push_back(insert_kind("indicator", tr("Indicator"), "indicator", "indicator", "indicator"));
     }
     out.push_back(insert_kind("clock", tr("Clock"), "clock", "clock", "static"));

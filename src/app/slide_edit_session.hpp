@@ -618,8 +618,9 @@ signals:
 
 private:
     friend class SlideEditSession;
-    /// Hear uploads from ``themes``, the show's whose theme is edited now.
-    void follow(ThemeController& themes);
+    /// Hear uploads from ``owner_.themes_``, the show's whose theme is edited
+    /// now.
+    void follow();
     void on_asset_upload_finished(qint64 request_id, const QString& error);
     /// ``url`` (empty: none) into the draft's ``slot``.
     void put_asset_slot(const QString& slot, const QString& url);
@@ -629,7 +630,6 @@ private:
     void repaint_draft();
 
     SlideEditSession& owner_;
-    ThemeController* followed_ = nullptr;
     /// The box being typed into (``refreshDraft``), which QML draws.
     QString suppress_id_;
     qint64 pending_upload_ = -1;
@@ -823,12 +823,11 @@ private:
     BackgroundThemeCopier* bg_copier_ = nullptr;
     MediaController* media_ = nullptr;
 
-    // A theme: where it lives, and the context shown. What it holds (its
-    // elements, style, name and tags) is theme_editor_'s design.
+    // A theme: where it lives. What it holds (its elements, style, name and
+    // tags) is theme_editor_'s design, and the context shown its context.
     QString theme_output_;
     QString theme_kind_;
     QString theme_id_;
-    std::string theme_context_ = "song";
     int revision_ = 0;
 
     std::unique_ptr<SlideObjectsSession> objects_;
