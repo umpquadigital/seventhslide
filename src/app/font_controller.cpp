@@ -43,6 +43,11 @@ bool FontController::set_takes_shipped_for_tests(bool takes) noexcept
     return std::exchange(g_takes_shipped, takes);
 }
 
+bool FontController::may_write() const
+{
+    return !library_.read_only();
+}
+
 bool FontController::may_take_shipped() const
 {
     return g_takes_shipped && (!may_take_shipped_ || may_take_shipped_());

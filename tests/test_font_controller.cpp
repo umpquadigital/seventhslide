@@ -460,9 +460,7 @@ TEST_CASE("Nothing is added or removed while something is live, or in a viewer's
     library.add("SSFixtureSans-Regular.ttf");
 
     bool live = false;
-    bool writes = true;
     fonts.set_may_reload([&live] { return !live; });
-    fonts.set_may_write([&writes] { return writes; });
     const auto refused = [&] {
         CHECK_FALSE(fonts.removeFamily(QStringLiteral("SSFixture Sans")).isEmpty());
         QSignalSpy finished(&fonts, &FontController::addFinished);
@@ -486,11 +484,13 @@ TEST_CASE("Nothing is added or removed while something is live, or in a viewer's
     }
     SECTION("a viewer's")
     {
-        writes = false;
+        library.facade.set_read_only(true);
+        // The controller refuses it itself; the database would too, with a message of its own.
+        CHECK(fonts.removeFamily(QStringLiteral("SSFixture Sans"))
+              == QStringLiteral("This library is view only here."));
         refused();
     }
     fonts.set_may_reload({});
-    fonts.set_may_write({});
 }
 
 TEST_CASE("A weight shipped as a family of its own is drawn from its own file", "[fonts][app]")
@@ -528,15 +528,13 @@ TEST_CASE("Files that finish after a library turned view only are taken back", "
     Library library;
     auto& fonts = library.fonts();
     LiveNow now(fonts);
-    bool writes = true;
-    fonts.set_may_write([&writes] { return writes; });
     QSignalSpy finished(&fonts, &FontController::addFinished);
     fonts.addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
     now.live = true;
     REQUIRE(wait_until([&] { return now.asked_live; }));
     REQUIRE(fonts.adding());
     REQUIRE(library.files_held() == 1);
-    writes = false;
+    library.facade.set_read_only(true);
     now.live = false;
     fonts.retry_waiting();
     REQUIRE(finished.size() == 1);
@@ -547,7 +545,6 @@ TEST_CASE("Files that finish after a library turned view only are taken back", "
     CHECK(library.rows().list_family("SSFixture Sans").empty());
     CHECK(library.files_held() == 0);
     fonts.set_may_reload({});
-    fonts.set_may_write({});
 }
 
 TEST_CASE("Files waiting for nothing to be live go when the program does", "[fonts][app]")
