@@ -7,6 +7,7 @@
 #include <QDir>
 
 #include <algorithm>
+#include <optional>
 
 #if defined(__linux__)
 #include <errno.h>
@@ -32,40 +33,38 @@ namespace {
     return QStringLiteral("%1 · %2").arg(c, path);
 }
 
-[[nodiscard]] bool query_loopback(int fd, QString* card_out)
+/// The name of the loopback device at ``path``; none when it is not one, or
+/// cannot be opened.
+[[nodiscard]] std::optional<QString> loopback_card(const QString& path)
 {
+    const int fd = ::open(path.toUtf8().constData(), O_RDONLY | O_NONBLOCK);
+    if (fd < 0) {
+        return std::nullopt;
+    }
     v4l2_capability cap {};
-    if (ioctl(fd, VIDIOC_QUERYCAP, &cap) < 0) {
-        return false;
-    }
+    const bool answered = ioctl(fd, VIDIOC_QUERYCAP, &cap) >= 0;
+    ::close(fd);
     const QByteArray driver(reinterpret_cast<const char*>(cap.driver));
-    if (driver != "v4l2 loopback" && driver != "v4l2loopback") {
-        return false;
+    if (!answered || (driver != "v4l2 loopback" && driver != "v4l2loopback")) {
+        return std::nullopt;
     }
-    if (card_out) {
-        *card_out = QString::fromUtf8(reinterpret_cast<const char*>(cap.card));
-    }
-    return true;
+    return QString::fromUtf8(reinterpret_cast<const char*>(cap.card));
 }
 
-bool write_all(int fd, const char* data, qsizetype size)
+/// Write ``size`` bytes, or as many as the device takes before it fails.
+void write_all(int fd, const char* data, qsizetype size)
 {
-    qsizetype left = size;
-    while (left > 0) {
-        const ssize_t n = ::write(fd, data, static_cast<size_t>(left));
-        if (n < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            return false;
+    while (size > 0) {
+        const ssize_t n = ::write(fd, data, static_cast<size_t>(size));
+        if (n < 0 && errno == EINTR) {
+            continue;
         }
-        if (n == 0) {
-            return false;
+        if (n <= 0) {
+            return;
         }
         data += n;
-        left -= n;
+        size -= n;
     }
-    return true;
 }
 
 #endif  // __linux__
@@ -103,16 +102,7 @@ QString virtual_camera_missing_message()
 bool is_virtual_camera_device(const QString& path)
 {
 #if defined(__linux__)
-    if (path.isEmpty()) {
-        return false;
-    }
-    const int fd = ::open(path.toUtf8().constData(), O_RDONLY | O_NONBLOCK);
-    if (fd < 0) {
-        return false;
-    }
-    const bool ok = query_loopback(fd, nullptr);
-    ::close(fd);
-    return ok;
+    return loopback_card(path).has_value();
 #else
     Q_UNUSED(path);
     return false;
@@ -129,21 +119,9 @@ std::vector<VirtualCameraDeviceInfo> list_virtual_camera_devices()
     out.reserve(static_cast<std::size_t>(names.size()));
     for (const QString& name : names) {
         const QString path = dir.filePath(name);
-        const int fd = ::open(path.toUtf8().constData(), O_RDONLY | O_NONBLOCK);
-        if (fd < 0) {
-            continue;
+        if (const auto card = loopback_card(path)) {
+            out.push_back({.path = path, .card = *card, .label = card_label(*card, path)});
         }
-        QString card;
-        const bool ok = query_loopback(fd, &card);
-        ::close(fd);
-        if (!ok) {
-            continue;
-        }
-        VirtualCameraDeviceInfo info;
-        info.path = path;
-        info.card = card;
-        info.label = card_label(card, path);
-        out.push_back(std::move(info));
     }
 #endif
     return out;
@@ -186,7 +164,7 @@ bool VirtualCameraSink::on_start(QSize size)
         on_stop();
         return false;
     }
-    ensure_writer();
+    writer_ = std::thread([this] { writer_loop(); });
     frames_.put({});
     // Live once this returns: the microphone comes with the picture.
     sync_microphone(true);
@@ -239,15 +217,16 @@ void VirtualCameraSink::on_stop()
 
 void VirtualCameraSink::on_resize(QSize size)
 {
+    // The writer packs and sends in the old format until it has ended.
+    frames_.end(writer_);
     (void)configure_format(size);
+    mark_dirty();
+    writer_ = std::thread([this] { writer_loop(); });
 }
 
 void VirtualCameraSink::on_frame_rate()
 {
 #if defined(__linux__)
-    if (fd_ < 0) {
-        return;
-    }
     v4l2_streamparm parm {};
     parm.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
     const util::FrameRatio rate = util::frame_ratio(frame_rate());
@@ -266,18 +245,11 @@ void VirtualCameraSink::deliver(const QImage& image, bool changed)
 bool VirtualCameraSink::configure_format(QSize size)
 {
 #if defined(__linux__)
-    if (fd_ < 0) {
-        return false;
-    }
-    const bool running = writer_.joinable();
-    if (running) {
-        frames_.end(writer_);
-    }
     int off = V4L2_BUF_TYPE_VIDEO_OUTPUT;
     ioctl(fd_, VIDIOC_STREAMOFF, &off);
 
     const QSize candidates[] = {
-        clamp_camera_size(size),
+        size,
         QSize(1280, 720),
         QSize(640, 480),
     };
@@ -305,14 +277,7 @@ bool VirtualCameraSink::configure_format(QSize size)
         int type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
         ioctl(fd_, VIDIOC_STREAMON, &type);
         fill_black_yuyv();
-        mark_dirty();
-        if (running) {
-            ensure_writer();
-        }
         return true;
-    }
-    if (running) {
-        ensure_writer();
     }
     return false;
 #else
@@ -328,14 +293,6 @@ void VirtualCameraSink::fill_black_yuyv()
     yuyv_ = encode_yuyv(black);
 }
 
-void VirtualCameraSink::ensure_writer()
-{
-    if (writer_.joinable()) {
-        return;
-    }
-    writer_ = std::thread([this]() { writer_loop(); });
-}
-
 void VirtualCameraSink::writer_loop()
 {
     for (;;) {
@@ -348,9 +305,7 @@ void VirtualCameraSink::writer_loop()
             next.image = QImage();  // the presenter's buffer, given back at once
         }
 #if defined(__linux__)
-        if (fd_ >= 0 && !yuyv_.isEmpty()) {
-            write_all(fd_, yuyv_.constData(), yuyv_.size());
-        }
+        write_all(fd_, yuyv_.constData(), yuyv_.size());
 #endif
     }
 }
