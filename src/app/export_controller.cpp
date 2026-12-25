@@ -405,13 +405,13 @@ struct LaidOut {
     for (std::size_t i = 0; i < songs.size(); ++i) {
         if (progress.stopped()) {
             out.stopped = true;
-            return out;
+            break;
         }
         const auto& song = songs[i];
         const auto xml = parse::write_song_xml(song, created_in);
         const auto name = util::place_at_free_name(
             taken, util::portable_file_name(song.title, "Song"), ".xml",
-            [&](const std::string& n) { return util::write_new_file_atomically(dir / n, xml); });
+            [&](const std::string& n) { return util::write_one_of_many_files(dir / n, xml); });
         if (name) {
             ++out.count;
         } else {
@@ -419,6 +419,9 @@ struct LaidOut {
                                      .arg(QString::fromStdString(song.title)));
         }
         progress.report(static_cast<double>(i + 1) / static_cast<double>(songs.size()));
+    }
+    if (!util::flush_folder(dir)) {
+        out.errors.push_back(ExportController::tr("Could not write to %1.").arg(path_text(dir)));
     }
     return out;
 }

@@ -42,6 +42,17 @@ enum class NewFile { Written, There, Failed };
                                                 std::string_view contents,
                                                 FileAccess access = FileAccess::Default);
 
+/// ``write_new_file_atomically`` for one of many files put in one folder:
+/// ``path`` is the whole file or not there, whenever the power goes, but the
+/// file may still be gone after a power loss until ``flush_folder`` has
+/// flushed the folder, once for them all.
+[[nodiscard]] NewFile write_one_of_many_files(const std::filesystem::path& path, std::string_view contents);
+
+/// Flush the folder ``dir`` to the disk, and with it every file
+/// ``write_one_of_many_files`` put there. False when the disk failed or is
+/// full; a folder that cannot be opened or flushed at all is let be.
+[[nodiscard]] bool flush_folder(const std::filesystem::path& dir);
+
 namespace detail {
 
 /// What ``write_fresh_file`` did.
@@ -61,7 +72,7 @@ enum class Fresh { Written, Taken, Failed };
 /// to. Windows has one way.
 enum class Placement { Best, Link, LookThenRename };
 
-/// ``write_new_file_atomically``'s last step: put ``from``, written and
+/// ``move_new_file_durably``'s last step: put ``from``, written and
 /// flushed, at ``to`` unless ``to`` is there. Once it is ``Written``,
 /// ``from`` is gone and the move is on the disk.
 [[nodiscard]] NewFile place_new_file(const std::filesystem::path& from,
