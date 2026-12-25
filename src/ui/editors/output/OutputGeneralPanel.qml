@@ -55,32 +55,24 @@ ScrollPage {
                     anchorItem: canvasField
                     minWidth: canvasField.width
                     Repeater {
-                        model: panel.dialog.canvasPresetGroups
-                        delegate: MenuSection {
-                            id: shapeSection
+                        model: panel.dialog.canvasPresets
+                        delegate: MenuItemRow {
                             required property var modelData
-                            title: modelData.heading
-                            Repeater {
-                                model: shapeSection.modelData.presets
-                                delegate: MenuItemRow {
-                                    required property var modelData
-                                    checkable: true
-                                    checkSlot: false
-                                    checked: modelData.title === panel.dialog.canvasInfo.preset
-                                    label: modelData.name
-                                    onTriggered: {
-                                        panel.dialog.pickCanvasPreset(modelData.width,
-                                                                      modelData.height)
-                                        canvasMenu.close()
-                                    }
-                                }
+                            checkable: true
+                            checked: modelData.current
+                            label: modelData.name
+                            shortcut: modelData.shape
+                            // Two are a "1080p".
+                            Accessible.name: modelData.name + " " + modelData.shape
+                            onTriggered: {
+                                canvasMenu.close()
+                                panel.dialog.pickCanvasPreset(modelData.width, modelData.height)
                             }
                         }
                     }
                     MenuRule {}
                     MenuItemRow {
                         checkable: true
-                        checkSlot: false
                         checked: !panel.dialog.canvasInfo.preset
                         label: qsTr("Custom…")
                         onTriggered: {

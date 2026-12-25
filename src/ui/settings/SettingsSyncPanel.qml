@@ -306,6 +306,7 @@ ScrollPage {
                 label: qsTr("Add")
                 iconSource: Icons.url("plus", ink)
                 enabled: !panel.dialog.working
+                menuOpen: addMenu.visible
                 onClicked: addMenu.visible ? addMenu.close() : addMenu.openAt()
 
                 AppMenu {

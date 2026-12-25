@@ -181,6 +181,7 @@ Item {
                 text: view.searchText
                 filtering: view.filterTags.length > 0 || view.defaultsOnly
                 filterLabel: filterMenu.summary
+                menuOpen: filterMenu.visible
                 onEdited: function (v) { view.searchText = v }
                 onEscaped: view.searchEscaped()
                 onFilterClicked: filterMenu.toggle()
@@ -441,6 +442,7 @@ Item {
         MenuRule {}
         MenuItemRow {
             checkable: true
+            several: true
             checked: view.defaultsOnly
             label: qsTr("Defaults only")
             onTriggered: view.defaultsOnly = !view.defaultsOnly

@@ -478,7 +478,7 @@ LibraryTab {
                 color: suggestRow.current ? Style.menuCurrent : "transparent"
                 Text {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
+                    anchors.leftMargin: Style.menuInset
                     anchors.rightMargin: 4
                     verticalAlignment: Text.AlignVCenter
                     text: String(suggestRow.modelData)

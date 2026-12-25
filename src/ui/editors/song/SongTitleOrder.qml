@@ -326,6 +326,7 @@ GroupList {
             visible: group.dialog.lyricsMode === "guided"
             size: "control"
             icon: "plus"
+            menuOpen: addMenu.visible
             onClicked: {
                 group.panel.clearFieldFocus()
                 addMenu.toggle()

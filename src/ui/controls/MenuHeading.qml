@@ -4,10 +4,10 @@ import SeventhSlide
 // A heading inside an AppMenu, in sentence case.
 Text {
     width: parent ? parent.width : implicitWidth
-    leftPadding: 10
+    leftPadding: Style.menuInset
     topPadding: 6
-    bottomPadding: 3
-    color: Style.textFaint
+    bottomPadding: 4
+    color: Style.textCaption
     font.pixelSize: Style.fontCaption
     font.bold: true
 }

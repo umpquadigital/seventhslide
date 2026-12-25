@@ -63,9 +63,11 @@ public:
                                                                const QVariantMap& fields);
     /// The icons an output may have, in picker order.
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;
-    /// The canvas sizes offered by name, by shape in menu order:
-    /// [{heading, presets: [{name, title, width, height}]}] (geom::k_canvas_presets).
-    Q_INVOKABLE [[nodiscard]] QVariantList canvasPresetGroups() const;
+    /// The canvas sizes offered by name to a canvas of ``width`` by ``height``,
+    /// in menu order: the common ones, and its own if that has a name
+    /// (geom::k_canvas_presets). Each is {name, shape ("16:9", "Vertical"),
+    /// current (it is this canvas's size), width, height}.
+    Q_INVOKABLE [[nodiscard]] QVariantList canvasPresets(int width, int height) const;
     /// What the General page says of a canvas size: {preset (the title of
     /// the preset it is, or empty), aspect (its shape: "16:9", "2.37:1"; empty
     /// for no size), problem (why it cannot be saved, or empty)}.

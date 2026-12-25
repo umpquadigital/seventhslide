@@ -1392,5 +1392,25 @@ TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
                                    QVariantMap{{QStringLiteral("installed"), true},
                                                {QStringLiteral("message"), too_old}}));
     CHECK(reason() == too_old);
+
+    // In the menu the reason is the row's tip, though the row is off.
+    QObject* button = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
+    REQUIRE(button != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(button, "clicked"));
+    laid_out(ui.window());
+    // Opening it reads the drivers again, so the reason is what it is now.
+    const QString why = reason();
+    QQuickItem* row = nullptr;
+    for (QQuickItem* r : visible_qml_items_of(ui.window()->contentItem(), "MenuItemRow")) {
+        if (r->property("label").toString() == QStringLiteral("Blackmagic")) {
+            row = r;
+        }
+    }
+    REQUIRE(row != nullptr);
+    CHECK_FALSE(row->isEnabled());
+    CHECK(visible_text_under(ui.window()->contentItem(), why) == nullptr);
+    QTest::mouseMove(ui.window(), centre_of(row));
+    CHECK(QTest::qWaitFor(
+        [&] { return visible_text_under(ui.window()->contentItem(), why) != nullptr; }, 5000));
     ui.check_no_warnings();
 }

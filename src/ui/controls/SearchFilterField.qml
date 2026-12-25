@@ -12,6 +12,8 @@ Rectangle {
     property string placeholder: qsTr("Search")
     property bool filtering: false
     property string filterLabel: ""
+    /// Its filter menu is showing: the button stays lit.
+    property bool menuOpen: false
     readonly property alias inputFocused: input.activeFocus
     readonly property alias filterButton: filterButton
     signal edited(string value)
@@ -90,6 +92,7 @@ Rectangle {
         label: field.filterLabel
         accessibleName: qsTr("Filter by tag")
         lit: field.filtering
+        open: field.menuOpen
         onClicked: field.filterClicked()
     }
 }

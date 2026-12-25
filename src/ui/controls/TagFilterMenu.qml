@@ -114,14 +114,15 @@ AppMenu {
         visible: menu.tags.length > 0
         width: parent ? parent.width : 0
         height: 34
-        DialogField {
+        SearchField {
             id: searchField
             objectName: "tagMenuSearch"
             anchors.fill: parent
             anchors.margins: 4
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
             placeholder: qsTr("Search tags")
+            placeholderStays: true
+            // Escape closes the menu.
+            escapeClearsFocus: false
             text: menu.search
             stepsKeys: true
             onEdited: function (value) { menu.search = value }
@@ -145,8 +146,8 @@ AppMenu {
             id: chipsView
             anchors.fill: parent
             anchors.bottomMargin: 4
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
+            anchors.leftMargin: 4
+            anchors.rightMargin: 4
             contentWidth: width
             contentHeight: chips.implicitHeight
             clip: true

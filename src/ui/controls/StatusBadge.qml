@@ -4,9 +4,8 @@ import SeventhSlide
 // Something the app reports about a row - AUTO, CUED, BLANK, VIEW ONLY:
 // small bold capitals on a quiet fill. ``tone``: "grey" (the default),
 // "blue" (in use), "accent" (solid blue: a theme that is the song or Bible
-// default), "ghost" (over a picture: one it could be), "chosen" (on a
-// chosen row's blue), "danger" (a stack blanked) or "freeze" (a stack
-// frozen).
+// default), "ghost" (over a picture: one it could be), "danger" (a stack
+// blanked) or "freeze" (a stack frozen).
 // (Words people type are TagChips.)
 Rectangle {
     id: badge
@@ -20,7 +19,6 @@ Rectangle {
     radius: 2
     color: badge.tone === "blue" ? Style.badgeBlueBg
          : badge.tone === "accent" ? Style.accent
-         : badge.tone === "chosen" ? Style.statusTagChosenBg
          : badge.tone === "danger" ? Style.btnDangerHover
          : badge.tone === "freeze" ? Style.btnFreezeOnBot
          : badge.tone === "ghost" ? Style.badgeGhostBg
@@ -34,7 +32,6 @@ Rectangle {
         text: badge.capitals ? badge.text.toUpperCase() : badge.text
         color: badge.tone === "blue" ? Style.badgeBlueInk
              : badge.tone === "accent" || badge.tone === "freeze" ? Style.textOnAccent
-             : badge.tone === "chosen" ? Style.statusTagChosenInk
              : badge.tone === "danger" ? Style.btnDangerInkHover
              : badge.tone === "ghost" ? Style.badgeGhostInk
              : Style.badgeInk

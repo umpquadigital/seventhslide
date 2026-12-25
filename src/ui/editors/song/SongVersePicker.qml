@@ -49,13 +49,13 @@ DropdownField {
         MenuRule {}
         Item {
             width: parent ? parent.width : 0
-            implicitWidth: numberRow.implicitWidth + 20
+            implicitWidth: numberRow.implicitWidth + 2 * Style.menuInset
             implicitHeight: numberRow.implicitHeight + 12
             RowLayout {
                 id: numberRow
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.leftMargin: Style.menuInset
+                anchors.rightMargin: Style.menuInset
                 spacing: 8
                 Text {
                     text: qsTr("Number")

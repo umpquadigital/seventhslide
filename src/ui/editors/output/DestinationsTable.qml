@@ -133,6 +133,7 @@ Item {
                 primary: true
                 label: qsTr("New")
                 iconSource: Icons.url("plus", ink)
+                menuOpen: newMenu.visible
                 onClicked: {
                     panel.finishTyping()
                     // What can be added now: a runtime may have come since.
@@ -145,7 +146,7 @@ Item {
                     id: newMenu
                     objectName: "destinationsNewMenu"
                     anchorItem: newButton
-                    minWidth: 260
+                    alignRight: true
                     Repeater {
                         model: panel.dialog.destAddChoices()
                         delegate: MenuItemRow {
@@ -153,7 +154,7 @@ Item {
                             icon: modelData.icon
                             label: modelData.label
                             enabled: panel.dialog.destTypeAvailable(modelData.type)
-                            detail: enabled ? modelData.hint : panel.unavailableReason(modelData.type)
+                            hint: panel.unavailableReason(modelData.type)
                             onTriggered: {
                                 newMenu.close()
                                 panel.dialog.addDestination(modelData.type)

@@ -24,33 +24,6 @@ static_assert(presets_fit());
 static_assert(std::ranges::find(k_canvas_presets, k_reference_canvas, &CanvasPreset::size)
               != std::end(k_canvas_presets));
 
-// Each shape's presets are together, the shapes in menu order: a menu starts
-// a group where the shape changes.
-static_assert(std::ranges::is_sorted(k_canvas_presets, {}, &CanvasPreset::shape));
-
-struct ShapeWords {
-    std::string_view heading;
-    /// What follows a preset's name to say its shape.
-    std::string_view tag;
-};
-
-[[nodiscard]] constexpr ShapeWords words_of(CanvasShape shape) noexcept
-{
-    switch (shape) {
-    case CanvasShape::Widescreen:
-        return {"16:9 Widescreen", "16:9"};
-    case CanvasShape::Widescreen16x10:
-        return {"16:10 Projector", "16:10"};
-    case CanvasShape::Standard:
-        return {"4:3 Standard", "4:3"};
-    case CanvasShape::Vertical:
-        return {"9:16 Vertical", "Vertical"};
-    case CanvasShape::Square:
-        return {"1:1 Square", "Square"};
-    }
-    return {};
-}
-
 /// The ratios with a usual name, in lowest terms, each with its name.
 struct NamedRatio {
     int width;
@@ -66,16 +39,28 @@ constexpr NamedRatio k_named_ratios[] = {
 
 } // namespace
 
-std::string_view canvas_shape_heading(CanvasShape shape) noexcept
+std::string_view canvas_shape_tag(CanvasShape shape) noexcept
 {
-    return words_of(shape).heading;
+    switch (shape) {
+    case CanvasShape::Widescreen:
+        return "16:9";
+    case CanvasShape::Widescreen16x10:
+        return "16:10";
+    case CanvasShape::Standard:
+        return "4:3";
+    case CanvasShape::Vertical:
+        return "Vertical";
+    case CanvasShape::Square:
+        return "Square";
+    }
+    return {};
 }
 
 std::string canvas_preset_title(const CanvasPreset& preset)
 {
     std::string out(preset.name);
     out += ' ';
-    out += words_of(preset.shape).tag;
+    out += canvas_shape_tag(preset.shape);
     return out;
 }
 

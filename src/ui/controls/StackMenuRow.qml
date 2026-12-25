@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // One row of a stack menu: glyph, label, optional status tags, and a check
-// when chosen. The chosen row takes the live service row's blue.
+// when chosen. Spaced and filled as a MenuItemRow is.
 Rectangle {
     id: row
     property string iconSource: ""
@@ -16,7 +16,7 @@ Rectangle {
     /// Something waits in its Preview.
     property bool cued: false
     /// Ink for the glyph the caller builds into iconSource.
-    readonly property color glyphInk: row.chosen ? Style.textOnAccent : Style.iconIdle
+    readonly property color glyphInk: row.chosen || hover.containsMouse ? Style.textBright : Style.iconIdle
     signal clicked()
 
     Accessible.role: Accessible.MenuItem
@@ -37,9 +37,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
-        spacing: 8
+        anchors.leftMargin: Style.menuInset
+        anchors.rightMargin: Style.menuInset
+        spacing: Style.menuGap
 
         Image {
             Layout.preferredWidth: 14
@@ -51,19 +51,19 @@ Rectangle {
             Layout.fillWidth: true
             text: row.label
             textFormat: Text.PlainText
-            color: row.chosen ? Style.textOnAccent : Style.text
+            color: row.chosen || hover.containsMouse ? Style.textStrong : Style.textHover
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }
         StatusBadge {
             visible: row.advancing
             text: qsTr("Auto")
-            tone: row.chosen ? "chosen" : "blue"
+            tone: "blue"
         }
         StatusBadge {
             visible: row.cued
             text: qsTr("Cued")
-            tone: row.chosen ? "chosen" : "blue"
+            tone: "blue"
         }
         StatusBadge {
             visible: row.blank
@@ -79,7 +79,7 @@ Rectangle {
             visible: row.chosen
             Layout.preferredWidth: 14
             Layout.preferredHeight: 14
-            source: Icons.url("check", Style.textOnAccent, 2.5)
+            source: Icons.url("check", Style.textBright, 2.5)
             sourceSize: Qt.size(14, 14)
         }
     }

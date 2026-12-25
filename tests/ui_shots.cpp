@@ -2670,13 +2670,12 @@ std::vector<Scene> output_scenes()
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "IconPickerButton"), "clicked");
                  }});
-    // The canvas menu, open: the presets by shape, the canvas's own checked. A
-    // taller window, so it opens under its field as on a desktop.
+    // The canvas menu, open: the common sizes, the canvas's own checked.
     s.push_back({"output_canvas_menu", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "DropdownField"), "clicked");
-                 }, 1280, 900});
+                 }});
     // The widest preset name.
     s.push_back({"output_general_vertical", [](F&, OperatorUi& ui, const L&) {
                      ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));

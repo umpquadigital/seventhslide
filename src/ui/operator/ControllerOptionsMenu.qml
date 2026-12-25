@@ -44,10 +44,10 @@ AppMenu {
 
         Item {
             width: advance.width
-            height: 32
+            height: Style.menuControlRowH
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 10
+                anchors.leftMargin: Style.menuInset
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Interval")
                 color: Style.menuInk
@@ -55,7 +55,7 @@ AppMenu {
             }
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 10
+                anchors.rightMargin: Style.menuInset
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 DialogField {
