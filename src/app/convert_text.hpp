@@ -78,9 +78,8 @@ public:
                                                            const QVariantMap& choice,
                                                            const QVariantMap& probe);
 
-    /// What the source is, each part it has: ``1920 × 1080``, ``29.97 fps``,
-    /// ``0:12``, ``4.5 MB``, joined with `` · ``.
-    Q_INVOKABLE [[nodiscard]] static QString summary(const QVariantMap& probe);
+    /// ``seconds`` as a length: ``0:12``; empty for none.
+    Q_INVOKABLE [[nodiscard]] static QString durationText(double seconds);
 
     /// The file's codecs, as people call them, and its sound's channels,
     /// each on its own: ``["H.264", "AAC", "Stereo"]``. The container is

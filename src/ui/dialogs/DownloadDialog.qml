@@ -247,7 +247,7 @@ AppDialog {
                 Layout.alignment: Qt.AlignVCenter
                 visible: text.length > 0
                 text: root.info && !root.info.playlist
-                      ? ConvertText.summary({ duration: root.info.duration || 0 }) : ""
+                      ? ConvertText.durationText(root.info.duration || 0) : ""
                 color: Style.textSoft
                 font.pixelSize: Style.fontBody
                 font.features: { "tnum": 1 }
