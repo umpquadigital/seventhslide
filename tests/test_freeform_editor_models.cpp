@@ -194,35 +194,32 @@ TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][edi
     REQUIRE(found);
 }
 
-TEST_CASE("FreeformSlideListModel gives a cue's words as its row shows them, under its chords",
+TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when it has none",
           "[freeform][editor][models]")
 {
     seventhslide::test::ensure_qt_application();
     auto doc = make_document("Deck", {"out-main"});
     doc.line_control = true;
-    // Tags read and every entity decoded; a '<' that opens no tag is text.
-    doc.cues = {seventhslide::freeform::Cue{
-        .id = "c1", .text = "<b>Tom</b> &amp; 1 < 2 &gt; [G]s&lt;e"}};
+    doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "<b>Amazing</b> [G]grace"},
+                seventhslide::freeform::Cue{.id = "c2", .text = "[E2] [F#m7] [A]"},
+                seventhslide::freeform::Cue{.id = "c3", .text = ""}};
     seventhslide::freeform::normalize(doc);
     auto ed = editor_of(doc);
 
     FreeformSlideListModel model;
     model.reload(ed);
-    bool found = false;
+    std::vector<std::pair<QString, QString>> cues;
     for (int i = 0; i < model.rowCount(); ++i) {
         const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() != QStringLiteral("cue"))
-            continue;
-        const QString plain = model.data(idx, FreeformSlideListModel::CuePlainRole).toString();
-        CHECK(plain == QStringLiteral("Tom & 1 < 2 > s<e"));
-        const QVariantList chords =
-            model.data(idx, FreeformSlideListModel::CueChordsRole).toList();
-        REQUIRE(chords.size() == 1);
-        const int at = chords.front().toMap().value(QStringLiteral("at")).toInt();
-        CHECK(plain.mid(at) == QStringLiteral("s<e"));
-        found = true;
+        if (model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue")) {
+            cues.emplace_back(model.data(idx, FreeformSlideListModel::CueTextRole).toString().trimmed(),
+                              model.data(idx, FreeformSlideListModel::CueChordsRole).toString());
+        }
     }
-    REQUIRE(found);
+    CHECK(cues == std::vector<std::pair<QString, QString>>{
+              {QStringLiteral("<b>Amazing</b> grace"), QString()},
+              {QString(), QStringLiteral("E2  F\u266Fm7  A")},
+              {QString(), QString()}});
 }
 
 TEST_CASE("FreeformSlideListModel thumb URLs follow visual keys", "[freeform][editor][models]")

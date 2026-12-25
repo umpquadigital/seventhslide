@@ -195,6 +195,13 @@ struct ChordRows {
 [[nodiscard]] std::string put_chord_marks(std::string_view markup,
                                           const std::vector<ChordMark>& marks);
 
+/// ``markup`` given new ``words``, typed with its chords out of sight. Chords
+/// before and after what changed stay on their letters; one inside it goes to
+/// the word now in the same place, or goes when there is none. Chords typed
+/// among ``words`` are added, in place of one that was there. Markup of chords
+/// alone has no words to keep them on: ``words`` replace it.
+[[nodiscard]] std::string reword_under_chords(std::string_view markup, std::string_view words);
+
 /// Parse a lyric line into structured chord cells.
 /// Leading/trailing spaces are dropped.
 [[nodiscard]] ChordLine parse_chord_line(std::string_view line);

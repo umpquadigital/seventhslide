@@ -1,0 +1,53 @@
+import QtQuick
+import SeventhSlide
+
+// The number of the label CueLabelPicker shows: a song section's, or a Bible
+// verse's chapter and verse. Nothing for a cue with no label.
+Row {
+    id: numbers
+    required property SlideCuesSession cues
+    /// The fields' objectNames start with it.
+    required property string named
+    readonly property var cue: numbers.cues ? numbers.cues.current : ({})
+    readonly property var ranges: numbers.cues ? numbers.cues.ranges : null
+    readonly property bool bible: Number(numbers.cue.chapter) > 0
+    /// ``change``, called, makes the change and answers as the session does.
+    signal asked(var change)
+
+    spacing: 6
+    // A cue with no label keeps the number's room, so what follows stays put.
+    width: Math.max(implicitWidth, number.width)
+    NumberField {
+        id: number
+        objectName: numbers.named + "Number"
+        visible: String(numbers.cue.verse_type || "").length > 0
+        fieldWidth: 56
+        minValue: numbers.ranges ? numbers.ranges.verse_number.min : null
+        maxValue: numbers.ranges ? numbers.ranges.verse_number.max : null
+        value: Number(numbers.cue.verse_number)
+        onCommit: function (n) {
+            numbers.asked(() => numbers.cues.setVerse(String(numbers.cue.verse_type), n))
+        }
+    }
+    NumberField {
+        objectName: numbers.named + "Chapter"
+        visible: numbers.bible
+        fieldWidth: 44
+        stepper: false
+        minValue: numbers.ranges ? numbers.ranges.chapter.min : null
+        maxValue: numbers.ranges ? numbers.ranges.chapter.max : null
+        value: Number(numbers.cue.chapter)
+        onCommit: function (n) { numbers.asked(() => numbers.cues.setScripture(n, Number(numbers.cue.verse))) }
+    }
+    NumberField {
+        objectName: numbers.named + "Verse"
+        visible: numbers.bible
+        label: ":"
+        fieldWidth: 44
+        stepper: false
+        minValue: numbers.ranges ? numbers.ranges.verse.min : null
+        maxValue: numbers.ranges ? numbers.ranges.verse.max : null
+        value: Number(numbers.cue.verse)
+        onCommit: function (n) { numbers.asked(() => numbers.cues.setScripture(Number(numbers.cue.chapter), n)) }
+    }
+}

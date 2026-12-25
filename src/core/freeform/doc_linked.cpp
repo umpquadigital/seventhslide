@@ -610,6 +610,38 @@ void carry_cue_overlays(Document& doc, const Cue& before, const Cue& after)
     }
 }
 
+void share_cue_overlays(Document& doc, const Cue& from, std::size_t at, const Cue& to)
+{
+    const std::size_t size = strip_newlines(markup_plain_joined(cue_text_markup(to))).size();
+    if (size == 0) {
+        return;
+    }
+    for (auto& deck : doc.decks) {
+        const std::string from_display = cue_display_markup(deck, from);
+        const std::string to_display = cue_display_markup(deck, to);
+        const std::size_t first = ref_prefix_size(deck, from) + at;
+        for (auto& slide : deck.slides) {
+            for (auto& obj : slide.objects) {
+                const auto it = obj.cue_overlays.find(from.id);
+                if (it == obj.cue_overlays.end()
+                    || !linked_overlay_matches(from_display, it->second)) {
+                    continue;
+                }
+                const std::string joined = markup_plain_joined(it->second);
+                // Up to its last character, not the one after: a line break
+                // between the two is not part of it.
+                std::string look = slice_markup_plain_range(
+                    it->second, joined_index_of_char(joined, first),
+                    joined_index_of_char(joined, first + size - 1) + 1);
+                if (linked_overlay_matches(to_display, look)
+                    && look != box_cue_markup(deck, obj, to)) {
+                    obj.cue_overlays[to.id] = std::move(look);
+                }
+            }
+        }
+    }
+}
+
 void show_deck_verse_refs(Document& doc, Deck& deck)
 {
     if (!deck.hide_verse_refs) {

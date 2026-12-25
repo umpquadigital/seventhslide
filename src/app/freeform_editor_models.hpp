@@ -19,7 +19,15 @@ namespace seventhslide::freeform {
 class Editor;
 } // namespace seventhslide::freeform
 
+namespace seventhslide::layout {
+struct ChordMarks;
+} // namespace seventhslide::layout
+
 namespace seventhslide::app {
+
+/// The names of a cue's chords, for one that has no words to read in a list;
+/// empty for any other.
+[[nodiscard]] QString chords_alone(const layout::ChordMarks& taken);
 
 class FreeformSlideListModel : public QAbstractListModel {
     Q_OBJECT
@@ -34,12 +42,9 @@ public:
         CueTextRole,
         CueSelectedRole,
         CueIndicatorRole,
-        /// The cue's chords over its row's text: ``[{at, label}]``, ``at`` a
-        /// QML string index into CuePlainRole's text, ``label`` the chord with
-        /// sharps and flats. Empty when it has none.
+        /// The chords of a cue with no words, which its row shows in their
+        /// place; empty for any other, whose chords show on the slide.
         CueChordsRole,
-        /// The cue's words as its row shows them: tags read, entities decoded.
-        CuePlainRole,
         ThumbUrlRole,
     };
 
@@ -71,8 +76,7 @@ private:
         int cue_index = -1;
         QString cue_id;
         QString cue_text;
-        QString cue_plain;
-        QVariantList cue_chords;
+        QString cue_chords;
         QString cue_indicator;
         bool cue_selected = false;
         QString preview_key;

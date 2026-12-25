@@ -160,6 +160,10 @@ Item {
                 side: side
             }
 
+            SidebarCuesSection {
+                side: side
+            }
+
             SidebarChordsSection {
                 side: side
             }

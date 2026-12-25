@@ -2,16 +2,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The Cues tab: line control, the cues, the selected cue's label, and what
-// the selected text box shows of them.
+// The Cues tab: line control, the cues, the picked cue's label, and the chord
+// of the words being edited. A cue is renamed on its row, by a double-click.
+// What a text box shows of its cues is in the sidebar (SidebarCuesSection).
 Row {
     id: tab
     required property SlideEditState dialog
     readonly property SlideCuesSession cues: tab.dialog.edit.cues
     readonly property bool lineControl: tab.cues.lineControl
     readonly property var cue: tab.cues.current
-    readonly property var ranges: tab.cues.ranges
-    readonly property bool textBox: tab.dialog.hasSel && tab.dialog.selType === "text"
 
     RibbonGroup {
         row1: [
@@ -21,19 +20,6 @@ Row {
                 label: qsTr("Line control")
                 on: tab.lineControl
                 onClicked: tab.dialog.toggleLineControl()
-            }
-        ]
-        row2: [
-            RibbonButton {
-                objectName: "ribbonShowsCues"
-                icon: "cue"
-                label: qsTr("Shows cues")
-                enabled: tab.lineControl && tab.textBox
-                on: !!tab.dialog.sel.cue_linked
-                onClicked: {
-                    tab.dialog.endTextEdit(true)
-                    tab.dialog.report(tab.cues.setLinked(!tab.dialog.sel.cue_linked))
-                }
             }
         ]
     }
@@ -49,14 +35,6 @@ Row {
                     if (tab.dialog.report(tab.cues.insert("")))
                         tab.dialog.beginCueInlineRename(tab.cues.index)
                 }
-            }
-        ]
-        row2: [
-            RibbonButton {
-                objectName: "ribbonRenameCue"
-                icon: "rename"
-                label: qsTr("Rename")
-                onClicked: tab.dialog.beginCueInlineRename(tab.cues.index)
             },
             RibbonButton {
                 objectName: "ribbonDeleteCue"
@@ -66,104 +44,63 @@ Row {
                 onClicked: tab.dialog.report(tab.cues.remove())
             }
         ]
+        row2: [
+            RibbonButton {
+                objectName: "ribbonEditCues"
+                icon: "list"
+                label: qsTr("Edit cues")
+                onClicked: tab.dialog.cuesAsked()
+            }
+        ]
     }
     RibbonGroup {
         enabled: tab.lineControl
         row1: [
-            RibbonDropdown {
-                objectName: "ribbonCueVerse"
-                fieldWidth: 110
-                options: [{ value: "", label: qsTr("No label") }].concat(
-                             tab.cues.verseTypes.map(type => ({ value: type, label: type })))
-                value: String(tab.cue.verse_type || "")
-                onPicked: function (v) { tab.dialog.report(tab.cues.setVerse(v, Number(tab.cue.verse_number))) }
+            CueLabelPicker {
+                objectName: "ribbonCueLabel"
+                label: qsTr("Label")
+                fieldWidth: 160
+                cues: tab.cues
+                onAsked: function (change) { tab.dialog.report(change()) }
             },
-            NumberField {
-                objectName: "ribbonCueVerseNumber"
-                fieldWidth: 56
-                minValue: tab.ranges.verse_number.min
-                maxValue: tab.ranges.verse_number.max
-                enabled: String(tab.cue.verse_type || "").length > 0
-                value: Number(tab.cue.verse_number)
-                onCommit: function (n) { tab.dialog.report(tab.cues.setVerse(String(tab.cue.verse_type), n)) }
-            },
+            CueLabelNumber {
+                named: "ribbonCue"
+                cues: tab.cues
+                onAsked: function (change) { tab.dialog.report(change()) }
+            }
+        ]
+        row2: [
             // A verse played twice running: the cue starts the repeat, which
             // the indicator then shows as a section of its own.
             RibbonButton {
                 objectName: "ribbonCueNewSection"
-                label: qsTr("New section")
+                label: qsTr("Starts repeat")
                 enabled: !!tab.cue.can_start_section
                 on: !!tab.cue.section_start
                 onClicked: tab.dialog.report(tab.cues.setSectionStart(!tab.cue.section_start))
             }
         ]
-        row2: [
-            NumberField {
-                objectName: "ribbonCueChapter"
-                label: qsTr("Bible")
-                fieldWidth: 44
-                stepper: false
-                minValue: tab.ranges.chapter.min
-                maxValue: tab.ranges.chapter.max
-                value: Number(tab.cue.chapter)
-                onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(n, Number(tab.cue.verse))) }
-            },
-            NumberField {
-                objectName: "ribbonCueVerseRef"
-                fieldWidth: 44
-                stepper: false
-                minValue: tab.ranges.verse.min
-                maxValue: tab.ranges.verse.max
-                value: Number(tab.cue.verse)
-                onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(Number(tab.cue.chapter), n)) }
-            },
-            RibbonButton {
-                objectName: "ribbonCueShowRef"
-                label: qsTr("Show number")
-                enabled: Number(tab.cue.chapter) > 0
-                on: !!tab.cue.show_ref
-                onClicked: tab.dialog.report(tab.cues.setRefShown(!tab.cue.show_ref))
-            }
-        ]
     }
     RibbonGroup {
-        enabled: tab.lineControl && tab.textBox && !!tab.dialog.sel.cue_linked
         row1: [
-            RibbonButton {
-                objectName: "ribbonUpcoming"
-                label: qsTr("Upcoming lines")
-                on: !!tab.dialog.sel.show_upcoming
-                onClicked: tab.dialog.report(tab.cues.setShowUpcoming(!tab.dialog.sel.show_upcoming))
-            }
-        ]
-    }
-    RibbonGroup {
-        enabled: tab.lineControl && tab.textBox && !!tab.dialog.sel.cue_linked
-        row1: [
-            RibbonButton {
-                objectName: "ribbonShowChords"
-                icon: "note"
-                label: qsTr("Chords over words")
-                on: !!tab.dialog.sel.show_chords
-                onClicked: tab.dialog.setProp("show_chords", !tab.dialog.sel.show_chords)
-            }
-        ]
-        row2: [
+            // The chord of the words highlighted in the box, or of the word
+            // the caret is in.
             Row {
                 spacing: 6
-                visible: tab.dialog.editingChords
+                enabled: tab.dialog.editingChords
+                opacity: enabled ? 1 : Style.offOpacity
                 height: Style.ribbonH
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Chord at caret")
+                    text: qsTr("Chord")
                     color: Style.textCaption
                     font.pixelSize: Style.ribbonCaption
                 }
                 DialogField {
                     objectName: "ribbonCaretChord"
+                    anchors.verticalCenter: parent.verticalCenter
                     width: 70
                     text: tab.dialog.caretChord
-                    placeholder: qsTr("none")
                     onCommitted: function (v) { tab.dialog.setCaretChord(v) }
                     onSubmitted: function (v) { tab.dialog.setCaretChord(v) }
                 }

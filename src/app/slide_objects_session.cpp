@@ -588,6 +588,14 @@ void SlideObjectsSession::endGesture()
     }
 }
 
+void SlideObjectsSession::cancelGesture()
+{
+    canvas_->cancel_gesture();
+    gesture_revision_.reset();
+    owner_.after_edit(false);
+    owner_.emit_document_changed();
+}
+
 // --- geometry and arrangement -------------------------------------------
 
 QString SlideObjectsSession::setGeometries(const QVariantList& geometries)

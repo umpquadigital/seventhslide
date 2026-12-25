@@ -159,6 +159,8 @@ public:
     /// Everything between the two is one undo step (a drag, a resize).
     Q_INVOKABLE void beginGesture();
     Q_INVOKABLE void endGesture();
+    /// End it and put the document back as it was when it began.
+    Q_INVOKABLE void cancelGesture();
 
     // --- geometry and arrangement --------------------------------------
     Q_INVOKABLE QString setGeometries(const QVariantList& geometries);
@@ -378,13 +380,17 @@ class SlideCuesSession final : public QObject {
     QML_UNCREATABLE("Part of the slide editor's session: session.slideEdit")
     Q_PROPERTY(bool lineControl READ lineControl NOTIFY changed)
     Q_PROPERTY(int index READ index NOTIFY changed)
-    /// The selected cue: text, verse_type, verse_number, chapter, verse,
+    /// The selected cue: text, words (its text without its chords, unless
+    /// chords are all it has), verse_type, verse_number, chapter, verse,
     /// show_ref, section_start, can_start_section. A new cue's with none.
     Q_PROPERTY(QVariantMap current READ current NOTIFY changed)
+    /// Every cue, for a list: ``code`` its label (V1, 3:16), ``words`` plain
+    /// and on one line, ``chords`` the names of one with no words, and ``text``,
+    /// ``chapter`` and ``verse`` as ``current`` has them.
+    Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)
     Q_PROPERTY(QStringList verseTypes READ verseTypes CONSTANT)
     /// The span each of a cue's numbers is held to, as ``{min, max}``:
-    /// ``verse_number``, and its Bible ``chapter`` and ``verse`` (0 shows
-    /// none yet).
+    /// ``verse_number``, and its Bible ``chapter`` and ``verse``.
     Q_PROPERTY(QVariantMap ranges READ ranges CONSTANT)
     Q_PROPERTY(bool canDelete READ canDelete NOTIFY changed)
     Q_PROPERTY(bool canDisableLineControl READ canDisableLineControl NOTIFY changed)
@@ -395,8 +401,15 @@ public:
     Q_INVOKABLE void select(int index);
     Q_INVOKABLE QString setLineControl(bool on, bool flatten = false);
     Q_INVOKABLE QString insert(const QString& text = {});
+    /// Put the selected cue's double after it, and select that.
+    Q_INVOKABLE QString duplicate();
+    /// The selected cue takes ``text``'s first line, and each line past it is
+    /// a cue of its own after it, the last one selected.
+    Q_INVOKABLE QString split(const QString& text);
     Q_INVOKABLE QString remove();
     Q_INVOKABLE QString rename(const QString& text);
+    /// The selected cue's words changed, its chords kept on them.
+    Q_INVOKABLE QString reword(const QString& words);
     Q_INVOKABLE QString setVerse(const QString& type, int number);
     Q_INVOKABLE QString setScripture(int chapter, int verse);
     Q_INVOKABLE QString setRefShown(bool shown);
@@ -431,6 +444,7 @@ public:
     [[nodiscard]] bool lineControl() const;
     [[nodiscard]] int index() const;
     [[nodiscard]] QVariantMap current() const;
+    [[nodiscard]] QVariantList rows() const;
     [[nodiscard]] QStringList verseTypes() const;
     [[nodiscard]] static QVariantMap ranges();
     [[nodiscard]] bool canDelete() const;

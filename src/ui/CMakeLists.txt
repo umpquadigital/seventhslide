@@ -158,7 +158,11 @@ qt_add_qml_module(seventhslide_ui
         controls/MenuDismissArea.qml
         editors/shared/CanvasEditorKeys.qml
         editors/shared/EditorError.qml
+        editors/shared/VerseChordMarks.qml
         editors/slide/SlideEditorWindow.qml
+        editors/slide/SlideCuesWindow.qml
+        editors/slide/CueLabelPicker.qml
+        editors/slide/CueLabelNumber.qml
         editors/slide/SlideEditState.qml
         editors/slide/SlideMediaImports.qml
         editors/slide/SlideStage.qml
@@ -167,6 +171,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideSidebar.qml
         editors/slide/SidebarLyricLinesSection.qml
         editors/slide/SidebarChordsSection.qml
+        editors/slide/SidebarCuesSection.qml
         editors/slide/SidebarVersesSection.qml
         editors/slide/SidebarFillSection.qml
         editors/slide/SidebarOutlineSection.qml

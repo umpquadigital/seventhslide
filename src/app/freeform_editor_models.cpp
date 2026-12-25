@@ -1,17 +1,16 @@
 #include "freeform_editor_models.hpp"
 
 #include "list_model_replace.hpp"
-#include "text_offsets.hpp"
 
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/layout/chords.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
-#include <seventhslide/parse/lyrics_blocks.hpp>
+#include <seventhslide/util/strings.hpp>
 
+#include <QStringList>
 #include <QUrl>
 
 #include <algorithm>
@@ -37,6 +36,16 @@ QString make_thumb_url(const QString& output_id, const QString& slide_id,
 
 } // namespace
 
+QString chords_alone(const layout::ChordMarks& taken)
+{
+    QStringList names;
+    if (QString::fromStdString(taken.markup).trimmed().isEmpty()) {
+        for (const auto& mark : taken.marks) {
+            names << QString::fromStdString(music::chord_label(mark.chord));
+        }
+    }
+    return names.join(QStringLiteral("  "));
+}
 
 QString FreeformSlideListModel::row_key(const Row& row)
 {
@@ -91,8 +100,6 @@ QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
         return row.cue_indicator;
     case CueChordsRole:
         return row.cue_chords;
-    case CuePlainRole:
-        return row.cue_plain;
     case ThumbUrlRole:
         return row.thumb_url;
     default:
@@ -112,7 +119,6 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
         {CueSelectedRole, "cueSelected"},
         {CueIndicatorRole, "cueIndicator"},
         {CueChordsRole, "cueChords"},
-        {CuePlainRole, "cuePlain"},
         {ThumbUrlRole, "thumbUrl"},
     };
 }
@@ -142,21 +148,11 @@ void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
                 row.cue_index = item.cue_index;
                 const auto& cue = editor.document().cues[static_cast<std::size_t>(item.cue_index)];
                 row.cue_id = QString::fromStdString(cue.id);
-                // The row reads the cue's words; its chords are drawn over them.
                 const auto taken = layout::take_chord_marks(cue.text);
                 row.cue_text = QString::fromStdString(taken.markup);
-                const QByteArray plain = QByteArray::fromStdString(model::plain_text_lines(
-                    model::parse_markup_lines(taken.markup)));
-                row.cue_plain = QString::fromUtf8(plain);
-                for (const auto& mark : taken.marks) {
-                    row.cue_chords.push_back(QVariantMap{
-                        {QStringLiteral("at"), utf16_offset(plain, mark.at)},
-                        {QStringLiteral("label"), QString::fromStdString(
-                                                      music::chord_label(mark.chord))},
-                    });
-                }
+                row.cue_chords = chords_alone(taken);
                 row.cue_indicator = QString::fromStdString(
-                    parse::verse_indicator_text(cue.verse_type, cue.verse_number));
+                    util::to_upper(freeform::cue_label_code(cue)));
                 row.cue_selected = item.cue_index == editor.cue_index();
             } else {
                 row.kind = QStringLiteral("slide");
@@ -225,7 +221,6 @@ QVariantMap FreeformSlideListModel::rowAt(int row) const
     m.insert(QStringLiteral("kind"), r.kind);
     m.insert(QStringLiteral("slideIndex"), r.index);
     m.insert(QStringLiteral("cueIndex"), r.cue_index);
-    m.insert(QStringLiteral("hasChords"), !r.cue_chords.isEmpty());
     return m;
 }
 

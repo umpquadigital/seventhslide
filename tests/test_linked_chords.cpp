@@ -80,6 +80,21 @@ TEST_CASE("A caret inside a word stands on the word's start, or a chord before i
     CHECK_FALSE(lc::slot_at({}, draft, 0, 0).has_value());
 }
 
+// A song may write a chord on the space before its word: How[E2] deep.
+TEST_CASE("A word stands on the chord written on the space before it", "[app][freeform][chords]")
+{
+    const QVariantList cues{cue(8, 0, {chord(3, "E2")}), cue(3, 0)};
+    const QString draft = QStringLiteral("How deep\nthe");
+    // "deep" highlighted, or the caret in it.
+    CHECK(lc::slot_at(cues, draft, 4, 8) == lc::Slot{0, 3});
+    CHECK(lc::slot_at(cues, draft, 6, 6) == lc::Slot{0, 3});
+    // Letters inside it are a place of their own, as is the word before.
+    CHECK(lc::slot_at(cues, draft, 5, 8) == lc::Slot{0, 5});
+    CHECK(lc::slot_at(cues, draft, 0, 3) == lc::Slot{0, 0});
+    // Not the next cue's word.
+    CHECK(lc::slot_at(cues, draft, 9, 12) == lc::Slot{1, 0});
+}
+
 TEST_CASE("A chord set where the caret stands replaces the one there, and stays in order",
           "[app][freeform][chords]")
 {

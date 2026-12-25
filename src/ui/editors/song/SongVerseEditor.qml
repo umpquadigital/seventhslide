@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
+import "../../js/InSight.js" as InSight
 import "../../js/TextKeys.js" as TextKeys
 
 // The song editor's selected verse, as the right pane of the lyrics well: its
@@ -18,6 +19,8 @@ WellPane {
     required property var panel // SongLyricsPanel
     /// The verse text, which the panel's editing helpers work on.
     readonly property alias textEdit: selectedEdit
+    /// The verse's chords over it, which the panel refreshes.
+    readonly property alias chords: chordMarks
 
     ruleLeft: true
     title: qsTr("Words")
@@ -59,15 +62,7 @@ WellPane {
                 textFormat: TextEdit.RichText
                 onTopPaddingChanged: Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
                 // Keep the cursor in view as it moves past either edge.
-                onCursorRectangleChanged: {
-                    const r = selectedEdit.cursorRectangle
-                    const most = Math.max(0, selectedFlick.contentHeight - selectedFlick.height)
-                    if (r.y < selectedFlick.contentY)
-                        selectedFlick.contentY = Math.max(0, r.y - selectedEdit.topPadding)
-                    else if (r.y + r.height > selectedFlick.contentY + selectedFlick.height)
-                        selectedFlick.contentY = Math.min(most, r.y + r.height - selectedFlick.height
-                                                                + selectedEdit.bottomPadding)
-                }
+                onCursorRectangleChanged: InSight.caret(selectedEdit, selectedFlick)
                 persistentSelection: true
                 z: 1
                 Keys.priority: Keys.BeforeItem
@@ -110,40 +105,9 @@ WellPane {
                 }
             }
 
-            Item {
-                x: selectedEdit.x
-                y: selectedEdit.y
-                width: selectedEdit.width
-                height: selectedEdit.height
-                z: 2
-
-                Repeater {
-                    model: verseEditor.panel.verseChordMarks
-                    delegate: Rectangle {
-                        required property var modelData
-                        // A bare chord has no word under it to wash.
-                        visible: !modelData.bare
-                        x: Number(modelData.x) || 0
-                        y: Number(modelData.y) || 0
-                        width: Math.max(6, Number(modelData.width) || 0)
-                        height: Math.max(12, Number(modelData.height) || 0)
-                        radius: Style.radiusSmall
-                        color: String(modelData.color)
-                        opacity: 0.20
-                    }
-                }
-                Repeater {
-                    model: verseEditor.panel.verseChordMarks
-                    delegate: Text {
-                        required property var modelData
-                        x: Number(modelData.labelX) || 0
-                        y: Math.max(0, (Number(modelData.y) || 0) - implicitHeight - 2)
-                        text: String(modelData.label || "")
-                        color: Qt.lighter(String(modelData.color), 1.35)
-                        font.pixelSize: Style.fontCaption
-                        font.bold: true
-                    }
-                }
+            VerseChordMarks {
+                id: chordMarks
+                words: selectedEdit
             }
         }
     }

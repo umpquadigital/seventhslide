@@ -130,6 +130,8 @@ public:
     virtual void clear_selection() = 0;
     virtual void begin_gesture() = 0;
     virtual void end_gesture() = 0;
+    /// End the gesture and take back what was edited in it.
+    virtual void cancel_gesture() = 0;
 
     [[nodiscard]] virtual EditResult undo() = 0;
     [[nodiscard]] virtual EditResult redo() = 0;
@@ -240,6 +242,13 @@ public:
     void begin_gesture() override { history_.begin_gesture(); }
 
     void end_gesture() override { history_.end_gesture(); }
+
+    void cancel_gesture() override
+    {
+        if (history_.cancel_gesture(doc_)) {
+            restored();
+        }
+    }
 
     [[nodiscard]] EditResult undo() override
     {

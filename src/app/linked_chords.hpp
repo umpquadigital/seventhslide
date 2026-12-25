@@ -34,7 +34,8 @@ struct Slot {
 /// The chord slot the selection ``sel_start``..``sel_end`` stands on. With
 /// only a caret inside a word, that word's start, or a chord already between
 /// it and the caret; a selection, or a caret at a cue's end, is its own
-/// place. The spaces between two cues go with the end of the first.
+/// place. The spaces between two cues go with the end of the first. A word
+/// with its chord on the space before it stands on that chord.
 /// Nothing past the last cue.
 [[nodiscard]] std::optional<Slot> slot_at(const QVariantList& cues,
                                           const QString& draft,

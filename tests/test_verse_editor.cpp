@@ -688,6 +688,19 @@ TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]
         CHECK(verse_chord_at(&doc, 10).isEmpty());
     }
 
+    SECTION("in the middle of a chord's words, which leaves it on the first")
+    {
+        doc.load(QStringLiteral("Amazing grace"));
+        set_verse_chord(&doc, 0, 13, QStringLiteral("G"));
+        CHECK(insert_verse_plain_text(&doc, 8, 8, QStringLiteral("\n")) == 9);
+        CHECK(doc.markup() == QStringLiteral("[G]Amazing \ngrace"));
+
+        // Another word with the same chord keeps its own.
+        doc.load(QStringLiteral("[G]Amazing sweet [G]grace"));
+        static_cast<void>(insert_verse_plain_text(&doc, 7, 14, QStringLiteral(" ")));
+        CHECK(doc.markup() == QStringLiteral("[G]Amazing [G]grace"));
+    }
+
     SECTION("lines it starts lose their leading spaces and tabs")
     {
         doc.load(QStringLiteral("Amazing"));

@@ -854,8 +854,8 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
     CHECK(range(SlideAnimationsSession::ranges(), "delay_ms") == std::pair{0, 60'000});
 
     CHECK(range(SlideCuesSession::ranges(), "verse_number") == std::pair{1, 99});
-    CHECK(range(SlideCuesSession::ranges(), "chapter") == std::pair{0, 150});
-    CHECK(range(SlideCuesSession::ranges(), "verse") == std::pair{0, 176});
+    CHECK(range(SlideCuesSession::ranges(), "chapter") == std::pair{1, 150});
+    CHECK(range(SlideCuesSession::ranges(), "verse") == std::pair{1, 176});
 
     // An animation says whether it comes from a side; the font size field
     // reads the selection's range.

@@ -17,6 +17,7 @@
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "text_edit_tools.hpp"
 #include "theme_controller.hpp"
 #include "timers_controller.hpp"
@@ -35,6 +36,7 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QImage>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QMetaMethod>
 #include <QMetaProperty>
@@ -2594,14 +2596,7 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
     EditorWindow w;
     w.open_freeform("Cancel");
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    // The editor's own, the last: its theme picker has one with the same title.
-    QObject* confirm = nullptr;
-    for (QObject* o : w.dialog->findChildren<QObject*>()) {
-        if (o->property("title").toString() == QStringLiteral("Discard your changes?")) {
-            confirm = o;
-        }
-    }
-    REQUIRE(confirm != nullptr);
+    QObject* confirm = w.control("slideEditorDiscardConfirm");
     REQUIRE(QMetaObject::invokeMethod(w.control("slideEditorCancel"), "clicked"));
     QTest::qWait(0);
     CHECK(confirm->property("open").toBool());
@@ -3397,6 +3392,435 @@ TEST_CASE("An open box showing the slide's lines keeps their spacing", "[ui][sli
     const auto [chord_top, chord_step] = open_box();
     CHECK(chord_top > 0);
     CHECK(chord_step > plain_step);
+}
+
+// One picker has the cue's label, whatever its kind, and with a cue of the same
+// label before it, whether it is that one's repeat.
+TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Labels");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->setVerse(QStringLiteral("Chorus"), 1).isEmpty());
+    REQUIRE(cues->insert(QStringLiteral("Sung again")).isEmpty());
+    w.exposed();
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    auto* picker = w.control("ribbonCueLabel");
+    const auto shown = [&] { return picker->property("currentLabel").toString().toStdString(); };
+    const auto cue = [&](const char* key) { return cues->current().value(QString::fromLatin1(key)); };
+    const auto visible = [&](const char* name) {
+        return qobject_cast<QQuickItem*>(w.control(name))->isVisible();
+    };
+
+    CHECK(shown() == "Chorus");
+    auto* repeat = w.control("ribbonCueNewSection");
+    REQUIRE(QMetaObject::invokeMethod(repeat, "clicked"));
+    CHECK(cue("section_start").toBool());
+    CHECK(repeat->property("on").toBool());
+    CHECK(shown() == "Chorus");
+    REQUIRE(QMetaObject::invokeMethod(repeat, "clicked"));
+    CHECK_FALSE(cue("section_start").toBool());
+
+    // Nothing before the first cue for it to repeat.
+    CHECK(repeat->property("enabled").toBool());
+    cues->select(0);
+    CHECK_FALSE(repeat->property("enabled").toBool());
+    cues->select(1);
+
+    CHECK(visible("ribbonCueNumber"));
+    CHECK_FALSE(visible("ribbonCueChapter"));
+    w.pick("ribbonCueLabel", QStringLiteral("bible"));
+    CHECK(shown() == "Bible verse");
+    CHECK_FALSE(visible("ribbonCueNumber"));
+    w.commit("ribbonCueChapter", 3);
+    w.commit("ribbonCueVerse", 16);
+    CHECK(cue("chapter").toInt() == 3);
+    CHECK(cue("verse").toInt() == 16);
+    w.pick("ribbonCueLabel", QString());
+    CHECK(cue("chapter").toInt() == 0);
+    CHECK_FALSE(visible("ribbonCueNumber"));
+    CHECK_FALSE(visible("ribbonCueChapter"));
+}
+
+// What a text box shows of its cues is the box's, in the sidebar: nothing
+// without line control, and only the first switch until the box shows cues.
+TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* cues = w.edit()->cues();
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    auto* quick = w.exposed();
+    const auto shown = [&](const char* name) {
+        return qobject_cast<QQuickItem*>(w.control(name))->isVisible();
+    };
+    const auto toggle = [&](const char* name) {
+        REQUIRE(shown(name));
+        REQUIRE(QMetaObject::invokeMethod(w.control(name), "toggled"));
+        QTest::qWait(0);
+    };
+    REQUIRE(quick != nullptr);
+    CHECK_FALSE(shown("sideShowsCues"));
+
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->setScripture(3, 16).isEmpty());
+    REQUIRE(cues->rename(QStringLiteral("For God so loved")).isEmpty());
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    QTest::qWait(0);
+    CHECK_FALSE(shown("sideShowUpcoming"));
+    CHECK_FALSE(shown("sideCueChords"));
+    CHECK_FALSE(shown("sideCueShowRef"));
+    toggle("sideShowsCues");
+    CHECK(w.selection().value(QStringLiteral("cue_linked")).toBool());
+
+    CHECK_FALSE(shown("sideUpcomingColor"));
+    toggle("sideShowUpcoming");
+    CHECK(w.selection().value(QStringLiteral("show_upcoming")).toBool());
+    CHECK(shown("sideUpcomingColor"));
+    CHECK(shown("sideUpcomingSize"));
+    CHECK(shown("sideUpcomingStyle"));
+    CHECK_FALSE(shown("sideChordSize"));
+    toggle("sideCueChords");
+    CHECK(w.selection().value(QStringLiteral("show_chords")).toBool());
+
+    // The picked cue's verse, by its number; a cue with none has no switch.
+    CHECK(w.control("sideCueShowRef")->property("accessibleName").toString() == QStringLiteral("Show number 3:16"));
+    CHECK(cues->current().value(QStringLiteral("show_ref")).toBool());
+    toggle("sideCueShowRef");
+    CHECK_FALSE(cues->current().value(QStringLiteral("show_ref")).toBool());
+    CHECK(w.objects()->selectedIds().size() == 1);
+    REQUIRE(cues->setVerse(QStringLiteral("Verse"), 1).isEmpty());
+    QTest::qWait(0);
+    CHECK_FALSE(shown("sideCueShowRef"));
+
+    toggle("sideShowsCues");
+    CHECK_FALSE(w.selection().value(QStringLiteral("cue_linked")).toBool());
+    CHECK_FALSE(shown("sideShowUpcoming"));
+}
+
+// A word highlighted in a linked box takes the chord typed on the ribbon.
+TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    w.open_freeform("Chords");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->rename(QStringLiteral("[G]Amazing grace")).isEmpty());
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(cues->setLinked(true).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    auto* quick = w.exposed();
+    auto* chord = qobject_cast<QQuickItem*>(w.control("ribbonCaretChord"));
+    REQUIRE(chord != nullptr);
+    CHECK_FALSE(chord->isEnabled());
+
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    auto* words = w.control("stageTextEdit");
+    REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    CHECK(chord->isEnabled());
+    REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 8), Q_ARG(int, 13)));
+    CHECK(chord->property("text").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+    QTest::keyClick(quick, 'C');
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK(chord->property("text").toString() == QStringLiteral("C"));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
+    CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Amazing [C]grace"));
+
+    // The cue list changes the words alone, the chords kept on theirs.
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginCueInlineRename", Q_ARG(QVariant, 0)));
+    CHECK(w.state->property("cueInlineRenameDraft").toString() == QStringLiteral("Amazing grace"));
+    w.state->setProperty("cueInlineRenameDraft", QStringLiteral("Such amazing grace"));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "commitCueInlineRename"));
+    CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Such amazing [C]grace"));
+}
+
+// The Edit cues window: one cue at a time, its words and chords.
+TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->rename(QStringLiteral("Amazing grace")).isEmpty());
+    REQUIRE(cues->setVerse(QStringLiteral("Verse"), 1).isEmpty());
+    REQUIRE(cues->insert(QStringLiteral("That [G]saved a wretch")).isEmpty());
+    cues->select(0);
+    auto* quick = w.exposed();
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+
+    auto* words = qobject_cast<QQuickItem*>(w.control("cuesWords"));
+    auto* chord = w.control("cuesChord");
+    REQUIRE(words != nullptr);
+    const auto texts = [&] {
+        QStringList out;
+        for (const auto& row : cues->rows()) {
+            out << row.toMap().value(QStringLiteral("text")).toString();
+        }
+        return out;
+    };
+    const auto open = [&] {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonEditCues"), "clicked"));
+        REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    };
+    const auto shell = [&] { return need_qml_object(w.dialog, "SlideCuesWindow"); };
+    const auto type = [&](const char* keys) {
+        for (const char* k = keys; *k != 0; ++k) {
+            QTest::keyClick(quick, *k);
+        }
+    };
+    const auto set_chord = [&](int at, const char* name) {
+        REQUIRE(words->setProperty("cursorPosition", at));
+        REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+        type(name);
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(quick->activeFocusItem() == words);
+    };
+
+    // A chord on each of two words, then on to the next cue with Down.
+    open();
+    set_chord(2, "G");
+    set_chord(10, "C");
+    // As a Mac sends an arrow key.
+    QTest::keyClick(quick, Qt::Key_Down, Qt::KeypadModifier);
+    CHECK(cues->index() == 1);
+    REQUIRE(words->setProperty("cursorPosition", 6));
+    CHECK(chord->property("text").toString() == QStringLiteral("G"));
+    // A chord still being typed lands before Done.
+    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+    type("Em");
+    REQUIRE(QMetaObject::invokeMethod(shell(), "done"));
+    CHECK_FALSE(shell()->property("open").toBool());
+    const QStringList kept{QStringLiteral("[G]Amazing [C]grace"), QStringLiteral("That [Em]saved a wretch")};
+    CHECK(texts() == kept);
+    // All of it is one step.
+    REQUIRE(w.edit()->undo().isEmpty());
+    CHECK(texts() == QStringList{QStringLiteral("Amazing grace"), QStringLiteral("That [G]saved a wretch")});
+    REQUIRE(w.edit()->redo().isEmpty());
+
+    // Enter splits a cue at the caret, and at its end starts a new one, which
+    // has the same label; Backspace takes the empty one away.
+    cues->select(0);
+    open();
+    REQUIRE(words->setProperty("cursorPosition", 8));
+    QTest::keyClick(quick, Qt::Key_Return);
+    REQUIRE(seventhslide::test::wait_until([&] { return cues->rows().size() == 3; }));
+    CHECK(cues->index() == 1);
+    REQUIRE(words->setProperty("cursorPosition", 5));
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK(cues->rows().size() == 4);
+    CHECK(cues->rows().at(2).toMap().value(QStringLiteral("code")).toString() == QStringLiteral("V1"));
+    QTest::keyClick(quick, Qt::Key_Backspace);
+    CHECK(cues->rows().size() == 3);
+    CHECK(cues->index() == 1);
+    CHECK(texts().at(1) == QStringLiteral("[C]grace"));
+
+    // Cancel takes all of it back, once discarding is confirmed.
+    REQUIRE(QMetaObject::invokeMethod(shell(), "cancel"));
+    auto* confirm = w.control("cuesDiscardConfirm");
+    REQUIRE(confirm->property("open").toBool());
+    REQUIRE(QMetaObject::invokeMethod(confirm, "accepted"));
+    CHECK_FALSE(shell()->property("open").toBool());
+    CHECK(texts() == kept);
+    CHECK_FALSE(w.edit()->canRedo());
+}
+
+TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->rename(QStringLiteral("Amazing grace")).isEmpty());
+    for (int i = 1; i < 60; ++i) {
+        REQUIRE(cues->insert(QStringLiteral("Line %1 of the song").arg(i)).isEmpty());
+    }
+    cues->select(0);
+    auto* quick = w.exposed();
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    auto* words = qobject_cast<QQuickItem*>(w.control("cuesWords"));
+    auto* chord = w.control("cuesChord");
+    REQUIRE(words != nullptr);
+    auto* shell = need_qml_object(w.dialog, "SlideCuesWindow");
+    const auto open = [&] {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonEditCues"), "clicked"));
+        REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    };
+    const auto draft = [&] { return shell->property("draft").toString().toStdString(); };
+    // Whether ``list`` has made row ``index``, and shows all of it.
+    const auto in_sight = [](QObject* list, int index) {
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index));
+        const double top = list->property("contentY").toDouble();
+        return row != nullptr && row->y() >= top
+            && row->y() + row->height() <= top + list->property("height").toDouble();
+    };
+
+    SECTION("Cancel leaves what was selected on the slide")
+    {
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        const auto before = w.objects()->selectedIds();
+        REQUIRE(before.size() == 1);
+        open();
+        QTest::keyClick(quick, Qt::Key_Down);
+        CHECK(cues->index() == 1);
+        REQUIRE(QMetaObject::invokeMethod(shell, "cancel"));
+        CHECK_FALSE(shell->property("open").toBool());
+        CHECK(cues->index() == 0);
+        CHECK(w.objects()->selectedIds() == before);
+    }
+    SECTION("Tab goes to the word's chord, and Enter comes back")
+    {
+        open();
+        QTest::keyClick(quick, Qt::Key_Tab);
+        CHECK(chord->property("inputFocused").toBool());
+        QTest::keyClick(quick, 'G');
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(quick->activeFocusItem() == words);
+        CHECK(draft() == "[G]Amazing grace");
+        QTest::keyClick(quick, Qt::Key_Backtab, Qt::ShiftModifier);
+        CHECK(quick->activeFocusItem() != words);
+        CHECK(draft() == "[G]Amazing grace");
+    }
+    SECTION("The chord field shows the word the caret is in once it lets go")
+    {
+        const auto shown = [&] { return chord->property("text").toString().toStdString(); };
+        REQUIRE(cues->rename(QStringLiteral("[G]Amazing grace")).isEmpty());
+        open();
+        QTest::keyClick(quick, Qt::Key_Tab);
+        QTest::keyClick(quick, 'D');
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(draft() == "[D]Amazing grace");
+        CHECK(shown() == "D");
+        QTest::keyClick(quick, Qt::Key_Tab);
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(draft() == "[D]Amazing grace");
+
+        // Another word clicked, nothing typed.
+        QTest::keyClick(quick, Qt::Key_Tab);
+        REQUIRE(words->setProperty("cursorPosition", 10));
+        words->forceActiveFocus();
+        CHECK(shown().empty());
+        QTest::keyClick(quick, Qt::Key_Tab);
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(draft() == "[D]Amazing grace");
+    }
+    SECTION("A chord cleared takes no other with it")
+    {
+        REQUIRE(cues->rename(QStringLiteral("[E2] [F#m7] [A]")).isEmpty());
+        open();
+        REQUIRE(words->setProperty("cursorPosition", 3));
+        REQUIRE(chord->property("text").toString() == QStringLiteral("F#m7"));
+        QTest::keyClick(quick, Qt::Key_Tab);
+        QTest::keyClick(quick, Qt::Key_Backspace);
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(draft().find("F#m7") == std::string::npos);
+        CHECK(draft().find("[E2]") != std::string::npos);
+        CHECK(draft().find("[A]") != std::string::npos);
+    }
+    SECTION("The buttons add, duplicate and delete the cue picked, and the label takes a Bible verse")
+    {
+        const auto row = [&](int i, const char* key) {
+            return cues->rows().at(i).toMap().value(QString::fromLatin1(key)).toString().toStdString();
+        };
+        open();
+        w.pick("cuesLabel", QStringLiteral("bible"));
+        w.commit("cuesLabelChapter", 3);
+        w.commit("cuesLabelVerse", 16);
+        CHECK(row(0, "code") == "3:16");
+        REQUIRE(QMetaObject::invokeMethod(w.control("cuesDuplicate"), "clicked"));
+        CHECK(cues->index() == 1);
+        CHECK(row(1, "text") == "Amazing grace");
+        CHECK(row(1, "code") == "3:16");
+        REQUIRE(QMetaObject::invokeMethod(w.control("cuesAdd"), "clicked"));
+        CHECK(cues->index() == 2);
+        CHECK(row(2, "text").empty());
+        CHECK(cues->rows().size() == 62);
+        REQUIRE(QMetaObject::invokeMethod(w.control("cuesDelete"), "clicked"));
+        CHECK(cues->rows().size() == 61);
+    }
+    SECTION("Backspace held down stops at the cue it empties")
+    {
+        cues->select(1);
+        REQUIRE(cues->rename(QString()).isEmpty());
+        open();
+        QKeyEvent held(QEvent::KeyPress, Qt::Key_Backspace, Qt::NoModifier, QString(), true);
+        QCoreApplication::sendEvent(quick, &held);
+        CHECK(cues->rows().size() == 60);
+        QTest::keyClick(quick, Qt::Key_Backspace);
+        CHECK(cues->rows().size() == 59);
+        CHECK(cues->index() == 0);
+    }
+    SECTION("Escape asks before a chord being typed is lost")
+    {
+        open();
+        REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+        QTest::keyClick(quick, 'G');
+        QTest::keyClick(quick, Qt::Key_Escape);
+        CHECK(shell->property("open").toBool());
+        CHECK(w.control("cuesDiscardConfirm")->property("open").toBool());
+    }
+    SECTION("A change made and unmade is nothing to ask about")
+    {
+        open();
+        w.pick("cuesLabel", QStringLiteral("Verse"));
+        CHECK(shell->property("open").toBool());
+        w.pick("cuesLabel", QString());
+        REQUIRE(QMetaObject::invokeMethod(shell, "cancel"));
+        CHECK_FALSE(shell->property("open").toBool());
+    }
+    SECTION("The cue picked is in sight in both lists")
+    {
+        cues->select(55);
+        open();
+        auto* list = w.control("cuesList");
+        CHECK(seventhslide::test::wait_until([&] { return in_sight(list, 55); }));
+        auto* sorter = need_qml_object(w.dialog, "SlideSorter");
+        QObject* rows = nullptr;
+        for (auto* item : sorter->findChildren<QQuickItem*>()) {
+            if (item->inherits("QQuickListView")) {
+                rows = item;
+            }
+        }
+        REQUIRE(rows != nullptr);
+        REQUIRE(rows->setProperty("contentY", 0));
+        REQUIRE(QMetaObject::invokeMethod(shell, "done"));
+        CHECK(seventhslide::test::wait_until([&] { return in_sight(rows, 55); }));
+    }
+    SECTION("The caret stays in sight in a cue taller than the window")
+    {
+        REQUIRE(cues->rename(QStringLiteral("many words ").repeated(400).trimmed()).isEmpty());
+        open();
+        auto* flick = words->parentItem()->parentItem();
+        REQUIRE(words->property("implicitHeight").toDouble() > flick->height());
+        QTest::keyClick(quick, Qt::Key_End, Qt::ControlModifier);
+        REQUIRE(words->setProperty("cursorPosition", words->property("length").toInt()));
+        CHECK(flick->property("contentY").toDouble() + flick->height()
+              >= words->property("cursorRectangle").toRectF().bottom());
+    }
+    SECTION("Lines pasted are a cue each, the caret after them")
+    {
+        QGuiApplication::clipboard()->setText(QStringLiteral("One \n\n  Two\r\nThree "));
+        open();
+        REQUIRE(words->setProperty("cursorPosition", 8));
+        QTest::keySequence(quick, QKeySequence::Paste);
+        REQUIRE(seventhslide::test::wait_until([&] { return cues->rows().size() == 62; }));
+        const auto text = [&](int i) {
+            return cues->rows().at(i).toMap().value(QStringLiteral("text")).toString().toStdString();
+        };
+        CHECK(text(0) == "Amazing One");
+        CHECK(text(1) == "Two");
+        CHECK(text(2) == "Three grace");
+        CHECK(cues->index() == 2);
+        CHECK(words->property("cursorPosition").toInt() == 6);
+    }
 }
 
 // What the selection takes and the room its chords need are core's rules,
