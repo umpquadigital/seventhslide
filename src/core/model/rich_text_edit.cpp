@@ -355,11 +355,10 @@ EditorObjectText format_editor_object(const std::vector<RichLine>& lines)
 {
     EditorObjectText out;
     const TextStyle* words = nullptr;  // the first run with words
-    bool mixed = false;
     for (const auto& line : lines) {
         for (const auto& sp : line) {
             if (sp.style.line.any()) {
-                mixed = true;
+                out.mixed = true;
             }
             if (sp.text.empty()) {
                 continue;
@@ -367,21 +366,20 @@ EditorObjectText format_editor_object(const std::vector<RichLine>& lines)
             if (sp.style.size_pct != 100 || !sp.style.color.empty()
                 || !sp.style.font_family.empty() || sp.style.baseline_rise_pct != 0
                 || sp.style.margin_for_space) {
-                mixed = true;
+                out.mixed = true;
             }
             if (words == nullptr) {
                 words = &sp.style;
             } else if (sp.style.bold != words->bold || sp.style.italic != words->italic
                        || sp.style.underline != words->underline) {
-                mixed = true;
+                out.mixed = true;
             }
         }
     }
-    out.mixed = mixed;
-    out.text = mixed ? format_markup_lines(lines) : plain_text_lines(lines);
+    out.text = out.mixed ? format_markup_lines(lines) : plain_text_lines(lines);
     // Markup styles the words it has; a box with none keeps its first run's
     // style in its flags.
-    const TextStyle* box = mixed ? nullptr : words;
+    const TextStyle* box = out.mixed ? nullptr : words;
     if (words == nullptr && !lines.empty() && !lines.front().empty()) {
         box = &lines.front().front().style;
     }
