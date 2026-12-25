@@ -17,8 +17,8 @@
 
 #include <QColor>
 #include <QImage>
+#include <QtGlobal>
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -33,12 +33,6 @@ namespace {
 
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::oracle_dir;
-
-[[nodiscard]] bool update_goldens()
-{
-    const char* v = std::getenv("SEVENTHSLIDE_UPDATE_RENDER_SMOKE");
-    return v != nullptr && v[0] != '\0' && std::string(v) != "0";
-}
 
 struct RenderedSong {
     seventhslide::scene::SceneFrame frame;
@@ -101,7 +95,7 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
 
         // Optional golden compare / update.
         const auto golden_path = fixtures_dir("render_smoke") / (id + "_line0.png");
-        if (update_goldens()) {
+        if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_RENDER_SMOKE") != 0) {
             REQUIRE(result.image.save(QString::fromStdString(golden_path.string()), "PNG"));
         } else if (std::filesystem::exists(golden_path)) {
             QImage golden(QString::fromStdString(golden_path.string()));

@@ -23,10 +23,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QtGlobal>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <ostream>
@@ -56,12 +57,6 @@ namespace {
 std::filesystem::path snapshot_file()
 {
     return seventhslide::test::fixtures_dir("layout") / "builds.expected.json";
-}
-
-[[nodiscard]] bool update_snapshot()
-{
-    const char* v = std::getenv("SEVENTHSLIDE_UPDATE_LAYOUT_SNAPSHOT");
-    return v != nullptr && v[0] != '\0' && std::string(v) != "0";
 }
 
 /// A measurement as the snapshot keeps it: to a thousandth of a pixel.
@@ -195,8 +190,7 @@ json runtime_json(const OutputRuntime& rt,
     for (int i = 0; i < rt.slide_count(); ++i) {
         seventhslide::scene::SceneFrameRequest req{
             rt, seventhslide::scene::scene_mode_from_build_kind(kind), oc.canvas_width,
-            oc.canvas_height, i, extras};
-        req.measurer = &measurer;
+            oc.canvas_height, i, extras, &measurer};
         frames.push_back(frame_json(seventhslide::scene::build_scene_frame(req)));
     }
     json j = {{"output", rt.output_id},
@@ -489,7 +483,7 @@ TEST_CASE("Three outputs built together lay out as the snapshot holds", "[layout
 {
     const json now = snapshot(outputs(), outputs());
     const auto file = snapshot_file();
-    if (update_snapshot()) {
+    if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_LAYOUT_SNAPSHOT") != 0) {
         std::ofstream out(file, std::ios::binary);
         write_json(out, now);
         out << '\n';
