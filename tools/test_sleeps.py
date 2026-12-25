@@ -187,7 +187,7 @@ ALLOWED = {
     "test_webengine.cpp": (2510, 0, "what Chromium must not draw over the page, and a page read on "
                                     "demand that must not be read meanwhile, in the hidden tests "
                                     "CI's webengine job runs"),
-    "ui_shots.cpp": (830, 0, "run by hand: frames let draw before a shot is taken"),
+    "ui_shots.cpp": (670, 0, "run by hand: frames let draw before a shot is taken"),
 }
 
 CALLS = re.compile(r"\b(qWait|qSleep|msleep|sleep_for|run_events_for)\s*\(")

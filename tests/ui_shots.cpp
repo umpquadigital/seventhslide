@@ -480,20 +480,18 @@ QObject* shown_component(QObject* root, const char* name)
     return nullptr;
 }
 
-/// Whether a picture shown under ``root`` is still loading: an asynchronous
-/// one (a theme's thumb, painted off the GUI thread) lands after the scene
-/// is set up.
+/// Whether a picture shown, or to be shown, under ``root`` is still loading:
+/// an asynchronous one (a theme's thumb, painted off the GUI thread) lands
+/// after the scene is set up.
 bool images_loading(QQuickItem* root)
 {
     for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
+        // Before its visibility: a thumbnail is hidden until it is in.
         if (item->inherits("QQuickImageBase")
             && item->property("status").toInt() == 2 /* Image.Loading */) {
             return true;
         }
-        if (images_loading(item)) {
+        if (item->isVisible() && images_loading(item)) {
             return true;
         }
     }
@@ -519,16 +517,12 @@ void set(QObject* object, const char* property, const QVariant& value)
     REQUIRE(object->setProperty(property, value));
 }
 
-void call(QObject* object, const char* method, const QVariant& a = {}, const QVariant& b = {})
+/// Calls a QML function or a signal that takes ``args`` as QVariants.
+template <class... Args>
+void call(QObject* object, const char* method, const Args&... args)
 {
     INFO("method " << method);
-    if (!a.isValid()) {
-        REQUIRE(QMetaObject::invokeMethod(object, method));
-    } else if (!b.isValid()) {
-        REQUIRE(QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, a)));
-    } else {
-        REQUIRE(QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, a), Q_ARG(QVariant, b)));
-    }
+    REQUIRE(QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, QVariant(args))...));
 }
 
 /// ``page``, a Flickable, scrolled to its foot.
@@ -948,7 +942,7 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(QTest::qWaitFor([&host] { return host.live_off_stops_any(); }, 5000));
                      QObject* live = ui.window()->findChild<QObject*>(QStringLiteral("liveButton"));
                      REQUIRE(live != nullptr);
-                     REQUIRE(QMetaObject::invokeMethod(live, "clicked"));
+                     call(live, "clicked");
                      REQUIRE(ui.window()->findChild<QObject*>(QStringLiteral("liveOffConfirm"))
                                  ->property("open").toBool());
                  }});
@@ -965,9 +959,7 @@ std::vector<Scene> main_window_scenes()
                      QObject* songs = component(ui, "SongsTab");
                      const QVariant first = QVariant::fromValue<qint64>(lib.first_song);
                      const QVariantList both{first, QVariant::fromValue<qint64>(lib.first_song + 1)};
-                     REQUIRE(QMetaObject::invokeMethod(
-                         songs->property("songSelection").value<QObject*>(), "set",
-                         Q_ARG(QVariant, both), Q_ARG(QVariant, first), Q_ARG(QVariant, first)));
+                     call(songs->property("songSelection").value<QObject*>(), "set", both, first, first);
                  }});
     // Export as images from the Songs tab: one song, two songs, and one song
     // with an output picked.
@@ -976,9 +968,7 @@ std::vector<Scene> main_window_scenes()
         QVariantList ids;
         for (int i = 0; i < count; ++i)
             ids.push_back(QVariant::fromValue<qint64>(lib.first_song + i));
-        REQUIRE(QMetaObject::invokeMethod(songs->property("songSelection").value<QObject*>(), "set",
-                                          Q_ARG(QVariant, ids), Q_ARG(QVariant, ids.front()),
-                                          Q_ARG(QVariant, ids.front())));
+        call(songs->property("songSelection").value<QObject*>(), "set", ids, ids.front(), ids.front());
         call(songs, "exportChosen", QStringLiteral("images"));
         QObject* ask = seventhslide::test::need_qml_object(songs, "ExportImagesDialog");
         REQUIRE(ask->property("open").toBool());
@@ -1085,7 +1075,7 @@ std::vector<Scene> main_window_scenes()
                          }
                      }
                      REQUIRE(grid != nullptr);
-                     REQUIRE(QMetaObject::invokeMethod(grid, "positionViewAtEnd"));
+                     call(grid, "positionViewAtEnd");
                  }});
     // Icons of names too long for a tile: folders and sounds whose names
     // only differ past the first line, and one word wider than a tile.
@@ -1120,10 +1110,8 @@ std::vector<Scene> main_window_scenes()
                      const auto id = facade.library_show().rundown()->items()->data(
                          facade.library_show().rundown()->items()->index(1, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
-                     REQUIRE(QMetaObject::invokeMethod(
-                         component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(),
-                         "set", Q_ARG(QVariant, QVariantList({id})), Q_ARG(QVariant, id),
-                         Q_ARG(QVariant, id)));
+                     call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(),
+                          "set", QVariantList{id}, id, id);
                  }});
     s.push_back({"main_two_outputs", [](F& facade, OperatorUi&, const L&) {
                      add_stage(facade);
@@ -1140,9 +1128,7 @@ std::vector<Scene> main_window_scenes()
     // The Audio Mixer: a tone playing on Main, its meter lit, with Lobby
     // muted and turned down; then the Outputs tab, two outputs, one on Listen.
     s.push_back({"main_mixer_playing", [](F& facade, OperatorUi&, const L&) {
-                     const auto audio = facade.media_root() / "audio";
-                     fs::create_directories(audio);
-                     seventhslide::test::write_tone_wav(audio / "Tone.wav", 60.0);
+                     seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "Tone.wav", 60.0);
                      facade.refresh_library();
                      auto& mixer = *facade.library_show().mixer();
                      REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
@@ -1372,9 +1358,7 @@ std::vector<Scene> main_window_scenes()
                              id = pages->data(pages->index(r), MediaBrowserModel::IdRole).toLongLong();
                          }
                      }
-                     REQUIRE(QMetaObject::invokeMethod(
-                         dialog, "openFor",
-                         Q_ARG(QVariant, QVariant(facade.webLibrary()->page(id)))));
+                     call(dialog, "openFor", facade.webLibrary()->page(id));
                  }});
     // A page live: the Controller shows it, with Reload.
     s.push_back({"main_browser_live", [](F& facade, OperatorUi& ui, const L&) {
@@ -1393,18 +1377,14 @@ std::vector<Scene> main_window_scenes()
                      }
                  }});
     // The pages' thumbnails, as icons.
-    const auto browser_drawn = [](F& facade, OperatorUi& ui) {
-        set(component(ui, "LibraryPanel"), "tabIndex", 6);
-        facade.webLibrary()->thumbs().set_settle_ms(0);
-        facade.set_web_renderer_factory([] { return std::make_unique<ShotWebPage>(); });
-        for (int i = 0; i < 200 && facade.webLibrary()->thumbs().pending() > 0; ++i) {
-            QTest::qWait(10);
-        }
-        QTest::qWait(50);
-    };
-    s.push_back({"main_browser_icons", [browser_drawn](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"main_browser_icons", [](F& facade, OperatorUi& ui, const L&) {
                      facade.media()->setMediaViewMode(QStringLiteral("icons"));
-                     browser_drawn(facade, ui);
+                     set(component(ui, "LibraryPanel"), "tabIndex", 6);
+                     auto& thumbs = facade.webLibrary()->thumbs();
+                     thumbs.set_settle_ms(0);
+                     facade.set_web_renderer_factory([] { return std::make_unique<ShotWebPage>(); });
+                     REQUIRE(QTest::qWaitFor([&thumbs] { return thumbs.pending() == 0; }, 5000));
+                     wait_for_pictures(ui);
                  }});
     // Sources found on the network; one live in the Controller.
     s.push_back({"main_live", [](F& facade, OperatorUi& ui, const L&) {
@@ -1631,7 +1611,7 @@ std::vector<Scene> service_scenes()
                      auto* field = settings->findChild<QObject*>(QStringLiteral("programTimeZoneField"));
                      REQUIRE(field != nullptr);
                      Shooter::settle(*ui.window());  // The dialog puts the keys in its name first.
-                     REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
+                     call(field, "clicked");
                      seventhslide::test::type_text(ui.window(), QStringLiteral("america"));
                  }});
     // A program open while the library has a song live: Exit in the Service
@@ -1726,9 +1706,8 @@ std::vector<Scene> service_scenes()
                      call(dialog, "showPage", QStringLiteral("signage"));
                      QObject* send = OperatorUi::component_under(dialog, "SendProgramDialog");
                      REQUIRE(send != nullptr);
-                     REQUIRE(QMetaObject::invokeMethod(send, "openFor", Q_ARG(QVariant, QVariant::fromValue(id)),
-                                                       Q_ARG(QVariant, QStringLiteral("Front Lobby")),
-                                                       Q_ARG(QVariant, QStringLiteral("lobby"))));
+                     call(send, "openFor", QVariant::fromValue(id), QStringLiteral("Front Lobby"),
+                          QStringLiteral("lobby"));
                  }});
     // A program's schedule in the service panel: each entry's speed and
     // times, a picture held for good from a date, and one after it that
@@ -1900,6 +1879,20 @@ std::vector<Scene> service_scenes()
     return s;
 }
 
+/// Puts ``chord`` on the first word of the song editor's verse, the cursor in
+/// it, once the verse editor has loaded the verse.
+void chord_on_first_word(QObject* dialog, const char* chord)
+{
+    QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
+    REQUIRE(QTest::qWaitFor([state] { return !state->property("verseEditorLoading").toBool(); }, 5000));
+    QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
+    QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
+    auto* text = editor->property("textEdit").value<QObject*>();
+    REQUIRE(text != nullptr);
+    set(text, "cursorPosition", 2);
+    call(panel, "applyVerseChord", QString::fromUtf8(chord));
+}
+
 /// The song editor.
 std::vector<Scene> song_editor_scenes()
 {
@@ -2029,16 +2022,7 @@ std::vector<Scene> song_editor_scenes()
     s.push_back({"song_edit_chords", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
-                     seventhslide::test::need_qml_object(dialog, "SongEditState");
-                     // A chord on the first word, the cursor in it, once the
-                     // verse editor has loaded the verse.
-                     QTest::qWait(50);
-                     QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
-                     QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
-                     auto* text = editor->property("textEdit").value<QObject*>();
-                     REQUIRE(text != nullptr);
-                     set(text, "cursorPosition", 2);
-                     call(panel, "applyVerseChord", QStringLiteral("G"));
+                     chord_on_first_word(dialog, "G");
                  }});
     // The key a song is played in, on the Details page scrolled to its Music
     // rows: written in G and played in A with a capo on 2 (moved); moved
@@ -2103,13 +2087,7 @@ std::vector<Scene> song_editor_scenes()
                      const auto id = facade.song_repo()->insert(song);
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
-                     QTest::qWait(50);
-                     QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
-                     QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
-                     auto* text = editor->property("textEdit").value<QObject*>();
-                     REQUIRE(text != nullptr);
-                     set(text, "cursorPosition", 2);
-                     call(panel, "applyVerseChord", QStringLiteral("N.C."));
+                     chord_on_first_word(dialog, "N.C.");
                  }});
     s.push_back({"song_edit_rundown_item", [](F& facade, OperatorUi& ui, const L&) {
                      const auto id = facade.library_show().rundown()->items()->data(
@@ -2357,9 +2335,7 @@ std::vector<Scene> settings_scenes()
                      REQUIRE(faces.size() == 2);
                      auto* selection = state->property("faceSelection").value<QObject*>();
                      REQUIRE(selection != nullptr);
-                     REQUIRE(QMetaObject::invokeMethod(
-                         selection, "selectOnly",
-                         Q_ARG(QVariant, faces.back().toMap().value(QStringLiteral("filename")))));
+                     call(selection, "selectOnly", faces.back().toMap().value(QStringLiteral("filename")));
                  }});
     // The missing family, and where it is used: one of each kind.
     s.push_back({"settings_fonts_missing", [font_page](F& facade, OperatorUi& ui, const L&) {
@@ -2749,7 +2725,7 @@ std::vector<Scene> output_scenes()
                          }
                      }
                      REQUIRE(button != nullptr);
-                     QMetaObject::invokeMethod(button, "clicked");
+                     call(button, "clicked");
                  }});
     // A destination sent smaller than the output, its size menu open.
     s.push_back({"output_destinations_size", [](F& facade, OperatorUi& ui, const L&) {
@@ -2971,10 +2947,6 @@ std::vector<Scene> freeform_editor_scenes()
     std::vector<Scene> s;
     s.push_back({"freeform_editor", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
-                 }});
-    s.push_back({"freeform_editor_selected", [](F& facade, OperatorUi&, const L& lib) {
-                     REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
-                     facade.slideEdit()->objects()->selectAll();
                  }});
     for (const char* tab : {"home", "insert", "slide", "transitions", "cues"}) {
         s.push_back({std::string("freeform_tab_") + tab, [tab](F& facade, OperatorUi& ui,
@@ -3458,7 +3430,7 @@ std::vector<Scene> deck_editor_scenes()
                          QTest::qWait(100);
                          QObject* font = ui.window()->findChild<QObject*>(QStringLiteral("ribbonFontFamily"));
                          REQUIRE(font != nullptr);
-                         REQUIRE(QMetaObject::invokeMethod(font, "clicked"));
+                         call(font, "clicked");
                          seventhslide::test::type_text(ui.window(), QString::fromLatin1(search));
                      }, 1600, 1000});
     }
@@ -3561,10 +3533,7 @@ void open_theme_picker(SessionFacade& facade, OperatorUi& ui)
     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
                            {QStringLiteral("field"), QStringLiteral("theme")},
                            {QStringLiteral("kind"), QStringLiteral("song")}};
-    REQUIRE(QMetaObject::invokeMethod(
-        map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
-        Q_ARG(QVariant, QString::fromStdString(out.name)),
-        Q_ARG(QVariant, QVariant(slot))));
+    call(map, "openPicker", QString::fromStdString(out.id), QString::fromStdString(out.name), slot);
 }
 
 /// Small dialogs, and windows stacked over windows.
