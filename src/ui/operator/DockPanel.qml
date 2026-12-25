@@ -87,7 +87,6 @@ Item {
             property point pressAt: Qt.point(0, 0)
 
             onPressed: function (mouse) {
-                titleArea.dragging = false
                 titleArea.moved = false
                 titleArea.pressAt = Qt.point(mouse.x, mouse.y)
             }
