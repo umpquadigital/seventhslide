@@ -246,10 +246,6 @@ void ShowConsole::leave_view()
         emit focusedStackChanged();
         emit sessionChanged();
     }
-    // Media signals sent while the view's tab was in focus described that tab.
-    if (swapped) {
-        emit mediaStateChanged();
-    }
 }
 
 ScheduleController& ShowConsole::open_schedule(std::string program,
