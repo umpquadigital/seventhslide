@@ -107,9 +107,8 @@ struct InstallStaged {
 /// Install what is staged; empty when it is, else why not, in words.
 [[nodiscard]] std::string install_staged(InstallStaged options);
 
-/// Whether the command line asks for ``--install-update``.
-[[nodiscard]] bool asks_for_install_update(int argc, char** argv);
-/// ``seventhslide --install-update``; the exit status.
+/// ``seventhslide --install-update``, asked for as the first argument; the
+/// exit status.
 [[nodiscard]] int run_install_update(int argc, char** argv);
 
 }  // namespace seventhslide::machine

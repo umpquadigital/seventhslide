@@ -276,11 +276,6 @@ std::string install_staged(InstallStaged o)
     return {};
 }
 
-bool asks_for_install_update(int argc, char** argv)
-{
-    return argc > 1 && std::string(argv[1]) == "--install-update";
-}
-
 int run_install_update(int argc, char** argv)
 {
     const QCoreApplication app(argc, argv);

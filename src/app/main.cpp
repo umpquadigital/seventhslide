@@ -61,6 +61,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <string_view>
 
 // Static QML module plugin (src/ui SeventhSlide).
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
@@ -86,9 +87,10 @@ int main(int argc, char* argv[])
         return seventhslide::server::run(argc, argv);
     }
 
+    const auto asked_for = [&](std::string_view option) { return argc > 1 && argv[1] == option; };
 #ifdef __linux__
     // A signage machine's own update, as root, with no interface either.
-    if (seventhslide::machine::asks_for_install_update(argc, argv)) {
+    if (asked_for("--install-update")) {
         return seventhslide::machine::run_install_update(argc, argv);
     }
 #endif
@@ -125,7 +127,7 @@ int main(int argc, char* argv[])
     seventhslide::app::collect_qml_garbage_whole();
     // A signage machine, once what every renderer needs is set up, and before
     // anything of the operator's.
-    if (seventhslide::machine::asks_for_signage(argc, argv)) {
+    if (asked_for("--signage")) {
         return seventhslide::machine::run(argc, argv);
     }
     QGuiApplication app(argc, argv);
