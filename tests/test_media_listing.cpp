@@ -34,7 +34,7 @@ std::vector<std::string> filenames(const seventhslide::db::MediaListing& listing
     std::vector<std::string> out;
     out.reserve(listing.files.size());
     for (const auto& f : listing.files) {
-        out.push_back(f.filename);
+        out.push_back(f.file.filename);
     }
     return out;
 }
@@ -145,11 +145,11 @@ TEST_CASE("images: the display name is the title, and both are searched", "[medi
 
     const auto titled = list_media(repo, MediaKind::Image, std::nullopt, "sunrise");
     REQUIRE(titled.files.size() == 1);
-    REQUIRE(titled.files.front().title == "Sunrise Over Water");
+    REQUIRE(titled.files.front().file.title() == "Sunrise Over Water");
     // A file with no display name falls back to its filename.
     const auto plain = list_media(repo, MediaKind::Image, std::nullopt, "plain");
     REQUIRE(plain.files.size() == 1);
-    REQUIRE(plain.files.front().title == "plain.png");
+    REQUIRE(plain.files.front().file.title() == "plain.png");
     // The opaque on-disk name still finds it, so a search never loses a file.
     REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "a1b2").files.size() == 1);
     REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "SUNRISE").files.size() == 1);
@@ -171,7 +171,7 @@ TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
             == std::vector<std::string>{"a1.mp3"});
     REQUIRE(filenames(list_media(repo, MediaKind::Audio, std::nullopt, ""))
             == std::vector<std::string>{"b2.flac"});
-    REQUIRE(list_media(repo, MediaKind::Audio, std::nullopt, "").files.front().title
+    REQUIRE(list_media(repo, MediaKind::Audio, std::nullopt, "").files.front().file.title()
             == "Offertory.flac");
     // Searched by title as well as by name.
     REQUIRE(filenames(list_media(repo, MediaKind::Audio, std::nullopt, "OFFERTORY"))

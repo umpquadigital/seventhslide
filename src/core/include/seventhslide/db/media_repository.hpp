@@ -21,8 +21,9 @@
 
 namespace seventhslide::db {
 
-/// A file a folder holds: the link's id and the file's registry row.
+/// A file in a listing, of a folder or of the root.
 struct FiledMediaFile {
+    /// folder_items row id, or -1 for a file loose at the root.
     std::int64_t item_id = -1;
     model::MediaFile file;
 };

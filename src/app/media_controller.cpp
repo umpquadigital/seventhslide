@@ -505,11 +505,11 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
     const auto k = db::media_index(kind);
     const auto generation = files_generation_[k];
     std::vector<std::string> probe;
-    for (const auto& file : listing.files) {
+    for (const auto& [item_id, file] : listing.files) {
         MediaBrowserEntry e;
         e.kind = MediaBrowserEntry::Kind::File;
-        e.id = file.item_id;
-        e.name = file.title;
+        e.id = item_id;
+        e.name = file.title();
         e.filename = file.filename;
         if (thumbs) {
             e.thumb_url = listed_thumb_url(kind, file.filename).toStdString();
