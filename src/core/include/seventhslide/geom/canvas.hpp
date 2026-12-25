@@ -82,7 +82,7 @@ public:
     [[nodiscard]] static CanvasMapping stretch(CanvasSize from, CanvasSize to) noexcept
     {
         const auto [sx, sy] = factors(from, to);
-        return CanvasMapping(sx, sy, 0.0, 0.0, std::min(sx, sy));
+        return CanvasMapping(sx, sy, std::min(sx, sy));
     }
 
     /// Positions and extents per axis; type by the geometric mean of the two
@@ -92,16 +92,16 @@ public:
     [[nodiscard]] static CanvasMapping resize(CanvasSize from, CanvasSize to) noexcept
     {
         const auto [sx, sy] = factors(from, to);
-        return CanvasMapping(sx, sy, 0.0, 0.0, std::sqrt(sx * sy));
+        return CanvasMapping(sx, sy, std::sqrt(sx * sy));
     }
 
     [[nodiscard]] constexpr bool is_identity() const noexcept
     {
-        return sx_ == 1.0 && sy_ == 1.0 && ox_ == 0.0 && oy_ == 0.0 && type_ == 1.0;
+        return sx_ == 1.0 && sy_ == 1.0 && type_ == 1.0;
     }
 
-    [[nodiscard]] constexpr double x(double v) const noexcept { return v * sx_ + ox_; }
-    [[nodiscard]] constexpr double y(double v) const noexcept { return v * sy_ + oy_; }
+    [[nodiscard]] constexpr double x(double v) const noexcept { return v * sx_; }
+    [[nodiscard]] constexpr double y(double v) const noexcept { return v * sy_; }
     [[nodiscard]] constexpr double width(double v) const noexcept { return v * sx_; }
     [[nodiscard]] constexpr double height(double v) const noexcept { return v * sy_; }
 
@@ -122,8 +122,8 @@ public:
     [[nodiscard]] int font_size(int v) const noexcept { return pixels(v); }
 
 private:
-    constexpr CanvasMapping(double sx, double sy, double ox, double oy, double type) noexcept
-        : sx_(sx), sy_(sy), ox_(ox), oy_(oy), type_(type)
+    constexpr CanvasMapping(double sx, double sy, double type) noexcept
+        : sx_(sx), sy_(sy), type_(type)
     {
     }
 
@@ -141,8 +141,6 @@ private:
 
     double sx_ = 1.0;
     double sy_ = 1.0;
-    double ox_ = 0.0;
-    double oy_ = 0.0;
     double type_ = 1.0;
 };
 
