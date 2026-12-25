@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using seventhslide::platform::PathEnvironment;
@@ -95,35 +96,28 @@ TEST_CASE("path_is_within rejects escape via ..", "[paths]")
     REQUIRE_FALSE(Paths::path_is_within(tmp / "sandbox" / ".." / "outside", tmp / "sandbox"));
 }
 
-TEST_CASE("linux platform_data_dir uses XDG_DATA_HOME when set", "[paths]")
+TEST_CASE("platform_data_dir is the platform's own folder for an app's data", "[paths]")
 {
-    Paths paths{make_env({{"XDG_DATA_HOME", "/xdg/data"}},
-                         "/home/test",
-                         "linux")};
-    REQUIRE(paths.platform_data_dir() == fs::path{"/xdg/data"} / std::string{k_app_name});
-}
-
-TEST_CASE("linux platform_data_dir falls back to ~/.local/share", "[paths]")
-{
-    Paths paths{make_env({}, "/home/test", "linux")};
-    REQUIRE(paths.platform_data_dir()
-            == fs::path{"/home/test/.local/share"} / std::string{k_app_name});
-}
-
-TEST_CASE("windows platform_data_dir uses APPDATA", "[paths]")
-{
-    Paths paths{make_env({{"APPDATA", "C:/Users/test/AppData/Roaming"}},
-                         "C:/Users/test",
-                         "windows")};
-    REQUIRE(paths.platform_data_dir()
-            == fs::path{"C:/Users/test/AppData/Roaming"} / std::string{k_app_name});
-}
-
-TEST_CASE("macos platform_data_dir uses Application Support", "[paths]")
-{
-    Paths paths{make_env({}, "/Users/test", "macos")};
-    REQUIRE(paths.platform_data_dir()
-            == fs::path{"/Users/test/Library/Application Support"} / std::string{k_app_name});
+    struct Case {
+        const char* platform;
+        std::map<std::string, std::string> vars;
+        const char* home;
+        fs::path folder;
+    };
+    const std::vector<Case> cases{
+        {"linux", {{"XDG_DATA_HOME", "/xdg/data"}}, "/home/test", "/xdg/data"},
+        {"linux", {}, "/home/test", "/home/test/.local/share"},
+        {"windows",
+         {{"APPDATA", "C:/Users/test/AppData/Roaming"}},
+         "C:/Users/test",
+         "C:/Users/test/AppData/Roaming"},
+        {"macos", {}, "/Users/test", "/Users/test/Library/Application Support"},
+    };
+    for (const auto& c : cases) {
+        INFO(c.platform << ", expecting " << c.folder.string());
+        const Paths paths{make_env(c.vars, c.home, c.platform)};
+        CHECK(paths.platform_data_dir() == c.folder / std::string{k_app_name});
+    }
 }
 
 TEST_CASE("SEVENTHSLIDE_DATA_DIR override wins and expands ~", "[paths]")
@@ -165,8 +159,7 @@ TEST_CASE("system Paths resolves a real data dir path", "[paths][system]")
     const auto dir = paths.data_dir();
     REQUIRE_FALSE(dir.empty());
     const bool looks_like_app_data =
-        dir.filename() == std::string{k_app_name}
-        || dir.string().find(std::string{k_app_name}) != std::string::npos
+        dir.string().find(std::string{k_app_name}) != std::string::npos
         || std::getenv(std::string{k_data_dir_env}.c_str()) != nullptr;
     REQUIRE(looks_like_app_data);
 }

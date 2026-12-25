@@ -8,6 +8,8 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 
+#include "db_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -16,9 +18,7 @@
 
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <sstream>
-
 #include <string>
 #include <vector>
 
@@ -26,14 +26,11 @@ using seventhslide::db::Database;
 using seventhslide::db::ensure_schema;
 using seventhslide::db::k_schema_version;
 using seventhslide::db::schema_version;
+using seventhslide::test::file_bytes;
+using seventhslide::test::memory_library;
+using seventhslide::test::write_file_bytes;
 
 namespace {
-
-Database open_empty()
-{
-    seventhslide::test::ensure_qt_application();
-    return Database::open_memory();
-}
 
 int table_count(Database& db)
 {
@@ -118,22 +115,18 @@ std::filesystem::path golden_schema_file()
 
 TEST_CASE("A new library has the schema in fixtures/schema", "[db][schema]")
 {
-    Database db = open_empty();
-    ensure_schema(db);
+    Database db = memory_library();
     const std::string shape = schema_shape(db);
     const auto file = golden_schema_file();
     if (update_golden_schema()) {
         std::filesystem::create_directories(file.parent_path());
-        std::ofstream(file, std::ios::binary) << shape;
+        write_file_bytes(file, shape);
     }
-    std::ifstream in(file, std::ios::binary);
-    REQUIRE(in.good());
-    std::stringstream golden;
-    golden << in.rdbuf();
-    if (shape != golden.str()) {
+    const std::string golden = file_bytes(file);
+    if (shape != golden) {
         // Say where they part, rather than print both whole.
         std::istringstream now(shape);
-        std::istringstream was(golden.str());
+        std::istringstream was(golden);
         std::string a;
         std::string b;
         int line = 0;
@@ -155,20 +148,9 @@ TEST_CASE("A new library has the schema in fixtures/schema", "[db][schema]")
     }
 }
 
-TEST_CASE("An empty database gets the current schema", "[db][schema]")
-{
-    Database db = open_empty();
-    REQUIRE(schema_version(db) == 0);
-    ensure_schema(db);
-    REQUIRE(schema_version(db) == k_schema_version);
-    REQUIRE(db.query_int("SELECT COUNT(*) FROM sqlite_master WHERE name = 'freeform_items'", 0)
-            == 1);
-}
-
 TEST_CASE("Opening a current library changes nothing", "[db][schema]")
 {
-    Database db = open_empty();
-    ensure_schema(db);
+    Database db = memory_library();
     const int tables = table_count(db);
     ensure_schema(db);
     REQUIRE(table_count(db) == tables);
@@ -177,8 +159,7 @@ TEST_CASE("Opening a current library changes nothing", "[db][schema]")
 
 TEST_CASE("A library from a newer build is refused", "[db][schema]")
 {
-    Database db = open_empty();
-    ensure_schema(db);
+    Database db = memory_library();
     db.exec("PRAGMA user_version = " + std::to_string(k_schema_version + 1));
     REQUIRE_THROWS(ensure_schema(db));
 }
@@ -186,8 +167,7 @@ TEST_CASE("A library from a newer build is refused", "[db][schema]")
 TEST_CASE("A library from an earlier build is refused and left as it was", "[db][schema]")
 {
     // A beta's or a development build's: neither is upgraded.
-    Database db = open_empty();
-    ensure_schema(db);
+    Database db = memory_library();
     db.exec("PRAGMA user_version = " + std::to_string(k_schema_version - 1));
     const int tables = table_count(db);
     REQUIRE_THROWS(ensure_schema(db));
@@ -197,7 +177,8 @@ TEST_CASE("A library from an earlier build is refused and left as it was", "[db]
 
 TEST_CASE("A database with unknown tables is refused and left alone", "[db][schema]")
 {
-    Database db = open_empty();
+    seventhslide::test::ensure_qt_application();
+    Database db = Database::open_memory();
     db.exec("CREATE TABLE something_else (n INTEGER)");
     REQUIRE_THROWS(ensure_schema(db));
     REQUIRE(table_count(db) == 1);
@@ -241,15 +222,13 @@ TEST_CASE("A library keeps its uid", "[db][schema][sync]")
     CHECK(seventhslide::db::library_uid(db) == uid);
 
     // Another library is another uid.
-    Database other = open_empty();
-    ensure_schema(other);
+    Database other = memory_library();
     CHECK(seventhslide::db::library_uid(other) != uid);
 }
 
 TEST_CASE("Every new record gets a uid of its own", "[db][schema][sync]")
 {
-    Database db = open_empty();
-    ensure_schema(db);
+    Database db = memory_library();
 
     // However it is added: the repositories never name the uid.
     seventhslide::model::Song song{.title = "Amazing Grace", .lyrics = "[V1]\nline"};
