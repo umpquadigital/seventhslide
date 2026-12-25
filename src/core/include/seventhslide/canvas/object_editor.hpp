@@ -339,7 +339,7 @@ public:
         const auto ids = selected_ids_;
         return commit_stack([&](List& list) {
             sort_by_z(list);
-            (void)list_reorder(list, ids, op);
+            list_reorder(list, ids, op);
             renumber_z(list);
             return EditResult::success();
         });

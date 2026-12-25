@@ -20,6 +20,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -59,6 +61,12 @@ template <class List>
     return groups;
 }
 
+/// Whether ``op`` moves toward the front of the stack.
+[[nodiscard]] constexpr bool moves_up(ZOrderOp op) noexcept
+{
+    return op == ZOrderOp::ToFront || op == ZOrderOp::Forward;
+}
+
 }  // namespace detail
 
 /// Any of ``ids`` is locked.
@@ -81,90 +89,47 @@ template <class List>
     });
 }
 
-/// True when ``list_reorder(list, ids, op)`` would change the stack.
+/// True when ``list_reorder(list, ids, op)`` would change the stack: not when
+/// ``ids`` are none of it, all of it, or already at the end they move toward.
 template <class List>
 [[nodiscard]] bool list_can_reorder(const List& list, const std::vector<std::string>& ids,
                                     ZOrderOp op)
 {
-    const std::size_t n = list.size();
-    const auto is_picked = [&](std::size_t i) {
-        return detail::holds_id(ids, object_of(list[i]).id);
-    };
-    std::size_t count = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        count += is_picked(i) ? 1 : 0;
-    }
-    if (count == 0 || count == n) {
-        return false;
-    }
-    // Already flush against the end it would move toward.
-    const bool up = op == ZOrderOp::ToFront || op == ZOrderOp::Forward;
-    const std::size_t from = up ? n - count : 0;
-    for (std::size_t i = from; i < from + count; ++i) {
-        if (!is_picked(i)) {
-            return true;
-        }
-    }
-    return false;
+    return !std::ranges::is_partitioned(list, [&](const auto& item) {
+        return detail::holds_id(ids, object_of(item).id) != detail::moves_up(op);
+    });
 }
 
 /// Move ``ids`` through the stack. The moved items keep their relative order;
-/// ``Forward``/``Backward`` step one unselected neighbour at a time so a
-/// multi-selection travels as a block. Leaves ``z`` to the caller. False when
-/// no item is in ``ids``.
+/// ``Forward``/``Backward`` step one unselected neighbor at a time so a
+/// multi-selection travels as a block. Leaves ``z`` to the caller.
 template <class List>
-bool list_reorder(List& list, const std::vector<std::string>& ids, ZOrderOp op)
+void list_reorder(List& list, const std::vector<std::string>& ids, ZOrderOp op)
 {
-    const std::size_t n = list.size();
-    // ``char`` rather than ``bool``: this is swapped alongside the items.
-    std::vector<char> picked(n, 0);
-    std::size_t count = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        if (detail::holds_id(ids, object_of(list[i]).id)) {
-            picked[i] = 1;
-            ++count;
-        }
-    }
-    if (count == 0) {
-        return false;
-    }
+    const auto picked = [&](const auto& item) { return detail::holds_id(ids, object_of(item).id); };
     switch (op) {
     case ZOrderOp::ToFront:
-    case ZOrderOp::ToBack: {
-        const bool front = op == ZOrderOp::ToFront;
-        List next;
-        next.reserve(n);
-        // The moved run goes last for ToFront, first for ToBack.
-        for (std::size_t pass = 0; pass < 2; ++pass) {
-            const bool want = front ? pass == 1 : pass == 0;
-            for (std::size_t i = 0; i < n; ++i) {
-                if (static_cast<bool>(picked[i]) == want) {
-                    next.push_back(std::move(list[i]));
-                }
-            }
-        }
-        list = std::move(next);
+        std::stable_partition(list.begin(), list.end(), std::not_fn(picked));
         break;
-    }
+    case ZOrderOp::ToBack:
+        std::stable_partition(list.begin(), list.end(), picked);
+        break;
     case ZOrderOp::Forward:
         // Top-down so a contiguous selection shifts up together.
-        for (std::size_t i = n - 1; i-- > 0;) {
-            if (picked[i] && !picked[i + 1]) {
-                std::swap(list[i], list[i + 1]);
-                std::swap(picked[i], picked[i + 1]);
+        for (std::size_t i = list.size(); i-- > 1;) {
+            if (picked(list[i - 1]) && !picked(list[i])) {
+                std::swap(list[i - 1], list[i]);
             }
         }
         break;
     case ZOrderOp::Backward:
-        for (std::size_t i = 1; i < n; ++i) {
-            if (picked[i] && !picked[i - 1]) {
+        for (std::size_t i = 1; i < list.size(); ++i) {
+            if (picked(list[i]) && !picked(list[i - 1])) {
                 std::swap(list[i], list[i - 1]);
-                std::swap(picked[i], picked[i - 1]);
             }
         }
         break;
     }
-    return true;
 }
 
 /// Groups that would be left with one member lose the tag.
