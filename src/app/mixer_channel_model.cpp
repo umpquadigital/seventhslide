@@ -28,8 +28,6 @@ QVariant MixerChannelModel::data(const QModelIndex& index, int role) const
         return row.name;
     case IconRole:
         return row.icon;
-    case GainDbRole:
-        return row.mix.gain_db;
     case GainTextRole:
         return QString::fromStdString(media::format_gain_db(row.mix.gain_db));
     case FaderPositionRole:
@@ -49,7 +47,6 @@ QHash<int, QByteArray> MixerChannelModel::roleNames() const
         {ChannelIdRole, "channelId"},
         {NameRole, "name"},
         {IconRole, "icon"},
-        {GainDbRole, "gainDb"},
         {GainTextRole, "gainText"},
         {FaderPositionRole, "faderPosition"},
         {MutedRole, "muted"},
@@ -70,7 +67,7 @@ void MixerChannelModel::set_mix(std::string_view id, const library::ChannelMix& 
     }
     it->mix = mix;
     const auto at = index(static_cast<int>(it - rows_.begin()));
-    emit dataChanged(at, at, {GainDbRole, GainTextRole, FaderPositionRole, MutedRole, ListenRole});
+    emit dataChanged(at, at, {GainTextRole, FaderPositionRole, MutedRole, ListenRole});
 }
 
 bool MixerChannelModel::contains(std::string_view id) const

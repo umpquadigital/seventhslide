@@ -31,9 +31,7 @@ public:
         ChannelIdRole = Qt::UserRole + 1,
         NameRole,
         IconRole,
-        /// At most 0; -Infinity at the fader's bottom.
-        GainDbRole,
-        /// "0.0 dB", "−∞ dB".
+        /// "0.0 dB"; "−∞ dB" at the fader's bottom.
         GainTextRole,
         /// Where the fader sits for the level, 0 to 1 (OBS's taper).
         FaderPositionRole,

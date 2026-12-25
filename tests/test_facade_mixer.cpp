@@ -50,13 +50,13 @@ ChannelMix engine_strip(SessionFacade& facade, audio::StripKind kind, const std:
     return facade.library_show().mixer()->mixer().strip(kind, id);
 }
 
-/// What the tab shows for ``id``: {gainDb, muted, listen}.
+/// What the tab shows for ``id``, its level in dB as its row holds it.
 ChannelMix model_strip(const MixerChannelModel& model, const std::string& id)
 {
     for (int row = 0; row < model.rowCount(); ++row) {
         const auto at = model.index(row);
         if (model.data(at, MixerChannelModel::ChannelIdRole).toString().toStdString() == id) {
-            return {model.data(at, MixerChannelModel::GainDbRole).toDouble(),
+            return {model.rows()[static_cast<std::size_t>(row)].mix.gain_db,
                     model.data(at, MixerChannelModel::MutedRole).toBool(),
                     model.data(at, MixerChannelModel::ListenRole).toBool()};
         }
