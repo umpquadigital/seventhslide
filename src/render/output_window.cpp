@@ -1,7 +1,5 @@
 #include <seventhslide/render/output_window.hpp>
 
-#include <seventhslide/geom/canvas.hpp>
-
 #include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -25,7 +23,6 @@
 #include <rhi/qrhi.h>
 #endif
 
-#include <algorithm>
 #include <chrono>
 #include <numeric>
 
@@ -58,12 +55,8 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
     , output_name_(std::move(output_name))
     , destination_id_(std::move(destination_id))
 {
-    setObjectName(QStringLiteral("OutputWindow:%1").arg(destination_id_));
     setFlags(Qt::Window | Qt::FramelessWindowHint);
-    setColor(Qt::black);
-    setPersistentSceneGraph(true);
-
-    make_view();
+    set_up();
 
     if (!screen) {
         screen = QGuiApplication::primaryScreen();
@@ -73,8 +66,6 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
         setScreen(screen);
         setGeometry(screen->geometry());
     }
-
-    update_title();
     sync_view_geometry();
 }
 
@@ -86,14 +77,10 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     , destination_id_(std::move(destination_id))
     , desktop_(true)
 {
-    setObjectName(QStringLiteral("OutputWindow:%1").arg(destination_id_));
     // The system's frame: a title bar to move it by and edges to size it.
     setFlags(Qt::Window);
-    setColor(Qt::black);
-    setPersistentSceneGraph(true);
     setMinimumSize(QSize(160, 90));
-
-    make_view();
+    set_up();
     setGeometry(geometry);
 
     // Where the operator leaves it is kept with its destination.
@@ -116,16 +103,17 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
             hold_window_aspect(*this, aspect_);
         }
     });
-
-    update_title();
     sync_view_geometry();
 }
 
 OutputWindow::~OutputWindow() = default;
 
-void OutputWindow::make_view()
+void OutputWindow::set_up()
 {
+    setObjectName(QStringLiteral("OutputWindow:%1").arg(destination_id_));
+    setColor(Qt::black);
     view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
+    update_title();
     // Lost graphics are only noticed, and made again, as a frame is drawn: a
     // picture that stays is drawn again now and then.
     auto* redraw = new QTimer(this);
@@ -173,9 +161,6 @@ void OutputWindow::set_output_name(QString name)
 
 void OutputWindow::move_to_screen(QScreen* screen)
 {
-    if (!screen) {
-        return;
-    }
     target_screen_ = screen;
 
     if (visibility() == QWindow::FullScreen) {
@@ -366,22 +351,9 @@ void OutputWindow::update_title()
     setTitle(title);
 }
 
-QSize OutputWindow::logical_size() const
-{
-    if (width() > 0 && height() > 0) {
-        return size();
-    }
-    if (QScreen* s = screen()) {
-        return s->geometry().size();
-    }
-    return {geom::k_reference_canvas.width, geom::k_reference_canvas.height};
-}
-
 void OutputWindow::sync_view_geometry()
 {
-    const QSize logical = logical_size();
-    view_->setPosition(QPointF(0, 0));
-    view_->setSize(QSizeF(std::max(1, logical.width()), std::max(1, logical.height())));
+    view_->setSize(size());
 }
 
 void OutputWindow::resizeEvent(QResizeEvent* event)

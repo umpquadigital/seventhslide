@@ -132,8 +132,9 @@ protected:
 #endif
 
 private:
-    /// Its view, which draws a video itself where a GPU draws the window.
-    void make_view();
+    /// What every output window has: its name, black behind, its title, and
+    /// its view, which draws a video itself where a GPU draws the window.
+    void set_up();
     /// The frame the presenter is showing, if any.
     [[nodiscard]] const scene::SceneFrame* current_frame() const noexcept;
     void update_title();
@@ -143,7 +144,6 @@ private:
     /// Resize to ``aspect_``'s shape, its width kept, within its screen.
     void fit_to_aspect();
     void sync_view_geometry();
-    [[nodiscard]] QSize logical_size() const;
 
     QString output_id_;
     QString output_name_;
