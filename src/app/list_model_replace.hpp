@@ -47,26 +47,6 @@ void move_element(std::vector<T>& rows, std::size_t from, std::size_t to)
     return to > from ? to + 1 : to;
 }
 
-/// What a list becoming another is, by the keys of its rows: nothing, the
-/// same rows (perhaps in another order), or another list.
-enum class ListReplace { Noop, DataChanged, Reset };
-
-template<typename Key>
-ListReplace classify_identity_keys(const std::vector<Key>& dest, const std::vector<Key>& next)
-{
-    if (dest.empty() && next.empty()) {
-        return ListReplace::Noop;
-    }
-    if (dest.size() != next.size()) {
-        return ListReplace::Reset;
-    }
-    auto a = dest;
-    auto b = next;
-    std::sort(a.begin(), a.end());
-    std::sort(b.begin(), b.end());
-    return a == b ? ListReplace::DataChanged : ListReplace::Reset;
-}
-
 /// The rows that stay on the way from one list to another, marked in each.
 struct KeptRows {
     std::vector<char> before;
@@ -191,35 +171,39 @@ struct RowSteps {
         };
         const auto before = keys(rows);
         const auto after = keys(next);
-        auto kind = classify_identity_keys(before, after);
-        if (kind == ListReplace::Noop) {
-            return;
+        // The same rows, each place read again. Carried, keys that repeat are
+        // another list.
+        bool in_place = reordered == Reordered::InPlace ? sorted(before) == sorted(after)
+                                                        : before == after;
+        if (in_place && reordered == Reordered::Carried) {
+            const auto in_order = sorted(after);
+            in_place = std::ranges::adjacent_find(in_order) == in_order.end();
         }
-        if (kind == ListReplace::DataChanged && reordered != Reordered::InPlace
-            && (before != after || (reordered == Reordered::Carried && repeats(after)))) {
-            kind = ListReplace::Reset;
-        }
-        const auto kept = kind == ListReplace::Reset ? kept_rows(before, after) : std::nullopt;
+        const auto kept = in_place ? std::nullopt : kept_rows(before, after);
         // Per row of ``next``: whether a view must read it again.
         std::vector<char> differs(next.size(), 1);
-        if (kind == ListReplace::DataChanged) {
+        if (in_place) {
             if constexpr (std::equality_comparable<T>) {
                 for (std::size_t i = 0; i < next.size(); ++i) {
                     differs[i] = !(rows[i] == next[i]);
                 }
             }
             rows = std::move(next);
-        } else if (kept && reordered == Reordered::Carried) {
-            carry(model, rows, next, before, after, *kept, differs);
         } else if (kept) {
+            // Carried, every row both lists hold stays, moved into order first.
+            const bool carried = reordered == Reordered::Carried;
+            const KeptRows stay = carried ? in_both(before, after) : *kept;
             apply(
-                model, *kept,
+                model, stay,
                 [&](int first, int last) { rows.erase(rows.begin() + first, rows.begin() + last + 1); },
                 [&] {
+                    if (carried) {
+                        move_into_order(model, rows, before, after, stay, *kept);
+                    }
                     // What stays reads as it is now.
                     std::size_t at = 0;
                     for (std::size_t i = 0; i < next.size(); ++i) {
-                        if (kept->after[i]) {
+                        if (stay.after[i]) {
                             if constexpr (std::equality_comparable<T>) {
                                 differs[i] = !(rows[at] == next[i]);
                             }
@@ -244,25 +228,17 @@ struct RowSteps {
     }
 
 private:
-    /// Whether any of ``keys`` repeats.
     template<typename Key>
-    [[nodiscard]] static bool repeats(const std::vector<Key>& keys)
+    [[nodiscard]] static std::vector<Key> sorted(std::vector<Key> keys)
     {
-        auto sorted = keys;
-        std::sort(sorted.begin(), sorted.end());
-        return std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end();
+        std::ranges::sort(keys);
+        return keys;
     }
 
-    /// ``replace`` for ``Reordered::Carried``: the rows only ``before`` holds
-    /// go, each row both hold that ``kept`` does not keep is moved to its new
-    /// place, then the rows only ``after`` holds come. ``differs`` is marked
-    /// for the rows that stay and read otherwise now.
-    template<typename Model, typename T, typename Key>
-    static void carry(Model& model, std::vector<T>& rows, std::vector<T>& next,
-                      const std::vector<Key>& before, const std::vector<Key>& after,
-                      const KeptRows& kept, std::vector<char>& differs)
+    /// The rows both lists hold, marked in each.
+    template<typename Key>
+    [[nodiscard]] static KeptRows in_both(const std::vector<Key>& before, const std::vector<Key>& after)
     {
-        // The rows both lists hold, marked in each.
         std::map<Key, std::size_t> place;
         for (std::size_t i = 0; i < after.size(); ++i) {
             place.emplace(after[i], i);
@@ -274,59 +250,46 @@ private:
                 both.after[it->second] = 1;
             }
         }
-        // The keys of the rows held, as they move.
+        return both;
+    }
+
+    /// ``rows``, those of ``before`` that ``both`` marks, take the order they
+    /// have in ``after``: each that ``kept`` does not keep moves there.
+    template<typename Model, typename T, typename Key>
+    static void move_into_order(Model& model, std::vector<T>& rows, const std::vector<Key>& before,
+                                const std::vector<Key>& after, const KeptRows& both,
+                                const KeptRows& kept)
+    {
+        // The keys of ``rows``, as they move.
         std::vector<Key> held;
-        apply(
-            model, both,
-            [&](int first, int last) { rows.erase(rows.begin() + first, rows.begin() + last + 1); },
-            [&] {
-                for (std::size_t i = 0; i < before.size(); ++i) {
-                    if (both.before[i]) {
-                        held.push_back(before[i]);
-                    }
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            if (both.before[i]) {
+                held.push_back(before[i]);
+            }
+        }
+        const auto at = [&](const Key& k) {
+            return static_cast<int>(std::find(held.begin(), held.end(), k) - held.begin());
+        };
+        // Each row not kept goes just after the one before it in ``after``,
+        // which is in its place already: kept, or moved there first.
+        const Key* previous = nullptr;
+        for (std::size_t i = 0; i < after.size(); ++i) {
+            if (!both.after[i]) {
+                continue;
+            }
+            if (!kept.after[i]) {
+                const int from = at(after[i]);
+                const int behind = previous != nullptr ? at(*previous) : -1;
+                const int to = from < behind ? behind : behind + 1;
+                if (from != to) {
+                    model.beginMoveRows({}, from, from, {}, move_destination(from, to));
+                    move_element(rows, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+                    move_element(held, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+                    model.endMoveRows();
                 }
-                const auto at = [&](const Key& k) {
-                    return static_cast<int>(std::find(held.begin(), held.end(), k) - held.begin());
-                };
-                // Each row not kept goes just after the one before it in
-                // ``after``, which is in its place already: kept, or moved
-                // there first.
-                const Key* previous = nullptr;
-                for (std::size_t i = 0; i < after.size(); ++i) {
-                    if (!both.after[i]) {
-                        continue;
-                    }
-                    if (!kept.after[i]) {
-                        const int from = at(after[i]);
-                        const int behind = previous != nullptr ? at(*previous) : -1;
-                        const int to = from < behind ? behind : behind + 1;
-                        if (from != to) {
-                            model.beginMoveRows({}, from, from, {}, move_destination(from, to));
-                            move_element(rows, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
-                            move_element(held, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
-                            model.endMoveRows();
-                        }
-                    }
-                    previous = &after[i];
-                }
-                // What stays reads as it is now.
-                std::size_t row = 0;
-                for (std::size_t i = 0; i < next.size(); ++i) {
-                    if (both.after[i]) {
-                        if constexpr (std::equality_comparable<T>) {
-                            differs[i] = !(rows[row] == next[i]);
-                        }
-                        rows[row++] = next[i];
-                    }
-                }
-            },
-            [&](int first, int last) {
-                rows.insert(rows.begin() + first, next.begin() + first, next.begin() + last + 1);
-                if constexpr (std::equality_comparable<T>) {
-                    // Come now: read as it is made.
-                    std::fill(differs.begin() + first, differs.begin() + last + 1, 0);
-                }
-            });
+            }
+            previous = &after[i];
+        }
     }
 
     /// A ``dataChanged`` for each run of rows ``differs`` marks.
