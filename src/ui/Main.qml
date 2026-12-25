@@ -463,12 +463,14 @@ Window {
     // A library that will not open leaves every action disabled. Say why, so it
     // does not read as "my songs are gone".
     AppDialog {
+        id: unopenedDialog
+        readonly property bool failed: !!root.session && !root.session.ready && !!root.session.databaseError
+        onFailedChanged: unopenedDialog.open = unopenedDialog.failed
         // With the library list refused there is no library to name.
         title: root.session && !root.session.libraries.activeId
                ? qsTr("Could not read the library list") : qsTr("Could not open the library")
         acknowledge: true
         blurb: root.session ? root.session.databaseError : ""
-        open: !!root.session && !root.session.ready && !!root.session.databaseError
     }
 
     // A command that failed with no way to say so in its own dialog (a save,
