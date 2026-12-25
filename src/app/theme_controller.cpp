@@ -247,13 +247,11 @@ QVariantMap ThemeController::create(const QString& output_name,
                                        const QString& tags,
                                        const QString& duplicate_from_id)
 try {
-    QVariantMap err;
     auto* oc = find_output_mutable(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
-        err.insert(QStringLiteral("error"),
-                   oc == nullptr ? refusal::output_gone() : unknown_theme_kind());
-        return err;
+        return {{QStringLiteral("error"),
+                 oc == nullptr ? refusal::output_gone() : unknown_theme_kind()}};
     }
     const auto style_json = to_json(style);
     // Put back if the theme cannot be kept yet, or is not saved.
@@ -265,16 +263,14 @@ try {
                                       tags.isEmpty() ? nlohmann::json() : nlohmann::json(tags.toStdString()),
                                       duplicate_from_id.toStdString());
     if (!result.ok) {
-        err.insert(QStringLiteral("error"), QString::fromStdString(result.message));
-        return err;
+        return {{QStringLiteral("error"), QString::fromStdString(result.message)}};
     }
     std::vector<theme::PendingAssetCopy> copies;
     if (*parsed == theme::ThemeKind::Bg) {
         if (auto* t = theme::find_theme(*oc, *parsed, result.theme.id)) {
             if (const auto why = why_still_coming(*t, {}); !why.isEmpty()) {
                 *oc = std::move(before);
-                err.insert(QStringLiteral("error"), why);
-                return err;
+                return {{QStringLiteral("error"), why}};
             }
             copies = theme::sync_theme_owned_assets(*t, library_.media_root()).copies;
             result.theme = *t;
@@ -285,8 +281,7 @@ try {
         if (*parsed == theme::ThemeKind::Bg) {
             theme::delete_theme_owned_files(result.theme.id, library_.media_root());
         }
-        err.insert(QStringLiteral("error"), why);
-        return err;
+        return {{QStringLiteral("error"), why}};
     }
     // Saved: any file of its own it does not name can go.
     if (const auto* t = *parsed == theme::ThemeKind::Bg
