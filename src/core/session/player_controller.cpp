@@ -40,7 +40,6 @@ void PlayerController::apply_build_result(const build::SlideBuildResult& built)
         next.push_back({
             .output_id = rt.output_id,
             .line_to_slide = rt.line_to_slide,
-            .index = rt.index,
             .slide_steps = std::move(steps),
         });
     }

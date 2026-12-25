@@ -45,8 +45,8 @@ inline constexpr std::string_view k_sample_message = "Message";
 /**
  * Explicit inputs for one output's current frame.
  *
- * ``slide_index`` < 0 -> use ``runtime.index``. Canvas is structural (not part
- * of the resolved style), so callers pass it from ``OutputConfig``.
+ * ``slide_index`` < 0 -> the first slide. Canvas is structural (not part of
+ * the resolved style), so callers pass it from ``OutputConfig``.
  * ``measurer`` enables box-wrap / highlight re-wrap when layout fragments are
  * missing or the active follow-line font size differs from the box font.
  */

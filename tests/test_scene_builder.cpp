@@ -700,7 +700,7 @@ TEST_CASE("build_scene_frame follows the player through a fixture song", "[scene
     REQUIRE(frame->text.has_value());
     REQUIRE(frame->canvas_width == oracle.at("outputs").at(0).at("canvas").at("width").get<int>());
 
-    // The frame's slide is the player's, not the build's.
+    // The frame's slide is the player's.
     REQUIRE(session.focused_stack().program.next_slide());
     const auto next = session.scene_frame(session.outputs()[0].id);
     REQUIRE(next.has_value());
