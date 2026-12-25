@@ -141,6 +141,30 @@ TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved
     CHECK(facade.remote_pin().isEmpty());
 }
 
+TEST_CASE("In a library that may only be viewed, this computer's settings save and apply", "[app]")
+{
+    const seventhslide::test::TempDir tmp;
+    LibrariesFacade facade(tmp.path);
+    facade.set_read_only(true);
+    QSignalSpy settings(&facade, &SessionFacade::appSettingsChanged);
+    CHECK(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
+                                    {QStringLiteral("remotePin"), QStringLiteral("246810")}})
+              .isEmpty());
+    // RemoteController starts the server when it hears this.
+    CHECK(settings.size() == 1);
+    CHECK(facade.remote_enabled());
+
+    // The library's own are refused, and nothing sent with them is kept.
+    CHECK(facade.updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("333333")},
+                                    {QStringLiteral("organizationName"), QStringLiteral("Grace Church")}})
+          == refusal::view_only());
+    CHECK(settings.size() == 1);
+    CHECK(facade.getAppSettings().value(QStringLiteral("organizationName")).toString().isEmpty());
+    LibrariesFacade restarted(tmp.path);
+    CHECK(restarted.remote_enabled());
+    CHECK(restarted.remote_pin() == QStringLiteral("246810"));
+}
+
 TEST_CASE("This computer's settings outlive a damaged machine.json, and a change lasts the run", "[app]")
 {
     seventhslide::test::TempDir tmp;
