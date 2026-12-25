@@ -21,7 +21,7 @@ RowLayout {
         horizontalAlignment: Text.AlignRight
         text: seekRow.well.formatMediaClock(
                   seekSlider.pressed ? seekSlider.value
-                  : (seekRow.well.ready ? seekRow.well.view.mediaPositionSec : 0))
+                                     : seekRow.well.view.mediaPositionSec)
         color: Style.iconSoft
         font.pixelSize: Style.fontBody
         font.weight: Font.Medium
@@ -34,15 +34,15 @@ RowLayout {
         Layout.preferredHeight: 38
         from: 0
         to: {
-            const d = seekRow.well.ready ? seekRow.well.view.mediaDurationSec : 0
+            const d = seekRow.well.view.mediaDurationSec
             return d > 0.05 ? d : 1
         }
         // The clock: it moves with every playback tick, a seek, and every change
         // of media state (LiveController forwards those as position changes too).
-        shown: seekRow.well.ready ? seekRow.well.view.mediaPositionSec : 0
+        shown: seekRow.well.view.mediaPositionSec
         trackHeight: 5
         knobSize: 16
-        enabled: !!(seekRow.well.ready && seekRow.well.view.mediaDurationSec > 0.05)
+        enabled: seekRow.well.view.mediaDurationSec > 0.05
         live: true
 
         /// Where the last seek of this drag went, so letting go where it
@@ -51,7 +51,7 @@ RowLayout {
 
         /// Seek to ``sec`` unless the last seek went there. True when it did.
         function seekTo(sec) {
-            if (!seekRow.well.ready || !seekSlider.enabled || sec === seekSlider.sentSec)
+            if (!seekSlider.enabled || sec === seekSlider.sentSec)
                 return false
             seekSlider.sentSec = sec
             seekRow.well.view.mediaSeek(sec)
@@ -89,7 +89,7 @@ RowLayout {
     Text {
         Layout.preferredWidth: Math.max(40, implicitWidth)
         horizontalAlignment: Text.AlignLeft
-        text: seekRow.well.formatMediaClock(seekRow.well.ready ? seekRow.well.view.mediaDurationSec : 0)
+        text: seekRow.well.formatMediaClock(seekRow.well.view.mediaDurationSec)
         color: Style.iconSoft
         font.pixelSize: Style.fontBody
         font.weight: Font.Medium

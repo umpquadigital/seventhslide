@@ -28,7 +28,7 @@ RowLayout {
         return false
     }
 
-    readonly property bool playing: bar.well.ready && bar.well.view.mediaPlaying
+    readonly property bool playing: bar.well.view.mediaPlaying
 
     /// What each button says and does, and the glyph beside its word: the
     /// steps' and the player's own, as the web remote draws them.
@@ -79,8 +79,7 @@ RowLayout {
             // Blank needs something on the well's side, Freeze a live stack
             // (or a frozen one, taken off the air, to let go), and Clear
             // something cued.
-            enabled: bar.well.ready
-                     && (transportBtn.action !== "webBack" || bar.well.view.webCanGoBack)
+            enabled: (transportBtn.action !== "webBack" || bar.well.view.webCanGoBack)
                      && (transportBtn.action !== "blank" || bar.well.canBlank)
                      && (transportBtn.action !== "freeze"
                          || !!(bar.well.stackEntry

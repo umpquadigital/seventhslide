@@ -19,14 +19,11 @@ ColumnLayout {
     visible: addressRow.well.webControls
 
     /// Where the page is now.
-    readonly property string current: addressRow.well.ready
-                                      ? addressRow.well.view.webUrl : ""
+    readonly property string current: addressRow.well.view.webUrl
     /// The page the bar is for: another stack's, or another page live,
     /// drops what was typed for this one.
-    readonly property string page: addressRow.well.ready
-                                   ? addressRow.well.show.stacks.focusedId + "\n"
-                                     + addressRow.well.view.webSource
-                                   : ""
+    readonly property string page: addressRow.well.show.stacks.focusedId + "\n"
+                                   + addressRow.well.view.webSource
     /// Why the address typed was not gone to; empty once it is typed again.
     property string problem: ""
 
@@ -46,7 +43,7 @@ ColumnLayout {
     /// Send the page to the address typed. Refused, it stays to be put right.
     /// Nothing typed, Enter only leaves: the page is not loaded again.
     function go() {
-        if (!addressRow.well.ready || !address.typed) {
+        if (!address.typed) {
             addressRow.leave()
             return
         }
