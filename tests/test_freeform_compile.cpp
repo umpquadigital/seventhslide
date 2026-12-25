@@ -59,6 +59,15 @@ Object text_object(std::string text)
     return o;
 }
 
+/// What the one object on ``doc``'s first slide, a text box, paints.
+std::vector<seventhslide::model::RichLine> painted_lines(const Document& doc)
+{
+    const auto built = compile(doc);
+    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
+    REQUIRE(built.decks[0].slides[0].objects[0].text);
+    return built.decks[0].slides[0].objects[0].text->lines;
+}
+
 /// The lines ``object`` compiles to, alone on a slide of a document with
 /// ``fields``.
 std::vector<seventhslide::model::RichLine>
@@ -67,10 +76,7 @@ compiled_lines(Object object, std::map<std::string, std::string> fields = {})
     auto doc = make_document("x", {"out-main"});
     doc.fields = std::move(fields);
     doc.decks[0].slides[0].objects.push_back(std::move(object));
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    return built.decks[0].slides[0].objects[0].text->lines;
+    return painted_lines(doc);
 }
 
 } // namespace
@@ -826,14 +832,8 @@ TEST_CASE("A long text on a slide of many verses is not copied without end", "[f
 
 TEST_CASE("Section tokens are blank without line control", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.text = "Now: {current-verse}.";
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    CHECK(seventhslide::model::plain_text(built.decks[0].slides[0].objects[0].text->lines[0])
-          == "Now: .");
+    const auto lines = compiled_lines(text_object("Now: {current-verse}."));
+    CHECK(seventhslide::model::plain_text(lines.at(0)) == "Now: .");
 }
 
 TEST_CASE("slide_preview_key tracks indicator cue verses", "[freeform][compile][preview]")
@@ -861,12 +861,9 @@ TEST_CASE("linked text paints cue span instead of object.text", "[freeform][comp
 {
     auto doc = linked_doc({"Hello"}, {0});
     doc.decks[0].slides[0].objects[0].text = "stale";
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    REQUIRE(seventhslide::model::plain_text(built.decks[0].slides[0].objects[0].text->lines[0]) == "Hello");
+    REQUIRE(seventhslide::model::plain_text(painted_lines(doc).at(0)) == "Hello");
     REQUIRE(rename_cue(doc, 0, "Renamed"));
-    const auto again = compile(doc);
-    REQUIRE(seventhslide::model::plain_text(again.decks[0].slides[0].objects[0].text->lines[0]) == "Renamed");
+    REQUIRE(seventhslide::model::plain_text(painted_lines(doc).at(0)) == "Renamed");
 }
 
 TEST_CASE("show upcoming paints later cues without owning them", "[freeform][compile][link]")
@@ -899,11 +896,9 @@ TEST_CASE("show upcoming paints later cues without owning them", "[freeform][com
     REQUIRE(saw_next);
 
     box.h = 20;
-    const auto clipped = compile(doc, &measurer);
-    const auto& short_painted = clipped.decks[0].slides[0].objects[0].text;
-    REQUIRE(short_painted);
-    REQUIRE(short_painted->lines.size() == 1);
-    REQUIRE(seventhslide::model::plain_text(short_painted->lines[0]) == "Now");
+    const auto clipped = painted_lines(doc);
+    REQUIRE(clipped.size() == 1);
+    REQUIRE(seventhslide::model::plain_text(clipped[0]) == "Now");
 }
 
 TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[freeform][compile][link][fit]")
@@ -941,17 +936,10 @@ TEST_CASE("show upcoming measures a cue as paint lays it out", "[freeform][compi
     // Room for two rows at 24 px (about 28 px each), not for one at 72 px.
     box.h = 70;
 
-    ApproxTextMeasurer measurer;
-    const auto plain_next = [&] {
-        const auto built = compile(doc, &measurer);
-        const auto& painted = built.decks[0].slides[0].objects[0].text;
-        REQUIRE(painted);
-        return painted->lines.size();
-    };
-    CHECK(plain_next() == 2);
+    CHECK(painted_lines(doc).size() == 2);
 
     doc.cues[1].text = "<size=300>Next</size>";
-    CHECK(plain_next() == 1);
+    CHECK(painted_lines(doc).size() == 1);
 }
 
 TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][compile][link]")
@@ -998,10 +986,7 @@ TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may sho
     box.h = 20;
     const auto& deck = doc.decks[0];
 
-    ApproxTextMeasurer measurer;
-    const auto built = compile(doc, &measurer);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    REQUIRE(built.decks[0].slides[0].objects[0].text->lines.size() == 1);
+    REQUIRE(painted_lines(doc).size() == 1);
 
     const auto before = slide_preview_key(doc, deck, 0);
     REQUIRE(rename_cue(doc, 1, "Next, reworded"));
@@ -1024,9 +1009,7 @@ TEST_CASE("linked overlay applies per-cue styling and extra breaks", "[freeform]
         {"c2", "<font=Courier><size=80>World</size></font>"},
     };
 
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = painted_lines(doc);
     REQUIRE(lines.size() == 3);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "Hel");
     REQUIRE_FALSE(lines[0].empty());
@@ -1041,15 +1024,7 @@ TEST_CASE("linked overlay applies per-cue styling and extra breaks", "[freeform]
 
 TEST_CASE("compile raises <super> runs on overlay spans", "[freeform][compile][super]")
 {
-    auto doc = make_document("x", {"out-main"});
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = false;
-    obj.text = "<size=50><super>3:16</super></size> For God";
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = compiled_lines(text_object("<size=50><super>3:16</super></size> For God"));
     REQUIRE_FALSE(lines.empty());
     REQUIRE_FALSE(lines[0].empty());
     REQUIRE(lines[0][0].text == "3:16");
@@ -1066,8 +1041,7 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
                         {"c2", "<color=#00ff00>World</color>"}};
 
     REQUIRE(rename_cue(doc, 0, "Hi"));
-    const auto built = compile(doc);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = painted_lines(doc);
     REQUIRE(lines.size() == 2);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "Hi");
     REQUIRE(lines[0].size() == 1);
@@ -1084,17 +1058,10 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
 // line the editor shows, so the box laid out differently on the output.
 TEST_CASE("compile keeps the lines the editor shows, trailing blank included", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.text = "First\nSecond\n";
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-    const auto built = compile(doc);
-    const auto& text = built.decks[0].slides[0].objects[0].text;
-    REQUIRE(text.has_value());
-    REQUIRE(text->lines.size()
-            == seventhslide::model::parse_markup_lines("First\nSecond\n").size());
-    REQUIRE(text->lines.size() == 3);
-    REQUIRE(seventhslide::model::plain_text(text->lines.back()).empty());
+    const auto lines = compiled_lines(text_object("First\nSecond\n"));
+    REQUIRE(lines.size() == seventhslide::model::parse_markup_lines("First\nSecond\n").size());
+    REQUIRE(lines.size() == 3);
+    REQUIRE(seventhslide::model::plain_text(lines.back()).empty());
 }
 
 namespace {
@@ -1109,13 +1076,6 @@ Document bible_verse_doc()
     return doc;
 }
 
-const std::vector<seventhslide::model::RichLine>& painted_lines(
-    const seventhslide::freeform::CompiledPlayback& built)
-{
-    REQUIRE(built.decks[0].slides[0].objects[0].text);
-    return built.decks[0].slides[0].objects[0].text->lines;
-}
-
 } // namespace
 
 TEST_CASE("a Bible verse cue shows its chapter:verse in linked text", "[freeform][compile][link][bible]")
@@ -1126,8 +1086,7 @@ TEST_CASE("a Bible verse cue shows its chapter:verse in linked text", "[freeform
     REQUIRE(doc.cues[1].verse == 16);
     REQUIRE_FALSE(doc.cues[1].show_ref);
 
-    const auto built = compile(doc);
-    const auto& lines = painted_lines(built);
+    const auto lines = painted_lines(doc);
     REQUIRE(lines.size() == 2);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "3:16 For God so loved");
     REQUIRE(lines[0][0].text == "3:16");
@@ -1135,6 +1094,7 @@ TEST_CASE("a Bible verse cue shows its chapter:verse in linked text", "[freeform
     REQUIRE(lines[0][0].style.baseline_rise_pct == seventhslide::model::k_super_rise_pct);
     REQUIRE(seventhslide::model::plain_text(lines[1]) == "the world");
     // The controller labels both lines by the verse; the cue's own text has no number.
+    const auto built = compile(doc);
     REQUIRE(built.line_labels == std::vector<std::string>{"3:16", "3:16"});
     REQUIRE(built.lines == std::vector<std::string>{"For God so loved", "the world"});
 }
@@ -1152,11 +1112,10 @@ TEST_CASE("a linked box restyles a verse number but cannot retype it", "[freefor
         doc, deck, 0, deck.slides[0].objects[0], "<color=#ffcc00>3:16</color> For God so loved\nthe world", overlays));
     doc.decks[0].slides[0].objects[0].cue_overlays = overlays;
 
-    const auto built = compile(doc);
-    const auto& lines = painted_lines(built);
-    REQUIRE(lines[0][0].text == "3:16");
-    REQUIRE(lines[0][0].style.color == "#ffcc00");
-    REQUIRE(lines[0][0].style.size_pct == 100);
+    const auto line = painted_lines(doc).at(0);
+    REQUIRE(line[0].text == "3:16");
+    REQUIRE(line[0].style.color == "#ffcc00");
+    REQUIRE(line[0].style.size_pct == 100);
 }
 
 TEST_CASE("a verse number keeps its style when the verse or the text changes", "[freeform][compile][link][bible]")
@@ -1167,46 +1126,34 @@ TEST_CASE("a verse number keeps its style when the verse or the text changes", "
 
     // A new verse number keeps the old one's style, and the text keeps its own.
     REQUIRE(seventhslide::freeform::set_cue_scripture(doc, 0, 3, 17));
-    {
-        const auto built = compile(doc);
-        const auto& line = painted_lines(built)[0];
-        REQUIRE(seventhslide::model::plain_text(line) == "3:17 For God so loved");
-        REQUIRE(line[0].style.color == "#ffcc00");
-        REQUIRE(line.back().style.italic);
-    }
+    const auto renumbered = painted_lines(doc).at(0);
+    REQUIRE(seventhslide::model::plain_text(renumbered) == "3:17 For God so loved");
+    REQUIRE(renumbered[0].style.color == "#ffcc00");
+    REQUIRE(renumbered.back().style.italic);
 
     // Changed text keeps its style on what did not change, the number its own.
     REQUIRE(rename_cue(doc, 0, "For God so"));
-    {
-        const auto built = compile(doc);
-        const auto& line = painted_lines(built)[0];
-        REQUIRE(seventhslide::model::plain_text(line) == "3:17 For God so");
-        REQUIRE(line[0].style.color == "#ffcc00");
-        REQUIRE(line.back().style.italic);
-    }
+    const auto reworded = painted_lines(doc).at(0);
+    REQUIRE(seventhslide::model::plain_text(reworded) == "3:17 For God so");
+    REQUIRE(reworded[0].style.color == "#ffcc00");
+    REQUIRE(reworded.back().style.italic);
 
     // Hidden, the number goes and the text stays styled; shown again, it is as it was.
     REQUIRE(seventhslide::freeform::set_cue_ref_shown(doc, 0, false));
-    {
-        const auto built = compile(doc);
-        const auto& line = painted_lines(built)[0];
-        REQUIRE(seventhslide::model::plain_text(line) == "For God so");
-        REQUIRE(line.back().style.italic);
-    }
+    const auto hidden = painted_lines(doc).at(0);
+    REQUIRE(seventhslide::model::plain_text(hidden) == "For God so");
+    REQUIRE(hidden.back().style.italic);
     REQUIRE(seventhslide::freeform::set_cue_ref_shown(doc, 0, true));
-    {
-        const auto built = compile(doc);
-        const auto& line = painted_lines(built)[0];
-        REQUIRE(line[0].text == "3:17");
-        REQUIRE(line[0].style.color == "#ffcc00");
-        REQUIRE(line.back().style.italic);
-    }
+    const auto shown = painted_lines(doc).at(0);
+    REQUIRE(shown[0].text == "3:17");
+    REQUIRE(shown[0].style.color == "#ffcc00");
+    REQUIRE(shown.back().style.italic);
 
     // A song label replaces the verse.
     REQUIRE(set_cue_verse(doc, 0, "Verse", 2));
     REQUIRE(doc.cues[0].chapter == 0);
     REQUIRE_FALSE(doc.cues[0].show_ref);
-    REQUIRE(seventhslide::model::plain_text(painted_lines(compile(doc))[0]) == "For God so");
+    REQUIRE(seventhslide::model::plain_text(painted_lines(doc).at(0)) == "For God so");
     REQUIRE_FALSE(seventhslide::freeform::set_cue_ref_shown(doc, 0, true));
 }
 
@@ -1228,18 +1175,10 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     auto doc = make_document("Deck", {"out-main"});
     REQUIRE(insert_slide(doc, 1));
     REQUIRE(insert_slide(doc, 2));
-    const auto text = [](const char* words) {
-        Object obj;
-        obj.type = ObjectType::Text;
-        obj.text = words;
-        obj.w = 400;
-        obj.h = 100;
-        return obj;
-    };
-    REQUIRE(add_object(doc, "out-main", 0, text("Hello")));
+    REQUIRE(add_object(doc, "out-main", 0, text_object("Hello")));
     // The second slide comes in through black; its object has none of its own.
     doc.decks[0].slides[1].transition = Transition{TransitionType::FadeThroughBlack, 600};
-    REQUIRE(add_object(doc, "out-main", 1, text("Again")));
+    REQUIRE(add_object(doc, "out-main", 1, text_object("Again")));
     doc.decks[0].slides[2].background.kind = seventhslide::freeform::SlideBackgroundKind::Video;
     doc.decks[0].slides[2].background.video = "clip.mp4";
 
