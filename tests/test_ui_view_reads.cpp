@@ -898,7 +898,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
     // The open service is selected; both show, under their dates.
     REQUIRE(wait_until(
@@ -1108,7 +1108,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
         5000));
 
     // Enter loads the one selected.
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     call(state, "select", QVariant::fromValue<qint64>(lib.service));
     REQUIRE(wait_until(
         [&] {
@@ -1767,7 +1767,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     const auto id = QVariant::fromValue<qint64>(lib.other_service);
     call(state, "select", id);
     QTest::qWait(30);
@@ -2131,7 +2131,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No services yet")) != nullptr; }, 5000));
 
@@ -2167,7 +2167,7 @@ TEST_CASE("Services: New on a library that takes no change says why, once", "[ui
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     REQUIRE(wait_until([&] { return dialog->property("open").toBool(); }, 5000));
 
     facade.set_read_only(true);

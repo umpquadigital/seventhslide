@@ -82,11 +82,6 @@ ModalWindow {
         return root.session ? root.session.library.serviceItemCount(id) : -1
     }
 
-    /// Open on the Services page.
-    function show() {
-        root.showPage("services")
-    }
-
     /// Open on ``page``: "services" or "signage".
     function showPage(page) {
         root.page = page === "signage" ? "signage" : "services"

@@ -1562,7 +1562,7 @@ QObject* open_many_tags(SessionFacade& facade, OperatorUi& ui)
     REQUIRE(id > 0);
     REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
     QObject* dialog = component(ui, "ServicePickerDialog");
-    call(dialog, "show");
+    call(dialog, "showPage", QStringLiteral("services"));
     return dialog;
 }
 
@@ -1572,11 +1572,11 @@ std::vector<Scene> service_scenes()
 {
     std::vector<Scene> s;
     s.push_back({"service_picker", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "ServicePickerDialog"), "show");
+                     call(component(ui, "ServicePickerDialog"), "showPage", QStringLiteral("services"));
                  }});
     s.push_back({"service_picker_other", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     call(dialog, "showPage", QStringLiteral("services"));
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "select", QVariant::fromValue<qint64>(lib.other_service));
                  }});
@@ -1751,13 +1751,13 @@ std::vector<Scene> service_scenes()
     // heading the list.
     s.push_back({"service_picker_many", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
-                     call(component(ui, "ServicePickerDialog"), "show");
+                     call(component(ui, "ServicePickerDialog"), "showPage", QStringLiteral("services"));
                  }});
     // The same, by name, A to Z from a click on Name.
     s.push_back({"service_picker_by_name", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     call(dialog, "showPage", QStringLiteral("services"));
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "sortBy", QStringLiteral("name"));
                  }});
@@ -1765,7 +1765,7 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_picker_tag_search", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     call(dialog, "showPage", QStringLiteral("services"));
                      call(dialog, "toggleTagMenu");
                      QObject* menu = dialog->findChild<QObject*>(QStringLiteral("serviceTagMenu"));
                      REQUIRE(menu != nullptr);
@@ -1775,7 +1775,7 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_picker_two_tags", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     call(dialog, "showPage", QStringLiteral("services"));
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "toggleTag", QStringLiteral("Vespers"));
                      call(state, "toggleTag", QStringLiteral("Youth"));
@@ -1806,17 +1806,17 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_picker_empty", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.library()->deleteService(lib.service).isEmpty());
                      REQUIRE(facade.library()->deleteService(lib.other_service).isEmpty());
-                     call(component(ui, "ServicePickerDialog"), "show");
+                     call(component(ui, "ServicePickerDialog"), "showPage", QStringLiteral("services"));
                  }});
     s.push_back({"service_picker_tag", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     call(dialog, "showPage", QStringLiteral("services"));
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "toggleTag", QStringLiteral("Easter"));
                  }});
     // Settings over the Services window, on the service picked there.
     s.push_back({"service_picker_settings", [](F&, OperatorUi& ui, const L& lib) {
-                     call(component(ui, "ServicePickerDialog"), "show");
+                     call(component(ui, "ServicePickerDialog"), "showPage", QStringLiteral("services"));
                      call(component(ui, "ServiceSettingsDialog"), "openFor",
                           QVariant::fromValue<qint64>(lib.other_service), false);
                  }});
