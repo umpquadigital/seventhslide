@@ -10,6 +10,8 @@
 #include <QCursor>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QUrl>
 #include <QVariant>
@@ -120,6 +122,44 @@ TEST_CASE("The shared controls load together, a field as high as a button and at
     CHECK(item(window, "boldOn")->height() == 26);
     const QPointF right = field->mapToItem(row, QPointF(field->width(), 0));
     CHECK(right.x() == row->width());
+}
+
+TEST_CASE("The shared controls show a name as it is written", "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+
+Window {
+    width: 600; height: 900
+    Column {
+        width: 500
+        Ui.BadgeText { text: "<b>badge" }
+        Ui.DropdownField { width: 200; text: "<b>picked" }
+        Ui.EmptyListNote { width: 500; hint: "<b>hint" }
+        Ui.FormRow { width: 500; label: "<b>row"; hint: "<b>row hint" }
+        Ui.IconToggleRow { width: 500; icon: "check"; label: "<b>toggle" }
+        Ui.MenuItemRow { width: 200; label: "<b>entry"; shortcut: "<b>beside" }
+        Ui.PageHeader { width: 500; title: "<b>page" }
+        Ui.PickTile { width: 200; name: "<b>tile" }
+        Ui.SearchFilterField { width: 300; filtering: true; filterLabel: "<b>filter" }
+        Ui.SectionTitle { width: 300; title: "<b>section" }
+        Ui.StackMenuRow { width: 200; label: "<b>stack" }
+        Ui.TableNameCell { width: 200; height: 30; text: "<b>cell" }
+        Ui.TagChip { text: "<b>tag" }
+        Ui.WellPane { width: 200; height: 60; title: "<b>pane" }
+        Ui.WindowShell { width: 400; height: 200; errorText: "<b>error" }
+    }
+    Ui.AppDialog { open: true; title: "<b>dialog" }
+    Ui.DragGhost { width: 200; label: "<b>dragged" }
+}
+)QML");
+    QStringList shown = seventhslide::test::marks_as_written(window->contentItem());
+    shown.replaceInStrings(QStringLiteral("<b>"), QString());
+    CHECK(shown.join(QLatin1Char(',')).toStdString()
+          == "badge,picked,hint,row,row hint,toggle,entry,beside,page,tile,filter,section,"
+             "stack,cell,tag,pane,error,dialog,dragged");
 }
 
 TEST_CASE("A checklist field sums up what is ticked", "[ui][unified]")

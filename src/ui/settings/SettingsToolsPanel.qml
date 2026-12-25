@@ -273,6 +273,7 @@ ScrollPage {
                             : toolRow.error.length ? qsTr("Found, but it would not run")
                             : toolRow.probing ? qsTr("Checking…")
                             : toolRow.version.length ? toolRow.version : qsTr("Found")
+                        textFormat: Text.PlainText
                         color: toolRow.good ? Style.textStrong : Style.textCaption
                         font.pixelSize: Style.fontBody
                     }
@@ -282,6 +283,7 @@ ScrollPage {
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
                         text: toolRow.error.length ? toolRow.error : toolRow.modelData.path
+                        textFormat: Text.PlainText
                         color: toolRow.error.length ? Style.textDanger : Style.textCaption
                         font.pixelSize: Style.fontSmall
                     }
@@ -295,6 +297,7 @@ ScrollPage {
         topPadding: 10
         text: qsTr("A program that is not found can be installed, or put in %1.")
               .arg(panel.tools.toolsDir)
+        textFormat: Text.PlainText
         color: Style.textCaption
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap
@@ -315,6 +318,7 @@ ScrollPage {
                 Text {
                     anchors.right: parent.right
                     text: panel.ytdlpVersion
+                    textFormat: Text.PlainText
                     color: panel.ytdlpFound ? Style.textStrong : Style.textCaption
                     font.pixelSize: Style.fontBody
                 }

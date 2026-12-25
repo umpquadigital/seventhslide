@@ -427,6 +427,7 @@ Item {
                                     verticalAlignment: Text.AlignVCenter
                                     text: card.isInherit ? card.modelData.caption
                                                          : (card.modelData.name || qsTr("Untitled"))
+                                    textFormat: Text.PlainText
                                     color: card.selected ? Style.textStrong : Style.textBright
                                     font.pixelSize: Style.fontBody
                                     font.weight: Font.DemiBold

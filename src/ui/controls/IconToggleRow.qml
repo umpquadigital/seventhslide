@@ -21,6 +21,7 @@ GroupRow {
     Text {
         Layout.fillWidth: true
         text: row.label
+        textFormat: Text.PlainText
         color: Style.text
         font.pixelSize: Style.fontBody
         elide: Text.ElideRight

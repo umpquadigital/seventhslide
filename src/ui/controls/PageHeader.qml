@@ -23,6 +23,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             text: header.title
+            textFormat: Text.PlainText
             color: Style.textStrong
             font.pixelSize: Style.fontHeading
             font.bold: true

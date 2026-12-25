@@ -260,6 +260,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             leftPadding: 4
                             text: fieldRow.name
+                            textFormat: Text.PlainText
                             color: Style.text
                             font.pixelSize: Style.fontBody
                             elide: Text.ElideRight

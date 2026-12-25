@@ -316,6 +316,7 @@ ColumnLayout {
             width: parent.width - 32
             visible: parent.sourcePreview && text.length > 0
             text: well.ready ? well.view.liveSourceProblem : ""
+            textFormat: Text.PlainText
             color: Style.textCaption
             font.pixelSize: Style.fontBody
             horizontalAlignment: Text.AlignHCenter
@@ -346,6 +347,7 @@ ColumnLayout {
                 return view.webProblem.length ? view.webProblem
                                               : (view.webLoading ? qsTr("Loading…") : "")
             }
+            textFormat: Text.PlainText
             color: Style.textCaption
             font.pixelSize: Style.fontBody
             horizontalAlignment: Text.AlignHCenter

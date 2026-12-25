@@ -186,6 +186,7 @@ Rectangle {
             Text {
                 visible: bar.libraryName.length > 0
                 text: bar.libraryName
+                textFormat: Text.PlainText
                 color: Style.textSoft
                 font.pixelSize: Style.fontSmall
                 font.weight: Font.DemiBold
@@ -204,6 +205,7 @@ Rectangle {
             Text {
                 visible: bar.profileName.length > 0
                 text: bar.profileName
+                textFormat: Text.PlainText
                 color: Style.textCaption
                 font.pixelSize: Style.fontSmall
             }
@@ -681,6 +683,7 @@ Rectangle {
             anchors.rightMargin: 8
             y: 7
             text: job.modelData.title
+            textFormat: Text.PlainText
             color: job.running ? Style.text : Style.textSoft
             font.pixelSize: Style.fontBody
             elide: Text.ElideMiddle
@@ -705,6 +708,7 @@ Rectangle {
             anchors.top: title.bottom
             anchors.topMargin: 2
             text: job.note
+            textFormat: Text.PlainText
             color: job.noteWarning ? Style.textWarning : Style.textCaption
             font.pixelSize: Style.fontSmall
             wrapMode: Text.Wrap

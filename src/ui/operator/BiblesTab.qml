@@ -334,6 +334,7 @@ LibraryTab {
                 width: Math.max(1, verseRow.width - x - Style.listRowInset)
                 anchors.verticalCenter: parent.verticalCenter
                 text: verseRow.text
+                textFormat: Text.PlainText
                 color: verseRow.selected ? Style.textStrong : Style.text
                 font.pixelSize: Style.fontBody
                 wrapMode: Text.WordWrap
@@ -480,6 +481,7 @@ LibraryTab {
                     anchors.rightMargin: 4
                     verticalAlignment: Text.AlignVCenter
                     text: String(suggestRow.modelData)
+                    textFormat: Text.PlainText
                     color: suggestRow.current ? Style.textStrong : Style.text
                     font.pixelSize: Style.fontSmall
                     elide: Text.ElideRight

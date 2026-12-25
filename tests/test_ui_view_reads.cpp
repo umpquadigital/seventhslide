@@ -52,6 +52,7 @@
 #include <QSet>
 #include <QSignalSpy>
 #include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QTcpServer>
 #include <QTime>
@@ -205,6 +206,33 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(ids.front().toLongLong() == item);
     }
 
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The window shows names as they are written", "[ui]")
+{
+    MemoryFacade facade;
+    seventhslide::model::Song song;
+    song.title = "<b>Song";
+    song.authors.emplace_back("<b>Author");
+    song.lyrics = "[V1]\nLine";
+    const qint64 id = facade.song_repo()->insert(song);
+    facade.refresh_library();
+    REQUIRE(facade.library()->createService(QStringLiteral("<b>Service")) > 0);
+    auto& show = facade.library_show();
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("<b>Divider")));
+    REQUIRE(add_song(*show.rundown(), id));
+    REQUIRE(show.stacks()->addStack(QStringLiteral("<b>Stack")).isEmpty());
+
+    const OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    const QStringList shown = seventhslide::test::marks_as_written(ui.window()->contentItem());
+    for (const char* name : {"<b>Service", "<b>Divider", "<b>Stack", "<b>Author"}) {
+        INFO(name);
+        CHECK(shown.contains(QLatin1String(name)));
+    }
+    // In the library and in the service.
+    CHECK(shown.count(QStringLiteral("<b>Song")) >= 2);
     ui.check_no_warnings();
 }
 

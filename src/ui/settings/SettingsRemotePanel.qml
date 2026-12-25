@@ -71,6 +71,7 @@ ScrollPage {
                     return panel.dialog.remoteOn ? qsTr("Starts when you save")
                                                  : qsTr("Off")
                 }
+                textFormat: Text.PlainText
             }
         }
 

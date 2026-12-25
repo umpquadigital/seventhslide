@@ -317,6 +317,7 @@ ListView {
                         visible: row.isDivider
                         Layout.fillWidth: true
                         text: row.title
+                        textFormat: Text.PlainText
                         color: Style.textMuted
                         font.pixelSize: Style.fontSmall
                         font.weight: Font.DemiBold
@@ -327,6 +328,7 @@ ListView {
                         visible: !row.isDivider
                         Layout.fillWidth: true
                         text: row.title
+                        textFormat: Text.PlainText
                         color: row.selected || row.uiSelected ? Style.textStrong : Style.text
                         font.pixelSize: Style.fontBody
                         elide: Text.ElideRight

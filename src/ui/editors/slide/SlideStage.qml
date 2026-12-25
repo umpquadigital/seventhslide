@@ -768,8 +768,7 @@ Rectangle {
                     // Read as values: where a character sits moves with the
                     // text's layout, which positionToRectangle does not say.
                     if (!stage.dialog.editChordRoom || stage.dialog.editHtmlRev < 0
-                            || stageEdit.contentHeight < 0 || stageEdit.width < 0
-                            || stageEdit.topPadding < 0)
+                            || stageEdit.contentHeight < 0 || stageEdit.width < 0 || stageEdit.topPadding < 0)
                         return []
                     const raw = stage.dialog.editChordPlaces()
                     const marks = []
@@ -795,6 +794,7 @@ Rectangle {
                         x: modelData.x
                         y: modelData.y - chordLabelMetrics.ascent
                         text: modelData.label
+                        textFormat: Text.PlainText
                         color: String(stage.dialog.sel.chord_color || "")
                         font.family: stage.dialog.painted(stage.dialog.sel.font_family)
                         font.pixelSize: chordLabels.labelPx

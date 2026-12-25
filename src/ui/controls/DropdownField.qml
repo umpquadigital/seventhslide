@@ -90,6 +90,7 @@ Rectangle {
         anchors.leftMargin: glyph.visible ? 6 : 9
         anchors.rightMargin: detailText.visible ? 8 : chevron.visible ? 6 : 9
         text: field.text
+        textFormat: Text.PlainText
         color: field.textColor
         font.pixelSize: field.fontSize
         font.family: field.mono ? Platform.monoFamily : Application.font.family

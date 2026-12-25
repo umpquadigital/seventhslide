@@ -525,8 +525,8 @@ ModalWindow {
             Layout.fillWidth: true
             visible: libraryState.deleteFolder
             wrapMode: Text.WordWrap
-            text: qsTr("Type “%1” to confirm.").arg(libraryState.selectedLibrary
-                                                    ? String(libraryState.selectedLibrary.name) : "")
+            text: qsTr("Type “%1” to confirm.").arg(libraryState.selectedLibrary?.name ?? "")
+            textFormat: Text.PlainText
             color: Style.textMuted
             font.pixelSize: Style.fontSmall
         }
@@ -797,8 +797,7 @@ ModalWindow {
         acceptLabel: qsTr("Join")
         acceptEnabled: !!joinDialog.info.text && !(root.sync && root.sync.working)
         onAccepted: libraryState.joinLibrary()
-        // No invite is left once the card closes: after onAccepted has read it,
-        // which runs once the card has closed.
+        // No invite is left once the card has closed and onAccepted, which runs after, has read it.
         function forget() {
             if (!joinDialog.open)
                 libraryState.inviteCode = ""
@@ -817,6 +816,7 @@ ModalWindow {
             visible: text.length > 0
             wrapMode: Text.WordWrap
             text: joinDialog.info.error || joinDialog.info.text || ""
+            textFormat: Text.PlainText
             color: joinDialog.info.error ? Style.textWarning : Style.textCaption
             font.pixelSize: Style.fontSmall
         }

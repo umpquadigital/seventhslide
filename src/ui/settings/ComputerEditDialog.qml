@@ -165,6 +165,7 @@ ModalWindow {
                         Text {
                             Layout.fillWidth: true
                             text: card.row.name
+                            textFormat: Text.PlainText
                             color: Style.textBright
                             font.pixelSize: Style.fontUi
                             font.weight: Font.DemiBold
@@ -303,6 +304,7 @@ ModalWindow {
                                         anchors.rightMargin: 10
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: addressRow.modelData.address
+                                        textFormat: Text.PlainText
                                         color: addressRow.modelData.learned ? Style.textSoft : Style.textBright
                                         font.family: Platform.monoFamily
                                         font.pixelSize: Style.fontBody

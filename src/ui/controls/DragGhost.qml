@@ -63,6 +63,7 @@ Rectangle {
             visible: !ghost.divider
             Layout.fillWidth: true
             text: ghost.label
+            textFormat: Text.PlainText
             color: ghost.live ? Style.textStrong : Style.text
             font.pixelSize: Style.fontUi
             elide: Text.ElideRight

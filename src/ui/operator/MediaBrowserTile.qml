@@ -133,6 +133,7 @@ Item {
                 lineHeight: tile.captionLineH
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.kind === "parent" ? ".." : tile.name
+                textFormat: Text.PlainText
                 color: Style.text
                 font.pixelSize: Style.fontCaption
                 elide: Text.ElideRight

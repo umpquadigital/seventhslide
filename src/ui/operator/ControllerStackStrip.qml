@@ -175,6 +175,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: stripWrap.nameWidth(stackTab.modelData)
                         text: Stacks.displayName(stackTab.modelData)
+                        textFormat: Text.PlainText
                         color: stackTab.active ? Style.textStrong
                                : (stackTab.hovered ? Style.textHover : Style.stackTabInk)
                         font.pixelSize: Style.fontSmall

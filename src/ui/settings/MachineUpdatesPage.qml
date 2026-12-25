@@ -32,6 +32,7 @@ ScrollPage {
             Text {
                 objectName: "machineVersion"
                 text: page.dialog.version.length ? page.dialog.version : qsTr("Not known")
+                textFormat: Text.PlainText
                 color: Style.textStrong
                 font.pixelSize: Style.fontBody
             }

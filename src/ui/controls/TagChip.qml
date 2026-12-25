@@ -20,6 +20,7 @@ Rectangle {
         x: 7
         anchors.verticalCenter: parent.verticalCenter
         text: chip.text
+        textFormat: Text.PlainText
         color: Style.tagInk
         font.pixelSize: Style.fontSmall
     }
