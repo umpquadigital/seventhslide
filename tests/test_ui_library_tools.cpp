@@ -2852,7 +2852,8 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     click(w, centre_of(row_of(list, 0)));
     seventhslide::test::drag(ui.window(), centre_of(row_of(list, 1)), centre_of(service));
     REQUIRE(rundown_titles(facade).size() == before + 4);
-    CHECK(rundown_titles(facade).contains(QStringLiteral("STAGE (Camera 2)")));
+    // The row dragged, beside the one added above.
+    CHECK(rundown_titles(facade).count(QStringLiteral("STAGE (Camera 2)")) == 2);
     CHECK_FALSE(facade.library_show().program()->liveSourceMode());  // dragged, not played
 
     // A double-click shows it live; the Controller shows its picture. The

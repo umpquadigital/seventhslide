@@ -714,24 +714,25 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
 
 TEST_CASE("paging does not mix active lines across a theme chip", "[session][theme_chips]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    seventhslide::test::set_look(oc, {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 0}, {"fluid_slides", true}});
-    oc.song_themes = {
-        ThemeEntry{"t-a", "A", {{"font_size", 48}}},
-        ThemeEntry{"t-b", "B", {{"font_size", 48}}},
-    };
+    const json look = seventhslide::test::flat_style(
+        {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 0}, {"fluid_slides", true}});
+    const OutputConfig oc{.id = "out-main", .name = "Main",
+                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}},
+                          .category_defaults = {{"song", {{"theme", "t-a"}}}}};
 
-    auto in = song_input("---[Verse:1]---\nFirst line\n---[Verse:2]---\nSecond line\n",
-                         "TH1 v1 TH2 v2", {oc});
+    auto in = song_input("---[Verse:1]---\nFirst line\n---[Verse:2]---\nSecond line\n", "v1 v2", {oc});
+    ApproxTextMeasurer measurer;
+    // With no chip between them, the verses share a slide.
+    const auto together = build_slides(in, measurer);
+    REQUIRE(together.outputs.front().layout.groups.size() == 1);
+    REQUIRE(together.outputs.front().layout.groups.front().indices.size() == 2);
+
+    in.song.verse_order = "TH1 v1 TH2 v2";
     in.song.theme_map =
         chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
-
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.front();
-    REQUIRE(rt.layout.groups.size() >= 2);
+    REQUIRE(rt.layout.groups.size() == 2);
     REQUIRE(rt.layout.groups.front().indices.size() == 1);
     REQUIRE(rt.layout.lines[static_cast<std::size_t>(rt.layout.groups.front().indices[0])].text
             == "First line");

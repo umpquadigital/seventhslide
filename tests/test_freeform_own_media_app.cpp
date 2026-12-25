@@ -135,7 +135,8 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
 
     // The library has nothing new: no file, no row.
     CHECK(facade.media_repo()->list_files(MediaKind::Image, false).empty());
-    CHECK_FALSE(fs::exists(facade.media_root() / "images" / own->name));
+    const auto images = facade.media_root() / "images";
+    CHECK((!fs::exists(images) || fs::is_empty(images)));
     // The editor calls it what it was, and shows it.
     const auto qurl = QString::fromStdString(url);
     CHECK(facade.media()->mediaFileDisplayName(MediaKindQml::Image, qurl)

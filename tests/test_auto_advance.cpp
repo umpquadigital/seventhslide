@@ -154,7 +154,7 @@ TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][a
             break;
         }
     }
-    REQUIRE(advanced > 0);
+    REQUIRE(advanced == total - 1);
     // Running out switches the stack off rather than spinning forever.
     REQUIRE(session.advancing_stack_ids().empty());
     REQUIRE_FALSE(session.auto_advance(id).enabled);
