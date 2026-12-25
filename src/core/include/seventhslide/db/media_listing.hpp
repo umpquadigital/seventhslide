@@ -15,23 +15,14 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
 namespace seventhslide::db {
 
-struct MediaListingFile {
-    /// folder_items row id, or -1 for a file listed loose at the root.
-    std::int64_t item_id = -1;
-    std::string filename;
-    /// The registry's display name, else the filename.
-    std::string title;
-};
-
 struct MediaListing {
     std::vector<model::Folder> folders;
-    std::vector<MediaListingFile> files;
+    std::vector<FiledMediaFile> files;
 };
 
 /**
