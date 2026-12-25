@@ -16,8 +16,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <cstddef>
-
 using seventhslide::app::destination_kind_row;
 using seventhslide::app::destination_type_rows;
 using seventhslide::app::DestinationText;
@@ -147,12 +145,6 @@ TEST_CASE("Each kind is named without an editor, an unknown one as a display",
           "[app][destinations]")
 {
     seventhslide::test::ensure_qt_application();
-    const QVariantList kinds = DestinationText::kinds();
-    REQUIRE(kinds.size() == static_cast<qsizetype>(seventhslide::app::k_destination_menu_kinds.size()));
-    for (qsizetype i = 0; i < kinds.size(); ++i) {
-        const auto kind = seventhslide::app::k_destination_menu_kinds.at(static_cast<std::size_t>(i));
-        CHECK(kinds.at(i).toMap() == destination_kind_row(kind));
-    }
     CHECK(DestinationText::kind(QStringLiteral("ndi")) == destination_kind_row(DestinationKind::Ndi));
     CHECK(DestinationText::kind(QStringLiteral("smoke-signal"))
           == destination_kind_row(DestinationKind::Display));

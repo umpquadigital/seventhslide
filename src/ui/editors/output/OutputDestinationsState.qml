@@ -172,8 +172,7 @@ QtObject {
     }
 
     function destTypeAvailable(type) {
-        const info = state.destTypeInfo(type)
-        return info ? !!info.available : type === "display"
+        return !!state.destTypeInfo(type)?.available
     }
 
     /// The row for ``type`` from editor.types() ({type, label, hint, icon,
@@ -191,11 +190,9 @@ QtObject {
     }
 
     /// The types the "add destination" menu offers, in its order: those
-    /// this system can have at all (no virtual camera off Linux), or every
-    /// kind until the editor has said.
+    /// this system can have at all (no virtual camera off Linux).
     function destAddChoices() {
-        const types = state.destTypes.length ? state.destTypes : DestinationText.kinds()
-        return types.filter(t => t.built !== false)
+        return state.destTypes.filter(t => t.built)
     }
 
     /// Run ``change()``, an editor call that changes a destination, with

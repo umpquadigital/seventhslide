@@ -6,15 +6,6 @@
 
 namespace seventhslide::app {
 
-QVariantList DestinationText::kinds()
-{
-    QVariantList out;
-    for (const render::DestinationKind kind : k_destination_menu_kinds) {
-        out.push_back(destination_kind_row(kind));
-    }
-    return out;
-}
-
 QVariantMap DestinationText::kind(const QString& type)
 {
     return destination_kind_row(
