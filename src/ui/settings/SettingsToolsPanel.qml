@@ -144,7 +144,6 @@ ScrollPage {
                 Layout.bottomMargin: 6
                 spacing: 6
                 FormRow {
-                    Layout.fillWidth: true
                     label: panel.updates.installed
                            ? qsTr("SeventhSlide %1 is installed").arg(panel.updates.latestVersion)
                            : qsTr("SeventhSlide %1 is available").arg(panel.updates.latestVersion)

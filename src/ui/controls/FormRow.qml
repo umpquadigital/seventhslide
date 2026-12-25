@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import SeventhSlide
 
 // One row of a form: the label on the left, an optional hint under it, and
@@ -23,6 +24,7 @@ Item {
     /// Names the control to a screen reader (js/RowLabels.js).
     readonly property string rowLabel: row.label
 
+    Layout.fillWidth: true
     implicitHeight: Math.max(Style.groupRowH - 12, labelCol.implicitHeight,
                              controlSlot.implicitHeight)
     implicitWidth: labelCol.implicitWidth + 12 + controlSlot.implicitWidth

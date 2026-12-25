@@ -132,7 +132,6 @@ ScrollPage {
                 spacing: 6
                 FormRow {
                     objectName: "machineReleaseRow"
-                    Layout.fillWidth: true
                     label: qsTr("SeventhSlide %1 is available").arg(page.dialog.available)
                     hint: page.dialog.releaseState
                     hintInk: page.dialog.releaseFailed ? Style.textWarning : Style.textHint
