@@ -101,7 +101,7 @@ nlohmann::json StackTypeDefaults::to_json() const
 {
     nlohmann::json j = nlohmann::json::object();
     for (std::size_t i = 0; i < ids_.size(); ++i) {
-        j[std::string(k_stack_type_keys[i])] = ids_[i];
+        j[k_stack_type_keys[i]] = ids_[i];
     }
     return j;
 }
@@ -110,7 +110,7 @@ StackTypeDefaults StackTypeDefaults::from_json(const nlohmann::json& j)
 {
     StackTypeDefaults d;
     for (std::size_t i = 0; i < d.ids_.size(); ++i) {
-        d.ids_[i] = str_or(j, k_stack_type_keys[i].data(), k_default_stack_id);
+        d.ids_[i] = str_or(j, k_stack_type_keys[i], k_default_stack_id);
     }
     return d;
 }

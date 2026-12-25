@@ -202,10 +202,10 @@ void to_json(nlohmann::json& j, const Element& v)
 {
     freeform::to_json(j, v.object);
     if (v.binding != ElementBinding::Static) {
-        j["binding"] = std::string(to_string(v.binding));
+        j["binding"] = to_string(v.binding);
     }
     if (v.visibility.rule != SlideRule::All) {
-        j["slide_rule"] = std::string(to_string(v.visibility.rule));
+        j["slide_rule"] = to_string(v.visibility.rule);
         j["slide_count"] = v.visibility.count;
     }
     if (v.conditions != ShowConditions{}) {
@@ -301,7 +301,7 @@ nlohmann::json ElementSet::to_json() const
             theme::to_json(ej, el);
             arr.push_back(std::move(ej));
         }
-        j[std::string(to_string(ctx))] = std::move(arr);
+        j[to_string(ctx)] = std::move(arr);
     }
     j["next_id"] = next_id;
     return j;
@@ -341,7 +341,7 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
         return list;
     };
     for (const auto ctx : k_element_contexts) {
-        const auto key = std::string(to_string(ctx));
+        const auto key = to_string(ctx);
         if (!j.contains(key) || !j.at(key).is_array()) {
             continue;
         }
@@ -357,7 +357,7 @@ const nlohmann::json& element_model(const nlohmann::json& style) noexcept
     if (!style.is_object()) {
         return k_none;
     }
-    const auto it = style.find(std::string(k_elements_key));
+    const auto it = style.find(k_elements_key);
     return it != style.end() && it->is_object() ? *it : k_none;
 }
 
@@ -659,7 +659,7 @@ void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
         if (row.map_stored == nullptr) {
             continue;
         }
-        if (const auto it = body->find(std::string(row.stored)); it != body->end()) {
+        if (const auto it = body->find(row.stored); it != body->end()) {
             row.map_stored(*it, mapping);
         }
     }
@@ -673,7 +673,7 @@ void move_elements(nlohmann::json& style, nlohmann::json& blob, geom::CanvasSize
                    const geom::CanvasMapping& mapping, Fn&& fn)
 {
     const auto each = [&blob, &fn](std::string_view key) {
-        const auto list = blob.find(std::string(key));
+        const auto list = blob.find(key);
         if (list == blob.end() || !list->is_array()) {
             return;
         }
@@ -698,9 +698,9 @@ void fit_elements_to_canvas(nlohmann::json& style, geom::CanvasSize canvas)
         return;
     }
     if (!has_elements(style)) {
-        style[std::string(k_elements_key)] = default_elements(canvas).to_json();
+        style[k_elements_key] = default_elements(canvas).to_json();
     }
-    auto& blob = style[std::string(k_elements_key)];
+    auto& blob = style[k_elements_key];
     const auto from = stored_canvas(blob);
     if (from == canvas) {
         return;
@@ -717,7 +717,7 @@ bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas)
     if (!style.is_object() || !canvas.valid() || !has_elements(style)) {
         return false;
     }
-    auto& blob = style[std::string(k_elements_key)];
+    auto& blob = style[k_elements_key];
     const auto from = stored_canvas(blob);
     if (from == canvas) {
         return false;
@@ -735,7 +735,7 @@ void set_elements_canvas(nlohmann::json& style, geom::CanvasSize canvas)
     if (!canvas.valid() || !has_elements(style)) {
         return;
     }
-    style[std::string(k_elements_key)]["canvas"] = canvas_json(canvas);
+    style[k_elements_key]["canvas"] = canvas_json(canvas);
 }
 
 std::vector<layout::OverlayBox> title_boxes(const std::vector<Element>& titles)

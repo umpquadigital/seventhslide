@@ -66,8 +66,7 @@ bool ConsoleStore::save_preview_stacks(nlohmann::json libraries,
                                        std::string_view library_id,
                                        const StackIds& ids) const
 {
-    const std::string key(library_id);
-    auto& lib = libraries[key];
+    auto& lib = libraries[library_id];
     if (!lib.is_object()) {
         lib = nlohmann::json::object();
     }
@@ -77,7 +76,7 @@ bool ConsoleStore::save_preview_stacks(nlohmann::json libraries,
         lib[k_preview_stacks] = ids;
     }
     if (lib.empty()) {
-        libraries.erase(key);
+        libraries.erase(library_id);
     }
     return write(std::move(libraries));
 }
@@ -120,7 +119,7 @@ bool ConsoleStore::remove_library(std::string_view library_id) const
     if (!libraries) {
         return false;
     }
-    if (libraries->erase(std::string(library_id)) == 0) {
+    if (libraries->erase(library_id) == 0) {
         return true;
     }
     return write(std::move(*libraries));

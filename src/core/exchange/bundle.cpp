@@ -504,7 +504,7 @@ json row_data(model::ContentKind kind, const json& data)
         if (kind == model::ContentKind::Audio) {
             if (const auto it = data.find(model::k_audio_fades_key); it != data.end()) {
                 if (auto fades = model::set_audio_fades(*it); !fades.empty()) {
-                    out[std::string(model::k_audio_fades_key)] = std::move(fades);
+                    out[model::k_audio_fades_key] = std::move(fades);
                 }
             }
         }

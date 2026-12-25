@@ -220,7 +220,7 @@ template <auto... Path>
 template <auto... Path>
 [[nodiscard]] json read_name(const Seen& s)
 {
-    return std::string(to_string(member<Path...>(s.obj)));
+    return to_string(member<Path...>(s.obj));
 }
 
 /// ``row`` read by ``read`` instead: a field the box paints with its type's
@@ -504,8 +504,8 @@ constexpr std::array k_properties = {
              [](const Seen& s) -> json {
                  const auto& fill = s.obj.fill;
                  return fill.kind == canvas::FillKind::Picture || canvas::fill_paints(fill)
-                            ? std::string(canvas::to_string(fill.kind))
-                            : std::string("none");
+                            ? canvas::to_string(fill.kind)
+                            : "none";
              }},
     // A gradient's: its kind, its direction, and the colours at its ends
     // (the first stop and the last; any between are kept).
@@ -802,7 +802,7 @@ json object_property_ranges(const Object& obj)
             if (property.name == "shape_head") {
                 range.max = geom::head_max(obj.shape_kind);
             }
-            out[std::string(property.name)] = range;
+            out[property.name] = range;
         }
     }
     return out;
@@ -823,7 +823,7 @@ json object_property_values(const Object& obj)
     };
     const Seen seen{obj, type, adjust};
     for (const auto& property : k_properties) {
-        out[std::string(property.name)] = property.read(seen);
+        out[property.name] = property.read(seen);
     }
     return out;
 }

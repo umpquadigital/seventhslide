@@ -80,7 +80,7 @@ nlohmann::json conditions_to_json(const ShowConditions& conditions)
     nlohmann::json list = nlohmann::json::array();
     for (const auto& condition : conditions.list) {
         list.push_back({{"value", condition.value},
-                        {"compare", std::string(to_string(condition.comparison))},
+                        {"compare", to_string(condition.comparison)},
                         {"to", condition.to}});
     }
     return {{"any", conditions.any}, {"list", std::move(list)}};

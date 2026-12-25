@@ -90,8 +90,7 @@ template <typename Theme, typename Output>
 void read_output_fonts(nlohmann::json document, const Theme& theme, const Output& output)
 {
     for (const auto& list : model::k_output_theme_lists) {
-        const auto key = std::string(list.key);
-        const auto themes = document.find(key);
+        const auto themes = document.find(list.key);
         if (themes == document.end() || !themes->is_array()) {
             continue;
         }
@@ -100,7 +99,7 @@ void read_output_fonts(nlohmann::json document, const Theme& theme, const Output
                 theme(each, list);
             }
         }
-        document.erase(key);
+        document.erase(list.key);
     }
     output(font_families_named_in(document));
 }

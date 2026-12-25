@@ -248,7 +248,7 @@ void from_json(const nlohmann::json& j, Object& v)
 
 void to_json(nlohmann::json& j, const SlideBackground& v)
 {
-    j = nlohmann::json{{"kind", std::string(to_string(v.kind))}};
+    j = nlohmann::json{{"kind", to_string(v.kind)}};
     if (!v.color.empty()) {
         j["color"] = v.color;
     }
@@ -369,7 +369,7 @@ void from_json(const nlohmann::json& j, Deck& v)
 nlohmann::json Document::to_json() const
 {
     nlohmann::json out = nlohmann::json{
-        {"schema", std::string(k_schema)},
+        {"schema", k_schema},
         {"schema_version", k_schema_version},
         {"name", name},
         {"line_control", line_control},

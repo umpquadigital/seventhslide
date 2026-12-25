@@ -103,14 +103,14 @@ double eased(TransitionEasing easing, double linear_t) noexcept
 void to_json(nlohmann::json& j, const Transition& spec)
 {
     j = nlohmann::json{
-        {"type", std::string(to_string(spec.type))},
+        {"type", to_string(spec.type)},
         {"duration_ms", spec.duration_ms},
     };
     if (spec.easing != TransitionEasing::EaseInOut) {
-        j["easing"] = std::string(to_string(spec.easing));
+        j["easing"] = to_string(spec.easing);
     }
     if (spec.direction != TransitionDirection::Right) {
-        j["direction"] = std::string(to_string(spec.direction));
+        j["direction"] = to_string(spec.direction);
     }
 }
 

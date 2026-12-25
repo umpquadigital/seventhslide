@@ -159,7 +159,7 @@ bool AudioMixStore::save(std::string_view library_id, const LibraryMix& mix) con
     if (!doc->contains("libraries") || !(*doc)["libraries"].is_object()) {
         (*doc)["libraries"] = nlohmann::json::object();
     }
-    (*doc)["libraries"][std::string(library_id)] = mix.to_json();
+    (*doc)["libraries"][library_id] = mix.to_json();
     return write(*doc);
 }
 
@@ -171,7 +171,7 @@ bool AudioMixStore::remove_library(std::string_view library_id) const
     }
     const auto libraries = doc->find("libraries");
     if (libraries == doc->end() || !libraries->is_object()
-        || libraries->erase(std::string(library_id)) == 0) {
+        || libraries->erase(library_id) == 0) {
         return true;
     }
     return write(*doc);

@@ -21,7 +21,7 @@ constexpr int k_store_version = 1;
 {
     std::set<std::string, std::less<>> out;
     const auto& off = doc.at("outputs_off");
-    const auto lib = off.find(std::string(library_id));
+    const auto lib = off.find(library_id);
     if (lib == off.end() || !lib->is_array()) {
         return out;
     }
@@ -74,7 +74,7 @@ OutputDestinations DestinationStore::load(std::string_view library_id) const
     OutputDestinations out;
     const auto doc = read().value_or(empty_doc());
     const auto& libraries = doc.at("libraries");
-    const auto lib = libraries.find(std::string(library_id));
+    const auto lib = libraries.find(library_id);
     if (lib == libraries.end() || !lib->is_object()) {
         return out;
     }
@@ -93,7 +93,7 @@ bool DestinationStore::save(std::string_view library_id, const OutputDestination
         return false;
     }
     auto& libraries = doc->at("libraries");
-    auto& lib = libraries[std::string(library_id)];
+    auto& lib = libraries[library_id];
     if (!lib.is_object()) {
         lib = nlohmann::json::object();
     }
@@ -105,7 +105,7 @@ bool DestinationStore::save(std::string_view library_id, const OutputDestination
         }
     }
     if (lib.empty()) {
-        libraries.erase(std::string(library_id));
+        libraries.erase(library_id);
     }
     return write(*doc);
 }
@@ -138,9 +138,9 @@ bool DestinationStore::set_output_on(std::string_view library_id,
     }
     auto& off = doc->at("outputs_off");
     if (ids.empty()) {
-        off.erase(std::string(library_id));
+        off.erase(library_id);
     } else {
-        off[std::string(library_id)] = ids;
+        off[library_id] = ids;
     }
     return write(*doc);
 }
@@ -151,8 +151,8 @@ bool DestinationStore::remove_library(std::string_view library_id) const
     if (!doc) {
         return false;
     }
-    const auto removed = doc->at("libraries").erase(std::string(library_id))
-                       + doc->at("outputs_off").erase(std::string(library_id));
+    const auto removed = doc->at("libraries").erase(library_id)
+                       + doc->at("outputs_off").erase(library_id);
     if (removed == 0) {
         return true;
     }

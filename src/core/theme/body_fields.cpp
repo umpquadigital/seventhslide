@@ -62,21 +62,16 @@ const BodyOptions& defaults()
     return fallback;
 }
 
-[[nodiscard]] std::string key_of(std::string_view name)
-{
-    return std::string(name);
-}
-
 template <auto... Path>
 void write_member(const BodyField& row, const BodyOptions& from, json& body)
 {
-    body[key_of(row.stored)] = field<Path...>(from);
+    body[row.stored] = field<Path...>(from);
 }
 
 template <auto... Path>
 void value_member(const BodyField& row, const BodyOptions& from, json& values)
 {
-    values[key_of(row.designer)] = field<Path...>(from);
+    values[row.designer] = field<Path...>(from);
 }
 
 /// On or off.
@@ -94,8 +89,8 @@ template <auto... Path>
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
-                field<Path...>(to) = seventhslide::json::bool_or(body, key_of(row.stored).c_str(),
-                                                                 field<Path...>(defaults()));
+                field<Path...>(to) =
+                    seventhslide::json::bool_or(body, row.stored, field<Path...>(defaults()));
             },
         .set = [](const BodyField&, BodyOptions& to, std::string_view, const json& v) {
             return freeform::set_flag_field(field<Path...>(to), v);
@@ -124,8 +119,8 @@ template <auto Set, BodyFieldKind Kind, auto... Path>
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
-                field<Path...>(to) = seventhslide::json::str_or(body, key_of(row.stored).c_str(),
-                                                                field<Path...>(defaults()));
+                field<Path...>(to) =
+                    seventhslide::json::str_or(body, row.stored, field<Path...>(defaults()));
             },
         .set = [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
             return Set(row, field<Path...>(to), v);
@@ -187,7 +182,7 @@ template <auto... Path>
             [](const BodyField& row, const json& body, BodyOptions& to) {
                 // NOLINTNEXTLINE(bugprone-unchecked-optional-access): every Number row has one.
                 field<Path...>(to) = row.range->clamp(seventhslide::json::int_or(
-                    body, key_of(row.stored).c_str(), field<Path...>(defaults())));
+                    body, row.stored, field<Path...>(defaults())));
             },
         .set =
             [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
@@ -213,7 +208,7 @@ template <auto... Path>
     BodyField row = number_row<Path...>(stored, stored, binding, range, message);
     row.kind = BodyFieldKind::Length;
     row.read = [](const BodyField& r, const json& body, BodyOptions& to) {
-        const int v = seventhslide::json::int_or(body, key_of(r.stored).c_str(), 0);
+        const int v = seventhslide::json::int_or(body, r.stored, 0);
         field<Path...>(to) =
             std::min(v > 0 ? v : field<Path...>(defaults()), static_cast<int>(canvas::k_max_reach));
     };
@@ -246,13 +241,13 @@ template <auto FromString, const auto& Choices, auto... Path>
         .write =
             [](const BodyField& row, const BodyOptions& from, json& body) {
                 if (field<Path...>(from) != field<Path...>(defaults())) {
-                    body[key_of(row.stored)] = std::string(to_string(field<Path...>(from)));
+                    body[row.stored] = to_string(field<Path...>(from));
                 }
             },
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
                 field<Path...>(to) = FromString(seventhslide::json::str_or(
-                    body, key_of(row.stored).c_str(), to_string(field<Path...>(defaults()))));
+                    body, row.stored, to_string(field<Path...>(defaults()))));
             },
         .set =
             [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
@@ -268,7 +263,7 @@ template <auto FromString, const auto& Choices, auto... Path>
             },
         .value =
             [](const BodyField& row, const BodyOptions& from, json& values) {
-                values[key_of(row.designer)] = std::string(to_string(field<Path...>(from)));
+                values[row.designer] = to_string(field<Path...>(from));
             },
         .map = nullptr,
         .map_stored = nullptr,
@@ -324,7 +319,7 @@ template <auto... Path>
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
-                if (const auto* type = seventhslide::json::find(body, key_of(row.stored).c_str())) {
+                if (const auto* type = seventhslide::json::find(body, row.stored)) {
                     field<Path...>(to) = type->get<canvas::LineType>();
                 }
             },
@@ -336,7 +331,7 @@ template <auto... Path>
             [](const BodyField& row, const BodyOptions& from, json& values) {
                 const auto& type = field<Path...>(from);
                 const auto key = [&row](std::string_view part) {
-                    return key_of(row.designer) + "_" + std::string(part);
+                    return std::string(row.designer) + "_" + std::string(part);
                 };
                 const auto flag = [](const std::optional<bool>& f) {
                     return f ? json(*f) : json(nullptr);

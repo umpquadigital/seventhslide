@@ -10,7 +10,7 @@ nlohmann::json UpdateSettings::to_json() const
 {
     nlohmann::json out{{"automatic", automatic}, {"hours", hours ? hours->to_json() : nlohmann::json(nullptr)}};
     if (channel) {
-        out["channel"] = std::string(channel_name(*channel));
+        out["channel"] = channel_name(*channel);
     }
     return out;
 }

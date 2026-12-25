@@ -40,20 +40,20 @@ template <class Json>
     return it == j.end() ? nullptr : &*it;
 }
 
-[[nodiscard]] inline const nlohmann::json* find(const nlohmann::json& j, const char* key)
+[[nodiscard]] inline const nlohmann::json* find(const nlohmann::json& j, std::string_view key)
 {
     return member(j, key);
 }
 
 [[nodiscard]] inline std::string str_or(const nlohmann::json& j,
-                                        const char* key,
+                                        std::string_view key,
                                         std::string_view fallback = {})
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_string() ? v->get<std::string>() : std::string(fallback);
 }
 
-[[nodiscard]] inline double num_or(const nlohmann::json& j, const char* key, double fallback)
+[[nodiscard]] inline double num_or(const nlohmann::json& j, std::string_view key, double fallback)
 {
     const auto* v = find(j, key);
     if (v == nullptr || !v->is_number()) {
@@ -75,7 +75,7 @@ template <class Json>
 }
 
 /// ``int_value`` of ``j[key]``.
-[[nodiscard]] inline int int_or(const nlohmann::json& j, const char* key, int fallback)
+[[nodiscard]] inline int int_or(const nlohmann::json& j, std::string_view key, int fallback)
 {
     const auto* v = find(j, key);
     return v != nullptr ? int_value(*v, fallback) : fallback;
@@ -83,7 +83,7 @@ template <class Json>
 
 /// Truncated toward zero: the flat-style-key reader the painters use. A
 /// number no ``int`` holds is the fallback, as for ``int_or``.
-[[nodiscard]] inline int style_int(const nlohmann::json& j, const char* key, int fallback)
+[[nodiscard]] inline int style_int(const nlohmann::json& j, std::string_view key, int fallback)
 {
     const auto* v = find(j, key);
     if (v == nullptr || !v->is_number()) {
@@ -93,26 +93,26 @@ template <class Json>
 }
 
 /// A boolean; anything else is the fallback.
-[[nodiscard]] inline bool bool_or(const nlohmann::json& j, const char* key, bool fallback)
+[[nodiscard]] inline bool bool_or(const nlohmann::json& j, std::string_view key, bool fallback)
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_boolean() ? v->get<bool>() : fallback;
 }
 
-[[nodiscard]] inline nlohmann::json object_or_empty(const nlohmann::json& j, const char* key)
+[[nodiscard]] inline nlohmann::json object_or_empty(const nlohmann::json& j, std::string_view key)
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_object() ? *v : nlohmann::json::object();
 }
 
-[[nodiscard]] inline nlohmann::json array_or_empty(const nlohmann::json& j, const char* key)
+[[nodiscard]] inline nlohmann::json array_or_empty(const nlohmann::json& j, std::string_view key)
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_array() ? *v : nlohmann::json::array();
 }
 
 /// The boolean at ``j[key]``; nullopt for anything else.
-[[nodiscard]] inline std::optional<bool> optional_bool(const nlohmann::json& j, const char* key)
+[[nodiscard]] inline std::optional<bool> optional_bool(const nlohmann::json& j, std::string_view key)
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_boolean() ? std::optional(v->get<bool>()) : std::nullopt;
@@ -121,7 +121,7 @@ template <class Json>
 /// Reads the object at ``j[key]`` into ``out``, which keeps its value when
 /// there is none.
 template <class T>
-void read_object(const nlohmann::json& j, const char* key, T& out)
+void read_object(const nlohmann::json& j, std::string_view key, T& out)
 {
     if (const auto* v = find(j, key); v != nullptr && v->is_object()) {
         out = v->get<T>();
@@ -145,7 +145,7 @@ void read_object(const nlohmann::json& j, const char* key, T& out)
 
 /// ``strings_in`` of ``j[key]``.
 [[nodiscard]] inline std::vector<std::string> strings_or_empty(const nlohmann::json& j,
-                                                               const char* key)
+                                                               std::string_view key)
 {
     const auto* v = find(j, key);
     return v != nullptr ? strings_in(*v) : std::vector<std::string>{};
