@@ -97,15 +97,6 @@ std::optional<std::int64_t> FolderTree::id_of(std::string_view uid) const
     return RecordUids(db_).id_of(table_, uid);
 }
 
-std::vector<model::Folder> FolderTree::list() const
-{
-    auto q = exec(db_,
-                  in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 "
-                                   "ORDER BY sort_order ASC, uid ASC"),
-                  {}, "list folders");
-    return folders_from(q);
-}
-
 std::vector<model::Folder> FolderTree::children(std::optional<std::int64_t> parent) const
 {
     auto q = exec(db_,

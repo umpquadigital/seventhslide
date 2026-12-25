@@ -215,7 +215,7 @@ TEST_CASE("list_folder_tree_filenames is read-only and covers nested folders", "
 
     const auto names = media.list_folder_tree_filenames(MediaKind::Video, root);
     REQUIRE(names.size() == 2);
-    REQUIRE(media.folders(MediaKind::Video).list().size() == 2);
+    REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 2);
 }
 
 TEST_CASE("the schema keeps folder trees and their items consistent", "[db][media][schema]")
@@ -248,13 +248,13 @@ TEST_CASE("the schema keeps folder trees and their items consistent", "[db][medi
         (void)media.add_folder_item(MediaKind::Video, root, "a.mp4");
         (void)media.add_folder_item(MediaKind::Video, child, "b.mp4");
         (void)media.add_folder_item(MediaKind::Video, grandchild, "c.mp4");
-        REQUIRE(media.folders(MediaKind::Video).list().size() == 3);
+        REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 3);
 
         const auto removed = media.delete_folder_tree(MediaKind::Video, root);
         REQUIRE(removed.size() == 3);
         // No stranded folders and no stranded items: parent_id and folder_id
         // both cascade, so nothing is left pointing at a row that is gone.
-        REQUIRE(media.folders(MediaKind::Video).list().empty());
+        REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 0);
         REQUIRE(media.list_linked_filenames(MediaKind::Video).empty());
     }
 }
@@ -276,13 +276,14 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
         // The other kinds see none of it.
         for (const auto other : seventhslide::db::k_media_kinds) {
             if (other != kind) {
-                REQUIRE(media.folders(other).list().empty());
+                REQUIRE(media.folders(other).children(std::nullopt).empty());
                 REQUIRE(media.list_linked_filenames(other).empty());
             }
         }
 
         REQUIRE(media.delete_folder_tree(kind, root).size() == 2);
-        REQUIRE(media.folders(kind).list().empty());
+        REQUIRE(media.folders(kind).children(std::nullopt).empty());
+        REQUIRE_FALSE(media.folders(kind).get(child));
         REQUIRE(media.list_linked_filenames(kind).empty());
     }
 }
@@ -356,7 +357,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     SECTION("folder delete")
     {
         REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
-        REQUIRE(media->folders(MediaKind::Image).list().empty());
+        REQUIRE(media->folders(MediaKind::Image).children(std::nullopt).empty());
         // Used by the rundown item: kept on disk, hidden, name kept.
         REQUIRE(std::filesystem::exists(root / "images" / "in-folder-item.png"));
         const auto kept = media->get_file(seventhslide::db::MediaKind::Image, "in-folder-item.png");
@@ -416,7 +417,8 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
 
     // The folders go; the video the service plays stays on disk, hidden.
     REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
-    REQUIRE(media->folders(MediaKind::Video).list().empty());
+    REQUIRE(media->folders(MediaKind::Video).children(std::nullopt).empty());
+    REQUIRE_FALSE(media->folders(MediaKind::Video).get(nested));
     REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
     REQUIRE_FALSE(media->get_file(MediaKind::Video, "used.mp4")->library_visible);
     REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "spare.mp4"));

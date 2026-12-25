@@ -168,7 +168,7 @@ TEST_CASE("A presentation open in PowerPoint is refused, and nothing is left", "
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("error")).toString()
           == QStringLiteral("This presentation is open in PowerPoint. Close it there, then try again."));
-    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
+    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).children(std::nullopt).empty());
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
 }
 
@@ -179,7 +179,7 @@ TEST_CASE("A presentation that makes no pictures makes no folder", "[app][powerp
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("error")).toString()
           == QStringLiteral("PowerPoint made no pictures of the slides."));
-    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
+    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).children(std::nullopt).empty());
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
 }
 
@@ -210,7 +210,7 @@ TEST_CASE("An import can be stopped, and leaves nothing behind", "[app][powerpoi
     powerPoint.cancelImport(job.value(QStringLiteral("id")).toLongLong());
     REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
     CHECK(spy[0][1].toMap().value(QStringLiteral("error")).toString() == QStringLiteral("Stopped"));
-    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
+    CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).children(std::nullopt).empty());
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
     CHECK(powerPoint.jobs().isEmpty());
 }

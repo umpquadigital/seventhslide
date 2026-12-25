@@ -45,8 +45,6 @@ public:
     [[nodiscard]] std::optional<std::string> uid_of(std::int64_t id) const;
     /// The id here of the folder of uid ``uid``; nullopt when there is none.
     [[nodiscard]] std::optional<std::int64_t> id_of(std::string_view uid) const;
-    /// Every folder, in sort order.
-    [[nodiscard]] std::vector<model::Folder> list() const;
     /// ``parent``'s children (the root's when unset), in sort order.
     [[nodiscard]] std::vector<model::Folder> children(std::optional<std::int64_t> parent) const;
 
