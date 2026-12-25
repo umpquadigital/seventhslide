@@ -175,12 +175,21 @@ test('the Bible menu lists the Bibles, the current one marked', async ({ remote 
 });
 
 test('one menu is open at a time', async ({ remote }) => {
+  // Each button says whether its menu is open.
+  const expanded = async (bibles, controller) => {
+    await expect(remote.bibleSelect).toHaveAttribute('aria-expanded', bibles);
+    await expect(remote.controllerMenuButton).toHaveAttribute('aria-expanded', controller);
+  };
+  await expanded('false', 'false');
   await remote.bibleSelect.click();
   await expect(remote.bibleMenu).toBeVisible();
+  await expanded('true', 'false');
   await remote.openControllerMenu();
   await expect(remote.bibleMenu).toBeHidden();
+  await expanded('false', 'true');
   await remote.page.keyboard.press('Escape');
   await expect(remote.controllerMenu).not.toHaveClass(/\bopen\b/);
+  await expanded('false', 'false');
 });
 
 test('the reference field is a whole field, under the Bible menu', async ({ remote }) => {

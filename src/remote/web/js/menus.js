@@ -3,18 +3,21 @@
 // its items closes it. A menu's items are role="menuitem"; anything else in
 // it (a switch, a field) leaves it open.
 
-// Each menu's button and what it does as it opens; the menu open now.
-const menus = new Map();
+// The menu open now, as { menu, button }.
 let shown = null;
 
 /* ``button`` opens and closes ``menu``; ``onOpen`` fills it first. */
-export function wireMenu(button, menu, { onOpen } = {}) {
-  menus.set(menu, { button, onOpen });
-  button.setAttribute('aria-expanded', 'false');
+export function wireMenu(button, menu, onOpen) {
   button.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (shown === menu) closeMenu();
-    else openMenu(menu);
+    const open = menuOpen(menu);
+    closeMenu();
+    if (open) return;
+    onOpen();
+    menu.classList.add('open');
+    button.classList.add('open');
+    button.setAttribute('aria-expanded', 'true');
+    shown = { menu, button };
   });
   // A choice closes it, after the item's own handler has run.
   menu.addEventListener('click', (e) => {
@@ -22,34 +25,24 @@ export function wireMenu(button, menu, { onOpen } = {}) {
   });
 }
 
-function openMenu(menu) {
-  closeMenu();
-  const entry = menus.get(menu);
-  if (entry.onOpen) entry.onOpen();
-  menu.classList.add('open');
-  entry.button.classList.add('open');
-  entry.button.setAttribute('aria-expanded', 'true');
-  shown = menu;
-}
-
 export function closeMenu() {
   if (!shown) return;
-  const { button } = menus.get(shown);
-  shown.classList.remove('open');
+  const { menu, button } = shown;
+  menu.classList.remove('open');
   button.classList.remove('open');
   button.setAttribute('aria-expanded', 'false');
   shown = null;
 }
 
 export function menuOpen(menu) {
-  return shown === menu;
+  return shown?.menu === menu;
 }
 
 /* Escape closes the open menu and gives its button the focus back. Answers
    whether it did, so the key does nothing else. */
 export function menuKeydown(e) {
   if (e.key !== 'Escape' || !shown) return false;
-  const { button } = menus.get(shown);
+  const { button } = shown;
   closeMenu();
   button.focus();
   e.preventDefault();
@@ -59,7 +52,6 @@ export function menuKeydown(e) {
 export function wireMenus() {
   document.addEventListener('click', (e) => {
     if (!shown) return;
-    const { button } = menus.get(shown);
-    if (!shown.contains(e.target) && !button.contains(e.target)) closeMenu();
+    if (!shown.menu.contains(e.target) && !shown.button.contains(e.target)) closeMenu();
   });
 }

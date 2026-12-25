@@ -247,7 +247,7 @@ export function wireBible() {
     $('bibleQuickRef').focus();
     liveBibleSearch();
   };
-  wireMenu($('bibleSelectBtn'), $('bibleMenu'), { onOpen: fillBibleMenu });
+  wireMenu($('bibleSelectBtn'), $('bibleMenu'), fillBibleMenu);
   document.addEventListener('click', (e) => {
     if (!$('bibleSearchField').contains(e.target)) closeBibleSuggest();
   });
