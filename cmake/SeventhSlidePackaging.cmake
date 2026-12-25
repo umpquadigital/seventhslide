@@ -23,7 +23,8 @@
 #      ffmpeg-free's or, swapped in, RPM Fusion's: both give the same libraries.
 #
 # A pre-release's label (SEVENTHSLIDE_VERSION_LABEL) sorts before its release
-# in both: 1.3.0~beta.2 for apt, release 0.beta.2 of 1.3.0 for rpm.
+# in both: 1.3.0~beta.2 for apt, release 0.beta.2 of 1.3.0 for rpm. A release
+# takes CPack's own: the project version, and release 1 for rpm.
 
 if(NOT SEVENTHSLIDE_BUILD_APP OR NOT SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
     return()
@@ -31,15 +32,12 @@ endif()
 
 set(CPACK_PACKAGE_NAME "seventhslide")
 set(CPACK_PACKAGE_VENDOR "SeventhSlide")
-set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Presentation software for churches, schools and events")
 set(CPACK_PACKAGE_DESCRIPTION "Songs, Bible passages, slides, images and video, sent to \
 any number of outputs: displays, desktop windows, virtual cameras, NDI, Blackmagic and SRT.")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://seventhslide.org")
 # Who answers for the packages: the deb's Maintainer field.
-set(SEVENTHSLIDE_PACKAGE_CONTACT "SeventhSlide <webmaster@seventhslide.org>" CACHE STRING
-    "Who answers for the Linux packages, as Name <email>")
-set(CPACK_PACKAGE_CONTACT "${SEVENTHSLIDE_PACKAGE_CONTACT}")
+set(CPACK_PACKAGE_CONTACT "SeventhSlide <webmaster@seventhslide.org>")
 set(CPACK_PACKAGING_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}")
 # The app's install rules alone (component seventhslide), in one package,
 # not those of what is fetched: pugixml would add its headers.
@@ -55,9 +53,7 @@ set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_SOURCE_DIR}/packaging/linux/package_modes.c
 if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
     set(CPACK_GENERATOR "DEB")
     set(CPACK_DEBIAN_FILE_NAME "${SEVENTHSLIDE_PACKAGE_FILE}")
-    if(SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
-        set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}")
-    else()
+    if(NOT SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
         set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}~${SEVENTHSLIDE_VERSION_LABEL}")
     endif()
     set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
@@ -98,16 +94,13 @@ ${_ss_deb_depends}")
 else()
     set(CPACK_GENERATOR "RPM")
     set(CPACK_RPM_FILE_NAME "${SEVENTHSLIDE_PACKAGE_FILE}")
-    if(SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
-        set(CPACK_RPM_PACKAGE_RELEASE "1")
-    else()
+    if(NOT SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
         set(CPACK_RPM_PACKAGE_RELEASE "0.${SEVENTHSLIDE_VERSION_LABEL}")
     endif()
     # .fc43 and so on after the release: the Fedora it was built for.
     set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
     set(CPACK_RPM_PACKAGE_ARCHITECTURE "x86_64")
     set(CPACK_RPM_PACKAGE_GROUP "Applications/Multimedia")
-    set(CPACK_RPM_PACKAGE_URL "https://seventhslide.org")
     # SPDX, as Fedora writes it. NOTICE.md's additional permission (NDI,
     # DeckLink) has no SPDX name, and only adds to what the GPL allows.
     set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
