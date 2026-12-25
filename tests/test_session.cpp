@@ -1905,6 +1905,7 @@ TEST_CASE("A stack's frames are built once for what they show, and again when th
     CHECK(measurer.asked == 0);
     // How the change comes in is read without laying anything out.
     CHECK(session.transition_ms_on(stack.id) == 700);
+    CHECK(session.transition_ms_on("no-such-stack") == 0);
     CHECK(session.content_change_ms_by_output(stack.id).at("out-Main") == 700);
     CHECK(measurer.asked == 0);
     // Fonts that measure otherwise lay the words out otherwise, and back.

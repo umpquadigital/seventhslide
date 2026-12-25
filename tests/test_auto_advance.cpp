@@ -81,7 +81,7 @@ struct TwoStacks {
 
 } // namespace
 
-TEST_CASE("AutoAdvance: an unconfigured stack reports the defaults", "[session][R2.5]")
+TEST_CASE("AutoAdvance: an unconfigured stack reports the defaults", "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -93,7 +93,7 @@ TEST_CASE("AutoAdvance: an unconfigured stack reports the defaults", "[session][
     REQUIRE(session.advancing_stack_ids().empty());
 }
 
-TEST_CASE("AutoAdvance: settings round-trip and list only while enabled", "[session][R2.5]")
+TEST_CASE("AutoAdvance: settings round-trip and list only while enabled", "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -115,7 +115,7 @@ TEST_CASE("AutoAdvance: settings round-trip and list only while enabled", "[sess
     REQUIRE(session.advancing_stack_ids().empty());
 }
 
-TEST_CASE("AutoAdvance: a disabled stack never ticks", "[session][R2.5]")
+TEST_CASE("AutoAdvance: a disabled stack never ticks", "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -128,7 +128,7 @@ TEST_CASE("AutoAdvance: a disabled stack never ticks", "[session][R2.5]")
     REQUIRE_FALSE(tick.exhausted);
 }
 
-TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][R2.5]")
+TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -160,7 +160,8 @@ TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][R
     REQUIRE_FALSE(session.auto_advance(id).enabled);
 }
 
-TEST_CASE("AutoAdvance: loop rewinds within the item instead of stopping", "[session][R2.5]")
+TEST_CASE("AutoAdvance: loop rewinds within the item instead of stopping",
+          "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -185,7 +186,8 @@ TEST_CASE("AutoAdvance: loop rewinds within the item instead of stopping", "[ses
     REQUIRE(session.advancing_stack_ids() == std::vector<std::string>{id});
 }
 
-TEST_CASE("AutoAdvance: a stack's auto-advance stays on its item in a service", "[session][R2.5]")
+TEST_CASE("AutoAdvance: a stack's auto-advance stays on its item in a service",
+          "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -206,7 +208,7 @@ TEST_CASE("AutoAdvance: a stack's auto-advance stays on its item in a service", 
     CHECK_FALSE(session.auto_advance(id).enabled);
 }
 
-TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session][R2.5]")
+TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session][auto-advance]")
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
@@ -224,30 +226,6 @@ TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session]
     REQUIRE(ids[0] == id);
     // Idempotent: a second prune finds nothing left to drop.
     REQUIRE_FALSE(session.prune_auto_advance());
-}
-
-TEST_CASE("A slide's time counts from the end of its transition", "[session][auto-advance][transition]")
-{
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(
-        oc, {{"transitions",
-              seventhslide::test::every_transition(
-                  {seventhslide::model::TransitionType::Fade, 800})}});
-    session.set_outputs({oc});
-    const Song song{.title = "Steady", .lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n",
-                    .verse_order = "v1"};
-    session.play_song(song);
-    const auto stack = session.focused_stack_id();
-    CHECK(session.transition_ms_on(stack) == 800);
-
-    // A theme that cuts: nothing to wait for.
-    seventhslide::test::set_look(oc, {{"transitions", seventhslide::test::every_transition({})}});
-    session.set_outputs({oc});
-    session.play_song(song);
-    CHECK(session.transition_ms_on(stack) == 0);
-    CHECK(session.transition_ms_on("no-such-stack") == 0);
 }
 
 TEST_CASE("A stack's row follows its item through edits, and goes with what it showed",
