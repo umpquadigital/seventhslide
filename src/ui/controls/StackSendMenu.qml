@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import SeventhSlide
-import "../js/Stacks.js" as Stacks
 
 // "Send to": the type default, then every stack, the chosen one marked. What
 // picking one does is the caller's (``picked``); the menu closes itself.
@@ -38,7 +37,7 @@ AppMenu {
         delegate: StackMenuRow {
             id: stackRow
             required property var modelData
-            label: Stacks.displayName(stackRow.modelData)
+            label: stackRow.modelData.name
             chosen: !menu.mixed && menu.chosenId === stackRow.modelData.id
             iconSource: Icons.url(stackRow.modelData.icon, stackRow.glyphInk, 2)
             onClicked: {

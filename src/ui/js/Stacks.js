@@ -5,7 +5,3 @@
 function findById(stacks, id) {
     return (stacks || []).find(stack => stack.id === id) || null
 }
-
-function displayName(stack) {
-    return stack ? (stack.name || stack.id) : ""
-}
