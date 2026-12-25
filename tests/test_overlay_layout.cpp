@@ -816,14 +816,13 @@ TEST_CASE("A live frame arrives measured", "[scene][metrics]")
 {
     ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
+    seventhslide::model::OutputConfig main{.name = "Main"};
     (void)seventhslide::theme::seed_default_themes(main);
     session.set_outputs({main});
-    seventhslide::model::Song song;
-    song.title = "Measured";
-    song.lyrics = "[V1]\nAmazing grace how sweet the sound\nThat saved a wretch like me";
-    song.verse_order = "t1 v1";
+    const seventhslide::model::Song song{.title = "Measured",
+                                         .lyrics = "[V1]\nAmazing grace how sweet the sound\n"
+                                                   "That saved a wretch like me",
+                                         .verse_order = "t1 v1"};
     session.play_song(song, std::string(seventhslide::model::k_default_stack_id));
 
     bool saw_text = false;

@@ -44,11 +44,7 @@ void write_png(const fs::path& path, const QColor& color, int width, int height)
 
 model::Song song(const char* title, const char* lyrics, const char* order)
 {
-    model::Song s;
-    s.title = title;
-    s.lyrics = lyrics;
-    s.verse_order = order;
-    return s;
+    return {.title = title, .lyrics = lyrics, .verse_order = order};
 }
 
 }  // namespace
@@ -86,12 +82,7 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
 
     std::vector<model::BibleVerse> verses;
     const auto verse = [&verses](const char* book, int chapter, int num, const char* text) {
-        model::BibleVerse v;
-        v.book = book;
-        v.chapter = chapter;
-        v.verse_num = num;
-        v.text = text;
-        verses.push_back(v);
+        verses.push_back({.book = book, .chapter = chapter, .verse_num = num, .text = text});
     };
     verse("Psalms", 23, 1, "The Lord is my shepherd; I shall not want.");
     verse("Psalms", 23, 2, "He makes me lie down in green pastures.");
@@ -193,12 +184,7 @@ std::string record_uid(app::SessionFacade& facade, std::string_view table, std::
 
 model::OutputConfig make_output(std::string name)
 {
-    model::OutputConfig oc;
-    oc.id = "out-" + name;
-    oc.name = std::move(name);
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    return oc;
+    return {.id = "out-" + name, .name = std::move(name)};
 }
 
 model::Song demo_song()

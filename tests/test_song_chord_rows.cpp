@@ -89,11 +89,8 @@ constexpr const char* k_long_line =
 [[nodiscard]] seventhslide::build::SongChords chords_of(const char* key, int transpose, int capo,
                                                         Spelling spelling = Spelling::Auto)
 {
-    seventhslide::model::Song song;
-    song.key = key;
-    song.transpose = transpose;
-    song.play_spelling = spelling;
-    song.capo = capo;
+    const seventhslide::model::Song song{.key = key, .transpose = transpose, .capo = capo,
+                                         .play_spelling = spelling};
     return {seventhslide::layout::song_transposition(song),
             seventhslide::layout::capo_shapes_transposition(song)};
 }
@@ -318,9 +315,7 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
 {
     // The chip's one active line is a 75 px row. The next chip's line is two.
     auto slide_lines = [](int height) {
-        seventhslide::model::OutputConfig oc;
-        oc.name = "Main";
-        oc.id = "out-main";
+        seventhslide::model::OutputConfig oc{.id = "out-main", .name = "Main"};
         auto look = chord_look(400, height);
         look["follow_lines"] = 1;
         look["fluid_slides"] = true;

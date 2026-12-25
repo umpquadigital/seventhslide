@@ -42,9 +42,7 @@ TEST_CASE("output_library sanitizes and uniquifies names", "[model]")
     REQUIRE(sanitize_output_name(" . / . ") == "Output");
     REQUIRE(sanitize_output_name("") == "Output");
 
-    std::vector<OutputConfig> outs;
-    outs.push_back(OutputConfig{});
-    outs.back().name = "Main";
+    const std::vector<OutputConfig> outs{{.name = "Main"}};
     REQUIRE(unique_output_name("Main", outs) == "Main 2");
     REQUIRE(unique_output_name("main", outs) == "main 2");
     REQUIRE(unique_output_name("Main", outs, 0) == "Main");
@@ -69,8 +67,7 @@ TEST_CASE("unique_output_name numbers a long name from its 60-character cut", "[
 
     // Numbering skips taken numbers, ignoring case.
     outs[0].name = "Main";
-    outs.push_back(OutputConfig{});
-    outs.back().name = "main 2";
+    outs.push_back({.name = "main 2"});
     REQUIRE(unique_output_name("MAIN", outs) == "MAIN 3");
 }
 
@@ -91,8 +88,7 @@ TEST_CASE("An output name is cut between characters, never inside one", "[model]
     // Taken, it is numbered from the whole characters in its first 60 bytes.
     const std::string name = "a" + wide.substr(0, 63);
     REQUIRE(sanitize_output_name(name) == name);
-    std::vector<OutputConfig> outs(1);
-    outs[0].name = name;
+    const std::vector<OutputConfig> outs{{.name = name}};
     const auto numbered = unique_output_name(name, outs);
     CHECK(numbered == name.substr(0, 58) + " 2");
     CHECK(seventhslide::util::is_valid_utf8(numbered));

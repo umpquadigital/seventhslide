@@ -280,11 +280,9 @@ TEST_CASE("Global blank and freeze set the toggle of every output not exempt", "
                 INFO("own " << own << ", global " << global << ", exempt " << exempt);
                 ApproxTextMeasurer measurer;
                 Session session(measurer);
-                OutputConfig oc;
-                oc.id = k_projector;
-                oc.name = "Projector";
-                oc.exempt_from_global_blank = exempt;
-                oc.exempt_from_global_freeze = exempt;
+                const OutputConfig oc{.id = k_projector, .name = "Projector",
+                                      .exempt_from_global_blank = exempt,
+                                      .exempt_from_global_freeze = exempt};
                 session.set_outputs({oc});
                 if (own) {
                     REQUIRE(session.toggle_output_blank(k_projector));
@@ -325,14 +323,9 @@ TEST_CASE("Global blank and freeze leave exempt outputs and outputs off alone", 
     ApproxTextMeasurer measurer;
     Session session(measurer);
     OutputConfig projector{.id = k_projector, .name = "Projector"};
-    OutputConfig stage;
-    stage.id = k_stage;
-    stage.name = "Stage";
-    stage.exempt_from_global_blank = true;
-    stage.exempt_from_global_freeze = true;
-    OutputConfig lobby;
-    lobby.id = "out-lobby";
-    lobby.name = "Lobby";
+    const OutputConfig stage{.id = k_stage, .name = "Stage", .exempt_from_global_blank = true,
+                             .exempt_from_global_freeze = true};
+    const OutputConfig lobby{.id = "out-lobby", .name = "Lobby"};
     session.set_outputs({projector, stage, lobby});
     REQUIRE(session.set_output_on("out-lobby", false));
 
@@ -518,10 +511,7 @@ struct BackgroundShow {
     /// Play a song on ``stack_id`` that picks background theme ``bg`` itself.
     void play_song_over(const char* bg, const std::string& stack_id)
     {
-        Song song;
-        song.title = "Hymn";
-        song.lyrics = "---[Verse:1]---\nPraise\n";
-        song.verse_order = "TH1 v1";
+        Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "TH1 v1"};
         nlohmann::json picks;
         picks[k_projector]["song"]["bg"] = bg;
         picks[k_stage]["song"]["bg"] = bg;
@@ -616,16 +606,14 @@ TEST_CASE("A blank takes background themes only: a Freeform slide's own and medi
 
     SECTION("a picture is over black")
     {
-        LiveMediaContent media;
-        media.kind = ContentKind::Image;
-        media.data = {{"filename", "pic.jpg"}};
+        const LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
         show.session.play_media(media, k_main);
     }
     SECTION("a Freeform slide has its own")
     {
-        seventhslide::session::LiveFreeformContent live;
-        live.name = "Welcome";
-        live.document = seventhslide::freeform::make_document("Welcome", {k_projector});
+        seventhslide::session::LiveFreeformContent live{
+            .name = "Welcome",
+            .document = seventhslide::freeform::make_document("Welcome", {k_projector})};
         REQUIRE_FALSE(live.document.decks.empty());
         REQUIRE_FALSE(live.document.decks.front().slides.empty());
         auto& own = live.document.decks.front().slides.front().background;

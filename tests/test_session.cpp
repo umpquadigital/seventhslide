@@ -60,10 +60,7 @@ const std::string main_id{seventhslide::model::k_default_stack_id};
 /// The output "Main", with the id "out-main".
 [[nodiscard]] OutputConfig main_output()
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    return oc;
+    return {.id = "out-main", .name = "Main"};
 }
 
 /// Add a stack to ``session``, in front of those it has. ``behind_main`` puts it
@@ -102,10 +99,9 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
         Session session(g_measurer);
         session.set_outputs({oc_from_oracle(oracle.at("outputs").at(0))});
 
-        Song song;
-        song.title = oracle.at("input").value("title", "");
-        song.lyrics = oracle.at("input").at("lyrics").get<std::string>();
-        song.verse_order = oracle.at("input").value("verse_order", "");
+        const Song song{.title = oracle.at("input").value("title", ""),
+                        .lyrics = oracle.at("input").at("lyrics").get<std::string>(),
+                        .verse_order = oracle.at("input").value("verse_order", "")};
         session.play_song(song);
         REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Song);
         REQUIRE(session.has_build());
@@ -192,15 +188,11 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
     oc.category_defaults = {{"song", {{"theme", "t1"}, {"bg", "b1"}}}};
     session.set_outputs({oc});
 
-    ServiceItem song_item;
-    song_item.item_type = "song";
-    song_item.item_id = 1;
-    song_item.data = {
-        {"title", "Hi"},
-        {"lyrics", "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n"},
-        {"verse_order", "v1"},
-        {"theme_map", json::object()},
-    };
+    const ServiceItem song_item{.item_id = 1, .item_type = "song",
+                                .data = {{"title", "Hi"},
+                                         {"lyrics", "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n"},
+                                         {"verse_order", "v1"},
+                                         {"theme_map", json::object()}}};
 
     auto doc = seventhslide::freeform::make_document("Welcome", {"out-main"});
     seventhslide::freeform::Object text;
@@ -210,10 +202,9 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
     doc.fields["title"] = "Hello";
     seventhslide::freeform::normalize(doc);
 
-    ServiceItem freeform_item;
-    freeform_item.item_type = std::string{seventhslide::model::k_item_type_freeform};
-    freeform_item.item_id = 2;
-    freeform_item.data = {{"name", "Welcome"}, {"document", doc.to_json()}};
+    const ServiceItem freeform_item{.item_id = 2,
+                                    .item_type = std::string{seventhslide::model::k_item_type_freeform},
+                                    .data = {{"name", "Welcome"}, {"document", doc.to_json()}}};
 
     session.open_service(10,
                          seventhslide::theme::service_themes_from_json(
@@ -256,10 +247,10 @@ TEST_CASE("The rundown's revision moves when another service opens, or its items
 {
     ApproxTextMeasurer measurer;
     Session session(measurer);
-    ServiceItem hymn;
-    hymn.item_id = 1;
-    hymn.item_type = "song";
-    hymn.data = {{"title", "Hymn"}, {"lyrics", "---[Verse:1]---\nOne\n"}, {"verse_order", "v1"}};
+    const ServiceItem hymn{.item_id = 1, .item_type = "song",
+                           .data = {{"title", "Hymn"},
+                                    {"lyrics", "---[Verse:1]---\nOne\n"},
+                                    {"verse_order", "v1"}}};
     ServiceItem notice = hymn;
     notice.item_id = 2;
     notice.data["title"] = "Notice";
@@ -304,15 +295,11 @@ TEST_CASE("An output switched off is left out of the build; media clears slides"
 
     auto main = main_output();
     seventhslide::test::set_look(main, {{"width_px", 800}, {"height_px", 600}});
-    OutputConfig fold;
-    fold.name = "Fold";
-    fold.id = "out-fold";
+    OutputConfig fold{.id = "out-fold", .name = "Fold"};
     seventhslide::test::set_look(fold, {{"width_px", 800}, {"height_px", 600}});
     session.set_outputs({main, fold});
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n", .verse_order = "v1"};
     session.play_song(song);
     const int lines = session.focused_stack().program.player().total_lines();
     REQUIRE(lines >= 2);
@@ -360,11 +347,8 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}});
     session.set_outputs({oc});
 
-    seventhslide::model::BiblePassage bible;
-    bible.chapter = 3;
-    bible.verses = {{16, "For God so loved the world."}};
-    bible.ref = "John 3:16";
-    bible.version = "KJV";
+    const seventhslide::model::BiblePassage bible{.chapter = 3, .ref = "John 3:16", .version = "KJV",
+                                                  .verses = {{16, "For God so loved the world."}}};
     session.play_bible(bible);
     REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Bible);
     REQUIRE(session.focused_stack().program.bible_mode_active());
@@ -438,9 +422,7 @@ TEST_CASE("Session service image item loads playlist", "[session]")
     Session session(g_measurer);
     session.set_outputs({main_output()});
 
-    ServiceItem img;
-    img.item_type = "image";
-    img.data = {{"filename", "solo.jpg"}};
+    const ServiceItem img{.item_type = "image", .data = {{"filename", "solo.jpg"}}};
 
     session.open_service(1, {}, {img});
     REQUIRE(session.select_service_item(0));
@@ -464,15 +446,13 @@ TEST_CASE("A rundown item's own picks are the content tier, for its own category
     oc.category_defaults = {{"media", {{"theme", "m-default"}}}};
     session.set_outputs({oc});
 
-    ServiceItem own;
-    own.item_type = "image";
-    own.data = {{"filename", "a.jpg"},
-                {"theme_map", {{"out-main", {{"media", {{"theme", "m-item"}}}}}}}};
+    const ServiceItem own{.item_type = "image",
+                          .data = {{"filename", "a.jpg"},
+                                   {"theme_map", {{"out-main", {{"media", {{"theme", "m-item"}}}}}}}}};
     // A picture takes no song theme: its map's song pick is not what it plays under.
-    ServiceItem other;
-    other.item_type = "image";
-    other.data = {{"filename", "b.jpg"},
-                  {"theme_map", {{"out-main", {{"song", {{"theme", "m-item"}}}}}}}};
+    const ServiceItem other{.item_type = "image",
+                            .data = {{"filename", "b.jpg"},
+                                     {"theme_map", {{"out-main", {{"song", {{"theme", "m-item"}}}}}}}}};
     session.open_service(1,
                          seventhslide::theme::service_themes_from_json(
                              json{{"out-main", {{"media", {{"theme", "m-service"}}}}}}),
@@ -495,23 +475,18 @@ TEST_CASE("What a lost live source shows is each output's media theme's, by the 
           "[session][theme][live]")
 {
     Session session(g_measurer);
-    const auto output = [](std::string id) {
-        OutputConfig oc;
-        oc.name = id;
-        oc.id = std::move(id);
-        oc.media_themes = {ThemeEntry{"holds", "Holds", json::object()},
-                           ThemeEntry{"clears", "Clears", {{"live_signal_loss", "clear"}}}};
-        oc.category_defaults = {{"media", {{"theme", "holds"}}}};
-        return oc;
+    const auto output = [](const std::string& id) {
+        return OutputConfig{.id = id, .name = id,
+                            .media_themes = {ThemeEntry{"holds", "Holds", json::object()},
+                                             ThemeEntry{"clears", "Clears", {{"live_signal_loss", "clear"}}}},
+                            .category_defaults = {{"media", {{"theme", "holds"}}}}};
     };
     OutputConfig room = output("room");
     const OutputConfig stream = output("stream");
     session.set_outputs({room, stream});
 
     const auto pick = [](const char* theme) { return json{{"media", {{"theme", theme}}}}; };
-    ServiceItem plain;
-    plain.item_type = "live";
-    plain.data = {{"kind", "ndi"}, {"name", "CAM"}};
+    const ServiceItem plain{.item_type = "live", .data = {{"kind", "ndi"}, {"name", "CAM"}}};
     ServiceItem own = plain;
     own.data["theme_map"] = {{"stream", pick("holds")}};
     session.open_service(1, {}, {plain, own});
@@ -595,13 +570,10 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
     session.set_outputs({oc});
     session.set_ccli_licence_number("999");
 
-    Song song;
-    song.title = "Hi";
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n---[Chorus:1]---\nSing\n";
-    song.verse_order = "v1 c1";
-    song.show_copyright = true;
-    song.authors = {"Writer"};
-    song.copyright = "© Test";
+    Song song{.title = "Hi",
+              .lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n---[Chorus:1]---\nSing\n",
+              .verse_order = "v1 c1", .authors = {"Writer"}, .copyright = "© Test",
+              .show_copyright = true};
     session.play_song(std::move(song));
 
     REQUIRE(session.focused_stack().program.scene_extras().values.at("authors") == "Writer");
@@ -630,11 +602,8 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
     session.set_outputs({oc});
     session.set_ccli_licence_number("111");
 
-    Song song;
-    song.title = "Hi";
-    song.lyrics = "---[Verse:1]---\nOne\n";
-    song.verse_order = "t1 v1";
-    song.show_copyright = true;
+    Song song{.title = "Hi", .lyrics = "---[Verse:1]---\nOne\n", .verse_order = "t1 v1",
+              .show_copyright = true};
     session.play_song(std::move(song));
 
     const auto title_text = [&] {
@@ -657,9 +626,7 @@ TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[
 {
     ApproxTextMeasurer measurer;
     Session session(measurer);
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     auto design = seventhslide::test::design_of(oc);
     auto box = seventhslide::test::title_text_element("{alert-message}");
@@ -667,9 +634,7 @@ TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[
     seventhslide::test::add_element(design.song, box);
     seventhslide::test::use_design(oc, design);
     session.set_outputs({oc});
-    Song song;
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n", .verse_order = "v1"};
     session.play_song(song);
     const auto shown = [&] { return element_text(session.scene_frames().at(0), "te_message"); };
     CHECK(shown().empty());
@@ -701,18 +666,13 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 {
     Session session(g_measurer);
     auto main = main_output();
-    OutputConfig lt;
-    lt.name = "Lower Third";
-    lt.id = "out-lt";
-    OutputConfig hidden;
-    hidden.name = "Fold";
-    hidden.id = "out-fold";
+    const OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
+    const OutputConfig hidden{.id = "out-fold", .name = "Fold"};
     session.set_outputs({main, lt, hidden});
 
     const auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
-    LiveFreeformContent live;
-    live.name = "Welcome";
-    live.document = seventhslide::freeform::Document::from_json(j);
+    LiveFreeformContent live{.name = "Welcome",
+                             .document = seventhslide::freeform::Document::from_json(j)};
     session.play_freeform(std::move(live));
     REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Freeform);
     REQUIRE(session.focused_stack().program.freeform_mode_active());
@@ -746,14 +706,11 @@ TEST_CASE("Session play_freeform line-control fortress spans", "[session][freefo
 {
     Session session(g_measurer);
     auto main = main_output();
-    OutputConfig lt;
-    lt.name = "Lower Third";
-    lt.id = "out-lt";
+    const OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
     session.set_outputs({main, lt});
 
     const auto j = load_json(fixtures_dir("freeform") / "line_control_fortress.json");
-    LiveFreeformContent live;
-    live.document = seventhslide::freeform::Document::from_json(j);
+    LiveFreeformContent live{.document = seventhslide::freeform::Document::from_json(j)};
     session.play_freeform(std::move(live));
     REQUIRE(session.focused_stack().program.player().total_lines() == 8);
     REQUIRE(session.focused_stack().program.last_build().outputs[0].line_to_slide
@@ -781,16 +738,12 @@ TEST_CASE("Session freeze holds the paint packet while the cursor moves", "[sess
 
     auto main = main_output();
     seventhslide::test::set_look(main, {{"width_px", 1000}, {"height_px", 800}});
-    OutputConfig fold;
-    fold.name = "Fold";
-    fold.id = "out-fold";
+    OutputConfig fold{.id = "out-fold", .name = "Fold", .exempt_from_global_freeze = true};
     seventhslide::test::set_look(fold, {{"width_px", 800}, {"height_px", 600}});
-    fold.exempt_from_global_freeze = true;
     session.set_outputs({main, fold});
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n",
+                    .verse_order = "v1"};
     session.play_song(song);
     REQUIRE(session.focused_stack().program.player().total_lines() >= 3);
 
@@ -852,9 +805,7 @@ TEST_CASE("Session freeze holds the paint packet while the cursor moves", "[sess
     REQUIRE(first_line_text(frames[0]) == frozen_text);
     REQUIRE_FALSE(frames[1].is_frozen);
 
-    Song other;
-    other.lyrics = "---[Verse:1]---\nAlpha\n[---][---]\nBeta\n";
-    other.verse_order = "v1";
+    const Song other{.lyrics = "---[Verse:1]---\nAlpha\n[---][---]\nBeta\n", .verse_order = "v1"};
     session.play_song(other);
     frames = session.scene_frames();
     REQUIRE(frames[0].is_frozen);
@@ -876,10 +827,7 @@ TEST_CASE("Session composites two occupied stacks back to front", "[session][sta
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
-    Song song;
-    song.title = "Hymn";
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
+    Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     session.play_song(std::move(song), main_id);
 
     auto frames = session.scene_frames();
@@ -939,10 +887,8 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     CHECK_FALSE(session.set_preview_stacks({main_id}));
 
     // Something live and something cued. The outputs show only the live one.
-    Song song;
-    song.title = "Be Thou My Vision";
-    song.lyrics = "---[Verse:1]---\nBe thou my vision\n";
-    song.verse_order = "v1";
+    Song song{.title = "Be Thou My Vision", .lyrics = "---[Verse:1]---\nBe thou my vision\n",
+              .verse_order = "v1"};
     session.play_song(song, main_id, seventhslide::session::Land::Live);
     auto* stack = session.find_stack(main_id);
     song.title = "The Church's One Foundation";
@@ -982,17 +928,11 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
 
     const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
-    OutputConfig sanctuary;
-    sanctuary.name = "Sanctuary";
-    sanctuary.enabled_stack_ids = {main_id};
-    OutputConfig foyer;
-    foyer.name = "Foyer";
-    foyer.enabled_stack_ids = {added.id};
+    const OutputConfig sanctuary{.name = "Sanctuary", .enabled_stack_ids = {main_id}};
+    const OutputConfig foyer{.name = "Foyer", .enabled_stack_ids = {added.id}};
     session.set_outputs({sanctuary, foyer});
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
+    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     session.play_song(std::move(song), main_id);
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
@@ -1013,11 +953,8 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
 
     const auto added = add_stack(session, "Titles", "titles");
 
-    OutputConfig sanctuary;
-    sanctuary.name = "Sanctuary";
-    OutputConfig thirds;
-    thirds.name = "Lower Thirds";
-    thirds.disabled_content_types = {"video", "image"};
+    const OutputConfig sanctuary{.name = "Sanctuary"};
+    const OutputConfig thirds{.name = "Lower Thirds", .disabled_content_types = {"video", "image"}};
     session.set_outputs({sanctuary, thirds});
 
     session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
@@ -1029,9 +966,7 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     CHECK(frames[1].mode == seventhslide::scene::SceneMode::Empty);
 
     // A song above it shows on both; only one has the video under it.
-    Song song;
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
+    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     session.play_song(std::move(song), added.id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1042,9 +977,8 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     CHECK(frames[1].stacked_below.empty());
 
     // An image is not a video.
-    LiveMediaContent image;
-    image.kind = seventhslide::model::ContentKind::Image;
-    image.data = {{"filename", "loop.jpg"}};
+    LiveMediaContent image{.kind = seventhslide::model::ContentKind::Image,
+                           .data = {{"filename", "loop.jpg"}}};
     session.play_media(std::move(image), main_id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1062,9 +996,7 @@ TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[se
     REQUIRE(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
 
     // What the stack holds is what is judged, whatever it plays meanwhile.
-    Song song;
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
+    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     session.play_song(std::move(song), main_id);
     session.outputs().front().disabled_content_types = {"song"};
     CHECK(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
@@ -1089,9 +1021,7 @@ TEST_CASE("An output with no size of its own presents every frame on the referen
     CHECK(empty.canvas_height == reference.height);
 
     // Something live: its frame, on the same canvas.
-    Song song;
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
+    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     session.play_song(std::move(song), main_id);
     const auto live = session.scene_frames().at(0);
     REQUIRE(live.mode != seventhslide::scene::SceneMode::Empty);
@@ -1126,24 +1056,20 @@ TEST_CASE("Session video background plays unless a content video is on top of th
 
     const auto added = add_stack(session, "Top", "titles");
 
-    OutputConfig sanctuary;
-    sanctuary.name = "Sanctuary";
-    sanctuary.bg_themes = {ThemeEntry{"b1",
-                                      "Motion",
-                                      {{"background_type", "video"},
-                                       {"background_video", "/static/loop.mp4"},
-                                       {"background_color", ""}}}};
-    sanctuary.category_defaults = {{"song", {{"bg", "b1"}}}};
+    const OutputConfig sanctuary{.name = "Sanctuary",
+                                 .bg_themes = {ThemeEntry{"b1",
+                                                          "Motion",
+                                                          {{"background_type", "video"},
+                                                           {"background_video", "/static/loop.mp4"},
+                                                           {"background_color", ""}}}},
+                                 .category_defaults = {{"song", {{"bg", "b1"}}}}};
     OutputConfig thirds = sanctuary;
     thirds.name = "Lower Thirds";
     thirds.disabled_content_types = {"video"};
     session.set_outputs({sanctuary, thirds});
 
     const auto song = [] {
-        Song s;
-        s.lyrics = "---[Verse:1]---\nPraise\n";
-        s.verse_order = "v1";
-        return s;
+        return Song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
     };
     const auto video = [] {
         return LiveMediaContent{ContentKind::Video, {{"filename", "clip.mp4"}}};
@@ -1188,16 +1114,13 @@ TEST_CASE("Session auto-advance and select keep focus", "[session][stacks]")
 
     const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
-    Song lobby_song;
-    lobby_song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    lobby_song.verse_order = "v1";
+    const Song lobby_song{.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n",
+                          .verse_order = "v1"};
     session.play_song(lobby_song, added.id);
     REQUIRE(session.focused_stack_id() == added.id);
     REQUIRE(session.focused_stack().program.player().line_cursor() == 0);
 
-    Song main_song;
-    main_song.lyrics = "---[Verse:1]---\nAlpha\n[---][---]\nBeta\n";
-    main_song.verse_order = "v1";
+    const Song main_song{.lyrics = "---[Verse:1]---\nAlpha\n[---][---]\nBeta\n", .verse_order = "v1"};
     session.play_song(main_song, main_id);
     REQUIRE(session.focused_stack_id() == main_id);
 
@@ -1209,12 +1132,11 @@ TEST_CASE("Session auto-advance and select keep focus", "[session][stacks]")
         REQUIRE(session.focused_stack_id() == main_id);
     }
 
-    ServiceItem item;
-    item.item_type = "song";
-    item.data = {{"title", "LobbyLoop"},
-                 {"lyrics", "---[Verse:1]---\nLoopA\n[---][---]\nLoopB\n"},
-                 {"verse_order", "v1"},
-                 {"stack_id", added.id}};
+    const ServiceItem item{.item_type = "song",
+                           .data = {{"title", "LobbyLoop"},
+                                    {"lyrics", "---[Verse:1]---\nLoopA\n[---][---]\nLoopB\n"},
+                                    {"verse_order", "v1"},
+                                    {"stack_id", added.id}}};
     session.open_service(1, {}, {item});
     session.play_song(main_song, main_id);
     const auto focused_before = session.focused_stack_id();
@@ -1231,19 +1153,15 @@ TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[se
     const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
     session.arm_send_to(added.id);
 
-    Song library_song;
-    library_song.lyrics = "---[Verse:1]---\nLib\n";
-    library_song.verse_order = "v1";
+    const Song library_song{.lyrics = "---[Verse:1]---\nLib\n", .verse_order = "v1"};
     session.play_song(library_song);
     REQUIRE(session.focused_stack_id() == added.id);
 
-    ServiceItem pinned;
-    pinned.item_id = 1;
-    pinned.item_type = "song";
-    pinned.data = {{"title", "Pinned"},
-                   {"lyrics", "---[Verse:1]---\nOne\n"},
-                   {"verse_order", "v1"},
-                   {"stack_id", main_id}};
+    const ServiceItem pinned{.item_id = 1, .item_type = "song",
+                             .data = {{"title", "Pinned"},
+                                      {"lyrics", "---[Verse:1]---\nOne\n"},
+                                      {"verse_order", "v1"},
+                                      {"stack_id", main_id}}};
     session.open_service(1, {}, {pinned});
     REQUIRE(session.select_service_item(0));
     REQUIRE(session.focused_stack_id() == main_id);
@@ -1266,21 +1184,14 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     // picture too.
     std::vector<ServiceItem> rows;
     for (int i = 1; i <= 3; ++i) {
-        ServiceItem song;
-        song.item_id = i;
-        song.item_type = "song";
-        song.data = {{"title", "Hymn " + std::to_string(i)},
-                     {"lyrics", "---[Verse:1]---\nOne\n"},
-                     {"verse_order", "v1"},
-                     {"stack_id", main_id}};
-        rows.push_back(song);
+        rows.push_back({.item_id = i, .item_type = "song",
+                        .data = {{"title", "Hymn " + std::to_string(i)},
+                                 {"lyrics", "---[Verse:1]---\nOne\n"},
+                                 {"verse_order", "v1"},
+                                 {"stack_id", main_id}}});
     }
     seventhslide::model::set_actions(rows[2], {seventhslide::model::PlayAction{4}});
-    ServiceItem picture;
-    picture.item_id = 4;
-    picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}};
-    rows.push_back(picture);
+    rows.push_back({.item_id = 4, .item_type = "image", .data = {{"filename", "loop.jpg"}}});
     session.open_service(1, {}, rows);
     REQUIRE(session.select_service_item(0));
     REQUIRE(session.service_item_index() == 0);
@@ -1350,11 +1261,7 @@ struct AudioSession {
 
 Song one_line_song()
 {
-    Song song;
-    song.title = "Hymn";
-    song.lyrics = "---[Verse:1]---\nOne\n";
-    song.verse_order = "v1";
-    return song;
+    return {.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"};
 }
 
 }  // namespace
@@ -1378,9 +1285,7 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
     // Stands in for the facade loading the owner's clip.
     REQUIRE(back_player.load("back.mp4", false));
 
-    Song song;
-    song.lyrics = "---[Verse:1]---\nOne\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"};
     session.play_song(song, lobby.id);
     session.attach_players();
     REQUIRE(session.focused_stack_id() == lobby.id);
@@ -1593,10 +1498,7 @@ TEST_CASE("Each video or audio item is one instance while it stays", "[session][
     REQUIRE(bed->media_instance() != first);
 
     // An edit of the service row it plays from keeps it playing, as itself.
-    ServiceItem item;
-    item.item_id = 7;
-    item.item_type = "audio";
-    item.data = {{"filename", "hymn.mp3"}};
+    ServiceItem item{.item_id = 7, .item_type = "audio", .data = {{"filename", "hymn.mp3"}}};
     session.open_service(1, {}, {item});
     REQUIRE(session.select_service_item(0));
     const auto served = bed->media_instance();
@@ -1765,11 +1667,9 @@ TEST_CASE("Session refresh_freeform updates only stacks playing that library ite
     const auto lobby = add_stack(session, "Lobby", "info");
 
     const auto library_freeform = [](std::int64_t id, const std::string& name) {
-        LiveFreeformContent live;
-        live.name = name;
-        live.document = seventhslide::freeform::make_document(name, {"out-main"});
-        live.library_id = id;
-        return live;
+        return LiveFreeformContent{.name = name,
+                                   .document = seventhslide::freeform::make_document(name, {"out-main"}),
+                                   .library_id = id};
     };
 
     // Item 7 on the back stack, item 8 on the (focused) front one.
@@ -1838,11 +1738,8 @@ private:
 {
     std::vector<OutputConfig> outputs;
     for (const auto& [name, width] : {std::pair{"Main", 1920}, std::pair{"Stage", 1280}}) {
-        OutputConfig oc;
-        oc.name = name;
-        oc.id = std::string("out-") + name;
-        oc.canvas_width = width;
-        oc.canvas_height = width * 9 / 16;
+        OutputConfig oc{.id = std::string("out-") + name, .name = name, .canvas_width = width,
+                        .canvas_height = width * 9 / 16};
         auto style = seventhslide::test::flat_style({{"font_size", 56}});
         seventhslide::theme::set_context_transition(style, seventhslide::theme::ElementContext::Song,
                                             {.type = seventhslide::model::TransitionType::Fade,
@@ -1861,9 +1758,8 @@ TEST_CASE("A stack's frames are built once for what they show, and again when th
     CountingMeasurer measurer;
     Session session(measurer);
     session.set_outputs(two_song_outputs());
-    Song song;
-    song.lyrics = "---[Verse:1]---\nOne line of words\n[---][---]\nTwo\n[---][---]\nThree\n";
-    song.verse_order = "v1";
+    const Song song{.lyrics = "---[Verse:1]---\nOne line of words\n[---][---]\nTwo\n[---][---]\nThree\n",
+                    .verse_order = "v1"};
     session.play_song(song);
     auto& stack = session.focused_stack().program;
 
@@ -1959,10 +1855,8 @@ TEST_CASE("An edit of whether a playing video loops reaches its frame", "[sessio
     auto oc = main_output();
     seventhslide::test::set_look(oc, {{"video_enabled", true}});
     session.set_outputs({oc});
-    ServiceItem row;
-    row.item_id = 7;
-    row.item_type = "video";
-    row.data = {{"filename", "clip.mp4"}, {"loop", false}};
+    ServiceItem row{.item_id = 7, .item_type = "video",
+                    .data = {{"filename", "clip.mp4"}, {"loop", false}}};
     session.open_service(1, {}, {row});
     REQUIRE(session.select_service_item(0));
     REQUIRE_FALSE(session.scene_frames().at(0).video->loop);

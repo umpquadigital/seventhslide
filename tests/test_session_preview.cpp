@@ -41,9 +41,7 @@ struct PreviewSession {
 
     PreviewSession()
     {
-        OutputConfig oc;
-        oc.name = "Main";
-        oc.id = "out-main";
+        OutputConfig oc{.id = "out-main", .name = "Main"};
         seventhslide::test::set_look(oc, {{"video_enabled", true}});
         session.set_outputs({oc});
         auto stacks = session.stack_defs();
@@ -65,9 +63,7 @@ struct PreviewSession {
 
 [[nodiscard]] Song song(const char* title, int lines)
 {
-    Song out;
-    out.title = title;
-    out.lyrics = "---[Verse:1]---\n";
+    Song out{.title = title, .lyrics = "---[Verse:1]---\n"};
     for (int i = 0; i < lines; ++i) {
         out.lyrics += std::string(title) + " line " + std::to_string(i + 1) + "\n[---][---]\n";
     }
@@ -77,13 +73,11 @@ struct PreviewSession {
 
 [[nodiscard]] ServiceItem song_item(std::int64_t id, const char* title, json extra = json::object())
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = "song";
-    item.data = {{"title", title},
-                 {"lyrics", std::string("---[Verse:1]---\n") + title + " one\n[---][---]\n" + title
-                                + " two\n"},
-                 {"verse_order", "v1"}};
+    ServiceItem item{.item_id = id, .item_type = "song",
+                     .data = {{"title", title},
+                              {"lyrics", std::string("---[Verse:1]---\n") + title
+                                             + " one\n[---][---]\n" + title + " two\n"},
+                              {"verse_order", "v1"}}};
     item.data.update(extra);
     return item;
 }
@@ -92,10 +86,7 @@ struct PreviewSession {
 /// plays.
 void open_service_with_action(Session& session)
 {
-    ServiceItem picture;
-    picture.item_id = 3;
-    picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}};
+    const ServiceItem picture{.item_id = 3, .item_type = "image", .data = {{"filename", "loop.jpg"}}};
     session.open_service(1, {},
                          {song_item(1, "Be Thou My Vision"),
                           song_item(2, "The Church's One Foundation", {{"actions", json::array({json{{"play", 3}}})}}),
@@ -452,14 +443,11 @@ TEST_CASE("Where videos wait for Play, one sent live stands at its start until i
 
     // From the rundown, and played by another item's action, the second time
     // too. The rows keep their own autoplay.
-    ServiceItem clip;
-    clip.item_id = 1;
-    clip.item_type = "video";
-    clip.data = {{"filename", "intro.mp4"}, {"autoplay", true}};
-    ServiceItem picture;
-    picture.item_id = 2;
-    picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}, {"actions", json::array({json{{"play", 1}}})}};
+    const ServiceItem clip{.item_id = 1, .item_type = "video",
+                           .data = {{"filename", "intro.mp4"}, {"autoplay", true}}};
+    const ServiceItem picture{.item_id = 2, .item_type = "image",
+                              .data = {{"filename", "loop.jpg"},
+                                       {"actions", json::array({json{{"play", 1}}})}}};
     session.open_service(1, {}, {clip, picture});
     REQUIRE(session.select_service_item(0, true, Land::Live));
     CHECK(waits(t.program()));
@@ -576,8 +564,7 @@ TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][
     session.open_service(1, {}, {song_item(1, "First"), song_item(2, "Second")});
     REQUIRE(session.select_service_item(0, true, Land::Live));
 
-    seventhslide::session::AutoAdvanceState state;
-    state.enabled = true;
+    const seventhslide::session::AutoAdvanceState state{.enabled = true};
     session.set_auto_advance(t.main_id, state);
     REQUIRE(session.transition(t.main_id));
 
@@ -664,11 +651,8 @@ TEST_CASE("A cued row made another kind of item loads anew, still cued",
     REQUIRE(session.select_service_item(1, true, Land::Live));
     std::vector<ServiceItem> clips;
     for (const std::int64_t id : {1, 2}) {
-        ServiceItem clip;
-        clip.item_id = id;
-        clip.item_type = "video";
-        clip.data = {{"filename", "intro.mp4"}, {"autoplay", true}};
-        clips.push_back(clip);
+        clips.push_back({.item_id = id, .item_type = "video",
+                         .data = {{"filename", "intro.mp4"}, {"autoplay", true}}});
     }
     session.replace_service_items(clips);
 
