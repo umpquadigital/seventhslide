@@ -38,6 +38,7 @@
 #include <QKeySequence>
 #include <QMetaMethod>
 #include <QMetaProperty>
+#include <QQmlError>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
@@ -71,8 +72,17 @@ struct EditorWindow {
     /// The window's view-model (SlideEditState).
     QObject* state = nullptr;
 
-    EditorWindow()
+    /// What the window warns of, from its first moment to its last, is added
+    /// to ``warnings`` when given.
+    explicit EditorWindow(QStringList* warnings = nullptr)
     {
+        if (warnings != nullptr) {
+            QObject::connect(&scene.engine(), &QQmlEngine::warnings, [warnings](const QList<QQmlError>& errors) {
+                for (const auto& e : errors) {
+                    *warnings << e.toString();
+                }
+            });
+        }
         seventhslide::app::add_image_providers(scene.engine(), facade);
         window = scene.create(QByteArrayLiteral("import QtQuick\nimport SeventhSlide\n"
                                                 "Window {\n id: win; width: 1400; height: 900; visible: true\n"
@@ -1079,6 +1089,28 @@ TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can ope
     CHECK(w.state->property("ribbonTab").toString() == QStringLiteral("insert"));
     CHECK_FALSE(open(home));
     CHECK(open(insert));
+}
+
+TEST_CASE("The ribbon's tabs and the sidebar's panes come and go without a warning", "[ui][slide-editor]")
+{
+    QStringList warnings;
+    for (const char* theme : {"", "song", "bible", "bg"}) {
+        CAPTURE(theme);
+        EditorWindow w(&warnings);
+        if (*theme != '\0') {
+            w.open_theme(theme);
+        } else {
+            w.open_freeform("Card");
+        }
+        for (const char* tab : {"home", "insert", "slide", "transitions", "animations", "cues"}) {
+            REQUIRE(w.state->setProperty("ribbonTab", QString::fromLatin1(tab)));
+        }
+        for (const char* pane : {"build", "notes", "properties"}) {
+            REQUIRE(w.state->setProperty("sidebarTab", QString::fromLatin1(pane)));
+        }
+    }
+    INFO(warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(warnings.isEmpty());
 }
 
 TEST_CASE("The Insert tab adds a box for the stage message", "[ui][slide-editor][message]")

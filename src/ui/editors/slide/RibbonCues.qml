@@ -7,11 +7,10 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
-    readonly property SlideCuesSession cues: tab.dialog.edit ? tab.dialog.edit.cues : null
-    readonly property bool lineControl: !!(tab.cues && tab.cues.lineControl)
-    readonly property var cue: tab.cues ? tab.cues.current : ({})
-    readonly property var ranges: tab.cues ? tab.cues.ranges : ({})
-    readonly property bool hasCue: !!(tab.cue && tab.cue.text !== undefined)
+    readonly property SlideCuesSession cues: tab.dialog.edit.cues
+    readonly property bool lineControl: tab.cues.lineControl
+    readonly property var cue: tab.cues.current
+    readonly property var ranges: tab.cues.ranges
     readonly property bool textBox: tab.dialog.hasSel && tab.dialog.selType === "text"
 
     RibbonGroup {
@@ -57,34 +56,33 @@ Row {
                 objectName: "ribbonRenameCue"
                 icon: "rename"
                 label: qsTr("Rename")
-                enabled: tab.hasCue
                 onClicked: tab.dialog.beginCueInlineRename(tab.cues.index)
             },
             RibbonButton {
                 objectName: "ribbonDeleteCue"
                 icon: "trash"
                 hint: qsTr("Delete cue")
-                enabled: tab.hasCue && tab.cues.canDelete
+                enabled: tab.cues.canDelete
                 onClicked: tab.dialog.report(tab.cues.remove())
             }
         ]
     }
     RibbonGroup {
-        enabled: tab.lineControl && tab.hasCue
+        enabled: tab.lineControl
         row1: [
             RibbonDropdown {
                 objectName: "ribbonCueVerse"
                 fieldWidth: 110
                 options: [{ value: "", label: qsTr("No label") }].concat(
-                             (tab.cues ? tab.cues.verseTypes : []).map(type => ({ value: type, label: type })))
+                             tab.cues.verseTypes.map(type => ({ value: type, label: type })))
                 value: String(tab.cue.verse_type || "")
                 onPicked: function (v) { tab.dialog.report(tab.cues.setVerse(v, Number(tab.cue.verse_number))) }
             },
             NumberField {
                 objectName: "ribbonCueVerseNumber"
                 fieldWidth: 56
-                minValue: tab.ranges.verse_number ? tab.ranges.verse_number.min : null
-                maxValue: tab.ranges.verse_number ? tab.ranges.verse_number.max : null
+                minValue: tab.ranges.verse_number.min
+                maxValue: tab.ranges.verse_number.max
                 enabled: String(tab.cue.verse_type || "").length > 0
                 value: Number(tab.cue.verse_number)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setVerse(String(tab.cue.verse_type), n)) }
@@ -105,8 +103,8 @@ Row {
                 label: qsTr("Bible")
                 fieldWidth: 44
                 stepper: false
-                minValue: tab.ranges.chapter ? tab.ranges.chapter.min : null
-                maxValue: tab.ranges.chapter ? tab.ranges.chapter.max : null
+                minValue: tab.ranges.chapter.min
+                maxValue: tab.ranges.chapter.max
                 value: Number(tab.cue.chapter)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(n, Number(tab.cue.verse))) }
             },
@@ -114,8 +112,8 @@ Row {
                 objectName: "ribbonCueVerseRef"
                 fieldWidth: 44
                 stepper: false
-                minValue: tab.ranges.verse ? tab.ranges.verse.min : null
-                maxValue: tab.ranges.verse ? tab.ranges.verse.max : null
+                minValue: tab.ranges.verse.min
+                maxValue: tab.ranges.verse.max
                 value: Number(tab.cue.verse)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(Number(tab.cue.chapter), n)) }
             },

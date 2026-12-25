@@ -7,8 +7,7 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
-    readonly property var kinds: tab.dialog.isTextTheme && tab.dialog.edit
-                                 ? tab.dialog.edit.theme.insertKinds : []
+    readonly property var kinds: tab.dialog.isTextTheme ? tab.dialog.edit.theme.insertKinds : []
     /// The palette's cells, in order. A theme has no drawing.
     readonly property var shapeCells: {
         const drawing = tab.dialog.isFreeform

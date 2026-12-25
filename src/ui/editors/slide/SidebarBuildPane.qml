@@ -15,11 +15,11 @@ ColumnLayout {
     objectName: "sideBuildPane"
     anchors.fill: parent
     spacing: 8
-    readonly property SlideAnimationsSession animations: buildPane.dialog.edit ? buildPane.dialog.edit.animations : null
+    readonly property SlideAnimationsSession animations: buildPane.dialog.edit.animations
     readonly property var list: buildPane.dialog.animationList
     readonly property var drag: buildPane.dialog.buildDrag
     readonly property var picked: buildPane.dialog.currentAnimation
-    readonly property bool playing: !!buildPane.animations && buildPane.animations.playing
+    readonly property bool playing: buildPane.animations.playing
     /// The picked one's place in the list; -1 for none.
     readonly property int pickedIndex: buildPane.list.findIndex(a => buildPane.isPicked(a))
     onPickedIndexChanged: {
