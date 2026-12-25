@@ -1,4 +1,4 @@
-// Live sources (step 5): a source found, played and put in a service; one
+// Live sources: a source found, played and put in a service; one
 // receiver per source live, its pictures on the outputs' previews and the
 // Controller, placed by the theme's Video area; its sound on its stack's
 // strip. With a stand-in receiver (fake_live_receiver.hpp), and with NDI
@@ -31,7 +31,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QCoreApplication>
-#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QThread>
@@ -44,6 +43,8 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
@@ -52,86 +53,30 @@ using namespace seventhslide::test::facade;
 using seventhslide::model::LiveSource;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
+using seventhslide::test::wait_until;
 
 namespace {
-
-QStringList rundown_titles(SessionFacade& facade)
-{
-    QStringList out;
-    auto* m = facade.library_show().rundown()->items();
-    for (int r = 0; r < m->rowCount(); ++r) {
-        out.push_back(m->data(m->index(r, 0), seventhslide::app::ServiceItemModel::TitleRole).toString());
-    }
-    return out;
-}
 
 std::vector<LiveSource> two_cameras()
 {
     return {{"ndi", "STAGE (Camera 2)"}, {"ndi", "STAGE (Camera 1)"}};
 }
 
-} // namespace
-
-TEST_CASE("A live source is remembered by its kind and name", "[live]")
+/// The Live tab's row of the source known as ``key``; without one, says which
+/// there are.
+QVariantMap live_row(const seventhslide::app::LiveLibraryController& live, const QString& key)
 {
-    using seventhslide::model::ContentKind;
-    CHECK(seventhslide::model::to_string(ContentKind::Live) == "live");
-    CHECK(seventhslide::model::content_kind_from_string("live") == ContentKind::Live);
-
-    const LiveSource camera{"ndi", "STAGE (Camera 1)"};
-    const auto data = seventhslide::model::live_item_data(camera);
-    CHECK(seventhslide::model::live_source_from_item_data(data) == camera);
-    CHECK(seventhslide::model::live_source_key(camera) == "ndi:STAGE (Camera 1)");
-
-    seventhslide::model::ServiceItem item{.item_type = "live", .data = data};
-    CHECK(item.title() == "STAGE (Camera 1)");
-
-    // A capture device, by its name too.
-    const LiveSource webcam{"device", "HD Pro Webcam C920"};
-    CHECK(seventhslide::model::live_source_from_item_data(seventhslide::model::live_item_data(webcam))
-          == webcam);
-    CHECK(seventhslide::model::live_source_key(webcam) == "device:HD Pro Webcam C920");
-
-    // A DeckLink input, by its device's name.
-    const LiveSource card{"decklink", "DeckLink Mini Recorder"};
-    CHECK(seventhslide::model::live_source_from_item_data(seventhslide::model::live_item_data(card))
-          == card);
-
-    // A kind this build does not know, or no name: none.
-    CHECK(seventhslide::model::live_source_from_item_data({{"kind", "sdi"}, {"name", "x"}}).empty());
-    CHECK(seventhslide::model::live_source_from_item_data({{"kind", "ndi"}, {"name", ""}}).empty());
-    CHECK(seventhslide::model::live_source_key({}).empty());
+    QStringList keys;
+    for (const auto& source : live.sources()) {
+        const auto row = source.toMap();
+        keys << row.value(QStringLiteral("key")).toString();
+        if (keys.last() == key) {
+            return row;
+        }
+    }
+    UNSCOPED_INFO("no " << key.toStdString() << " among: " << keys.join(QStringLiteral(", ")).toStdString());
+    return {};
 }
-
-TEST_CASE("A live source's picture fills the Video area, contained", "[live][render]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::scene::SceneFrame frame;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.mode = seventhslide::scene::SceneMode::Live;
-    frame.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM"};
-    // A square picture in the right half of the canvas.
-    frame.live->area = {.enabled = true, .x = 960, .y = 0, .width = 960, .height = 1080};
-    QImage square(100, 100, QImage::Format_RGB32);
-    square.fill(Qt::green);
-    const seventhslide::render::SourceFrames pictures{{"ndi:CAM", {square, {}}}};
-    seventhslide::render::SceneResources res;
-    res.source_frames = &pictures;
-    const QImage out = seventhslide::render::render_scene_frame_image(frame, 192, 108,
-                                                                      QColor(Qt::black), res);
-    CHECK(out.pixelColor(144, 54) == QColor(Qt::green));
-    CHECK(out.pixelColor(40, 54) == QColor(Qt::black));
-    CHECK(seventhslide::render::frame_sources_of(frame) == std::vector<std::string>{"ndi:CAM"});
-
-    // No Video area in the theme: nothing.
-    frame.live->area.enabled = false;
-    CHECK(seventhslide::render::render_scene_frame_image(frame, 192, 108, QColor(Qt::black), res)
-              .pixelColor(144, 54)
-          == QColor(Qt::black));
-}
-
-namespace {
 
 /// A live source's frame on a 1920x1080 canvas, its Video area the right
 /// half, over the black the scene builder gives media. ``clear``: its theme
@@ -182,6 +127,58 @@ void set_signal_loss(SessionFacade& facade, const QString& output, const QString
 }
 
 } // namespace
+
+TEST_CASE("A live source is remembered by its kind and name", "[live]")
+{
+    using seventhslide::model::ContentKind;
+    CHECK(seventhslide::model::to_string(ContentKind::Live) == "live");
+    CHECK(seventhslide::model::content_kind_from_string("live") == ContentKind::Live);
+
+    const LiveSource camera{"ndi", "STAGE (Camera 1)"};
+    const seventhslide::model::ServiceItem item{.item_type = "live",
+                                                .data = seventhslide::model::live_item_data(camera)};
+    CHECK(item.title() == "STAGE (Camera 1)");
+
+    // A capture device and a DeckLink input by their device's name.
+    const std::vector<std::pair<LiveSource, std::string>> keys{
+        {camera, "ndi:STAGE (Camera 1)"},
+        {{"device", "HD Pro Webcam C920"}, "device:HD Pro Webcam C920"},
+        {{"decklink", "DeckLink Mini Recorder"}, "decklink:DeckLink Mini Recorder"}};
+    for (const auto& [source, key] : keys) {
+        INFO(key);
+        CHECK(seventhslide::model::live_source_from_item_data(seventhslide::model::live_item_data(source))
+              == source);
+        CHECK(seventhslide::model::live_source_key(source) == key);
+    }
+
+    // A kind this build does not know, or no name: none.
+    CHECK(seventhslide::model::live_source_from_item_data({{"kind", "sdi"}, {"name", "x"}}).empty());
+    CHECK(seventhslide::model::live_source_from_item_data({{"kind", "ndi"}, {"name", ""}}).empty());
+    CHECK(seventhslide::model::live_source_key({}).empty());
+}
+
+TEST_CASE("A live source's picture fills the Video area, contained", "[live][render]")
+{
+    seventhslide::test::ensure_qt_application();
+    // A square picture in the right half of the canvas.
+    auto frame = camera_frame("ndi:CAM");
+    QImage square(100, 100, QImage::Format_RGB32);
+    square.fill(Qt::green);
+    const seventhslide::render::SourceFrames pictures{{"ndi:CAM", {square, {}}}};
+    seventhslide::render::SceneResources res;
+    res.source_frames = &pictures;
+    const QImage out = seventhslide::render::render_scene_frame_image(frame, 192, 108,
+                                                                      QColor(Qt::black), res);
+    CHECK(out.pixelColor(144, 54) == QColor(Qt::green));
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::black));
+    CHECK(seventhslide::render::frame_sources_of(frame) == std::vector<std::string>{"ndi:CAM"});
+
+    // No Video area in the theme: nothing.
+    frame.live->area.enabled = false;
+    CHECK(seventhslide::render::render_scene_frame_image(frame, 192, 108, QColor(Qt::black), res)
+              .pixelColor(144, 54)
+          == QColor(Qt::black));
+}
 
 TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows", "[live][render]")
 {
@@ -557,11 +554,9 @@ TEST_CASE("A live source shown clear lets the stack beneath it show on the outpu
 {
     MemoryFacade facade;
     FakeLiveReceivers receivers{facade};
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Upper")).isEmpty());
     // The first stack is beneath the one added after it.
-    const auto lower = QString::fromStdString(facade.library_show().session().stack_defs().front().id);
-    const auto upper = QString::fromStdString(facade.library_show().session().stack_defs().back().id);
-    REQUIRE(lower != upper);
+    const auto lower = QStringLiteral("main");
+    const auto upper = new_stack(facade, "Upper");
 
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("WIDE"),
                                                          /*live=*/true, lower));
@@ -637,15 +632,8 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
     auto* live = facade.liveLibrary();
     std::vector<LiveSource> on_network = two_cameras();
     live->set_finder([&] { return on_network; });
-    const auto row = [&](const QString& name) {
-        for (const auto& v : live->sources()) {
-            if (v.toMap().value(QStringLiteral("name")).toString() == name) {
-                return v.toMap();
-            }
-        }
-        return QVariantMap{};
-    };
     const QString camera1 = QStringLiteral("ndi:STAGE (Camera 1)");
+    const QString camera2 = QStringLiteral("ndi:STAGE (Camera 2)");
 
     // Hidden, the tab opens no streams.
     CHECK(live->previews() == 0);
@@ -667,12 +655,11 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
           == QSize(seventhslide::app::LiveLibraryController::k_thumb_w,
                    seventhslide::app::LiveLibraryController::k_thumb_h));
     // Its quality, as it is in full, and frame rate. Its picture came.
-    const auto camera = row(QStringLiteral("STAGE (Camera 1)"));
-    CHECK(camera.value(QStringLiteral("key")).toString() == camera1);
+    const auto camera = live_row(*live, camera1);
+    CHECK(camera.value(QStringLiteral("name")).toString() == QStringLiteral("STAGE (Camera 1)"));
     CHECK(camera.value(QStringLiteral("detail")).toString() == QStringLiteral("720p, 29.97 fps"));
     CHECK(camera.value(QStringLiteral("signal")).toString() == QStringLiteral("ok"));
-    CHECK(row(QStringLiteral("STAGE (Camera 2)")).value(QStringLiteral("signal")).toString()
-          == QStringLiteral("ok"));
+    CHECK(live_row(*live, camera2).value(QStringLiteral("signal")).toString() == QStringLiteral("ok"));
     CHECK_FALSE(camera.value(QStringLiteral("live")).toBool());
     // Looked at again, it is not taken again.
     live->refresh();
@@ -680,11 +667,11 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
 
     // Live: marked, and its quality said from the stream received in full.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("STAGE (Camera 1)")));
-    const auto shown = row(QStringLiteral("STAGE (Camera 1)"));
+    const auto shown = live_row(*live, camera1);
     CHECK(shown.value(QStringLiteral("live")).toBool());
     CHECK(shown.value(QStringLiteral("detail")).toString()
           == QStringLiteral("720p, 29.97 fps"));
-    CHECK_FALSE(row(QStringLiteral("STAGE (Camera 2)")).value(QStringLiteral("live")).toBool());
+    CHECK_FALSE(live_row(*live, camera2).value(QStringLiteral("live")).toBool());
 
     // Shown again: stills taken again, the one live from its picture (no
     // second stream), the other from a preview stream.
@@ -778,7 +765,7 @@ TEST_CASE("A source lost while it is live is looked at again once it is off", "[
     CHECK(signal() == QStringLiteral("lost"));
 
     facade.library_show().stacks()->clearAllStacks();
-    CHECK(seventhslide::test::wait_until([&] { return signal() == QStringLiteral("ok"); }));
+    CHECK(wait_until([&] { return signal() == QStringLiteral("ok"); }));
     live->setSearching(false);
 }
 
@@ -831,7 +818,7 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
     CHECK_FALSE(thumb.shown().isValid());
     REQUIRE(second_receivers.last() != nullptr);
     second_receivers.last()->draw(QColor(Qt::green));
-    CHECK(seventhslide::test::wait_until([&] { return thumb.shown() == QColor(Qt::green); }));
+    CHECK(wait_until([&] { return thumb.shown() == QColor(Qt::green); }));
     // The first's stills are no longer what it shows.
     first.liveLibrary()->setSearching(false);
     first.liveLibrary()->setSearching(true);
@@ -913,11 +900,7 @@ TEST_CASE("The Live tab looks for sources off the GUI thread", "[app][live]")
         },
         true);
     CHECK(live->scanning());
-    QDeadlineTimer deadline(5000);
-    while (live->sources().size() < 2) {
-        REQUIRE_FALSE(deadline.hasExpired());
-        QTest::qWait(5);
-    }
+    REQUIRE(wait_until([&] { return live->sources().size() >= 2; }, 5000));
     CHECK_FALSE(on_gui);
     CHECK_FALSE(live->scanning());
     // A stream saved shows at once, without waiting for a search.
@@ -939,11 +922,11 @@ TEST_CASE("A search for sources that fails is said, and the next one looks again
             return two_cameras();
         },
         true);
-    REQUIRE(seventhslide::test::wait_until([&] { return !live->scanning(); }, 5000));
+    REQUIRE(wait_until([&] { return !live->scanning(); }, 5000));
     CHECK(errors.count() == 1);
     CHECK(live->sources().size() == 0);
     live->refresh();
-    REQUIRE(seventhslide::test::wait_until([&] { return !live->scanning(); }, 5000));
+    REQUIRE(wait_until([&] { return !live->scanning(); }, 5000));
     CHECK(errors.count() == 1);
     CHECK(live->sources().size() == 2);
 }
@@ -967,7 +950,7 @@ TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")
         },
         true);
     for (int i = 1; i <= 5; ++i) {
-        REQUIRE(seventhslide::test::wait_until([&] { return !live->scanning() && searches == i; }, 5000));
+        REQUIRE(wait_until([&] { return !live->scanning() && searches == i; }, 5000));
         if (i < 5) {
             live->refresh();
         }
@@ -1045,11 +1028,8 @@ TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
                                                      QStringLiteral("STAGE (Camera 2)")));
     CHECK_FALSE(add_live_source(*facade.library_show().rundown(), QStringLiteral("sdi"), QStringLiteral("x")));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    const auto row = facade.library_show().rundown()->items()->index(0);
-    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
-          == QStringLiteral("STAGE (Camera 2)"));
-    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
-          == QStringLiteral("live"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("STAGE (Camera 2)"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::ItemTypeRole).toString() == QStringLiteral("live"));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     CHECK(facade.library_show().program()->liveSourceMode());
     REQUIRE(receivers.running() == 1);
@@ -1188,7 +1168,7 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     // Found through the Live tab, as the operator would.
     facade.liveLibrary()->setSearching(true);
     QString name;
-    (void)seventhslide::test::wait_until([&] {
+    (void)wait_until([&] {
         for (const auto& v : facade.liveLibrary()->sources()) {
             const auto n = v.toMap().value(QStringLiteral("name")).toString();
             if (n.contains(QStringLiteral("SeventhSlide LiveTest"))) {
@@ -1203,17 +1183,15 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), name));
-    QDeadlineTimer showing(10000);
     QColor seen;
-    while (true) {
-        seen = shown_on_main(facade);
-        if (seen.green() > 230 && seen.red() < 40 && seen.blue() < 40) {
-            break;
-        }
-        INFO("preview centre " << seen.name().toStdString());
-        REQUIRE_FALSE(showing.hasExpired());
-        QTest::qWait(50);
-    }
+    const bool green_shown = wait_until(
+        [&] {
+            seen = shown_on_main(facade);
+            return seen.green() > 230 && seen.red() < 40 && seen.blue() < 40;
+        },
+        10000);
+    INFO("preview center " << seen.name().toStdString());
+    REQUIRE(green_shown);
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     sink.stop();
 }
@@ -1237,7 +1215,7 @@ TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waite
     // it has looked, it waits for it to be plugged in.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("device"), QStringLiteral("No Such Webcam 9000")));
     CHECK(facade.library_show().program()->liveSourceMode());
-    CHECK(seventhslide::test::wait_until(
+    CHECK(wait_until(
         [&] {
             return facade.library_show().program()->liveSourceProblem().contains(
                 QStringLiteral("plugged in"));
@@ -1366,7 +1344,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     REQUIRE(receivers.last() != nullptr);
     CHECK(receivers.last()->source_.url == "rtsp://192.168.1.50/stream1");
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));
-    CHECK(rundown_titles(facade).last() == QStringLiteral("Lobby camera"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Lobby camera"));
 
     // Renamed and moved; then forgotten (the service keeps its own copy).
     REQUIRE(live->saveStream(QStringLiteral("rtsp://192.168.1.50/stream1"), QStringLiteral("Foyer"),
@@ -1376,7 +1354,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     CHECK(live->deleteStream(QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
     CHECK_FALSE(live->deleteStream(QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
     CHECK(live->sources().size() == 1);
-    CHECK(rundown_titles(facade).last() == QStringLiteral("Lobby camera"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Lobby camera"));
 
     // Saved with no name: named by its address, without its password, in
     // the list and the service.
@@ -1388,7 +1366,8 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     CHECK(live->saveStream({}, other, other).contains(QStringLiteral("error")));
     CHECK(live->saveStream({}, QStringLiteral("Other"), other).contains(QStringLiteral("key")));
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), secret));
-    CHECK_FALSE(rundown_titles(facade).last().contains(QStringLiteral("hunter2")));
+    CHECK(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString()
+          == QStringLiteral("rtsp://admin:\u2022\u2022\u2022@192.168.1.60/main"));
     for (const auto& v : live->sources()) {
         CHECK_FALSE(v.toMap().value(QStringLiteral("name")).toString().contains(QStringLiteral("hunter2")));
     }
@@ -1464,12 +1443,9 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     REQUIRE(live->saveStream({}, QStringLiteral("Here"), QStringLiteral("udp://127.0.0.1:23999"))
                 .contains(QStringLiteral("key")));
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("stream"), QStringLiteral("udp://127.0.0.1:23999")));
-    QDeadlineTimer deadline(20000);
-    while (facade.library_show().live_sources()->frames().empty()) {
-        INFO("problem: " << facade.library_show().program()->liveSourceProblem().toStdString());
-        REQUIRE_FALSE(deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    const bool came = wait_until([&] { return !facade.library_show().live_sources()->frames().empty(); }, 20000);
+    INFO("problem: " << facade.library_show().program()->liveSourceProblem().toStdString());
+    REQUIRE(came);
     CHECK(facade.library_show().live_sources()->frames().begin()->second.image.size() == QSize(320, 180));
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     CHECK(shown_on_main(facade) != QColor(Qt::black));
@@ -1477,22 +1453,12 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     REQUIRE(receiver != nullptr);
     CHECK_FALSE(receiver->lost());
     CHECK_FALSE(facade.library_show().program()->liveSourceLost());
-    // The stream's own row: the list also has whatever this computer can
-    // capture (a webcam), and that can come first.
+    // By its key: the list also has whatever this computer can capture (a
+    // webcam), and that can come first.
     const auto signal = [&] {
-        const auto sources = live->sources();
-        for (const auto& source : sources) {
-            const auto row = source.toMap();
-            if (row.value(QStringLiteral("key")).toString() == QStringLiteral("stream:udp://127.0.0.1:23999")) {
-                return row.value(QStringLiteral("signal")).toString();
-            }
-        }
-        QStringList keys;
-        for (const auto& source : sources) {
-            keys << source.toMap().value(QStringLiteral("key")).toString();
-        }
-        UNSCOPED_INFO("no row for the stream among: " << keys.join(QStringLiteral(", ")).toStdString());
-        return QString();
+        return live_row(*live, QStringLiteral("stream:udp://127.0.0.1:23999"))
+            .value(QStringLiteral("signal"))
+            .toString();
     };
     CHECK(signal() == QStringLiteral("ok"));
 
@@ -1508,12 +1474,9 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
                      [&] { last_picture_ms = stopped.elapsed(); });
     sender.kill();
     sender.waitForFinished(3000);
-    deadline.setRemainingTime(seventhslide::app::k_live_lost_ms + 3000);
-    while (!receiver->lost()) {
-        INFO("the last picture came " << last_picture_ms << " ms after the sender was stopped");
-        REQUIRE_FALSE(deadline.hasExpired());
-        QTest::qWait(50);
-    }
+    const bool lost = wait_until([&] { return receiver->lost(); }, seventhslide::app::k_live_lost_ms + 3000);
+    INFO("the last picture came " << last_picture_ms << " ms after the sender was stopped");
+    REQUIRE(lost);
     CHECK(state.count() >= 1);
     CHECK_FALSE(receiver->frame().isNull());
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());

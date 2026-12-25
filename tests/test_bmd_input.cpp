@@ -1,6 +1,6 @@
-// DeckLink input (step 5d): the card's 8-bit YUV as RGB, in the right matrix
-// for HD and SD; and, on a machine without Desktop Video (as this one is),
-// no inputs listed and a receiver that says why it has none.
+// DeckLink input: the card's 8-bit YUV as RGB, in the right matrix for HD and
+// SD; and, on a machine without Desktop Video, no inputs listed and a receiver
+// that says why it has none.
 
 #include <catch2/catch_test_macros.hpp>
 
