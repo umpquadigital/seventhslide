@@ -250,15 +250,7 @@ TEST_CASE("Background image cache does not serve one file for another that exten
 // picture shown on two outputs is decoded once, not once an output.
 TEST_CASE("Presenters sharing a cache decode a picture once", "[render][image-cache]")
 {
-    seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    std::ofstream(root.path / "images" / "fast.png") << "x";
-    seventhslide::test::ensure_qt_application();
-    GatedDecoder gate;
-    auto cache = std::make_shared<BackgroundImageCache>(
-        [&gate](const std::filesystem::path& p, int edge) { return gate.decode(p, edge); });
-    cache->set_static_root(root.path);
-
+    const auto f = std::make_shared<CacheFixture>();
     seventhslide::scene::SceneFrame frame;
     frame.mode = seventhslide::scene::SceneMode::Song;
     frame.canvas_width = 160;
@@ -268,10 +260,10 @@ TEST_CASE("Presenters sharing a cache decode a picture once", "[render][image-ca
     seventhslide::render::ScenePresenter main;
     seventhslide::render::ScenePresenter stage;
     for (auto* presenter : {&main, &stage}) {
-        presenter->share_image_cache(cache);
+        presenter->share_image_cache({f, &f->cache});
         presenter->present(seventhslide::scene::share_frame(frame));
     }
     CHECK(main.surface(QSize(160, 90), Qt::black).pixelColor(80, 45) == QColor(Qt::red));
     CHECK(stage.surface(QSize(160, 90), Qt::black).pixelColor(80, 45) == QColor(Qt::red));
-    CHECK(gate.other_decodes == 1);
+    CHECK(f->gate.other_decodes == 1);
 }
