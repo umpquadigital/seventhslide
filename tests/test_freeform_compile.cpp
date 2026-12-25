@@ -84,7 +84,7 @@ seventhslide::build::SlideBuildResult
 built_on(const Document& doc, std::vector<OutputConfig> outputs = {{.id = "out-main", .name = "Main"}})
 {
     auto in = input_for(ContentKind::Freeform, std::move(outputs));
-    in.freeform.document = doc;
+    in.freeform = doc;
     ApproxTextMeasurer measurer;
     auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == in.outputs.size());

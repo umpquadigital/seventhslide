@@ -763,7 +763,7 @@ TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
     seventhslide::freeform::normalize(doc);
 
     auto in = input_for(ContentKind::Freeform, {make_song_oc("Main")});
-    in.freeform.document = std::move(doc);
+    in.freeform = std::move(doc);
 
     const auto built = build_slides(in, measurer);
     PlayerController player;
@@ -1260,7 +1260,7 @@ TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "
     SlideBuildInput in;
     in.kind = BuildKind::Freeform;
     in.selection.kind = ContentKind::Freeform;
-    in.freeform.document = doc;
+    in.freeform = doc;
     in.outputs = {make_song_oc()};
     const auto built = build_slides(in, measurer);
     const seventhslide::scene::SceneFrameRequest req{
@@ -1294,7 +1294,7 @@ TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[
         SlideBuildInput in;
         in.kind = BuildKind::Freeform;
         in.selection.kind = ContentKind::Freeform;
-        in.freeform.document = doc;
+        in.freeform = doc;
         in.outputs = {make_song_oc()};
         const auto built = build_slides(in, measurer);
         const auto frame = frame_with_message(
@@ -1478,7 +1478,7 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
     OutputConfig oc{.id = "out-main", .name = "Main"};
     const auto indicator_at = [&](const seventhslide::freeform::Document& d, int line) {
         auto in = input_for(ContentKind::Freeform, {oc});
-        in.freeform.document = d;
+        in.freeform = d;
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs.size() == 1);
         const auto& rt = built.outputs[0];

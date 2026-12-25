@@ -591,11 +591,10 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
         in.song = song_;
         break;
     case build::BuildKind::Bible:
-        in.bible.chapter = bible_.chapter;
-        in.bible.verses = bible_.verses;
+        in.bible = bible_;
         break;
     case build::BuildKind::Freeform:
-        in.freeform.document = freeform_.document;
+        in.freeform = freeform_.document;
         break;
     default:
         break;

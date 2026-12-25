@@ -392,7 +392,7 @@ TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
     OutputConfig oc{.id = "out-main", .name = "Main"};
 
     auto in = input_for(ContentKind::Freeform, {oc});
-    in.freeform.document = hello_document({"out-main"});
+    in.freeform = hello_document({"out-main"});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);

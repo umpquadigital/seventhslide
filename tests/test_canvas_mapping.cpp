@@ -226,7 +226,7 @@ TEST_CASE("Freeform playback maps each deck onto its output's canvas", "[freefor
 
     auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Freeform,
                                             {main_out, stage_out});
-    in.freeform.document = doc;
+    in.freeform = doc;
     seventhslide::layout::ApproxTextMeasurer measurer;
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
