@@ -105,18 +105,20 @@ jobs:
       - name: Package
         run: cpack --config build-package/CPackConfig.cmake
 
-      # Every library the program and its Qt name is found, with no Qt but
-      # its own. Then installed as a person would (apt installs what it
-      # depends on, the AppArmor profile is loaded, and the server's unit is
-      # in place with the script that restarts it), the program is hardened,
-      # and it starts (as a server, which needs no display) and stops. Then the
-      # window opens and draws on a virtual display (Xvfb, which linux-deps
-      # installs for Qt WebEngine), with data and settings in a folder of its
-      # own (seventhslide --startup-check): a QML module or plugin left out
-      # of the package fails there. Not those of web pages, which load with
-      # the first page: they are looked for by name.
+      # Every library the program and its Qt name is found, with no Qt but its
+      # own (LD_LIBRARY_PATH names the one it was built with). Then installed
+      # as a person would (apt installs what it depends on, the AppArmor
+      # profile is loaded, and the server's unit is in place with the script
+      # that restarts it), the program is hardened, and it starts (as a server,
+      # which needs no display) and stops. Then the window opens and draws on a
+      # virtual display (Xvfb, which linux-deps installs for Qt WebEngine),
+      # with data and settings in a folder of its own (seventhslide
+      # --startup-check): a QML module or plugin left out of the package fails
+      # there. Not those of web pages, which load with the first page: they are
+      # looked for by name.
       - name: Check the package
         run: |
+          unset QT_ROOT_DIR Qt6_DIR QT_PLUGIN_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
           dpkg-deb --info "$DEB"
           root=$(mktemp -d)
           dpkg-deb -x "$DEB" "$root"
@@ -132,7 +134,6 @@ jobs:
             sudo cat /sys/kernel/security/apparmor/profiles | grep -E '^seventhslide(-webengine)? '
             [ "$(sudo grep -cE '^seventhslide(-webengine)? ' /sys/kernel/security/apparmor/profiles)" = 2 ]
           fi
-          unset QT_ROOT_DIR Qt6_DIR QT_PLUGIN_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
           seventhslide --server help > /dev/null
           check=$(mktemp -d)
           env -u QT_QPA_PLATFORM SEVENTHSLIDE_DATA_DIR="$check/data" SEVENTHSLIDE_SETTINGS_DIR="$check/settings" \
