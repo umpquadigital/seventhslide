@@ -141,15 +141,11 @@ std::optional<model::MediaFile> MediaRepository::get_file(MediaKind kind, std::s
                      file_from);
 }
 
-std::vector<model::MediaFile> MediaRepository::list_files(MediaKind kind, bool visible_only)
+std::vector<model::MediaFile> MediaRepository::list_files(MediaKind kind)
 {
     auto q = exec(db_,
-                  in_files(kind, visible_only
-                                     ? "SELECT filename, display_name, library_visible FROM %1 "
-                                       "WHERE library_visible != 0 "
-                                       "ORDER BY display_name COLLATE NOCASE ASC"
-                                     : "SELECT filename, display_name, library_visible FROM %1 "
-                                       "ORDER BY display_name COLLATE NOCASE ASC"),
+                  in_files(kind, "SELECT filename, display_name, library_visible FROM %1 "
+                                 "ORDER BY display_name COLLATE NOCASE ASC"),
                   {}, "list media files");
     return rows_of(q, file_from);
 }

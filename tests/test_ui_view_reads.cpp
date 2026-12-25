@@ -1710,7 +1710,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
     DiskFacade facade(dir.path);
     (void)seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
-    const auto files = facade.media_repo()->list_files(seventhslide::db::MediaKind::Audio, true);
+    const auto files = facade.media_repo()->list_files(seventhslide::db::MediaKind::Audio);
     REQUIRE_FALSE(files.empty());
     const auto filename = files.front().filename;
     const auto extension = std::filesystem::path(files.front().title()).extension().string();

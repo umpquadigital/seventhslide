@@ -195,13 +195,13 @@ TEST_CASE("A presentation whose slides the library refuses leaves none of them",
     CHECK_FALSE(lib.import_into(-1).value(QStringLiteral("ok")).toBool());
     auto& repo = *lib.facade.media()->media_repo();
     CHECK(repo.folders(MediaKind::Image).children(std::nullopt).empty());
-    CHECK(repo.list_files(MediaKind::Image, false).empty());
+    CHECK(repo.list_files(MediaKind::Image).empty());
     CHECK(fs::is_empty(lib.facade.media_root() / "images"));
 
     // The same presentation, let in.
     db.exec("DROP TRIGGER refuse");
     CHECK(lib.import_into(-1).value(QStringLiteral("ok")).toBool());
-    CHECK(repo.list_files(MediaKind::Image, false).size() == 3);
+    CHECK(repo.list_files(MediaKind::Image).size() == 3);
 }
 
 TEST_CASE("A presentation that is not there is refused", "[app][powerpoint]")

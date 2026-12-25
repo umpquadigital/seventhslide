@@ -526,7 +526,7 @@ try {
     if (auto* repo = media_.media_repo()) {
         for (const auto kind : db::k_media_kinds) {
             auto& names = plan->library_files[kind];
-            for (const auto& file : repo->list_files(kind, false)) {
+            for (const auto& file : repo->list_files(kind)) {
                 names.push_back(file.filename);
             }
         }
