@@ -336,9 +336,6 @@ bool AudioFilePlayer::do_load(std::string_view path, bool loop, double start_sec
     if (!std::ifstream(file, std::ios::binary).is_open()) {
         return false;
     }
-    if (!std::isfinite(start_sec) || start_sec < 0.0) {
-        start_sec = 0.0;
-    }
     {
         std::lock_guard lock(impl_->mu);
         // The decoder starts here; the clock stands here until it plays.
