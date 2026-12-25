@@ -157,24 +157,9 @@ QString ConvertText::estimatedSize(const QString& kind,
     return bytes ? QString::fromStdString(media::format_file_size(*bytes)) : QString{};
 }
 
-QString ConvertText::summary(const QVariantMap& probe)
+QString ConvertText::durationText(double seconds)
 {
-    const media::MediaProbe p = probe_from_map(probe);
-    QStringList parts;
-    if (p.width > 0 && p.height > 0) {
-        parts << QStringLiteral("%1 × %2").arg(p.width).arg(p.height);
-    }
-    // A still image has a nominal rate too; only a film's is worth saying.
-    if (p.fps > 0.0 && p.duration_s > 0.0 && p.has_video) {
-        parts << tr("%1 fps").arg(QString::number(p.fps, 'g', 4));
-    }
-    if (const auto length = media::format_duration(p.duration_s); !length.empty()) {
-        parts << QString::fromStdString(length);
-    }
-    if (p.size_bytes > 0) {
-        parts << QString::fromStdString(media::format_file_size(p.size_bytes));
-    }
-    return parts.join(QStringLiteral(" · "));
+    return QString::fromStdString(media::format_duration(seconds));
 }
 
 QStringList ConvertText::formatTags(const QString& filename, const QVariantMap& probe)
