@@ -84,7 +84,7 @@ public:
 
     /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
     /// by name (``db::name_collator``).
-    /// Each map: id, name, tags, createdAt (not the style: ``theme_map`` has it).
+    /// Each map: id, name, tags, createdAt (not the style: ``theme_entry`` has it).
     Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind) const;
     /// The one theme of ``list`` whose id is ``theme_id``, as ``list`` gives
     /// it; {} when there is none.
@@ -153,13 +153,8 @@ public:
     /// cells ``cellPx`` item pixels on a side (4 at the least).
     Q_INVOKABLE QString gridUrl(int cellPx) const;
 
-    // For C++ alone (the slide editor, and tests): QML does not call these.
+    // For C++ alone: QML does not call these.
 
-    /// One theme, as ``list`` gives each and with its style; {} when there is
-    /// none.
-    [[nodiscard]] QVariantMap theme_map(const QString& output_name,
-                                        const QString& kind,
-                                        const QString& theme_id) const;
     /// One theme as it is stored; null when there is none. It holds until the
     /// outputs change.
     [[nodiscard]] const model::ThemeEntry* theme_entry(const QString& output_name,
@@ -218,10 +213,6 @@ public:
     [[nodiscard]] int draftRevision() const noexcept { return draft_revision_; }
     [[nodiscard]] bool draftLifted() const noexcept { return draft_lifted_; }
     [[nodiscard]] int liftRevision() const noexcept { return lift_revision_; }
-    /// The frame the designer stage paints (``prepare_preview`` of ``draft``):
-    /// the design with its sample body and stand-ins, as last pushed. GUI thread;
-    /// the next ``update_draft_preview`` replaces it.
-    [[nodiscard]] const scene::SceneFrame& draft_frame() const noexcept { return draft_frame_; }
 
     /// Gallery / draft router for ``image://themepreview/<id>``, prepared here
     /// and painted by whoever finishes it (see preview_job.hpp). GUI thread.
@@ -259,6 +250,17 @@ public:
     [[nodiscard]] bool copyingAsset() const noexcept { return asset_copier_.busy(); }
 
     [[nodiscard]] double assetCopyProgress() const noexcept { return asset_copier_.progress(); }
+
+    // ---- For tests ----------------------------------------------------
+    /// One theme, as ``list`` gives each and with its style; {} when there is
+    /// none.
+    [[nodiscard]] QVariantMap theme_map(const QString& output_name,
+                                        const QString& kind,
+                                        const QString& theme_id) const;
+    /// The frame the designer stage paints (``prepare_preview`` of ``draft``):
+    /// the design with its sample body and stand-ins, as last pushed. GUI thread;
+    /// the next ``update_draft_preview`` replaces it.
+    [[nodiscard]] const scene::SceneFrame& draft_frame() const noexcept { return draft_frame_; }
 
 signals:
     void libraryChanged();
