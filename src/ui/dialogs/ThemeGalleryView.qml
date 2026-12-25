@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
+import "../js/TagPick.js" as TagPick
 import "../js/ThemeGallery.js" as ThemeGallery
 
 // A scrolling gallery of theme cards: a search field fused with a
@@ -105,20 +106,9 @@ Item {
         filterMenu.toggle()
     }
 
-    /// Narrow to tag ``name`` too, or no longer. Only a tag in use is
-    /// narrowed to, as the catalog spells it: one no theme carries would
-    /// show nothing.
+    /// Narrow to tag ``name`` too, or no longer.
     function toggleTag(name) {
-        const lower = String(name).toLowerCase()
-        if (view.filterTags.some(function (t) { return t.toLowerCase() === lower })) {
-            view.filterTags = view.filterTags.filter(function (t) {
-                return t.toLowerCase() !== lower
-            })
-            return
-        }
-        const inUse = view.tagCatalog.find(function (t) { return t.name.toLowerCase() === lower })
-        if (inUse)
-            view.filterTags = view.filterTags.concat([inUse.name])
+        view.filterTags = TagPick.toggled(view.filterTags, name, view.tagCatalog)
     }
 
     // Each list is a property, computed once per change of what it reads and
@@ -136,7 +126,7 @@ Item {
     readonly property var matches: view.themes.filter(function (theme) {
         if (view.defaultsOnly && !view._defaultIds.includes(theme.id))
             return false
-        return view.filterTags.every(tag => theme.tags.includes(tag))
+        return view.filterTags.every(tag => TagPick.holds(theme.tags, tag))
                 && [theme.name, ...theme.tags].some(text => SearchText.matches(text, view.searchText))
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
@@ -152,9 +142,7 @@ Item {
                                       .sort((a, b) => SearchText.compareNames(a.name, b.name))
     // A tag no theme carries any more is no longer narrowed to.
     onTagCatalogChanged: {
-        const kept = view.filterTags.filter(function (name) {
-            return view.tagCatalog.some(function (t) { return t.name === name })
-        })
+        const kept = TagPick.kept(view.filterTags, view.tagCatalog)
         if (kept.length !== view.filterTags.length)
             view.filterTags = kept
     }

@@ -238,6 +238,17 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
                                                            {QStringLiteral("name"), QStringLiteral("Beta")},
                                                            {QStringLiteral("tags"), QVariantList{}}}});
     CHECK(g.view->property("filterTags").toStringList().isEmpty());
+
+    // Two spellings are one tag: either shows the themes with each.
+    const auto spelled = [](const char* id, const char* tag) {
+        return QVariantMap{{QStringLiteral("id"), QString::fromLatin1(id)},
+                           {QStringLiteral("name"), QString::fromLatin1(id)},
+                           {QStringLiteral("tags"), QStringList{QString::fromUtf8(tag)}}};
+    };
+    g.view->setProperty("themes", QVariantList{spelled("a", "\u00c9cole"), spelled("b", "\u00e9cole")});
+    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("\u00c9COLE"))));
+    CHECK(g.view->property("filterTags").toStringList().size() == 1);
+    CHECK(g.ids("matches") == QStringLiteral("a,b"));
 }
 
 TEST_CASE("Theme gallery view keeps its card list while only the selection moves", "[ui][gallery]")

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import SeventhSlide
+import "../js/TagPick.js" as TagPick
 
 // The tag menu a SearchFilterField's tag button opens, the same on every
 // page that narrows by tag: a search over the tags; the tags picked as
@@ -48,7 +49,7 @@ AppMenu {
     /// The list: the tags in use not picked (those are the chips) that the
     /// search leaves ({name, count}).
     readonly property var listed: menu.tags.filter(function (t) {
-        return !menu.isPicked(t.name) && SearchText.matches(String(t.name), menu.search)
+        return !TagPick.holds(menu.picked, t.name) && SearchText.matches(String(t.name), menu.search)
     })
 
     keepAnchorClear: true
@@ -62,12 +63,6 @@ AppMenu {
     onClosed: {
         menu.search = ""
         menu.cursor = -1
-    }
-
-    /// Tag ``name`` is picked (any case).
-    function isPicked(name) {
-        const lower = String(name).toLowerCase()
-        return menu.picked.some(function (t) { return String(t).toLowerCase() === lower })
     }
 
     /// Open, the caret in the search; or closed, when open.

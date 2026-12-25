@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/TagPick.js" as TagPick
 
 // The Services window's view-model: the tags it narrows to, the search, the
 // order, the service picked (Open loads it, Settings edits it), making and deleting one.
@@ -42,11 +43,7 @@ QtObject {
     readonly property Connections _keepPicked: Connections {
         target: state.browser
         function onChanged() {
-            const kept = state.filterTags.filter(function (name) {
-                return state.browser.tags.some(function (t) {
-                    return String(t.name).toLowerCase() === String(name).toLowerCase()
-                })
-            })
+            const kept = TagPick.kept(state.filterTags, state.browser.tags)
             if (kept.length !== state.filterTags.length) {
                 state.filterTags = kept
                 return
@@ -75,28 +72,9 @@ QtObject {
         state.reported("")
     }
 
-    /// Tag ``name`` is narrowed to (any case).
-    function hasTag(name) {
-        const lower = String(name).toLowerCase()
-        return state.filterTags.some(function (t) { return String(t).toLowerCase() === lower })
-    }
-
-    /// Narrow to tag ``name`` too, or no longer. Only a tag in use is
-    /// narrowed to: one no service has would show nothing, and be dropped
-    /// again as the page reads it.
+    /// Narrow to tag ``name`` too, or no longer.
     function toggleTag(name) {
-        const lower = String(name).toLowerCase()
-        if (state.hasTag(name)) {
-            state.filterTags = state.filterTags.filter(function (t) {
-                return String(t).toLowerCase() !== lower
-            })
-            return
-        }
-        const inUse = state.browser.tags.find(function (t) {
-            return String(t.name).toLowerCase() === lower
-        })
-        if (inUse)
-            state.filterTags = state.filterTags.concat([String(inUse.name)])
+        state.filterTags = TagPick.toggled(state.filterTags, name, state.browser.tags)
     }
 
     /// Order by ``key``: again, the other way. Names go A to Z first,
