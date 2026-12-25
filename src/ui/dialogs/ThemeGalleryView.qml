@@ -55,9 +55,6 @@ Item {
     signal defaultToggled(string category, string field, string themeId)
     /// Escape in the search field.
     signal searchEscaped()
-    /// The view closed its menus. An owner with menus of its own closes them
-    /// too, so only one gallery menu is ever open.
-    signal menusClosed()
 
     // --- Browsing ---
     property string searchText: ""
@@ -95,15 +92,10 @@ Item {
 
     function closeMenus() {
         filterMenu.close()
-        view.menusClosed()
     }
 
     function releaseSearch() {
         search.blur()
-    }
-
-    function toggleFilterMenu() {
-        filterMenu.toggle()
     }
 
     /// Narrow to tag ``name`` too, or no longer.
@@ -130,12 +122,9 @@ Item {
                 && [theme.name, ...theme.tags].some(text => SearchText.matches(text, view.searchText))
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
-                                 ? view.inheritTiles.map(function (tile) {
-                                     return { inherit: true, id: String(tile.id || ""),
-                                              label: String(tile.label || ""),
-                                              icon: String(tile.icon || ""),
-                                              caption: String(tile.caption || "") }
-                                 }).concat(view.matches)
+                                 ? view.inheritTiles.map(tile => Object.assign(
+                                       { inherit: true, label: "", icon: "", caption: "" }, tile))
+                                   .concat(view.matches)
                                  : view.matches
     /// The tags in use, by name, each with how many themes carry it ({name, count}).
     readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes)
@@ -145,11 +134,6 @@ Item {
         const kept = TagPick.kept(view.filterTags, view.tagCatalog)
         if (kept.length !== view.filterTags.length)
             view.filterTags = kept
-    }
-
-    function holdsDefault(category, themeId) {
-        const slot = view.defaultSlots.findIndex(s => s.category === category)
-        return slot >= 0 && view._defaultIds[slot] === themeId
     }
 
     function thumbUrl(themeId) {
@@ -199,7 +183,7 @@ Item {
                 filterLabel: filterMenu.summary
                 onEdited: function (v) { view.searchText = v }
                 onEscaped: view.searchEscaped()
-                onFilterClicked: view.toggleFilterMenu()
+                onFilterClicked: filterMenu.toggle()
             }
             Item { Layout.fillWidth: true }
             Row {
@@ -379,7 +363,8 @@ Item {
                                         delegate: StatusBadge {
                                             id: chip
                                             required property var modelData
-                                            readonly property bool held: view.holdsDefault(chip.modelData.category, card.themeId)
+                                            required property int index
+                                            readonly property bool held: view._defaultIds[chip.index] === card.themeId
                                             visible: chip.held || (view.editable && card.hovered)
                                             tone: chip.held || chipArea.containsMouse ? "accent" : "ghost"
                                             text: chip.modelData.label

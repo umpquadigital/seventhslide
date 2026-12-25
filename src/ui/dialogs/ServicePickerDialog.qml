@@ -103,10 +103,6 @@ ModalWindow {
         root.open = false
     }
 
-    function toggleTagMenu() {
-        tagMenu.toggle()
-    }
-
     WindowShell {
         anchors.centerIn: parent
         width: Math.min(Style.servicesWindowW, parent.width - 40)
@@ -179,7 +175,7 @@ ModalWindow {
                     filterLabel: tagMenu.summary
                     onEdited: function (value) { services.search = value }
                     onEscaped: searchField.blur()
-                    onFilterClicked: root.toggleTagMenu()
+                    onFilterClicked: tagMenu.toggle()
                 }
                 Item { Layout.fillWidth: true }
                 AppButton {

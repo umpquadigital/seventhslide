@@ -1773,9 +1773,8 @@ std::vector<Scene> service_scenes()
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("services"));
-                     call(dialog, "toggleTagMenu");
-                     QObject* menu = dialog->findChild<QObject*>(QStringLiteral("serviceTagMenu"));
-                     REQUIRE(menu != nullptr);
+                     QObject* menu = seventhslide::test::need_qml_object(dialog, "TagFilterMenu");
+                     call(menu, "toggle");
                      set(menu, "search", QStringLiteral("ve"));
                  }});
     // Two tags picked: the services with both, the menu open on their chips.
@@ -1786,12 +1785,12 @@ std::vector<Scene> service_scenes()
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "toggleTag", QStringLiteral("Vespers"));
                      call(state, "toggleTag", QStringLiteral("Youth"));
-                     call(dialog, "toggleTagMenu");
+                     call(seventhslide::test::need_qml_object(dialog, "TagFilterMenu"), "toggle");
                  }});
     // Dozens of tags: the tag menu scrolls.
     s.push_back({"service_picker_many_tags", [](F& facade, OperatorUi& ui, const L&) {
                      QObject* dialog = open_many_tags(facade, ui);
-                     call(dialog, "toggleTagMenu");
+                     call(seventhslide::test::need_qml_object(dialog, "TagFilterMenu"), "toggle");
                  }});
     // Dozens of tags, several picked: the chips wrap, and the list scrolls
     // with the keys on one.
@@ -1804,9 +1803,8 @@ std::vector<Scene> service_scenes()
                                               "Music"}) {
                          call(state, "toggleTag", QString::fromLatin1(name));
                      }
-                     call(dialog, "toggleTagMenu");
-                     QObject* menu = dialog->findChild<QObject*>(QStringLiteral("serviceTagMenu"));
-                     REQUIRE(menu != nullptr);
+                     QObject* menu = seventhslide::test::need_qml_object(dialog, "TagFilterMenu");
+                     call(menu, "toggle");
                      call(menu, "step", 1);
                      call(menu, "step", 4);
                  }});
@@ -2660,7 +2658,7 @@ std::vector<Scene> output_scenes()
                      Shooter::settle(*ui.window());
                      QQuickItem* gallery = drawn_component(dialog, "OutputThemeGallery");
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
-                     call(gallery, "toggleFilterMenu");
+                     call(seventhslide::test::need_qml_object(gallery, "TagFilterMenu"), "toggle");
                  }});
     // The output's icon picker, open: the outputs' glyphs.
     s.push_back({"output_icons", [](F&, OperatorUi& ui, const L&) {
@@ -3564,7 +3562,7 @@ std::vector<Scene> dialog_scenes()
                      Shooter::settle(*ui.window());
                      QQuickItem* gallery = drawn_component(ui.window()->contentItem(), "ThemeGalleryView");
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
-                     call(gallery, "toggleFilterMenu");
+                     call(seventhslide::test::need_qml_object(gallery, "TagFilterMenu"), "toggle");
                  }});
     // Insert › Image in the slide editor, over a document.
     s.push_back({"image_picker", [](F& facade, OperatorUi& ui, const L&) {
