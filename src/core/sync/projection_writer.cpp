@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -169,15 +170,24 @@ std::vector<RecordId> Writer::owners_first(std::vector<RecordId> records) const
         return records;
     }
     const auto& table = records.front().table;
-    const auto depth = [&](RecordId id) {
-        for (std::size_t out = 0;; ++out) {
-            const auto owners = owners_shown(id);
-            const auto above = std::ranges::find(owners, table, &RecordId::table);
-            if (above == owners.end()) {
-                return out;
-            }
-            id = *above;
+    const auto above = [&](const RecordId& id) {
+        const auto owners = owners_shown(id);
+        const auto at = std::ranges::find(owners, table, &RecordId::table);
+        return at != owners.end() ? std::optional(*at) : std::nullopt;
+    };
+    std::map<RecordId, std::size_t> depths;
+    const auto depth = [&](const RecordId& id) {
+        // Up to the top or to one whose depth is known, then back down.
+        std::vector<RecordId> way;
+        std::optional<RecordId> at = id;
+        for (; at && !depths.contains(*at); at = above(*at)) {
+            way.push_back(*at);
         }
+        auto deep = at ? depths.at(*at) + 1 : 0;
+        for (const auto& on_the_way : way | std::views::reverse) {
+            depths.emplace(on_the_way, deep++);
+        }
+        return depths.at(id);
     };
     std::vector<std::pair<std::size_t, RecordId>> by_depth;
     for (const auto& id : records) {
