@@ -201,8 +201,7 @@ std::vector<SlidePicture> slide_pictures(const fs::path& out_dir)
             out.push_back({*number, path});
         }
     }
-    std::sort(out.begin(), out.end(),
-              [](const SlidePicture& a, const SlidePicture& b) { return a.number < b.number; });
+    std::ranges::sort(out, {}, &SlidePicture::number);
     return out;
 }
 
