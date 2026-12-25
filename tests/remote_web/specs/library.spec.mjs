@@ -83,6 +83,7 @@ test('a list that cannot be read says so, and is not shown as empty', async ({ r
   await expect(remote.toasts).toHaveText('Could not load library');
   await expect(remote.libraryRows).toHaveCount(0);
   await expect(remote.libraryEmpty).toHaveCount(0);
+  await expect(remote.libraryList).toHaveAttribute('aria-label', 'Images');
 });
 
 test('Bibles that cannot be read are not said to be turned off', async ({ remote }) => {
@@ -114,6 +115,17 @@ test('the Live tab keeps its rows when a later read fails', async ({ remote }) =
   await failed;
   await remote.letPass(100);
   await expect(remote.libraryRow('Overflow room')).toBeVisible();
+});
+
+test('the Live tab says it is empty once it can be read', async ({ remote }) => {
+  await expect(remote.libraryRows.first()).toBeVisible();
+  const live = /\/api\/v1\/library\/live-sources\?/;
+  await remote.page.route(live, (route) => route.fulfill(unreadable));
+  await remote.showLibrary('Live');
+  await expect(remote.toasts).toHaveText('Could not load library');
+  await expect(remote.libraryEmpty).toHaveCount(0);
+  await remote.page.route(live, (route) => route.fulfill({ json: { rows: [], total: 0 } }));
+  await expect(remote.libraryEmpty).toHaveText('No live sources found');
 });
 
 test('a live source shows its still, and its glyph while its picture is lost', async ({ remote }) => {
