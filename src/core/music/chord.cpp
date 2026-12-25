@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <vector>
 
 namespace seventhslide::music {
@@ -90,6 +91,12 @@ constexpr std::string_view k_parts[] = {
     return parts;
 }
 
+/// Whether ``rest``, what follows a root, starts with the number 5.
+[[nodiscard]] bool starts_with_five(std::string_view rest) noexcept
+{
+    return rest.starts_with('5') && (rest.size() == 1 || !util::is_digit(rest[1]));
+}
+
 /// ``quality`` as shown: every ``#`` a ♯, and a ``b`` before a digit a ♭.
 [[nodiscard]] std::string quality_display(std::string_view quality)
 {
@@ -108,14 +115,33 @@ constexpr std::string_view k_parts[] = {
     return out;
 }
 
-[[nodiscard]] std::string written(const Chord& chord, std::string (*note)(Note), std::string quality)
+/// ``quality`` as it stands right after a root: the sharps and flats it starts
+/// with go in parentheses with their numbers (``(#5)``, ``(b5b9)``), or they
+/// would read as the root's (``F##9``, ``C#5``).
+[[nodiscard]] std::string after_root(std::string_view quality)
+{
+    std::size_t end = 0;
+    for (const auto part : quality_parts(quality).value_or(std::vector<std::string_view>{})) {
+        const bool sign = part == "#" || part == "b" || part == k_sharp_sign || part == k_flat_sign;
+        if (!sign && (end == 0 || !util::is_digit(part.front()))) {
+            break;
+        }
+        end += part.size();
+    }
+    if (end == 0) {
+        return std::string(quality);
+    }
+    return '(' + std::string(quality.substr(0, end)) + ')' + std::string(quality.substr(end));
+}
+
+[[nodiscard]] std::string written(const Chord& chord, std::string (*note)(Note), std::string_view quality)
 {
     std::string out;
     if (chord.optional) {
         out += '(';
     }
     out += note(chord.root);
-    out += quality;
+    out += after_root(quality);
     if (chord.bass) {
         out += '/';
         out += note(*chord.bass);
@@ -136,7 +162,10 @@ std::optional<Chord> parse_chord(std::string_view text)
         chord.optional = true;
         text = util::trim_view(text.substr(1, text.size() - 2));
     }
-    const auto root = read_note(text);
+    auto root = read_note(text);
+    if (root && std::abs(root->note.accidental) > 1 && starts_with_five(text.substr(root->length))) {
+        root = read_note(text, 1);
+    }
     if (!root) {
         return std::nullopt;
     }

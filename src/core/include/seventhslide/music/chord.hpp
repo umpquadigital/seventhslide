@@ -36,17 +36,20 @@ struct Chord {
 /// ``+``, ``-``, ``°``, ``ø``, ``Δ``, ``^``, sharps and flats, ``(`` and
 /// ``)`` in pairs, ``,`` inside them (``maj7(#11,13)``), and ``/`` or ``o``
 /// before a digit (``6/9``, ``o7``); then perhaps ``/`` and a bass note.
+/// Before a 5 the root takes one sign: ``Abb5`` is A flat with a flat fifth,
+/// as nobody writes a bare fifth on a double flat; ``Cbb7`` is C double flat.
 [[nodiscard]] std::optional<Chord> parse_chord(std::string_view text);
 
 /// "N.C.", "N.C" or "NC" in any case: a place where no chord is played.
 [[nodiscard]] bool is_no_chord(std::string_view text) noexcept;
 
 /// ``chord`` as stored in lyrics, with ASCII sharps and flats on its notes:
-/// ``F#m7/C#``, ``(Bb)``. Its quality is kept as written.
+/// ``F#m7/C#``, ``(Bb)``. Its quality is kept as written, but for a sharp or
+/// flat right after the root, which goes in parentheses: ``F#(#5)``.
 [[nodiscard]] std::string chord_text(const Chord& chord);
 
-/// ``chord`` as shown over the lyrics: ``F♯m7/C♯``. A sharp in the quality
-/// is shown as ♯, and a flat as ♭ where it alters a number (``m7♭5``).
+/// ``chord`` as shown over the lyrics: ``F♯m7/C♯``, ``F♯(♯5)``. A sharp in the
+/// quality is shown as ♯, and a flat as ♭ where it alters a number (``m7♭5``).
 [[nodiscard]] std::string chord_display(const Chord& chord);
 
 /// What a chord marker's ``text`` shows over the lyrics: ``chord_display``
