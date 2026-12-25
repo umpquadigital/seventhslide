@@ -6,6 +6,7 @@
 // test_live_sources.cpp's [receive] case use it with this machine's own.
 
 #include "live_receiver.hpp"
+#include "session_facade.hpp"
 
 #include <seventhslide/audio/stream_source.hpp>
 
@@ -82,6 +83,15 @@ public:
 
 /// Makes FakeLiveReceivers and keeps a weak pointer to each.
 struct FakeLiveReceivers {
+    FakeLiveReceivers() = default;
+    /// ``facade`` receives its live sources with these from here on; one
+    /// already live keeps the receiver it has. While the Live tab searches, its
+    /// previews are made at once, before a test can set ``on``.
+    explicit FakeLiveReceivers(app::SessionFacade& facade)
+    {
+        facade.set_live_receiver_factory(factory());
+    }
+
     std::vector<QPointer<FakeLiveReceiver>> made;
     /// What each was made for, in order (they may be gone).
     std::vector<app::LiveQuality> qualities;
