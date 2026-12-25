@@ -69,7 +69,7 @@ inline constexpr const char* k_sample_song_lyrics =
                                                       std::vector<model::OutputConfig> outputs = {})
 {
     build::SlideBuildInput in;
-    in.kind = build::build_kind_for(kind);
+    in.kind = kind;
     in.selection.kind = kind;
     in.outputs = std::move(outputs);
     return in;

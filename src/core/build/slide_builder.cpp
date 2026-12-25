@@ -667,7 +667,7 @@ SlideBuildResult build_slides(const SlideBuildInput& input,
     case BuildKind::Freeform:
         build_freeform(result, input, outputs, measurer);
         break;
-    case BuildKind::Empty:
+    default:
         build_empty(result, input, outputs);
         break;
     }

@@ -585,7 +585,7 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
 {
     build::SlideBuildInput in;
     in.selection = theme_selection(ctx);
-    in.kind = build::build_kind_for(kind_);
+    in.kind = kind_;
     switch (in.kind) {
     case build::BuildKind::Song:
         in.song = song_;
@@ -597,7 +597,7 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
     case build::BuildKind::Freeform:
         in.freeform.document = freeform_.document;
         break;
-    case build::BuildKind::Empty:
+    default:
         break;
     }
     return in;
