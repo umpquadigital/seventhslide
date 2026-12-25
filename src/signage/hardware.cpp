@@ -11,30 +11,19 @@
 
 namespace seventhslide::machine {
 
-HardwareWatch::HardwareWatch()
-{
-    if (render::ndi_receive_available()) {
-        ndi_ = std::make_unique<render::NdiFinder>();
-    }
-}
-
-HardwareWatch::~HardwareWatch() = default;
-
-model::MachineHardware HardwareWatch::screens() const
+model::MachineHardware hardware_screens(const render::NdiFinder& ndi)
 {
     model::MachineHardware out;
     for (const auto& screen : render::DeviceCatalog::screens()) {
         out.displays.push_back({screen.key.toStdString(), screen.label.toStdString(), screen.native.width(),
                                 screen.native.height()});
     }
-    if (ndi_ && ndi_->available()) {
-        out.ndi = ndi_->sources();
-        std::ranges::sort(out.ndi);
-    }
+    out.ndi = ndi.sources();
+    std::ranges::sort(out.ndi);
     return out;
 }
 
-model::MachineHardware HardwareWatch::devices()
+model::MachineHardware hardware_devices()
 {
     model::MachineHardware out;
     for (const auto& device : audio::playback_devices()) {

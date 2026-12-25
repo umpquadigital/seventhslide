@@ -20,6 +20,7 @@
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
+#include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
@@ -273,7 +274,9 @@ namespace {
 
 int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
 {
-    const HardwareWatch hardware;
+    // Listens for NDI sources from here on, so the machine sees them soon
+    // after it starts, and outlives it.
+    const render::NdiFinder ndi;
     // What plays its programs on its screens and sound outputs.
     app::PreviewResources previews;
     audio::AudioEngine audio;
@@ -306,8 +309,8 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
     options.data = signage_data_folder(cl);
     options.port = cl.port;
     options.name = cl.name;
-    options.hardware = [&hardware] { return hardware.screens(); };
-    options.devices = [] { return HardwareWatch::devices(); };
+    options.hardware = [&ndi] { return hardware_screens(ndi); };
+    options.devices = hardware_devices;
 #ifndef SEVENTHSLIDE_HAS_WEBENGINE
     options.cannot.emplace_back("web");
 #endif

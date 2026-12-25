@@ -7,13 +7,11 @@
 //
 // Its screens and the NDI sources it sees are asked on the GUI thread, where
 // they are at hand; its devices, which may take a while to list, anywhere
-// (``devices``), so a machine playing is not held up by the listing.
+// (``hardware_devices``), so a machine playing is not held up by the listing.
 //
 // Seam: Qt Gui (the screens), the render and audio modules.
 
 #include "seventhslide/model/signage_machine.hpp"
-
-#include <memory>
 
 namespace seventhslide::render {
 class NdiFinder;
@@ -21,22 +19,9 @@ class NdiFinder;
 
 namespace seventhslide::machine {
 
-class HardwareWatch {
-public:
-    /// Begins listening for NDI sources, in the background: those on the
-    /// network are seen a moment later.
-    HardwareWatch();
-    ~HardwareWatch();
-    HardwareWatch(const HardwareWatch&) = delete;
-    HardwareWatch& operator=(const HardwareWatch&) = delete;
-
-    /// Its screens and the NDI sources it sees, now. Call on the GUI thread.
-    [[nodiscard]] model::MachineHardware screens() const;
-    /// Its sound outputs, capture and DeckLink devices, now: from any thread.
-    [[nodiscard]] static model::MachineHardware devices();
-
-private:
-    std::unique_ptr<render::NdiFinder> ndi_;
-};
+/// Its screens and the NDI sources ``ndi`` sees, now. Call on the GUI thread.
+[[nodiscard]] model::MachineHardware hardware_screens(const render::NdiFinder& ndi);
+/// Its sound outputs, capture and DeckLink devices, now: from any thread.
+[[nodiscard]] model::MachineHardware hardware_devices();
 
 }  // namespace seventhslide::machine
