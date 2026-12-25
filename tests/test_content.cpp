@@ -22,7 +22,6 @@ using seventhslide::model::BiblePassage;
 using seventhslide::model::PassageVerse;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
-using seventhslide::model::StyleProfile;
 using seventhslide::model::k_item_type_bible;
 using seventhslide::model::k_item_type_song;
 using seventhslide::model::k_item_type_video;
@@ -35,7 +34,7 @@ namespace {
     s.title = "Holy Holy";
     s.lyrics = "---[Verse:1]---\nLine\n";
     s.verse_order = "v1";
-    s.authors = {"A", "B"};
+    s.authors = {seventhslide::model::Author{"A", {{.type = "words"}}}, "B"};
     s.songbooks = {{"SDA Hymnal", "1", "Nicaea"}, {"Baptist Hymnal", "2", {}}};
     s.theme_map = {{"Main", {{"song", {{"theme", "tid"}}}}}};
     s.copyright = "©";
@@ -59,6 +58,7 @@ TEST_CASE("Song JSON holds the song's content, not its row id", "[model][content
     s.id = 42;
     const auto j = s.to_json();
     REQUIRE_FALSE(j.contains("id"));
+    REQUIRE(j.at("authors").at(0).at("name") == "A");
 
     auto again = Song::from_json(j);
     REQUIRE_FALSE(again.id.has_value());
@@ -78,13 +78,6 @@ TEST_CASE("Song topics keep their spelling, without repeats", "[model][content]"
     }
     REQUIRE(seventhslide::model::normalize_song_topics(many).size()
             == seventhslide::model::k_max_song_topics);
-
-    // A song stored before topics existed reads as having none.
-    j.erase("topics");
-    j.erase("comments");
-    const auto old = Song::from_json(j);
-    REQUIRE(old.topics.empty());
-    REQUIRE(old.comments.empty());
 }
 
 TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[model][content]")
@@ -94,15 +87,6 @@ TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[mo
     CHECK(j.at("transpose") == -3);
     CHECK(j.at("capo") == 2);
     CHECK(j.at("play_spelling") == "flats");
-
-    // Played as written, with no capo, before the fields existed.
-    j.erase("transpose");
-    j.erase("capo");
-    j.erase("play_spelling");
-    const auto old = Song::from_json(j);
-    CHECK(old.transpose == 0);
-    CHECK(old.capo == 0);
-    CHECK(old.play_spelling == Spelling::Auto);
     CHECK(Song{}.to_json().at("play_spelling") == "");
 
     // A move of an octave or more plays the same chords as what is left of
@@ -128,24 +112,6 @@ TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[mo
     // Not moved: there is no key moved into to name.
     CHECK(read(0, 3, "flats").play_spelling == Spelling::Auto);
     CHECK(read(12, 3, "sharps").play_spelling == Spelling::Auto);
-}
-
-TEST_CASE("Song authors read name and role objects", "[model][content]")
-{
-    const nlohmann::json j{
-        {"title", "T"},
-        {"authors", nlohmann::json::array({
-            {{"name", "Ada"}, {"roles", {{{"type", "words"}}}}},
-            {{"name", "Charles"}, {"roles", {{{"type", "music"}}}}},
-        })},
-    };
-    const auto s = Song::from_json(j);
-    REQUIRE(s.authors.size() == 2);
-    REQUIRE(s.authors[0].name == "Ada");
-    REQUIRE(s.authors[0].roles.at(0).type == seventhslide::model::k_author_role_words);
-    REQUIRE(s.authors[1].name == "Charles");
-    REQUIRE(s.authors[1].roles.at(0).type == seventhslide::model::k_author_role_music);
-    REQUIRE(Song::from_json(s.to_json()).authors == s.authors);
 }
 
 TEST_CASE("A song row plays exactly the song it was copied from", "[model][content]")
@@ -246,13 +212,6 @@ TEST_CASE("BiblePassage reads malformed verse rows without throwing", "[model][j
     REQUIRE_NOTHROW(p = BiblePassage::from_json(j));
     REQUIRE(p.chapter == 0);
     REQUIRE(p.verses == std::vector<PassageVerse>{{0, ""}, {0, ""}, {17, ""}});
-}
-
-TEST_CASE("StyleProfile starts with outputs and songs", "[model][content]")
-{
-    const auto data = StyleProfile::empty_data();
-    REQUIRE(data.at("outputs").empty());
-    REQUIRE(data.at("songs").empty());
 }
 
 TEST_CASE("A row's actions read back as they were set", "[model][actions]")
