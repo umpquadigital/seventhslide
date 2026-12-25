@@ -507,13 +507,9 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     const QImage drawn = finish_elsewhere(job);
     REQUIRE_FALSE(drawn.isNull());
     CHECK(drawn.size() == QSize(128, 72));
-    bool varied = false;
-    for (int y = 0; y < drawn.height() && !varied; ++y) {
-        for (int x = 0; x < drawn.width() && !varied; ++x) {
-            varied = drawn.pixel(x, y) != drawn.pixel(0, 0);
-        }
-    }
-    CHECK(varied);  // the lyrics, not an empty plate
+    QImage plate = drawn;
+    plate.fill(drawn.pixelColor(0, 0));
+    CHECK(drawn != plate);  // the lyrics, not an empty plate
     CHECK(thumbs->cached(key, size) == drawn);
 
     // A new name draws the same; a new row, or an edited theme, does not.

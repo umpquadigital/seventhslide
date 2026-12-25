@@ -1074,33 +1074,24 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
     REQUIRE(all["rows"].size() == 2);
 
     // Authors are pre-joined for the client rather than sent as an array.
-    const auto amazing =
-        std::find_if(all["rows"].begin(), all["rows"].end(), [](const nlohmann::json& r) {
-            return r["title"] == "Amazing Grace";
-        });
-    REQUIRE(amazing != all["rows"].end());
-    REQUIRE((*amazing)["authors"] == "Newton, Excell");
-    CHECK((*amazing)["type"] == "item");
+    const nlohmann::json& amazing = all["rows"][0];
+    REQUIRE(amazing["title"] == "Amazing Grace");
+    REQUIRE(amazing["authors"] == "Newton, Excell");
+    CHECK(amazing["type"] == "item");
     // Named by the uid the library holds for it.
-    CHECK((*amazing)["id"] == record_uid(facade, "songs", amazing_id));
+    CHECK(amazing["id"] == record_uid(facade, "songs", amazing_id));
 
-    // Search is case-insensitive substring, so a phone keyboard's lowercase
-    // works without the operator thinking about it.
-    q.query = "amazing";
-    REQUIRE(bridge.library_page(q)["rows"].size() == 1);
-    q.query = "AMAZING";
-    REQUIRE(bridge.library_page(q)["rows"].size() == 1);
-    q.query = "grace";
-    REQUIRE(bridge.library_page(q)["rows"].size() == 1);
+    // As the console searches: any part of the title, in either case, so a
+    // phone keyboard's lowercase works; more than one word; the authors.
+    for (const char* typed : {"amazing", "AMAZING", "grace", "thou my", "excell"}) {
+        INFO(typed);
+        q.query = typed;
+        REQUIRE(bridge.library_page(q)["rows"].size() == 1);
+    }
     q.query = "no such song";
     REQUIRE(bridge.library_page(q)["rows"].empty());
 
-    // As the console searches: more than one word, the authors, and the
-    // lyrics, which name the line that matched.
-    q.query = "thou my";
-    REQUIRE(bridge.library_page(q)["rows"].size() == 1);
-    q.query = "excell";
-    REQUIRE(bridge.library_page(q)["rows"].size() == 1);
+    // And the lyrics, naming the line that matched.
     q.query = "three";
     const nlohmann::json by_lyrics = bridge.library_page(q)["rows"];
     REQUIRE(by_lyrics.size() == 1);
