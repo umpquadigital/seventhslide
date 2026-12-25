@@ -748,11 +748,8 @@ std::vector<layout::OverlayBox> title_boxes(const std::vector<Element>& titles)
         }
         const auto& o = el.object;
         auto box = freeform::overlay_box_of(o);
+        box.id = o.id;
         box.z = o.z;
-        if (el.ignore_blank) {
-            box.id = o.id;
-            box.ignores_blank = true;
-        }
         for (const auto& rich : model::parse_markup_lines(o.text)) {
             box.lines.push_back(layout::styled_line(rich, o.bold, o.italic, o.underline));
         }

@@ -3,6 +3,7 @@
 #include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/build/song_layout.hpp"
 
+#include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/freeform/builds.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/box_font.hpp"
@@ -779,24 +780,30 @@ struct ContextSlidePos {
     return out.count > 0 ? out : ContextSlidePos{slide_index, rt.slide_count()};
 }
 
-/// Make objects of the title boxes that ignore a blank, so each is the same
-/// object, holding still, in a change to a blank and back.
-void lift_boxes_that_ignore_blank(SceneFrame& frame)
+/// Make objects of the title boxes that have a frame, which only an object
+/// paints, and of those that ignore a blank, so each holds still in a change
+/// to a blank and back. ``elements`` are those the boxes were made from.
+void lift_title_boxes(SceneFrame& frame, const std::vector<theme::Element>& elements)
 {
-    auto& boxes = frame.overlay.boxes;
-    for (auto& box : boxes) {
-        if (box.ignores_blank) {
-            // It changes with the slide's words, as the boxes do.
-            SceneObject so;
-            so.z = box.z;
-            so.id = box.id;
-            so.transition = frame.content_transition;
-            so.ignores_blank = true;
-            so.text = std::move(box);
-            frame.objects.push_back(std::move(so));
+    for (auto& box : std::exchange(frame.overlay.boxes, {})) {
+        const auto& el = *canvas::list_find(elements, box.id);
+        const bool framed = canvas::paints_frame(el.object);
+        if (!framed && !el.ignore_blank) {
+            frame.overlay.boxes.push_back(std::move(box));
+            continue;
         }
+        // It changes with the slide's words, as the boxes do.
+        SceneObject so;
+        so.z = box.z;
+        so.id = box.id;
+        so.transition = frame.content_transition;
+        so.ignores_blank = el.ignore_blank;
+        so.text = std::move(box);
+        if (framed) {
+            so.object = freeform::painted_object(el.object);
+        }
+        frame.objects.push_back(std::move(so));
     }
-    std::erase_if(boxes, [](const layout::OverlayBox& box) { return box.ignores_blank; });
 }
 
 /// How often the play order has come to the section on ``slide_index``, this
@@ -1268,7 +1275,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                     return build_song_text(rt, look, slide_index, req.measurer, rewrap);
                 });
         }
-        lift_boxes_that_ignore_blank(frame);
+        lift_title_boxes(frame, shown);
         break;
     }
     case SceneMode::Bible:

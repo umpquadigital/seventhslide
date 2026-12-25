@@ -823,14 +823,21 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
     note.object.paragraph.bullets = seventhslide::canvas::Bullets::Disc;
     note.object.paragraph.margins.left = 12;
     th::add_element(design.song, note);
+    th::add_element(design.titles, note);
     th::use_design(in.outputs[0], design);
+    in.song.verse_order = "t1 v1";
 
     const auto doc = saved_from(in, measurer);
-    const auto obj = the_one(doc.decks[0].slides[0], says("Offering"));
-    CHECK(obj.fill.color == "#202020");
-    CHECK(obj.line.width == 3);
-    CHECK(obj.effects == note.object.effects);
-    CHECK(obj.paragraph == note.object.paragraph);
+    const auto& slides = doc.decks[0].slides;
+    REQUIRE(slides.size() >= 2);
+    for (const std::size_t slide : {0U, 1U}) {
+        INFO("slide " << slide);
+        const auto obj = the_one(slides[slide], says("Offering"));
+        CHECK(obj.fill.color == "#202020");
+        CHECK(obj.line.width == 3);
+        CHECK(obj.effects == note.object.effects);
+        CHECK(obj.paragraph == note.object.paragraph);
+    }
 }
 
 TEST_CASE("document_from_build keeps the body box's margins and frame", "[freeform][convert][parts]")
