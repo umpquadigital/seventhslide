@@ -187,7 +187,7 @@ TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regre
     const auto& ln = result.lines[0];
     REQUIRE(ln.text.find("Early in the morning") != std::string::npos);
 
-    // avail_w = full box width (padding removed). At 110px this lyric must wrap.
+    // At 110px this lyric is wider than the box and must wrap.
     const auto measure = seventhslide::layout::bind_measurer(
         measurer,
         seventhslide::layout::FontStyle{.family = "EB Garamond", .size_px = 110});

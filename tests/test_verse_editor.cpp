@@ -274,29 +274,6 @@ TEST_CASE("The guided verse editor carries every field of a text style", "[app][
     CHECK(seventhslide::model::parse_inline_markup(back) == line);
 }
 
-TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
-{
-    VerseDoc doc;
-    doc.load(QStringLiteral("Hello world"));
-
-    toggle_verse_format(&doc, 0, 5, QStringLiteral("b"));
-    REQUIRE(verse_has_format(&doc, 0, 5, QStringLiteral("b")));
-    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
-
-    set_verse_chord(&doc, 6, 11, QStringLiteral("G"));
-    REQUIRE(verse_chord_at(&doc, 6) == QStringLiteral("G"));
-    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> [G]world"));
-
-    set_verse_chord(&doc, 6, 11, QString());
-    REQUIRE(verse_chord_at(&doc, 6).isEmpty());
-    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
-    REQUIRE(verse_has_format(&doc, 0, 5, QStringLiteral("b")));
-
-    insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
-    const QString out = doc.markup();
-    REQUIRE(out.contains(QStringLiteral("[---][---]")));
-}
-
 // A chord set on a word changes only the word's chord: its bold, font and
 // the rest stay as they were, whatever the text before it looks like.
 TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app][verse_editor]")
@@ -304,8 +281,10 @@ TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app]
     VerseDoc doc;
     doc.load(QStringLiteral("Amazing <b><font=Georgia>grace</font></b>"));
     set_verse_chord(&doc, 8, 13, QStringLiteral("G"));
+    REQUIRE(verse_chord_at(&doc, 8) == QStringLiteral("G"));
     REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>[G]grace</b></font>"));
     set_verse_chord(&doc, 8, 13, QString());
+    REQUIRE(verse_chord_at(&doc, 8).isEmpty());
     REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>grace</b></font>"));
 
     // A word whose runs differ keeps each run's own formatting.

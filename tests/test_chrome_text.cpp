@@ -358,7 +358,6 @@ TEST_CASE("format_indicator_markup carries the gap through markup", "[scene][ind
         CHECK(parse_inline_markup(format_indicator_markup(items, gap))
               == indicator_line(items, gap));
     }
-    // The default gap is the markup indicators have always had.
     CHECK(format_indicator_markup(items, 1.0)
           == "<b>V1 </b><color=#808080>C1 </color><color=#808080>B1</color>");
 }

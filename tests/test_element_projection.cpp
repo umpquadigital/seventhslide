@@ -32,23 +32,12 @@ namespace {
     return theme::resolve_theme(oc, sel, theme::resolve_theme_ids(oc, sel));
 }
 
-[[nodiscard]] theme::Element* lyrics_of(theme::ElementSet& set)
-{
-    for (auto& el : set.song) {
-        if (el.binding == ElementBinding::Lyrics) {
-            return &el;
-        }
-    }
-    return nullptr;
-}
-
 }  // namespace
 
 TEST_CASE("the element model places the song body", "[theme][elements][projection]")
 {
     auto set = theme::default_elements();
-    auto* lyrics = lyrics_of(set);
-    REQUIRE(lyrics != nullptr);
+    auto* lyrics = &th::element_in(set.song, "te_lyrics");
     lyrics->object.x = 400.4;   // rounded, not truncated
     lyrics->object.y = 250.6;
     lyrics->object.w = 1000.0;

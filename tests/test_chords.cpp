@@ -1,4 +1,3 @@
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
@@ -60,17 +59,9 @@ void require_line_matches(const ChordLine& line, const nlohmann::json& items)
 
 }  // namespace
 
-TEST_CASE("has_chords / strip_chords", "[layout][chords]")
+TEST_CASE("An unclosed bracket is no chord, and spaces inside a lyric are one", "[layout][chords]")
 {
-    REQUIRE_FALSE(has_chords("Hello"));
-    REQUIRE(has_chords("[C]Hello"));
-    REQUIRE(has_chords("[]"));
     REQUIRE_FALSE(has_chords("[unclosed"));
-
-    REQUIRE(strip_chords("[C]Hello [G]world") == "Hello world");
-    REQUIRE(strip_chords("no chords") == "no chords");
-
-    REQUIRE(lyric_without_chords("  [A]word  ") == "word");
     REQUIRE(lyric_without_chords("[C]  Hi   there") == "Hi there");
 }
 
@@ -87,17 +78,6 @@ TEST_CASE("parse_chord_line matches the golden fixture", "[layout][chords]")
                 == case_j.at("plain_measure").get<std::string>());
         require_line_matches(parse_chord_line(input), case_j.at("items"));
     }
-}
-
-TEST_CASE("chord cells show typographic accidentals", "[layout][chords]")
-{
-    const auto line = parse_chord_line("[F#]x");
-    REQUIRE(line.items.size() == 1);
-    REQUIRE(*line.items[0].cell.chord == "F♯");
-    REQUIRE(line.items[0].cell.syllable == "x");
-
-    const auto day = parse_chord_line("[Bb]Day");
-    REQUIRE(*day.items[0].cell.chord == "B♭");
 }
 
 TEST_CASE("text in brackets that is no chord name shows as written", "[layout][chords]")

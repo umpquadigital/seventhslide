@@ -110,7 +110,7 @@ static_assert(!splits_whole<StyledWords>);
 
 }  // namespace
 
-TEST_CASE("wrap_plain_text_to_width matches the golden fixture", "[layout][wrap]")
+TEST_CASE("wrap_plain_text_to_width fills each row as far as it goes", "[layout][wrap]")
 {
     REQUIRE(wrap_plain_text_to_width("", len_measure, 10) == std::vector<std::string>{""});
     REQUIRE(wrap_plain_text_to_width("   ", len_measure, 10) == std::vector<std::string>{""});
@@ -200,7 +200,7 @@ TEST_CASE("A word wider than the box is cut across rows", "[layout][wrap]")
             == std::vector<std::string>{"<b>abc</b> de"});
 }
 
-TEST_CASE("split_line_to_fit tiers match the golden fixture", "[layout][wrap]")
+TEST_CASE("split_line_to_fit cuts at sentence and clause ends before any other word", "[layout][wrap]")
 {
     REQUIRE(split_line_to_fit("aa bb", len_measure, 12, 10, 100)
             == std::vector<std::string>{"aa bb"});
