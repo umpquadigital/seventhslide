@@ -24,12 +24,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-constexpr std::string_view k_elements = theme::k_elements_key;
-
-}  // namespace
-
 SlideEditSession::SlideEditSession(PreviewResources& previews,
                                    IFreeformDocumentStore& documents,
                                    ThemeController& themes,
@@ -188,14 +182,12 @@ void SlideEditSession::close_document()
     if (mode_ == SlideEditMode::BackgroundTheme) {
         themes_->prune_assets(theme_output_, theme_id_);
     }
-    if (theme_ && theme_->pending_upload_ >= 0) {
+    if (theme_->pending_upload_ >= 0) {
         themes_->drop_draft_upload(std::exchange(theme_->pending_upload_, -1));
     }
     // A drag cut short by the window closing leaves no layers behind.
     themes_->drop_draft_lift();
-    if (animations_) {
-        animations_->stop();
-    }
+    animations_->stop();
     freeform_.clear();
     theme_editor_.clear();
     mode_ = SlideEditMode::None;
@@ -263,12 +255,8 @@ try {
     mode_ = SlideEditMode::Freeform;
     item_id_ = freeform_id;
     item_uid_ = std::move(uid);
-    ++opened_;
     objects_->rebind(freeform_);
-    slides_->reload();
-    fields_->list_.reload(freeform_);
-    slides_->mark_preview_dirty();
-    objects_->emit_all();
+    document_changed();
     return true;
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
@@ -527,7 +515,7 @@ void SlideEditSession::apply_elements(const session::Session& show, nlohmann::js
     if (!style.is_object()) {
         style = nlohmann::json::object();
     }
-    style[std::string(k_elements)] = theme_editor_.set().to_json();
+    style[std::string(theme::k_elements_key)] = theme_editor_.set().to_json();
 }
 
 void SlideEditSession::on_theme_library_changed()
