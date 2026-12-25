@@ -202,9 +202,6 @@ void RundownController::clear()
 void RundownController::open_rundown(std::optional<std::int64_t> id,
                                      std::unique_ptr<IRundownRows> rows)
 {
-    if (!id) {
-        rows.reset();
-    }
     auto items = rows ? rows->list() : std::vector<model::ServiceItem>{};
     const auto header = rows ? rows->header() : std::nullopt;
     rows_ = std::move(rows);
@@ -227,7 +224,7 @@ void RundownController::open_rundown(std::optional<std::int64_t> id,
 
 bool RundownController::reload(std::optional<std::int64_t> edited_item_id)
 {
-    if (!rows_ || !session_.service_id()) {
+    if (!rows_) {
         return false;
     }
     if (const auto header = rows_->header(); header && !header->name.empty()) {

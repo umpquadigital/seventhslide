@@ -110,9 +110,10 @@ public:
     /// cleared. What follows is the closing's to announce.
     void clear();
     /// Make ``rows`` the rundown open, named ``id`` in the session (a
-    /// service's id, or a program's for its schedule; none, and no rows:
-    /// close it), with the name, theme picks and audio fades its header
-    /// gives. ``openService`` opens a service's own rows.
+    /// service's id, or a program's for its schedule), with the name, theme
+    /// picks and audio fades its header gives; or close it: ``rows`` is
+    /// null exactly when ``id`` is none. ``openService`` opens a
+    /// service's own rows.
     void open_rundown(std::optional<std::int64_t> id, std::unique_ptr<IRundownRows> rows);
     /// Read the rows again after a change to what they show. Nothing goes
     /// live and live stacks stay where they are; ``edited_item_id``, if it is

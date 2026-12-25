@@ -11,7 +11,6 @@
 #include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/schedule.hpp>
 
-#include <algorithm>
 #include <utility>
 
 namespace seventhslide::app {
@@ -49,15 +48,10 @@ std::optional<RundownHeader> SignageEntryRows::header()
     return RundownHeader{program->name, nlohmann::json::object(), nlohmann::json::object(), true};
 }
 
-std::vector<model::SignageEntry> SignageEntryRows::entries()
-{
-    return repo_.list_entries(program_id());
-}
-
 std::vector<model::ServiceItem> SignageEntryRows::list()
 {
     std::vector<model::ServiceItem> out;
-    for (const auto& entry : entries()) {
+    for (const auto& entry : repo_.list_entries(program_id())) {
         out.push_back(entry_row(entry));
     }
     return out;
@@ -114,13 +108,6 @@ AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::option
 
 bool SignageEntryRows::remove(const std::vector<std::int64_t>& item_ids)
 {
-    const auto have = entries();
-    const auto here = [&](std::int64_t id) {
-        return std::ranges::find(have, id, &model::SignageEntry::id) != have.end();
-    };
-    if (!std::ranges::all_of(item_ids, here)) {
-        return false;
-    }
     db::Transaction tx(db_);
     for (const auto id : item_ids) {
         if (!repo_.remove_entry(id)) {
