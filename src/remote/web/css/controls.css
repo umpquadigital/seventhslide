@@ -160,7 +160,6 @@
 /* --- Switch (ToggleSwitch) ------------------------------------------------- */
 .toggle-switch {
   position: relative;
-  display: inline-block;
   flex: none;
   width: 32px;
   height: 18px;
