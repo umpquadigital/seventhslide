@@ -90,6 +90,7 @@ namespace seventhslide::test::facade {
 using seventhslide::test::element_text;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
+using seventhslide::test::newest_freeform;
 using seventhslide::test::rundown_row;
 
 inline OutputConfig make_main()

@@ -56,6 +56,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_text_under;
 
@@ -1057,14 +1058,13 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
                           .toString();
     REQUIRE_FALSE(dusk.isEmpty());
     use(dusk);
-    const auto coloured = facade.saveSongAsFreeform(song_id, QStringLiteral("Dusk hymn"));
-    REQUIRE(coloured.value(QStringLiteral("error")).toString().isEmpty());
-    const auto coloured_id = coloured.value(QStringLiteral("id")).toLongLong();
-    REQUIRE(coloured_id >= 0);
-    const auto coloured_doc = facade.freeformLibrary()->load_freeform_document(coloured_id);
-    REQUIRE(coloured_doc);
-    REQUIRE_FALSE(coloured_doc->decks.empty());
-    for (const auto& slide : coloured_doc->decks[0].slides) {
+    REQUIRE(facade.saveSongAsFreeform(song_id, QStringLiteral("Dusk hymn")).isEmpty());
+    const auto dusk_hymn = newest_freeform(facade);
+    REQUIRE(dusk_hymn >= 0);
+    const auto dusk_doc = facade.freeformLibrary()->load_freeform_document(dusk_hymn);
+    REQUIRE(dusk_doc);
+    REQUIRE_FALSE(dusk_doc->decks.empty());
+    for (const auto& slide : dusk_doc->decks[0].slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Color);
         CHECK(slide.background.color == "#654321");
         CHECK(slide.background_transition == Transition{TransitionType::Fade, 700});
@@ -1092,9 +1092,7 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
         }
         return std::nullopt;
     };
-    const auto waiting = facade.saveSongAsFreeform(song_id, QStringLiteral("Dawn hymn"));
-    CHECK(waiting.value(QStringLiteral("error")).toString().isEmpty());
-    CHECK(waiting.value(QStringLiteral("id")).toLongLong() == -1);
+    CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Dawn hymn")).isEmpty());
     CHECK_FALSE(saved_item());
     REQUIRE(QTest::qWaitFor([&] { return saved_item().has_value(); }, 10000));
     const auto pictured = facade.freeformLibrary()->load_freeform_document(*saved_item());

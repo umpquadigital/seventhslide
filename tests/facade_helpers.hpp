@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
@@ -18,6 +19,7 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -63,6 +65,16 @@ inline std::int64_t insert_song(app::SessionFacade& facade, const std::string& t
     song.lyrics = lyrics;
     song.verse_order = order;
     return facade.song_repo()->insert(song);
+}
+
+/// The id of the Freeform item added last; -1 for none.
+inline qint64 newest_freeform(app::SessionFacade& facade)
+{
+    qint64 newest = -1;
+    for (const auto& item : facade.freeform_repo()->list_items()) {
+        newest = std::max<qint64>(newest, item.id.value_or(-1));
+    }
+    return newest;
 }
 
 /// Add a stack to the library show; its id.

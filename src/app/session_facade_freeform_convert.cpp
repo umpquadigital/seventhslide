@@ -50,18 +50,14 @@ QString SessionFacade::why_fonts_still_coming(const freeform::Document& doc) con
     return {};
 }
 
-QVariantMap SessionFacade::saveSongAsFreeform(qint64 song_id, const QString& name)
+QString SessionFacade::saveSongAsFreeform(qint64 song_id, const QString& name)
 try {
-    QVariantMap out;
-    out.insert(QStringLiteral("id"), static_cast<qint64>(-1));
     if (!freeform_library_->repo() || !song_repo()) {
-        out.insert(QStringLiteral("error"), refusal::no_library());
-        return out;
+        return refusal::no_library();
     }
     const auto song = song_id < 0 ? std::nullopt : song_repo()->get(song_id);
     if (!song) {
-        out.insert(QStringLiteral("error"), refusal::song_gone());
-        return out;
+        return refusal::song_gone();
     }
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Song;
@@ -72,28 +68,22 @@ try {
         layout::song_template_vars(*song, open_library_.settings().ccli_licence_number);
     return save_built(std::move(in), std::move(opts), name, song->title);
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+    return report_entry_error(__func__, ex);
 }
 
-QVariantMap SessionFacade::saveBibleAsFreeform(int verse_start, int verse_end,
-                                              const QString& name)
+QString SessionFacade::saveBibleAsFreeform(int verse_start, int verse_end, const QString& name)
 try {
-    QVariantMap out;
-    out.insert(QStringLiteral("id"), static_cast<qint64>(-1));
     const qint64 bible_id = bibles_->selectedBibleId();
     if (bible_id < 0) {
-        out.insert(QStringLiteral("error"), refusal::no_bible_chosen());
-        return out;
+        return refusal::no_bible_chosen();
     }
     if (!freeform_library_->repo()) {
-        out.insert(QStringLiteral("error"), refusal::no_library());
-        return out;
+        return refusal::no_library();
     }
     const auto live = bibles_->bible_passage(bible_id, bibles_->selectedBibleBook(),
                                              bibles_->selectedBibleChapter(), verse_start, verse_end);
     if (!live) {
-        out.insert(QStringLiteral("error"), refusal::passage_not_found());
-        return out;
+        return refusal::passage_not_found();
     }
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Bible;
@@ -104,45 +94,37 @@ try {
     opts.values = scene::bible_ref_token_values(*live);
     return save_built(std::move(in), std::move(opts), name, live->ref);
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+    return report_entry_error(__func__, ex);
 }
 
-QVariantMap SessionFacade::save_built(build::SlideBuildInput in,
-                                      scene::FreeformConvertOptions opts,
-                                      const QString& name,
-                                      const std::string& title)
+QString SessionFacade::save_built(build::SlideBuildInput in,
+                                  scene::FreeformConvertOptions opts,
+                                  const QString& name,
+                                  const std::string& title)
 {
     in.selection.theme_priority = library_engine_->session().theme_priority();
     in.outputs = library_engine_->session().outputs();
     const auto built = build::build_slides(in, previews_.measurer());
     const auto trimmed = name.trimmed();
     opts.name = trimmed.isEmpty() ? title : trimmed.toStdString();
-    auto doc = scene::document_from_build(built, in.outputs, previews_.measurer(), opts);
-    if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
-        return {{QStringLiteral("id"), static_cast<qint64>(-1)}, {QStringLiteral("error"), why}};
-    }
-    return save_converted(std::move(doc));
+    return save_converted(scene::document_from_build(built, in.outputs, previews_.measurer(), opts));
 }
 
-QVariantMap SessionFacade::saveImagesAsFreeform(const QStringList& filenames,
-                                               const QVariantList& folder_ids, const QString& name)
+QString SessionFacade::saveImagesAsFreeform(const QStringList& filenames,
+                                            const QVariantList& folder_ids, const QString& name)
 try {
-    const auto refused = [](const QString& why) {
-        return QVariantMap{{QStringLiteral("id"), static_cast<qint64>(-1)},
-                           {QStringLiteral("error"), why}};
-    };
     auto* media = media_repo();
     if (!freeform_library_->repo() || media == nullptr) {
-        return refused(refusal::no_library());
+        return refusal::no_library();
     }
     const auto folders = parse_id_list(folder_ids);
     if (!folders) {
-        return refused(refusal::folder_gone());
+        return refusal::folder_gone();
     }
     std::vector<model::MediaFile> pictures;
     for (const auto folder : *folders) {
         if (!media->folders(db::MediaKind::Image).get(folder)) {
-            return refused(refusal::folder_gone());
+            return refusal::folder_gone();
         }
         for (const auto& item : media->list_folder_items(db::MediaKind::Image, folder)) {
             pictures.push_back(media->get_file(db::MediaKind::Image, item.filename)
@@ -152,37 +134,35 @@ try {
     for (const auto& filename : filenames) {
         auto file = media->get_file(db::MediaKind::Image, filename.toStdString());
         if (!file) {
-            return refused(refusal::media_file_gone());
+            return refusal::media_file_gone();
         }
         pictures.push_back(std::move(*file));
     }
     if (pictures.empty()) {
-        return refused(tr("There are no images in that folder."));
+        return tr("There are no images in that folder.");
     }
     build::SlideBuildInput in;
     in.selection.kind = model::ContentKind::Image;
     in.selection.theme_priority = library_engine_->session().theme_priority();
     in.outputs = library_engine_->session().outputs();
     if (in.outputs.empty()) {
-        return refused(tr("There are no outputs for the slides to go to."));
+        return tr("There are no outputs for the slides to go to.");
     }
     const auto built = build::build_slides(in, previews_.measurer());
-    auto doc = scene::document_from_pictures(built, in.outputs, previews_.measurer(),
-                                             name.trimmed().toStdString(), pictures);
-    if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
-        return refused(why);
-    }
-    return save_converted(std::move(doc));
+    return save_converted(scene::document_from_pictures(built, in.outputs, previews_.measurer(),
+                                                        name.trimmed().toStdString(), pictures));
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+    return report_entry_error(__func__, ex);
 }
 
-QVariantMap SessionFacade::save_converted(freeform::Document doc)
+QString SessionFacade::save_converted(freeform::Document doc)
 {
+    if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
+        return why;
+    }
     // Kept only if it would load again.
     if (const auto why = freeform::limits_refusal(doc); !why.empty()) {
-        return {{QStringLiteral("id"), static_cast<qint64>(-1)},
-                {QStringLiteral("error"), QString::fromStdString(why)}};
+        return QString::fromStdString(why);
     }
     // Saved once its slides own their backgrounds: at once,
     // or, where a background theme's own picture or video is copied into the
@@ -221,19 +201,11 @@ QVariantMap SessionFacade::save_converted(freeform::Document doc)
             emit errorOccurred(report_entry_error("save_converted", ex));
         }
     });
-    QVariantMap out;
-    out.insert(QStringLiteral("id"), static_cast<qint64>(-1));
-    out.insert(QStringLiteral("error"), QString{});
     if (!saving->id) {
         saving->waited = true;
-        return out;
+        return {};
     }
-    if (*saving->id < 0) {
-        out.insert(QStringLiteral("error"), tr("The Freeform item was not saved: no library is open."));
-        return out;
-    }
-    out.insert(QStringLiteral("id"), *saving->id);
-    return out;
+    return *saving->id < 0 ? tr("The Freeform item was not saved: no library is open.") : QString();
 }
 
 } // namespace seventhslide::app
