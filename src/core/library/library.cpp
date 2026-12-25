@@ -185,6 +185,9 @@ std::string slugify(std::string_view name)
     }
     if (out.size() > 48) {
         out.resize(48);
+        if (out.back() == '-') {
+            out.pop_back();
+        }
     }
     return out;
 }

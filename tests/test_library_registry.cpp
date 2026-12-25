@@ -71,6 +71,8 @@ TEST_CASE("slugify makes filesystem-safe ids", "[library]")
     REQUIRE(slugify("Kids").size() == 4);
     // Long names are truncated rather than rejected.
     REQUIRE(slugify(std::string(200, 'a')).size() == 48);
+    // Cut at a dash, the dash goes too.
+    REQUIRE(slugify(std::string(47, 'a') + " bc") == std::string(47, 'a'));
 }
 
 TEST_CASE("ensure_default creates the first library in its own folder", "[library]")
