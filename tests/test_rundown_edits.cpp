@@ -316,12 +316,6 @@ struct CountedRundown {
     }
 };
 
-/// A payload of ``kind``, ``values`` under ``key``.
-QVariantMap payload_of(const char* kind, const char* key, const QVariantList& values)
-{
-    return {{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
-}
-
 /// Pictures named ``names``: each is a row titled by its name.
 QVariantMap pictures(const QStringList& names)
 {

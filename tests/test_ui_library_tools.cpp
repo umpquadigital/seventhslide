@@ -23,6 +23,7 @@
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "operator_ui.hpp"
+#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -70,6 +71,7 @@ using seventhslide::test::list_view_of;
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_button_under;
@@ -1013,15 +1015,13 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
                                           Q_ARG(QVariant, payload), Q_ARG(QVariant, at)));
         return added.toBool();
     };
-    const auto of = [](const char* kind, const char* what, const QVariantList& list) {
-        return QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(what), list}};
-    };
     const QStringList before = rundown_titles(facade);
     QSignalSpy changed(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
 
-    CHECK(drop(of("batch", "items",
-                  {of("songs", "songIds", {lib.songs[3], lib.songs[0]}), of("image_folder", "folderIds", {qint64{folder}}),
-                   of("image", "filenames", {QStringLiteral("b.png"), QStringLiteral("a.png")})}),
+    CHECK(drop(payload_of("batch", "items",
+                          {payload_of("songs", "songIds", {lib.songs[3], lib.songs[0]}),
+                           payload_of("image_folder", "folderIds", {qint64{folder}}),
+                           payload_of("image", "filenames", {QStringLiteral("b.png"), QStringLiteral("a.png")})}),
                1));
     QStringList expected = before;
     expected.insert(1, QStringLiteral("Delta"));
@@ -1033,7 +1033,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
     CHECK(changed.count() == 1);
 
     // Nothing there to add: said to whoever dropped it, and nothing changes.
-    CHECK_FALSE(drop(of("songs", "songIds", {qint64{9999}}), 0));
+    CHECK_FALSE(drop(payload_of("songs", "songIds", {qint64{9999}}), 0));
     CHECK(rundown_titles(facade) == expected);
     CHECK(changed.count() == 1);
     ui.check_no_warnings();

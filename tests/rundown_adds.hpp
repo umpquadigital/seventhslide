@@ -1,7 +1,7 @@
 #pragma once
 
-// One library item added to a rundown as a library tab adds it: a payload
-// given to RundownController::addPayload, at ``at`` (-1: the end).
+// The payload a library tab adds to a rundown, and one library item added with
+// it: given to RundownController::addPayload, at ``at`` (-1: the end).
 
 #include "rundown_controller.hpp"
 
@@ -13,16 +13,20 @@
 
 namespace seventhslide::test::rundown_adds {
 
-/// A payload of ``kind`` naming ``value`` under ``key``.
+/// A payload of ``kind``, ``values`` under ``key``.
+inline QVariantMap payload_of(const char* kind, const char* key, const QVariantList& values)
+{
+    return {{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
+}
+
+/// Add a payload of ``kind`` naming ``value`` under ``key``.
 inline bool add_one(app::RundownController& rundown,
                     const char* kind,
                     const char* key,
                     const QVariant& value,
                     int at)
 {
-    return rundown.addPayload({{QStringLiteral("kind"), QString::fromUtf8(kind)},
-                               {QString::fromUtf8(key), QVariantList{value}}},
-                              at);
+    return rundown.addPayload(payload_of(kind, key, {value}), at);
 }
 
 inline bool add_song(app::RundownController& rundown, qint64 song_id, int at = -1)
