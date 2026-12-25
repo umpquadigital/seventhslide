@@ -11,18 +11,8 @@ namespace {
 [[nodiscard]] std::set<std::string, std::less<>> off_in(const nlohmann::json& doc,
                                                         std::string_view library_id)
 {
-    std::set<std::string, std::less<>> out;
-    const auto& off = doc.at("outputs_off");
-    const auto lib = off.find(library_id);
-    if (lib == off.end() || !lib->is_array()) {
-        return out;
-    }
-    for (const auto& id : *lib) {
-        if (id.is_string()) {
-            out.insert(id.get<std::string>());
-        }
-    }
-    return out;
+    const auto ids = json::strings_or_empty(doc.at("outputs_off"), library_id);
+    return {ids.begin(), ids.end()};
 }
 
 }  // namespace
@@ -36,12 +26,8 @@ OutputDestinations DestinationStore::load(std::string_view library_id) const
 {
     OutputDestinations out;
     const auto doc = read();
-    if (!doc) {
-        return out;
-    }
-    const auto& libraries = doc->at("libraries");
-    const auto lib = libraries.find(library_id);
-    if (lib == libraries.end() || !lib->is_object()) {
+    const auto* lib = doc ? json::member(doc->at("libraries"), library_id) : nullptr;
+    if (lib == nullptr || !lib->is_object()) {
         return out;
     }
     for (const auto& [output_id, records] : lib->items()) {

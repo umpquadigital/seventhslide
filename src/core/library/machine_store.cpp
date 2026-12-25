@@ -2,6 +2,7 @@
 
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -119,8 +120,7 @@ std::string MachineStore::read_ids(const nlohmann::json& doc)
 {
     // Every id or none: one dropped would be lost at the next save.
     const auto id_at = [](const nlohmann::json& in, const std::string& key) {
-        const auto it = in.find(key);
-        auto id = it != in.end() && it->is_string() ? it->get<std::string>() : std::string();
+        auto id = json::str_or(in, key);
         return is_id(id) ? id : std::string();
     };
     machine_id_ = id_at(doc, "machine_id");

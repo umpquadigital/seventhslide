@@ -294,9 +294,7 @@ void LibraryRegistry::load()
         }
         entries_.push_back(std::move(*entry));
     }
-    if (const auto it = doc.find("active"); it != doc.end() && it->is_string()) {
-        active_id_ = it->get<std::string>();
-    }
+    active_id_ = json::str_or(doc, "active");
 }
 
 void LibraryRegistry::hold(std::string why)
