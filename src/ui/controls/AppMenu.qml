@@ -10,10 +10,9 @@ import SeventhSlide
 // Items do not close the menu: the caller closes it in ``onTriggered``, and a
 // checklist leaves it open.
 //
-// Dismissal follows MenuDismissArea's pattern: give the opener as ``opener``
-// and the menu closes on a press anywhere, without the opener reopening it.
-// It closes too when ``anchorItem`` is hidden (its page left, its window
-// closed), as it would hang from nothing.
+// It closes on a press outside it, unless that is in ``typedIn``; one on
+// ``opener`` does not open it again. It closes too when ``anchorItem`` is
+// hidden (its page left, its window closed), as it would hang from nothing.
 //
 // A menu taller than ``maxHeight`` (by default, the window less a margin),
 // or than the room on the side of the anchor it opens on, scrolls.
@@ -30,6 +29,7 @@ Popup {
     id: menu
     default property alias items: column.data
     property Item anchorItem: null
+    /// What toggles it, which does not hear the press that closes it.
     property Item opener: anchorItem
     /// What holds the text input of a field that searches this menu: the keys
     /// are there while it is open, not in the menu.
@@ -248,15 +248,33 @@ Popup {
         border.color: Style.menuEdge
     }
 
-    // Covers the window under the menu while it is open, and is in the
-    // overlay (the menu's own parent) only then. Parked there while closed,
-    // it left the overlay as the item under the pointer in the controls'
-    // tests, and clicks on the page never arrived.
-    property MenuDismissArea _dismiss: MenuDismissArea {
+    // Closes the menu on a press outside it. Popup.CloseOnPressOutside will
+    // not do: Qt closes the popup, then hands the same press to the item
+    // under it, and a button that toggles the menu opens it straight back up.
+    // So a press on ``opener`` stops here, and any other goes on to what it
+    // landed on.
+    //
+    // It covers the window under the popups while the menu is open, and is in
+    // the overlay (the menu's own parent) only then. Parked there while
+    // closed, it left the overlay as the item under the pointer in the
+    // controls' tests, and clicks on the page never arrived.
+    property MouseArea _dismiss: MouseArea {
+        id: dismiss
+
+        function hits(item, mouse) {
+            return !!item && item.visible && item.contains(dismiss.mapToItem(item, mouse.x, mouse.y))
+        }
+
         parent: menu.visible ? menu.parent : null
-        menu: menu
-        opener: menu.opener
-        typedIn: menu.typedIn
+        anchors.fill: parent
+        z: -1
+        acceptedButtons: Qt.AllButtons
+        onPressed: function (mouse) {
+            const typing = dismiss.hits(menu.typedIn, mouse)
+            mouse.accepted = !typing && dismiss.hits(menu.opener, mouse)
+            if (!typing)
+                menu.close()
+        }
     }
     /// The items are taller than ``maxHeight``, or the room, allows.
     readonly property bool _scrolls: column.implicitHeight > menu.itemsRoom

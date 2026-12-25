@@ -154,7 +154,6 @@ qt_add_qml_module(seventhslide_ui
         controls/DragGhost.qml
         controls/ReorderDrag.qml
         controls/ReorderMouseArea.qml
-        controls/MenuDismissArea.qml
         editors/shared/CanvasEditorKeys.qml
         editors/shared/EditorError.qml
         editors/shared/VerseChordMarks.qml
