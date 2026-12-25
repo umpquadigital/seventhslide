@@ -11,12 +11,12 @@ import SeventhSlide
 Rectangle {
     id: note
 
-    property var session: null
+    required property SessionFacade session
     /// The show whose live content it speaks of.
-    property ShowConsole show: null
+    required property ShowConsole show
 
-    readonly property var arrivals: note.show ? note.show.liveArrivals : []
-    readonly property bool paused: !!note.session && note.session.media.syncPaused
+    readonly property var arrivals: note.show.liveArrivals
+    readonly property bool paused: note.session.media.syncPaused
     /// Some of them will come: not all are missing on every computer connected.
     readonly property bool coming: note.arrivals.some(function (a) { return a.state !== "missing" })
 

@@ -40,16 +40,16 @@ Rectangle {
     /// Bumped on autoAdvanceChanged so bindings calling advanceState() re-evaluate.
     property int advanceRev: 0
 
-    readonly property string focusedAdvanceId: show ? (show.stacks.focusedId || "") : ""
+    readonly property string focusedAdvanceId: show.stacks.focusedId
     readonly property var focusedAdvance: root.advanceState(root.focusedAdvanceId)
     readonly property bool autoAdvance: !!(focusedAdvance && focusedAdvance.enabled)
     readonly property int autoAdvanceIntervalSec: focusedAdvance ? focusedAdvance.intervalSec : 0
     readonly property bool autoAdvanceLoop: !!(focusedAdvance && focusedAdvance.loop)
 
-    readonly property var advancingStackIds: show ? show.stacks.advancingIds : []
+    readonly property var advancingStackIds: show.stacks.advancingIds
 
     /// The show is a signage program's: Run schedule is in Auto's place.
-    readonly property bool scheduled: !!(root.show && root.show.schedule)
+    readonly property bool scheduled: !!root.show.schedule
     /// Why Run schedule was refused last; empty once it ran or stopped.
     property string runRefusal: ""
     function runSchedule(on) {
@@ -63,25 +63,21 @@ Rectangle {
 
     /// More than one stack is occupied: the options menu offers to clear the
     /// focused one.
-    readonly property bool stackTabsVisible: !!(show && show.stacks.showTabs)
+    readonly property bool stackTabsVisible: show.stacks.showTabs
 
     /// The focused stack's entry (``stacks.occupied``), or null while
     /// nothing is live or cued on it.
-    readonly property var focusedEntry: show
-            ? Stacks.findById(show.stacks.occupied, show.stacks.focusedId) : null
+    readonly property var focusedEntry: Stacks.findById(show.stacks.occupied, show.stacks.focusedId)
     /// The focused stack has a Preview: two wells.
     readonly property bool previewOn: {
-        if (!show)
-            return false
         const stack = Stacks.findById(show.stacks.all, show.stacks.focusedId)
         return !!(stack && stack.preview)
     }
     /// Something is cued in the Preview.
-    readonly property bool cued: root.previewOn && !!root.show && root.show.preview.occupied
+    readonly property bool cued: root.previewOn && root.show.preview.occupied
     /// A take would move something: what is cued goes live, or what is live
     /// goes back to an empty Preview.
-    readonly property bool canTake: root.cued || (root.previewOn && !!root.show
-                                                  && root.show.program.occupied)
+    readonly property bool canTake: root.cued || (root.previewOn && root.show.program.occupied)
     /// Which well the arrow keys and Space drive: "program" or "preview".
     property string keyedSide: "program"
     /// The well they drive: the Preview's once it is worked, while it holds
@@ -130,7 +126,7 @@ Rectangle {
     /// fills in the defaults for a stack with none of its own).
     function advanceState(stackId) {
         root.advanceRev
-        return root.show ? root.show.stacks.autoAdvanceFor(String(stackId || "")) : null
+        return root.show.stacks.autoAdvanceFor(String(stackId || ""))
     }
 
     /// Blank (or freeze) the stack the column shows, on every output:
@@ -145,7 +141,7 @@ Rectangle {
     /// Merge ``fields`` into the focused stack's auto-advance settings.
     function patchFocusedAdvance(fields) {
         const id = root.focusedAdvanceId
-        if (!id || !root.show)
+        if (!id)
             return
         const next = Object.assign({}, root.advanceState(id), fields)
         root.show.stacks.setAutoAdvance(id, !!next.enabled, next.intervalSec, !!next.loop)
@@ -187,7 +183,7 @@ Rectangle {
     }
 
     Connections {
-        target: root.show ? root.show.stacks : null
+        target: root.show.stacks
 
         function onAutoAdvanceChanged() {
             root.advanceRev += 1
@@ -243,7 +239,7 @@ Rectangle {
                 label: qsTr("Auto")
                 icon: "advance"
                 toggled: root.autoAdvance
-                enabled: !!root.show && root.focusedAdvanceId.length > 0
+                enabled: root.focusedAdvanceId.length > 0
                 Layout.alignment: Qt.AlignVCenter
                 onPressed: root.interacted()
                 onClicked: root.patchFocusedAdvance({ enabled: !root.autoAdvance })
@@ -330,7 +326,7 @@ Rectangle {
                 Layout.minimumWidth: root.wellMinWidth
                 session: root.session
                 show: root.show
-                view: root.show ? root.show.preview : null
+                view: root.show.preview
                 stackEntry: root.focusedEntry
                 autoScroll: root.autoScroll
                 keyed: root.keyedWell === previewWell
@@ -356,7 +352,7 @@ Rectangle {
                 Layout.minimumWidth: root.previewOn ? root.wellMinWidth : 0
                 session: root.session
                 show: root.show
-                view: root.show ? root.show.program : null
+                view: root.show.program
                 stackEntry: root.focusedEntry
                 autoScroll: root.autoScroll
                 keyed: root.keyedWell === programWell

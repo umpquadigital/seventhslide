@@ -11,9 +11,9 @@ Item {
     /// The show whose stacks it offers.
     required property ShowConsole show
 
-    readonly property bool active: !!(show && show.stacks.all && show.stacks.all.length >= 2)
-    readonly property string armedId: show ? show.stacks.armedSendToId : ""
-    readonly property var armedStack: show ? Stacks.findById(show.stacks.all, armedId) : null
+    readonly property bool active: show.stacks.all.length >= 2
+    readonly property string armedId: show.stacks.armedSendToId
+    readonly property var armedStack: Stacks.findById(show.stacks.all, armedId)
 
     visible: active
     implicitWidth: active ? btn.width : 0
@@ -28,8 +28,6 @@ Item {
         toggled: root.armedId.length > 0
         menuOpen: targetMenu.visible
         iconSource: {
-            if (!root.show)
-                return ""
             if (root.armedStack)
                 return Icons.url(root.armedStack.icon, Style.textStrong, 2)
             return Icons.url("sendTo", Style.iconSoft, 2)
@@ -45,8 +43,7 @@ Item {
         chosenId: root.armedId
         // Picking the armed stack again disarms it.
         onPicked: function (stackId) {
-            if (root.show)
-                root.show.stacks.armSendTo(stackId === root.armedId ? "" : stackId)
+            root.show.stacks.armSendTo(stackId === root.armedId ? "" : stackId)
         }
     }
 }

@@ -12,8 +12,7 @@ AppMenu {
     /// Untyped, as ControllerTakeColumn's is (Qt refuses the cycle);
     /// tools/panel_refs.py checks the names used on it.
     required property var column // ControllerColumn
-    readonly property int fadeMs: menu.column.show
-                                  ? menu.column.show.stacks.takeFadeMs : 500
+    readonly property int fadeMs: menu.column.show.stacks.takeFadeMs
     minWidth: 220
 
     /// Take by ``type`` ("cut" or "fade").
@@ -65,8 +64,7 @@ AppMenu {
             minValue: 100
             value: menu.fadeMs
             onCommit: function (n) {
-                if (menu.column.show)
-                    menu.column.show.stacks.setTakeFadeMs(n)
+                menu.column.show.stacks.setTakeFadeMs(n)
             }
         }
     }

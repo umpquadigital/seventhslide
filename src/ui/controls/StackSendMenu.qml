@@ -34,7 +34,7 @@ AppMenu {
     }
     MenuRule {}
     Repeater {
-        model: menu.show ? menu.show.stacks.all : []
+        model: menu.show.stacks.all
         delegate: StackMenuRow {
             id: stackRow
             required property var modelData
