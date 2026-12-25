@@ -151,6 +151,7 @@ void append_layout_segment(build::LayoutResult& dst, build::LayoutResult src)
 /// Theme chips layout each run on its own, so follow-lines cannot peek past a
 /// chip. Fill leftover box space with later lines (still follow, not active),
 /// then give the title slides that show them the next lyric group's lines.
+/// ``slide_themes`` has the theme of each group.
 void extend_follow_across_theme_segments(
     build::LayoutResult& layout,
     const std::vector<const theme::ResolvedTheme*>& slide_themes,
@@ -162,20 +163,15 @@ void extend_follow_across_theme_segments(
         if (g.is_title || g.indices.empty()) {
             continue;
         }
-        if (gi >= slide_themes.size() || slide_themes[gi]->behavior.follow_lines <= 0
-            || slide_themes[gi]->behavior.active_lines_only) {
+        const auto& theme = *slide_themes[gi];
+        if (theme.behavior.follow_lines <= 0 || theme.behavior.active_lines_only) {
             continue;
         }
-        const auto& theme = *slide_themes[gi];
         const int avail = std::max(1, theme.song.height);
 
         int used = 0;
         for (std::size_t i = 0; i < g.indices.size(); ++i) {
-            const int idx = g.indices[i];
-            if (idx < 0 || idx >= static_cast<int>(layout.lines.size())) {
-                continue;
-            }
-            const auto& ln = layout.lines[static_cast<std::size_t>(idx)];
+            const auto& ln = layout.lines[static_cast<std::size_t>(g.indices[i])];
             used += (static_cast<int>(i) < g.active_count) ? ln.active_height_px
                                                            : ln.base_height_px;
         }
@@ -206,7 +202,7 @@ void extend_follow_across_theme_segments(
         if (!layout.groups[gi].is_title) {
             continue;
         }
-        if (gi < slide_themes.size() && build::should_show_title_upcoming(*slide_themes[gi])) {
+        if (build::should_show_title_upcoming(*slide_themes[gi])) {
             build::show_upcoming_on_title(layout, gi,
                                           slide_themes[gi]->behavior.active_lines_only);
         }
