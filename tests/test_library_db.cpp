@@ -377,7 +377,8 @@ TEST_CASE("Moving rows into a folder prepares each statement once, however many 
         REQUIRE(listed.size() == ids.size());
         for (std::size_t i = 0; i < ids.size(); ++i) {
             CHECK(listed[i].id == ids[i]);
-            CHECK(listed[i].sort_order == static_cast<std::int64_t>(i) * seventhslide::db::k_order_gap);
+            CHECK(db.query_int64("SELECT sort_order FROM freeform_items WHERE id = " + std::to_string(ids[i]))
+                  == static_cast<std::int64_t>(i) * seventhslide::db::k_order_gap);
         }
         return prepared;
     };

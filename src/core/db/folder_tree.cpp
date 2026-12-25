@@ -15,9 +15,8 @@ namespace {
     model::Folder f;
     f.id = q.value(0).toLongLong();
     f.name = q.value(1).toString().toStdString();
-    f.sort_order = q.value(2).toLongLong();
-    if (!q.value(3).isNull()) {
-        f.parent_id = q.value(3).toLongLong();
+    if (!q.value(2).isNull()) {
+        f.parent_id = q.value(2).toLongLong();
     }
     return f;
 }
@@ -74,7 +73,7 @@ void FolderTree::reorder_children(std::optional<std::int64_t> parent,
 std::optional<model::Folder> FolderTree::get(std::int64_t id) const
 {
     return first_row(
-        exec(db_, in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 WHERE id = ?"),
+        exec(db_, in_table(table_, "SELECT id, name, parent_id FROM %1 WHERE id = ?"),
              {static_cast<qint64>(id)}, "get folder"),
         folder_from_row);
 }
@@ -92,7 +91,7 @@ std::optional<std::int64_t> FolderTree::id_of(std::string_view uid) const
 std::vector<model::Folder> FolderTree::children(std::optional<std::int64_t> parent) const
 {
     auto q = exec(db_,
-                  in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 "
+                  in_table(table_, "SELECT id, name, parent_id FROM %1 "
                                    "WHERE parent_id IS ? ORDER BY sort_order ASC, uid ASC"),
                   {sql_id(parent)}, "list child folders");
     return rows_of(q, folder_from_row);
