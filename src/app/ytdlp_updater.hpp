@@ -45,6 +45,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 
@@ -136,7 +137,7 @@ public:
     /// ``context`` is destroyed first.
     void when_ready(QObject* context, std::function<void()> then);
 
-    [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr || download_ != nullptr; }
+    [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr || hashing_ || download_ != nullptr; }
     [[nodiscard]] QString action() const { return action_; }
     [[nodiscard]] QString status() const { return status_; }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
@@ -159,6 +160,9 @@ private:
     /// nothing while ``busy``.
     void fetch_sums(bool installing);
     void on_sums();
+    /// The app's own copy was read: it is the release's ``asset`` (whose
+    /// digest is ``digest``) when ``same``.
+    void on_compared(const QString& asset, const std::string& digest, bool same);
     /// The timer's look: a check when one is due.
     void on_timer();
     /// Keep what a check found: a newer build (``digest``, ``version``), or
@@ -185,6 +189,8 @@ private:
     QPointer<QNetworkReply> reply_;
     bool installing_ = false;
     QString tag_;
+    /// The app's own copy is being read, to compare with the checksums.
+    bool hashing_ = false;
     /// The build being downloaded, and whether it replaces a copy.
     QPointer<VerifiedDownload> download_;
     bool replacing_ = false;
@@ -192,6 +198,8 @@ private:
     QString status_;
     bool failed_ = false;
     QTimer timer_;
+    /// Reads the app's own copy. Last, so it is waited for before the rest goes.
+    QThreadPool pool_;
 };
 
 } // namespace seventhslide::app
