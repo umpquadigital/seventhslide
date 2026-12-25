@@ -48,6 +48,7 @@ def main() -> int:
         problems += 1
     for name in sorted(after.keys() - before.keys()):
         print(f"new in after: {name}")
+        problems += 1
     if args.diffs:
         args.diffs.mkdir(parents=True, exist_ok=True)
 
@@ -79,7 +80,7 @@ def main() -> int:
             out = Image.blend(b.convert("RGB"), Image.new("RGB", b.size, (0, 0, 0)), 0.6)
             out.paste((255, 0, 0), mask=diff)
             out.save(args.diffs / name)
-    print(f"{same} identical, {problems} differ or missing")
+    print(f"{same} identical, {problems} differ, missing or new")
     return 1 if problems else 0
 
 
