@@ -1087,8 +1087,7 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
     REQUIRE(facade.song_repo()->insert(b) > 0);
     facade.refresh_library();
 
-    seventhslide::remote::LibraryQuery q;
-    q.kind = "songs";
+    seventhslide::remote::LibraryQuery q{.kind = "songs"};
     const nlohmann::json all = bridge.library_page(q);
     REQUIRE(all.is_object());
     REQUIRE(all["rows"].is_array());
@@ -1387,17 +1386,11 @@ TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridg
     CHECK(bridge.slide_png("no-such-stack") == console);
 }
 
-TEST_CASE("Bridge: a preview thumb for an unknown output still answers", "[app][remote][bridge]")
+TEST_CASE("Bridge: an output that does not exist has no thumb", "[app][remote][bridge]")
 {
-    // An output id the session does not have falls back to a 16:9 guess
-    // rather than dividing by a zero canvas width.
     LiveFixture fx;
 
-    const auto pending = fx.bridge.thumb({.kind = "output", .name = "Nonexistent", .width = 160});
-    const auto result = pending.encode ? pending.encode() : seventhslide::remote::ThumbResult{};
-    // Either a rendered fallback or a clean miss - never a crash or a
-    // half-written buffer.
-    REQUIRE((result.ok || result.bytes.empty()));
+    CHECK_FALSE(fx.bridge.thumb({.kind = "output", .name = "Nonexistent", .width = 160}).encode);
 }
 
 TEST_CASE("Bridge: a thumb encodes the same off the GUI thread", "[app][remote][bridge]")
