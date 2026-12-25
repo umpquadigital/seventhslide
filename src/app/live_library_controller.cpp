@@ -349,9 +349,11 @@ void LiveLibraryController::take_stills()
         preview.opened.start();
         previews_.emplace(key, std::move(preview));
     }
-    // Sources gone take what was kept of them.
+    // Sources gone take what was kept of them. This computer's devices are
+    // still here while a signage program is open, which does not list them.
     const auto gone = [&](const std::string& key) {
-        return std::ranges::none_of(found_, [&](const auto& s) { return model::live_source_key(s) == key; });
+        const auto is = [&](const auto& s) { return model::live_source_key(s) == key; };
+        return std::ranges::none_of(found_, is) && std::ranges::none_of(scanned_, is);
     };
     const auto gone_entry = [&](const auto& entry) { return gone(entry.first); };
     if (std::erase_if(thumbnails_, gone_entry) > 0) {
