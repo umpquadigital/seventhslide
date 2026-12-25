@@ -251,22 +251,14 @@ Item {
         onReleased: root.finish()
         onCanceled: root.finish()
         onDoubleClicked: function (mouse) {
+            // Its second press took hold of a handle, or was in the box being
+            // typed in: it opens nothing.
+            if ((intern.handle.length && intern.handle !== "pending") || root.editingId.length)
+                return
             const sc = root.stageScale()
             const hitId = tools.hitObject(mouse.x / sc, mouse.y / sc)
-            if (!hitId.length)
-                return
-            const r = root.rectOf(hitId)
-            if (!r)
-                return
-            const inset = 10  // the chrome: a double-click on a handle is not one on the box
-            const sx = r.x * sc
-            const sy = r.y * sc
-            const sw = r.w * sc
-            const sh = r.h * sc
-            if (mouse.x - sx < inset || sx + sw - mouse.x < inset
-                    || mouse.y - sy < inset || sy + sh - mouse.y < inset)
-                return
-            root.doubleClicked(hitId)
+            if (hitId.length)
+                root.doubleClicked(hitId)
         }
     }
 
