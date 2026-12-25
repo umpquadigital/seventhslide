@@ -46,19 +46,12 @@ QString error_of(const std::string& stderr_tail)
             error = line.substr(6);
         }
     }
-    std::string out = error.empty() ? last : error;
-    while (!out.empty() && out.front() == ' ') {
-        out.erase(0, 1);
-    }
-    return QString::fromStdString(out);
+    return QString::fromStdString(error.empty() ? last : error).trimmed();
 }
 
 QVariantMap info_map(const media::YtdlpInfo& info)
 {
-    QVariantList heights;
-    for (const int h : info.heights) {
-        heights.push_back(h);
-    }
+    const QVariantList heights(info.heights.begin(), info.heights.end());
     return {
         {QStringLiteral("ok"), true},
         {QStringLiteral("error"), QString{}},
