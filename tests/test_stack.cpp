@@ -104,11 +104,6 @@ TEST_CASE("StackDef json round-trip", "[model][stacks]")
     REQUIRE(nlohmann::json(s).get<StackDef>() == s);
 }
 
-// --- naming, icons, and ids ------------------------------------------------
-//
-// normalize_stacks and resolve_stack_id are covered above. These are the
-// calls the settings UI makes when the operator adds or edits a stack.
-
 namespace {
 
 /// The name a stack added to ``stacks`` as ``name`` gets.

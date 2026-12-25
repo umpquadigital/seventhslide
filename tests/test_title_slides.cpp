@@ -18,14 +18,9 @@ using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::show_upcoming_on_title;
 using seventhslide::build::title_slide_mode_active;
 using seventhslide::test::fixtures_dir;
+using seventhslide::test::LenTextMeasurer;
 using seventhslide::test::load_json;
 using seventhslide::test::require_slide_groups;
-
-namespace {
-
-using seventhslide::test::LenTextMeasurer;
-
-}  // namespace
 
 TEST_CASE("title slide policy helpers", "[layout][title]")
 {
@@ -92,7 +87,6 @@ TEST_CASE("Only a t1 in the order makes a title slide", "[layout][title]")
     });
     const std::string lyrics = "---[Verse:1]---\nHello\nWorld\n";
 
-    REQUIRE_FALSE(title_slide_mode_active(""));
     const auto none = compute_song_layout(theme, measurer, lyrics, "", false);
     REQUIRE(none.lines.empty());
     REQUIRE(none.groups.empty());

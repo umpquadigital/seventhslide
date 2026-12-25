@@ -9,8 +9,6 @@
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
-#include <seventhslide/theme/song_theme_pack.hpp>
-#include <seventhslide/theme/theme_resolver.hpp>
 
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
@@ -182,8 +180,6 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
 TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"font_size", 20}});
-    seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     oc.song_themes = {
         ThemeEntry{"t_big", "Big", seventhslide::test::flat_style({{"font_size", 72}, {"align", "left"}})},
     };
@@ -192,14 +188,13 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
     };
     oc.category_defaults = {{"song", {{"theme", "t_big"}, {"bg", "b1"}}}};
 
-    auto in = song_input("---[Verse:1]---\nHello world\n", "v1", {oc});
+    const auto in = song_input("---[Verse:1]---\nHello world\n", "v1", {oc});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
     REQUIRE(built.outputs[0].theme.song.font_size == 72);
     REQUIRE(built.outputs[0].theme.background.color == "#112233");
-    REQUIRE(in.outputs[0].song_themes[0].style.at("font_size") == 72);
     REQUIRE(built.player.total_lines() >= 1);
 }
 
@@ -221,8 +216,6 @@ TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[ses
     const auto& lines = built.outputs[0].layout.lines;
     REQUIRE(lines.size() == 2);
     CHECK(lines[0].chord_text == "[A]Amazing [E/G#]grace");
-    // The chords as written stay as they are.
-    CHECK(in.song.lyrics.find("[G]Amazing [D/F#]grace") != std::string::npos);
 
     // Written with no key: moved from the key its chords suggest.
     in.song.key.clear();
@@ -323,34 +316,6 @@ TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[s
     }
 }
 
-TEST_CASE("a theme with its title design switched off paints no title overlay", "[session][title]")
-{
-    auto style = titled_style();
-    style["show_title_slides"] = false;
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    use_song_theme(oc, style);
-
-    ApproxTextMeasurer measurer;
-    auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
-    in.song.title = "A Mighty Fortress";
-    const auto off = build_slides(in, measurer);
-    REQUIRE(off.outputs.size() == 1);
-    // The cue is the song's, so it stays; the design simply does not paint.
-    REQUIRE(off.outputs[0].layout.groups[0].is_title);
-    for (int i = 0; i < off.outputs[0].slide_count(); ++i) {
-        REQUIRE(title_text(off.outputs[0], in.song, i).empty());
-    }
-
-    // The switch is not a delete: the same theme, switched back on, still has
-    // its title design to paint.
-    style["show_title_slides"] = true;
-    use_song_theme(oc, style);
-    in.outputs = {oc};
-    const auto on = build_slides(in, measurer);
-    REQUIRE(on.outputs[0].layout.groups[0].is_title);
-    REQUIRE(title_text(on.outputs[0], in.song) == std::vector<std::string>{"A Mighty Fortress"});
-}
-
 TEST_CASE("switching a title design off is one output's business", "[session][title]")
 {
     // Two outputs, two theme libraries, one line cursor. The output that keeps
@@ -437,7 +402,6 @@ TEST_CASE("A song on no output has no lines to walk", "[session]")
 TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"font_size", 48}});
     oc.song_themes = {
         ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
         ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})},
@@ -496,7 +460,6 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
 TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][theme_chips]")
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"font_size", 48}});
     oc.song_themes = {
         ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
         ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})},

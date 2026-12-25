@@ -35,7 +35,7 @@ TextSpan span(std::string text, TextStyle style = {})
 
 } // namespace
 
-TEST_CASE("clamp_size_pct matches render_safe bounds", "[model][rich_text]")
+TEST_CASE("clamp_size_pct stays in 10 to 400", "[model][rich_text]")
 {
     REQUIRE(clamp_size_pct(80) == 80);
     REQUIRE(clamp_size_pct(5) == 10);
@@ -162,7 +162,7 @@ TEST_CASE("markup escaping is minimal and lossless", "[model][rich_text]")
         REQUIRE(back == line);
     }
 
-    // Text an older build stored HTML-escaped now reads back correctly.
+    // Entities are decoded.
     REQUIRE(plain_text(parse_inline_markup("Tom &lt;3 you&gt; yes")) == "Tom <3 you> yes");
 }
 
