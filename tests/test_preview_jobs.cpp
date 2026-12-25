@@ -46,8 +46,7 @@ QString text_theme_url(SessionFacade& facade, const QString& output)
     const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     return QStringLiteral("theme/") + output + QStringLiteral("/song/")
-           + themes.front().toMap().value(QStringLiteral("id")).toString()
-           + QStringLiteral("?c=song");
+           + themes.front().toMap().value(QStringLiteral("id")).toString();
 }
 
 /// Store a Freeform item for the primary output, one text box of ``w`` by
@@ -397,7 +396,7 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
             .value(QStringLiteral("background_image"))
             .toString();
     };
-    const QString thumb = QStringLiteral("theme/Main/bg/") + id + QStringLiteral("?c=bg");
+    const QString thumb = QStringLiteral("theme/Main/bg/") + id;
     const QSize size(320, 180);
     const auto centre = [&] {
         facade.library_show().themes()->clear_previews();
