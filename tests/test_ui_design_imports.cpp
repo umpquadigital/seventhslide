@@ -2,9 +2,9 @@
 // it and the library: slide backgrounds, pictures and videos chosen from
 // disk, imports under way, the stage and its keys and Arrange menus.
 
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "canvas_test_helpers.hpp"
 #include "facade_helpers.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
@@ -32,6 +32,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPoint>
+#include <QRectF>
 #include <QSet>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -45,15 +46,14 @@
 #include <string>
 #include <vector>
 
-namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
-namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
+using seventhslide::test::is_qml_type;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
@@ -96,6 +96,22 @@ SlideEditor open_slide_editor(OperatorUi& ui)
     out.window = ui.find_component("SlideEditorWindow");
     out.state = need_qml_object(out.window, "SlideEditState");
     return out;
+}
+
+/// Press the row labeled ``label`` of the ribbon button ``name``'s menu.
+void press_menu_row(QObject* window, const char* name, const char* label)
+{
+    auto* button = window->findChild<QObject*>(QString::fromLatin1(name));
+    INFO(name << ": " << label);
+    REQUIRE(button != nullptr);
+    for (QObject* row : button->findChildren<QObject*>()) {
+        if (is_qml_type(row, "MenuItemRow") && row->property("label").toString() == QString::fromLatin1(label)) {
+            REQUIRE(row->property("enabled").toBool());
+            REQUIRE(QMetaObject::invokeMethod(row, "triggered"));
+            return;
+        }
+    }
+    FAIL("no such row");
 }
 
 /// Whether ``url`` names a file of Freeform item ``id``'s own that is on the
@@ -656,17 +672,19 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     auto* objects = facade.slideEdit()->objects();
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(objects->setLocked(true).isEmpty());
-    // The Arrange menus act through it.
-    QObject* home = need_qml_object(editor.window, "RibbonHome");
 
-    REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("align")),
-                                      Q_ARG(QVariant, int(CanvasAlignQml::Left))));
+    press_menu_row(editor.window, "ribbonAlign", "Left");
     CHECK(editor.state->property("errorText").toString() == QStringLiteral("selection is locked"));
 
     // The next edit that goes through clears it.
-    REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("lock")),
-                                      Q_ARG(QVariant, false)));
+    auto* lock = editor.window->findChild<QObject*>(QStringLiteral("ribbonLock"));
+    REQUIRE(lock != nullptr);
+    REQUIRE(lock->property("enabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(lock, "clicked"));
+    CHECK_FALSE(objects->selectionLocked());
     CHECK(editor.state->property("errorText").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(lock, "clicked"));
+    CHECK(objects->selectionLocked());
     ui.check_no_warnings();
 }
 
@@ -783,38 +801,117 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
     }
 }
 
-// The Arrange menus hold CanvasAlign / CanvasFlip / CanvasOrder values;
-// RibbonHome hands them to the editor as the numbers it takes.
-TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arrange]")
+// A press on each row of the Arrange menus, and what it does to the boxes.
+TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arrange]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Arrange"));
-    REQUIRE(freeform > 0);
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(freeform));
+    new_freeform(facade, "Arrange");
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    // The Arrange menus act through it.
-    QObject* home = need_qml_object(editor.window, "RibbonHome");
+    auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
-    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-
-    const auto arrange = [&](const char* action, const QVariant& value) {
-        return QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QString::fromLatin1(action)),
-                                         Q_ARG(QVariant, value));
+    // The boxes, back to front: from the left, and from the top.
+    QStringList ids;
+    for (const QRectF& at : {QRectF(10, 20, 100, 50), QRectF(200, 90, 100, 50), QRectF(810, 420, 100, 50)}) {
+        REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+        ids << objects->selection().value(QStringLiteral("id")).toString();
+        REQUIRE(objects->setGeometries(seventhslide::test::geometry(ids.back(), at.x(), at.y(), at.width(),
+                                                                   at.height())).isEmpty());
+    }
+    const auto box = [&](const QString& id) {
+        for (const auto& o : objects->canvasObjects()) {
+            if (o.toMap().value(QStringLiteral("id")).toString() == id) {
+                return o.toMap();
+            }
+        }
+        FAIL("no box " << id.toStdString());
+        return QVariantMap{};
     };
-    const auto object = [&] { return objects->canvasObjects().front().toMap(); };
+    const auto at = [&](const QString& id, const char* side) {
+        return box(id).value(QString::fromLatin1(side)).toDouble();
+    };
+    const auto press = [&](const char* menu, const char* row) { press_menu_row(editor.window, menu, row); };
+    const QString first = ids[0];
+    const QString second = ids[1];
+    const QString third = ids[2];
 
-    REQUIRE(arrange("align", int(CanvasAlignQml::Right)));
-    CHECK(object().value(QStringLiteral("x")).toDouble() + object().value(QStringLiteral("width")).toDouble()
-          == Catch::Approx(edit->canvasWidth()));
-    REQUIRE(arrange("flip", int(CanvasFlipQml::Horizontal)));
-    CHECK(object().value(QStringLiteral("flip_h")).toBool());
-    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-    const auto top = objects->selectedIds().front();
-    REQUIRE(arrange("order", int(CanvasOrderQml::Back)));
-    CHECK(object().value(QStringLiteral("id")).toString() == top);
+    SECTION("Align: one box, on the slide")
+    {
+        objects->selectObject(second);
+        press("ribbonAlign", "Left");
+        CHECK(at(second, "x") == 0);
+        press("ribbonAlign", "Center");
+        CHECK(at(second, "x") == (edit->canvasWidth() - 100) / 2.0);
+        press("ribbonAlign", "Right");
+        CHECK(at(second, "x") == edit->canvasWidth() - 100);
+        press("ribbonAlign", "Top");
+        CHECK(at(second, "y") == 0);
+        press("ribbonAlign", "Middle");
+        CHECK(at(second, "y") == (edit->canvasHeight() - 50) / 2.0);
+        press("ribbonAlign", "Bottom");
+        CHECK(at(second, "y") == edit->canvasHeight() - 50);
+    }
+    SECTION("Distribute: the same gap between three")
+    {
+        objects->selectIds(ids);
+        press("ribbonAlign", "Distribute horizontally");
+        CHECK(at(second, "x") == 410);
+        CHECK(at(second, "y") == 90);
+        press("ribbonAlign", "Distribute vertically");
+        CHECK(at(second, "y") == 220);
+    }
+    SECTION("Order: one place, or all the way")
+    {
+        const auto order = [&] {
+            QStringList out;
+            for (const auto& o : objects->canvasObjects()) {
+                out << o.toMap().value(QStringLiteral("id")).toString();
+            }
+            return out;
+        };
+        objects->selectObject(first);
+        press("ribbonOrder", "Bring forward");
+        CHECK(order() == QStringList{second, first, third});
+        press("ribbonOrder", "Bring to front");
+        CHECK(order() == QStringList{second, third, first});
+        press("ribbonOrder", "Send backward");
+        CHECK(order() == QStringList{second, first, third});
+        press("ribbonOrder", "Bring to front");
+        press("ribbonOrder", "Send to back");
+        CHECK(order() == ids);
+    }
+    SECTION("Flip")
+    {
+        objects->selectObject(second);
+        press("ribbonFlip", "Flip horizontally");
+        CHECK(box(second).value(QStringLiteral("flip_h")).toBool());
+        CHECK_FALSE(box(second).value(QStringLiteral("flip_v")).toBool());
+        press("ribbonFlip", "Flip vertically");
+        CHECK(box(second).value(QStringLiteral("flip_h")).toBool());
+        CHECK(box(second).value(QStringLiteral("flip_v")).toBool());
+        // The button itself flips horizontally.
+        auto* flip = editor.window->findChild<QObject*>(QStringLiteral("ribbonFlip"));
+        REQUIRE(flip != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(flip, "clicked"));
+        CHECK_FALSE(box(second).value(QStringLiteral("flip_h")).toBool());
+    }
+    SECTION("Group and ungroup")
+    {
+        // A click on a box selects its whole group.
+        const auto selected_with = [&](const QString& id) {
+            objects->selectObject(id);
+            return objects->selectedIds();
+        };
+        objects->selectIds({first, second});
+        press("ribbonGroup", "Group");
+        CHECK(selected_with(third) == QStringList{third});
+        CHECK(selected_with(first) == QStringList{first, second});
+        press("ribbonGroup", "Ungroup");
+        CHECK(selected_with(first) == QStringList{first});
+        CHECK(selected_with(second) == QStringList{second});
+    }
+    CHECK(editor.state->property("errorText").toString().isEmpty());
     ui.check_no_warnings();
 }
 

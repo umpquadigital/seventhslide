@@ -159,11 +159,6 @@ QtObject {
     readonly property bool hasSel: !!(state.edit && state.edit.objects.hasSelection)
     readonly property int selCount: state.edit ? state.edit.objects.selectedIds.length : 0
     readonly property bool hasSingleSel: state.selCount === 1
-    readonly property bool selLocked: !!(state.edit && state.edit.objects.selectionLocked)
-    readonly property bool canGroupSel: !!(state.edit && state.edit.objects.canGroup)
-    readonly property bool canUngroupSel: !!(state.edit && state.edit.objects.canUngroup)
-    readonly property bool canRaiseSel: !!(state.edit && state.edit.objects.canRaise)
-    readonly property bool canLowerSel: !!(state.edit && state.edit.objects.canLower)
     readonly property string selType: state.edit ? state.edit.objects.selectedType : ""
     readonly property string selBinding: state.edit ? String(state.sel.binding) : ""
     readonly property var canvasObjects: state.edit ? state.edit.objects.canvasObjects : []
