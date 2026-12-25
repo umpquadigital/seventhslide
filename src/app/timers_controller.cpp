@@ -78,20 +78,6 @@ void TimersController::library_opened(std::string store_key)
     refresh();
 }
 
-void TimersController::load()
-{
-    auto* db = library_.database();
-    auto timers = db != nullptr ? db::TimerRepository(*db).list_all() : std::vector<model::Timer>{};
-    const auto at = now();
-    (void)board_.set_timers(std::move(timers), at);
-    if (const auto* store = library_.timer_run_store(); store != nullptr && !store_key_.empty()) {
-        // What the last library's timers did may still be being written.
-        saves_.waitForDone();
-        board_.restore(store->load(store_key_), at);
-    }
-    loaded_ = true;
-}
-
 void TimersController::library_closing()
 {
     saves_.waitForDone();
@@ -125,13 +111,20 @@ void TimersController::library_removed(const QString& id)
 
 void TimersController::refresh()
 try {
+    auto* db = library_.database();
+    auto timers = db != nullptr ? db::TimerRepository(*db).list_all() : std::vector<model::Timer>{};
     if (!loaded_) {
-        load();
+        const auto at = now();
+        (void)board_.set_timers(std::move(timers), at);
+        if (const auto* store = library_.timer_run_store(); store != nullptr && !store_key_.empty()) {
+            // What the last library's timers did may still be being written.
+            saves_.waitForDone();
+            board_.restore(store->load(store_key_), at);
+        }
+        loaded_ = true;
         emit timersChanged();
         return;
     }
-    auto* db = library_.database();
-    auto timers = db != nullptr ? db::TimerRepository(*db).list_all() : std::vector<model::Timer>{};
     if (timers == board_.timers()) {
         return;
     }

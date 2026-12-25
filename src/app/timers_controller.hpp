@@ -74,7 +74,8 @@ public:
     /// ran, so a later library given the same id starts clean.
     void library_removed(const QString& id);
     /// Read the timers again: they were edited, arrived by sync, or a service
-    /// went with its own.
+    /// went with its own. The first time they can be read since the library was
+    /// opened, take up how they ran too.
     void refresh();
     /// Service ``service_id`` is open (nullopt: none), or its date changed.
     void follow_service(std::optional<std::int64_t> service_id);
@@ -168,8 +169,6 @@ private:
     /// Fill the lists with what the timers read now, and while they are on
     /// screen, do it again as the first of them changes.
     void list_timers();
-    /// Read the library's timers, and how they ran.
-    void load();
     /// Write how the timers run.
     void save();
     /// Tell the operator what a write came to: nothing when it was done, or
@@ -185,7 +184,7 @@ private:
     std::optional<std::int64_t> clocks_apart_;
     /// What the open library's runs are kept under.
     std::string store_key_;
-    /// ``load`` read everything. Until it has, nothing is written: it would
+    /// ``refresh`` read everything. Until it has, nothing is written: it would
     /// put nothing in place of what is kept.
     bool loaded_ = false;
     QTimer clock_check_;
