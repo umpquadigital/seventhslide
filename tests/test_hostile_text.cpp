@@ -43,8 +43,7 @@ namespace update = seventhslide::update;
 
 // A reader that reads each text in one pass takes about a second for the
 // slowest of them, and under the sanitizers on a busy machine up to about a
-// quarter of this. One that searches the text again for each bracket, or
-// calls itself for each, takes several minutes, or crashes.
+// quarter of this.
 constexpr auto k_budget = std::chrono::seconds(60);
 
 // About a megabyte of each text.
