@@ -7,6 +7,7 @@
 #include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
+#include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -63,6 +64,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
+using seventhslide::test::placed;
 using seventhslide::test::read_file;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::wait_for_reply;
@@ -170,13 +172,8 @@ void add_fonts(SessionFacade& facade, std::initializer_list<std::string_view> fi
 {
     auto doc = ff::make_document(std::move(name), outputs);
     for (auto& deck : doc.decks) {
-        ff::Object image;
-        image.type = ff::ObjectType::Image;
+        auto image = placed<ff::Object>(ff::ObjectType::Image, 100, 50, 400, 225);
         image.filename = picture;
-        image.x = 100;
-        image.y = 50;
-        image.w = 400;
-        image.h = 225;
         ff::Object text;
         text.type = ff::ObjectType::Text;
         text.text = "Welcome";
@@ -1207,47 +1204,27 @@ const std::array<QColor, 4> k_poster{QColor(220, 20, 120), QColor(255, 255, 255)
         first.background.kind = ff::SlideBackgroundKind::Image;
         first.background.image = "back.png";
 
-        ff::Object photo;
-        photo.type = ff::ObjectType::Image;
+        auto photo = placed<ff::Object>(ff::ObjectType::Image, w * 0.05, h * 0.1, w * 0.3, h * 0.3);
         photo.filename = "photo.png";
         photo.object_fit = "fill";
-        photo.x = w * 0.05;
-        photo.y = h * 0.1;
-        photo.w = w * 0.3;
-        photo.h = h * 0.3;
 
-        ff::Object clip;
-        clip.type = ff::ObjectType::Video;
+        auto clip = placed<ff::Object>(ff::ObjectType::Video, w * 0.6, h * 0.1, w * 0.32, h * 0.32);
         clip.filename = "clip.mp4";
         clip.video.poster = "poster.png";
         clip.object_fit = "fill";
-        clip.x = w * 0.6;
-        clip.y = h * 0.1;
-        clip.w = w * 0.32;
-        clip.h = h * 0.32;
 
-        ff::Object shape;
-        shape.type = ff::ObjectType::Shape;
+        auto shape = placed<ff::Object>(ff::ObjectType::Shape, w * 0.4, h * 0.5, h * 0.3, h * 0.3);
         shape.shape_kind = seventhslide::geom::ShapeKind::Ellipse;
         shape.fill.kind = seventhslide::canvas::FillKind::Picture;
         shape.fill.picture.file = "texture.png";
         shape.fill.picture.fit = "fill";
         shape.line.color = "#ffffff";
         shape.line.width = 6;
-        shape.x = w * 0.4;
-        shape.y = h * 0.5;
-        shape.w = h * 0.3;
-        shape.h = h * 0.3;
 
-        ff::Object words;
-        words.type = ff::ObjectType::Text;
+        auto words = placed<ff::Object>(ff::ObjectType::Text, w * 0.05, h * 0.75, w * 0.9, h * 0.1);
         words.text = "Welcome home, everyone";
         words.font_family = std::string(seventhslide::test::k_fixture_wide);
         words.font_size = 64;
-        words.x = w * 0.05;
-        words.y = h * 0.75;
-        words.w = w * 0.9;
-        words.h = h * 0.1;
 
         ff::Object heavy = words;
         heavy.text = "Sunday 30 November";
@@ -1262,16 +1239,11 @@ const std::array<QColor, 4> k_poster{QColor(220, 20, 120), QColor(255, 255, 255)
         second.id = deck.output_id + "-second";
         second.background.kind = ff::SlideBackgroundKind::Color;
         second.background.color = "#203040";
-        ff::Object block;
-        block.type = ff::ObjectType::Shape;
+        auto block = placed<ff::Object>(ff::ObjectType::Shape, w * 0.1, h * 0.2, w * 0.25, h * 0.25);
         block.fill.color = "#c04020";
         block.line.color = "#f0f0f0";
         block.line.width = 4;
         block.rotation = 15;
-        block.x = w * 0.1;
-        block.y = h * 0.2;
-        block.w = w * 0.25;
-        block.h = h * 0.25;
         ff::Object wraps = words;
         wraps.text = "Praise to the Lord, the Almighty, the King of creation; O my soul, praise him";
         wraps.font_size = 56;
