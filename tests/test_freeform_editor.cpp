@@ -728,7 +728,16 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
 
     REQUIRE_FALSE(ed.linked_edit_allowed("Hellx\nWorld", 0));
     REQUIRE(ed.linked_edit_allowed("Hel\nlo\nWorld", 0));
-    REQUIRE(ed.set_linked_style("<color=#ff0000>Hel</color>\n<color=#ff0000>lo</color>\n<size=80>World</size>"));
+    const auto plain = ed.document();
+    REQUIRE(ed.set_linked_edit(
+        "<color=#ff0000>Hel</color>\n<color=#ff0000>lo</color>\n<size=80>World</size>", 0, {}));
+    const auto styled = ed.document();
+    REQUIRE(ed.undo());
+    REQUIRE(ed.document() == plain);
+    REQUIRE(ed.selected_id() == obj_id);
+    REQUIRE(ed.redo());
+    REQUIRE(ed.document() == styled);
+    REQUIRE(ed.selected_id() == obj_id);
     REQUIRE(ed.selected_item()->cue_overlays.at(id0).find("Hel") != std::string::npos);
     REQUIRE(ed.selected_item()->cue_overlays.at(id1).find("World") != std::string::npos);
     REQUIRE_FALSE(ed.set_text(ed.selected_id(), "typed", false, false, false));
@@ -740,6 +749,32 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
     REQUIRE(ed.selected_item()->cue_overlays.empty());
     REQUIRE(ed.selected_item()->text.find("Hel") != std::string::npos);
     REQUIRE(ed.selected_item()->text.find("World") != std::string::npos);
+}
+
+TEST_CASE("A linked box restyled within a gesture is one step with the rest of it",
+          "[freeform][editor][link]")
+{
+    auto ed = editor_of(two_outputs());
+    CHECK(ed.set_linked_edit("Hello", 0, {}).error == "nothing selected");
+    REQUIRE(ed.set_line_control(true));
+    REQUIRE(ed.rename_cue("Hello"));
+    REQUIRE(ed.add_text());
+    CHECK(ed.set_linked_edit("Hello", 0, {}).error == "not a cue-linked text box");
+    REQUIRE(ed.set_cue_linked(true));
+    const auto before = ed.document();
+
+    ed.begin_gesture();
+    REQUIRE(ed.set_property("font_size", 90));
+    REQUIRE(ed.set_linked_edit("<color=#ff0000>Hello</color>", 0, {}));
+    REQUIRE(ed.selected_item()->cue_overlays.size() == 1);
+    CHECK_FALSE(ed.set_linked_edit("Other", 0, {}));
+    ed.end_gesture();
+    const auto after = ed.document();
+
+    REQUIRE(ed.undo());
+    CHECK(ed.document() == before);
+    REQUIRE(ed.redo());
+    CHECK(ed.document() == after);
 }
 
 TEST_CASE("Typing into a box sets its words and flags as one step, selected or not",
