@@ -57,7 +57,7 @@ public:
     /// while another writer holds the library; what it cannot stop part way
     /// (a commit, a checkpoint) takes a moment. Not from the worker.
     void stop();
-    /// Closed: by ``close``, or by the worker when it is done.
+    /// Closed: by ``close``, or as the worker lets go.
     [[nodiscard]] bool closed() const noexcept { return closed_.load(); }
     /// The worker has the library open, to write the Bibles or wait to.
     [[nodiscard]] bool holding() const;
@@ -67,6 +67,7 @@ public:
     /// Whether the worker may open its connection: no once closed. It then
     /// holds it until ``let_go``.
     [[nodiscard]] bool hold();
+    /// The worker is done and its connection closed, so the write is closed too.
     void let_go();
     /// Commit ``tx`` unless closed: whether it did. Otherwise ``tx`` rolls
     /// back when it goes.

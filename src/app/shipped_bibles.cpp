@@ -33,24 +33,22 @@ constexpr int k_busy_step_ms = 100;
 /// How long it waits for another writer (sync's) in all, as one take.
 constexpr auto k_longest_wait = std::chrono::seconds(60);
 
-/// Begin a write on ``db`` into ``tx``, waiting for another writer in short
-/// steps: false, nothing begun, once ``take`` is closed. Throws once the
-/// other writer has held the library too long.
-[[nodiscard]] bool begin_write(db::Database& db, const BibleWrite& take,
-                               std::optional<db::Transaction>& tx)
+/// Begin a write on ``db``, waiting for another writer in short steps: none
+/// once ``take`` is closed. Throws once the other writer has held the library
+/// too long.
+[[nodiscard]] std::optional<db::Transaction> begin_write(db::Database& db, const BibleWrite& take)
 {
     const auto until = std::chrono::steady_clock::now() + k_longest_wait;
     while (!take.closed()) {
         try {
-            tx.emplace(db);
-            return true;
+            return std::optional<db::Transaction>(std::in_place, db);
         } catch (const db::DatabaseError& ex) {
             if (ex.code() != k_sqlite_busy || std::chrono::steady_clock::now() >= until) {
                 throw;
             }
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 /// Copy what ``db`` committed into the library's file, waiting for no one.
@@ -107,6 +105,7 @@ void BibleWrite::let_go()
 {
     {
         const std::lock_guard lock(mutex_);
+        closed_ = true;
         holding_ = false;
     }
     let_go_.notify_all();
@@ -168,13 +167,8 @@ bool take_shipped_bibles_into(const std::filesystem::path& database,
     if (!take.hold()) {
         return false;
     }
-    // However this ends, once the connection below has closed: the take is
-    // over (the window's thread reads a closed one as no longer running), and
-    // then the library is let go of.
-    const auto done = qScopeGuard([&take] {
-        take.close();
-        take.let_go();
-    });
+    // However this ends, once the connection below has closed.
+    const auto done = qScopeGuard([&take] { take.let_go(); });
     try {
         auto db = db::Database::open_file(database);
         // It waits for another writer in short steps, so it sees the take
@@ -187,9 +181,8 @@ bool take_shipped_bibles_into(const std::filesystem::path& database,
         // One step for the note alone when none read.
         const auto steps = std::max<std::size_t>(bibles.size(), 1);
         for (std::size_t i = 0; i < steps; ++i) {
-            std::optional<db::Transaction> tx;
-            // (begin_write said whether tx holds one; clang-tidy cannot see it.)
-            if (!begin_write(db, take, tx) || !tx) {
+            auto tx = begin_write(db, take);
+            if (!tx) {
                 return false;
             }
             // A sync may have brought the note since the last step.
@@ -233,17 +226,14 @@ std::optional<std::int64_t> import_bible_into(const std::filesystem::path& datab
     if (!take.hold()) {
         return std::nullopt;
     }
-    const auto done = qScopeGuard([&take] {
-        take.close();
-        take.let_go();
-    });
+    const auto done = qScopeGuard([&take] { take.let_go(); });
     try {
         auto db = db::Database::open_file(database);
         db.exec("PRAGMA busy_timeout = " + std::to_string(k_busy_step_ms));
         db.exec("PRAGMA wal_autocheckpoint = 0");
         db::BibleRepository repo(db);
-        std::optional<db::Transaction> tx;
-        if (!begin_write(db, take, tx) || !tx) {
+        auto tx = begin_write(db, take);
+        if (!tx) {
             return std::nullopt;
         }
         const auto id = repo.import_bible(bible.name, bible.copyright, bible.verses,
