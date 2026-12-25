@@ -1,5 +1,6 @@
 #include "seventhslide/sync/record_json.hpp"
 
+#include "checked_json.hpp"
 #include "seventhslide/db/sync_columns.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
@@ -10,10 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <initializer_list>
 #include <limits>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -21,11 +20,7 @@ namespace seventhslide::sync {
 namespace {
 
 using nlohmann::json;
-
-[[noreturn]] void refuse(const std::string& why)
-{
-    throw std::invalid_argument(why);
-}
+using seventhslide::sync::refuse;
 
 /// Refuses something of record ``id``, whose key is a record's.
 [[noreturn]] void refuse(const RecordId& id, std::string_view why)
@@ -242,52 +237,6 @@ void check_words(const RecordId& id, const std::string& field, const WordChanges
 }
 
 // The JSON's shape. What it says is for the checks above.
-
-/// ``j``, which must be an object of members named in ``known`` alone.
-void hold_to(const json& j, std::initializer_list<std::string_view> known)
-{
-    if (!j.is_object()) {
-        refuse("Not an object: " + seventhslide::json::brief(j));
-    }
-    for (const auto& [name, value] : j.items()) {
-        if (std::ranges::find(known, name) == known.end()) {
-            refuse("A member this format does not have: " + seventhslide::json::brief(json(name)));
-        }
-    }
-}
-
-std::string text_of(const json& j)
-{
-    if (!j.is_string()) {
-        refuse("Not a text: " + seventhslide::json::brief(j));
-    }
-    return j.get<std::string>();
-}
-
-/// ``j``'s ``name``, of the type ``type`` and holding something; null when it
-/// is not there.
-template <typename Json>
-Json* held(Json& j, const char* name, json::value_t type)
-{
-    const auto it = j.find(name);
-    if (it == j.end()) {
-        return nullptr;
-    }
-    if (it->type() != type || it->empty()) {
-        refuse(std::string(name) + " holds nothing it may: " + seventhslide::json::brief(*it));
-    }
-    return &*it;
-}
-
-/// Whether ``j`` says ``name``: true, or not there.
-bool flag(const json& j, const char* name)
-{
-    const auto it = j.find(name);
-    if (it != j.end() && *it != true) {
-        refuse(std::string(name) + " is not true: " + seventhslide::json::brief(*it));
-    }
-    return it != j.end();
-}
 
 RecordId id_of(const json& table, const json& key)
 {

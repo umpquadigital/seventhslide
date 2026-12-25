@@ -27,6 +27,11 @@ inline constexpr int k_max_depth = 200;
 /// object or array is 1 deep); nullopt for anything else.
 [[nodiscard]] std::optional<nlohmann::json> parse_limited(std::string_view text, int max_depth);
 
+/// Whether some object in ``text``, which parses, names one member twice. A
+/// parser keeps the one or the other, so two programs may read two things of
+/// such a text.
+[[nodiscard]] bool repeats_a_member(std::string_view text);
+
 /// ``value`` written out for a message, cut to about ``most`` bytes: what
 /// another computer sent is not repeated whole.
 [[nodiscard]] std::string brief(const nlohmann::json& value, std::size_t most = 200);

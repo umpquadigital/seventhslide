@@ -21,6 +21,7 @@ using seventhslide::json::int_or;
 using seventhslide::json::int_value;
 using seventhslide::json::num_or;
 using seventhslide::json::object_or_empty;
+using seventhslide::json::repeats_a_member;
 using seventhslide::json::str_or;
 using seventhslide::json::strings_in;
 using seventhslide::json::strings_or_empty;
@@ -245,4 +246,34 @@ TEST_CASE("A value said in a message is cut short, never within a character", "[
         accents += "\xc3\xa9";
     }
     CHECK(brief(nlohmann::json(accents), 200) == "\"" + accents.substr(0, 198) + "...");
+}
+
+TEST_CASE("A number is the nearest there is, on every platform", "[json][parse]")
+{
+    // Computers must read the same of one file: halfway goes to even, and no
+    // digit is too far back to count.
+    const auto number = [](const char* text) {
+        return seventhslide::json::parse_limited(text, 1).value().get<double>();
+    };
+    CHECK(number("9007199254740993.0") == 9007199254740992.0);
+    CHECK(number("9007199254740993.00000000000000000000000000000000001") == 9007199254740994.0);
+    CHECK(number("2.2250738585072011e-308") == 0x0.fffffffffffffp-1022);
+    CHECK(number("5e-324") == 0x1p-1074);
+    CHECK(number("1.7976931348623157e308") == 0x1.fffffffffffffp+1023);
+}
+
+TEST_CASE("An object naming a member twice is found, however it is written", "[json][parse]")
+{
+    for (const auto* once : {"{}", "[]", "7", R"("a")", R"({"a":1,"b":{"a":1}})", R"([{"a":1},{"a":1}])",
+                             R"({"a":{"b":1},"c":{"b":1}})", R"({"a":"a","b":"b"})", R"({"a":1,"A":1})"}) {
+        INFO(once);
+        CHECK_FALSE(repeats_a_member(once));
+    }
+    for (const auto* twice : {R"({"a":1,"a":1})", R"({"a":1,"b":2,"a":3})", R"({"a":1,"\u0061":2})",
+                              R"([1,{"b":{"c":[{"a":1,"a":2}]}}])", R"({"a":{"x":1},"b":1,"a":2})", R"({"":1,"":1})"}) {
+        INFO(twice);
+        CHECK(repeats_a_member(twice));
+    }
+    // What does not parse has no two readings.
+    CHECK_FALSE(repeats_a_member(R"({"a":1,"a":)"));
 }

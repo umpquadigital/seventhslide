@@ -199,15 +199,20 @@ bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
            && vouches_->up_to(machine, members_) >= sequence;
 }
 
-void Gate::check_writer(const Envelope& envelope, std::string_view machine,
-                        std::string_view what) const
+const Member& Gate::writer(std::string_view machine, std::string_view what) const
 {
     const auto* member = members_.find(machine);
     if (member == nullptr) {
         not_yet(what, "it is from a computer this one does not know as a member");
     }
+    return *member;
+}
+
+void Gate::check_writer(const Envelope& envelope, std::string_view machine,
+                        std::string_view what) const
+{
     const auto* key = envelope.signed_as(k_signed_as_computer);
-    if (key == nullptr || *key != member->key) {
+    if (const auto& member = writer(machine, what); key == nullptr || *key != member.key) {
         refuse(what, "it is signed with a key that is not that computer's");
     }
 }
@@ -247,6 +252,16 @@ ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequenc
         }
         return file;
     });
+}
+
+ReadChangeFile Gate::changes(const FileId& file, std::string_view text) const
+{
+    constexpr std::string_view what = k_change_file;
+    const auto& member = writer(file.machine, what);
+    if (!members_.holds_library(file.machine)) {
+        refuse(what, "it is from a signage machine, which writes nothing to a library");
+    }
+    return sync::read_change_file(members_.library, file, member.key, text);
 }
 
 void Gate::admit_change_file(std::string_view machine, std::int64_t sequence) const

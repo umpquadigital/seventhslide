@@ -5,6 +5,7 @@
 // ``db/sync_tables.hpp``, so a table, field or reference added later is in
 // them.
 
+#include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_columns.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/sync/file_changes.hpp>
@@ -17,7 +18,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -269,6 +272,61 @@ public:
         }
         for (auto n = below(4); n > 0; --n) {
             out.names.insert(record());
+        }
+        return out;
+    }
+
+    /// Media files as a file declares them.
+    std::vector<db::MediaDigest> media()
+    {
+        std::vector<db::MediaDigest> out;
+        for (auto n = below(4); n > 0; --n) {
+            const auto& f = one_of(db::k_sync_files);
+            out.push_back({std::string(f.folder) + "/" + (f.per_owner ? uid() + "/" : "") + uid() + ".png",
+                           static_cast<std::int64_t>(below(1'000'000)), uid() + uid(), std::nullopt});
+        }
+        std::ranges::sort(out, {}, &db::MediaDigest::path);
+        return out;
+    }
+
+    /// What ``machine`` may send in one go: some files, a delete in the first
+    /// of them, each record in one.
+    std::vector<sync::FileChanges> capture(const std::string& machine)
+    {
+        const auto size = 1 + below(4);
+        const auto parts = below(size + 1);
+        const sync::FileId first{machine, static_cast<std::int64_t>(1 + below(50))};
+        const auto counter = static_cast<std::int64_t>(1 + below(1000));
+        auto seen = counts();
+        seen.erase(machine);
+        std::set<sync::RecordId> said;
+        const auto another = [&] {
+            for (;;) {
+                if (auto id = record(); said.insert(id).second) {
+                    return id;
+                }
+            }
+        };
+        std::vector<sync::FileChanges> out;
+        for (std::size_t i = 0; i < size; ++i) {
+            const auto at = static_cast<std::int64_t>(i);
+            auto& file = out.emplace_back();
+            file.file = {machine, first.sequence + at};
+            file.last = first.sequence + static_cast<std::int64_t>(size) - 1;
+            file.counter = counter + at;
+            file.seen = seen;
+            file.media = media();
+            if (i < parts) {
+                file.deleted = {first, seen, static_cast<int>(i) + 1, static_cast<int>(parts), {}};
+                for (auto n = 1 + below(3); n > 0; --n) {
+                    const auto id = another();
+                    file.deleted->records.emplace(id, ties(id));
+                }
+            }
+            for (auto n = below(6); n > 0; --n) {
+                const auto id = another();
+                file.records.emplace(id, changes(id, file.file, seen));
+            }
         }
         return out;
     }
