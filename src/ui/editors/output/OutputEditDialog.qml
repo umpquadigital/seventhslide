@@ -64,7 +64,6 @@ ModalWindow {
 
     WindowShell {
         id: modalBox
-        anchors.centerIn: parent
         width: Math.min(Style.outputWindowW, parent.width - 40)
         height: Math.min(Style.outputWindowH, parent.height - 40)
         color: Style.panelBg
@@ -105,7 +104,6 @@ ModalWindow {
 
             // ========== BROWSE: General ==========
             OutputGeneralPanel {
-                anchors.fill: parent
                 visible: outputEditState.tab === "general"
                 dialog: outputEditState
             }
@@ -117,7 +115,6 @@ ModalWindow {
                 spacing: 14
 
                 PageHeader {
-                    Layout.fillWidth: true
                     title: qsTr("Destinations")
                     text: qsTr("Where this output’s picture goes: a monitor or projector, a window on "
                                + "the desktop, an NDI® source on the network, an SRT stream, a Blackmagic "
