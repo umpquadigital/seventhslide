@@ -36,12 +36,6 @@ constexpr int k_thumb_jpeg_quality = 82;
                                const std::filesystem::path& source)
 {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(thumb, ec) || ec) {
-        return false;
-    }
-    if (!std::filesystem::is_regular_file(source, ec) || ec) {
-        return false;
-    }
     const auto thumb_t = std::filesystem::last_write_time(thumb, ec);
     if (ec) {
         return false;

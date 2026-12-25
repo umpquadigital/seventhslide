@@ -22,8 +22,6 @@ OverlayTextItem::OverlayTextItem(QQuickItem* parent)
 {
     setAntialiasing(true);
     connect(this, &OverlayTextItem::textChanged, this, [this] { update(); });
-    connect(this, &QQuickItem::widthChanged, this, [this] { update(); });
-    connect(this, &QQuickItem::heightChanged, this, [this] { update(); });
 }
 
 void OverlayTextItem::paint(QPainter* painter)

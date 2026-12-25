@@ -3,7 +3,8 @@
 // Scaled media thumbnails for library / controller galleries.
 // Serves ``image://mediathumb/images/<percent-encoded-filename>`` and
 // ``image://mediathumb/videos/...`` (a frame of the video).
-// Prefers persistent disk thumbs under ``media/thumbs/`` when available.
+// Prefers the thumbs on the disk under ``media/thumbs/``, so the first browse is
+// cheap, and keeps the last ones drawn in memory.
 
 #include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"
@@ -15,10 +16,6 @@
 
 namespace seventhslide::app {
 
-/**
- * Decodes library image thumbs at the requested tile size (capped) with an
- * in-memory LRU. Disk JPEG pyramids (import-time / lazy) keep cold browse cheap.
- */
 class MediaThumbProvider final : public FunctionImageProvider {
 public:
     /// Of the files of ``library``, whose media folder any thread can read. A

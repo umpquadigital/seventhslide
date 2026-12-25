@@ -67,10 +67,8 @@ private:
     /// mixer reading it is what runs the sound's clock, which the picture
     /// follows.
     struct Player : AvPlayer {
-        std::string path;
         std::string stack_id;
         bool muted = false;
-        bool loop = false;
         /// ``SceneObjectVideo::run``: another starts the clip over.
         std::uint64_t run = 0;
         bool playing = false;

@@ -589,9 +589,6 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
         }
         entries.push_back(std::move(e));
     }
-    if (!thumbs) {
-        return {.rows = std::move(entries), .then = {}};
-    }
     return {.rows = std::move(entries),
             .then = [this, kind, unknown = std::move(probe),
                      warm = std::move(warm_filenames)]() mutable {

@@ -26,8 +26,6 @@ class MediaLibrary final : public FolderLibrary {
 public:
     MediaLibrary(MediaController& media, db::MediaKind kind, QObject* parent);
 
-    [[nodiscard]] db::MediaKind kind() const noexcept { return kind_; }
-
 protected:
     [[nodiscard]] bool attached() const override;
     [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;

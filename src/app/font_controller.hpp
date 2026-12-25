@@ -67,7 +67,7 @@ class FontController : public QObject {
     Q_PROPERTY(QString standIn READ standIn CONSTANT)
 public:
     /// What a file being added came to; a synced library's size limit, as
-    /// ``MediaController::ImportNote``.
+    /// ``MediaImporter::ImportNote``.
     using ImportNote = std::function<QString(const QStringList& titles, std::int64_t bytes)>;
 
     FontController(OpenLibrary& library, PreviewResources& previews, QObject* parent = nullptr);

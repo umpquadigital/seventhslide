@@ -221,10 +221,8 @@ public:
     /// videos were made: what shows them looks again.
     void own_media_arrived();
 
-    /// MediaImporter::ImportNote.
-    using ImportNote = MediaImporter::ImportNote;
     /// Asked after each import that placed files; an empty one asks nothing.
-    void set_import_note(ImportNote note) { importer_.set_note(std::move(note)); }
+    void set_import_note(MediaImporter::ImportNote note) { importer_.set_note(std::move(note)); }
 
     /// The data an image folder played as a gallery carries: the folder's name
     /// and its images in order. Nullopt when there is no such folder,
@@ -248,9 +246,9 @@ public:
     [[nodiscard]] std::vector<nlohmann::json> folder_items_data(db::MediaKind kind,
                                                                std::int64_t folder_id) const;
 
-    /// Re-read the image registry and every media browser. Used when a library
-    /// is opened, switched, or a profile is applied. One folder edit uses
-    /// ``refresh_listing``.
+    /// Look at every kind's files again and rebuild every media browser. Used
+    /// when a library is opened, switched, or a profile is applied. One folder
+    /// edit uses ``refresh_listing``.
     void refresh();
     /// Re-read ``kind``'s registry and browser only: sync changed them.
     void refresh(db::MediaKind kind);
@@ -300,8 +298,8 @@ private:
     /// The importer places files in this library and announces them.
     friend class MediaImporter;
 
-    /// What a listing refresh reads again besides the folders: ``Files`` is
-    /// the kind's registry (for images, the image list as well).
+    /// What a listing refresh reads again: the folders alone, or with
+    /// ``Files`` the kind's files on the disk too.
     enum class Reread { FoldersOnly, Files };
 
     /// Delete the files ``removed`` names, and their thumbnails, from the disk:
