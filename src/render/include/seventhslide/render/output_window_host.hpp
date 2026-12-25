@@ -415,8 +415,9 @@ private:
     /// Open Window destination ``dest`` where it was left
     /// (``desktop_window_geometry``).
     void open_desktop_window(Destination& dest);
-    /// Hand ``sink`` the output's sound and start it for ``dest`` at the
-    /// size of the output's whole canvas. Takes ownership.
+    /// Close the sink ``dest`` has, hand ``sink`` the output's sound and start
+    /// it in its place, at the size of the output's whole canvas. Takes
+    /// ownership.
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink);
     bool start_vcam_sink(Destination& dest);
     bool start_ndi_sink(Destination& dest);

@@ -816,6 +816,7 @@ void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
 
 bool OutputWindowHost::start_sink(const Destination& dest, OffscreenSink* sink)
 {
+    surfaces_.close_sink(dest.id);
     // Before it starts, so the sound starts with the sender.
     sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
     return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
@@ -824,7 +825,6 @@ bool OutputWindowHost::start_sink(const Destination& dest, OffscreenSink* sink)
 
 bool OutputWindowHost::start_vcam_sink(Destination& dest)
 {
-    last_error_.clear();
     if (dest.target_key.isEmpty()) {
         dest.target_key = registry_.unused_camera_key();
         dest.label = DeviceCatalog::camera_label(dest.target_key);
@@ -833,7 +833,6 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
         return fail(virtual_camera_missing_message());
     }
     disable_others_on_target(DestinationKind::Vcam, dest.target_key, dest.id);
-    surfaces_.close_sink(dest.id);
 
     auto* sink = new VirtualCameraSink(&surfaces_);
     // Named as its NDI source would be; before it starts, so the microphone
@@ -844,7 +843,6 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
 
 bool OutputWindowHost::start_ndi_sink(Destination& dest)
 {
-    last_error_.clear();
     if (!ndi_runtime_available()) {
         return fail(ndi_missing_message());
     }
@@ -852,7 +850,6 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
         dest.target_key = registry_.unused_ndi_name(dest.output_id, dest.id);
         dest.label = dest.target_key;
     }
-    surfaces_.close_sink(dest.id);
 
     auto* sink = new NdiSink(&surfaces_);
     sink->set_alpha_enabled(dest.alpha);
@@ -861,7 +858,6 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
 
 bool OutputWindowHost::start_bmd_sink(Destination& dest)
 {
-    last_error_.clear();
     if (!bmd_runtime_available()) {
         return fail(bmd_missing_message());
     }
@@ -875,7 +871,6 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
     // Only one process may hold a DeckLink output sub-device at a time; taking
     // it from another of our own destinations beats an opaque driver error.
     disable_others_on_target(DestinationKind::Bmd, dest.target_key, dest.id);
-    surfaces_.close_sink(dest.id);
 
     auto* sink = new BmdSink(&surfaces_);
     sink->set_mode_key(dest.mode_key);
@@ -919,13 +914,11 @@ bool OutputWindowHost::start_destination(Destination& dest)
 
 bool OutputWindowHost::start_sound_sink(Destination& dest)
 {
-    last_error_.clear();
     if (dest.target_key.isEmpty()) {
         return fail(QStringLiteral("Choose the sound device it plays on first."));
     }
     // A device plays one destination's sound.
     disable_others_on_target(DestinationKind::Audio, dest.target_key, dest.id);
-    surfaces_.close_sink(dest.id);
 
     auto* sink = new SoundDeviceSink(sound_backend_, &surfaces_);
     sink->set_layout(dest.sound);
@@ -942,13 +935,11 @@ bool OutputWindowHost::start_sound_sink(Destination& dest)
 
 bool OutputWindowHost::start_srt_sink(Destination& dest)
 {
-    last_error_.clear();
     if (!stream::srt_supported()) {
         return fail(QStringLiteral("This build of FFmpeg cannot send SRT."));
     }
     // A port waits for one receiver, and a receiver takes one stream.
     disable_others_on_target(DestinationKind::Srt, dest.target_key, dest.id);
-    surfaces_.close_sink(dest.id);
 
     auto* sink = new SrtSink(&surfaces_);
     sink->set_settings(dest.stream);
