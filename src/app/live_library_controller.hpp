@@ -2,8 +2,8 @@
 
 // The Live tab: the live sources found now (NDI on the network, capture
 // devices and DeckLink inputs on this computer) and the streams added by
-// hand, each with a still of its picture as its thumbnail, its frame rate,
-// its size once it is live, and its latency. It makes what a rundown row or
+// hand, each with a still of its picture as its thumbnail, and its frame rate
+// and its size once they are known. It makes what a rundown row or
 // a live item showing a source carries (``item_data``); LiveController plays
 // it and the rundown controller adds it as a row. Sources are looked for every second while the tab shows, off
 // the GUI thread (listing devices can take a while). Each still is taken
@@ -53,9 +53,10 @@ class LiveLibraryController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// ``[{kind, kindLabel, name, key, detail, live, signal}]``: the sources
-    /// found now, grouped by kind (NDI, capture devices, DeckLink inputs),
-    /// by name. ``detail``: "1080p, 59.94 fps" (as received in full; an
+    /// ``[{kind, kindLabel, name, key, url, detail, live, signal}]``: the
+    /// sources found now, grouped by kind (NDI, capture devices, DeckLink
+    /// inputs), by name. ``url``: a stream's address, empty for the others.
+    /// ``detail``: "1080p, 59.94 fps" (as received in full; an
     /// NDI source's once it is looked at so). ``signal``: ``ok`` when
     /// its picture last came, ``lost`` when it did not, empty before it is
     /// known.
@@ -80,12 +81,6 @@ public:
 
     /// Streams added by hand are kept in ``library``'s settings.
     explicit LiveLibraryController(OpenLibrary& library, QObject* parent = nullptr);
-
-    /// The library setting the streams are kept in: ``[{name, url}]``.
-    static constexpr std::string_view k_streams_setting = "live_streams";
-    /// The library setting the device specific live sources are kept in:
-    /// ``[{name}]``.
-    static constexpr std::string_view k_device_specific_setting = "live_device_specific";
     ~LiveLibraryController() override;
 
     /// Tests: find with ``finder`` (and say nothing is missing); on the GUI
@@ -193,12 +188,10 @@ private:
     [[nodiscard]] QString signal_of(const std::string& key) const;
     /// Whether that changed it.
     bool set_signal(const std::string& key, bool ok);
-    /// The streams the library keeps.
-    [[nodiscard]] std::vector<model::LiveSource> saved_streams() const;
-    void save_streams(const std::vector<model::LiveSource>& streams);
-    /// The device specific live sources the library keeps.
-    [[nodiscard]] std::vector<model::LiveSource> saved_device_specific() const;
-    void save_device_specific(const std::vector<model::LiveSource>& sources);
+    /// The sources of ``kind``, streams or device specific ones, that the
+    /// library keeps.
+    [[nodiscard]] std::vector<model::LiveSource> saved(std::string_view kind) const;
+    void save(std::string_view kind, const std::vector<model::LiveSource>& sources);
     /// Start or stop looking, as the tab and the lease say together.
     void update_searching();
     /// A source as the operator names it in a call: a stream by its address.

@@ -52,6 +52,13 @@ QString quality_of(QSize size)
     return QStringLiteral("%1p").arg(lines);
 }
 
+/// The library setting the sources of ``kind`` added by hand are kept in:
+/// streams as ``[{name, url}]``, device specific ones as ``[{name}]``.
+std::string_view setting_of(std::string_view kind)
+{
+    return kind == model::k_live_kind_stream ? "live_streams" : "live_device_specific";
+}
+
 } // namespace
 
 LiveLibraryController::LiveLibraryController(OpenLibrary& library, QObject* parent)
@@ -530,11 +537,11 @@ try {
         }
     }
     if (signage_) {
-        for (auto& source : saved_device_specific()) {
+        for (auto& source : saved(model::k_live_kind_device_specific)) {
             found.push_back(std::move(source));
         }
     }
-    for (auto& stream : saved_streams()) {
+    for (auto& stream : saved(model::k_live_kind_stream)) {
         found.push_back(std::move(stream));
     }
     // Grouped by kind (NDI, devices, DeckLink inputs, device specific,
@@ -586,7 +593,7 @@ model::LiveSource LiveLibraryController::source_from(const QString& kind, const 
     if (!url) {
         return {};
     }
-    for (const auto& s : saved_streams()) {
+    for (const auto& s : saved(model::k_live_kind_stream)) {
         if (s.url == *url) {
             return s;
         }
@@ -594,54 +601,54 @@ model::LiveSource LiveLibraryController::source_from(const QString& kind, const 
     return {std::string(model::k_live_kind_stream), model::stream_display_name(*url), *url};
 }
 
-std::vector<model::LiveSource> LiveLibraryController::saved_streams() const
+std::vector<model::LiveSource> LiveLibraryController::saved(std::string_view kind) const
 {
     std::vector<model::LiveSource> out;
     auto* config = library_.config();
     if (config == nullptr) {
         return out;
     }
-    const auto stored = config->get_setting(k_streams_setting);
+    const auto stored = config->get_setting(setting_of(kind));
     if (!stored || !stored->is_array()) {
         return out;
     }
-    for (const auto& entry : *stored) {
+    for (auto entry : *stored) {
         if (!entry.is_object()) {
             continue;
         }
-        auto j = entry;
-        j["kind"] = model::k_live_kind_stream;
-        if (!j.contains("name")) {
-            j["name"] = "";
-        }
-        if (auto s = model::live_source_from_item_data(j); !s.empty()) {
-            out.push_back(std::move(s));
+        entry["kind"] = kind;
+        // A stream may be saved with no name: its address names it.
+        entry.emplace("name", "");
+        if (auto source = model::live_source_from_item_data(entry); !source.empty()) {
+            out.push_back(std::move(source));
         }
     }
     return out;
 }
 
-std::optional<model::LiveSource> LiveLibraryController::stream_by_id(std::string_view id) const
-{
-    for (auto& stream : saved_streams()) {
-        if (model::live_source_id(stream) == id) {
-            return std::move(stream);
-        }
-    }
-    return std::nullopt;
-}
-
-void LiveLibraryController::save_streams(const std::vector<model::LiveSource>& streams)
+void LiveLibraryController::save(std::string_view kind, const std::vector<model::LiveSource>& sources)
 {
     auto* config = library_.config();
     if (config == nullptr) {
         return;
     }
-    nlohmann::json list = nlohmann::json::array();
-    for (const auto& s : streams) {
-        list.push_back({{"name", s.name}, {"url", s.url}});
+    auto list = nlohmann::json::array();
+    for (const auto& source : sources) {
+        auto entry = model::live_item_data(source);
+        entry.erase("kind");
+        list.push_back(std::move(entry));
     }
-    config->set_setting(k_streams_setting, list);
+    config->set_setting(setting_of(kind), list);
+}
+
+std::optional<model::LiveSource> LiveLibraryController::stream_by_id(std::string_view id) const
+{
+    for (auto& stream : saved(model::k_live_kind_stream)) {
+        if (model::live_source_id(stream) == id) {
+            return std::move(stream);
+        }
+    }
+    return std::nullopt;
 }
 
 QString LiveLibraryController::streamUrlFromText(const QString& text) const
@@ -660,7 +667,7 @@ try {
     if (!address) {
         return {{QStringLiteral("error"), tr("That is not a stream address")}};
     }
-    auto streams = saved_streams();
+    auto streams = saved(model::k_live_kind_stream);
     const auto old = model::stream_url_from_text(old_url.toStdString());
     std::erase_if(streams, [&](const auto& s) { return old && s.url == *old; });
     if (std::ranges::any_of(streams, [&](const auto& s) { return s.url == *address; })) {
@@ -678,7 +685,7 @@ try {
                     "of its own.")}};
     }
     streams.push_back(stream);
-    save_streams(streams);
+    save(model::k_live_kind_stream, streams);
     refresh();
     return {{QStringLiteral("key"), QString::fromStdString(model::live_source_key(stream))}};
 } catch (const std::exception& ex) {
@@ -687,14 +694,14 @@ try {
 
 QString LiveLibraryController::deleteStream(const QString& url)
 try {
-    auto streams = saved_streams();
+    auto streams = saved(model::k_live_kind_stream);
     const auto address = model::stream_url_from_text(url.toStdString());
     const auto before = streams.size();
     std::erase_if(streams, [&](const auto& s) { return address && s.url == *address; });
     if (streams.size() == before) {
         return tr("That stream is no longer saved.");
     }
-    save_streams(streams);
+    save(model::k_live_kind_stream, streams);
     refresh();
     return {};
 } catch (const std::exception& ex) {
@@ -711,40 +718,6 @@ void LiveLibraryController::set_signage(bool signage)
     take_found();
 }
 
-std::vector<model::LiveSource> LiveLibraryController::saved_device_specific() const
-{
-    std::vector<model::LiveSource> out;
-    auto* config = library_.config();
-    if (config == nullptr) {
-        return out;
-    }
-    const auto stored = config->get_setting(k_device_specific_setting);
-    if (!stored || !stored->is_array()) {
-        return out;
-    }
-    for (const auto& entry : *stored) {
-        const auto name = entry.is_object() ? entry.find("name") : entry.end();
-        if (name == entry.end() || !name->is_string() || name->get_ref<const std::string&>().empty()) {
-            continue;
-        }
-        out.push_back({std::string(model::k_live_kind_device_specific), name->get<std::string>()});
-    }
-    return out;
-}
-
-void LiveLibraryController::save_device_specific(const std::vector<model::LiveSource>& sources)
-{
-    auto* config = library_.config();
-    if (config == nullptr) {
-        return;
-    }
-    nlohmann::json list = nlohmann::json::array();
-    for (const auto& s : sources) {
-        list.push_back({{"name", s.name}});
-    }
-    config->set_setting(k_device_specific_setting, list);
-}
-
 QVariantMap LiveLibraryController::addDeviceSpecific(const QString& name)
 try {
     if (library_.config() == nullptr) {
@@ -754,13 +727,13 @@ try {
     if (named.empty()) {
         return {{QStringLiteral("error"), tr("Give it a name")}};
     }
-    auto sources = saved_device_specific();
+    auto sources = saved(model::k_live_kind_device_specific);
     if (std::ranges::any_of(sources, [&](const auto& s) { return s.name == named; })) {
         return {{QStringLiteral("error"), tr("One by that name is saved already")}};
     }
     const model::LiveSource source{std::string(model::k_live_kind_device_specific), named};
     sources.push_back(source);
-    save_device_specific(sources);
+    save(model::k_live_kind_device_specific, sources);
     take_found();
     return {{QStringLiteral("key"), QString::fromStdString(model::live_source_key(source))}};
 } catch (const std::exception& ex) {
@@ -769,12 +742,12 @@ try {
 
 QString LiveLibraryController::deleteDeviceSpecific(const QString& name)
 try {
-    auto sources = saved_device_specific();
+    auto sources = saved(model::k_live_kind_device_specific);
     const auto named = name.toStdString();
     if (std::erase_if(sources, [&](const auto& s) { return s.name == named; }) == 0) {
         return tr("That source is no longer saved.");
     }
-    save_device_specific(sources);
+    save(model::k_live_kind_device_specific, sources);
     take_found();
     return {};
 } catch (const std::exception& ex) {
