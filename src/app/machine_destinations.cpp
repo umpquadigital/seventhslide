@@ -545,14 +545,15 @@ QVariantList MachineDestinations::streamCodecs() const
     return out;
 }
 
-QVariantMap MachineDestinations::streamRates(const QString& dest_id, int width, int height) const
+int MachineDestinations::automaticBitrate(const QString& dest_id, int width, int height) const
 {
     const auto* d = registry_.find(dest_id);
     if (d == nullptr) {
-        return {};
+        return 0;
     }
     // Whichever output drives it decides its shape; most are 16:9.
-    return stream_bitrate_row(d->stream, QSize(width > 0 ? width : height * 16 / 9, height), d->frame_rate);
+    return stream::auto_bitrate_kbps(d->stream.codec, d->stream.preset, width > 0 ? width : height * 16 / 9,
+                                     height, d->frame_rate);
 }
 
 QVariantList MachineDestinations::sizeOptions(int /*width*/, int /*height*/) const

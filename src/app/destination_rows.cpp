@@ -134,12 +134,6 @@ QVariantList stream_codec_rows()
     return out;
 }
 
-QVariantMap stream_bitrate_row(const stream::StreamSettings& s, QSize size, double frame_rate)
-{
-    return {{QStringLiteral("auto"),
-             stream::auto_bitrate_kbps(s.codec, s.preset, size.width(), size.height(), frame_rate)}};
-}
-
 QVariantMap destination_kind_row(render::DestinationKind kind)
 {
     const auto words = [](const char* text) {

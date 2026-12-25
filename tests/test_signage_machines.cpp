@@ -525,8 +525,8 @@ TEST_CASE_METHOD(Lobby, "A machine's SRT streams are set as this computer's are"
     // The machine's encoders are not known here: every codec is offered, and
     // its rates are those of a usual output's shape.
     CHECK(editor.streamCodecs().size() == 2);
-    CHECK(editor.streamRates(first, 0, 1080).value(QStringLiteral("auto")).toInt()
-          == editor.streamRates(first, 1920, 1080).value(QStringLiteral("auto")).toInt());
+    CHECK(editor.automaticBitrate(first, 0, 1080) > 0);
+    CHECK(editor.automaticBitrate(first, 0, 1080) == editor.automaticBitrate(first, 1920, 1080));
 
     // One stream to a receiver: the second sent there too takes it.
     CHECK(editor.setStream(second, studio).isEmpty());

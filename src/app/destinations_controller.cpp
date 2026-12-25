@@ -18,6 +18,7 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
+#include <seventhslide/stream/stream_settings.hpp>
 
 #include <QThreadPool>
 
@@ -359,12 +360,12 @@ QVariantList DestinationsController::streamCodecs() const
     return stream_codec_rows();
 }
 
-QVariantMap DestinationsController::streamRates(const QString& dest_id, int width,
-                                                int height) const
+int DestinationsController::automaticBitrate(const QString& dest_id, int width, int height) const
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
-    return d != nullptr ? stream_bitrate_row(d->stream, QSize(width, height), d->frame_rate)
-                        : QVariantMap{};
+    return d != nullptr ? stream::auto_bitrate_kbps(d->stream.codec, d->stream.preset, width, height,
+                                                    d->frame_rate)
+                        : 0;
 }
 
 QVariantList DestinationsController::sizeOptions(int width, int height) const

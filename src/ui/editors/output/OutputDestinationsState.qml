@@ -486,11 +486,11 @@ QtObject {
     /// then fixed rates.
     function streamBitrateOptions(dest) {
         const size = state.destSize(dest)
-        const rates = state.editor && dest && size
-                ? (state.editor.streamRates(dest.id, size.w, size.h) || {}) : {}
+        const picked = state.editor && dest && size
+                ? state.editor.automaticBitrate(dest.id, size.w, size.h) : 0
         const mbps = function (kbps) { return (kbps / 1000).toLocaleString(Qt.locale(), "f", 1) }
         return [{ value: 0, label: qsTr("Automatic"),
-                  note: rates.auto ? qsTr("%1 Mb/s").arg(mbps(rates.auto)) : "" },
+                  note: picked ? qsTr("%1 Mb/s").arg(mbps(picked)) : "" },
                 ...[3000, 5000, 8000, 12000, 20000, 30000].map(
                     rate => ({ value: rate, label: qsTr("%1 Mb/s").arg(mbps(rate)) }))]
     }

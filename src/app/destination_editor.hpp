@@ -110,10 +110,10 @@ public:
     /// The video codecs an SRT stream can use ({key, available, encoder,
     /// hardware}); empty until known, then ``streamCodecsReady``.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList streamCodecs() const = 0;
-    /// What SRT destination ``dest_id`` streams at for a picture ``width``
-    /// x ``height``: {auto (kb/s)}.
-    Q_INVOKABLE [[nodiscard]] virtual QVariantMap streamRates(const QString& dest_id, int width,
-                                                              int height) const = 0;
+    /// The bitrate Automatic picks for SRT destination ``dest_id`` and a
+    /// picture ``width`` x ``height``, in kb/s; 0 for no such destination.
+    Q_INVOKABLE [[nodiscard]] virtual int automaticBitrate(const QString& dest_id, int width,
+                                                           int height) const = 0;
     /// The sizes a destination of an output ``width`` x ``height`` can be
     /// drawn at, largest first ({w, h}). ``w`` 0: in its output's shape,
     /// whatever output that is.
