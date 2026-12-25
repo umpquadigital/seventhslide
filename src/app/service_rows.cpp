@@ -52,14 +52,7 @@ AddedRows ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<in
 
 bool ServiceRows::remove(const std::vector<std::int64_t>& item_ids)
 {
-    db::Transaction tx(db_);
-    for (const auto id : item_ids) {
-        if (!repo_.remove_item(id)) {
-            return false;
-        }
-    }
-    tx.commit();
-    return true;
+    return repo_.remove_items(item_ids);
 }
 
 void ServiceRows::reorder(const std::vector<std::int64_t>& item_ids)

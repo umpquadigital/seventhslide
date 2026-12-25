@@ -6,6 +6,7 @@
 #include <seventhslide/db/query.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/model/action.hpp>
@@ -462,6 +463,67 @@ TEST_CASE("Removing a rundown row drops the actions that play it", "[db][core][s
     const auto after = *services.get_item(lead);
     REQUIRE(seventhslide::model::actions_of(after) == std::vector<seventhslide::model::Action>{PlayAction{kept}});
     REQUIRE_FALSE(services.remove_item(played));
+}
+
+TEST_CASE("Rows removed together leave what removing one after another does", "[db][core][services]")
+{
+    using seventhslide::db::marked_records;
+    using seventhslide::db::Transaction;
+    using seventhslide::model::PlayAction;
+    Database db = memory_library();
+    ServiceRepository services(db);
+    const auto sid = services.create_service("Sunday");
+    std::vector<std::int64_t> rows;
+    for (const char* title : {"A", "B", "C", "D", "E", "F"}) {
+        rows.push_back(services.add_item(sid, "divider", {{"title", title}}));
+    }
+    const std::vector<std::int64_t> going{rows[4], rows[2], rows[1]};
+    const auto other = services.create_service("Another");
+    const auto beside = services.add_item(other, "divider", {{"title", "Beside"}});
+    const auto play = [&](std::int64_t row, const std::vector<seventhslide::model::Action>& actions) {
+        auto item = *services.get_item(row);
+        seventhslide::model::set_actions(item, actions);
+        services.replace_item_data(row, item.data);
+    };
+    play(rows[0], {PlayAction{rows[1]}, PlayAction{rows[3]}, PlayAction{rows[4]}});
+    play(rows[1], {PlayAction{rows[2]}, PlayAction{rows[5]}});  // one that goes plays another
+    play(rows[3], {PlayAction{rows[2]}});
+    play(rows[5], {PlayAction{rows[0]}});
+    play(beside, {PlayAction{rows[4]}});  // in another service: left as it is
+    db.exec("DELETE FROM sync_outbox");
+
+    const auto was = services.list_items(sid);
+    const auto kept = services.get_item(beside);
+    std::vector<seventhslide::model::ServiceItem> left;
+    std::vector<seventhslide::db::MarkedRecord> marks;
+    std::int64_t statements_for_one = 0;
+    {
+        const Transaction tried(db);  // rolled back
+        for (const auto id : going) {
+            const auto before = db.statements_prepared();
+            REQUIRE(services.remove_item(id));
+            statements_for_one = std::max(statements_for_one, db.statements_prepared() - before);
+        }
+        left = services.list_items(sid);
+        marks = marked_records(db);
+    }
+    REQUIRE(left.size() == 3);
+    REQUIRE(marks.size() == 5);  // the three gone, and the two that played them
+
+    // One that is not there: none goes.
+    CHECK_FALSE(services.remove_items({rows[4], 9999, rows[1]}));
+    CHECK(services.list_items(sid) == was);
+    CHECK(marked_records(db).empty());
+
+    const auto before = db.statements_prepared();
+    CHECK(services.remove_items(going));
+    CHECK(db.statements_prepared() - before == statements_for_one);
+    CHECK(services.list_items(sid) == left);
+    CHECK(marked_records(db) == marks);
+    CHECK(seventhslide::model::actions_of(left[0]) == std::vector<seventhslide::model::Action>{PlayAction{rows[3]}});
+    CHECK(seventhslide::model::actions_of(left[1]).empty());
+    CHECK(seventhslide::model::actions_of(left[2]) == std::vector<seventhslide::model::Action>{PlayAction{rows[0]}});
+    CHECK(services.get_item(beside) == kept);
 }
 
 TEST_CASE("A service's copy has all it holds, its actions playing its own rows", "[db][core][services]")

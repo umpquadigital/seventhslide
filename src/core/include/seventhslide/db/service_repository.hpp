@@ -66,7 +66,11 @@ public:
                                         const nlohmann::json& data,
                                         std::optional<int> at_index = std::nullopt);
 
-    bool remove_item(std::int64_t item_id);
+    /// Remove these items of one service, and from the rows that stay the
+    /// actions that play them. False, with nothing changed, when one is not
+    /// there.
+    bool remove_items(const std::vector<std::int64_t>& item_ids);
+    bool remove_item(std::int64_t item_id) { return remove_items({item_id}); }
     /// Put the service's items in the order of ``ordered_item_ids``, which
     /// lists every one. Only the items that move get new numbers
     /// (``list_order.hpp``).
