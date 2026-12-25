@@ -100,6 +100,12 @@ signals:
     void librarySwitching();
 
 private:
+    /// Make ``change`` to the set of libraries and tell of it, or answer why
+    /// not. ``entry`` names the caller in the log.
+    [[nodiscard]] QString edit(
+        const char* entry,
+        const std::function<library::LibraryResult(library::LibraryRegistry&)>& change);
+
     OpenLibrary& library_;
     ILibrarySwitcher& switcher_;
     OpenCheck open_check_;
