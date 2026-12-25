@@ -104,7 +104,7 @@ ALLOWED = {
                                 "not be asked for or come, connections let in, limited and timed out "
                                 "on the link's own clock, and the hidden benches, and the settles of "
                                 "its computers' links (settle, settle_all: 250 ms each)"),
-    "test_live_sources.cpp": (175, 0, "a source's drawn picture and the preview's turn let pass"),
+    "test_live_sources.cpp": (20, 0, "a source's drawn picture and the preview's turn let pass"),
     "test_media_import.cpp": (54, 0, "polls for a staging file, and a cancel let land"),
     "test_mixer_plan.cpp": (1, 0, "a sound card's gap between blocks, in which a change takes the "
                                  "lock"),

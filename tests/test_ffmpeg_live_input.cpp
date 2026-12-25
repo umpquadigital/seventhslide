@@ -1,4 +1,4 @@
-// Live input through FFmpeg (capture devices, step 5c), read for real from
+// Live input through FFmpeg (capture devices), read for real from
 // FFmpeg's own test sources (lavfi) and from files a test writes: a picture
 // at its size and rate, paced to real time, its sound at its level, also as
 // the sound's rate and channels change; an input that cannot be read says
