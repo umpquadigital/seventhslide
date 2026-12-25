@@ -42,14 +42,9 @@ void paint_plate(QPainter& painter,
     painter.setClipRect(area, Qt::IntersectClip);
     painter.fillRect(area, QColor(Qt::black));
     if (picture != nullptr) {
-        const ObjectFitPlacement place =
-            object_fit(fit, picture->width(), picture->height(), area.x(), area.y(), area.width(),
-                       area.height());
-        if (!place.empty()) {
-            paint_video_picture(painter,
-                                QRectF(place.dst_x, place.dst_y, place.dst_w, place.dst_h),
-                                *picture,
-                                QRectF(place.src_x, place.src_y, place.src_w, place.src_h), layer);
+        const auto place = object_fit(fit, picture->width(), picture->height(), area);
+        if (!place.target.isEmpty()) {
+            paint_video_picture(painter, place.target, *picture, place.source, layer);
         }
     }
     painter.restore();

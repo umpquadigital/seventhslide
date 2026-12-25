@@ -20,6 +20,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
+#include <QRectF>
 
 #include <cmath>
 #include <cstdlib>
@@ -132,38 +133,39 @@ TEST_CASE("object_fit contain / cover / fill", "[render]")
     SECTION("contain letterboxes wide image")
     {
         // 200x100 into 100x100 -> scale 0.5 -> dest 100x50 centered y=25
-        const auto p = object_fit("contain", 200, 100, 0, 0, 100, 100);
-        REQUIRE(p.dst_w == Catch::Approx(100.0));
-        REQUIRE(p.dst_h == Catch::Approx(50.0));
-        REQUIRE(p.dst_x == Catch::Approx(0.0));
-        REQUIRE(p.dst_y == Catch::Approx(25.0));
-        REQUIRE(p.src_w == Catch::Approx(200.0));
+        const auto p = object_fit("contain", 200, 100, QRectF(0, 0, 100, 100));
+        REQUIRE(p.target.width() == Catch::Approx(100.0));
+        REQUIRE(p.target.height() == Catch::Approx(50.0));
+        REQUIRE(p.target.x() == Catch::Approx(0.0));
+        REQUIRE(p.target.y() == Catch::Approx(25.0));
+        REQUIRE(p.source.width() == Catch::Approx(200.0));
     }
 
     SECTION("cover crops wide image")
     {
-        const auto p = object_fit("cover", 200, 100, 10, 20, 100, 100);
-        REQUIRE(p.dst_x == Catch::Approx(10.0));
-        REQUIRE(p.dst_y == Catch::Approx(20.0));
-        REQUIRE(p.dst_w == Catch::Approx(100.0));
-        REQUIRE(p.src_w == Catch::Approx(100.0));
-        REQUIRE(p.src_x == Catch::Approx(50.0));
+        const auto p = object_fit("cover", 200, 100, QRectF(10, 20, 100, 100));
+        REQUIRE(p.target.x() == Catch::Approx(10.0));
+        REQUIRE(p.target.y() == Catch::Approx(20.0));
+        REQUIRE(p.target.width() == Catch::Approx(100.0));
+        REQUIRE(p.source.width() == Catch::Approx(100.0));
+        REQUIRE(p.source.x() == Catch::Approx(50.0));
     }
 
     SECTION("cover into a fractional box crops to the box's aspect")
     {
-        const auto p = object_fit("cover", 1000, 1000, 3.25, 7.5, 100.9, 50.0);
-        REQUIRE(p.src_w / p.src_h == Catch::Approx(100.9 / 50.0).epsilon(1e-12));
-        REQUIRE(p.dst_w == Catch::Approx(100.9));
-        REQUIRE(p.dst_h == Catch::Approx(50.0));
+        const auto p = object_fit("cover", 1000, 1000, QRectF(3.25, 7.5, 100.9, 50.0));
+        REQUIRE(p.source.width() / p.source.height()
+                == Catch::Approx(100.9 / 50.0).epsilon(1e-12));
+        REQUIRE(p.target.width() == Catch::Approx(100.9));
+        REQUIRE(p.target.height() == Catch::Approx(50.0));
     }
 
     SECTION("fill stretches")
     {
-        const auto p = object_fit("fill", 50, 25, 0, 0, 100, 100);
-        REQUIRE(p.src_w == Catch::Approx(50.0));
-        REQUIRE(p.dst_w == Catch::Approx(100.0));
-        REQUIRE(p.dst_h == Catch::Approx(100.0));
+        const auto p = object_fit("fill", 50, 25, QRectF(0, 0, 100, 100));
+        REQUIRE(p.source.width() == Catch::Approx(50.0));
+        REQUIRE(p.target.width() == Catch::Approx(100.0));
+        REQUIRE(p.target.height() == Catch::Approx(100.0));
     }
 }
 
