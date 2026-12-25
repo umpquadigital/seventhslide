@@ -81,10 +81,6 @@ Item {
         placeAgain.restart()
     }
 
-    function commitHex(c) {
-        root.edited(root.toHtmlHex(c))
-    }
-
     /// ``c`` as CSS: ``#rrggbb``, or ``#aarrggbb`` when it is translucent and
     /// the picker offers opacity. (QML colour channels are 0-1.)
     function toHtmlHex(c) {
@@ -143,24 +139,17 @@ Item {
         property real val: 1
         /// The pick's alpha (0-1); 1 unless the picker offers opacity.
         property real pickOpacity: 1
-        readonly property color opaqueColor: Qt.hsva(
-            Math.max(0, Math.min(1, sheet.hue)),
-            Math.max(0, Math.min(1, sheet.sat)),
-            Math.max(0, Math.min(1, sheet.val)),
-            1)
+        readonly property color opaqueColor: Qt.hsva(sheet.hue, sheet.sat, sheet.val, 1)
         readonly property color liveColor: Qt.rgba(sheet.opaqueColor.r, sheet.opaqueColor.g,
                                                    sheet.opaqueColor.b,
                                                    root.alpha ? sheet.pickOpacity : 1)
 
-        // Typed, so a CSS string arrives as a colour.
+        // Typed, so a CSS string arrives as a color. A gray's hue is -1.
         function loadColor(c: color) {
-            const h = Number(c.hsvHue)
-            sheet.hue = (isNaN(h) || h < 0) ? 0 : h
-            const s = Number(c.hsvSaturation)
-            sheet.sat = isNaN(s) ? 0 : Math.max(0, Math.min(1, s))
-            const v = Number(c.hsvValue)
-            sheet.val = isNaN(v) ? 1 : Math.max(0, Math.min(1, v))
-            sheet.pickOpacity = Math.max(0, Math.min(1, Number(c.a)))
+            sheet.hue = Math.max(0, c.hsvHue)
+            sheet.sat = c.hsvSaturation
+            sheet.val = c.hsvValue
+            sheet.pickOpacity = c.a
         }
 
         function positionCard() {
@@ -398,7 +387,7 @@ Item {
                                 anchors.right: parent.right
                                 acceptLabel: qsTr("Select")
                                 onAccepted: {
-                                    root.commitHex(sheet.liveColor)
+                                    root.edited(root.toHtmlHex(sheet.liveColor))
                                     sheet.open = false
                                 }
                                 onCanceled: sheet.open = false
