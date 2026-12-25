@@ -37,6 +37,7 @@
 namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
+using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
@@ -260,9 +261,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     auto& exporter = *facade.exporter();
     const auto request = exporter.exportSongImages(QVariantList{QVariant::fromValue<qint64>(id)}, {},
                                                    url_of(tmp.path / "songs"));
-    const auto result = wait_for_export(exporter, request);
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const auto result = export_ok(exporter, request);
     CHECK(result.value(QStringLiteral("count")).toInt() == 2);
     // ".zip" is added to a name without an extension.
     const auto file = tmp.path / "songs.zip";
@@ -301,9 +300,7 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
 
     auto& exporter = *facade.exporter();
     const auto file = tmp.path / "Sunday.zip";
-    const auto result = wait_for_export(
-        exporter, exporter.exportServiceImages(service_id, {}, {}, url_of(file)));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const auto result = export_ok(exporter, exporter.exportServiceImages(service_id, {}, {}, url_of(file)));
     CHECK(result.value(QStringLiteral("count")).toInt() == 4);
     // The video; a divider is no item to leave out.
     CHECK(result.value(QStringLiteral("skipped")).toInt() == 1);
@@ -320,11 +317,8 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
 
     // One output: no folder.
     const auto one = tmp.path / "one.zip";
-    REQUIRE(wait_for_export(exporter, exporter.exportServiceImages(service_id, {},
-                                                                    QStringLiteral("out-hall"),
-                                                                    url_of(one)))
-                .value(QStringLiteral("ok"))
-                .toBool());
+    export_ok(exporter, exporter.exportServiceImages(service_id, {}, QStringLiteral("out-hall"),
+                                                     url_of(one)));
     CHECK(names_of(read_zip(one))
           == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
 }
@@ -348,11 +342,10 @@ TEST_CASE("Export of one output that shows another's slide breaks draws its slid
 
     auto& exporter = *facade.exporter();
     const auto file = tmp.path / "main.zip";
-    const auto result = wait_for_export(
+    export_ok(
         exporter, exporter.exportSongImages(QVariantList{QVariant::fromValue<qint64>(id)},
                                             QString::fromStdString(outputs.front().id),
                                             url_of(file)));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     // Its own way it would show two; the hall's alone is not exported.
     CHECK(names_of(read_zip(file))
           == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png",
@@ -395,12 +388,9 @@ TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[ex
     auto& exporter = *facade.exporter();
     const QVariantList ids{QVariant::fromValue<qint64>(id)};
 
-    REQUIRE(wait_for_export(exporter, exporter.exportSongXml(ids, url_of(tmp.path)))
-                .value(QStringLiteral("ok"))
-                .toBool());
+    export_ok(exporter, exporter.exportSongXml(ids, url_of(tmp.path)));
     // A file already there is never replaced.
-    const auto again = wait_for_export(exporter, exporter.exportSongXml(ids, url_of(tmp.path)));
-    REQUIRE(again.value(QStringLiteral("ok")).toBool());
+    const auto again = export_ok(exporter, exporter.exportSongXml(ids, url_of(tmp.path)));
     CHECK(again.value(QStringLiteral("count")).toInt() == 1);
     REQUIRE(fs::exists(tmp.path / "Is It. Well.xml"));
     REQUIRE(fs::exists(tmp.path / "Is It. Well 2.xml"));
@@ -436,9 +426,7 @@ TEST_CASE("Export never writes over a file whose name differs only in case", "[e
     std::ofstream(tmp.path / theirs) << "theirs";
 
     auto& exporter = *facade.exporter();
-    const auto result = wait_for_export(
-        exporter, exporter.exportSongXml({QVariant::fromValue<qint64>(id)}, url_of(tmp.path)));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    export_ok(exporter, exporter.exportSongXml({QVariant::fromValue<qint64>(id)}, url_of(tmp.path)));
     CHECK(read_file(tmp.path / theirs) == "theirs");
     CHECK(fs::exists(tmp.path / fs::path(u8"\u00c9lan 2.xml")));
 }
@@ -464,11 +452,9 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
     std::ofstream(out.path / "Intro.mp4") << "theirs";
 
     auto& exporter = *facade.exporter();
-    const auto result = wait_for_export(
+    const auto result = export_ok(
         exporter, exporter.exportMediaFiles(MediaKindQml::Video, {QStringLiteral("a1b2.mp4")},
                                             QVariantList{QVariant::fromValue<qint64>(folder)}, url_of(out.path)));
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("count")).toInt() == 3);
     CHECK(read_file(out.path / "Intro.mp4") == "theirs");
     CHECK(read_file(out.path / "Intro 2.mp4") == "intro bytes");
@@ -500,11 +486,9 @@ TEST_CASE("Export of media folders that hold each other takes each once", "[expo
                                             + " WHERE id = " + std::to_string(folder));
 
     auto& exporter = *facade.exporter();
-    const auto result = wait_for_export(
+    const auto result = export_ok(
         exporter, exporter.exportMediaFiles(MediaKindQml::Video, {},
                                             QVariantList{QVariant::fromValue<qint64>(folder)}, url_of(out.path)));
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("count")).toInt() == 2);
     CHECK(read_file(out.path / "Clips" / "Walk in.mp4") == "clip bytes");
     CHECK(read_file(out.path / "Clips" / "Inner" / "Deep.mp4") == "deep bytes");
@@ -535,9 +519,7 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
                     .toBool());
 
     const QVariantMap options{{QStringLiteral("chords"), true}, {QStringLiteral("order"), QStringLiteral("arranged")}};
-    const auto one = wait_for_export(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Songs")));
-    INFO(one.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(one.value(QStringLiteral("ok")).toBool());
+    const auto one = export_ok(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Songs")));
     CHECK(one.value(QStringLiteral("count")).toInt() == 2);
     // ".pdf" is added to a name without an extension; a page per song.
     const auto pdf = read_file(tmp.path / "Songs.pdf");
@@ -551,8 +533,7 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
     auto separate = options;
     separate.insert(QStringLiteral("separate"), true);
     fs::create_directories(tmp.path / "each");
-    const auto each = wait_for_export(exporter, exporter.exportSongSheets(ids, separate, url_of(tmp.path / "each")));
-    REQUIRE(each.value(QStringLiteral("ok")).toBool());
+    const auto each = export_ok(exporter, exporter.exportSongSheets(ids, separate, url_of(tmp.path / "each")));
     CHECK(each.value(QStringLiteral("count")).toInt() == 2);
     CHECK(read_file(tmp.path / "each" / "Test Song.pdf").starts_with("%PDF-"));
     CHECK(read_file(tmp.path / "each" / "Chords. Here.pdf").starts_with("%PDF-"));

@@ -61,6 +61,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::FreeformImportController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
@@ -216,12 +217,10 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto notices_id = repo->create_item(notices);
 
     auto& exporter = *from.exporter();
-    const auto exported = wait_for_export(
+    const auto exported = export_ok(
         exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(notices_id)},
                                               QVariantList{QVariant::fromValue<qint64>(easter)},
                                               url_of(out.path / "Sunday things")));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
     CHECK(exported.value(QStringLiteral("count")).toInt() == 2);
     const auto file = out.path / "Sunday things.ssfb";
     REQUIRE(fs::exists(file));
@@ -344,11 +343,9 @@ TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][
     const auto id = from.freeformLibrary()->repo()->create_item(card);
 
     auto& exporter = *from.exporter();
-    const auto exported = wait_for_export(
+    export_ok(
         exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)}, QVariantList{},
                                               url_of(out.path / "Card")));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
     const auto file = out.path / "Card.ssff";
     REQUIRE(fs::exists(file));
     std::string refusal;
@@ -409,9 +406,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
         ids.push_back(QVariant::fromValue<qint64>(repo->create_item(item)));
     }
     auto& exporter = *from.exporter();
-    const auto exported = wait_for_export(
-        exporter, exporter.exportFreeformFile(ids, {}, url_of(out.path / "Shared")));
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    export_ok(exporter, exporter.exportFreeformFile(ids, {}, url_of(out.path / "Shared")));
 
     MediaFacade to;
     to.set_outputs({output(to, "dst-main", "Main", 1920, 1080)});
@@ -537,9 +532,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
 
     auto& exporter = *from.exporter();
     const auto file = out.path / "Sunday.zip";
-    const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    const auto exported = export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
     CHECK(exported.value(QStringLiteral("count")).toInt() == 7);
     // Nothing was written to the library it left.
     CHECK(from.freeformLibrary()->repo()->list_items().empty());
@@ -815,9 +808,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
 
     auto& exporter = *from.exporter();
     const auto file = out.path / "Evening.zip";
-    const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    const auto exported = export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
     CHECK(exported.value(QStringLiteral("count")).toInt() == 6);
     // The missing video is said.
     CHECK(exported.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("Gone")));
@@ -879,9 +870,7 @@ TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform
 
     auto& exporter = *from.exporter();
     const auto file = out.path / "Evening.zip";
-    const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
     std::string refusal;
     const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
     INFO(refusal);
@@ -1012,10 +1001,8 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
     const auto item_id = from.freeformLibrary()->repo()->create_item(item);
     auto& exporter = *from.exporter();
     const auto file = out.path / "Words.ssff";
-    REQUIRE(wait_for_export(exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(item_id)},
-                                                                  {}, url_of(file)))
-                .value(QStringLiteral("ok"))
-                .toBool());
+    export_ok(exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(item_id)}, {},
+                                                    url_of(file)));
 
     // The library it comes into has its own SSFixture Sans Regular: other bytes, one slot.
     MediaFacade to;
@@ -1062,9 +1049,7 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "One again"));
     auto& exporter = *from.exporter();
     const auto file = out.path / "Morning.zip";
-    REQUIRE(wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)))
-                .value(QStringLiteral("ok"))
-                .toBool());
+    export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
 
     // The library it comes into has the red picture already, deleted from
     // it while something still showed it.
@@ -1336,11 +1321,9 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     const auto id = from.freeformLibrary()->repo()->create_item(item);
 
     auto& exporter = *from.exporter();
-    const auto exported = wait_for_export(
+    const auto exported = export_ok(
         exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)}, QVariantList{},
                                               url_of(out.path / "Pixels")));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
     CHECK(exported.value(QStringLiteral("notes")).toStringList().isEmpty());
     const auto file = out.path / "Pixels.ssff";
     REQUIRE(fs::exists(file));
@@ -1493,9 +1476,7 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
 
     auto& exporter = *from.exporter();
     const auto file = out.path / "Sunday.zip";
-    const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
-    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
 
     // Where it goes: an output of that size by another id and name, and no
     // themes or font of its own.
