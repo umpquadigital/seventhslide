@@ -231,16 +231,16 @@ public:
     /// ``id`` is ``draft?...`` (the designer stage's whole design, each
     /// element at its own place in the stack; the stage paints the
     /// transparency grid under it, and only chrome over it), ``grid?...``,
-    /// ``theme/<output>/<kind>/<themeId>?r=<rev>[&c=<ctx>]`` (``ctx`` one of the
-    /// kind's contexts; the kind's first by default), or
-    /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]``: text
-    /// theme ``theme`` of ``kind`` on background theme ``bg``, as the output
-    /// shows the pair (either "" for none: the stock design, the default
-    /// fill); each for an output of this controller's show (the provider
-    /// finds the show by the URL's ``show``). Gallery thumbs and looks are
-    /// LRU-cached; ``draft`` / ``grid`` are never cached. ``draft?layer=``
-    /// ``under``, ``lifted`` or ``over`` is one layer of a lifted draft. Text-theme thumbs
-    /// isolate typography on a checkerboard; a look has none.
+    /// ``theme/<output>/<kind>/<themeId>?r=<rev>``, or
+    /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>``: text theme
+    /// ``theme`` of ``kind`` on background theme ``bg``, as the output shows
+    /// the pair (either "" for none: the stock design, the default fill);
+    /// each in the kind's first context, for an output of this controller's
+    /// show (the provider finds the show by the URL's ``show``). Gallery
+    /// thumbs and looks are LRU-cached; ``draft`` / ``grid`` are never cached.
+    /// ``draft?layer=`` ``under``, ``lifted`` or ``over`` is one layer of a
+    /// lifted draft. Text-theme thumbs isolate typography on a checkerboard;
+    /// a look has none.
     [[nodiscard]] PreviewJob prepare_preview(const QString& id, const QSize& size) const;
 
     /// Whether library file ``path`` ("<folder>/<name>") is not here but on its

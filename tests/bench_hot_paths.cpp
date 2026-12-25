@@ -1506,12 +1506,12 @@ TEST_CASE("bench: previews", "[.bench]")
     report("theme preview, cold (distinct theme)", ms_per_call(themes.size(), [&] {
                const auto id = themes.at(i++).toMap().value(QStringLiteral("id")).toString();
                (void)finish_preview(facade.library_show().themes()->prepare_preview(
-                   QStringLiteral("theme/Main/song/") + id + QStringLiteral("?c=song"), tile));
+                   QStringLiteral("theme/Main/song/") + id, tile));
            }));
     const auto first = themes.front().toMap().value(QStringLiteral("id")).toString();
     report("theme preview, cached", ms_per_call(200, [&] {
                (void)finish_preview(facade.library_show().themes()->prepare_preview(
-                   QStringLiteral("theme/Main/song/") + first + QStringLiteral("?c=song"), tile));
+                   QStringLiteral("theme/Main/song/") + first, tile));
            }));
     REQUIRE_FALSE(facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile).isNull());
     report("output preview (live slide)", ms_per_call(200, [&] {

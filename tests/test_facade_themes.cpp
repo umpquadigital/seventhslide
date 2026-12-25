@@ -542,7 +542,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
 
     const auto tid = make_bg(facade, "Cached", "#112233");
 
-    const QString id = QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=0");
+    const QString id = QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=0");
     const QSize size(160, 90);
     const QImage first = finish_preview(facade.library_show().themes()->prepare_preview(id, size));
     REQUIRE_FALSE(first.isNull());
@@ -570,7 +570,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
             == QStringLiteral("#ff00aa"));
 
     const QImage after = finish_preview(facade.library_show().themes()->prepare_preview(
-        QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=1"), size));
+        QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=1"), size));
     REQUIRE_FALSE(after.isNull());
     REQUIRE(after.size() == first.size());
     REQUIRE(after != first);
@@ -707,17 +707,9 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
 
     const QSize size(160, 90);
     const QImage thumb = finish_preview(facade.library_show().themes()->prepare_preview(
-        QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=song&r=0"), size));
+        QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?r=0"), size));
     REQUIRE_FALSE(thumb.isNull());
     REQUIRE(thumb.size() == size);
-    // A song theme shows its own contexts only: naming none, or another
-    // kind's, shows the song design.
-    CHECK(finish_preview(facade.library_show().themes()->prepare_preview(
-              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?r=0"), size))
-          == thumb);
-    CHECK(finish_preview(facade.library_show().themes()->prepare_preview(
-              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=bible&r=0"), size))
-          == thumb);
 
     QImage grid(size, QImage::Format_ARGB32_Premultiplied);
     {
@@ -739,6 +731,15 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     const QImage draft = finish_preview(
         facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), size));
     REQUIRE_FALSE(draft.isNull());
+    // A song theme shows its own contexts only: another kind's, or none, is
+    // the song design, which is up already.
+    const int drawn = facade.library_show().themes()->draftRevision();
+    for (const auto& context : {QStringLiteral("bible"), QString()}) {
+        facade.library_show().themes()->update_draft_preview(
+            QStringLiteral("Main"), QStringLiteral("song"), context,
+            seventhslide::app::to_json(QVariant(draft_style)));
+        CHECK(facade.library_show().themes()->draftRevision() == drawn);
+    }
     // Designer stage paints the checkerboard in QML at display size.
     REQUIRE(qAlpha(draft.pixel(0, 0)) == 0);
     REQUIRE(qAlpha(draft.pixel(8, 0)) == 0);
@@ -807,7 +808,7 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
 
     const QSize size(192, 108);
     const QImage thumb = finish_preview(facade.library_show().themes()->prepare_preview(
-        QStringLiteral("theme/Main/bg/") + bg_id + QStringLiteral("?c=bg&r=0"), size));
+        QStringLiteral("theme/Main/bg/") + bg_id + QStringLiteral("?r=0"), size));
     REQUIRE_FALSE(thumb.isNull());
     REQUIRE(thumb.size() == size);
 
@@ -1570,7 +1571,7 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
                                         seventhslide::app::to_qvariant(style).toMap());
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
-    const QString url = QStringLiteral("theme/Main/song/") + id + QStringLiteral("?c=song");
+    const QString url = QStringLiteral("theme/Main/song/") + id;
     const auto thumb = [&] {
         QImage drawn = seventhslide::app::finish_preview(themes->prepare_preview(url, QSize(320, 180)));
         REQUIRE_FALSE(drawn.isNull());

@@ -90,11 +90,12 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
     return out;
 }
 
-/// The designer context a request names: a background theme's fill, or the
-/// text-theme context QML asks for. A theme shows only its own kind's
-/// contexts, so one it names none of (as a gallery thumbnail does), or
-/// another kind's, is the kind's first.
-[[nodiscard]] scene::DraftContext draft_context_for(const QString& kind, const QString& context)
+/// The context a theme of ``kind`` is drawn in: a background theme's fill, or
+/// the text-theme context the slide editor names. A theme shows only its own
+/// kind's contexts, so with none named (a preview by its address), or another
+/// kind's, it is the kind's first.
+[[nodiscard]] scene::DraftContext draft_context_for(const QString& kind,
+                                                    const QString& context = {})
 {
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (!parsed || *parsed == theme::ThemeKind::Bg) {
@@ -973,8 +974,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
 
     const QString output_name = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
     const QString kind = parts.at(2);
-    QUrlQuery q(query);
-    const scene::DraftContext context = draft_context_for(kind, q.queryItemValue(QStringLiteral("c")));
+    const scene::DraftContext context = draft_context_for(kind);
 
     const auto* oc = find_output(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
@@ -992,6 +992,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     if (look) {
         // As an output resolves the pair (theme::resolve_theme): an id that
         // names nothing is no style, the stock design and the default fill.
+        const QUrlQuery q(query);
         const QString text_id = q.queryItemValue(QStringLiteral("theme"));
         const QString bg_id = q.queryItemValue(QStringLiteral("bg"));
         const auto* text = theme::find_theme(*oc, *parsed, text_id.toStdString());
@@ -1021,8 +1022,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
 
     const QString cache_key = sized_key(
         output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown + QLatin1Char('\n')
-            + QString::number(static_cast<int>(context)) + QLatin1Char('\n') + QString::number(cw)
-            + QLatin1Char('x') + QString::number(ch),
+            + QString::number(cw) + QLatin1Char('x') + QString::number(ch),
         want);
     if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
