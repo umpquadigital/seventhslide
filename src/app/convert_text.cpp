@@ -113,6 +113,16 @@ QList<int> ConvertText::audioBitrates()
     return {64, 96, 128, 160, 192, 256, 320};
 }
 
+int ConvertText::minHeight()
+{
+    return media::k_min_convert_height;
+}
+
+int ConvertText::maxHeight()
+{
+    return media::k_max_convert_height;
+}
+
 QVariantList ConvertText::formats(const QString& kind, const QStringList& missing, bool silent)
 {
     const media::MissingEncoders lacks = missing_from(missing);

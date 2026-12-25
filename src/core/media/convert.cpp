@@ -532,7 +532,7 @@ std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohm
     return c;
 }
 
-/// A height from ``j``: 0, or a sensible picture height. Video heights are
+/// A height from ``j``: 0, or one within the limits. Video heights are
 /// even, as the codecs want them.
 std::optional<int> height_from(const nlohmann::json& j, bool even)
 {
@@ -540,7 +540,7 @@ std::optional<int> height_from(const nlohmann::json& j, bool even)
     if (height == 0) {
         return 0;
     }
-    if (height < 16 || height > 8640) {
+    if (height < k_min_convert_height || height > k_max_convert_height) {
         return std::nullopt;
     }
     if (even) {

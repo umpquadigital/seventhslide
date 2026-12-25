@@ -6,6 +6,7 @@
 #include "test_qml.hpp"
 
 #include <QCoreApplication>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QStringList>
 #include <QUrl>
@@ -286,11 +287,16 @@ TEST_CASE("Convert says why when nothing can be made", "[ui][convert]")
     dialog->setProperty("encodersError", QStringLiteral("ffmpeg was not found."));
     dialog->setProperty("probeError", QStringLiteral("ffprobe was not found."));
     CHECK(dialog->property("refusal").toString().isEmpty());
-    dialog->setProperty("sources", QVariantList{one_video(), one_video()});
+    QVariantMap second = one_video();
+    second[QStringLiteral("title")] = QStringLiteral("Sunset");
+    dialog->setProperty("sources", QVariantList{one_video(), second});
     CHECK(dialog->property("refusal").toString() == QStringLiteral("ffmpeg was not found."));
+    dialog->setProperty("encodersError", QString{});
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    CHECK(dialog->property("refusal").toString()
+          == QStringLiteral("“Sunrise” could not be read: ffprobe was not found."));
     dialog->setProperty("sources", QVariantList{one_video()});
     dialog->setProperty("probeError", QString{});
-    dialog->setProperty("encodersError", QString{});
 
     // An ffmpeg that could not be asked.
     dialog->setProperty("missingEncoders", QStringList{});
@@ -299,4 +305,59 @@ TEST_CASE("Convert says why when nothing can be made", "[ui][convert]")
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
     CHECK(dialog->property("refusal").toString()
           == QStringLiteral("ffmpeg did not say what it can make."));
+}
+
+TEST_CASE("Convert asks for a sample rate only where the codec takes one", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog =
+        open_on(scene, QStringLiteral("audio"), {{QStringLiteral("hasAudio"), true}}, {});
+    dialog->setProperty("advanced", true);
+    const auto asks = [dialog] {
+        for (const auto* item : dialog->findChildren<QQuickItem*>()) {
+            if (item->property("label").toString() == QStringLiteral("Sample rate")) {
+                return item->isVisible();
+            }
+        }
+        FAIL("The dialog has no Sample rate row");
+        return false;
+    };
+    set_format(dialog, "flac");
+    CHECK(asks());
+    set_format(dialog, "ogg");
+    CHECK_FALSE(asks());
+    // Without Opus, Ogg's sound is Vorbis, which takes one.
+    dialog->setProperty("missingEncoders", QStringList{"libopus"});
+    CHECK(asks());
+}
+
+TEST_CASE("Convert says the heights it can make when an exact one is not", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog = open_on(scene, k_kind_video, video_with_sound(), {});
+    dialog->setProperty("customSize", true);
+    for (const int height : {10, 15, 8641, 9000}) {
+        INFO(height);
+        dialog->setProperty("customHeight", height);
+        CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+        CHECK(dialog->property("sizeRefusal").toString()
+              == QStringLiteral("The height can be from 16 to 8640."));
+        // The choice is not what cannot be made: the formats stay.
+        CHECK(dialog->property("refusal").toString().isEmpty());
+    }
+    for (const int height : {16, 8640}) {
+        INFO(height);
+        dialog->setProperty("customHeight", height);
+        CHECK(dialog->property("acceptEnabled").toBool());
+        CHECK(dialog->property("sizeRefusal").toString().isEmpty());
+    }
+
+    // Sound alone, or the picture as it is, has no size to ask for.
+    dialog->setProperty("customHeight", 10);
+    set_format(dialog, "mp3");
+    CHECK(dialog->property("acceptEnabled").toBool());
+    set_format(dialog, "mp4");
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    dialog->setProperty("videoCodec", QStringLiteral("copy"));
+    CHECK(dialog->property("acceptEnabled").toBool());
 }
