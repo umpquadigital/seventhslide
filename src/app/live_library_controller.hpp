@@ -129,9 +129,8 @@ public:
     [[nodiscard]] bool signage() const noexcept { return signage_; }
     void set_signage(bool signage);
 
-    /// Look again now (the tab's refresh, and the poll). The list changes
-    /// when what is found comes back.
-    Q_INVOKABLE void refresh();
+    /// Look again now. The list changes when what is found comes back.
+    void refresh();
     /// The data a rundown row or a live item showing source ``name`` of
     /// ``kind`` carries; a stream is named by its address. Nullopt when it
     /// names no source.

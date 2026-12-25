@@ -498,7 +498,7 @@ void LiveLibraryController::refresh()
 {
     if (!in_background_) {
         try {
-            scanned_ = finder_ ? finder_() : std::vector<model::LiveSource>{};
+            scanned_ = finder_();
         } catch (const std::exception& ex) {
             emit errorOccurred(app::report_entry_error(__func__, ex));
         }
@@ -513,7 +513,7 @@ void LiveLibraryController::refresh()
     }
     scanning_ = true;
     run_off_gui(
-        this, scan_, [find = finder_] { return find ? find() : std::vector<model::LiveSource>{}; },
+        this, scan_, finder_,
         [this, generation = finder_generation_](OffGui<std::vector<model::LiveSource>> found) {
             if (generation != finder_generation_) {
                 return;
