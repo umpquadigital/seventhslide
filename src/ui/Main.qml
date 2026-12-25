@@ -54,31 +54,30 @@ Window {
     // Left/Right (and aliases) go through the controller so "Follow live line"
     // only runs for intentional next/prev - not for clicking a line.
     readonly property bool operatorKeysEnabled: !Modals.open
+    component OperatorKey: Shortcut {
+        enabled: root.operatorKeysEnabled
+    }
 
     Component.onCompleted: Modals.overLive = true
 
-    Shortcut {
+    OperatorKey {
         sequences: ["Right", "Down", "PgDown"]
-        enabled: root.operatorKeysEnabled
         onActivated: controller.navigateNext()
     }
-    Shortcut {
+    OperatorKey {
         sequences: ["Left", "Up", "PgUp"]
-        enabled: root.operatorKeysEnabled
         onActivated: controller.navigatePrev()
     }
     // Play or pause, once however long it is held.
-    Shortcut {
+    OperatorKey {
         sequence: "Space"
         autoRepeat: false
-        enabled: root.operatorKeysEnabled
         onActivated: controller.toggleMedia()
     }
     // Transition: what is cued on the focused stack goes live, and what was
     // live goes back to its Preview, by its theme's transition.
-    Shortcut {
+    OperatorKey {
         sequence: "T"
-        enabled: root.operatorKeysEnabled
         onActivated: controller.take()
     }
 
@@ -132,35 +131,30 @@ Window {
     }
     Instantiator {
         model: 9
-        delegate: Shortcut {
+        delegate: OperatorKey {
             id: digitKey
             required property int index
             sequence: String(digitKey.index + 1)
-            enabled: root.operatorKeysEnabled
             onActivated: root.armOutput(digitKey.index)
         }
     }
-    Shortcut {
+    OperatorKey {
         sequence: "B"
-        enabled: root.operatorKeysEnabled
         onActivated: root.blankOrFreeze(false)
     }
-    Shortcut {
+    OperatorKey {
         sequence: "F"
-        enabled: root.operatorKeysEnabled
         onActivated: root.blankOrFreeze(true)
     }
-    Shortcut {
+    OperatorKey {
         sequence: "Shift+B"
-        enabled: root.operatorKeysEnabled
         onActivated: {
             root.disarmOutput()
             controller.toggleStackBlank()
         }
     }
-    Shortcut {
+    OperatorKey {
         sequence: "Shift+F"
-        enabled: root.operatorKeysEnabled
         onActivated: {
             root.disarmOutput()
             controller.toggleStackFreeze()
@@ -173,9 +167,8 @@ Window {
         enabled: root.operatorKeysEnabled && root.session.ready
         onActivated: root.settings().openDialog()
     }
-    Shortcut {
+    OperatorKey {
         sequence: "Shift+Esc"
-        enabled: root.operatorKeysEnabled
         onActivated: {
             root.disarmOutput()
             root.libraryShow.live.clearBlankFreeze()
