@@ -8,15 +8,29 @@
 namespace seventhslide::app {
 
 LiveThumbItem::LiveThumbItem(QQuickItem* parent)
-    : SessionBoundItem(parent)
+    : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
 }
 
-void LiveThumbItem::connect_session(SessionFacade& session)
+SessionFacade* LiveThumbItem::session() const
 {
-    keep(connect(session.liveLibrary(), &LiveLibraryController::thumbnailsChanged, this,
-                 &LiveThumbItem::take_frame));
+    return link_.get();
+}
+
+void LiveThumbItem::setSession(SessionFacade* session)
+{
+    if (!link_.reset(session)) {
+        return;
+    }
+    if (session != nullptr) {
+        // A session destroyed first is let go of as if set to none.
+        link_.keep(connect(session, &QObject::destroyed, this, [this] { setSession(nullptr); }));
+        link_.keep(connect(session->liveLibrary(), &LiveLibraryController::thumbnailsChanged, this,
+                           &LiveThumbItem::take_frame));
+    }
+    emit sessionChanged();
+    take_frame();
 }
 
 void LiveThumbItem::setSourceKey(const QString& key)
