@@ -369,6 +369,30 @@ struct LaidOut {
     return {};
 }
 
+/// The songs ``song_ids`` that are still in the library, to export; empty with
+/// ``why`` when there are none, or no library is open.
+[[nodiscard]] std::vector<model::Song> chosen_songs(LibraryController& library, const QVariantList& song_ids,
+                                                    QString& why)
+{
+    std::vector<model::Song> songs;
+    auto* repo = library.song_repo();
+    if (repo == nullptr) {
+        why = refusal::no_library();
+        return songs;
+    }
+    if (const auto ids = parse_id_list(song_ids)) {
+        for (const auto id : *ids) {
+            if (auto song = repo->get(id)) {
+                songs.push_back(std::move(*song));
+            }
+        }
+    }
+    if (songs.empty()) {
+        why = ExportController::tr("Choose the songs to export.");
+    }
+    return songs;
+}
+
 /// The work of image export ``job``.
 [[nodiscard]] ExportController::Work stills_work(std::shared_ptr<const StillsJob> job,
                                                  PreviewResources& previews)
@@ -820,22 +844,17 @@ qint64 ExportController::exportSongImages(const QVariantList& songIds,
                                           const QString& outputId,
                                           const QString& file)
 try {
-    auto* repo = library_.song_repo();
-    const auto ids = parse_id_list(songIds);
-    if (repo == nullptr) {
-        return refuse(refusal::no_library());
-    }
-    if (!ids || ids->empty()) {
-        return refuse(tr("Choose the songs to export."));
-    }
-    auto job = std::make_shared<StillsJob>();
-    if (auto why = prepare_stills(*job, session_, outputId, file); !why.isEmpty()) {
+    QString why;
+    auto songs = chosen_songs(library_, songIds, why);
+    if (songs.empty()) {
         return refuse(why);
     }
-    for (const auto id : *ids) {
-        if (auto song = repo->get(id)) {
-            job->entries.push_back({song->title, std::move(*song)});
-        }
+    auto job = std::make_shared<StillsJob>();
+    if (why = prepare_stills(*job, session_, outputId, file); !why.isEmpty()) {
+        return refuse(why);
+    }
+    for (auto& song : songs) {
+        job->entries.push_back({song.title, std::move(song)});
     }
     return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {
@@ -932,26 +951,17 @@ try {
 
 qint64 ExportController::exportSongXml(const QVariantList& songIds, const QString& folder)
 try {
-    auto* repo = library_.song_repo();
-    const auto ids = parse_id_list(songIds);
-    if (repo == nullptr) {
-        return refuse(refusal::no_library());
-    }
-    if (!ids || ids->empty()) {
-        return refuse(tr("Choose the songs to export."));
+    QString why;
+    auto songs = chosen_songs(library_, songIds, why);
+    if (songs.empty()) {
+        return refuse(why);
     }
     const auto dir = export_folder(folder);
     if (!dir) {
         return refuse(tr("Choose a folder to export to."));
     }
-    auto songs = std::make_shared<std::vector<model::Song>>();
-    for (const auto id : *ids) {
-        if (auto song = repo->get(id)) {
-            songs->push_back(std::move(*song));
-        }
-    }
-    return start(*dir, [songs, dir = *dir](const ExportProgress& progress) {
-        return write_song_files(*songs, dir, progress);
+    return start(*dir, [songs = std::move(songs), dir = *dir](const ExportProgress& progress) {
+        return write_song_files(songs, dir, progress);
     });
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
@@ -961,15 +971,13 @@ qint64 ExportController::exportSongSheets(const QVariantList& songIds,
                                           const QVariantMap& options,
                                           const QString& target)
 try {
-    auto* repo = library_.song_repo();
-    const auto ids = parse_id_list(songIds);
-    if (repo == nullptr) {
-        return refuse(refusal::no_library());
-    }
-    if (!ids || ids->empty()) {
-        return refuse(tr("Choose the songs to export."));
+    QString why;
+    auto songs = chosen_songs(library_, songIds, why);
+    if (songs.empty()) {
+        return refuse(why);
     }
     auto job = std::make_shared<SheetsJob>();
+    job->songs = std::move(songs);
     job->options.chords = options.value(QStringLiteral("chords"), true).toBool();
     job->options.order = options.value(QStringLiteral("order")).toString() == QStringLiteral("arranged")
                              ? build::SheetOrder::Arranged
@@ -985,20 +993,11 @@ try {
         }
         job->target = *dir;
     } else {
-        QString why;
         const auto file = archive_path(target, ".pdf", {".pdf"}, why);
         if (!file) {
             return refuse(why);
         }
         job->target = *file;
-    }
-    for (const auto id : *ids) {
-        if (auto song = repo->get(id)) {
-            job->songs.push_back(std::move(*song));
-        }
-    }
-    if (job->songs.empty()) {
-        return refuse(tr("Choose the songs to export."));
     }
     const auto folder = job->separate ? job->target : job->target.parent_path();
     return start(folder, [job, &previews = previews_](const ExportProgress& progress) {
