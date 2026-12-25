@@ -53,7 +53,7 @@ QtObject {
     property var bmdModes: []
     property var cameras: []
     /// What the selected display's, window's or sound device's sound can
-    /// play on ({key, label, suggested}), a display's or window's none first.
+    /// play on ({key, label}), a display's or window's none first.
     /// Read again when one is selected or its menu opens.
     property var soundDevices: []
     onOutputIdChanged: state.soundDevices = []

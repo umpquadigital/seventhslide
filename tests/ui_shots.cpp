@@ -2829,7 +2829,6 @@ std::vector<Scene> output_scenes()
                                            {QStringLiteral("video"), true},
                                            {QStringLiteral("stream"), stream},
                                            {QStringLiteral("streamState"), QStringLiteral("sending")},
-                                           {QStringLiteral("encoder"), QStringLiteral("hevc_vaapi")},
                                            {QStringLiteral("encoderText"),
                                             seventhslide::app::stream_encoder_text(
                                                 QStringLiteral("hevc_vaapi"))},

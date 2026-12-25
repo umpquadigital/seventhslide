@@ -82,7 +82,7 @@ public:
     /// for one this can never have; ``unavailable`` says why one is not
     /// available, where this knows better than the kind.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList types() const = 0;
-    /// v4l2loopback devices ({key, name, label, assignedOutput}).
+    /// v4l2loopback devices ({key, label, assignedOutput}).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList virtualCameras() const = 0;
     /// The NDI source name receivers see.
     Q_INVOKABLE virtual QString setNdiName(const QString& dest_id, const QString& source_name) = 0;
@@ -127,7 +127,7 @@ public:
     /// A sound device's, display's or window's sound: what changed of where
     /// it lands on its device and how late, by a row's ``sound`` names.
     Q_INVOKABLE virtual QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) = 0;
-    /// What ``dest_id``'s sound can play on ({key, label, suggested}): a
+    /// What ``dest_id``'s sound can play on ({key, label}): a
     /// display's or window's none first; a sound device destination's only
     /// devices.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList soundDevices(const QString& dest_id) const = 0;
@@ -139,7 +139,7 @@ public:
     Q_INVOKABLE virtual QString setBmdDevice(const QString& dest_id, const QString& device_id) = 0;
     /// The video mode it sends; "" lets the device pick.
     Q_INVOKABLE virtual QString setBmdMode(const QString& dest_id, const QString& mode_key) = 0;
-    /// DeckLink devices ({key, name, label, assignedOutput,
+    /// DeckLink devices ({key, label, assignedOutput,
     /// supportsInternalKeying, supportsExternalKeying}).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicDevices() const = 0;
     /// The video modes ``device_id`` sends ({key, name, canKey}).

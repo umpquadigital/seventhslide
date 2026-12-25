@@ -300,7 +300,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     REQUIRE_FALSE(deck.isEmpty());
     REQUIRE_FALSE(ndi.isEmpty());
     CHECK(changed.size() >= 3);
-    CHECK(row(screen).value(QStringLiteral("screenKey")) == QStringLiteral("serial:L1"));
+    CHECK(row(screen).value(QStringLiteral("targetKey")) == QStringLiteral("serial:L1"));
     CHECK(row(screen).value(QStringLiteral("screenLabel")) == QStringLiteral("Lobby TV"));
     CHECK(row(screen).value(QStringLiteral("enabled")).toBool());
     CHECK_FALSE(row(screen).value(QStringLiteral("missing")).toBool());
@@ -341,7 +341,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     // One destination on a screen at a time: a second there is off, and
     // switched on, takes it.
     const auto second = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
-    CHECK(row(second).value(QStringLiteral("screenKey")) == QStringLiteral("serial:L1"));
+    CHECK(row(second).value(QStringLiteral("targetKey")) == QStringLiteral("serial:L1"));
     CHECK_FALSE(row(second).value(QStringLiteral("enabled")).toBool());
     CHECK(editor.setEnabled(second, true).isEmpty());
     CHECK_FALSE(row(screen).value(QStringLiteral("enabled")).toBool());
