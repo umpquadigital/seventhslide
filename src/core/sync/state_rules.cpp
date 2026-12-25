@@ -41,9 +41,10 @@ std::vector<Counting> counting_deletes(const ReplicatedState& state, const Recor
             continue;
         }
         const auto* part = deleted.part_of(id);
-        const bool added_again = std::ranges::any_of(record.last_creates, [&](const auto& create) {
-            return saw(state.contexts.at({create.first, create.second}), part->file);
-        });
+        const bool added_again =
+            !db::stays_deleted(id.table) && std::ranges::any_of(record.last_creates, [&](const auto& create) {
+                return saw(state.contexts.at({create.first, create.second}), part->file);
+            });
         if (!added_again) {
             out.push_back({&delete_id, &deleted, part});
         }
@@ -190,7 +191,7 @@ void Judge::link(const Taken& taken)
 
 void Judge::rescue(std::size_t record, Against& from)
 {
-    if (from.rescued) {
+    if (from.rescued || db::stays_deleted(rows_[record].id->table)) {
         return;
     }
     from.rescued = true;

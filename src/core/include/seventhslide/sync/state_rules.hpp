@@ -29,6 +29,11 @@
 //      owner. When the record was moved into two owners at once, each then
 //      deleted by someone who had seen it there, the later move's comes back.
 // Only work brings an owner back. What is back by 2, 3 or 4 does not.
+// In a table whose records stay deleted (``db::stays_deleted``: the Sends) a
+// record is alive when it exists and no delete whose parts are all here lists
+// it: no create ends such a delete, and nothing rescues from it. No file that
+// comes later changes that, so what the record held is dropped
+// (``drop_values_past_rescue``).
 //
 // A record is *shown* when it is alive, every owner it reads is shown, and,
 // for an entry, so is the file its key names. One that cannot be without an
@@ -156,7 +161,7 @@ using NameInPlace = std::pair<std::string_view, RecordId>;
                                                        const RecordId& id, const std::string& field);
 
 /// Drop what the deleted records hold that nothing can bring back
-/// (``db::k_sync_names_nothing``: a Send holds the whole program it sent).
+/// (``db::stays_deleted``: a Send holds the whole program it sent).
 /// To be called after every ``join``: the state then is still the same for the
 /// same files.
 void drop_values_past_rescue(ReplicatedState& state);

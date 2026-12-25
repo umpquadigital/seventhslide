@@ -748,6 +748,37 @@ TEST_CASE("Work done as a sync runs is sent by it", "[db][sync][state]")
     zoe.check({&ada});
 }
 
+TEST_CASE("A Send deleted stays so though a library put back from a backup still has it", "[db][sync][state]")
+{
+    const RecordId send{"signage_sends", uid('1')};
+    const json fields{{"machine_id", "lobby"}, {"sent_at", "2026-11-30T09:00:00.000Z"},
+                      {"sender", "church"},    {"send", "a sealed Send"},
+                      {"edition", "{}"}};
+    Library before;
+    before.write(send, fields);
+    before.sync();
+    before.remove(send);
+    before.sync();
+    before.check();
+
+    // As it was before the first of those syncs, with the files of both.
+    Library put_back;
+    put_back.write(send, fields);
+    put_back.stored = before.stored;
+    SECTION("synced at once")
+    {
+        put_back.sync();
+        CHECK(put_back.stored.size() == before.stored.size() + 1);
+    }
+    SECTION("synced after a sync that was stopped")
+    {
+        put_back.sync_stopped(any_stop());
+        put_back.sync();
+    }
+    CHECK_FALSE(put_back.row(send));
+    put_back.check();
+}
+
 TEST_CASE("How a media file was declared is kept", "[db][sync][state]")
 {
     const auto declares = [](const std::string& machine, const std::string& path) {
