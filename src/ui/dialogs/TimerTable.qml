@@ -309,45 +309,33 @@ Item {
                             onCanceled: table.endEdit(false, "")
                         }
                         TableGroove {}
-                        Item {
-                            Layout.preferredWidth: table.kindW
-                            Layout.fillHeight: true
-                            OptionField {
-                                objectName: "timerKind"
-                                accessibleName: qsTr("%1, counts").arg(row.rowLabel)
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                anchors.verticalCenter: parent.verticalCenter
-                                options: [
-                                    { value: "countdown", label: qsTr("Down") },
-                                    { value: "countdown_to", label: qsTr("To a time") },
-                                    { value: "elapsed", label: qsTr("Up") }
-                                ]
-                                value: row.timer.kind
-                                onPicked: function (v) {
-                                    table.pick(row.timer.uid)
-                                    table.change(row.timer, { kind: v })
-                                }
+                        OptionField {
+                            objectName: "timerKind"
+                            accessibleName: qsTr("%1, counts").arg(row.rowLabel)
+                            Layout.preferredWidth: table.kindW - 12
+                            Layout.leftMargin: 6
+                            Layout.rightMargin: 6
+                            options: [
+                                { value: "countdown", label: qsTr("Down") },
+                                { value: "countdown_to", label: qsTr("To a time") },
+                                { value: "elapsed", label: qsTr("Up") }
+                            ]
+                            value: row.timer.kind
+                            onPicked: function (v) {
+                                table.pick(row.timer.uid)
+                                table.change(row.timer, { kind: v })
                             }
                         }
                         TableGroove {}
-                        Item {
-                            Layout.preferredWidth: table.timeW
-                            Layout.fillHeight: true
-                            DialogField {
-                                objectName: "timerLength"
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: table.timeText(row.timer)
-                                placeholder: row.timer.kind === "elapsed" ? qsTr("No limit") : ""
-                                onInputFocusedChanged: if (inputFocused) table.pick(row.timer.uid)
-                                onCommitted: function (v) { table.setTime(row.timer, v) }
-                            }
+                        DialogField {
+                            objectName: "timerLength"
+                            Layout.preferredWidth: table.timeW - 12
+                            Layout.leftMargin: 6
+                            Layout.rightMargin: 6
+                            text: table.timeText(row.timer)
+                            placeholder: row.timer.kind === "elapsed" ? qsTr("No limit") : ""
+                            onInputFocusedChanged: if (inputFocused) table.pick(row.timer.uid)
+                            onCommitted: function (v) { table.setTime(row.timer, v) }
                         }
                     }
                 }
