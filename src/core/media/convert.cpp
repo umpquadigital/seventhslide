@@ -1,5 +1,6 @@
 #include "seventhslide/media/convert.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -38,26 +39,14 @@ double number_or(const nlohmann::json& j, const char* key, double fallback)
     return fallback;
 }
 
-std::string string_or(const nlohmann::json& j, const char* key)
-{
-    const auto it = j.find(key);
-    return it != j.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
 /// Whether a stream's picture is turned a quarter to play, one way or the
 /// other: its rotate tag (older files) or its display matrix (newer ones).
 bool plays_on_its_side(const nlohmann::json& stream)
 {
-    double degrees = 0.0;
-    if (const auto tags = stream.find("tags"); tags != stream.end() && tags->is_object()) {
-        degrees = number_or(*tags, "rotate", 0.0);
-    }
-    if (const auto side = stream.find("side_data_list");
-        side != stream.end() && side->is_array()) {
-        for (const auto& data : *side) {
-            if (data.is_object() && data.contains("rotation")) {
-                degrees = number_or(data, "rotation", 0.0);
-            }
+    double degrees = number_or(json::object_or_empty(stream, "tags"), "rotate", 0.0);
+    for (const auto& data : json::array_or_empty(stream, "side_data_list")) {
+        if (data.contains("rotation")) {
+            degrees = number_or(data, "rotation", 0.0);
         }
     }
     return std::lround(degrees / 90.0) % 2 != 0;
@@ -518,7 +507,7 @@ std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohm
     AudioConvert c;
     const auto id = id_or(k_audio_format_facts, format, c.format);
     const auto codec =
-        id_or(k_audio_codec_facts, util::to_lower(string_or(j, "codec")), AudioCodec::Auto);
+        id_or(k_audio_codec_facts, util::to_lower(json::str_or(j, "codec")), AudioCodec::Auto);
     if (!id || !codec || !fits(*id, *codec)) {
         return std::nullopt;
     }
@@ -550,12 +539,6 @@ std::optional<int> height_from(const nlohmann::json& j, bool even)
         height &= ~1;
     }
     return height;
-}
-
-bool bool_or_false(const nlohmann::json& j, const char* key)
-{
-    const auto it = j.find(key);
-    return it != j.end() && it->is_boolean() && it->get<bool>();
 }
 
 /// ``title`` without a trailing extension (a dot and 2 to 5 letters or
@@ -666,13 +649,11 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
         if (!stream.is_object()) {
             continue;
         }
-        const std::string type = string_or(stream, "codec_type");
+        const std::string type = json::str_or(stream, "codec_type");
         if (type == "video" && !probe.has_video) {
             // A music file's cover art is a video stream too: a picture that
             // is not a film, which ffprobe marks as attached.
-            const auto disposition = stream.find("disposition");
-            if (disposition != stream.end() && disposition->is_object()
-                && number_or(*disposition, "attached_pic", 0) != 0) {
+            if (number_or(json::object_or_empty(stream, "disposition"), "attached_pic", 0) != 0) {
                 continue;
             }
             probe.has_video = true;
@@ -682,14 +663,14 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
                 // Give it as it plays.
                 std::swap(probe.width, probe.height);
             }
-            probe.video_codec = string_or(stream, "codec_name");
-            probe.fps = parse_rate(string_or(stream, "avg_frame_rate"));
+            probe.video_codec = json::str_or(stream, "codec_name");
+            probe.fps = parse_rate(json::str_or(stream, "avg_frame_rate"));
             if (probe.fps <= 0.0) {
-                probe.fps = parse_rate(string_or(stream, "r_frame_rate"));
+                probe.fps = parse_rate(json::str_or(stream, "r_frame_rate"));
             }
         } else if (type == "audio" && !probe.has_audio) {
             probe.has_audio = true;
-            probe.audio_codec = string_or(stream, "codec_name");
+            probe.audio_codec = json::str_or(stream, "codec_name");
             probe.sample_rate = util::int_from(number_or(stream, "sample_rate", 0)).value_or(0);
             probe.channels = util::int_from(number_or(stream, "channels", 0)).value_or(0);
         }
@@ -705,7 +686,7 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
     if (!j.is_object()) {
         return std::nullopt;
     }
-    const std::string format = util::to_lower(string_or(j, "format"));
+    const std::string format = util::to_lower(json::str_or(j, "format"));
     if (kind == "audio" || (kind == "video" && row_named(k_audio_format_facts, format) != nullptr)) {
         return audio_choice(format, j);
     }
@@ -718,12 +699,12 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         }
         c.format = *id;
         c.height = *height;
-        c.exact_height = bool_or_false(j, "exactHeight");
+        c.exact_height = json::bool_or(j, "exactHeight", false);
         c.fps = util::int_from(number_or(j, "fps", 0)).value_or(-1);
         if (c.fps < 0 || c.fps > 240) {
             return std::nullopt;
         }
-        const std::string quality = util::to_lower(string_or(j, "quality"));
+        const std::string quality = util::to_lower(json::str_or(j, "quality"));
         if (quality == "smaller") {
             c.quality = Quality::Smaller;
         } else if (quality == "better") {
@@ -731,10 +712,10 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         } else if (!quality.empty() && quality != "balanced") {
             return std::nullopt;
         }
-        const auto video =
-            id_or(k_video_codec_facts, util::to_lower(string_or(j, "videoCodec")), VideoCodec::Auto);
-        const auto audio =
-            id_or(k_audio_codec_facts, util::to_lower(string_or(j, "audioCodec")), AudioCodec::Auto);
+        const auto video = id_or(k_video_codec_facts, util::to_lower(json::str_or(j, "videoCodec")),
+                                 VideoCodec::Auto);
+        const auto audio = id_or(k_audio_codec_facts, util::to_lower(json::str_or(j, "audioCodec")),
+                                 AudioCodec::Auto);
         if (!video || !audio || !fits(c.format, *video) || !fits(c.format, *audio)) {
             return std::nullopt;
         }
@@ -756,7 +737,7 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         }
         c.format = *id;
         c.height = *height;
-        c.exact_height = bool_or_false(j, "exactHeight");
+        c.exact_height = json::bool_or(j, "exactHeight", false);
         return c;
     }
     return std::nullopt;

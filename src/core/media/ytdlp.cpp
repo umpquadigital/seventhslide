@@ -1,5 +1,6 @@
 #include "seventhslide/media/ytdlp.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -12,18 +13,6 @@ namespace seventhslide::media {
 namespace {
 
 namespace fs = std::filesystem;
-
-std::string string_or(const nlohmann::json& j, const char* key)
-{
-    const auto it = j.find(key);
-    return it != j.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
-double number_or(const nlohmann::json& j, const char* key)
-{
-    const auto it = j.find(key);
-    return it != j.end() && it->is_number() ? it->get<double>() : 0.0;
-}
 
 /// ``value`` when it is one of ``allowed``, else the first of them: nothing
 /// else reaches yt-dlp's command line.
@@ -50,12 +39,12 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
         return std::nullopt;
     }
     YtdlpInfo info;
-    info.title = string_or(j, "title");
-    info.uploader = string_or(j, "uploader");
+    info.title = json::str_or(j, "title");
+    info.uploader = json::str_or(j, "uploader");
     if (info.uploader.empty()) {
-        info.uploader = string_or(j, "channel");
+        info.uploader = json::str_or(j, "channel");
     }
-    const std::string type = string_or(j, "_type");
+    const std::string type = json::str_or(j, "_type");
     if (type == "playlist" || type == "multi_video") {
         info.playlist = true;
         const auto entries = j.find("entries");
@@ -65,7 +54,7 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
         }
         return info;
     }
-    info.duration_s = number_or(j, "duration");
+    info.duration_s = json::num_or(j, "duration", 0.0);
     std::set<int, std::greater<>> heights;
     const auto formats = j.find("formats");
     if (formats != j.end() && formats->is_array()) {
@@ -73,15 +62,16 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
             if (!f.is_object()) {
                 continue;
             }
-            const std::string vcodec = string_or(f, "vcodec");
-            const int height = util::int_from(number_or(f, "height")).value_or(0);
+            const std::string vcodec = json::str_or(f, "vcodec");
+            const int height = util::int_from(json::num_or(f, "height", 0.0)).value_or(0);
             // A picture: one with a video codec, or a height where the
             // codec is not said (some sites).
             if (vcodec != "none" && height > 0) {
                 heights.insert(height);
             }
         }
-    } else if (const int height = util::int_from(number_or(j, "height")).value_or(0); height > 0) {
+    } else if (const int height = util::int_from(json::num_or(j, "height", 0.0)).value_or(0);
+               height > 0) {
         heights.insert(height);
     }
     info.heights.assign(heights.begin(), heights.end());

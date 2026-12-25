@@ -39,18 +39,19 @@ lower tiers; modules in the same tier don't include each other.
 `tools/core_layers.py` reads the list below and enforces this.
 
 1. `util`
-2. `json`, `geom`, `platform`, `media`, `crypto`, `music`
-3. `fonts`, `library`, `update`
-4. `model`
-5. `parse`
-6. `canvas`
-7. `layout`
-8. `freeform`
-9. `theme`, `db`
-10. `build`, `exchange`, `sync`
-11. `scene`
-12. `session`
-13. `signage`
+2. `json`
+3. `geom`, `platform`, `media`, `crypto`, `music`
+4. `fonts`, `library`, `update`
+5. `model`
+6. `parse`
+7. `canvas`
+8. `layout`
+9. `freeform`
+10. `theme`, `db`
+11. `build`, `exchange`, `sync`
+12. `scene`
+13. `session`
+14. `signage`
 
 Core must not depend on `src/devsupport`.
 

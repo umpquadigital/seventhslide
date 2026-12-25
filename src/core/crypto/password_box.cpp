@@ -3,6 +3,7 @@
 #include "openssl_support.hpp"
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
+#include "seventhslide/json/read.hpp"
 
 #include <openssl/crypto.h>
 #include <openssl/kdf.h>
@@ -77,11 +78,7 @@ nlohmann::json LockedBox::to_json() const
 
 std::optional<LockedBox> LockedBox::from_json(const nlohmann::json& j)
 {
-    const auto is = [&](const char* name, std::string_view value) {
-        const auto it = j.find(name);
-        return it != j.end() && it->is_string() && it->get<std::string>() == value;
-    };
-    if (!j.is_object() || !is("kdf", "scrypt") || !is("cipher", "aes-256-gcm")) {
+    if (json::str_or(j, "kdf") != "scrypt" || json::str_or(j, "cipher") != "aes-256-gcm") {
         return std::nullopt;
     }
     const auto number = [&](const char* name) -> std::optional<int> {
@@ -92,17 +89,12 @@ std::optional<LockedBox> LockedBox::from_json(const nlohmann::json& j)
         const auto v = it->get<std::int64_t>();
         return v >= 1 && v <= 64 ? std::optional<int>(static_cast<int>(v)) : std::nullopt;
     };
-    const auto bytes = [&](const char* name) -> std::optional<std::string> {
-        const auto it = j.find(name);
-        return it != j.end() && it->is_string() ? from_base64(it->get<std::string>())
-                                                 : std::nullopt;
-    };
     const auto log2_n = number("log2_n");
     const auto r = number("r");
     const auto p = number("p");
-    const auto salt = bytes("salt");
-    const auto nonce = bytes("nonce");
-    const auto sealed = bytes("sealed");
+    const auto salt = from_base64(json::str_or(j, "salt"));
+    const auto nonce = from_base64(json::str_or(j, "nonce"));
+    const auto sealed = from_base64(json::str_or(j, "sealed"));
     if (!log2_n || !r || !p || !salt || !nonce || !sealed || salt->size() != k_salt_size
         || nonce->size() != k_nonce_size || sealed->size() < k_tag_size || !affordable({*log2_n, *r, *p})) {
         return std::nullopt;

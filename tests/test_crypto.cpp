@@ -150,6 +150,18 @@ TEST_CASE("A secret locked under a passphrase opens with it alone", "[crypto]")
         bad["log2_n"] = 0;
         CHECK_FALSE(LockedBox::from_json(bad).has_value());
         CHECK_FALSE(LockedBox::from_json("text").has_value());
+        for (const char* key : {"kdf", "cipher", "salt", "nonce", "sealed"}) {
+            bad = j;
+            for (const auto& value :
+                 {nlohmann::json(), nlohmann::json(7), nlohmann::json(std::string(24, '?'))}) {
+                INFO(key << " as " << value.dump());
+                bad[key] = value;
+                CHECK_FALSE(LockedBox::from_json(bad).has_value());
+            }
+            INFO("no " << key);
+            bad.erase(key);
+            CHECK_FALSE(LockedBox::from_json(bad).has_value());
+        }
     }
     SECTION("a box of a cost this computer would not pay")
     {
