@@ -3,6 +3,7 @@
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/json/read.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -14,8 +15,6 @@
 
 namespace seventhslide::db {
 namespace {
-
-using nlohmann::json;
 
 /// What reads, from each table that holds designs, a name and a JSON text that
 /// may hold clocks. A row with no name of its own is called what its JSON is.
@@ -32,22 +31,20 @@ constexpr const char* k_document_tables[] = {
 
 /// Whether ``j`` is or holds a clock that follows the timer ``key`` names.
 /// No deeper than ``parse_json_text`` reads.
-bool looks_for(const json& j, canvas::ClockFollows follows, const QString& key)
+bool looks_for(const nlohmann::json& j, canvas::ClockFollows follows, const QString& key)
 {
-    if (j.is_object()) {
-        const auto timer = j.find("clock_timer");
-        const auto mode = j.find("clock_mode");
-        if (timer != j.end() && timer->is_object() && mode != j.end() && mode->is_string()
-            && canvas::from_string<canvas::ClockMode>(mode->get_ref<const std::string&>())
-                   == canvas::ClockMode::Timer) {
-            const auto clock = timer->get<canvas::ClockTimer>();
-            if (clock.follows == follows && timer_name_key(clock.name) == key) {
-                return true;
-            }
+    const auto* timer = json::find(j, "clock_timer");
+    if (timer != nullptr && timer->is_object()
+        && canvas::from_string<canvas::ClockMode>(json::str_or(j, "clock_mode"))
+               == canvas::ClockMode::Timer) {
+        const auto clock = timer->get<canvas::ClockTimer>();
+        if (clock.follows == follows && timer_name_key(clock.name) == key) {
+            return true;
         }
     }
-    return j.is_structured()
-           && std::ranges::any_of(j, [&](const json& part) { return looks_for(part, follows, key); });
+    return j.is_structured() && std::ranges::any_of(j, [&](const nlohmann::json& part) {
+               return looks_for(part, follows, key);
+           });
 }
 
 }  // namespace
@@ -80,11 +77,10 @@ std::vector<std::string> clocks_looking_for(Database& db, canvas::ClockFollows f
     for (const auto* sql : k_document_tables) {
         auto q = exec(db, QString::fromLatin1(sql), {}, "look for a timer's clocks");
         while (q.next()) {
-            const auto document = parse_json_text(q.value(1).toString(), json::object());
+            const auto document = parse_json_text(q.value(1).toString(), nlohmann::json::object());
             auto called = row_text(q, 0);
-            if (called.empty() && document.is_object()) {
-                const auto own = document.find("name");
-                called = own != document.end() && own->is_string() ? own->get<std::string>() : std::string();
+            if (called.empty()) {
+                called = json::str_or(document, "name");
             }
             if (std::ranges::find(out, called) == out.end() && looks_for(document, follows, key)) {
                 out.push_back(std::move(called));
