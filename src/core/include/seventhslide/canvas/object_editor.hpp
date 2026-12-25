@@ -718,16 +718,32 @@ private:
         return static_cast<const Derived&>(*this);
     }
 
-    /// ``edit()``; if it throws, ``put_back()`` first.
-    template <class Edit, class PutBack>
-    [[nodiscard]] static EditResult run_or_put_back(Edit&& edit, PutBack&& put_back)
+    /// ``fn(doc)``, after its caller's ``push``. An edit that throws, is
+    /// refused, is not ``kept()`` or breaks the editor's limits is undone by
+    /// ``put_back()``; any other is kept, and ``refresh()`` brings the dirty
+    /// flag up to date.
+    template <class Fn, class Kept, class PutBack, class Refresh>
+    [[nodiscard]] EditResult run_step(Fn&& fn, Kept&& kept, PutBack&& put_back, Refresh&& refresh)
     {
+        EditResult result;
         try {
-            return edit();
+            result = fn(doc_);
         } catch (...) {
             put_back();
             throw;
         }
+        if (!result || !kept()) {
+            put_back();
+            return result;
+        }
+        if (auto fits = self().within_limits(); !fits) {
+            put_back();
+            return fits;
+        }
+        history_.keep();
+        self().after_edit();
+        refresh();
+        return result;
     }
 
     /// ``commit_document``, keeping the step only while ``kept()`` says so.
@@ -746,24 +762,13 @@ private:
         }
         const auto put_back = [&] {
             if (pushed) {
-                history_.rollback(pushed, doc_);
+                history_.rollback(doc_);
             } else {
                 doc_ = std::move(*before);
             }
         };
-        const EditResult result = run_or_put_back([&] { return fn(doc_); }, put_back);
-        if (!result || !kept()) {
-            put_back();
-            return result;
-        }
-        if (auto fits = self().within_limits(); !fits) {
-            put_back();
-            return fits;
-        }
-        history_.keep();
-        self().after_edit();
-        history_.refresh_dirty(doc_);
-        return result;
+        return run_step(std::forward<Fn>(fn), std::forward<Kept>(kept), put_back,
+                        [&] { history_.refresh_dirty(doc_); });
     }
 
     /// ``commit_here``, keeping the step only while ``kept()`` says so.
@@ -785,24 +790,13 @@ private:
         const bool pushed = history_.push(part, doc_);
         const auto put_back = [&] {
             if (pushed) {
-                history_.rollback(pushed, doc_);
+                history_.rollback(doc_);
             } else {
                 (void)part.swap_with(doc_);
             }
         };
-        const EditResult result = run_or_put_back([&] { return fn(doc_); }, put_back);
-        if (!result || !kept()) {
-            put_back();
-            return result;
-        }
-        if (auto fits = self().within_limits(); !fits) {
-            put_back();
-            return fits;
-        }
-        history_.keep();
-        self().after_edit();
-        history_.refresh_dirty(doc_, spot);
-        return result;
+        return run_step(std::forward<Fn>(fn), std::forward<Kept>(kept), put_back,
+                        [&] { history_.refresh_dirty(doc_, spot); });
     }
 
     /// After undo / redo: the editor settles its view, then the selection
