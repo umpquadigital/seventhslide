@@ -77,10 +77,9 @@ void paint_picture(QPainter& painter, const QImage& picture, const QRectF& box,
     if (sw <= 0.0 || sh <= 0.0) {
         return;
     }
-    const ObjectFitPlacement place =
-        object_fit(fit, static_cast<int>(std::lround(sw)), static_cast<int>(std::lround(sh)),
-                   box.x(), box.y(), box.width(), box.height());
-    if (place.empty()) {
+    const auto place = object_fit(fit, static_cast<int>(std::lround(sw)),
+                                  static_cast<int>(std::lround(sh)), box);
+    if (place.target.isEmpty()) {
         return;
     }
     const QImage shown = recolored(picture, adjust.recolor, adjust.tint);
@@ -90,8 +89,7 @@ void paint_picture(QPainter& painter, const QImage& picture, const QRectF& box,
     if (transparency > 0.0) {
         painter.setOpacity(painter.opacity() * (1.0 - transparency));
     }
-    painter.drawImage(QRectF(place.dst_x, place.dst_y, place.dst_w, place.dst_h), shown,
-                      QRectF(sx + place.src_x, sy + place.src_y, place.src_w, place.src_h));
+    painter.drawImage(place.target, shown, place.source.translated(sx, sy));
     painter.restore();
 }
 
