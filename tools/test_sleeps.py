@@ -114,7 +114,7 @@ ALLOWED = {
     "test_offscreen_fade.cpp": (40, 0, "ticks holding one video frame, which must change nothing"),
     "test_presenter_view.cpp": (300, 0, "ticks over which the view must not draw again"),
     "test_release_notes.cpp": (300, 0, "a fetch that must not start"),
-    "test_remote_server.cpp": (13500, 1, "a patch that must not reach another device, a token's two "
+    "test_remote_server.cpp": (14300, 0, "a patch that must not reach another device, a token's two "
                                          "seconds, a close the same PIN must not cause, requests "
                                          "spaced over a connection's time, a socket and a thumbnail "
                                          "kept past it, a request held while another arrives, and "

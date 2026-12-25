@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <future>
@@ -118,7 +119,7 @@ struct Fixture {
 
 using Headers = std::vector<std::pair<QByteArray, QByteArray>>;
 
-/// What a request was answered.
+/// What a request was answered: status 0 when none ended in time.
 struct Answer {
     int status = 0;
     QHash<QByteArray, QByteArray> headers;  ///< by their names in lower case
@@ -132,9 +133,10 @@ struct Answer {
 
 Answer answer_of(QNetworkReply* reply)
 {
-    wait_until([reply] { return reply->isFinished(); });
     Answer out;
-    out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (wait_until([reply] { return reply->isFinished(); })) {
+        out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    }
     for (const auto& [name, value] : reply->rawHeaderPairs()) {
         out.headers.insert(name.toLower(), value);
     }
@@ -700,6 +702,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
         }
         const Answer remote = ask(route, {{"Cookie", cookie}});
         if (path == "hello" || std::ranges::find(pin_reads, path) != pin_reads.end()) {
+            CHECK(remote.status != 0);
             CHECK(remote.status != 401);
             CHECK(remote.status != 403);
         } else {
@@ -711,6 +714,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
              {bearer(reader), Headers{{"Authorization", "Bearer " + reader}, {"Host", "evil.example"}},
               Headers{{"Authorization", "Bearer " + reader}, {"Origin", "http://evil.example"}}}) {
             const Answer program = ask(route, headers);
+            CHECK(program.status != 0);
             CHECK(program.status != 401);
             CHECK(program.status != 403);
         }
@@ -1798,12 +1802,9 @@ TEST_CASE("RemoteServer: a connection answered in time is kept for its next requ
     REQUIRE(connect_raw(raw, fx.server.port()));
     // Each answer gives the connection its time again: four requests over
     // more than the two seconds, all answered on one connection.
-    QElapsedTimer clock;
-    clock.start();
     for (int i = 0; i < 4; ++i) {
         CHECK(get_raw(raw, "/api/v1/hello").startsWith("HTTP/1.1 200"));
-        const qint64 next = (i + 1) * 800;
-        wait_until([&] { return clock.elapsed() >= next; });
+        run_events_for(800);
     }
     CHECK(get_raw(raw, "/api/v1/hello").startsWith("HTTP/1.1 200"));
     // Then left idle, it is closed.
@@ -1876,12 +1877,22 @@ struct PendingGet {
     QNetworkReply* reply = nullptr;
 
     explicit PendingGet(const QString& url) { reply = nam.get(QNetworkRequest{QUrl(url)}); }
-    bool finish() { return wait_until([this] { return reply->isFinished(); }); }
-    [[nodiscard]] int status() const
-    {
-        return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    }
+    /// Its answer, once it has come; ``reply`` is gone after.
+    Answer finish() { return answer_of(reply); }
 };
+
+/// GET ``path``, with its number, ``count`` times at once: each is served.
+void require_served(const Fixture& fx, const QString& path, int count)
+{
+    std::deque<PendingGet> gets;
+    for (int i = 0; i < count; ++i) {
+        gets.emplace_back(fx.base() + path.arg(i));
+    }
+    for (std::size_t i = 0; i < gets.size(); ++i) {
+        INFO("request " << i);
+        REQUIRE(gets[i].finish().status == 200);
+    }
+}
 
 }  // namespace
 
@@ -1901,12 +1912,12 @@ TEST_CASE("RemoteServer encodes a thumbnail off the GUI thread and keeps serving
     CHECK(!thumb.reply->isFinished());
 
     held.release.set_value();
-    REQUIRE(thumb.finish());
-    CHECK(thumb.status() == 200);
-    CHECK(thumb.reply->header(QNetworkRequest::ContentTypeHeader).toString() == "image/png");
+    const Answer answer = thumb.finish();
+    CHECK(answer.status == 200);
+    CHECK(answer.headers.value("content-type") == "image/png");
     // Behind the PIN: a browser may keep it, a shared cache may not.
-    CHECK(thumb.reply->rawHeader("Cache-Control") == "private, max-age=31536000, immutable");
-    CHECK(thumb.reply->readAll() == "encoded-pixels");
+    CHECK(answer.headers.value("cache-control") == "private, max-age=31536000, immutable");
+    CHECK(answer.body == "encoded-pixels");
     CHECK(held.off_main_thread);
 }
 
@@ -1925,12 +1936,11 @@ TEST_CASE("RemoteServer shares one encode between requests for the same thumbnai
     // Let the second request reach the server while the encode is held.
     run_events_for(200);
     held.release.set_value();
-    REQUIRE(first.finish());
-    REQUIRE(second.finish());
-    CHECK(first.status() == 200);
-    CHECK(second.status() == 200);
-    CHECK(first.reply->readAll() == "encoded-pixels");
-    CHECK(second.reply->readAll() == "encoded-pixels");
+    for (PendingGet* waiting : {&first, &second}) {
+        const Answer answer = waiting->finish();
+        CHECK(answer.status == 200);
+        CHECK(answer.body == "encoded-pixels");
+    }
 
     // And the result was cached: a third request neither renders nor encodes.
     const Answer third = get(url);
@@ -2026,15 +2036,7 @@ TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in 
 
     QElapsedTimer clock;
     clock.start();
-    std::vector<std::unique_ptr<PendingGet>> gets;
-    for (int r = 0; r < 5; ++r) {
-        gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&revision=%1").arg(r)));
-    }
-    for (const auto& get : gets) {
-        REQUIRE(get->finish());
-        CHECK(get->status() == 200);
-    }
+    require_served(fx, QStringLiteral("/api/v1/thumbs/output/Main?width=320&revision=%1"), 5);
     CHECK(fx.bridge.thumb_renders == 5);
     // Two at once, then one each 100 ms: the fifth is drawn 300 ms after the
     // server starts at the soonest.
@@ -2072,9 +2074,10 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
     CHECK(finished() == 1);
     for (const auto& get : gets) {
         if (get->reply->isFinished()) {
-            CHECK(get->status() == 503);
-            CHECK(get->reply->rawHeader("Retry-After") == "1");
-            CHECK(nlohmann::json::parse(get->reply->readAll().toStdString()).at("code") == "busy");
+            const Answer busy = get->finish();
+            CHECK(busy.status == 503);
+            CHECK(busy.headers.value("retry-after") == "1");
+            CHECK(busy.json().at("code") == "busy");
         }
     }
     CHECK(fx.bridge.thumb_renders == 1);
@@ -2130,8 +2133,7 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
     REQUIRE(third_at < second_at + k_interval_ms - 200);
     gets.push_back(slide(2));
     for (const auto& get : gets) {
-        REQUIRE(get->finish());
-        CHECK(get->status() == 200);
+        CHECK(get->finish().status == 200);
     }
     CHECK(drawn == std::vector<int>{0, 1, 2});
 }
@@ -2147,17 +2149,8 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
     fx.bridge.thumbs = ready_thumb;
     REQUIRE(fx.start({.limits = {.http = {.connections = 200, .connections_per_address = 200}}}));
 
-    std::vector<std::unique_ptr<PendingGet>> gets;
-    for (int i = 0; i < 120; ++i) {
-        gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1").arg(i)));
-    }
-    int served = 0;
-    for (const auto& get : gets) {
-        REQUIRE(get->finish());
-        served += get->status() == 200 ? 1 : 0;
-    }
-    CHECK(served == 120);
+    require_served(fx, QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1"),
+                   120);
     CHECK(fx.bridge.thumb_renders == 120);
 }
 
@@ -2187,10 +2180,8 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
     CHECK(get(url(0)).body == "pixels");
     PendingGet throws(url(1));
     PendingGet missing(url(2));
-    REQUIRE(throws.finish());
-    REQUIRE(missing.finish());
-    CHECK(throws.status() == 500);
-    CHECK(missing.status() == 404);
+    CHECK(throws.finish().status == 500);
+    CHECK(missing.finish().status == 404);
     CHECK(fx.bridge.thumb_renders == 3);
 
     fail = false;
@@ -2210,15 +2201,7 @@ TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs
     fx.bridge.thumbs = ready_thumb;
     REQUIRE(fx.start({.render_burst = 0, .render_interval = std::chrono::milliseconds(10)}));
 
-    std::vector<std::unique_ptr<PendingGet>> gets;
-    for (int r = 0; r < 3; ++r) {
-        gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1").arg(r)));
-    }
-    for (const auto& get : gets) {
-        REQUIRE(get->finish());
-        CHECK(get->status() == 200);
-    }
+    require_served(fx, QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1"), 3);
 }
 
 TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is still answered",
@@ -2233,12 +2216,9 @@ TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is st
     PendingGet get(fx.base() + "/api/v1/thumbs/output/main?width=160&revision=held");
     REQUIRE(wait_until([&held] { return held.runs == 1; }));
     // Twice the time a connection has to send, waiting for the server.
-    QElapsedTimer clock;
-    clock.start();
-    wait_until([&clock] { return clock.elapsed() >= 2000; });
+    run_events_for(2000);
     held.release.set_value();
-    REQUIRE(get.finish());
-    CHECK(get.status() == 200);
+    CHECK(get.finish().status == 200);
 }
 
 // ---- Programs and their tokens ---------------------------------------------
