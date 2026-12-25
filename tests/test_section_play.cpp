@@ -6,7 +6,6 @@
 
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
-#include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/action.hpp>
@@ -98,10 +97,7 @@ struct Show final : IStepTimer {
 
     Show()
     {
-        OutputConfig oc;
-        oc.name = "Main";
-        seventhslide::test::set_look(oc, {{"width_px", 800}, {"height_px", 600}, {"video_enabled", true}});
-        session.set_outputs({oc});
+        session.set_outputs({OutputConfig{.name = "Main"}});
         main = session.focused_stack_id();
         lobby = seventhslide::test::add_stack(session, "Lobby", "info", {"image"});
         music = seventhslide::test::add_stack(session, "Music", "music", {"audio"});
