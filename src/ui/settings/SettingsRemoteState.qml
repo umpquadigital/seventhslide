@@ -23,14 +23,13 @@ QtObject {
                                       ? qsTr("The web remote's PIN needs six digits or more.") : ""
     required property SessionFacade session
     property int remotePort: state.session.defaultRemotePort
-    property RemoteController remote: null
-    readonly property bool remoteAvailable: state.remote !== null
+    required property RemoteController remote
 
     /// The addresses a phone can open (one per network this computer is on),
     /// and the one the page shows, copies and draws as a QR code: while the
     /// web remote is served, as saved.
-    readonly property var addresses: state.remoteAvailable && state.remote.running
-                                     && state.session.webRemoteEnabled ? state.remote.joinUrls : []
+    readonly property var addresses: state.remote.running && state.session.webRemoteEnabled
+                                     ? state.remote.joinUrls : []
     property int addressIndex: 0
     readonly property string address: state.addresses.length
                                       ? state.addresses[Math.min(state.addressIndex,
@@ -39,8 +38,8 @@ QtObject {
 
     /// The tokens, as the controller lists them, and why none can be made or
     /// revoked now ("" when they can).
-    readonly property var tokens: state.remoteAvailable ? state.remote.tokens : []
-    readonly property string tokensHeld: state.remoteAvailable ? state.remote.tokensHeld : ""
+    readonly property var tokens: state.remote.tokens
+    readonly property string tokensHeld: state.remote.tokensHeld
     /// The token picked in the table (its ``id``), which Revoke acts on.
     property string selectedTokenId: ""
     readonly property var selectedToken: state.tokens.find(t => t.id === state.selectedTokenId) || null

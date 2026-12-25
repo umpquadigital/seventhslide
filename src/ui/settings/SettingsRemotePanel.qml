@@ -14,7 +14,6 @@ ScrollPage {
 
     required property SettingsRemoteState dialog
     readonly property RemoteController remote: panel.dialog.remote
-    readonly property bool running: panel.dialog.remoteAvailable && panel.remote.running
     /// The tokens table's Access, Made and Last used columns.
     readonly property int accessW: 130
     readonly property int madeW: 90
@@ -52,9 +51,8 @@ ScrollPage {
                 implicitWidth: 8
                 implicitHeight: 8
                 radius: 4
-                color: panel.running ? Style.runningDot
-                     : (panel.dialog.remoteAvailable && panel.remote.lastError.length
-                        ? Style.textDanger : Style.textFaint)
+                color: panel.remote.running ? Style.runningDot
+                     : panel.remote.lastError.length ? Style.textDanger : Style.textFaint
             }
             Text {
                 Layout.maximumWidth: 300
@@ -62,8 +60,6 @@ ScrollPage {
                 color: Style.textStrong
                 font.pixelSize: Style.fontBody
                 text: {
-                    if (!panel.dialog.remoteAvailable)
-                        return qsTr("Unavailable in this build")
                     if (panel.remote.running)
                         return qsTr("Running")
                     if (panel.remote.lastError.length)
@@ -112,34 +108,16 @@ ScrollPage {
                 spacing: 6
                 // The address, or a choice of them on a computer on more
                 // than one network.
-                DropdownField {
-                    id: addressField
-                    readonly property bool several: panel.dialog.addresses.length > 1
+                OptionField {
                     width: Style.fieldLongW
-                    text: panel.dialog.address
+                    options: panel.dialog.addresses.map(address => ({ value: address, label: address }))
+                    value: panel.dialog.address
                     textColor: Style.linkInk
                     mono: true
-                    pickable: addressField.several
-                    open: addressMenu.visible
-                    onClicked: addressMenu.toggle()
-                    AppMenu {
-                        id: addressMenu
-                        anchorItem: addressField
-                        minWidth: addressField.width
-                        Repeater {
-                            model: panel.dialog.addresses
-                            delegate: MenuItemRow {
-                                required property string modelData
-                                required property int index
-                                checkable: true
-                                checked: modelData === panel.dialog.address
-                                label: modelData
-                                onTriggered: {
-                                    panel.dialog.addressIndex = index
-                                    addressMenu.close()
-                                }
-                            }
-                        }
+                    pickable: panel.dialog.addresses.length > 1
+                    onPicked: function (address) {
+                        // Gone meanwhile, with its network: the first.
+                        panel.dialog.addressIndex = Math.max(0, panel.dialog.addresses.indexOf(address))
                     }
                 }
                 AppButton {
@@ -171,9 +149,8 @@ ScrollPage {
         }
 
         GroupRow {
-            visible: panel.dialog.address.length === 0 && panel.dialog.remoteAvailable
-                     && panel.dialog.remoteOn && panel.dialog.webRemoteOn
-                     && !panel.remote.lastError.length
+            visible: panel.dialog.address.length === 0 && panel.dialog.remoteOn
+                     && panel.dialog.webRemoteOn && !panel.remote.lastError.length
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -213,7 +190,6 @@ ScrollPage {
         text: qsTr("API tokens")
         tools: [
             AppButton {
-                visible: panel.dialog.remoteAvailable
                 hint: qsTr("Revoke")
                 size: "control"
                 iconSource: Icons.url("trash", ink)
@@ -221,7 +197,6 @@ ScrollPage {
                 onClicked: panel.dialog.revokeSelected()
             },
             AppButton {
-                visible: panel.dialog.remoteAvailable
                 size: "control"
                 primary: true
                 label: qsTr("New token")
@@ -232,7 +207,6 @@ ScrollPage {
         ]
     }
     ListWell {
-        visible: panel.dialog.remoteAvailable
         width: panel.columnWidth
         height: tokensPane.implicitHeight + 2
 

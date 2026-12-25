@@ -21,9 +21,8 @@ ModalWindow {
     required property SessionFacade session
     /// The show whose outputs and stacks the Outputs and Stacks pages edit.
     required property ShowConsole show
-    /// The API's live state (running, port, tokens). Null when the dialog is
-    /// shown without one.
-    property RemoteController remote: null
+    /// The API's live state (running, port, tokens).
+    required property RemoteController remote
     /// This computer's sync. Null when it is off.
     property SyncController sync: null
 
