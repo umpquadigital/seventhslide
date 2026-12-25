@@ -72,7 +72,6 @@ public:
 private:
     PathEnvironment env_;
 
-    [[nodiscard]] std::optional<std::string> getenv(std::string_view name) const;
     [[nodiscard]] std::filesystem::path expand_user(std::string_view raw) const;
 };
 

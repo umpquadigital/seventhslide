@@ -64,16 +64,8 @@ Paths::Paths(PathEnvironment env)
 {
 }
 
-std::optional<std::string> Paths::getenv(std::string_view name) const
-{
-    return env_.get_env(name);
-}
-
 std::filesystem::path Paths::expand_user(std::string_view raw) const
 {
-    if (raw.empty()) {
-        return {};
-    }
     // Expand "~/..." and "~" to the home directory.
     if (raw == "~") {
         return env_.home_dir();
@@ -88,7 +80,7 @@ std::filesystem::path Paths::platform_data_dir() const
 {
     fs::path base;
     if (env_.platform_id == "windows") {
-        if (auto appdata = getenv("APPDATA")) {
+        if (auto appdata = env_.get_env("APPDATA")) {
             base = fs::path{*appdata};
         } else {
             base = env_.home_dir() / "AppData" / "Roaming";
@@ -97,7 +89,7 @@ std::filesystem::path Paths::platform_data_dir() const
         base = env_.home_dir() / "Library" / "Application Support";
     } else {
         // linux / BSD / other POSIX
-        if (auto xdg = getenv("XDG_DATA_HOME")) {
+        if (auto xdg = env_.get_env("XDG_DATA_HOME")) {
             base = fs::path{*xdg};
         } else {
             base = env_.home_dir() / ".local" / "share";
@@ -108,7 +100,7 @@ std::filesystem::path Paths::platform_data_dir() const
 
 std::filesystem::path Paths::data_dir() const
 {
-    if (auto override = getenv(k_data_dir_env)) {
+    if (auto override = env_.get_env(k_data_dir_env)) {
         const fs::path expanded = expand_user(*override);
         std::error_code ec;
         return fs::absolute(expanded, ec);
@@ -149,18 +141,12 @@ bool Paths::path_is_within_resolved(const std::filesystem::path& path,
         return false;
     }
 
-    if (resolved_path == resolved_parent) {
-        return true;
-    }
-
     const fs::path rel = resolved_path.lexically_relative(resolved_parent);
     // Empty or still-absolute => different roots / cannot express as relative.
     if (rel.empty() || rel.has_root_path()) {
         return false;
     }
-    if (rel == ".") {
-        return true;
-    }
+    // The parent itself is ".".
     for (const auto& part : rel) {
         if (part == "..") {
             return false;
