@@ -151,7 +151,7 @@ TEST_CASE("A presentation comes in as an image folder named for it, its slides i
     }
     CHECK(titles == std::vector<std::string>{"Slide 1.png", "Slide 2.png", "Slide 10.png"});
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
-    CHECK_FALSE(lib.facade.powerPoint()->importing());
+    CHECK(lib.facade.powerPoint()->jobs().isEmpty());
 
     // The same presentation again: a folder of its own beside the first.
     const auto again = lib.import_into(guests);
@@ -191,7 +191,7 @@ TEST_CASE("A presentation that is not there is refused", "[app][powerpoint]")
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("error")).toString()
           == QStringLiteral("That presentation is not there any more."));
-    CHECK_FALSE(lib.facade.powerPoint()->importing());
+    CHECK(lib.facade.powerPoint()->jobs().isEmpty());
 }
 
 TEST_CASE("An import can be stopped, and leaves nothing behind", "[app][powerpoint]")
@@ -212,5 +212,5 @@ TEST_CASE("An import can be stopped, and leaves nothing behind", "[app][powerpoi
     CHECK(spy[0][1].toMap().value(QStringLiteral("error")).toString() == QStringLiteral("Stopped"));
     CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
-    CHECK_FALSE(powerPoint.importing());
+    CHECK(powerPoint.jobs().isEmpty());
 }

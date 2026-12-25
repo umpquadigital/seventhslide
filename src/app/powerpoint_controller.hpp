@@ -47,8 +47,6 @@ class PowerPointController : public QObject {
     Q_PROPERTY(bool available READ available CONSTANT)
     /// A file dialog's filters for choosing a presentation.
     Q_PROPERTY(QStringList nameFilters READ nameFilters CONSTANT)
-    /// An import has not finished.
-    Q_PROPERTY(bool importing READ importing NOTIFY jobsChanged)
     /// Every import that has not finished, in the order they run: ``id``,
     /// ``title`` (the presentation's file name), ``running`` (false while it
     /// waits its turn), ``progress`` (0 to 1).
@@ -77,7 +75,6 @@ public:
 
     [[nodiscard]] bool available() const;
     [[nodiscard]] static QStringList nameFilters();
-    [[nodiscard]] bool importing() const noexcept { return !imports_.empty(); }
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] double progress() const;
 

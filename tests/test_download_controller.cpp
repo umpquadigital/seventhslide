@@ -165,7 +165,7 @@ TEST_CASE("A video lands in Videos, in the folder showing, titled as the site ti
     REQUIRE(items.size() == 1);
     CHECK(items[0].filename == made);
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
-    CHECK_FALSE(lib.facade.download()->downloading());
+    CHECK(lib.facade.download()->jobs().isEmpty());
 }
 
 TEST_CASE("Sound alone lands in Audio", "[app][download]")
@@ -253,7 +253,7 @@ TEST_CASE("A download can be stopped, and leaves nothing behind", "[app][downloa
     CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Stopped")});
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
-    CHECK_FALSE(download.downloading());
+    CHECK(download.jobs().isEmpty());
 }
 
 TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "[app][download]")
@@ -268,7 +268,7 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
     const qint64 id = download.downloadUrl(QStringLiteral("https://v.example/abc"), {},
                                            QStringLiteral("Sunday"), -1, -1);
     REQUIRE(QTest::qWaitFor([&github] { return github.connections() > 0; }, 5000));
-    REQUIRE(download.downloading());
+    REQUIRE_FALSE(download.jobs().isEmpty());
     CHECK_FALSE(download.jobs()[0].toMap().value(QStringLiteral("running")).toBool());
 
     download.cancelDownload(id);
@@ -278,6 +278,6 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
     CHECK(spy[0][0].toLongLong() == id);
     CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Stopped")});
-    CHECK_FALSE(download.downloading());
+    CHECK(download.jobs().isEmpty());
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }

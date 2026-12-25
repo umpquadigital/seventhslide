@@ -41,8 +41,6 @@ class DownloadController : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("The session owns downloads: session.download")
 
-    /// A download has not finished.
-    Q_PROPERTY(bool downloading READ downloading NOTIFY jobsChanged)
     /// Every download that has not finished, in order: ``id``, ``title``,
     /// ``running`` (false while it waits its turn), ``progress`` (0 to 1).
     Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
@@ -85,7 +83,6 @@ public:
     /// leaves no file.
     Q_INVOKABLE void cancelDownload(qint64 id);
 
-    [[nodiscard]] bool downloading() const noexcept { return !downloads_.empty(); }
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] static QVariantList containers();
     [[nodiscard]] static QVariantList audioFormats();

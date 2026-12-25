@@ -39,10 +39,10 @@ Rectangle {
     /// is any.
     readonly property bool importing: !!bar.session && bar.session.media.importing
     readonly property bool exporting: !!bar.session && bar.session.exporter.exporting
-    readonly property bool converting: !!bar.session && bar.session.convert.converting
-    readonly property bool downloading: !!bar.session && bar.session.download.downloading
+    readonly property bool converting: !!bar.session && bar.session.convert.jobs.length > 0
+    readonly property bool downloading: !!bar.session && bar.session.download.jobs.length > 0
     /// A PowerPoint presentation's slides being made and brought in.
-    readonly property bool presenting: !!bar.session && bar.session.powerPoint.importing
+    readonly property bool presenting: !!bar.session && bar.session.powerPoint.jobs.length > 0
     /// A Freeform file or a service's package being read or brought in.
     readonly property bool bringing: !!bar.session && bar.session.freeformImport.busy
     /// The libraries joined here that have not all come yet
