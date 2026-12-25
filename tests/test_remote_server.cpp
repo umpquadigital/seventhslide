@@ -2682,6 +2682,9 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
     CHECK(phone.run("library.erase").at("code") == "unknown_command");
     CHECK(phone.run("service.open").at("code") == "forbidden");
     CHECK(phone.run("slide.goTo").at("code") == "invalid_args");
+    // Arguments that are no object are refused as that.
+    CHECK(phone.run("slide.next", nlohmann::json::array({1})).at("code") == "invalid_args");
+    CHECK(phone.run("slide.next", "main").at("code") == "invalid_args");
     CHECK(fx.bridge.invoked == std::vector<std::string>{"stack.take", "slide.goTo"});
 }
 
