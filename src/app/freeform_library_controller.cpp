@@ -15,7 +15,6 @@
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
 #include "qml_ids.hpp"
-#include "requested_size.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
@@ -29,9 +28,7 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
-#include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QThread>
 #include <QUrl>
 #include <QVariantList>
 
@@ -104,33 +101,14 @@ constexpr std::string_view k_drawn_without = "+missing";
              QString::number(fonts));
 }
 
-/// ``box`` is a bounding box; the image size always matches the output canvas aspect.
-[[nodiscard]] QSize fit_freeform_thumb_size(int canvas_w, int canvas_h, const QSize& box)
-{
-    const QSize bound = size_or(box, QSize(k_media_thumb_tier_lg, k_media_thumb_tier_lg));
-    QSize want = QSize(std::max(1, canvas_w), std::max(1, canvas_h))
-                     .scaled(bound, Qt::KeepAspectRatio);
-    if (want.width() < 1) {
-        want.setWidth(1);
-    }
-    if (want.height() < 1) {
-        want.setHeight(1);
-    }
-    const int max_edge = std::max(want.width(), want.height());
-    if (max_edge > k_media_thumb_tier_lg) {
-        want = want.scaled(k_media_thumb_tier_lg, k_media_thumb_tier_lg, Qt::KeepAspectRatio);
-    }
-    return want;
-}
-
-/// The first slide of ``doc`` as ``oc`` paints it, fitted into ``box``,
-/// ready to paint; nothing when it has no slides. Lays out that output only,
-/// from what it is given: any thread.
+/// The first slide of ``doc`` as ``oc`` paints it, ready to paint, in the
+/// shape of the output's canvas and as large as the largest tile stored;
+/// nothing when it has no slides. Lays out that output only, from what it is
+/// given: any thread.
 [[nodiscard]] std::optional<render::StillPaint> freeform_document_still(
     const freeform::Document& doc,
     const model::OutputConfig& oc,
     const std::vector<std::string>& theme_priority,
-    const QSize& box,
     PreviewResources& previews)
 {
     const auto build = build_freeform_slides(doc, {oc}, theme_priority, previews);
@@ -142,9 +120,11 @@ constexpr std::string_view k_drawn_without = "+missing";
         return std::nullopt;
     }
     const auto canvas = model::output_canvas(oc);
-    return freeform_slide_still(rt, canvas, 0,
-                                fit_freeform_thumb_size(canvas.width, canvas.height, box),
-                                previews);
+    const QSize size =
+        QSize(canvas.width, canvas.height)
+            .scaled(k_media_thumb_tier_lg, k_media_thumb_tier_lg, Qt::KeepAspectRatio)
+            .expandedTo(QSize(1, 1));
+    return freeform_slide_still(rt, canvas, 0, size, previews);
 }
 
 }  // namespace
@@ -382,24 +362,21 @@ try {
     if (!repo_ || freeform_id < 0) {
         return -1;
     }
-    auto src = repo_->get_item(freeform_id);
-    if (!src) {
+    auto copy = repo_->get_item(freeform_id);
+    if (!copy) {
         return -1;
     }
-    model::FreeformItem copy = *src;
-    copy.id.reset();
-    if (copy.name.empty()) {
-        copy.name = "Untitled copy";
-    } else {
-        copy.name += " copy";
+    if (copy->name.empty()) {
+        copy->name = model::k_untitled_freeform_name;
     }
+    copy->name += " copy";
     // A copy owns copies of the files, so either can change on its own.
     const auto owner = freeform::new_own_media_owner();
-    if (auto doc = freeform::load_document(copy.document, copy.name)) {
+    if (auto doc = freeform::load_document(copy->document, copy->name)) {
         own_files(*doc, owner);
-        copy.document = doc->to_json();
+        copy->document = doc->to_json();
     }
-    const auto id = repo_->create_item(copy, owner);
+    const auto id = repo_->create_item(*copy, owner);
     rebuild_browser();
     return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
@@ -410,14 +387,11 @@ try {
 FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQuery& query)
 {
     ++browser_builds_;
-    const auto name_matches = [&](const std::string& name) {
-        return query.matches(std::string_view(name));
-    };
     std::vector<MediaBrowserEntry> entries;
     const auto themes = theme_identity(show_);
     const auto fonts = previews_.fonts().library_revision();
     for (const auto& item : repo_->list_browser_rows(folders_.folder())) {
-        if (!name_matches(item.name)) {
+        if (!query.matches(std::string_view(item.name))) {
             continue;
         }
         MediaBrowserEntry e;
@@ -517,9 +491,7 @@ std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 
         return items;
     }
     for (const auto& item : repo_->list_items_in_folder(folder_id)) {
-        if (item.id) {
-            items.push_back(model::freeform_item_data(item));
-        }
+        items.push_back(model::freeform_item_data(item));
     }
     return items;
 }
@@ -531,12 +503,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
         return load_freeform_thumb_fitted(root, freeform_id, size);
     };
 
-    // Rendering needs the library and the outputs, which only the GUI thread may
-    // read (see gui_thread.hpp). Off-thread, serve whatever is on disk.
-    const auto* app = QCoreApplication::instance();
-    const bool can_render =
-        repo_ != nullptr && (app == nullptr || QThread::currentThread() == app->thread());
-    if (!can_render) {
+    if (!repo_) {
         return {.then = from_disk};
     }
 
@@ -592,9 +559,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
             if (const auto* cache = previews->image_cache()) {
                 *misses_before = cache->misses();
             }
-            // 512x512 is a bounding box; the JPEG keeps the output canvas aspect.
-            return freeform_document_still(
-                doc, oc, priority, QSize(k_media_thumb_tier_lg, k_media_thumb_tier_lg), *previews);
+            return freeform_document_still(doc, oc, priority, *previews);
         },
         .then = [root, freeform_id, size, key = std::move(key), themes = std::move(themes),
                  families = std::move(families), drawn = std::move(drawn),

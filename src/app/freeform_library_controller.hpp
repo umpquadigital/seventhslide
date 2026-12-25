@@ -75,8 +75,7 @@ public:
 
     /// First-slide library thumb for ``image://freeformthumb/<freeformId>``,
     /// prepared here and painted (and the thumbnail stored) by whoever
-    /// finishes it (see preview_job.hpp). GUI thread; elsewhere it only
-    /// reads what is on disk.
+    /// finishes it (see preview_job.hpp). GUI thread.
     [[nodiscard]] PreviewJob prepare_library_thumb(qint64 freeform_id, const QSize& size);
 
     /// Times the browser has been built with a library open (tests).
