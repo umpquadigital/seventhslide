@@ -33,11 +33,10 @@ struct LayoutLine {
     /// line list and Save as Freeform read it whichever output a row's line
     /// is taken from.
     std::string chord_text;
-    /// Present when ``show_chords`` and the source line had markers: the
-    /// chords over ``text``. Paint wraps them to the box
+    /// The chords over ``text``, where this output shows chords and the line
+    /// has some; else empty. Paint wraps them to the box
     /// (``layout::wrap_chord_items``); the heights above count those rows.
     layout::ChordLine chords;
-    bool has_chord_layout = false;
     /// Baked visual fragments for paint when the logical line needs more than one
     /// visual line (even-wrap target and/or full box width), a word wider than
     /// the box cut across them. Empty => single visual line (or chord/title -
@@ -104,9 +103,9 @@ struct SongChords {
  * written, is left as it is.
  *
  * ``leads`` gives, per output, the index of the output whose slide breaks it
- * shows, or -1 where it breaks its own; missing entries are -1, and so is one naming itself or an
- * output that does not break its own. Such an output splits nothing and adds
- * no row: it shows a line in parts where its lead does, each line on the
+ * shows, or -1 where it breaks its own; missing entries are -1. A lead must be
+ * another of ``themes`` that breaks its own. An output with one splits nothing
+ * and adds no row: it shows a line in parts where its lead does, each line on the
  * slide its lead shows on the line's first row, so it has as many slides as
  * its lead, a slide it shows nothing on empty. A line only it would show
  * (chords alone) it does not show.

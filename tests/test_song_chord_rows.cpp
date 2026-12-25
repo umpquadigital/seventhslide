@@ -108,7 +108,7 @@ TEST_CASE("A chord line wider than the box wraps, as tall as layout planned it",
     const auto layout = seventhslide::build::compute_song_layout(theme, measurer, k_long_line, "v1");
     REQUIRE(layout.lines.size() == 1);
     const LayoutLine& ln = layout.lines[0];
-    REQUIRE(ln.has_chord_layout);
+    REQUIRE_FALSE(ln.chords.items.empty());
 
     const auto text = first_slide(layout, theme, measurer);
     // "Amazing grace how" / "sweet the sound that" / "saved a wretch like" / "me"
@@ -224,7 +224,7 @@ TEST_CASE("A chord line too tall for the box is split with its chords",
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         const auto& part = layout.lines[i];
         INFO("part " << i);
-        REQUIRE(part.has_chord_layout);
+        REQUIRE_FALSE(part.chords.items.empty());
         CHECK_FALSE(part.evenable);
         CHECK(part.base_height_px <= theme.song.height);
         // The part's chords are on its own words, for the line list too.
@@ -259,11 +259,11 @@ TEST_CASE("Outputs that differ on chords split a line where both fit",
     REQUIRE(results[0].row_lines.size() == results[1].row_lines.size());
     REQUIRE(results[0].lines.size() == 2);
     for (const auto& part : results[0].lines) {
-        CHECK(part.has_chord_layout);
+        CHECK_FALSE(part.chords.items.empty());
         CHECK(part.base_height_px <= chords.song.height);
     }
     REQUIRE(results[1].lines.size() == 1);
-    CHECK_FALSE(results[1].lines[0].has_chord_layout);
+    CHECK(results[1].lines[0].chords.items.empty());
 }
 
 TEST_CASE("A chord before a word goes with that word when a line is split",
@@ -279,7 +279,7 @@ TEST_CASE("A chord before a word goes with that word when a line is split",
     for (const auto& part : layout.lines) {
         // A part with no chords of its own is words like any other line.
         const auto names = chord_names(part.chords);
-        CHECK(part.has_chord_layout == !names.empty());
+        CHECK(part.chords.items.empty() == names.empty());
         if (std::find(names.begin(), names.end(), "F") != names.end()) {
             CHECK(part.text.starts_with("once"));
         }
@@ -517,9 +517,9 @@ TEST_CASE("A part with no chords of its own has no chord row", "[song][chords][l
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, "---[Verse:1]---\n[G]aaaa bbbb cccc\n", "v1");
     REQUIRE(layout.lines.size() == 3);
-    CHECK(layout.lines[0].has_chord_layout);
+    CHECK_FALSE(layout.lines[0].chords.items.empty());
     CHECK(layout.lines[0].base_height_px == 75);
-    CHECK_FALSE(layout.lines[1].has_chord_layout);
+    CHECK(layout.lines[1].chords.items.empty());
     CHECK(layout.lines[1].base_height_px == 48);
     CHECK(layout.lines[1].chord_text.empty());
 }
