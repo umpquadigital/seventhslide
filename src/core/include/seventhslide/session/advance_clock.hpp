@@ -31,8 +31,6 @@ class Session;
 struct StackAdvance {
     std::string stack_id;
     AdvanceTick tick;
-
-    [[nodiscard]] bool operator==(const StackAdvance&) const noexcept = default;
 };
 
 /// What times the steps of a show's stacks: its advance clock, however its

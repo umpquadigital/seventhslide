@@ -503,7 +503,7 @@ TEST_CASE("An edit to a playing entry's copy shows at once, where it stands",
     REQUIRE(session.service_item_index_on(t.main_stack()) == 0);
     const auto& program = session.focused_stack().program;
     // A step on, by hand.
-    REQUIRE(session.next_slide_on({t.main_stack()}));
+    REQUIRE(session.runtime({t.main_stack()})->next_slide());
     const auto at = program.player().line_cursor();
     REQUIRE(at > 0);
 

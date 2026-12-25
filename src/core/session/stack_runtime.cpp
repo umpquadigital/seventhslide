@@ -492,12 +492,6 @@ void StackRuntime::refresh(const StackBuildContext& ctx)
     build(ctx, true);
 }
 
-void StackRuntime::set_scene_extras(scene::SceneExtras extras)
-{
-    scene_extras_ = std::move(extras);
-    build_id_ = next_id();
-}
-
 void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
 {
     if (!keep_position) {

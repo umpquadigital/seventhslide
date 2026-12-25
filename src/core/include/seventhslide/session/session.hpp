@@ -135,9 +135,8 @@ public:
     [[nodiscard]] std::string armed_send_to() const { return armed_send_to_; }
     void arm_send_to(std::string id);
 
-    /// Library / ad-hoc send: armed target, then item override, then type default.
-    [[nodiscard]] std::string resolve_target_stack(std::string_view item_type,
-                                                   std::string_view item_override = {}) const;
+    /// Library / ad-hoc send: armed target, then type default.
+    [[nodiscard]] std::string resolve_target_stack(std::string_view item_type) const;
     /// Rundown plan: item pin, then type default. Ignores the armed target button.
     [[nodiscard]] std::string resolve_planned_stack(std::string_view item_type,
                                                     std::string_view item_override = {}) const;
@@ -271,12 +270,6 @@ public:
     /// built stack keeps its place rather than starting over.
     void rebuild();
 
-    // --- navigation (no rebuild) ---
-    /// Next / previous / jump on one stack. The focused stack is
-    /// ``focused_stack()``; callers name it rather than going through a
-    /// wrapper here.
-    [[nodiscard]] bool next_slide_on(const Slot& slot);
-    [[nodiscard]] bool jump_to_line_on(const Slot& slot, int line_index);
     /// Stack ``stack_id``'s Program plays video or audio that has played to
     /// its end and stopped there (never while it loops): whoever drives the
     /// stack learns so that its item is done. False for no such stack, or
@@ -354,8 +347,6 @@ public:
     struct ObjectVideo {
         std::string stack_id;
         scene::SceneObjectVideo video;
-
-        [[nodiscard]] bool operator==(const ObjectVideo&) const noexcept = default;
     };
     /// Every video object the stacks show now, back to front, blank or not:
     /// a blank hides a video, it does not stop it. One clip on two stacks

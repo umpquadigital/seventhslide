@@ -142,10 +142,9 @@ public:
     [[nodiscard]] bool occupied() const noexcept;
     [[nodiscard]] model::ContentKind content_kind() const noexcept { return kind_; }
     [[nodiscard]] bool has_build() const noexcept { return has_build_; }
-    /// Changes with every build, and with ``set_scene_extras``. Unique across
-    /// stacks, so it can key cached pictures of built slides. The scene
-    /// extras that an image folder's place and a Bible's chrome write do not
-    /// change it.
+    /// Changes with every build. Unique across stacks, so it can key cached
+    /// pictures of built slides. The scene extras that an image folder's place
+    /// and a Bible's chrome write do not change it.
     [[nodiscard]] std::uint64_t build_id() const noexcept { return build_id_; }
     /// Names the content this runtime holds: new each time content is built
     /// from the start here (sent, sent again, cleared), kept by a refresh and
@@ -157,7 +156,6 @@ public:
     [[nodiscard]] PlayerController& player() noexcept { return player_; }
     [[nodiscard]] const build::SlideBuildResult& last_build() const noexcept { return last_build_; }
     [[nodiscard]] const scene::SceneExtras& scene_extras() const noexcept { return scene_extras_; }
-    void set_scene_extras(scene::SceneExtras extras);
 
     [[nodiscard]] const model::Song& song() const noexcept { return song_; }
     [[nodiscard]] const model::BiblePassage& bible() const noexcept { return bible_; }
