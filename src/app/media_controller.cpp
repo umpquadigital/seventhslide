@@ -409,44 +409,6 @@ std::optional<MediaController::MediaPlace> MediaController::place_of(db::MediaKi
     return place;
 }
 
-QString MediaController::file_url_for_media(db::MediaKind kind, const std::string& filename) const
-{
-    if (filename.empty() || library_.media_root().empty()) {
-        return {};
-    }
-    const auto place = place_of(kind, filename);
-    std::error_code ec;
-    if (!place || !std::filesystem::is_regular_file(place->path, ec)) {
-        return {};
-    }
-    return QUrl::fromLocalFile(QString::fromStdString(place->path.string())).toString();
-}
-
-QString MediaController::media_thumb_url_for(db::MediaKind kind, const std::string& filename) const
-{
-    if (!has_thumbs(kind) || filename.empty() || library_.media_root().empty()) {
-        return {};
-    }
-    const auto place = place_of(kind, filename);
-    if (!place) {
-        return {};
-    }
-    // A missing file gets no URL, so its row shows the glyph. One stat per
-    // row: whether the file stays inside the media folder is the provider's
-    // check, made when a thumbnail is actually loaded.
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(place->path, ec)) {
-        return {};
-    }
-    // An image is read on demand; a video's frame only once the warming pool
-    // has made it (and the listing is rebuilt then).
-    if (kind == db::MediaKind::Video && !video_thumbs_made(library_.media_root(), place->leaf)) {
-        return {};
-    }
-    // A Freeform's own file goes by its URL, which says whose it is.
-    return thumb_url(kind, place->own ? filename : place->leaf);
-}
-
 QString MediaController::thumb_url(db::MediaKind kind, const std::string& id) const
 {
     // ``v`` busts both the QML pixmap cache and the provider LRU when the active
@@ -715,33 +677,45 @@ QString MediaController::mediaFileUrl(MediaKindQml::Kind kind, const QString& fi
                                       int /*revision*/) const
 {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
+    if (!mk || library_.media_root().empty()) {
         return {};
     }
-    return file_url_for_media(*mk, filename.toStdString());
+    const auto place = place_of(*mk, filename.toStdString());
+    std::error_code ec;
+    if (!place || !std::filesystem::is_regular_file(place->path, ec)) {
+        return {};
+    }
+    return QUrl::fromLocalFile(QString::fromStdString(place->path.string())).toString();
 }
 
 QString MediaController::mediaThumbUrl(MediaKindQml::Kind kind, const QString& filename,
                                        int /*revision*/)
 {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
+    if (!mk || !has_thumbs(*mk) || library_.media_root().empty()) {
         return {};
     }
     const auto ref = filename.toStdString();
-    auto url = media_thumb_url_for(*mk, ref);
-    // A Freeform's own video has its frame made the first time it is shown:
-    // no listing warms it. The URL follows once it is there.
-    if (url.isEmpty() && *mk == db::MediaKind::Video) {
-        if (const auto place = place_of(*mk, ref); place && place->own) {
-            std::error_code ec;
-            if (std::filesystem::is_regular_file(place->path, ec)
-                && warmer_.queue_first(place->leaf)) {
-                warmer_.warm(*mk, {place->leaf}, place->own->owner);
-            }
-        }
+    const auto place = place_of(*mk, ref);
+    // A missing file gets no URL, so its row shows the glyph. One stat per
+    // row: whether the file stays inside the media folder is the provider's
+    // check, made when a thumbnail is actually loaded.
+    std::error_code ec;
+    if (!place || !std::filesystem::is_regular_file(place->path, ec)) {
+        return {};
     }
-    return url;
+    // An image is read on demand; a video's frame only once the warming pool
+    // has made it (and the listing is rebuilt then).
+    if (*mk == db::MediaKind::Video && !video_thumbs_made(library_.media_root(), place->leaf)) {
+        // A Freeform's own video has its frame made the first time it is shown:
+        // no listing warms it. The URL follows once it is there.
+        if (place->own && warmer_.queue_first(place->leaf)) {
+            warmer_.warm(*mk, {place->leaf}, place->own->owner);
+        }
+        return {};
+    }
+    // A Freeform's own file goes by its URL, which says whose it is.
+    return thumb_url(*mk, place->own ? ref : place->leaf);
 }
 
 QString MediaController::arrivingDeleteNote(MediaKindQml::Kind kind, const QStringList& filenames,
