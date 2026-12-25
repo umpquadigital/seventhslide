@@ -11,6 +11,7 @@
 #include <QtGlobal>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 
 namespace seventhslide::render {
@@ -21,7 +22,8 @@ struct KindInfo {
     DestinationKind kind;
     const char* name;
     const char* title;
-    bool offscreen;
+    /// It has a window; the others have an OffscreenSink.
+    bool windowed;
     /// It sends pictures (a sound device sends none).
     bool picture;
     /// Its picture's size and frame rate are the destination's to choose (a
@@ -29,28 +31,34 @@ struct KindInfo {
     bool sizable;
     /// It can be sent as sound alone, with no picture.
     bool sound_alone;
+    /// It can send its output's sound ("Send audio"), a virtual camera only
+    /// where PipeWire answers. A display's and a window's goes to a device of
+    /// its own (``audio_device``) instead, and a sound device's is all it
+    /// sends: there is nothing to switch off.
+    bool carries_audio;
     bool (*available)();
 };
 
-/// In ``DestinationKind`` order, which is also ``k_destination_kinds``'.
+/// In ``DestinationKind`` order.
 constexpr std::array<KindInfo, 7> k_kinds{{
-    {DestinationKind::Display, "display", "Display", false, true, true, false,
+    {DestinationKind::Display, "display", "Display", true, true, true, false, false,
      [] { return true; }},
     // NDI lights up only when the operator has installed a runtime.
-    {DestinationKind::Ndi, "ndi", "NDI", true, true, true, true,
+    {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true, true,
      [] { return ndi_runtime_available(); }},
     // Blackmagic lights up on the DRIVER being installed; a driver with no
     // card attached is a live row with a missing device.
-    {DestinationKind::Bmd, "bmd", "Blackmagic", true, true, false, false,
+    {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false, true,
      [] { return bmd_runtime_available(); }},
-    {DestinationKind::Vcam, "vcam", "Virtual camera", true, true, true, false,
+    {DestinationKind::Vcam, "vcam", "Virtual camera", false, true, true, false, true,
      [] { return virtual_camera_implemented(); }},
     // Where FFmpeg was built with libsrt.
-    {DestinationKind::Srt, "srt", "SRT", true, true, true, false,
+    {DestinationKind::Srt, "srt", "SRT", false, true, true, false, true,
      [] { return stream::srt_supported(); }},
-    {DestinationKind::Window, "window", "Window", false, true, true, false, [] { return true; }},
+    {DestinationKind::Window, "window", "Window", true, true, true, false, false,
+     [] { return true; }},
     // Sound alone, always: it has no picture to leave out.
-    {DestinationKind::Audio, "audio", "Sound device", true, false, false, false,
+    {DestinationKind::Audio, "audio", "Sound device", false, false, false, false, false,
      [] { return true; }},
 }};
 
@@ -83,14 +91,9 @@ QString destination_kind_title(DestinationKind kind)
     return QString::fromUtf8(kind_info(kind).title);
 }
 
-bool destination_kind_offscreen(DestinationKind kind)
-{
-    return kind_info(kind).offscreen;
-}
-
 bool destination_kind_windowed(DestinationKind kind)
 {
-    return !kind_info(kind).offscreen;
+    return kind_info(kind).windowed;
 }
 
 bool destination_kind_has_picture(DestinationKind kind)
@@ -194,27 +197,13 @@ QRect desktop_window_geometry(const QString& bounds, QSize canvas, const QList<Q
 
 bool destination_kind_carries_audio(DestinationKind kind)
 {
-    switch (kind) {
-    case DestinationKind::Ndi:
-    case DestinationKind::Bmd:
-    case DestinationKind::Srt:
-        return true;
-    case DestinationKind::Vcam: {
+    if (kind == DestinationKind::Vcam) {
         // A microphone beside the camera, where PipeWire answers. Asked once:
         // the probe connects to the server.
         static const bool pipewire = audio::pipewire_available();
         return virtual_camera_implemented() && pipewire;
     }
-    case DestinationKind::Display:
-    case DestinationKind::Window:
-        // Its sound goes to a device of its own (audio_device), not "Send
-        // audio".
-        return false;
-    case DestinationKind::Audio:
-        // Its sound is all it sends: there is nothing to switch off.
-        return false;
-    }
-    return false;
+    return kind_info(kind).carries_audio;
 }
 
 }  // namespace seventhslide::render

@@ -15,7 +15,6 @@
 #include <QSize>
 #include <QString>
 
-#include <array>
 #include <optional>
 
 namespace seventhslide::render {
@@ -26,12 +25,6 @@ namespace seventhslide::render {
 /// device (a sound card, an audio interface) playing the output's mix alone.
 enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
 
-/// Every kind, in ``DestinationKind`` order.
-inline constexpr std::array<DestinationKind, 7> k_destination_kinds{
-    DestinationKind::Display, DestinationKind::Ndi,    DestinationKind::Bmd,
-    DestinationKind::Vcam,    DestinationKind::Srt,    DestinationKind::Window,
-    DestinationKind::Audio};
-
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
 /// "vcam", "srt", "window", "audio".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
@@ -39,10 +32,9 @@ inline constexpr std::array<DestinationKind, 7> k_destination_kinds{
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
 /// What new destinations of the kind are called: "Display" for "Display 1".
 [[nodiscard]] QString destination_kind_title(DestinationKind kind);
-/// Served by an OffscreenSink rather than a window.
-[[nodiscard]] bool destination_kind_offscreen(DestinationKind kind);
 /// Drawn in a window of its own (a display's over its screen, or a desktop
-/// window), whose sound can play on a device (``audio_device``).
+/// window), whose sound can play on a device (``audio_device``); every other
+/// kind is served by an OffscreenSink.
 [[nodiscard]] bool destination_kind_windowed(DestinationKind kind);
 /// Sends pictures: every kind but a sound device, which is its output's mix
 /// alone. One that does not is never given its output's presenter.
