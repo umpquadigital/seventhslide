@@ -134,12 +134,11 @@ QtObject {
     signal flattenAsked()
     signal slideThemeAsked()
     signal slideBgColorAsked()
-    signal slideBgImageAsked()
-    signal slideBgVideoAsked()
     /// Choose a file from disk for ``forWhat``, then importMediaFile it:
     /// object | video (a new picture or video), element | video_file (the
     /// selected picture's or video's file), fill (a picture fill on the
-    /// selection), poster (the selected video's poster).
+    /// selection), poster (the selected video's poster), background_image |
+    /// background_video (the slide's background).
     signal mediaFileAsked(string forWhat)
     signal assetAsked(string slot, bool video)
     signal fieldsAsked()
@@ -641,23 +640,18 @@ QtObject {
             return
         }
         if (kind === "image") {
-            state.slideBgImageAsked()
+            state.mediaFileAsked("background_image")
             return
         }
         if (kind === "video") {
-            state.slideBgVideoAsked()
+            state.mediaFileAsked("background_video")
             return
         }
         state.report(state.edit.slides.setBackground("none", ""))
     }
-    /// A file from disk as the slide's background (importMediaFile).
-    function importSlideBackground(url, video) {
-        state.importMediaFile(url, video ? "background_video" : "background_image")
-    }
     /// A file from disk, into a Freeform item's own files first (never the
-    /// library's; a theme's go into the library), then used as ``use`` says:
-    /// background_image | background_video (the slide's background), or as
-    /// mediaFileAsked's. What sets a property sets it on the object selected
+    /// library's; a theme's go into the library), then used as ``use`` says
+    /// (mediaFileAsked's). What sets a property sets it on the object selected
     /// now. Several may be under way at once.
     function importMediaFile(url, use) {
         if (!state.session || !state.edit || !url)

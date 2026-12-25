@@ -119,9 +119,9 @@ TEST_CASE("A slide background image is applied once its import finishes", "[ui][
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground",
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
                                       Q_ARG(QVariant, png_url(dir.path / "bg.png")),
-                                      Q_ARG(QVariant, false)));
+                                      Q_ARG(QVariant, QStringLiteral("background_image"))));
     REQUIRE(facade.media()->importing());
 
     const auto bg_image = [&] {
@@ -196,9 +196,9 @@ TEST_CASE("A slide background import that outlives its editor is not applied", "
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground",
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
                                       Q_ARG(QVariant, png_url(dir.path / "bg.png")),
-                                      Q_ARG(QVariant, false)));
+                                      Q_ARG(QVariant, QStringLiteral("background_image"))));
     facade.slideEdit()->cancel();
     REQUIRE(facade.slideEdit()->openFreeform(freeform));
 
@@ -627,8 +627,8 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     const auto editor = open_slide_editor(ui);
     const auto bg = png_url(dir.path / "bg.png");
     const auto pic = png_url(dir.path / "pic.png");
-    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground", Q_ARG(QVariant, bg),
-                                      Q_ARG(QVariant, false)));
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile", Q_ARG(QVariant, bg),
+                                      Q_ARG(QVariant, QStringLiteral("background_image"))));
     REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile", Q_ARG(QVariant, pic),
                                       Q_ARG(QVariant, QStringLiteral("object"))));
     const auto bg_image = [&] {

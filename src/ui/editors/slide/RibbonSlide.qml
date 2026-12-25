@@ -90,14 +90,14 @@ Row {
                 visible: tab.bg.kind === "image"
                 icon: "image"
                 label: qsTr("Picture…")
-                onClicked: tab.dialog.slideBgImageAsked()
+                onClicked: tab.dialog.mediaFileAsked("background_image")
             },
             RibbonButton {
                 objectName: "ribbonBackgroundVideo"
                 visible: tab.bg.kind === "video"
                 icon: "video"
                 label: qsTr("Video…")
-                onClicked: tab.dialog.slideBgVideoAsked()
+                onClicked: tab.dialog.mediaFileAsked("background_video")
             }
         ]
     }

@@ -29,8 +29,6 @@ Item {
         show: root.show
         onFlattenAsked: flattenConfirm.open = true
         onFieldsAsked: fieldsWindow.show()
-        onSlideBgImageAsked: slideBgImageDialog.open()
-        onSlideBgVideoAsked: slideBgVideoDialog.open()
         onMediaFileAsked: function (forWhat) {
             mediaFileDialog.forWhat = forWhat
             mediaFileDialog.open()
@@ -551,28 +549,16 @@ Item {
         }
     }
     FileDialog {
-        id: slideBgImageDialog
-        objectName: "slideBgImageDialog"
-        title: qsTr("Slide background image")
-        fileMode: FileDialog.OpenFile
-        nameFilters: root.mediaFilters(false)
-        onAccepted: dialog.importSlideBackground(selectedFile.toString(), false)
-    }
-    FileDialog {
-        id: slideBgVideoDialog
-        objectName: "slideBgVideoDialog"
-        title: qsTr("Slide background video")
-        fileMode: FileDialog.OpenFile
-        nameFilters: root.mediaFilters(true)
-        onAccepted: dialog.importSlideBackground(selectedFile.toString(), true)
-    }
-    FileDialog {
         id: mediaFileDialog
         objectName: "mediaFileDialog"
         /// As SlideEditState.mediaFileAsked's.
         property string forWhat: "object"
         title: {
             switch (mediaFileDialog.forWhat) {
+            case "background_image":
+                return qsTr("Slide background image")
+            case "background_video":
+                return qsTr("Slide background video")
             case "video":
                 return qsTr("Insert video")
             case "object":

@@ -141,7 +141,7 @@ ALLOWED = {
                                        "(settle_all, 250 ms each)"),
     "test_signage_updates.cpp": (1500, 0, "updates over which nothing must be sent, asked for or "
                                           "installed"),
-    "test_slide_editor_ui.cpp": (940, 0, UI_SETTLES),
+    "test_slide_editor_ui.cpp": (960, 0, UI_SETTLES),
     "test_sync_app.cpp": (37450, 0, "the holds and pauses the sync waits out, an edit nothing says "
                                     "was seen, what is refused without a word, a Sync Now that must "
                                     "not end yet, the window let draw, and the hidden screenshots, "
