@@ -43,9 +43,9 @@ public:
 
     /// The next frames start at ``position_sec`` (0 is the start of the file,
     /// which may come before the first sound), to the frame where the file
-    /// allows. A file that cannot seek is opened
-    /// again and decoded up to there. False when it cannot even be opened
-    /// again; then only another seek may follow, which fails too.
+    /// allows. A file that cannot seek is opened again and decoded up to
+    /// there. False when it cannot even be opened again; then only another
+    /// seek may follow, which tries to open it once more.
     bool seek(double position_sec);
 
 private:
