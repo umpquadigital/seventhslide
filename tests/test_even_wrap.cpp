@@ -4,6 +4,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include "layout_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/even_wrap.hpp>
@@ -22,7 +23,6 @@
 using nlohmann::json;
 using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
-using seventhslide::layout::SlideGroup;
 using seventhslide::build::even_one_slide;
 using seventhslide::build::min_even_width;
 using seventhslide::build::search_even_target;
@@ -138,12 +138,8 @@ TEST_CASE("even_one_slide matches the golden fixture", "[layout][even]")
         for (const auto& m : c.at("input")) {
             lines.push_back(meta_line(m));
         }
-        std::vector<int> idxs;
-        for (const auto& i : c.at("indices")) {
-            idxs.push_back(i.get<int>());
-        }
         even_one_slide(
-            idxs,
+            c.at("indices").get<std::vector<int>>(),
             lines,
             run_len,
             c.at("box_w").get<double>(),
@@ -167,11 +163,7 @@ TEST_CASE("apply_even_wrap_if_enabled matches the golden fixture", "[layout][eve
         result.lines.push_back(std::move(ln));
     }
     for (const auto& g : c.at("groups")) {
-        SlideGroup grp;
-        for (const auto& i : g.at("indices")) {
-            grp.indices.push_back(i.get<int>());
-        }
-        result.groups.push_back(std::move(grp));
+        result.groups.push_back({.indices = g.at("indices").get<std::vector<int>>()});
     }
     seventhslide::theme::ResolvedTheme theme;
     theme.behavior.balance_wrapped_lines = true;
@@ -191,9 +183,7 @@ TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")
     LayoutLine ln{.text = "aaaaa bbbbb ccccc ddddd eeeee fffff", .line_height_px = 10,
                   .evenable = true};
     result.lines.push_back(ln);
-    SlideGroup g;
-    g.indices = {0};
-    result.groups.push_back(g);
+    result.groups.push_back({.indices = {0}});
 
     seventhslide::theme::ResolvedTheme theme;
     theme.behavior.balance_wrapped_lines = false;
@@ -226,15 +216,7 @@ TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")
 
 TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]")
 {
-    // Len-based measurer: font_size drives css line height; widths = char count.
-    struct LenTextMeasurer : seventhslide::layout::ITextMeasurer {
-        [[nodiscard]] double measure_width(
-            std::string_view text, const seventhslide::layout::FontStyle&) override
-        {
-            return static_cast<double>(text.size());
-        }
-    } measurer;
-
+    seventhslide::test::LenTextMeasurer measurer;
     auto theme = seventhslide::test::resolved_from_flat({
         {"width_px", 20},
         {"height_px", 200},
@@ -244,30 +226,21 @@ TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]"
         {"balance_wrapped_strength", 100},
     });
 
-    const std::string lyrics = "---[Verse:1]---\naaaaa bbbbb ccccc ddddd eeeee fffff\n";
-    auto result = compute_song_layout(theme, measurer, lyrics, "v1");
-    REQUIRE_FALSE(result.lines.empty());
-    bool any_baked = false;
-    for (const auto& ln : result.lines) {
-        if (!ln.wrap_fragments.empty()) {
-            any_baked = true;
-            REQUIRE(ln.wrap_fragments.size() > 1);
-        }
-    }
-    REQUIRE(any_baked);
+    const auto line = [&] {
+        const auto result =
+            compute_song_layout(theme, measurer, "---[Verse:1]---\naaaaa bbbbb ccccc ddddd\n", "v1");
+        REQUIRE(result.lines.size() == 1);
+        return result.lines[0];
+    };
+    const LayoutLine even = line();
+    CHECK(even.evened);
+    CHECK(even.wrap_fragments == std::vector<std::string>{"aaaaa bbbbb", "ccccc ddddd"});
 
+    // With balance off the box still wraps the line, each row as full as it goes.
     theme.behavior.balance_wrapped_lines = false;
-    result = compute_song_layout(theme, measurer, lyrics, "v1");
-    // Balance off -> evening skipped, but full-box wrap still bakes fragments so
-    // paint gets visual lines (native has no CSS word-wrap).
-    bool any_box = false;
-    for (const auto& ln : result.lines) {
-        if (!ln.wrap_fragments.empty()) {
-            any_box = true;
-            REQUIRE(ln.wrap_fragments.size() > 1);
-        }
-    }
-    REQUIRE(any_box);
+    const LayoutLine full = line();
+    CHECK_FALSE(full.evened);
+    CHECK(full.wrap_fragments == std::vector<std::string>{"aaaaa bbbbb ccccc", "ddddd"});
 }
 
 TEST_CASE("Wrapped lines keep every inline style", "[layout][wrap]")

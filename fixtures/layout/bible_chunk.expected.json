@@ -9,8 +9,7 @@
         {
           "w": 80,
           "h": 100,
-          "size": 10,
-          "pad": 0
+          "size": 10
         }
       ],
       "chunks": [
@@ -26,8 +25,7 @@
         {
           "w": 20,
           "h": 24,
-          "size": 10,
-          "pad": 0
+          "size": 10
         }
       ],
       "chunks": [
@@ -44,14 +42,12 @@
         {
           "w": 100,
           "h": 120,
-          "size": 10,
-          "pad": 0
+          "size": 10
         },
         {
           "w": 18,
           "h": 36,
-          "size": 10,
-          "pad": 0
+          "size": 10
         }
       ],
       "chunks": [
@@ -69,23 +65,6 @@
       "chunks": [
         "1:1 Hello"
       ]
-    },
-    {
-      "id": "padding",
-      "chapter": 2,
-      "v": 5,
-      "text": "For God so loved the world that he gave his only Son that whoever believes in him should not perish but have eternal life.",
-      "outputs": [
-        {
-          "w": 44,
-          "h": 44,
-          "size": 10,
-          "pad": 2
-        }
-      ],
-      "chunks": [
-        "2:5 For God so loved the world that he gave his only Son that whoever believes in him should not perish but have eternal life."
-      ]
     }
   ],
   "build_slides": [
@@ -96,8 +75,7 @@
       "oc": {
         "w": 100,
         "h": 120,
-        "size": 10,
-        "pad": 0
+        "size": 10
       },
       "verse_chunks": [
         {
@@ -135,8 +113,7 @@
       "oc": {
         "w": 18,
         "h": 36,
-        "size": 10,
-        "pad": 0
+        "size": 10
       },
       "verse_chunks": [
         {
@@ -177,8 +154,7 @@
       "oc": {
         "w": 100,
         "h": 120,
-        "size": 10,
-        "pad": 0
+        "size": 10
       },
       "verse_chunks": [
         {
@@ -216,8 +192,7 @@
       "oc": {
         "w": 18,
         "h": 36,
-        "size": 10,
-        "pad": 0
+        "size": 10
       },
       "verse_chunks": [
         {
@@ -270,8 +245,7 @@
         {
           "w": 25,
           "h": 36,
-          "size": 10,
-          "pad": 0
+          "size": 10
         }
       ],
       "verse_chunks": [

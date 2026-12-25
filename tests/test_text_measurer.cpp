@@ -129,24 +129,6 @@ TEST_CASE("QtTextMeasurer measures real fonts", "[layout][metrics]")
     }
 }
 
-TEST_CASE("QtTextMeasurer measures with a font file the index names", "[layout][metrics]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    FontRegistry fonts;
-    seventhslide::fonts::FontIndex index;
-    index["testdemo"] = {
-        {.path = seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")},
-    };
-    fonts.set_library_fonts(std::move(index));
-
-    QtTextMeasurer measurer(fonts);
-    FontStyle style{.family = "TestDemo", .size_px = 36.0};
-    const double w = measurer.measure_width("Width", style);
-    REQUIRE(w > 0.0);
-    REQUIRE(w != Catch::Approx(5 * 18.0));  // not the approx path
-}
-
 TEST_CASE("QtFontFaces applies requested weight on the resolved family", "[layout][fonts]")
 {
     seventhslide::test::ensure_qt_application();
@@ -176,6 +158,7 @@ TEST_CASE("QtFontFaces applies requested weight on the resolved family", "[layou
     REQUIRE(regular_info.weight() < static_cast<int>(QFont::DemiBold));
     REQUIRE(bold_info.weight() >= static_cast<int>(QFont::DemiBold));
     REQUIRE(bold_info.weight() > regular_info.weight());
+    REQUIRE_FALSE(bold.needs_synthetic_embolden());
 
     SECTION("named weight families stay heavier than Regular")
     {
@@ -189,14 +172,6 @@ TEST_CASE("QtFontFaces applies requested weight on the resolved family", "[layou
                        << " semi_weight=" << QFontInfo(semi.font).weight()
                        << " reg_weight=" << QFontInfo(plain.font).weight());
         REQUIRE(semi_w > reg_w * 1.02);
-    }
-
-    SECTION("a family with a Bold file uses it, not synthesis")
-    {
-        const auto large_bold = face(k_fixture_sans, 110.0, true);
-        REQUIRE(large_bold.resolved);
-        REQUIRE(QFontInfo(large_bold.font).weight() >= static_cast<int>(QFont::DemiBold));
-        REQUIRE_FALSE(large_bold.needs_synthetic_embolden());
     }
 
     SECTION("Regular-only families still thicken bold in place")

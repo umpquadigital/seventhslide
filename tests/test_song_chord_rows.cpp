@@ -422,7 +422,7 @@ TEST_CASE("A line of chords too tall for the box is cut between chord rows",
 TEST_CASE("One word with more chords than fit is cut between chord rows",
           "[song][chords][layout][split]")
 {
-    // "[Am7] word [Bm7]": no word to cut at, and the word in a row of its own
+    // "words [Am7sus4] [Bm7sus4]": no word to cut at, and the word in a row of its own
     // once the chords will not fit beside it. 100 px wide, one row high.
     ApproxTextMeasurer measurer;
     const auto theme = resolved_from_flat(chord_look(100, 80));
@@ -505,7 +505,7 @@ TEST_CASE("Nothing of a word is lost when it is cut at its chords",
 
 TEST_CASE("A part with no chords of its own has no chord row", "[song][chords][layout][split]")
 {
-    // "[G]aaaa bbbb cccc dddd" in a box one row wide and high: only the first
+    // "[G]aaaa bbbb cccc" in a box one row wide and high: only the first
     // part has a chord, and the rest are words like any other line's.
     ApproxTextMeasurer measurer;
     const auto theme = resolved_from_flat(chord_look(100, 80));

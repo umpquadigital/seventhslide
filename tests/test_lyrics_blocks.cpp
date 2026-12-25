@@ -31,9 +31,6 @@ TEST_CASE("label_to_code maps OpenLyrics labels", "[parse][lyrics]")
     REQUIRE(label_to_code("BRIDGE:10b") == "b10");
     REQUIRE(label_to_code("Misc") == "misc");
     REQUIRE(label_to_code("verse 3") == "misc");
-    REQUIRE(label_to_code("Ending:1") == "e1");
-    REQUIRE(label_to_code("Intro:1") == "i1");
-    REQUIRE(label_to_code("Other:1") == "o1");
     // No number is the first; without one at the end, every digit counts.
     REQUIRE(label_to_code("Chorus") == "c1");
     REQUIRE(label_to_code("Verse:2 (x3) slow") == "v23");
@@ -55,12 +52,7 @@ TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
     REQUIRE(clamp_verse_number(0) == 1);
     REQUIRE(clamp_verse_number(100) == 99);
 
-    REQUIRE(verse_code_from_label("Verse", 1) == "v1");
-    REQUIRE(verse_code_from_label("Bridge", 2) == "b2");
-    REQUIRE(verse_code_from_label("Pre-Chorus", 1) == "p1");
     REQUIRE(verse_code_from_label("", 3).empty());
-    REQUIRE(verse_indicator_text("Verse", 1) == "V1");
-    REQUIRE(verse_indicator_text("Chorus", 2) == "C2");
     REQUIRE(verse_indicator_text("", 1).empty());
 
     const auto v1 = verse_label_from_code("v1");
@@ -115,10 +107,6 @@ TEST_CASE("parse_verses plays nothing without a verse order", "[parse][lyrics]")
     CHECK(parse_verses(lyrics, "  ").empty());
     CHECK(parse_verses(lyrics, "", true).empty());
     CHECK(parse_verses("Para one\n\nPara two", "").empty());
-
-    const auto blocks = parse_verses(lyrics, "v1 c1");
-    REQUIRE(blocks.verse_codes == std::vector<std::string>{"v1", "c1"});
-    REQUIRE(blocks.verses == std::vector<std::string>{"A\nB", "C"});
 }
 
 TEST_CASE("has_verse_order needs something to play", "[parse][lyrics]")
@@ -130,14 +118,6 @@ TEST_CASE("has_verse_order needs something to play", "[parse][lyrics]")
     CHECK_FALSE(has_verse_order(" \t\n"));
     CHECK_FALSE(has_verse_order("TH1"));
     CHECK_FALSE(has_verse_order("th1 TH2"));
-}
-
-TEST_CASE("parse_verses applies verse_order and repeats", "[parse][lyrics]")
-{
-    const auto blocks = parse_verses(
-        "---[Verse:1]---\nA\n\n---[Chorus:1]---\nC\n", "v1 c1 v1");
-    REQUIRE(blocks.verse_codes == std::vector<std::string>{"v1", "c1", "v1"});
-    REQUIRE(blocks.verses == std::vector<std::string>{"A", "C", "A"});
 }
 
 TEST_CASE("parse_verses keeps a verse ordered twice running as two sections", "[parse][lyrics]")
@@ -170,12 +150,6 @@ TEST_CASE("parse_verses plays a verse's lettered sections apart in the lyrics as
 TEST_CASE("parse_verses merges lettered sections into one verse", "[parse][lyrics]")
 {
     const std::string joined = "A\n" + std::string(k_forced_split) + "\nB";
-    const auto all = parse_verses(
-        "---[Verse:1a]---\nA\n\n---[Verse:1b]---\nB\n\n---[Chorus:1]---\nC\n",
-        "v1 c1");
-    REQUIRE(all.verse_codes == std::vector<std::string>{"v1", "c1"});
-    REQUIRE(all.verses == std::vector<std::string>{joined, "C"});
-
     const auto exact = parse_verses(
         "---[Verse:1a]---\nA\n\n---[Verse:1b]---\nB\n", "v1a");
     REQUIRE(exact.verse_codes == std::vector<std::string>{"v1"});

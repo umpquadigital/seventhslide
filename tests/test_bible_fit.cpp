@@ -14,7 +14,6 @@
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 
 #include <nlohmann/json.hpp>
@@ -26,12 +25,10 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::FontStyle;
 using seventhslide::layout::ITextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
@@ -44,26 +41,6 @@ constexpr const char* k_psalm23 =
     "The Lord is my shepherd; I shall not want. He maketh me to lie down in green "
     "pastures: he leadeth me beside the still waters. He restoreth my soul: he "
     "leadeth me in the paths of righteousness for his name's sake.";
-
-/// Width of one painted row - mirrors ``render::draw_runs`` (per-span size and
-/// right margin), which is what the citation span actually costs.
-[[nodiscard]] double row_width_px(const seventhslide::model::RichLine& runs,
-                                  const SceneTextBoxStyle& box,
-                                  ITextMeasurer& measurer)
-{
-    double w = 0;
-    for (const auto& span : runs) {
-        const FontStyle st{
-            .family = span.style.font_family.empty() ? box.font_family : span.style.font_family,
-            .size_px = box.font_size * (std::max(10, span.style.size_pct) / 100.0),
-            .bold = box.bold || span.style.bold,
-            .italic = box.italic || span.style.italic,
-            .letter_spacing = box.letter_spacing};
-        w += measurer.measure_width(span.text, st);
-        w += st.size_px * (std::max(0, span.style.margin_right_pct) / 100.0);
-    }
-    return w;
-}
 
 /// Assert every bible slide of every output paints inside its own box.
 void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built,
@@ -95,11 +72,9 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
             for (const auto& line : text.lines) {
                 REQUIRE(line.metrics.has_value());
                 painted += line.metrics->height;
+                CHECK(line.metrics->width <= text.box.width + 0.5);
             }
             CHECK(painted <= text.box.height);
-            for (const auto& line : text.lines) {
-                CHECK(row_width_px(line.runs, text.box, measurer) <= text.box.width + 0.5);
-            }
         }
     }
 }

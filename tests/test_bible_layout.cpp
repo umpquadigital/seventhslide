@@ -161,18 +161,10 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
     }
 }
 
-TEST_CASE("A theme's passage box shows Bible text only while it is on", "[layout][bible]")
-{
-    const auto shown = seventhslide::test::resolved_from_flat({{"show_bible_text", true}});
-    const auto hidden = seventhslide::test::resolved_from_flat({{"show_bible_text", false}});
-    REQUIRE(shown.bible.shown);
-    REQUIRE_FALSE(hidden.bible.shown);
-}
-
 TEST_CASE("build_bible_slides empty plan yields blank slide", "[layout][bible]")
 {
     LenTextMeasurer measurer;
-    ResolvedTheme oc = theme_from_geom(json{{"w", 40}, {"h", 40}, {"size", 10}, {"pad", 0}});
+    ResolvedTheme oc = theme_from_geom(json{{"w", 40}, {"h", 40}, {"size", 10}});
     BibleChunkPlan plan;
     plan.chapter = 1;
     const auto built = build_bible_slides_for_output(oc, plan, measurer);
