@@ -159,8 +159,7 @@ struct NdiSink::VideoPath {
 
     ~VideoPath()
     {
-        frames.stop();
-        thread.join();
+        frames.end(thread);
         // Flushing with a null frame releases the buffer the last async send
         // is still holding, so the images below are safe to free.
         api.send_send_video_async_v2(sender, nullptr);

@@ -387,12 +387,8 @@ void BmdSink::on_stop()
 {
     // The sound first: nothing pushes once the writer has gone.
     link_.leave();
-    d_->frames.stop();
-    if (d_->worker.joinable()) {
-        d_->worker.join();
-    }
+    d_->frames.end(d_->worker);
     // As new for the next start, which always stops first.
-    d_->frames.reset();
     d_->reset_keying();
     d_->show_failing = false;
     d_->drift.reset();

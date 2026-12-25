@@ -84,7 +84,6 @@ protected:
 private:
     bool configure_format(QSize size);
     void ensure_writer();
-    void stop_writer();
     void writer_loop();
     void fill_black_yuyv();
     /// Offer the microphone when the camera is ``live`` and everything the

@@ -59,10 +59,7 @@ bool SrtSink::on_start(QSize size)
     if (!stream_at(size)) {
         return false;
     }
-    if (!copier_.joinable()) {
-        frames_.reset();
-        copier_ = std::thread([this] { copy_loop(); });
-    }
+    copier_ = std::thread([this] { copy_loop(); });
     link_.join();
     return true;
 }
@@ -72,17 +69,8 @@ void SrtSink::on_stop()
     // The mixer and the copier first: after this nothing reaches the
     // streamer.
     link_.leave();
-    stop_copier();
+    frames_.end(copier_);
     streamer_.stop();
-}
-
-void SrtSink::stop_copier()
-{
-    frames_.stop();
-    if (copier_.joinable()) {
-        copier_.join();
-    }
-    frames_.reset();
 }
 
 void SrtSink::copy_loop()
