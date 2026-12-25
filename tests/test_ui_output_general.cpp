@@ -518,4 +518,5 @@ TEST_CASE("Each theme library's page in the output window has its own content's 
                        {"media", "video"},
                        {"bg", "image"},
                        {"destinations", "display"}});
+    ui.check_no_warnings();
 }

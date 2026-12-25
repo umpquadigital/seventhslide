@@ -1380,6 +1380,7 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     REQUIRE(wait_until(
         [&] { return visible_text_under(content, QStringLiteral("No Bibles imported")) == nullptr; },
         5000));
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
@@ -1685,12 +1686,14 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(panel->property("tabIndex").toInt() == 7);
         CHECK(qml_object(panel, "PanelTabStrip")->property("page").toInt() == 1);
+        ui.check_no_warnings();
     }
     // One it has no tab for (from a newer version, say) opens Songs.
     {
         OperatorUi ui(facade, QStringLiteral("nope"));
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(panel->property("tabIndex").toInt() == 0);
+        ui.check_no_warnings();
     }
 }
 
@@ -1806,6 +1809,7 @@ TEST_CASE("The service toolbar ends with the more button, then Live", "[ui][libr
     INFO(icons.join(QLatin1Char(',')).toStdString());
     // clock and exit are hidden outside a schedule.
     CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "more", "broadcast"});
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab closes",
@@ -2021,6 +2025,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Bibles"));
         CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("bibles"));
+        ui.check_no_warnings();
     }
     facade.libraryTabLayout()->setHiddenTabs({"songs", "freeform", "bibles", "videos", "images", "audio",
                                      "browser", "live"});
@@ -2028,6 +2033,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(qml_object(panel, "PanelTabStrip")->property("titles").toStringList().size() == 8);
+        ui.check_no_warnings();
     }
 }
 

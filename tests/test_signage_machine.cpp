@@ -1098,8 +1098,9 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     second.window->resize(1280, 720);
     REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
     shoot(second.window, "signage_machine_updating");
-    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
-    CHECK(shown.warnings.isEmpty());
+    const QStringList warnings = shown.warnings + second.warnings;
+    INFO(warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(warnings.isEmpty());
 }
 
 TEST_CASE("The program runs as a signage machine, and ends cleanly when the system or its quit command asks",
