@@ -12,8 +12,6 @@ Row {
     readonly property bool runs: tab.dialog.selSupports("runs")
 
     RibbonGroup {
-        first: true
-        height: parent.height
         enabled: tab.text
         row1: [
             FontField {

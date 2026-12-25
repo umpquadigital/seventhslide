@@ -13,7 +13,7 @@ Item {
     /// A control as tall as both rows (a gallery), before them.
     property alias tall: tallSlot.data
     /// The first group shown on its tab, which has no hairline.
-    property bool first: group.Positioner.isFirstItem
+    readonly property bool first: group.Positioner.isFirstItem
     /// The hairline's width.
     readonly property int rule: group.first ? 0 : 1
 

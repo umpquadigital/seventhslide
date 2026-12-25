@@ -52,7 +52,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isFreeform
-        height: parent.height
         row1: [
             RibbonDropdown {
                 objectName: "ribbonBackgroundKind"
