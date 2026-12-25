@@ -19,10 +19,7 @@ source_dir=$(cd "$(dirname "$0")/../.." && pwd)
 
 rm -rf "$out"
 mkdir -p "$out"
-cp "$build/bin/seventhslide.exe" "$out/"
-if [ -f "$build/bin/seventhslide-server.exe" ]; then
-    cp "$build/bin/seventhslide-server.exe" "$out/"
-fi
+cp "$build/bin/seventhslide.exe" "$build/bin/seventhslide-server.exe" "$out/"
 # The licence and NOTICE.md, with names Windows opens.
 cp "$source_dir/LICENSE" "$out/LICENSE.txt"
 cp "$source_dir/NOTICE.md" "$out/NOTICE.txt"
@@ -45,9 +42,7 @@ fi
     "$out/seventhslide.exe"
 # The library is SQLite: windeployqt brings every SQL driver MSYS2 has
 # (Firebird, MariaDB, PostgreSQL, ODBC), whose client libraries it has not.
-if [ -d "$out/sqldrivers" ]; then
-    find "$out/sqldrivers" -type f -iname '*.dll' ! -iname 'qsqlite.dll' -delete
-fi
+find "$out/sqldrivers" -type f -iname '*.dll' ! -iname 'qsqlite.dll' -delete
 
 prefix=${MINGW_PREFIX:-/ucrt64}
 
