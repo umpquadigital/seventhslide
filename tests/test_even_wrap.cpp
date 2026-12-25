@@ -23,9 +23,7 @@ using nlohmann::json;
 using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::SlideGroup;
-using seventhslide::build::balance_strength_from_percent;
 using seventhslide::build::even_one_slide;
-using seventhslide::build::even_slide_lines;
 using seventhslide::build::min_even_width;
 using seventhslide::build::search_even_target;
 using seventhslide::build::topheavy_even_width;
@@ -158,7 +156,7 @@ TEST_CASE("even_one_slide matches the golden fixture", "[layout][even]")
     }
 }
 
-TEST_CASE("even_slide_lines matches the golden fixture", "[layout][even]")
+TEST_CASE("apply_even_wrap_if_enabled matches the golden fixture", "[layout][even]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     const auto& c = doc.at("even_slides");
@@ -175,25 +173,16 @@ TEST_CASE("even_slide_lines matches the golden fixture", "[layout][even]")
         }
         result.groups.push_back(std::move(grp));
     }
-    even_slide_lines(
-        result,
-        run_len,
-        c.at("box_w").get<double>(),
-        c.at("cap").get<double>(),
-        c.at("strength").get<double>());
+    seventhslide::theme::ResolvedTheme theme;
+    theme.behavior.balance_wrapped_lines = true;
+    theme.behavior.balance_wrapped_strength =
+        static_cast<int>(std::lround(c.at("strength").get<double>() * 100.0));
+    apply_even_wrap_if_enabled(
+        result, theme, run_len, c.at("box_w").get<double>(), c.at("cap").get<double>());
     REQUIRE(result.lines.size() == c.at("output").size());
     for (std::size_t i = 0; i < result.lines.size(); ++i) {
         REQUIRE(display_line(result.lines[i]) == c.at("output")[i].get<std::string>());
     }
-}
-
-TEST_CASE("balance_strength_from_percent gives a share from 0 to 1", "[layout][even]")
-{
-    REQUIRE(balance_strength_from_percent(100) == Catch::Approx(1.0));
-    REQUIRE(balance_strength_from_percent(0) == Catch::Approx(0.0));
-    REQUIRE(balance_strength_from_percent(50) == Catch::Approx(0.5));
-    REQUIRE(balance_strength_from_percent(150) == Catch::Approx(1.0));
-    REQUIRE(balance_strength_from_percent(-10) == Catch::Approx(0.0));
 }
 
 TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")
@@ -226,6 +215,13 @@ TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")
     theme.behavior.balance_wrapped_strength = 100;
     apply_even_wrap_if_enabled(result, theme, run_len, 20, 100);
     REQUIRE_FALSE(result.lines[0].wrap_fragments.empty());
+
+    // A quarter of the way to the even width, "four" still fits the first row.
+    result.lines[0].text = "one two three four five";
+    theme.behavior.balance_wrapped_strength = 25;
+    apply_even_wrap_if_enabled(result, theme, run_len, 20, 100);
+    REQUIRE(result.lines[0].wrap_fragments
+            == std::vector<std::string>{"one two three four", "five"});
 }
 
 TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]")

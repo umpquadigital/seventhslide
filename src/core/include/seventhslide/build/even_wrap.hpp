@@ -33,7 +33,8 @@ namespace seventhslide::build {
     const std::function<double(double)>& slide_height);
 
 /**
- * Even one slide's evenable lines in place.
+ * Even one slide's evenable lines in place, ``strength`` (0.0-1.0) of the way
+ * from the box's width to the even one.
  * Sets ``LayoutLine::wrap_fragments`` when evening bakes breaks (``size() > 1``).
  */
 void even_one_slide(
@@ -45,22 +46,8 @@ void even_one_slide(
     double strength);
 
 /**
- * Post-grouping evening for all slides.
- * ``strength`` is 0.0-1.0 (UI percent / 100).
- */
-void even_slide_lines(
-    LayoutResult& result,
-    const layout::RunMeasurer& measure,
-    double box_w,
-    double cap,
-    double strength);
-
-/// Clamp UI ``balance_wrapped_strength`` (0-100+) -> 0.0-1.0.
-[[nodiscard]] double balance_strength_from_percent(int percent) noexcept;
-
-/**
- * Apply evening when ``balance_wrapped_lines`` is on, strength &gt; 0, and
- * ``follow_lines &lt;= 0``.
+ * Even every slide by the theme's ``balance_wrapped_strength`` when
+ * ``balance_wrapped_lines`` is on, the strength > 0, and ``follow_lines <= 0``.
  */
 void apply_even_wrap_if_enabled(
     LayoutResult& result,
