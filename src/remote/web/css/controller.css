@@ -37,9 +37,7 @@
 .ctrl-menu input[type="number"] { width: 52px; }
 .menu-unit { color: var(--text-faint); font-size: var(--font-small); }
 
-/* --- Stack strip ------------------------------------------------------------
-   Tabs that do not fit go behind "+N more"; the fit reads width and stack
-   order only, so focusing a tab restyles it without moving anything. */
+/* --- Stack strip ----------------------------------------------------------- */
 .stack-strip {
   flex: 1 1 0;
   min-width: 0;

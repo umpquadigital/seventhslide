@@ -41,7 +41,6 @@
   white-space: nowrap;
 }
 .list-item .row-num { flex: none; color: var(--text-muted); }
-.list-item .row-sub { flex: none; color: var(--text-muted); font-size: var(--font-small); }
 .list-item .row-ic { width: 14px; height: 14px; color: var(--icon-idle); }
 .list-item.marquee-selected .row-num,
 .list-item.marquee-selected .row-ic,
@@ -188,16 +187,17 @@
 .lib-thumb-box .ic { width: 16px; height: 16px; color: var(--icon-idle); stroke-width: 2; }
 .lib-thumb-box .ic-folder-fill { --ic-fill: currentColor; --ic-stroke: none; }
 .lib-thumb-box .ic-parent { color: var(--parent-glyph); }
-.list-item.playing .lib-thumb-box .ic { color: var(--text-strong); }
 
 /* A song or a live source: its title over its second line (a song's authors,
    or the lyric line it was found by), when it has one. */
 .lib-two-line { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 .list-item.lib-tall { min-height: var(--list-row-tall-h); }
 .list-item .lib-two-line .row-title { flex: none; color: var(--text-bright); font-weight: 600; }
-.list-item .lib-two-line .row-sub {
+.list-item .row-sub {
+  flex: none;
   overflow: hidden;
   color: var(--text-caption);
+  font-size: var(--font-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
