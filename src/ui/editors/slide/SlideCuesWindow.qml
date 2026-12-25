@@ -160,7 +160,6 @@ ModalWindow {
     }
 
     WindowShell {
-        anchors.centerIn: parent
         width: Math.min(Style.cuesWindowW, parent.width - 40)
         height: Math.min(Style.cuesWindowH, parent.height - 40)
         title: qsTr("Edit cues")

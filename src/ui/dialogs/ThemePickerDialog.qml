@@ -81,7 +81,6 @@ ModalWindow {
     }
 
     WindowShell {
-        anchors.centerIn: parent
         width: Math.min(Style.pickerWindowW, parent.width - 40)
         height: Math.min(Style.pickerWindowH, parent.height - 40)
         title: root.resolvedTitle

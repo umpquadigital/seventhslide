@@ -71,7 +71,6 @@ ModalWindow {
 
     WindowShell {
         id: shell
-        anchors.centerIn: parent
         width: Math.min(Style.machineWindowW, parent.width - 40)
         height: Math.min(Style.machineWindowH, parent.height - 40)
         title: qsTr("Configure Signage")

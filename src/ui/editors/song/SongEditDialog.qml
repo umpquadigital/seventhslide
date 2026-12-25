@@ -91,7 +91,6 @@ ModalWindow {
     }
 
     WindowShell {
-        anchors.centerIn: parent
         width: Math.min(Style.songWindowW, parent.width - 40)
         height: Math.min(Style.songWindowH, parent.height - 40)
         title: qsTr("Song")
