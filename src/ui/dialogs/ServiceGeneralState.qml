@@ -66,9 +66,7 @@ QtObject {
     function addTag(text) {
         if (!state.session)
             return
-        const next = state.session.library.withServiceTag(state.draftTags, String(text || ""))
-        if (JSON.stringify(next) !== JSON.stringify(state.draftTags))
-            state.draftTags = next
+        state.draftTags = state.session.library.withServiceTag(state.draftTags, String(text || ""))
     }
 
     function removeTag(index) {

@@ -96,15 +96,12 @@ AppDialog {
 
     readonly property string addsText: {
         const parts = []
-        const pictures = root.summary.pictures ?? 0
-        const videos = root.summary.videos ?? 0
-        const fonts = root.summary.fonts ?? 0
-        if (pictures > 0)
-            parts.push(qsTr("%n picture(s)", "", pictures))
-        if (videos > 0)
-            parts.push(qsTr("%n video(s)", "", videos))
-        if (fonts > 0)
-            parts.push(qsTr("%n font(s)", "", fonts))
+        if (root.summary.pictures > 0)
+            parts.push(qsTr("%n picture(s)", "", root.summary.pictures))
+        if (root.summary.videos > 0)
+            parts.push(qsTr("%n video(s)", "", root.summary.videos))
+        if (root.summary.fonts > 0)
+            parts.push(qsTr("%n font(s)", "", root.summary.fonts))
         if (parts.length === 0)
             return ""
         return qsTr("Brings up to %1 (%2).").arg(parts.join(", ")).arg(root.summary.bytesText ?? "")
@@ -117,8 +114,7 @@ AppDialog {
     acceptLabel: qsTr("Import")
     // Items need an output to land on; a service's other rows need none.
     acceptEnabled: (root.addItems || root.addService)
-                   && ((root.chosen.length > 0 && root.anyOutput)
-                       || (root.chosen.length === 0 && root.addService && !!root.service))
+                   && (root.chosen.length > 0 ? root.anyOutput : root.addService && !!root.service)
     onAccepted: {
         root.importRequest = root.session.freeformImport.importRead({
             items: root.chosen,

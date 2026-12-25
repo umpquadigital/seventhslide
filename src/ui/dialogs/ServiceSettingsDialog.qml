@@ -28,8 +28,7 @@ ModalWindow {
     property string loadedThemeMap: ""
 
     onTabChanged: {
-        if (themePicker.open)
-            themePicker.close()
+        themePicker.close()
         audioDialog.close()
     }
 
@@ -66,8 +65,7 @@ ModalWindow {
     }
 
     function close() {
-        if (themePicker.open)
-            themePicker.close()
+        themePicker.close()
         audioDialog.close()
         root.open = false
         root.themeMap = {}
