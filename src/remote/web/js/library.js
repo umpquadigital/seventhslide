@@ -271,7 +271,7 @@ function emptyText() {
 
 /* Draw the list. ``top`` puts it at its start (a new tab, folder or
    search); otherwise it stays where it was scrolled. */
-export function renderLibrary({ top = false } = {}) {
+function renderLibrary({ top = false } = {}) {
   const body = $('libBody');
   const prev = $('libList');
   const scroll = prev && !top ? prev.scrollTop : 0;
@@ -308,6 +308,12 @@ export function renderLibrary({ top = false } = {}) {
     if (entries.some((e) => e.isIntersecting) && !reading.failed) loadLibrary(false);
   }, { root: list, rootMargin: READ_AHEAD });
   syncMore();
+}
+
+/* Draw the list for the Bibles tab, unless another tab shows by now: what a
+   reference finds may come after its tab was left. */
+export function renderBibles(options) {
+  if (lib.kind === 'bibles') renderLibrary(options);
 }
 
 /* A page read: its rows go on the end of the list. */
@@ -482,9 +488,10 @@ function paintSelection() {
   paintSelected($('libList').querySelectorAll('.list-item'), (row) => row.dataset.key === lib.sel);
 }
 
-/* No row is chosen; the caller draws the list again. */
+/* No verse is chosen; the caller draws the list again. As renderBibles, it
+   leaves another tab's list alone. */
 export function clearChosen() {
-  lib.sel = '';
+  if (lib.kind === 'bibles') lib.sel = '';
 }
 
 function enterFolder(folderId, name) {
