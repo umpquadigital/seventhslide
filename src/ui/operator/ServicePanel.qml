@@ -139,8 +139,14 @@ Rectangle {
         return Number(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.ItemIdRole) || -1)
     }
 
+    /// What the rundown says of ``row`` under ``role``, as text; "" for
+    /// nothing, or no such row.
+    function itemValue(row, role) {
+        return String(MultiSelect.modelValue(itemList.model, row, role) || "")
+    }
+
     function serviceItemTypeAtRow(row) {
-        return String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.ItemTypeRole) || "")
+        return root.itemValue(row, ServiceItemModel.ItemTypeRole)
     }
 
     /// A marquee begins in the rundown's empty space: the rundown takes the
@@ -164,10 +170,8 @@ Rectangle {
         // resolvePlannedStack is a call, not a property: typeDefaults is read
         // as a value, so a binding on this label re-runs when the operator
         // repoints a type.
-        if (!root.show.stacks.typeDefaults)
-            return qsTr("Type default")
-        const id = root.show.live.resolvePlannedStack(itemType || "song", "")
-        const name = root.stackName(id)
+        const name = root.show.stacks.typeDefaults
+                ? root.stackName(root.show.live.resolvePlannedStack(itemType || "song", "")) : ""
         return name ? qsTr("Type default (%1)").arg(name) : qsTr("Type default")
     }
 
@@ -177,15 +181,11 @@ Rectangle {
     }
 
     function itemTypeForId(itemId) {
-        const row = root.rowOfItem(itemId)
-        return row >= 0 ? root.serviceItemTypeAtRow(row) : ""
+        return root.serviceItemTypeAtRow(root.rowOfItem(itemId))
     }
 
     function stackIdForItemId(itemId) {
-        const row = root.rowOfItem(itemId)
-        return row >= 0
-                ? String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.StackIdRole) || "")
-                : ""
+        return root.itemValue(root.rowOfItem(itemId), ServiceItemModel.StackIdRole)
     }
 
     function stackableIds() {
