@@ -21,7 +21,7 @@ std::string freeform_name_or_untitled(std::string name)
 
 nlohmann::json freeform_item_data(const FreeformItem& item)
 {
-    nlohmann::json data{{"name", item.name.empty() ? std::string(k_untitled_freeform_name) : item.name}};
+    nlohmann::json data{{"name", freeform_name_or_untitled(item.name)}};
     if (item.document.is_object() && !item.document.empty()) {
         data["document"] = item.document;
     }

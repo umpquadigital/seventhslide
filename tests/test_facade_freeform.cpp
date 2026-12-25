@@ -1,5 +1,7 @@
 // The Freeform library and editor through the facade (FreeformLibraryController, SlideEditSession).
 
+#include <catch2/generators/catch_generators.hpp>
+
 #include "canvas_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
@@ -262,6 +264,35 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
         }
     }
     REQUIRE(found_root);
+}
+
+TEST_CASE("A Freeform item named with blanks or tags alone is stored as Untitled", "[app][freeform]")
+{
+    MemoryFacade facade;
+    auto* library = facade.freeformLibrary();
+    const auto stored_name = [&](qint64 id) {
+        const auto item = facade.freeform_repo()->get_item(id);
+        return item ? item->name : std::string("gone");
+    };
+    const auto name = GENERATE(as<std::string>{}, "", "  ", "<b> </b>");
+    CAPTURE(name);
+
+    const auto created = library->createFreeform(QString::fromStdString(name));
+    CHECK(stored_name(created) == "Untitled");
+    const auto unnamed = store_freeform(facade, name.c_str(), nlohmann::json::object());
+    CHECK(stored_name(library->duplicateItem(unnamed)) == "Untitled copy");
+
+    auto doc = seventhslide::freeform::make_document("Welcome", {"main"});
+    REQUIRE(library->commit_freeform_document(created, doc).isEmpty());
+    CHECK(stored_name(created) == "Welcome");
+    doc.name = name;
+    REQUIRE(library->commit_freeform_document(created, doc).isEmpty());
+    CHECK(stored_name(created) == "Untitled");
+
+    // And in a rundown.
+    seventhslide::model::FreeformItem item;
+    item.name = name;
+    CHECK(seventhslide::model::freeform_item_data(item)["name"] == "Untitled");
 }
 
 TEST_CASE("SessionFacade Freeform editor save writes document", "[app][freeform]")
