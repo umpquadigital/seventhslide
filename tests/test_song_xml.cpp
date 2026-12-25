@@ -274,6 +274,32 @@ TEST_CASE("A song keeps its verses and order when a label names no verse type", 
     CHECK(songs[0].verse_order == song.verse_order);
 }
 
+TEST_CASE("A line that ends after a lone < keeps its line break in an exported song", "[parse][song_xml]")
+{
+    const Song song{.lyrics = "---[Verse:1]---\nI <3 you\nmore"};
+    const auto songs = songs_in_xml(seventhslide::parse::write_song_xml(song));
+    REQUIRE(songs.size() == 1);
+    CHECK(songs[0].lyrics == song.lyrics);
+}
+
+TEST_CASE("The OpenLyrics reader takes line breaks and formatting however they are spelled",
+          "[parse][song_xml]")
+{
+    constexpr std::string_view xml = R"(<?xml version="1.0"?>
+<song xmlns:x="urn:x">
+  <properties><titles><title>Spelled</title></titles></properties>
+  <lyrics>
+    <verse name="v1"><lines>One<br class="soft"/>two<x:BR id="2"/>three<br>four</br></lines></verse>
+    <verse name="v2"><lines>Not <b/>bold, <i></i>not italic, <b class="loud">bold</b></lines></verse>
+  </lyrics>
+</song>)";
+    const auto songs = songs_in_xml(xml);
+    REQUIRE(songs.size() == 1);
+    CHECK(songs[0].lyrics
+          == "---[Verse:1]---\nOne\ntwo\nthree\nfour\n\n"
+             "---[Verse:2]---\nNot bold, not italic, <b>bold</b>");
+}
+
 TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
