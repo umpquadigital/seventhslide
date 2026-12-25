@@ -22,6 +22,7 @@
 #include <QMetaObject>
 #include <QtLogging>
 
+#include <memory>
 #include <system_error>
 #include <utility>
 #include <vector>

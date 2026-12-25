@@ -173,16 +173,13 @@ private:
     zwp_pointer_constraints_v1* constraints_;
 };
 
-/// The compositor's pointer-constraints global, as the registry lists it.
-struct Advertised {
-    uint32_t name = 0;
-};
-
+/// Keep in ``data``, a uint32_t, the name the registry lists the compositor's
+/// pointer-constraints global under.
 void on_global(void* data, wl_registry* /*registry*/, uint32_t name, const char* interface,
                uint32_t /*version*/)
 {
     if (std::strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
-        static_cast<Advertised*>(data)->name = name;
+        *static_cast<uint32_t*>(data) = name;
     }
 }
 
@@ -204,12 +201,12 @@ zwp_pointer_constraints_v1* bind_constraints(wl_display* display)
     wl_registry* registry = wl_display_get_registry(wrapped);
     wl_proxy_wrapper_destroy(wrapped);
 
-    Advertised advertised;
-    wl_registry_add_listener(registry, &k_registry_listener, &advertised);
+    uint32_t constraints_name = 0;
+    wl_registry_add_listener(registry, &k_registry_listener, &constraints_name);
     zwp_pointer_constraints_v1* constraints = nullptr;
-    if (wl_display_roundtrip_queue(display, queue) >= 0 && advertised.name != 0) {
+    if (wl_display_roundtrip_queue(display, queue) >= 0 && constraints_name != 0) {
         constraints = static_cast<zwp_pointer_constraints_v1*>(
-            wl_registry_bind(registry, advertised.name, &zwp_pointer_constraints_v1_interface, 1));
+            wl_registry_bind(registry, constraints_name, &zwp_pointer_constraints_v1_interface, 1));
         // The confinements it makes are Qt's queue's, which the GUI thread
         // dispatches, so their events come on that thread.
         wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(constraints), nullptr);
