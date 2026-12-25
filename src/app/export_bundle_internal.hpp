@@ -87,8 +87,6 @@ struct PackageJob : BundleJob {
     model::Service service;
     /// The service's own.
     std::vector<model::Timer> timers;
-    /// Each loose file's name in the package -> what it was named for.
-    std::map<std::string, std::string, std::less<>> loose_titles;
 };
 
 /// Every file ``doc`` names, found, into ``media``; the sync places of those

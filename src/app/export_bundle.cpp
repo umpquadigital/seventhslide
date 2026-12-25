@@ -223,6 +223,21 @@ void note_left_out(const exchange::WriteOutcome& written, ExportOutcome& out)
     }
 }
 
+/// Whether ``written`` was written whole; if not, ``out`` says that it was
+/// stopped, or why it failed.
+[[nodiscard]] bool wrote(const exchange::WriteOutcome& written, const ExportProgress& progress, ExportOutcome& out)
+{
+    if (written.stopped || progress.stopped()) {
+        out.stopped = true;
+        return false;
+    }
+    if (!written.ok) {
+        out.errors.push_back(QString::fromStdString(written.error));
+        return false;
+    }
+    return true;
+}
+
 /// The files a package's rows bring, each once, named for their rows.
 class LooseFiles {
 public:
@@ -342,11 +357,10 @@ private:
 }
 
 /// Worker thread: a package's rows into ``job.source`` (its items and its
-/// rundown), and the files they bring.
-[[nodiscard]] std::vector<exchange::LooseFile> package_rows(PackageJob& job, const session::StackBuildContext& ctx,
-                                                            const ExportProgress& progress, double share)
+/// rundown), and the files they bring into ``loose``.
+void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseFiles& loose,
+                  const ExportProgress& progress, double share)
 {
-    LooseFiles loose(job.media, job.rows.size());
     exchange::Rundown rundown;
     rundown.name = job.service.name;
     rundown.tags = job.service.tags;
@@ -361,7 +375,7 @@ private:
     };
     for (std::size_t r = 0; r < job.rows.size(); ++r) {
         if (progress.stopped()) {
-            return {};
+            return;
         }
         const auto& item = job.rows[r];
         exchange::RundownRow row;
@@ -393,13 +407,10 @@ private:
         }
     }
     job.source.rundown = std::move(rundown);
-    for (const auto& f : loose.files()) {
-        job.loose_titles.emplace(f.name, loose.title_of(f.name));
-    }
-    return loose.files();
 }
 
-/// Removes the files it is given unless told they were kept.
+/// Removes the files it is given. One moved to its place by then is not there
+/// to remove.
 class StagedFiles {
 public:
     StagedFiles() = default;
@@ -418,7 +429,6 @@ public:
         paths_.push_back(path);
         return path;
     }
-    void keep(const fs::path& path) { std::erase(paths_, path); }
 
 private:
     std::vector<fs::path> paths_;
@@ -456,12 +466,7 @@ private:
     StagedFiles staged;
     const auto bundle = staged.add(staging_path(job.file.parent_path()));
     const auto written = exchange::write_bundle(job.source, bundle, bundle_progress(progress, 0.15, 1.0));
-    if (written.stopped || progress.stopped()) {
-        out.stopped = true;
-        return out;
-    }
-    if (!written.ok) {
-        out.errors.push_back(QString::fromStdString(written.error));
+    if (!wrote(written, progress, out)) {
         return out;
     }
     note_left_out(written, out);
@@ -469,7 +474,6 @@ private:
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
     }
-    staged.keep(bundle);
     out.count = static_cast<int>(job.source.items.size());
     return out;
 }
@@ -480,7 +484,8 @@ private:
     ExportOutcome out;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
                                          job.ccli_licence_number, job.service_themes};
-    const auto loose = package_rows(job, ctx, progress, 0.15);
+    LooseFiles loose(job.media, job.rows.size());
+    package_rows(job, ctx, loose, progress, 0.15);
     if (progress.stopped()) {
         out.stopped = true;
         return out;
@@ -506,37 +511,25 @@ private:
     const auto dir = job.file.parent_path();
     const auto bundle = staged.add(staging_path(dir));
     const auto written = exchange::write_bundle(job.source, bundle, bundle_progress(progress, 0.25, 0.6));
-    if (written.stopped || progress.stopped()) {
-        out.stopped = true;
-        return out;
-    }
-    if (!written.ok) {
-        out.errors.push_back(QString::fromStdString(written.error));
+    if (!wrote(written, progress, out)) {
         return out;
     }
     note_left_out(written, out);
     const auto zip = staged.add(staging_path(dir));
     const auto bundle_name =
         util::portable_file_name(job.service.name, "Service") + std::string(exchange::k_bundle_extension);
-    const auto packed = exchange::write_package(zip, bundle_name, bundle, loose, bundle_progress(progress, 0.6, 1.0));
-    if (packed.stopped || progress.stopped()) {
-        out.stopped = true;
-        return out;
-    }
-    if (!packed.ok) {
-        out.errors.push_back(QString::fromStdString(packed.error));
+    const auto packed = exchange::write_package(zip, bundle_name, bundle, loose.files(), bundle_progress(progress, 0.6, 1.0));
+    if (!wrote(packed, progress, out)) {
         return out;
     }
     for (const auto& name : packed.media_not_included) {
-        const auto it = job.loose_titles.find(name);
         out.notes.push_back(ExportController::tr("“%1” could not be read, so it is not in the file.")
-                                .arg(QString::fromStdString(it != job.loose_titles.end() ? it->second : name)));
+                                .arg(QString::fromStdString(loose.title_of(name))));
     }
     if (!util::move_file_durably(zip, job.file)) {
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
     }
-    staged.keep(zip);
     out.count = static_cast<int>(job.source.rundown ? job.source.rundown->rows.size() : 0);
     return out;
 }
