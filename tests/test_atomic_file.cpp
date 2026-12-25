@@ -13,7 +13,6 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <functional>
 #include <iterator>
 #include <optional>
@@ -104,8 +103,7 @@ TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[uti
     TempDir dir;
     // A folder with a file in it, which no rename can replace.
     const auto file = dir.path / "cache.json";
-    fs::create_directories(file);
-    std::ofstream(file / "kept") << "good";
+    write_file(file / "kept", "good");
     REQUIRE_FALSE(write_file_atomically(file, "bad"));
     CHECK(read_file(file / "kept") == "good");
     // The temp file it wrote is gone.
@@ -116,7 +114,7 @@ TEST_CASE("read_file reads a file, and nothing of a folder or of what is not the
 {
     TempDir dir;
     const auto file = dir.path / "entry.json";
-    std::ofstream(file, std::ios::binary) << "{}";
+    write_file(file, "{}");
     CHECK(seventhslide::util::read_file(file) == std::optional<std::string>("{}"));
     CHECK_FALSE(seventhslide::util::read_file(dir.path / "none.json").has_value());
     // A folder where a file is looked for, as in a store damaged from outside.
@@ -135,7 +133,7 @@ TEST_CASE("read_file reads no file larger than the most it is told", "[util][ato
 {
     TempDir dir;
     const auto file = dir.path / "entry.json";
-    std::ofstream(file, std::ios::binary) << "{  }";
+    write_file(file, "{  }");
     CHECK(seventhslide::util::read_file(file, 4) == std::optional<std::string>("{  }"));
     CHECK_FALSE(seventhslide::util::read_file(file, 3).has_value());
     // Nor is room made for one of 64 GiB.
@@ -149,9 +147,9 @@ TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[uti
     const auto file = dir.path / "registry.json";
     // Another process's write of this file, mid-way.
     const auto other = dir.path / "registry.json.tmp";
-    std::ofstream(other) << "half";
+    write_file(other, "half");
     const auto other_numbered = dir.path / "registry.json.999999999-0.tmp";
-    std::ofstream(other_numbered) << "half";
+    write_file(other_numbered, "half");
     REQUIRE(write_file_atomically(file, "whole"));
     CHECK(read_file(file) == "whole");
     CHECK(read_file(other) == "half");
@@ -175,9 +173,9 @@ TEST_CASE("An owner-only file is never readable by others, whatever the umask", 
         REQUIRE(::stat(p.c_str(), &st) == 0);
         return st.st_mode & 0777;
     };
-    // The most open umask there is, and a temp file a crash left world-readable.
+    // A temp file a crash left world-readable, and the most open umask there is.
+    write_file(dir.path / "computer_key.pem.tmp", "left over");
     const auto before = ::umask(0);
-    std::ofstream(dir.path / "computer_key.pem.tmp") << "left over";
     ::chmod((dir.path / "computer_key.pem.tmp").c_str(), 0644);
     const bool written = write_file_atomically(file, "secret", FileAccess::OwnerOnly);
     const bool shared = write_file_atomically(dir.path / "shared.json", "{}");
@@ -197,7 +195,7 @@ TEST_CASE("A link at a temp file's name is never written through", "[util][atomi
     TempDir dir;
     const auto file = dir.path / "library.json";
     const auto elsewhere = dir.path / "elsewhere.txt";
-    std::ofstream(elsewhere) << "keep";
+    write_file(elsewhere, "keep");
     // Links planted at the names a write from this process would take if
     // its temp names could be guessed.
     const std::string own = std::to_string(QCoreApplication::applicationPid());
@@ -294,12 +292,12 @@ TEST_CASE("A new file is put in place by each way a filesystem may have", "[util
         TempDir dir;
         const auto file = dir.path / "1.json";
         const auto temp = dir.path / "1.json.1-0.tmp";
-        std::ofstream(temp) << "first";
+        write_file(temp, "first");
         CHECK(place_new_file(temp, file, how) == NewFile::Written);
         CHECK(read_file(file) == "first");
         CHECK_FALSE(fs::exists(temp));
         // One there already stays as it was.
-        std::ofstream(temp) << "second";
+        write_file(temp, "second");
         CHECK(place_new_file(temp, file, how) == NewFile::There);
         CHECK(read_file(file) == "first");
         CHECK(fs::exists(temp));
@@ -316,7 +314,7 @@ TEST_CASE("A link refused as there already, though it was made, is a new file wr
     TempDir dir;
     const auto file = dir.path / "1.json";
     const auto temp = dir.path / "1.json.1-0.tmp";
-    std::ofstream(temp) << "entry";
+    write_file(temp, "entry");
     REQUIRE(::link(temp.c_str(), file.c_str()) == 0);
     CHECK(seventhslide::util::detail::place_new_file(temp, file, Placement::Link) == NewFile::Written);
     CHECK(read_file(file) == "entry");
@@ -331,12 +329,12 @@ TEST_CASE("A file moved to a new name never replaces one there", "[util][atomic_
     TempDir dir;
     const auto staged = dir.path / ".staged";
     const auto file = dir.path / "song.xml";
-    std::ofstream(staged, std::ios::binary) << "new";
+    write_file(staged, "new");
     REQUIRE(move_new_file_durably(staged, file) == NewFile::Written);
     CHECK(read_file(file) == "new");
     CHECK_FALSE(fs::exists(staged));
 
-    std::ofstream(staged, std::ios::binary) << "newer";
+    write_file(staged, "newer");
     CHECK(move_new_file_durably(staged, file) == NewFile::There);
     CHECK(read_file(file) == "new");
     CHECK(read_file(staged) == "newer");  // left where it was, for the caller

@@ -10,7 +10,6 @@
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 
 using seventhslide::library::ConsoleStore;
 using seventhslide::library::StackIds;
@@ -64,8 +63,7 @@ TEST_CASE("ConsoleStore forgets the stacks a library no longer has", "[library][
 
     // The last one gone, the library leaves the file.
     REQUIRE(store.keep_only_stacks("default", {}));
-    std::ifstream in(store.file());
-    const auto doc = nlohmann::json::parse(in);
+    const auto doc = nlohmann::json::parse(file_bytes(store.file()));
     CHECK(doc.at("libraries").size() == 1);
     CHECK(doc.at("libraries").contains("kids"));
 }
@@ -74,11 +72,9 @@ TEST_CASE("ConsoleStore reads only what is a stack id", "[library][console]")
 {
     const TempDir tmp;
     const ConsoleStore store(tmp.path);
-    {
-        std::ofstream out(store.file());
-        out << R"({"version": 1, "libraries": {"default": {"preview_stacks": ["main", 7, ""]},)"
-            << R"( "kids": {"preview_stacks": "main"}, "odd": 3}})";
-    }
+    write_file_bytes(store.file(),
+                     R"({"version": 1, "libraries": {"default": {"preview_stacks": ["main", 7, ""]},)"
+                     R"( "kids": {"preview_stacks": "main"}, "odd": 3}})");
     CHECK(store.preview_stacks("default") == StackIds{"main"});
     CHECK(store.preview_stacks("kids").empty());
     CHECK(store.preview_stacks("odd").empty());
