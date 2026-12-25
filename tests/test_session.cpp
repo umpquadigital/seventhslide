@@ -108,7 +108,7 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
 
         REQUIRE(session.focused_stack().program.player().total_lines()
                 == oracle.at("player").at("total_lines").get<int>());
-        REQUIRE(session.focused_stack().program.player().all_lines()
+        REQUIRE(session.focused_stack().program.last_build().player.all_lines
                 == oracle.at("player").at("all_lines").get<std::vector<std::string>>());
 
         const auto& rt = session.focused_stack().program.last_build().outputs.at(0);
@@ -235,7 +235,7 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
 
     REQUIRE(session.select_service_item(1));
     REQUIRE(session.focused_stack().program.last_build().kind == seventhslide::build::BuildKind::Freeform);
-    REQUIRE(session.focused_stack().program.player().all_line_labels() == std::vector<std::string>{"1"});
+    REQUIRE(session.focused_stack().program.last_build().player.all_line_labels == std::vector<std::string>{"1"});
     REQUIRE_FALSE(session.focused_stack().program.last_build().outputs[0].compiled_slides[0].objects.empty());
 
     REQUIRE_FALSE(session.select_service_item(99));
@@ -353,7 +353,7 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Bible);
     REQUIRE(session.focused_stack().program.bible_mode_active());
     REQUIRE(session.focused_stack().program.player().total_lines() >= 1);
-    REQUIRE(session.focused_stack().program.player().all_line_labels().at(0) == "3:16");
+    REQUIRE(session.focused_stack().program.last_build().player.all_line_labels.at(0) == "3:16");
     REQUIRE(session.focused_stack().program.scene_extras().values.at("reference") == "John 3:16");
     REQUIRE(session.focused_stack().program.scene_extras().values.at("version") == "KJV");
 
@@ -678,7 +678,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     REQUIRE(session.focused_stack().program.freeform_mode_active());
     REQUIRE(session.focused_stack().program.last_build().kind == seventhslide::build::BuildKind::Freeform);
     REQUIRE(session.focused_stack().program.player().total_lines() == 3);
-    REQUIRE(session.focused_stack().program.player().all_line_labels() == std::vector<std::string>{"1", "2", "3"});
+    REQUIRE(session.focused_stack().program.last_build().player.all_line_labels == std::vector<std::string>{"1", "2", "3"});
 
     REQUIRE(session.focused_stack().program.last_build().outputs[0].line_to_slide == std::vector<int>({0, 1, 2}));
     REQUIRE(session.focused_stack().program.last_build().outputs[1].line_to_slide == std::vector<int>({0, 1, 2}));

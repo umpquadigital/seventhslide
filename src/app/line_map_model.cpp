@@ -99,7 +99,7 @@ std::vector<bool> LineMapModel::find_section_starts() const
     const auto& outputs = stack.last_build().outputs;
     const auto* sections = !outputs.empty() && outputs.front().verse_indices.size() >= rows
                                ? &outputs.front() : nullptr;
-    const auto& labels = player.all_line_labels();
+    const auto& labels = stack.last_build().player.all_line_labels;
     const auto differs = [&](std::size_t row) {
         if (sections != nullptr) {
             const int a = sections->verse_indices[row - 1];
@@ -183,10 +183,11 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     case RichTextRole:
         return styled_text(line_spans(urow));
     case LabelRole: {
-        if (urow >= player.all_line_labels().size()) {
+        const auto& labels = shown().last_build().player.all_line_labels;
+        if (urow >= labels.size()) {
             return QString{};
         }
-        QString label = QString::fromStdString(player.all_line_labels()[urow]);
+        QString label = QString::fromStdString(labels[urow]);
         if (label.size() > 5) {
             label = label.left(3) + QStringLiteral("..");
         }
@@ -227,18 +228,18 @@ QHash<int, QByteArray> LineMapModel::roleNames() const
 
 model::RichLine LineMapModel::line_spans(std::size_t row) const
 {
-    const auto& player = shown().player();
-    if (row >= player.all_lines().size()) {
+    const auto& built = shown().last_build().player;
+    if (row >= built.all_lines.size()) {
         return {};
     }
-    auto spans = model::parse_inline_markup(player.all_lines()[row]);
+    auto spans = model::parse_inline_markup(built.all_lines[row]);
     // A Bible chunk keeps its leading "ch:v " for layout measuring, but the
     // label already shows that reference.
-    if (row < player.all_line_labels().size()) {
+    if (row < built.all_line_labels.size()) {
         static const QRegularExpression k_bible_ref_prefix(QStringLiteral(R"(^(\d+:\d+)\s+)"));
         const QString plain = QString::fromStdString(model::plain_text(spans));
         const auto m = k_bible_ref_prefix.match(plain);
-        const QString label = QString::fromStdString(player.all_line_labels()[row]);
+        const QString label = QString::fromStdString(built.all_line_labels[row]);
         if (m.hasMatch() && label.startsWith(m.captured(1))) {
             drop_leading_bytes(spans, static_cast<std::size_t>(m.captured(0).toUtf8().size()));
         }
@@ -284,7 +285,8 @@ void LineMapModel::reload()
     // The same lines (an edit elsewhere in the library, another computer's
     // sync): read again where they are, and the list stays where it is.
     const auto& stack = shown();
-    auto rows = stack.image_mode_active() ? stack.image_playlist().images : stack.player().all_lines();
+    auto rows = stack.image_mode_active() ? stack.image_playlist().images
+                                          : stack.last_build().player.all_lines;
     if (!rows.empty() && rows == shown_) {
         emit dataChanged(index(0), index(rowCount() - 1));
         return;

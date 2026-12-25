@@ -45,26 +45,15 @@ struct OutputNavState {
  */
 class PlayerController {
 public:
-    /// Replace line lists + maps from a rebuild. Resets cursor to 0 and syncs indices.
+    /// Take the maps and the line count of a rebuild. Resets cursor to 0 and syncs indices.
     void apply_build_result(const build::SlideBuildResult& built);
 
     /// Install maps directly (``apply_build_result`` passes a rebuild's; tests
     /// pass their own). Resets cursor to 0.
-    void reset_maps(std::vector<OutputNavState> outputs,
-                    int total_lines,
-                    std::vector<std::string> all_lines = {},
-                    std::vector<std::string> all_line_labels = {});
+    void reset_maps(std::vector<OutputNavState> outputs, int total_lines);
 
     [[nodiscard]] int line_cursor() const noexcept { return line_cursor_; }
     [[nodiscard]] int total_lines() const noexcept { return total_lines_; }
-    [[nodiscard]] const std::vector<std::string>& all_lines() const noexcept
-    {
-        return all_lines_;
-    }
-    [[nodiscard]] const std::vector<std::string>& all_line_labels() const noexcept
-    {
-        return all_line_labels_;
-    }
     [[nodiscard]] const std::vector<OutputNavState>& outputs() const noexcept
     {
         return outputs_;
@@ -130,8 +119,6 @@ private:
 
     int line_cursor_ = 0;
     int total_lines_ = 0;
-    std::vector<std::string> all_lines_;
-    std::vector<std::string> all_line_labels_;
     std::vector<OutputNavState> outputs_;
 };
 

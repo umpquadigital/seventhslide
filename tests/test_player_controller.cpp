@@ -35,13 +35,7 @@ PlayerController controller_from_maps(const json& maps, int total_lines)
         outs.push_back(std::move(oc));
     }
     PlayerController p;
-    std::vector<std::string> lines;
-    std::vector<std::string> labels;
-    for (int i = 0; i < total_lines; ++i) {
-        lines.push_back("L" + std::to_string(i));
-        labels.push_back("v" + std::to_string(i));
-    }
-    p.reset_maps(std::move(outs), total_lines, std::move(lines), std::move(labels));
+    p.reset_maps(std::move(outs), total_lines);
     return p;
 }
 
