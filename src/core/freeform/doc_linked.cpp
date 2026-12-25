@@ -136,11 +136,14 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     return obj.verse_ref_look.empty() ? default_ref_style() : first_char_style(obj.verse_ref_look);
 }
 
-/// ``markup`` with ``obj``'s bold, italic and underline on its runs, where it has
-/// a style of its own and so would not otherwise take them (``styled_line``).
-[[nodiscard]] std::string with_box_flags(const Object& obj, std::string markup)
+/// ``markup`` with ``obj``'s bold, italic and underline (``line_flags``) on its runs,
+/// where it has a style of its own and so would not otherwise take them
+/// (``styled_line``).
+[[nodiscard]] std::string with_box_flags(const Object& obj, std::string markup,
+                                         bool upcoming = false)
 {
-    if (!obj.bold && !obj.italic && !obj.underline) {
+    const auto flags = line_flags(obj, upcoming);
+    if (!flags.bold && !flags.italic && !flags.underline) {
         return markup;
     }
     auto lines = model::parse_markup_lines(markup);
@@ -153,9 +156,9 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     }
     for (auto& line : lines) {
         for (auto& run : line) {
-            run.style.bold = run.style.bold || obj.bold;
-            run.style.italic = run.style.italic || obj.italic;
-            run.style.underline = run.style.underline || obj.underline;
+            run.style.bold = run.style.bold || flags.bold;
+            run.style.italic = run.style.italic || flags.italic;
+            run.style.underline = run.style.underline || flags.underline;
         }
     }
     return model::format_markup_lines(lines);
@@ -244,6 +247,15 @@ bool continues_line(const Deck& deck, const Cue& cue, bool& owed)
     return true;
 }
 
+LineFlags line_flags(const Object& obj, bool upcoming)
+{
+    if (!upcoming) {
+        return {obj.bold, obj.italic, obj.underline};
+    }
+    return {obj.upcoming_bold.value_or(obj.bold), obj.upcoming_italic.value_or(obj.italic),
+            obj.upcoming_underline.value_or(obj.underline)};
+}
+
 std::string cue_text_markup(const Cue& cue)
 {
     return layout::take_chord_marks(cue.text).markup;
@@ -286,11 +298,11 @@ bool linked_overlay_matches(std::string_view cue_text, std::string_view overlay_
         == strip_newlines(markup_plain_joined(overlay_markup));
 }
 
-std::string box_cue_markup(const Deck& deck, const Object& obj, const Cue& cue)
+std::string box_cue_markup(const Deck& deck, const Object& obj, const Cue& cue, bool upcoming)
 {
     const auto ref = shown_ref(deck, cue);
     const std::string body = cue_text_markup(cue);
-    return with_box_flags(obj, ref ? ref_then_body(*ref, ref_look(obj), body) : body);
+    return with_box_flags(obj, ref ? ref_then_body(*ref, ref_look(obj), body) : body, upcoming);
 }
 
 std::string effective_cue_markup(const Deck& deck, const Object& obj, const Cue& cue)

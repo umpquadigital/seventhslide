@@ -1250,7 +1250,7 @@ TEST_CASE("Saved as Freeform, a wrapped line of a bold box is bold from end to e
     CHECK(linked_box(doc.decks[0].slides[0]).cue_overlays.empty());
 }
 
-TEST_CASE("Saved as Freeform, an active line with a styled word keeps its own bold and underline",
+TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underline of their own type",
           "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
@@ -1270,6 +1270,13 @@ TEST_CASE("Saved as Freeform, an active line with a styled word keeps its own bo
         CHECK(run.style.bold == bold);
         CHECK(run.style.underline == bold);
         CHECK(run.style.italic == (run.text == "active"));
+    }
+    // The line that follows is in the box's type, not the active line's.
+    REQUIRE(seventhslide::model::plain_text(box.lines[1]) == "A second line");
+    for (const auto& run : box.lines[1]) {
+        INFO(run.text);
+        CHECK(run.style.bold == !bold);
+        CHECK_FALSE(run.style.underline);
     }
 }
 

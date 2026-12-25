@@ -167,8 +167,10 @@ inline constexpr int k_cue_ref_size_pct = 60;
 /// ``cue`` as ``obj`` draws it with no overlay of it: the number in the box's look
 /// (``Object::verse_ref_look``), and where that or the cue's own text gives the
 /// line a style, the box's bold, italic and underline on its runs, which a styled
-/// line does not otherwise take (``layout::styled_line``).
-[[nodiscard]] std::string box_cue_markup(const Deck& deck, const Object& obj, const Cue& cue);
+/// line does not otherwise take (``layout::styled_line``). ``upcoming``: as a cue
+/// that follows the slide's own, with the box's upcoming flags in place of these.
+[[nodiscard]] std::string box_cue_markup(const Deck& deck, const Object& obj, const Cue& cue,
+                                         bool upcoming = false);
 
 /// Overlay markup for this cue, or ``box_cue_markup`` when missing / mismatched.
 [[nodiscard]] std::string effective_cue_markup(const Deck& deck, const Object& obj,

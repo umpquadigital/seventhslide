@@ -47,23 +47,6 @@ namespace {
     return box;
 }
 
-/// The bold, italic and underline a line with no style of its own takes: the
-/// box's, or for a follow cue the upcoming ones the box sets.
-struct LineFlags {
-    bool bold = false;
-    bool italic = false;
-    bool underline = false;
-};
-
-[[nodiscard]] LineFlags line_flags(const Object& obj, bool upcoming)
-{
-    if (!upcoming) {
-        return {obj.bold, obj.italic, obj.underline};
-    }
-    return {obj.upcoming_bold.value_or(obj.bold), obj.upcoming_italic.value_or(obj.italic),
-            obj.upcoming_underline.value_or(obj.underline)};
-}
-
 void append_markup_lines(std::vector<model::RichLine>& out, std::string_view text,
                          LineFlags flags, const std::map<std::string, std::string>& values)
 {
@@ -110,7 +93,7 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
 {
     std::vector<model::RichLine> lines;
     std::string markup =
-        upcoming ? box_cue_markup(deck, obj, cue) : effective_cue_markup(deck, obj, cue);
+        upcoming ? box_cue_markup(deck, obj, cue, true) : effective_cue_markup(deck, obj, cue);
     // Chords with no words are nothing to a box that hides chords: not a blank
     // line, which a cue with neither is.
     if (!chords && markup.empty() && !cue_display_chords(deck, cue).empty()) {
@@ -533,7 +516,7 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
     for (int c = span.first_cue; c <= last_shown; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         const bool upcoming = c > span.last_cue;
-        auto cue_lines = model::parse_markup_lines(upcoming ? box_cue_markup(deck, obj, cue)
+        auto cue_lines = model::parse_markup_lines(upcoming ? box_cue_markup(deck, obj, cue, true)
                                                             : effective_cue_markup(deck, obj, cue));
         if (upcoming) {
             for (auto& line : cue_lines) {
