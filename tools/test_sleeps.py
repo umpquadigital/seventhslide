@@ -89,7 +89,6 @@ ALLOWED = {
     "test_discovery.cpp": (27500, 0, "Reach's forgetting, on intervals the tests shorten, what must "
                                      "not be heard, tried or introduced, and the settles of its "
                                      "computers' links (settle, settle_all: 250 ms each)"),
-    "test_facade_library.cpp": (50, 0, "the shipped Bibles' copy let settle before a count"),
     "test_facade_media.cpp": (500, 0, "the thumbnail warmer's look for a file not there, which "
                                       "changes nothing"),
     "test_facade_playback.cpp": (2650, 0, "a paused clock and a background that must not move or "
