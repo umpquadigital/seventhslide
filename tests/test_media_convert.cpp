@@ -211,6 +211,34 @@ TEST_CASE("A video's ffmpeg command follows its choices", "[convert]")
     CHECK(has(args, "-an"));
 }
 
+TEST_CASE("A video with an odd side is cropped to even ones for the codecs that need them",
+          "[convert]")
+{
+    MediaProbe wide = hd_video();
+    wide.width = 1919;
+    MediaProbe high = hd_video();
+    high.height = 1081;
+    constexpr std::string_view k_crop = "crop=trunc(iw/2)*2:trunc(ih/2)*2";
+    VideoConvert choice{.format = VideoFormat::Mkv};
+    for (const VideoCodec codec : {VideoCodec::Auto, VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1}) {
+        INFO(codec_key(codec));
+        choice.video_codec = codec;
+        CHECK(has(ffmpeg_args(choice, wide, "/m/in.mov", "/m/out"), "-vf", k_crop));
+        CHECK(has(ffmpeg_args(choice, high, "/m/in.mov", "/m/out"), "-vf", k_crop));
+    }
+    for (const VideoCodec codec : {VideoCodec::Vp9, VideoCodec::ProRes, VideoCodec::Copy}) {
+        INFO(codec_key(codec));
+        choice.video_codec = codec;
+        CHECK_FALSE(has(ffmpeg_args(choice, wide, "/m/in.mov", "/m/out"), "-vf"));
+    }
+    // Scaled, its sides come out even by that.
+    choice.video_codec = VideoCodec::H264;
+    choice.height = 720;
+    const auto args = ffmpeg_args(choice, high, "/m/in.mov", "/m/out");
+    CHECK(has(args, "-vf", "scale=-2:720"));
+    CHECK_FALSE(has(args, k_crop));
+}
+
 TEST_CASE("A tall video is named, and scaled, by its shorter side", "[convert]")
 {
     // A phone's 1080p, held upright.
@@ -916,6 +944,20 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const auto made = convert(smaller, upright, sideways, ".import-turned.part");
     CHECK(made.width == 48);
     CHECK(made.height == 64);
+
+    // Odd sides, which H.264 holds in this source's 4:4:4 but not in 4:2:0.
+    const fs::path odd = tmp.path / "odd.mp4";
+    REQUIRE(run_tool(ffmpeg->path,
+                     {"-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
+                      "testsrc=duration=1:size=127x95:rate=10", "-c:v", "libx264", "-pix_fmt",
+                      "yuv444p", odd.string()}));
+    const auto odd_probe = probed(odd);
+    CHECK(odd_probe.width == 127);
+    const fs::path evened = tmp.path / ".import-evened.part";
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(VideoConvert{}, odd_probe, odd, evened)));
+    const auto even = probed(evened);
+    CHECK(even.width == 126);
+    CHECK(even.height == 94);
 
     // A video's sound, as it is, into M4A: no picture, no re-encoding.
     AudioConvert extract{.format = AudioFormat::M4a, .codec = AudioCodec::Copy};
