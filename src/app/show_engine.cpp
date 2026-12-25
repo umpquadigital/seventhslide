@@ -240,17 +240,18 @@ void ShowEngine::on_clock_tick()
     // Only the time or a timer moved, and only on the outputs showing a
     // clock: recompose those.
     bool any = false;
+    std::vector<scene::SharedSceneFrame> frames;
     for (const auto& [output_id, frame] : shown_frames_) {
         if (!render::scene_frame_has_clock(*frame)) {
             continue;
         }
         any = true;
         if (auto fresh = session_.scene_frame(output_id)) {
-            presented_frames_.push_back(scene::share_frame(std::move(*fresh)));
+            frames.push_back(scene::share_frame(std::move(*fresh)));
         }
     }
     if (any) {
-        publish_frames(false);
+        publish_frames(frames, false);
     }
 }
 
@@ -265,11 +266,12 @@ void ShowEngine::present()
     // Compose once for this pass; every destination of an output, its preview
     // included, draws from the one presenter these go to, and the theme's
     // background video is found in the same frames.
+    std::vector<scene::SharedSceneFrame> frames;
     for (auto& frame : session_.scene_frames()) {
-        presented_frames_.push_back(scene::share_frame(std::move(frame)));
+        frames.push_back(scene::share_frame(std::move(frame)));
     }
-    playback_->sync_background_video(presented_frames_);
-    publish_frames(true);
+    playback_->sync_background_video(frames);
+    publish_frames(frames, true);
     prefetch_neighbour_images();
     emit composed();
 }
@@ -346,21 +348,20 @@ std::set<std::string> ShowEngine::live_media() const
     return out;
 }
 
-void ShowEngine::publish_frames(bool every_output)
+void ShowEngine::publish_frames(const std::vector<scene::SharedSceneFrame>& frames, bool every_output)
 {
     if (every_output) {
         shown_frames_.clear();
     }
-    for (const auto& frame : presented_frames_) {
+    for (const auto& frame : frames) {
         shown_frames_.insert_or_assign(frame->output_id, frame);
     }
     if (host_ != nullptr) {
         // Before the emit, so whatever it prompts sees the destinations
         // already showing this pass.
-        host_->present_all(presented_frames_);
+        host_->present_all(frames);
     }
     emit framesChanged();
-    presented_frames_.clear();
 
     // The clock ticks while an output shows one, as the first of them changes.
     const auto now = QDateTime::currentDateTime();

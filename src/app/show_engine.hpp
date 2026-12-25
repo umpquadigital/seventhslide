@@ -158,12 +158,12 @@ signals:
     void composed();
 
 private:
-    /// Hand ``presented_frames_`` to the destinations (the operator's
-    /// previews draw from theirs), then run the clock tick while any output
-    /// shows a clock. ``every_output``: the pass composed every output, so
-    /// what any output showed before it is gone; otherwise it composed only
-    /// some.
-    void publish_frames(bool every_output);
+    /// Hand ``frames``, those a pass composed, to the destinations (the
+    /// operator's previews draw from theirs), then run the clock tick while
+    /// any output shows a clock. ``every_output``: the pass composed every
+    /// output, so what any output showed before it is gone; otherwise it
+    /// composed only some.
+    void publish_frames(const std::vector<scene::SharedSceneFrame>& frames, bool every_output);
     /// Warm the image slides either side of the live one, so moving to them
     /// does not hitch on a full decode.
     void prefetch_neighbour_images();
@@ -189,8 +189,6 @@ private:
     bool audience_outputs_enabled_ = false;
     QTimer* clock_tick_ = nullptr;
     bool present_queued_ = false;
-    /// Frames composed by the present pass in flight, for the destinations.
-    std::vector<scene::SharedSceneFrame> presented_frames_;
     /// What each output shows, by output id: the frames of the last full
     /// pass, and the clock ticks' since.
     std::map<std::string, scene::SharedSceneFrame, std::less<>> shown_frames_;
