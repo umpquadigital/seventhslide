@@ -99,11 +99,9 @@ public:
     /// side); empty when it keeps its own size or the size is unknown.
     Q_INVOKABLE [[nodiscard]] static QString scaledSize(int chosen, const QVariantMap& probe);
 
-    /// What a source of ``kind`` becomes with ``choice``: ``video``,
-    /// ``audio`` (a video made into sound, too) or ``image``; empty for a
-    /// choice that does not read.
-    Q_INVOKABLE [[nodiscard]] static QString outputKind(const QString& kind,
-                                                        const QVariantMap& choice);
+    /// What a source of ``kind`` becomes in ``format``: ``audio`` for a video
+    /// made into a sound format, else ``kind``.
+    Q_INVOKABLE [[nodiscard]] static QString outputKind(const QString& kind, const QString& format);
     /// The extension the new file gets (``.mp4``); empty for a choice that
     /// does not read.
     Q_INVOKABLE [[nodiscard]] static QString extension(const QString& kind,

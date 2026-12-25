@@ -91,8 +91,8 @@ public:
     /// the new file's title without its extension; empty, or for several
     /// files, each is titled by what changed. Returns a request id;
     /// ``convertFinished`` reports it once, from the event loop, when every
-    /// file is done: ``{ok, count, filenames, errors, kind}``, ``kind`` the
-    /// MediaKind the files went to, an error reading ``"<title>: <reason>"``.
+    /// file is done: ``{ok, filenames, errors}``, an error reading
+    /// ``"<title>: <reason>"``.
     Q_INVOKABLE qint64 convertMedia(seventhslide::app::MediaKindQml::Kind kind,
                                     const QStringList& filenames,
                                     const QVariantMap& choice,
@@ -123,7 +123,6 @@ private:
         int pending = 0;
         QStringList filenames;
         QStringList errors;
-        db::MediaKind out_kind = db::MediaKind::Video;
     };
 
     /// One file's conversion: read, then written, then taken in.

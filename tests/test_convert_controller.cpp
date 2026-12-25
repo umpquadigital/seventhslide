@@ -217,7 +217,6 @@ TEST_CASE("A video made into sound lands in Audio, in the folder given", "[app][
                                     false, folder);
     INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    CHECK(result.value(QStringLiteral("kind")).toInt() == MediaKindQml::Audio);
     const std::string made =
         result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
     CHECK(made.ends_with(".m4a"));
@@ -267,7 +266,7 @@ TEST_CASE("A failed conversion leaves nothing behind and says why", "[app][conve
                 "echo 'No space left on device' >&2\necho 'more detail' >&2\nexit 1\n");
     const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true);
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
-    CHECK(result.value(QStringLiteral("count")).toInt() == 0);
+    CHECK(result.value(QStringLiteral("filenames")).toStringList().isEmpty());
     const auto errors = result.value(QStringLiteral("errors")).toStringList();
     REQUIRE(errors.size() == 1);
     CHECK(errors.front() == QStringLiteral("clip.mp4: No space left on device"));
@@ -589,6 +588,17 @@ TEST_CASE("The dialog's formats are ones a choice reads", "[app][convert]")
     CHECK(jpeg.value(QStringLiteral("value")).toString() == QStringLiteral("jpg"));
     CHECK(jpeg.value(QStringLiteral("label")).toString() == QStringLiteral("JPEG"));
     CHECK(ConvertText::formats(QStringLiteral("text")).isEmpty());
+}
+
+TEST_CASE("A video in a sound format becomes a sound, and anything else stays what it is", "[app][convert]")
+{
+    const auto becomes = [](const char* kind, const char* format) {
+        return ConvertText::outputKind(QString::fromLatin1(kind), QString::fromLatin1(format)).toStdString();
+    };
+    CHECK(becomes("video", "mp3") == "audio");
+    CHECK(becomes("video", "webm") == "video");
+    CHECK(becomes("audio", "mp3") == "audio");
+    CHECK(becomes("image", "png") == "image");
 }
 
 TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",

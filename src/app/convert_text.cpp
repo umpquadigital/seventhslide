@@ -247,19 +247,14 @@ QVariantList ConvertText::details(const QString& kind, const QVariantMap& probe)
     return out;
 }
 
-QString ConvertText::outputKind(const QString& kind, const QVariantMap& choice)
+QString ConvertText::outputKind(const QString& kind, const QString& format)
 {
-    const auto parsed = choice_from_map(kind, choice);
-    if (!parsed) {
-        return {};
+    if (kind != QLatin1String("video")) {
+        return kind;
     }
-    if (std::holds_alternative<media::AudioConvert>(*parsed)) {
-        return QStringLiteral("audio");
-    }
-    if (std::holds_alternative<media::ImageConvert>(*parsed)) {
-        return QStringLiteral("image");
-    }
-    return QStringLiteral("video");
+    const auto choice = choice_of_format(format);
+    const bool sound = choice && std::holds_alternative<media::AudioConvert>(*choice);
+    return sound ? QStringLiteral("audio") : kind;
 }
 
 QString ConvertText::extension(const QString& kind, const QVariantMap& choice)
