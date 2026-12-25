@@ -536,6 +536,21 @@ TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]
           == QStringList{QStringLiteral("song"), QStringLiteral("bible")});
 }
 
+TEST_CASE("A theme list gives each theme's tags by the tag rule, however they are stored",
+          "[app][theme]")
+{
+    MemoryFacade facade;
+    auto main = make_main();
+    main.song_themes = {{.id = "t1", .name = "Evening", .tags = {" Live", "live", "", "STAGE"}}};
+    facade.set_outputs({main});
+
+    const auto themes =
+        facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    REQUIRE(themes.size() == 1);
+    CHECK(themes.front().toMap().value(QStringLiteral("tags")).toStringList()
+          == QStringList{QStringLiteral("live"), QStringLiteral("stage")});
+}
+
 TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[app]")
 {
     MemoryFacade facade;

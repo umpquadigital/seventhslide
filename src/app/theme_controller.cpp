@@ -58,8 +58,9 @@ QString unknown_theme_kind()
 /// of one reads it, and it is the whole design.
 enum class WithStyle : bool { No, Yes };
 
-/// ``t`` for QML, its style (when asked for) as stored: a theme is kept on
-/// its output's canvas, and the designer edits what is stored.
+/// ``t`` for QML, its tags by the tag rule and its style (when asked for) as
+/// stored: a theme is kept on its output's canvas, and the designer edits what
+/// is stored.
 QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style = WithStyle::Yes)
 {
     QVariantMap m;
@@ -69,8 +70,7 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
         m.insert(QStringLiteral("style"), to_qvariant(t.style));
     }
     QStringList tags;
-    tags.reserve(static_cast<int>(t.tags.size()));
-    for (const auto& tag : t.tags) {
+    for (const auto& tag : theme::normalize_theme_tags(nlohmann::json(t.tags))) {
         tags.push_back(QString::fromStdString(tag));
     }
     m.insert(QStringLiteral("tags"), tags);
@@ -736,15 +736,6 @@ try {
 void ThemeController::drop_draft_upload(qint64 request_id)
 {
     dropped_drafts_.insert(request_id);
-}
-
-QStringList ThemeController::normalizeTags(const QVariant& raw) const
-{
-    QStringList out;
-    for (const auto& tag : theme::normalize_theme_tags(to_json(raw))) {
-        out.push_back(QString::fromStdString(tag));
-    }
-    return out;
 }
 
 QStringList ThemeController::songChangeLooks(const QString& outputName,
