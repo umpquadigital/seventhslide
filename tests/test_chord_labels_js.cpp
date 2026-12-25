@@ -4,31 +4,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qml.hpp"
+#include "js_probe.hpp"
 
-#include <QMetaObject>
 #include <QString>
-#include <QUrl>
 #include <QVariant>
 #include <QVariantMap>
 
-namespace {
-
-QUrl probe_url()
-{
-    return QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR)
-                               + QStringLiteral("/js/ChordLabelsProbe.qml"));
-}
-
-}  // namespace
+using seventhslide::test::run_js;
 
 TEST_CASE("ChordLabels.js: a label moves along only where it would run into the one before",
           "[ui][chords]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "ChordLabels.js" as ChordLabels
+    const QVariantMap r = run_js(R"(
 QtObject {
     function run() {
         return {
@@ -52,11 +39,7 @@ QtObject {
         }
     }
 }
-)",
-                                  probe_url());
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(probe, "run", Q_RETURN_ARG(QVariant, out)));
-    const QVariantMap r = out.toMap();
+)");
     const auto text = [&r](const char* key) { return r.value(QLatin1String(key)).toString(); };
 
     CHECK(text("none").isEmpty());
