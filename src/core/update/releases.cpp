@@ -1,5 +1,6 @@
 #include "seventhslide/update/releases.hpp"
 
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/find.hpp"
@@ -408,12 +409,12 @@ constexpr util::Named<Channel> k_channel_names[] = {
 std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
                                                    const Repository& repo)
 {
-    const nlohmann::json j = nlohmann::json::parse(json_text, nullptr, false);
-    if (!j.is_array()) {
+    const auto j = json::parse_limited(json_text, json::k_max_depth);
+    if (!j || !j->is_array()) {
         return std::nullopt;
     }
     std::vector<Release> out;
-    for (const auto& el : j) {
+    for (const auto& el : *j) {
         if (auto release = release_of(el, repo)) {
             out.push_back(std::move(*release));
         }
@@ -425,7 +426,8 @@ std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
 
 std::optional<Release> parse_release(std::string_view json_text, const Repository& repo)
 {
-    return release_of(nlohmann::json::parse(json_text, nullptr, false), repo);
+    const auto j = json::parse_limited(json_text, json::k_max_depth);
+    return j ? release_of(*j, repo) : std::nullopt;
 }
 
 std::string_view channel_name(Channel channel) noexcept
