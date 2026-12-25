@@ -119,19 +119,8 @@ std::pair<Node*, std::size_t> find_parent(Node& n, std::string_view id)
     return {nullptr, 0};
 }
 
-void remove_leaf(Node& n, std::string_view id)
-{
-    if (n.is_leaf()) {
-        return;
-    }
-    std::erase_if(n.children, [id](const Node& c) { return c.is_leaf() && c.id == id; });
-    for (auto& c : n.children) {
-        remove_leaf(c, id);
-    }
-}
-
-/// Splits put tidy: an empty one goes, one with a single child is that
-/// child, and one going the same way as its parent gives its children to it.
+/// Splits put tidy: one with a single child is that child, and one going the
+/// same way as its parent gives its children to it.
 void normalize(Node& n)
 {
     if (n.is_leaf()) {
@@ -140,9 +129,6 @@ void normalize(Node& n)
     std::vector<Node> kids;
     for (auto& c : n.children) {
         normalize(c);
-        if (!c.is_leaf() && c.children.empty()) {
-            continue;
-        }
         if (!c.is_leaf() && c.children.size() == 1) {
             Node only = std::move(c.children.front());
             only.weight = c.weight;
@@ -363,9 +349,6 @@ void lay(const Node& n, DockState::Rect r, bool in_row, const std::string& path,
             vis.push_back(i);
         }
     }
-    if (vis.empty()) {
-        return;
-    }
     const bool row = n.axis == Axis::Row;
     const int count = static_cast<int>(vis.size());
     const int len = std::max(0, (row ? r.width : r.height) - (count - 1) * m.line);
@@ -573,8 +556,8 @@ bool DockState::move(std::string_view id, std::string_view target, Edge edge)
     if (id == k_controller || id == target) {
         return false;
     }
-    const Node* moving_now = find(id);
-    if (moving_now == nullptr) {
+    const auto [parent, at] = find_parent(root, id);
+    if (parent == nullptr) {
         return false;
     }
     if (!target.empty()) {
@@ -584,8 +567,8 @@ bool DockState::move(std::string_view id, std::string_view target, Edge edge)
         }
     }
     const DockState was = *this;
-    Node moving = *moving_now;
-    remove_leaf(root, id);
+    Node moving = parent->children[at];
+    parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(at));
     normalize_root(root);
     moving.shown = true;
     moving.weight = 1.0;
@@ -642,7 +625,6 @@ bool DockState::resize_line(std::string_view path, int before, int after, int be
     if (folded(a) || folded(b)) {
         return false;
     }
-    const DockState was = *this;
     const int px = std::clamp(before_px, 0, total_px);
     const auto extent = [](int v) { return std::clamp(v, 1, k_max_extent); };
     const bool a_flex = contains(a, k_controller);
@@ -661,7 +643,7 @@ bool DockState::resize_line(std::string_view path, int before, int after, int be
         a.weight = total * f;
         b.weight = total - a.weight;
     }
-    return *this != was;
+    return true;
 }
 
 DockState::Geometry DockState::layout(int width, int height, const Metrics& metrics) const
