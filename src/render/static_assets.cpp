@@ -8,6 +8,8 @@
 namespace seventhslide::render {
 namespace {
 
+constexpr std::string_view k_prefix = "/static/";
+
 [[nodiscard]] bool is_safe_static_char(char c) noexcept
 {
     // Allow spaces and () - common in imported media filenames. Still reject
@@ -22,11 +24,7 @@ namespace {
 std::optional<std::string> safe_static_url(std::string_view url)
 {
     url = util::trim_view(url);
-    if (url.empty()) {
-        return std::nullopt;
-    }
-    constexpr std::string_view k_prefix = "/static/";
-    if (url.size() <= k_prefix.size() || url.substr(0, k_prefix.size()) != k_prefix) {
+    if (url.size() <= k_prefix.size() || !url.starts_with(k_prefix)) {
         return std::nullopt;
     }
     if (!std::all_of(url.begin(), url.end(), is_safe_static_char)) {
@@ -51,16 +49,11 @@ std::optional<std::filesystem::path> resolve_static_asset(
         return std::nullopt;
     }
     // "/static/theme_backgrounds/a.png" -> "theme_backgrounds/a.png"
-    const fs::path rel = fs::path(safe->substr(std::string("/static/").size()));
-    if (rel.empty() || rel.is_absolute()) {
-        return std::nullopt;
-    }
+    const fs::path rel = safe->substr(k_prefix.size());
     const fs::path candidate = static_root / rel;
-    if (!platform::Paths::path_is_within(candidate, static_root)) {
-        return std::nullopt;
-    }
     std::error_code ec;
-    if (!fs::is_regular_file(candidate, ec) || ec) {
+    if (rel.is_absolute() || !platform::Paths::path_is_within(candidate, static_root)
+        || !fs::is_regular_file(candidate, ec)) {
         return std::nullopt;
     }
     return candidate;
