@@ -245,7 +245,7 @@ void list_live_sources(Listing& l)
     // Read again while a client shows them; looked for until then.
     live->keep_searching_for(k_live_lease);
     const auto thumbs = live->thumbnails_revision();
-    for (const QVariant& entry : live->sources()) {
+    for (const QVariant& entry : live->library_sources()) {
         const QVariantMap source = entry.toMap();
         const auto said = [&source](const char* key) {
             return source.value(QLatin1String(key)).toString().toStdString();

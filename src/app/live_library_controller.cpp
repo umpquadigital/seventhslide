@@ -196,11 +196,12 @@ QString LiveLibraryController::signal_of(const std::string& key) const
     return !ok ? QString() : *ok ? QStringLiteral("ok") : QStringLiteral("lost");
 }
 
-std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows() const
+std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows(
+    const std::vector<model::LiveSource>& sources) const
 {
     std::vector<LiveSourceListModel::Row> out;
-    out.reserve(found_.size());
-    for (const auto& s : found_) {
+    out.reserve(sources.size());
+    for (const auto& s : sources) {
         const auto key = model::live_source_key(s);
         out.push_back({.key = QString::fromStdString(key),
                        .kind = QString::fromStdString(s.kind),
@@ -220,9 +221,19 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows() const
 
 QVariantList LiveLibraryController::sources() const
 {
+    return source_maps(found_);
+}
+
+QVariantList LiveLibraryController::library_sources() const
+{
+    return source_maps(listed(false));
+}
+
+QVariantList LiveLibraryController::source_maps(const std::vector<model::LiveSource>& sources) const
+{
     QVariantList out;
     const auto live = live_sources_.keys();
-    for (const auto& row : source_rows()) {
+    for (const auto& row : source_rows(sources)) {
         const bool on = std::ranges::find(live, row.key.toStdString()) != live.end();
         out.push_back(QVariantMap{{QStringLiteral("kind"), row.kind},
                                   {QStringLiteral("name"), row.name},
@@ -249,7 +260,7 @@ void LiveLibraryController::setSearch(const QString& search)
 void LiveLibraryController::update_rows()
 {
     const db::SearchQuery query(search_.trimmed());
-    auto rows = source_rows();
+    auto rows = source_rows(found_);
     std::erase_if(rows, [&query](const LiveSourceListModel::Row& row) { return !query.matches(row.name); });
     rows_.set_rows(std::move(rows));
 }
@@ -517,18 +528,18 @@ void LiveLibraryController::refresh()
         });
 }
 
-void LiveLibraryController::take_found()
-try {
+std::vector<model::LiveSource> LiveLibraryController::listed(bool signage) const
+{
     // A signage machine shows what is on the network and the streams, and
     // its own devices for those named for it: not this computer's.
     std::vector<model::LiveSource> found;
     for (const auto& s : scanned_) {
-        if (!signage_
+        if (!signage
             || (s.kind != model::k_live_kind_device && s.kind != model::k_live_kind_decklink)) {
             found.push_back(s);
         }
     }
-    if (signage_) {
+    if (signage) {
         for (auto& source : saved(model::k_live_kind_device_specific)) {
             found.push_back(std::move(source));
         }
@@ -548,6 +559,12 @@ try {
     std::ranges::sort(found, [&](const auto& a, const auto& b) {
         return rank(a) != rank(b) ? rank(a) < rank(b) : a.name < b.name;
     });
+    return found;
+}
+
+void LiveLibraryController::take_found()
+try {
+    auto found = listed(signage_);
     bool changed = found != found_;
     if (changed) {
         found_ = std::move(found);

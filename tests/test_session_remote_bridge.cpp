@@ -2999,6 +2999,37 @@ TEST_CASE("Bridge: reading the Live tab looks for sources for a while",
     CHECK(QTest::qWaitFor([&] { return !live->searching(); }, 5000));
 }
 
+TEST_CASE("Bridge: the live sources are the library's with a signage program open",
+          "[app][remote][bridge][live]")
+{
+    MemoryFacade facade;
+    facade.set_outputs({make_output("Main")});
+    seventhslide::test::FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    auto* live = facade.liveLibrary();
+    live->set_finder([] {
+        return std::vector<seventhslide::model::LiveSource>{{"device", "Webcam", ""},
+                                                            {"ndi", "STAGE (Camera 1)", ""}};
+    });
+    REQUIRE_FALSE(live->addDeviceSpecific(QStringLiteral("Lobby camera")).contains(QStringLiteral("error")));
+    live->set_signage(true);
+    Remote bridge{facade};
+
+    const auto rows = bridge.library_page({.kind = "live-sources"})["rows"];
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0]["name"] == "STAGE (Camera 1)");
+    CHECK(rows[1]["name"] == "Webcam");
+    CHECK(rows[1]["kind"] == "device");
+    // One listed plays by its id.
+    CHECK(bridge.run(Command::LiveSourcePlay, {{"source", rows[1]["id"]}}));
+
+    // The Live tab lists what a signage machine can show.
+    const auto shown = live->sources();
+    REQUIRE(shown.size() == 2);
+    CHECK(shown[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("STAGE (Camera 1)"));
+    CHECK(shown[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Lobby camera"));
+}
+
 TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab",
           "[app][remote][bridge][live]")
 {
