@@ -17,7 +17,6 @@
 #include <chrono>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <thread>
 
@@ -25,6 +24,7 @@ namespace seventhslide::render {
 
 /**
  * libmpv player. Inject via ``Session::set_players``; Session never sees mpv types.
+ * Made, used and let go on the window's thread; a call from another is not safe.
  */
 class MpvMediaPlayer final : public media::IMediaPlayer {
 public:
