@@ -168,20 +168,19 @@ QString OutputWindowHost::add_destination(const QString& output_id, const QStrin
         }
     }
     const QString id = added.id;
-    announce_edit();
+    announce();
     return id;
 }
 
 bool OutputWindowHost::remove_destination(const QString& dest_id)
 {
-    last_error_.clear();
-    if (registry_.find(dest_id) == nullptr) {
+    if (find_to_edit(dest_id) == nullptr) {
         return false;
     }
     destroy_destination(dest_id);
     registry_.remove(dest_id);
     closed_.remove(dest_id);
-    announce_edit();
+    announce();
     return true;
 }
 
@@ -191,13 +190,8 @@ bool OutputWindowHost::move_destination(const QString& dest_id, int step)
     if (!registry_.move(dest_id, step)) {
         return false;
     }
-    announce_edit();
+    announce();
     return true;
-}
-
-void OutputWindowHost::announce_edit()
-{
-    announce(true);
 }
 
 void OutputWindowHost::announce(bool edited)
@@ -235,7 +229,7 @@ bool OutputWindowHost::commit(Destination& dest, bool reopen)
         destroy_destination(dest.id);
         ok = false;
     }
-    announce_edit();
+    announce();
     return ok;
 }
 
@@ -264,17 +258,11 @@ bool OutputWindowHost::set_destination_ignore_live(const QString& dest_id, bool 
         return true;
     }
     dest->ignore_live = ignore;
-    if (live_) {
-        // It sends either way.
-        announce_edit();
-        return true;
-    }
-    if (!ignore) {
+    // With Live on it sends either way.
+    if (!live_ && !ignore) {
         destroy_destination(dest_id);
-        announce_edit();
-        return true;
     }
-    return commit(*dest, dest->enabled);
+    return commit(*dest, !live_ && ignore && dest->enabled);
 }
 
 void OutputWindowHost::set_live(bool on)
@@ -311,8 +299,7 @@ bool OutputWindowHost::may_open(const Destination& dest) const
 
 bool OutputWindowHost::set_destination_screen(const QString& dest_id, const QString& screen_key)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Display) {
         return false;
     }
@@ -748,8 +735,7 @@ bool OutputWindowHost::set_destination_bmd_mode(const QString& dest_id, const QS
 
 bool OutputWindowHost::set_destination_name(const QString& dest_id, const QString& name)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
         return false;
     }
@@ -758,8 +744,7 @@ bool OutputWindowHost::set_destination_name(const QString& dest_id, const QStrin
         return true;
     }
     dest->name = trimmed;
-    announce_edit();
-    return true;
+    return commit(*dest, false);
 }
 
 void OutputWindowHost::refresh_ndi_runtime()
@@ -802,7 +787,7 @@ void OutputWindowHost::remove_output(const QString& output_id)
         closed_.remove(id);
     }
     surfaces_.forget_output(output_id);
-    announce_edit();
+    announce();
 }
 
 void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
