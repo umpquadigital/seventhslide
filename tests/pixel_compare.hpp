@@ -139,4 +139,18 @@ template <class Wanted>
     return count_ink_in(img, img.rect(), tol);
 }
 
+/// The smallest rectangle with all the ink in it; null when there is none.
+[[nodiscard]] inline QRect ink_box(const QImage& img, int tol = 8)
+{
+    QRect box;
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            if (!near_black(img.pixel(x, y), tol)) {
+                box |= QRect(x, y, 1, 1);
+            }
+        }
+    }
+    return box;
+}
+
 }  // namespace seventhslide::test

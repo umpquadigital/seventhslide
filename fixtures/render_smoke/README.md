@@ -10,5 +10,5 @@ Regenerate:
 SEVENTHSLIDE_UPDATE_RENDER_SMOKE=1 ./build/bin/seventhslide_tests_media "[render_smoke]"
 ```
 
-`tests/test_render_smoke.cpp` re-renders them and compares with an
-anti-aliasing tolerance.
+`tests/test_render_smoke.cpp` re-renders them and compares where
+the text is, to within 4 pixels: computers draw a font's edges a little apart.

@@ -2,12 +2,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
+#include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "scene_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/layout/background_fill.hpp>
-#include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -17,15 +18,16 @@
 
 #include <QColor>
 #include <QImage>
+#include <QRect>
 #include <QtGlobal>
 
-#include <filesystem>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
-using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::test::count_ink;
 using seventhslide::test::count_ink_in;
+using seventhslide::test::ink_box;
 using seventhslide::test::load_json;
 using seventhslide::test::mean_abs_diff;
 
@@ -39,10 +41,12 @@ struct RenderedSong {
     QImage image;
 };
 
-/// The first line of ``oracle``'s song on its output, or the output blanked.
+/// The first line of ``oracle``'s song on its output, or the output blanked:
+/// in the shipped fonts, the same on every computer.
 [[nodiscard]] RenderedSong render_song(const nlohmann::json& oracle, bool blank = false)
 {
-    ApproxTextMeasurer measurer;
+    seventhslide::test::ShippedFonts fonts;
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
     seventhslide::session::Session session(measurer);
     session.set_outputs({seventhslide::test::oc_from_oracle(oracle.at("outputs").at(0))});
 
@@ -62,8 +66,10 @@ struct RenderedSong {
         frame.background.type = seventhslide::layout::BackgroundType::Color;
         frame.background.color = "#000000";
     }
+    seventhslide::render::SceneResources resources;
+    resources.faces = &measurer.faces();
     QImage image = seventhslide::render::render_scene_frame_image(
-        frame, frame.canvas_width, frame.canvas_height, QColor(Qt::black));
+        frame, frame.canvas_width, frame.canvas_height, QColor(Qt::black), resources);
     return {std::move(frame), std::move(image)};
 }
 
@@ -90,18 +96,23 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
         REQUIRE(count_ink_in(result.image, QRect(box.x, box.y, box.width, box.height)) > 100);
 
         // Determinism: second render matches the first.
-        const auto again = render_song(oracle);
-        REQUIRE(mean_abs_diff(result.image, again.image) == Catch::Approx(0.0).margin(0.01));
+        REQUIRE(render_song(oracle).image == result.image);
 
-        // Optional golden compare / update.
+        // The golden picture: written when asked to, else compared with.
         const auto golden_path = fixtures_dir("render_smoke") / (id + "_line0.png");
         if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_RENDER_SMOKE") != 0) {
             REQUIRE(result.image.save(QString::fromStdString(golden_path.string()), "PNG"));
-        } else if (std::filesystem::exists(golden_path)) {
-            QImage golden(QString::fromStdString(golden_path.string()));
+        } else {
+            const QImage golden(QString::fromStdString(golden_path.string()));
             REQUIRE_FALSE(golden.isNull());
-            // AA / fontconfig drift budget - structural smoke, not Electron parity.
-            REQUIRE(mean_abs_diff(result.image, golden) < 12.0);
+            const QRect drawn = ink_box(result.image);
+            const QRect wanted = ink_box(golden);
+            // Computers draw one font's edges a little apart.
+            constexpr int k_margin = 4;
+            CHECK(std::abs(drawn.left() - wanted.left()) <= k_margin);
+            CHECK(std::abs(drawn.top() - wanted.top()) <= k_margin);
+            CHECK(std::abs(drawn.right() - wanted.right()) <= k_margin);
+            CHECK(std::abs(drawn.bottom() - wanted.bottom()) <= k_margin);
         }
     }
 }
