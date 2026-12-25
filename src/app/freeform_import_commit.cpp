@@ -15,11 +15,9 @@
 #include "refusals.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
-#include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/timer_names.hpp>
 #include <seventhslide/db/timer_repository.hpp>
@@ -27,14 +25,12 @@
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/own_media.hpp>
-#include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>

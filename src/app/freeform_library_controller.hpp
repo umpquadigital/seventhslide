@@ -16,11 +16,9 @@
 
 #include "folder_library.hpp"
 #include "freeform_document_store.hpp"
-#include "library_models.hpp"
 #include "open_library.hpp"
 #include "preview_job.hpp"
 #include "preview_resources.hpp"
-#include "qml_ids.hpp"
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>

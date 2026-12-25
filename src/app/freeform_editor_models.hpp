@@ -16,7 +16,6 @@
 #include <vector>
 
 namespace seventhslide::freeform {
-struct Document;
 class Editor;
 } // namespace seventhslide::freeform
 

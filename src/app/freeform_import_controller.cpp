@@ -6,37 +6,26 @@
 #include "entry_error.hpp"
 #include "font_controller.hpp"
 #include "freeform_library_controller.hpp"
-#include "library_controller.hpp"
 #include "local_file_path.hpp"
 #include "media_controller.hpp"
 #include "open_library.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
-#include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
-#include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
-#include <seventhslide/library/library.hpp>
 #include <seventhslide/media/convert.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
-#include <seventhslide/model/static_media.hpp>
-#include <seventhslide/model/web_page.hpp>
 #include <seventhslide/session/session.hpp>
-#include <seventhslide/util/file_copy.hpp>
 #include <seventhslide/util/strings.hpp>
-#include <seventhslide/util/unique_name.hpp>
 
 #include <QByteArray>
 #include <QLoggingCategory>
