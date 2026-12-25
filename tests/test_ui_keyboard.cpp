@@ -9,6 +9,7 @@
 #include "rundown_adds.hpp"
 #include "stack_controller.hpp"
 #include "test_qml.hpp"
+#include "timers_controller.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -1375,6 +1376,12 @@ Window {
 TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name", "[ui][keyboard][settings]")
 {
     MemoryFacade facade;
+    // Two rows, so the first can move down.
+    for (const char* name : {"Doors", "Sermon"}) {
+        auto timer = facade.timers()->newFields();
+        timer.insert(QStringLiteral("name"), QString::fromLatin1(name));
+        REQUIRE(facade.timers()->keepTimer(timer).isEmpty());
+    }
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(window != nullptr);
@@ -1383,8 +1390,8 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
     auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
     REQUIRE(settings != nullptr);
 
-    for (const char* page : {"general", "library", "sync", "signage", "outputs", "stacks", "remote",
-                             "bibles", "fonts", "tools"}) {
+    for (const char* page : {"general", "library", "sync", "signage", "outputs", "stacks", "timers",
+                             "remote", "bibles", "fonts", "tools"}) {
         INFO("page " << page);
         REQUIRE(QMetaObject::invokeMethod(settings, "openPage",
                                           Q_ARG(QVariant, QVariant(QString::fromLatin1(page)))));

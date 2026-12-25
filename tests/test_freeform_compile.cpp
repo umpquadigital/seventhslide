@@ -494,20 +494,23 @@ TEST_CASE("compile content clock is max dissolving object", "[freeform][compile]
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
 
-    Object fade = text_object("Fade me");
-    fade.transition = seventhslide::model::Transition{TransitionType::Fade, 400};
-    Object hold = text_object("Hold me");
-    doc.decks[0].slides[0].objects.push_back(std::move(fade));
-    doc.decks[0].slides[0].objects.push_back(std::move(hold));
+    // The longest is neither the first nor the last.
+    auto& objects = doc.decks[0].slides[0].objects;
+    for (const int ms : {200, 400, 300}) {
+        Object fade = text_object("Fade me");
+        fade.transition = seventhslide::model::Transition{TransitionType::Fade, ms};
+        objects.push_back(std::move(fade));
+    }
+    objects.push_back(text_object("Hold me"));
 
     const auto built = compile(doc);
     REQUIRE_FALSE(built.decks.empty());
     REQUIRE_FALSE(built.decks[0].slides.empty());
     const auto& slide = built.decks[0].slides[0];
-    REQUIRE(slide.objects.size() == 2);
-    REQUIRE(slide.objects[0].transition.plays());
-    REQUIRE(slide.objects[0].transition.duration_ms == 400);
-    REQUIRE_FALSE(slide.objects[1].transition.plays());
+    REQUIRE(slide.objects.size() == 4);
+    REQUIRE(slide.objects[1].transition.plays());
+    REQUIRE(slide.objects[1].transition.duration_ms == 400);
+    REQUIRE_FALSE(slide.objects[3].transition.plays());
     REQUIRE(slide.transition.plays());
     REQUIRE(slide.transition.duration_ms == 400);
 }

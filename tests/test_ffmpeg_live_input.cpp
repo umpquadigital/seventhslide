@@ -96,16 +96,16 @@ TEST_CASE("A live input that cannot be read says why, and stops at once", "[live
 {
     seventhslide::test::ensure_qt_application();
     QElapsedTimer t;
-    t.start();
     {
         seventhslide::audio::StreamSource sound;
         FfmpegLiveInput input({"lavfi", "no_such_filter", {}}, {}, sound);
         REQUIRE(wait_until([&] { return !input.problem().empty(); }, 5000));
         CHECK(input.frame().isNull());
         CHECK(input.problem().find("Cannot open it") != std::string::npos);
+        t.start();
     }
-    // Gone without waiting out its two seconds between tries.
-    CHECK(t.elapsed() < FfmpegLiveInput::k_retry_ms + 1500);
+    // Woken from its wait between tries, not given up on.
+    CHECK(t.elapsed() < FfmpegLiveInput::k_stop_wait_ms);
 }
 
 #if !defined(_WIN32)
