@@ -3,6 +3,10 @@
 
 import { expect, test } from '../harness/test.mjs';
 
+// What the server answers when it cannot read the library.
+const unreadable = { status: 500, contentType: 'application/json',
+  body: '{"error":"failed","code":"failed"}' };
+
 test.describe('a long list', () => {
   // 250 more songs: the six the sample has, then "Hymn 001" to "Hymn 250".
   test.use({ library: { songs: 250 } });
@@ -70,6 +74,36 @@ test('a search finds what the console finds: more than one word, and lyrics', as
   await remote.librarySearch.fill('saved a wretch');
   await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
   await expect(remote.libraryRows.locator('.row-sub.is-lyric')).toHaveText('“That saved a wretch like me”');
+});
+
+test('a list that cannot be read says so, and is not shown as empty', async ({ remote }) => {
+  await expect(remote.libraryRows.first()).toBeVisible();
+  await remote.page.route(/\/api\/v1\/library\/images\?/, (route) => route.fulfill(unreadable));
+  await remote.showLibrary('Images');
+  await expect(remote.toasts).toHaveText('Could not load library');
+  await expect(remote.libraryRows).toHaveCount(0);
+  await expect(remote.libraryEmpty).toHaveCount(0);
+});
+
+test('a folder that cannot be read has its way back up', async ({ remote }) => {
+  await remote.showLibrary('Images');
+  await expect(remote.libraryRow('city.png')).toBeVisible();
+  await remote.page.route(/\/api\/v1\/library\/images\?.*folder=/, (route) => route.fulfill(unreadable));
+  await remote.libraryRow('Backgrounds').dblclick();
+  await expect(remote.toasts).toHaveText('Could not load library');
+  await expect(remote.libraryTitles).toHaveText(['..']);
+  await remote.libraryRow('..').dblclick();
+  await expect(remote.libraryRow('city.png')).toBeVisible();
+});
+
+test('the Live tab keeps its rows when a later read fails', async ({ remote }) => {
+  await remote.showLibrary('Live');
+  await expect(remote.libraryRow('Overflow room')).toBeVisible();
+  const failed = remote.page.waitForResponse((res) => res.status() === 500);
+  await remote.page.route(/\/api\/v1\/library\/live-sources\?/, (route) => route.fulfill(unreadable));
+  await failed;
+  await remote.letPass(100);
+  await expect(remote.libraryRow('Overflow room')).toBeVisible();
 });
 
 test('a live source shows its still, and its glyph while its picture is lost', async ({ remote }) => {
