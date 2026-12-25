@@ -25,7 +25,6 @@
 #include <QPainter>
 #include <QQuickWindow>
 #include <QRect>
-#include <QTimer>
 
 #include <memory>
 #include <string>
@@ -114,8 +113,6 @@ struct Shown {
         return wait_until([&] { return seventhslide::test::mean_abs_diff(shown(w), composite()) < 0.5; });
     }
     [[nodiscard]] bool shows_it() { return shows_it(window); }
-
-    [[nodiscard]] QTimer* timer() const { return view->findChild<QTimer*>(); }
 };
 
 /// The centre's colour in ``window``.
@@ -135,9 +132,7 @@ TEST_CASE("An output view with nothing moving stops waking, and wakes for a chan
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
 
-    QTimer* timer = out.timer();
-    REQUIRE(timer != nullptr);
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
     {
         const seventhslide::test::WakeCount wakes({out.view});
         seventhslide::test::run_events_for(150);  // over four steps
@@ -148,10 +143,10 @@ TEST_CASE("An output view with nothing moving stops waking, and wakes for a chan
     // there, as nothing ticks.
     out.presenter.present(seventhslide::scene::share_frame(still("#a02020")));
     QCoreApplication::sendPostedEvents(out.view);
-    CHECK(timer->isActive());
+    CHECK(out.view->is_ticking());
     REQUIRE(out.shows_it());
     CHECK(qRed(centre(out.window)) > 200);  // the square, white
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 }
 
 TEST_CASE("An output view shows each change as its presenter composites it", "[render][window][view]")
@@ -160,8 +155,7 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
-    QTimer* timer = out.timer();
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 
     SECTION("a new picture")
     {
@@ -203,7 +197,7 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         out.view->set_view(left);
         out.view->set_view(right);
         REQUIRE(out.shows_it());
-        REQUIRE(wait_until([&] { return !timer->isActive(); }));
+        REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
         CHECK(out.shows_it());
     }
 
@@ -237,7 +231,7 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         REQUIRE(wait_until([&] { return !out.presenter.is_fading(); }));
         REQUIRE(out.shows_it());
         CHECK(seventhslide::test::nearly_rgb(centre(out.window), 0xa0, 0x20, 0x20));
-        REQUIRE(wait_until([&] { return !timer->isActive(); }));
+        REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
     }
 
     SECTION("a clock, re-presented every second as the session does")
@@ -382,7 +376,7 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
         REQUIRE(wait_until([&] { return !out.presenter.is_fading(); }));
         REQUIRE(out.shows_it());
         CHECK(qRed(centre(out.window)) > 230);
-        REQUIRE(wait_until([&] { return !out.timer()->isActive(); }));
+        REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
     }
 }
 
@@ -392,8 +386,7 @@ TEST_CASE("An output view moved to another window shows its picture there", "[re
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
-    QTimer* timer = out.timer();
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 
     // Its nodes stay with the window it leaves: in the other it asks for its
     // picture again, though the presentation has not changed.
@@ -404,7 +397,7 @@ TEST_CASE("An output view moved to another window shows its picture there", "[re
     out.view->setParentItem(other.contentItem());
     REQUIRE(out.shows_it(other));
     CHECK(qRed(centre(other)) > 200);  // the square, white
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 
     out.view->setParentItem(out.window.contentItem());
     REQUIRE(out.shows_it());
@@ -434,8 +427,6 @@ TEST_CASE("An output view lets go of a presenter that has gone", "[render][windo
     view->setSize(QSizeF(k_view_w, k_view_h));
     view->set_letterbox(QColor(0x00, 0xa0, 0x00));
     window.show();
-    QTimer* timer = view->findChild<QTimer*>();
-    REQUIRE(timer != nullptr);
     {
         ScenePresenter other;
         auto gone = std::make_unique<ScenePresenter>();
@@ -444,7 +435,7 @@ TEST_CASE("An output view lets go of a presenter that has gone", "[render][windo
         view->set_presenter(gone.get());
         gone->present(seventhslide::scene::share_frame(still("#2040a0")));
         REQUIRE(wait_until([&] { return qBlue(Shown::shown(window).pixel(10, 10)) > 0x80; }));
-        REQUIRE(wait_until([&] { return !timer->isActive(); }));
+        REQUIRE(wait_until([&] { return !view->is_ticking(); }));
 
         // Asleep, it looks at the presenter only when woken, so once the
         // presenter has gone it is never woken and asks nothing of it (which
@@ -455,7 +446,7 @@ TEST_CASE("An output view lets go of a presenter that has gone", "[render][windo
             seventhslide::test::run_events_for(150);
             CHECK(wakes.wakes == 0);
         }
-        CHECK_FALSE(timer->isActive());
+        CHECK_FALSE(view->is_ticking());
         // The previews' items let go once the presenter has gone (its owner's
         // destroyed signal).
         view->set_presenter(nullptr);
@@ -463,5 +454,5 @@ TEST_CASE("An output view lets go of a presenter that has gone", "[render][windo
     CHECK(view->presenter() == nullptr);
     // With none, the letterbox, and asleep.
     REQUIRE(wait_until([&] { return seventhslide::test::nearly_rgb(centre(window), 0x00, 0xa0, 0x00); }));
-    REQUIRE(wait_until([&] { return !timer->isActive(); }));
+    REQUIRE(wait_until([&] { return !view->is_ticking(); }));
 }

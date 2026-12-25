@@ -66,7 +66,7 @@ namespace {
     return qRgb((cell * 37 + salt) % 256, (cell * 91 + 40) % 256, 0);
 }
 
-/// An output of ``w`` x ``h`` showing ``picture`` as a video across all of it.
+/// An output of ``w`` x ``h`` showing a video across all of it.
 [[nodiscard]] seventhslide::scene::SharedSceneFrame video_frame(int w, int h)
 {
     SceneFrame frame;

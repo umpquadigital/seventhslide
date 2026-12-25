@@ -68,9 +68,6 @@ namespace seventhslide::test {
     const QImage bb = b.convertToFormat(QImage::Format_ARGB32);
     double sum = 0;
     const qint64 n = static_cast<qint64>(aa.width()) * aa.height() * 3;
-    if (n <= 0) {
-        return 0;
-    }
     for (int y = 0; y < aa.height(); ++y) {
         for (int x = 0; x < aa.width(); ++x) {
             const QRgb pa = aa.pixel(x, y);

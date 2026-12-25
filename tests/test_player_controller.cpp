@@ -43,15 +43,9 @@ void require_frame(const PlayerController& p, const json& fr)
 {
     REQUIRE(p.line_cursor() == fr.at("line_cursor").get<int>());
     for (auto it = fr.at("indices").begin(); it != fr.at("indices").end(); ++it) {
-        bool found = false;
-        for (const auto& oc : p.outputs()) {
-            if (oc.output_id == it.key()) {
-                REQUIRE(oc.index == it->get<int>());
-                found = true;
-                break;
-            }
-        }
-        REQUIRE(found);
+        const auto* oc = p.find_output(it.key());
+        REQUIRE(oc != nullptr);
+        REQUIRE(oc->index == it->get<int>());
     }
 }
 
