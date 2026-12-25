@@ -20,7 +20,6 @@ target_sources(seventhslide_signage PRIVATE
     # Listed so AUTOMOC sees Q_OBJECT in headers that do not sit beside their
     # translation unit.
     include/seventhslide/machine/machine.hpp
-    include/seventhslide/machine/player.hpp
     include/seventhslide/machine/updater.hpp
 )
 

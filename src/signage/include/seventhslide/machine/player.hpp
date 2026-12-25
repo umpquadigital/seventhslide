@@ -24,8 +24,6 @@
 #include "live_receiver.hpp"
 #include "web_renderer.hpp"
 
-#include <QObject>
-
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -54,8 +52,7 @@ namespace seventhslide::machine {
 [[nodiscard]] std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
                                                                 const std::map<std::string, nlohmann::json>& sources);
 
-class Player final : public QObject, public IPlayer {
-    Q_OBJECT
+class Player final : public IPlayer {
 public:
     /// How web pages are drawn and live sources received.
     struct Factories {
@@ -68,8 +65,7 @@ public:
     Player(app::PreviewResources& previews,
            audio::AudioEngine& audio,
            render::OutputWindowHost& host,
-           Factories factories,
-           QObject* parent = nullptr);
+           Factories factories);
     ~Player() override;
 
     [[nodiscard]] std::string play(const signage::EditionContent& content,

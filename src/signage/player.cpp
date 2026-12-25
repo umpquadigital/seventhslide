@@ -164,9 +164,8 @@ struct Player::Show {
 Player::Player(app::PreviewResources& previews,
                audio::AudioEngine& audio,
                render::OutputWindowHost& host,
-               Factories factories,
-               QObject* parent)
-    : QObject(parent), previews_(previews), audio_(audio), host_(host), factories_(std::move(factories))
+               Factories factories)
+    : previews_(previews), audio_(audio), host_(host), factories_(std::move(factories))
 {
     auto& registry = previews_.fonts();
     registry.set_shipped_fonts(app::FontStore::shipped_index());
@@ -251,7 +250,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     (void)engine.restore_destinations();
 
     auto& schedule = show_->schedule;
-    connect(&schedule, &app::SchedulePlayer::liveChanged, &engine, [&engine] {
+    QObject::connect(&schedule, &app::SchedulePlayer::liveChanged, &engine, [&engine] {
         engine.follow_live();
         engine.queue_present();
     });
