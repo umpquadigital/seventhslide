@@ -100,7 +100,7 @@ QtObject {
     /// The output's theme libraries, a tab each, in order: [{kind, label}].
     readonly property var themeKinds: state.show ? state.show.themes.kinds : []
     /// Whether the open tab is a theme library's gallery.
-    readonly property bool onThemeTab: state.isThemeTab(state.tab)
+    readonly property bool onThemeTab: state.themeKinds.some(k => k.kind === state.tab)
     property string selectedId: ""
     property var themes: []
     property var defaults: ({})
@@ -217,11 +217,6 @@ QtObject {
     /// change as it is made.
     readonly property bool dirty: state.open && state.generalKey() !== state.loadedGeneral
 
-    /// Whether closing now would lose a change to General.
-    function hasChanges() {
-        return state.dirty
-    }
-
     function saveGeneral() {
         if (!state.show)
             return
@@ -231,24 +226,17 @@ QtObject {
             state.error.report(result.error)
             return
         }
-        const next = (result && result.name) ? result.name : state.outputName
-        state.outputName = next
         state.close()
-    }
-
-    /// Whether tab ``id`` is one of ``themeKinds``'.
-    function isThemeTab(id) {
-        return state.themeKinds.some(function (k) { return k.kind === id })
     }
 
     function switchTab(id) {
         state.tab = id
         if (id === "destinations")
             state.destState.loadDestinations()
-        if (state.isThemeTab(id)) {
+        if (state.onThemeTab) {
             state.kind = id
             state.selectedId = ""
-            state.resetGalleryBrowse()
+            state.galleryResetRequested()
             state.reloadThemes()
         }
     }
@@ -260,14 +248,6 @@ QtObject {
         state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
         if (!state.themes.some(t => t.id === state.selectedId))
             state.selectedId = ""
-    }
-
-    function closeGalleryMenus() {
-        state.galleryMenusCloseRequested()
-    }
-
-    function resetGalleryBrowse() {
-        state.galleryResetRequested()
     }
 
     function selectedThemeName() {
@@ -304,7 +284,7 @@ QtObject {
     function deleteSelected() {
         if (!state.selectedId)
             return
-        state.closeGalleryMenus()
+        state.galleryMenusCloseRequested()
         state.themeDeleteAsked(qsTr("Permanently delete the theme “%1”?")
                                .arg(state.selectedThemeName()))
     }
@@ -324,7 +304,7 @@ QtObject {
                                                              state.selectedId)))
             return
         state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
-        state.closeGalleryMenus()
+        state.galleryMenusCloseRequested()
     }
 
     function enterDesign(id) {
@@ -332,7 +312,7 @@ QtObject {
         if (!tid)
             return
         state.selectedId = tid
-        state.closeGalleryMenus()
+        state.galleryMenusCloseRequested()
         state.error.clear()
         if (!state.session.slideEdit.openTheme(state.show.themes, state.outputName, state.kind, tid))
             state.error.report(qsTr("Could not open the theme"))
