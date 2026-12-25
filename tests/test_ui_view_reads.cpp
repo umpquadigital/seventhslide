@@ -2402,6 +2402,52 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
     ui.check_no_warnings();
 }
 
+TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made and picked, then renamed",
+          "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("library"))));
+    QObject* state = need_qml_object(settings, "SettingsLibraryState");
+    auto* prompt = settings->findChild<QObject*>(QStringLiteral("libraryNamePrompt"));
+    REQUIRE(prompt != nullptr);
+    const auto answer = [&](const char* name) {
+        REQUIRE(prompt->property("open").toBool());
+        REQUIRE(prompt->setProperty("value", QString::fromLatin1(name)));
+        REQUIRE(QMetaObject::invokeMethod(prompt, "submit"));
+        CHECK_FALSE(prompt->property("open").toBool());
+    };
+    const auto picked = [&](const char* rows, const char* selected) {
+        return call(state, "rowName", state->property(rows), state->property(selected)).toString();
+    };
+    const auto count = [&](const char* rows) { return state->property(rows).toList().size(); };
+
+    const auto profiles = count("profileRows");
+    call(state, "askNewProfile");
+    answer("Evening");
+    CHECK(count("profileRows") == profiles + 1);
+    CHECK(picked("profileRows", "selectedProfileId") == QStringLiteral("Evening"));
+    call(state, "askRenameProfile");
+    CHECK(prompt->property("value").toString() == QStringLiteral("Evening"));
+    answer("Night");
+    CHECK(count("profileRows") == profiles + 1);
+    CHECK(picked("profileRows", "selectedProfileId") == QStringLiteral("Night"));
+
+    const auto libraries = count("libraryRows");
+    call(state, "askNewLibrary");
+    answer("Kids");
+    CHECK(count("libraryRows") == libraries + 1);
+    CHECK(picked("libraryRows", "selectedLibraryId") == QStringLiteral("Kids"));
+    call(state, "askRenameLibrary");
+    CHECK(prompt->property("value").toString() == QStringLiteral("Kids"));
+    answer("Youth");
+    CHECK(count("libraryRows") == libraries + 1);
+    CHECK(picked("libraryRows", "selectedLibraryId") == QStringLiteral("Youth"));
+    ui.check_no_warnings();
+}
+
 TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][settings]")
 {
     const seventhslide::test::TempDir dir;

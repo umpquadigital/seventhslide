@@ -23,8 +23,6 @@ QtObject {
     property string activeColumn: "library"
     property string selectedLibraryId: ""
     property var selectedProfileId: -1
-    /// What the name prompt is for, while it is up.
-    property string pendingName: ""
     /// The folder the last ``cloudFolderAsked`` was about.
     property string pendingFolder: ""
     /// Joining a synced library takes this computer's sync.
@@ -75,9 +73,9 @@ QtObject {
     /// Folder ``pendingFolder`` is synced by a cloud service, which can damage
     /// a library. On yes, call performAttachLibrary(pendingFolder).
     signal cloudFolderAsked(string message)
-    /// A name is needed (``title`` says for what, starting from ``initial``);
-    /// pass the answer to submitName.
-    signal nameAsked(string title, string acceptLabel, string initial)
+    /// A name is needed (``title`` says for what, starting from ``initial``):
+    /// ``act`` is to run with the one given, trimmed.
+    signal nameAsked(string title, string acceptLabel, string initial, var act)
     /// The library or profile in use changed.
     signal settingsReplaced()
     /// An invite is needed to join a synced library: the card edits
@@ -133,9 +131,16 @@ QtObject {
         state.selectedProfileId = state.session.profiles.activeId
     }
 
+    /// Pick the library ``act`` adds to the list, or show its error.
+    function _addLibrary(act) {
+        const before = state.libraryRows.length
+        if (state.libraryError(act()) && state.libraryRows.length > before)
+            state.chooseLibrary(state.libraryRows[state.libraryRows.length - 1].id)
+    }
+
     function askNewLibrary() {
-        state.pendingName = "newLibrary"
-        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New library"))
+        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New library"),
+                        name => state._addLibrary(() => state.session.libraries.createLibrary(name)))
     }
 
     function openLibraryFolder() {
@@ -179,19 +184,15 @@ QtObject {
 
     function performAttachLibrary(url) {
         state.pendingFolder = ""
-        if (!state.session)
-            return
-        const before = state.libraryRows.length
-        if (state.libraryError(state.session.libraries.attachLibrary(url, ""))
-                && state.libraryRows.length > before)
-            state.chooseLibrary(String(state.libraryRows[state.libraryRows.length - 1].id))
+        state._addLibrary(() => state.session.libraries.attachLibrary(url, ""))
     }
 
     function askRenameLibrary() {
         if (!state.selectedLibrary)
             return
-        state.pendingName = "renameLibrary"
-        state.nameAsked(qsTr("Rename library"), qsTr("Rename"), String(state.selectedLibrary.name))
+        state.nameAsked(qsTr("Rename library"), qsTr("Rename"), String(state.selectedLibrary.name),
+                        name => state.libraryError(
+                            state.session.libraries.renameLibrary(state.selectedLibraryId, name)))
     }
 
     function showLibraryFolder() {
@@ -246,26 +247,30 @@ QtObject {
         state.settingsReplaced()
     }
 
+    /// Pick the profile ``act`` adds to the list, or show its error.
+    function _addProfile(act) {
+        const before = state.profileRows.length
+        if (state.libraryError(act()) && state.profileRows.length > before)
+            state.chooseProfile(state.profileRows[state.profileRows.length - 1].id)
+    }
+
     function askNewProfile() {
-        state.pendingName = "newProfile"
-        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New profile"))
+        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New profile"),
+                        name => state._addProfile(() => state.session.profiles.createProfile(name)))
     }
 
     function duplicateSelectedProfile() {
-        if (!state.session || state.selectedProfileId < 0)
-            return
-        const before = state.profileRows.length
-        if (state.libraryError(state.session.profiles.duplicateProfile(state.selectedProfileId, ""))
-                && state.profileRows.length > before)
-            state.chooseProfile(state.profileRows[state.profileRows.length - 1].id)
+        if (state.selectedProfileId >= 0)
+            state._addProfile(() => state.session.profiles.duplicateProfile(state.selectedProfileId, ""))
     }
 
     function askRenameProfile() {
         if (state.selectedProfileId < 0)
             return
-        state.pendingName = "renameProfile"
         state.nameAsked(qsTr("Rename profile"), qsTr("Rename"),
-                        state.rowName(state.profileRows, state.selectedProfileId))
+                        state.rowName(state.profileRows, state.selectedProfileId),
+                        name => state.libraryError(
+                            state.session.profiles.renameProfile(state.selectedProfileId, name)))
     }
 
     function beginDeleteProfile() {
@@ -284,31 +289,5 @@ QtObject {
         state.selectedProfileId = state.session.profiles.activeId
         // Deleting the profile in use activates a survivor, which re-themes live.
         state.settingsReplaced()
-    }
-
-    // ---- names ----
-
-    /// The name prompt was answered with ``value``.
-    function submitName(value) {
-        const action = state.pendingName
-        state.pendingName = ""
-        if (!state.session)
-            return
-        const name = String(value || "").trim()
-        if (action === "newLibrary") {
-            const before = state.libraryRows.length
-            if (state.libraryError(state.session.libraries.createLibrary(name))
-                    && state.libraryRows.length > before)
-                state.chooseLibrary(String(state.libraryRows[state.libraryRows.length - 1].id))
-        } else if (action === "renameLibrary") {
-            state.libraryError(state.session.libraries.renameLibrary(state.selectedLibraryId, name))
-        } else if (action === "newProfile") {
-            const before = state.profileRows.length
-            if (state.libraryError(state.session.profiles.createProfile(name))
-                    && state.profileRows.length > before)
-                state.chooseProfile(state.profileRows[state.profileRows.length - 1].id)
-        } else if (action === "renameProfile") {
-            state.libraryError(state.session.profiles.renameProfile(state.selectedProfileId, name))
-        }
     }
 }
