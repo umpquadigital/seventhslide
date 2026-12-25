@@ -1,6 +1,7 @@
 // A row that comes into a library list while it is scrolled takes its place
 // with no empty slot left in the list, above or below where it is scrolled. A
-// row moved to another place moves there, and the list stays where it is.
+// row moved to another place moves there, and the list stays where it is. One
+// that comes in first while the panel is folded is seen once it opens.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -294,6 +295,36 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
             },
             0);
     }
+    ui.check_no_warnings();
+}
+
+TEST_CASE("A row put first in the rundown while its panel is folded is at the top once it opens",
+          "[ui][services]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    // More rows than the panel shows: a list that fits goes to its top as it opens.
+    for (int n = 0; n < 40; ++n) {
+        REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Part %1").arg(n)));
+    }
+    OperatorUi ui(facade);
+    auto* list = qobject_cast<QQuickItem*>(ui.find_component("ServiceItemList"));
+    REQUIRE(list != nullptr);
+    laid_out(ui.window());
+
+    ui.dock_layout()->setCollapsed(QStringLiteral("service"), true);
+    laid_out(ui.window());
+    REQUIRE(list->height() < 0);
+    REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Welcome"), 0));
+    laid_out(ui.window());
+    ui.dock_layout()->setCollapsed(QStringLiteral("service"), false);
+    laid_out(ui.window());
+    REQUIRE(list->property("contentHeight").toReal() > list->height());
+
+    QQuickItem* first = made_row(list, 0);
+    REQUIRE(first != nullptr);
+    CHECK(first->property("title").toString() == QStringLiteral("Welcome"));
+    CHECK(first->y() == list->property("contentY").toReal());
     ui.check_no_warnings();
 }
 
