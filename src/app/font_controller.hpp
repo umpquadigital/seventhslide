@@ -148,6 +148,8 @@ public:
     /// done with them, however it ends. Nothing is added to a library this
     /// computer may not write to, or once the library closes. No
     /// ``addFinished`` tells of it: that is for the Fonts page's own files.
+    /// The import has reported by then, so ``errorOccurred`` says how many
+    /// could not be added to the open library, and why.
     void add_files_keeping(std::vector<std::filesystem::path> paths, std::shared_ptr<void> hold);
     /// Why faces could not be removed, in words for people, or empty.
     Q_INVOKABLE [[nodiscard]] QString removeFaces(const QStringList& filenames);

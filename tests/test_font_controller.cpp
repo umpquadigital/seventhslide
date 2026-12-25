@@ -434,6 +434,7 @@ TEST_CASE("An import's fonts go in without a word to the Fonts page", "[fonts][a
     Library library;
     auto& fonts = library.fonts();
     QSignalSpy finished(&fonts, &FontController::addFinished);
+    QSignalSpy errors(&library.facade, &SessionFacade::errorOccurred);
     fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")}, nullptr);
     SECTION("added")
     {
@@ -449,11 +450,57 @@ TEST_CASE("An import's fonts go in without a word to the Fonts page", "[fonts][a
         CHECK(library.files_held() == 0);
     }
     CHECK(finished.isEmpty());
+    CHECK(errors.isEmpty());
 
     // The page's own, after it, are told of.
     fonts.addFiles({fixture_path("SSFixtureSans-Bold.ttf")});
     REQUIRE(wait_until([&] { return !fonts.adding(); }));
     CHECK(finished.size() == 1);
+}
+
+TEST_CASE("An import's fonts that could not be added are told of, each reason once", "[fonts][app]")
+{
+    Library library;
+    auto& fonts = library.fonts();
+    QSignalSpy finished(&fonts, &FontController::addFinished);
+    QSignalSpy errors(&library.facade, &SessionFacade::errorOccurred);
+    const auto regular = seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf");
+    SECTION("files that are no fonts and one that is not there, beside one that goes in")
+    {
+        const auto first = library.dir.path / "first.ttf";
+        const auto second = library.dir.path / "second.ttf";
+        seventhslide::test::write_file(first, "words");
+        seventhslide::test::write_file(second, "words");
+        fonts.add_files_keeping({first, regular, second, library.dir.path / "gone.ttf"}, nullptr);
+        REQUIRE(wait_until([&] { return !fonts.adding(); }));
+        REQUIRE(errors.size() == 1);
+        CHECK(errors.front().front().toString()
+              == QStringLiteral("3 fonts that came with an import could not be added.\n"
+                                "This is not a font file.\n"
+                                "This font file could not be read."));
+        CHECK(library.rows().list_family("SSFixture Sans").size() == 1);
+    }
+    SECTION("a library that turned view only, with another import waiting its turn")
+    {
+        LiveNow now(fonts);
+        now.live = true;
+        fonts.add_files_keeping({regular}, nullptr);
+        fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")}, nullptr);
+        REQUIRE(wait_until([&] { return now.asked_live; }));
+        library.facade.set_read_only(true);
+        now.live = false;
+        fonts.retry_waiting();
+        REQUIRE(wait_until([&] { return !fonts.adding(); }));
+        REQUIRE(errors.size() == 2);
+        for (const auto& error : errors) {
+            CHECK(error.front().toString()
+                  == QStringLiteral("1 font that came with an import could not be added.\n"
+                                    "This library is view only here."));
+        }
+        CHECK(library.files_held() == 0);
+        fonts.set_may_reload({});
+    }
+    CHECK(finished.isEmpty());
 }
 
 TEST_CASE("Fonts come out of a library by the face and by the family", "[fonts][app]")
