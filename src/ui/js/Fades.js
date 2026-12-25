@@ -39,9 +39,7 @@ function setsAny(form) {
 
 /// ``form`` with field ``key`` typed as ``text``.
 function withField(form, key, text) {
-    const next = Object.assign({}, form)
-    next[key] = text
-    return next
+    return Object.assign({}, form, { [key]: text })
 }
 
 /// An output's lengths, which it always sets, as its form shows them.

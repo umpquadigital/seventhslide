@@ -122,11 +122,8 @@ AppDialog {
                     implicitWidth: Style.fieldLongW
                     options: root.outputOptions
                     value: root.routes[destRow.modelData.id] || ""
-                    onPicked: function (value) {
-                        const next = Object.assign({}, root.routes)
-                        next[destRow.modelData.id] = value
-                        root.routes = next
-                    }
+                    onPicked: v => root.routes = Object.assign({}, root.routes,
+                                                               { [destRow.modelData.id]: v })
                 }
             }
         }
@@ -174,11 +171,8 @@ AppDialog {
                         return out
                     }
                     value: sourceRow.shown
-                    onPicked: function (value) {
-                        const next = Object.assign({}, root.live)
-                        next[sourceRow.modelData.key] = value
-                        root.live = next
-                    }
+                    onPicked: v => root.live = Object.assign({}, root.live,
+                                                             { [sourceRow.modelData.key]: v })
                 }
             }
         }
