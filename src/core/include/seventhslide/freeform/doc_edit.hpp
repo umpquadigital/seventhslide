@@ -114,6 +114,8 @@ void normalize(Document& doc);
 [[nodiscard]] EditResult set_line_control(Document& doc, bool on, bool flatten = false,
                                           std::string_view flatten_from = {});
 
+/// ``deck``'s slides, each after its cues when ``doc`` has line control. Every
+/// row's slide is one of ``deck``'s, and a cue row's cue one of ``doc``'s.
 [[nodiscard]] std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck);
 
 struct CueSpan {
