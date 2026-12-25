@@ -208,8 +208,8 @@ async function loadLibrary(reset) {
     const params = listParams(lib.rows.length, PAGE_ROWS);
     const body = await api(`/api/v1/library/${lib.kind}?${params.toString()}`);
     if (gen !== reading.gen) return;
-    const rows = body.rows || [];
-    lib.total = body.total || 0;
+    const { rows } = body;
+    lib.total = body.total;
     reading.busy = false;
     if (reset) {
       lib.rows = rows;
@@ -223,6 +223,8 @@ async function loadLibrary(reset) {
     reading.busy = false;
     if (err.message === 'unauthorized') return;
     if (reset) {
+      // The rows drawn are of the list before; the way back up stays.
+      $('libList')?.replaceChildren(...(lib.folder ? [parentRow()] : []));
       toast('Could not load library', 'error');
     } else {
       reading.failed = true;
@@ -250,10 +252,10 @@ async function refreshLive() {
   try {
     const body = await api(`/api/v1/library/${lib.kind}?${listParams(0, 200).toString()}`);
     if (gen !== reading.gen || !tab().live) return;
-    const rows = body.rows || [];
+    const { rows } = body;
     if (JSON.stringify(rows) === JSON.stringify(lib.rows)) return;
     lib.rows = rows;
-    lib.total = body.total || 0;
+    lib.total = body.total;
     if (!rows.some((row) => `live:${row.id}` === lib.sel)) lib.sel = '';
     renderLibrary();
   } catch { /* the next one tries again */ }

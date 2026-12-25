@@ -31,12 +31,14 @@ let views = null;
 // How long signing in waits for the computer to answer.
 const SIGN_IN_TIMEOUT_MS = 10000;
 
+/* Read ``path``: the answer's body. Throws when there is none to show. */
 export async function api(path) {
   const res = await fetch(path);
   if (res.status === 401) {
     showGate('Session expired. Enter the PIN again.');
     throw new Error('unauthorized');
   }
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json();
 }
 
