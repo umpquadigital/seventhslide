@@ -131,14 +131,21 @@ def test_passphrase(folder: pathlib.Path) -> None:
                "-out", str(key)).returncode == 0, "openssl made a locked key")
     sums = folder / "locked-sums"
     sums.write_bytes(b"x")
-    for passphrase, works in (("sesame", True), ("wrong", False)):
+    for passphrase, works in ((b"sesame", True), (b"wrong", False), (b"\xff", False)):
         read_end, write_end = os.pipe()
-        os.write(write_end, (passphrase + "\n").encode())
+        os.write(write_end, passphrase + b"\n")
         os.close(write_end)
         signed = sign_release("--passphrase-fd", str(read_end), "sign-file", str(key), "1.0.0",
                               str(sums), pass_fds=(read_end,), stdin=subprocess.DEVNULL)
         os.close(read_end)
-        expect((signed.returncode == 0) == works, f"passphrase {passphrase}: {signed.stderr}")
+        expect((signed.returncode == 0) == works and "Traceback" not in signed.stderr,
+               f"passphrase {passphrase!r}: {signed.stderr}")
+
+    # Ctrl+D at the prompt: with no terminal it reads standard input, at its end here.
+    ended = sign_release("sign-file", str(key), "1.0.0", str(sums), stdin=subprocess.DEVNULL,
+                         start_new_session=True)
+    expect(ended.returncode == 1 and "no passphrase" in ended.stderr
+           and "Traceback" not in ended.stderr, f"told in a sentence: {ended.stderr}")
 
 
 def gpg_home(folder: pathlib.Path) -> tuple[dict[str, str], str] | None:

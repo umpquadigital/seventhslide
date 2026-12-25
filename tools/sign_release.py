@@ -87,11 +87,16 @@ class ReleaseKey:
             raise Failure(f"{pem} is not a PEM file") from error
         self.passphrase: str | None = None
         if "ENCRYPTED" in text:
-            if passphrase_fd is not None:
-                with os.fdopen(passphrase_fd, encoding="utf-8", closefd=False) as source:
-                    self.passphrase = source.readline().rstrip("\n")
-            else:
-                self.passphrase = getpass.getpass(f"Passphrase for {pem}: ")
+            try:
+                if passphrase_fd is not None:
+                    with os.fdopen(passphrase_fd, encoding="utf-8", closefd=False) as source:
+                        self.passphrase = source.readline().rstrip("\n")
+                else:
+                    self.passphrase = getpass.getpass(f"Passphrase for {pem}: ")
+            except EOFError as error:
+                raise Failure("no passphrase was given") from error
+            except UnicodeDecodeError as error:
+                raise Failure("the passphrase is not UTF-8") from error
         der = self._openssl(["pkey", "-in", str(pem), "-pubout", "-outform", "DER"])
         if len(der) != len(SPKI_PREFIX) + 32 or not der.startswith(SPKI_PREFIX):
             raise Failure(f"{pem} is not an Ed25519 key")
