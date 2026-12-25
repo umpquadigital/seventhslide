@@ -220,8 +220,7 @@
               "z": 20,
               "font_size": 40,
               "font_color": "#b3b3b3",
-              "text": "{-reference}  {version}",
-              "label": "Reference"
+              "text": "{-reference}  {version}"
             }
           ]
         },

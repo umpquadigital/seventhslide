@@ -349,8 +349,6 @@ TEST_CASE("element properties add the theme's own fields", "[theme][properties]"
     CHECK(el.body.verse_margin_right_pct == 400);
     REQUIRE(set_element_property(el, "verse_valign", "baseline"));
     CHECK_FALSE(set_element_property(el, "verse_valign", "sub"));
-    REQUIRE(set_element_property(el, "label", "Logo"));
-    CHECK(el.label == "Logo");
     // Object fields go through the shared table, with its rules.
     REQUIRE(set_element_property(el, "font_size", 60));
     CHECK(el.object.font_size == 60);
@@ -368,7 +366,6 @@ TEST_CASE("element properties read back by the names they are written by", "[the
     // Every name the designer's ribbon and panels write, with a value that is
     // not the default.
     const json written = {
-        {"label", "Logo"},
         {"rule", "first"},
         {"count", 3},
         {"show_when", "song_copyright"},
@@ -610,7 +607,6 @@ TEST_CASE("Both property tables give the ribbon the same reasons for a bad value
     CHECK(set_element_property(el, "verse_color", "").error == "color required");
     CHECK(set_element_property(el, "verse_color", "#336699").ok);
     CHECK(el.body.verse_color == "#336699");
-    CHECK(set_element_property(el, "label", 5).error == "expected a label");
 
     // Chord sizes are kept in range.
     CHECK(set_element_property(el, "chord_size_pct", 500).ok);
