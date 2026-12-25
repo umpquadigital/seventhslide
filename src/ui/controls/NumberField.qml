@@ -99,6 +99,37 @@ Row {
     /// Test seam: the caret into the field, without a click.
     function focusInput() { input.forceActiveFocus() }
 
+    /// The + or the -, with a rule down its left.
+    component StepButton: Rectangle {
+        id: button
+        property alias sign: words.text
+        signal stepped()
+
+        width: parent.width
+        Accessible.role: Accessible.Button
+        Accessible.focusable: false
+        Accessible.onPressAction: {
+            if (button.enabled)
+                button.stepped()
+        }
+        color: area.containsMouse ? Style.stepperBgHover : "transparent"
+        Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
+        BadgeText {
+            id: words
+            anchors.centerIn: parent
+            color: Style.chevronInk
+            font.pixelSize: Style.fontMicro
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: button.enabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: button.stepped()
+        }
+    }
+
     Text {
         visible: field.label.length > 0
         anchors.verticalCenter: parent.verticalCenter
@@ -201,62 +232,20 @@ Row {
             anchors.bottomMargin: 1
             anchors.rightMargin: 1
             width: field.compact ? 15 : Style.ribbonStepW
-            Rectangle {
-                width: parent.width
-                height: Math.floor(parent.height / 2)
-                Accessible.role: Accessible.Button
+            StepButton {
+                objectName: "stepUp"
                 Accessible.name: qsTr("More")
-                Accessible.focusable: false
-                Accessible.onPressAction: {
-                    if (field.enabled)
-                        field.stepBy(1)
-                }
-                color: plus.containsMouse ? Style.stepperBgHover : "transparent"
-                Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
-                BadgeText {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: Style.chevronInk
-                    font.pixelSize: Style.fontMicro
-                }
-                MouseArea {
-                    id: plus
-                    objectName: "stepUp"
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: field.enabled
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: field.stepBy(1)
-                }
+                height: Math.floor(parent.height / 2)
+                sign: "+"
+                onStepped: field.stepBy(1)
             }
-            Rectangle {
-                width: parent.width
-                height: Math.ceil(parent.height / 2)
-                Accessible.role: Accessible.Button
+            StepButton {
+                objectName: "stepDown"
                 Accessible.name: qsTr("Less")
-                Accessible.focusable: false
-                Accessible.onPressAction: {
-                    if (field.enabled)
-                        field.stepBy(-1)
-                }
-                color: minus.containsMouse ? Style.stepperBgHover : "transparent"
-                Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
+                height: Math.ceil(parent.height / 2)
+                sign: "\u2212"
+                onStepped: field.stepBy(-1)
                 Rectangle { width: parent.width; height: 1; color: Style.controlEdge }
-                BadgeText {
-                    anchors.centerIn: parent
-                    text: "\u2212"
-                    color: Style.chevronInk
-                    font.pixelSize: Style.fontMicro
-                }
-                MouseArea {
-                    id: minus
-                    objectName: "stepDown"
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: field.enabled
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: field.stepBy(-1)
-                }
             }
         }
     }
