@@ -202,6 +202,8 @@ protected:
     /// size (NDI carries per-frame dimensions); sinks that must renegotiate a
     /// fixed format override this. A sink that cannot take ``size`` stays at
     /// the one it has, without ``set_output_size``, rather than drop the stream.
+    /// Asked once for a size, also when the transport refused it or gave
+    /// another: not again until another is wanted.
     virtual void on_resize(QSize size);
 
     /// The size this sink can actually carry for a requested canvas size.
@@ -258,7 +260,7 @@ private:
     /// The size to draw at for the full size ``full_size_``: the view's part
     /// of it, limited by ``max_height_``, then as the transport can carry it.
     [[nodiscard]] QSize wanted_size() const;
-    /// A live sink moves to ``wanted_size`` when that changed.
+    /// A live sink is asked for ``wanted_size`` when that changed.
     void follow_size();
     /// The keepalive timer runs while live and sending pictures.
     void sync_timer();
@@ -272,6 +274,9 @@ private:
     QString target_;
     QString last_error_;
     QSize size_{geom::k_reference_canvas.width, geom::k_reference_canvas.height};
+    /// The size last asked of the transport, which may have given another
+    /// (``size_``).
+    QSize asked_size_;
     /// What it would draw at in full: the size it was started at, then each
     /// presented frame's canvas.
     QSize full_size_{geom::k_reference_canvas.width, geom::k_reference_canvas.height};

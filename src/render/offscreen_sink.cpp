@@ -107,7 +107,11 @@ QSize OffscreenSink::wanted_size() const
 void OffscreenSink::follow_size()
 {
     const QSize want = wanted_size();
-    if (live_ && video_ && want != size_) {
+    if (!live_ || !video_ || want == asked_size_) {
+        return;
+    }
+    asked_size_ = want;
+    if (want != size_) {
         // A failed resize keeps the previous format rather than dropping
         // the stream out from under a live audience.
         on_resize(want);
@@ -191,7 +195,7 @@ bool OffscreenSink::start(const QString& target, QSize size)
     last_error_.clear();
     target_ = target;
     full_size_ = size;
-    size_ = wanted_size();
+    asked_size_ = size_ = wanted_size();
     if (!on_start(size_)) {
         target_.clear();
         return false;
