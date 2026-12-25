@@ -266,12 +266,12 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
     const auto fades = [&facade]() { return facade.library_show().session().outputs().front().audio_fades; };
 
     // All cuts to begin with, in seconds.
-    CHECK(tab.on_row("Fade in", "FadeField")->property("text").toString() == QStringLiteral("0 s"));
-    tab.type_in(tab.on_row("Fade out", "FadeField"), "1.2");
-    tab.type_in(tab.on_row("Overlap", "FadeField"), "0.5");
+    CHECK(tab.on_row("Fade in", "NumberField")->property("text").toString() == QStringLiteral("0 s"));
+    tab.type_in(tab.on_row("Fade out", "NumberField"), "1.2");
+    tab.type_in(tab.on_row("Overlap", "NumberField"), "0.5");
     // An output sets every fade: emptied, one keeps the length it had.
-    tab.type_in(tab.on_row("Fade in", "FadeField"), "0.4");
-    tab.type_in(tab.on_row("Fade in", "FadeField"), "");
+    tab.type_in(tab.on_row("Fade in", "NumberField"), "0.4");
+    tab.type_in(tab.on_row("Fade in", "NumberField"), "");
     CHECK_FALSE(tab.on_row("Fades apply to play/pause", "ToggleSwitch")->property("checked").toBool());
     tab.click_toggle("Fades apply to play/pause");
     CHECK(fades() == seventhslide::model::AudioFades{});
@@ -280,9 +280,9 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK(fades() == seventhslide::model::AudioFades{400, 1200, 500, true});
     tab.open();
-    CHECK(tab.on_row("Fade out", "FadeField")->property("text").toString()
+    CHECK(tab.on_row("Fade out", "NumberField")->property("text").toString()
           == QStringLiteral("1.2 s"));
-    CHECK(tab.on_row("Overlap", "FadeField")->property("text").toString()
+    CHECK(tab.on_row("Overlap", "NumberField")->property("text").toString()
           == QStringLiteral("0.5 s"));
     CHECK(tab.on_row("Fades apply to play/pause", "ToggleSwitch")->property("checked").toBool());
 
