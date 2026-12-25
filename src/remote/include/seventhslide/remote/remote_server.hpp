@@ -39,8 +39,10 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -171,12 +173,10 @@ private:
         QWebSocket* socket = nullptr;  ///< never null in clients_
         /// Who it is: the web remote, or a program and its token.
         Access access;
-        /// Has had its first snapshot; only greeted clients get patches.
-        bool greeted = false;
         /// Pings sent since it was last heard from.
         int unanswered = 0;
         /// The events it listens for, by Event (``subscribe``). Only a program
-        /// has any, and it was greeted first.
+        /// has any.
         std::bitset<k_event_count> events;
         /// This device's own stack tab (see IRemoteBridge).
         View view;
@@ -186,7 +186,7 @@ private:
         /// edit marks everything dirty; this is what keeps the patch small
         /// anyway. Per client: two devices on different tabs see different
         /// sections.
-        QHash<int, std::size_t> last_hash;
+        std::map<Section, std::size_t> last_hash;
     };
 
     /// Who an upgrade let in is, until its socket arrives. ``Kind::None``: it
@@ -264,8 +264,6 @@ private:
     /// ``socket`` was heard from: it is alive.
     void heard(QWebSocket* socket);
 
-    /// Send the pending patch, then the events raised since the last.
-    void flush_dirty();
     void broadcast_dirty();
     /// Send each pending event to those who listen for it.
     void send_pending_events();
@@ -382,7 +380,7 @@ private:
 
     QTimer flush_timer_;
     QTimer beat_timer_;
-    QHash<int, bool> dirty_;
+    std::set<Section> dirty_;
     /// Events raised since the last flush, in the order raised, each with its
     /// frame.
     std::vector<std::pair<Event, QString>> pending_events_;

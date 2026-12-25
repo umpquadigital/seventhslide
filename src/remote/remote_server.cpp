@@ -74,7 +74,7 @@ RemoteServer::RemoteServer(IRemoteBridge& bridge, QObject* parent)
     flush_timer_.setInterval(k_flush_interval_ms);
     // Two at a time: a phone and a tablet asking for a new frame's preview.
     encode_pool_.setMaxThreadCount(2);
-    connect(&flush_timer_, &QTimer::timeout, this, &RemoteServer::flush_dirty);
+    connect(&flush_timer_, &QTimer::timeout, this, &RemoteServer::flush_now);
     connect(&beat_timer_, &QTimer::timeout, this, &RemoteServer::beat);
     connect(&render_timer_, &QTimer::timeout, this, &RemoteServer::render_waiting);
 }
@@ -277,7 +277,7 @@ void RemoteServer::mark_dirty(Section s)
     if (!running_ || clients_.empty()) {
         return;
     }
-    dirty_.insert(static_cast<int>(s), true);
+    dirty_.insert(s);
     if (!flush_timer_.isActive()) {
         flush_timer_.start();
     }
@@ -293,13 +293,8 @@ void RemoteServer::mark_all_dirty()
 void RemoteServer::flush_now()
 {
     flush_timer_.stop();
-    flush_dirty();
-}
-
-void RemoteServer::flush_dirty()
-{
     // No event waits while nothing is marked: send_event marks every section.
-    if (!running_ || dirty_.isEmpty()) {
+    if (dirty_.empty()) {
         return;
     }
     // An event goes only after the state that shows it: with no patch, it
@@ -351,40 +346,34 @@ void RemoteServer::broadcast_dirty()
         nlohmann::json body;
         std::size_t hash = 0;
     };
-    std::map<std::pair<int, std::string>, Read> read;
+    std::map<std::pair<Section, std::string>, Read> read;
     for (Client& c : clients_) {
-        if (!c.greeted) {
-            continue;
-        }
         bridge_.settle(c.view);
         // Everything that can throw (reading the bridge) happens before this
         // client's hashes are touched: a section only counts as sent once the
         // frame carrying it has been built.
         nlohmann::json sections = nlohmann::json::object();
-        std::vector<std::pair<int, std::size_t>> sent_hashes;
+        std::map<Section, std::size_t> hashes = c.last_hash;
         for (const Section s : sections_of(c.access)) {
-            const int key = static_cast<int>(s);
-            if (!dirty_.value(key, false)) {
+            if (!dirty_.contains(s)) {
                 continue;
             }
-            auto [it, fresh] = read.try_emplace({key, c.view.stack});
+            auto [it, fresh] = read.try_emplace({s, c.view.stack});
             if (fresh) {
                 it->second.body = bridge_.section(s, c.view);
                 it->second.hash = std::hash<std::string>{}(it->second.body.dump());
             }
-            const std::size_t hash = it->second.hash;
-            if (c.last_hash.value(key, 0) == hash) {
+            std::size_t& known = hashes[s];
+            if (known == it->second.hash) {
                 continue;  // marked, but identical to what this client has
             }
-            sent_hashes.emplace_back(key, hash);
+            known = it->second.hash;
             sections[std::string(section_name(s))] = it->second.body;
         }
         if (sections.empty()) {
             continue;
         }
-        for (const auto& [key, hash] : sent_hashes) {
-            c.last_hash.insert(key, hash);
-        }
+        c.last_hash = std::move(hashes);
         send_json(c.socket, nlohmann::json{{"type", "patch"}, {"sections", std::move(sections)}});
     }
 }
@@ -608,7 +597,6 @@ void RemoteServer::greet(Client& c)
 
 void RemoteServer::send_snapshot(Client& c)
 {
-    c.greeted = true;
     guarded("snapshot", [this, &c] {
         bridge_.settle(c.view);
         const std::vector<Section>& sections = sections_of(c.access);
@@ -618,7 +606,7 @@ void RemoteServer::send_snapshot(Client& c)
         c.last_hash.clear();
         for (const Section s : sections) {
             const auto& body = frame.at("sections").at(std::string(section_name(s)));
-            c.last_hash.insert(static_cast<int>(s), std::hash<std::string>{}(body.dump()));
+            c.last_hash[s] = std::hash<std::string>{}(body.dump());
         }
         send_json(c.socket, frame);
     });
