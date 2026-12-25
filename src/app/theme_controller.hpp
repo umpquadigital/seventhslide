@@ -39,7 +39,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -94,12 +93,12 @@ public:
     /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
     /// by name (``db::name_collator``).
     /// Each map: id, name, tags, createdAt (not the style: ``theme_map`` has it).
-    Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind);
+    Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind) const;
     /// The one theme of ``list`` whose id is ``theme_id``, as ``list`` gives
     /// it; {} when there is none.
     Q_INVOKABLE QVariantMap themeRow(const QString& output_name,
                                      const QString& kind,
-                                     const QString& theme_id);
+                                     const QString& theme_id) const;
     Q_INVOKABLE QVariantMap categoryDefaults(const QString& output_name);
     /// Create a theme; ``duplicateFromId`` copies style / tags. Returns the
     /// theme map or {error}.
@@ -168,14 +167,15 @@ public:
     // For C++ alone (the slide editor, and tests): QML does not call these.
 
     /// One theme, as ``list`` gives each and with its style; {} when there is
-    /// none, {error} when it could not be read.
+    /// none.
     [[nodiscard]] QVariantMap theme_map(const QString& output_name,
                                         const QString& kind,
-                                        const QString& theme_id);
-    /// One theme as it is stored; none when there is none.
-    [[nodiscard]] std::optional<model::ThemeEntry> theme_entry(const QString& output_name,
-                                                               const QString& kind,
-                                                               const QString& theme_id) const;
+                                        const QString& theme_id) const;
+    /// One theme as it is stored; null when there is none. It holds until the
+    /// outputs change.
+    [[nodiscard]] const model::ThemeEntry* theme_entry(const QString& output_name,
+                                                       const QString& kind,
+                                                       const QString& theme_id) const;
     /// Persist name / style / tags. "" when kept, else why not.
     [[nodiscard]] QString update_theme(const QString& output_name,
                                        const QString& kind,
