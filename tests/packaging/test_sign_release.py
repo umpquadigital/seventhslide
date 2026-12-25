@@ -148,7 +148,7 @@ def test_passphrase(folder: pathlib.Path) -> None:
            and "Traceback" not in ended.stderr, f"told in a sentence: {ended.stderr}")
 
 
-def gpg_home(folder: pathlib.Path) -> tuple[dict[str, str], str] | None:
+def gpg_home() -> tuple[dict[str, str], str] | None:
     """A throwaway GPG home with a key in it: its environment and the key."""
     if not shutil.which("gpg"):
         return None
@@ -168,7 +168,7 @@ def gpg_home(folder: pathlib.Path) -> tuple[dict[str, str], str] | None:
 
 def test_gpg_and_release(folder: pathlib.Path) -> None:
     key = folder / "release.pem"
-    made = gpg_home(folder)
+    made = gpg_home()
     if made is None:
         print("gpg: not installed or no key could be made; GPG and release steps skipped")
         return
@@ -198,8 +198,6 @@ import json, pathlib, shutil, sys
 draft = pathlib.Path({str(draft)!r})
 state = json.loads((draft.parent / "state.json").read_text())
 args = sys.argv[1:]
-with open(draft.parent / "gh.log", "a") as log:
-    log.write(" ".join(args) + "\\n")
 if args[:2] == ["release", "view"]:
     names = sorted(p.name for p in draft.iterdir())
     print(json.dumps({{"isDraft": state["draft"], "assets": [{{"name": n}} for n in names]}}))
