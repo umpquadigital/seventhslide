@@ -121,7 +121,7 @@ void ShowConsole::wire_controllers()
     connect(&playback, &PlaybackController::previewChanged, this,
             &ShowConsole::bump_preview_revision);
 
-    // The outputs were edited in place (a theme, a name, the order): the
+    // The outputs were edited (a theme, a name, the order): the
     // controllers keep them through the show's setup, and once kept, what is
     // live is rebuilt. Switching one on or off is this computer's alone, and
     // the session has rebuilt for it. Destinations change only how they are

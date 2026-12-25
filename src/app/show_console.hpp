@@ -217,7 +217,7 @@ public:
     /// them again, with what this computer keeps off, and follow them. Held
     /// here and written back whole, they are read again before any save.
     void reload_outputs();
-    /// The outputs were edited in place and saved: rebuild what is live.
+    /// The outputs were edited and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
     /// Tell the output host every output's display name, by id, and have the
     /// lists of outputs ask it again which are open.

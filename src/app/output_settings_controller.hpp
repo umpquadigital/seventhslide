@@ -2,13 +2,14 @@
 
 // Create, rename, resize, reorder, switch on and off, and delete outputs.
 //
-// The outputs are the session's; each command edits them in place, keeps them
-// as the show's through its setup (IShowSetup) and emits outputsEdited, on
-// which the application rebuilds. An edit that cannot be kept leaves them as
-// they were. A deleted output's windows, stored destinations and theme files go
-// with it, once the outputs without it are saved. Whether an output is on is
-// this computer's alone (library::DestinationStore, under the setup's key). A
-// show's ShowConsole owns one and exposes it as `show.outputSettings`.
+// The outputs are the session's; each command edits a copy, keeps it as the
+// show's through its setup (IShowSetup), gives it to the session and emits
+// outputsEdited, on which the application rebuilds. An edit that cannot be
+// kept leaves the session's as they are. A deleted output's windows, stored
+// destinations and theme files go with it, once the outputs without it are
+// saved. Whether an output is on is this computer's alone
+// (library::DestinationStore, under the setup's key). A show's ShowConsole
+// owns one and exposes it as `show.outputSettings`.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"
@@ -84,8 +85,8 @@ public:
 
 signals:
     void errorOccurred(const QString& message);
-    /// The output list was edited in place and saved: the application
-    /// rebuilds what is live.
+    /// The output list was edited and saved: the application rebuilds what
+    /// is live.
     void outputsEdited();
     /// An output was switched on or off (the session has rebuilt): the
     /// application opens or closes what it paints to.
@@ -100,9 +101,6 @@ private:
     /// nothing moved. Throws when they cannot be kept.
     [[nodiscard]] QString fit_to_canvas(std::vector<model::OutputConfig>& outputs,
                                         std::size_t index);
-    /// Keep the session's outputs, as they are now, as the show's; throws
-    /// when they cannot be kept.
-    void save_outputs() const;
 
     session::Session& session_;
     IShowSetup& setup_;
