@@ -62,7 +62,10 @@ AppMenu {
                     width: 48
                     horizontalAlignment: TextInput.AlignHCenter
                     inputMethodHints: Qt.ImhDigitsOnly
-                    validator: IntValidator { bottom: 1; top: 999 }
+                    maximumLength: 4
+                    // Digits alone: an IntValidator takes "1,000", which
+                    // parseInt reads as 1. StackController keeps it to an hour.
+                    validator: RegularExpressionValidator { regularExpression: /\d*/ }
                     text: String(ctrlMenu.column.autoAdvanceIntervalSec)
                     onCommitted: function (v) {
                         const n = parseInt(v, 10)
