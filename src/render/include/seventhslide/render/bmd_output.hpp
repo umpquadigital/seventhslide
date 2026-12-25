@@ -45,10 +45,9 @@ void bmd_audio_pack(const float* in, std::size_t samples, std::int32_t* out) noe
  * feed mid-service.
  *
  * Threading: ``DisplayVideoFrameSync`` can block until the frame is displayed,
- * so every DeckLink object is created and driven on a private writer thread -
- * which on Windows doubles as the MTA apartment those objects want. The
- * presenter's worker composites the picture, and the writer thread packs it
- * into the card's frame and shows it.
+ * so every DeckLink object is created and driven on a private writer thread.
+ * The presenter's worker composites the picture, and the writer thread packs
+ * it into the card's frame and shows it.
  *
  * Sound: the card embeds its output's mix from the Audio Mixer (``set_audio``)
  * as 48 kHz, 32-bit, two-channel audio. The mixer's clock pushes into a
