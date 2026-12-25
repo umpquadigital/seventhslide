@@ -3,7 +3,7 @@
 
 import { $, TYPING_PAUSE_MS, el, emptyNote } from './dom.js';
 import { api, send } from './connection.js';
-import { clearChosen, makeRow, renderLibrary, syncLibToolbar } from './library.js';
+import { clearChosen, makeRow, renderBibles, syncLibToolbar } from './library.js';
 import { wireMenu } from './menus.js';
 
 // The Bible and chapter shown, the Bibles there are, the chapter's verses,
@@ -67,8 +67,9 @@ let bibleSearchGen = 0;
 let bibleSearchTimer = null;
 
 /* Look up the reference as it reads now, in place of any lookup waiting or
-   on its way. */
-export async function liveBibleSearch() {
+   on its way. The passage found opens at its first verse, or with
+   ``keepPlace`` where the list is scrolled to. */
+export async function liveBibleSearch({ keepPlace = false } = {}) {
   const gen = ++bibleSearchGen;
   clearTimeout(bibleSearchTimer);
   closeBibleSuggest();
@@ -77,13 +78,13 @@ export async function liveBibleSearch() {
   bible.verses = [];
   clearChosen();
   if (!bible.current.id) {
-    renderLibrary();
+    renderBibles();
     return;
   }
   const reference = typedReference();
   if (!reference.trim()) {
     bible.suggestions = [];
-    renderLibrary();
+    renderBibles();
     return;
   }
   const ack = await send('bible.resolve', { bible: bible.current.id, reference });
@@ -96,7 +97,7 @@ export async function liveBibleSearch() {
     bible.verses = data.verses;
     bible.suggestions = [];
     closeBibleSuggest();
-    renderLibrary();
+    renderBibles({ top: !keepPlace });
     return;
   }
   const books = await bibleBooksFor(reference);
@@ -109,7 +110,7 @@ export async function liveBibleSearch() {
   // Books to choose from answer a reference still being typed; without
   // them, say why it found nothing (or why it was not looked up).
   if (!bible.suggestions.length) bible.reason = data.message || ack.error || '';
-  renderLibrary();
+  renderBibles();
 }
 
 /** The books to offer for ``reference`` as typed; [] for none. */
@@ -187,7 +188,8 @@ function pickBible(id, name) {
   bible.current = { id, name, book: '', chapter: 0 };
   bible.suggestions = [];
   syncLibToolbar();
-  liveBibleSearch();
+  // A passage shown stays where it is scrolled as its Bible changes.
+  liveBibleSearch({ keepPlace: bible.resolvedFor === typedReference() });
 }
 
 /* Enter: play the reference as it reads now, or put the highlighted book in

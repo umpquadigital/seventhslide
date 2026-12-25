@@ -13,6 +13,21 @@ function played(remote) {
   return remote.commands('bible.play').map(({ args }) => `${args.book} ${args.chapter}`);
 }
 
+// A window so low that the songs, John 3 and Psalm 23 are each taller than
+// the library's list.
+const LOW = { width: 1280, height: 320 };
+
+/** How far down the library's list is scrolled. */
+function scrolled(remote) {
+  return remote.libraryList.evaluate((list) => list.scrollTop);
+}
+
+/** Scroll the library's list to ``top``, or its end if that is nearer. */
+async function scrollList(remote, top) {
+  await remote.libraryList.evaluate((list, to) => { list.scrollTop = to; }, top);
+  expect(await scrolled(remote)).toBeGreaterThan(0);
+}
+
 test.beforeEach(async ({ remote }) => {
   await remote.showLibrary('Bibles');
   await expect(remote.bibleSelect).toHaveText('Sample Bible');
@@ -36,6 +51,43 @@ test('a reference lists its verses, and a double-click plays one, once', async (
   await remote.verses.nth(1).dblclick();
   await remote.letPass(400);
   expect(remote.commands('bible.play')).toHaveLength(2);
+});
+
+test('a passage opens at its first verse, and stays where it was in another Bible', async ({ remote }) => {
+  await remote.page.setViewportSize(LOW);
+  await remote.bibleReference.fill('John 3');
+  await expect(remote.verses).toHaveCount(3);
+  await remote.showLibrary('Songs');
+  await expect(remote.libraryRow('Amazing Grace')).toBeAttached();
+  await scrollList(remote, 1000);
+  await remote.showLibrary('Bibles');
+  await expect(remote.verses).toHaveCount(3);
+  expect(await scrolled(remote)).toBe(0);
+
+  await scrollList(remote, 1000);
+  await remote.bibleReference.fill('Ps 23');
+  await expect(remote.verses).toHaveCount(2);
+  expect(await scrolled(remote)).toBe(0);
+
+  await scrollList(remote, 20);
+  const drawn = await remote.libraryList.elementHandle();
+  await remote.bibleSelect.click();
+  await remote.bibleMenu.getByText('Sample Bible').click();
+  await expect.poll(() => drawn.evaluate((list) => list.isConnected)).toBe(false);
+  await expect(remote.verses).toHaveCount(2);
+  expect(await scrolled(remote)).toBe(20);
+});
+
+test('a passage found after its tab was left does not move the list shown', async ({ remote }) => {
+  await remote.page.setViewportSize(LOW);
+  const answers = await remote.holdAnswers('bible.resolve');
+  await remote.bibleReference.fill('John 3');
+  await expect.poll(answers.held).toBe(1);
+  await remote.showLibrary('Songs');
+  await expect(remote.libraryRow('Amazing Grace')).toBeAttached();
+  await scrollList(remote, 20);
+  await answers.letGo();
+  expect(await scrolled(remote)).toBe(20);
 });
 
 test('Enter plays every verse the reference found', async ({ remote, observer }) => {
