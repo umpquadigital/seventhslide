@@ -92,8 +92,7 @@ class SourceFiles(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = pathlib.Path(tmp.name)
-        for rel in ("a/one.py", "a/two.txt", "a/sub/three.py", "a/node_modules/four.py",
-                    "a/sub/node_modules/five.py", "a/skipped.py", "a/no_suffix", "b/six.py"):
+        for rel in ("a/one.py", "a/two.txt", "a/sub/three.py", "a/skipped.py", "a/no_suffix", "b/six.py"):
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text(rel, encoding="utf-8")
         (root / "a" / "folder.py").mkdir()
@@ -103,28 +102,26 @@ class SourceFiles(unittest.TestCase):
 
     def test_by_suffix_in_order_with_text(self):
         self.assertEqual(list(source_files(["a"], [".py"])), [
-            ("a/node_modules/four.py", "a/node_modules/four.py"),
             ("a/one.py", "a/one.py"),
             ("a/skipped.py", "a/skipped.py"),
-            ("a/sub/node_modules/five.py", "a/sub/node_modules/five.py"),
             ("a/sub/three.py", "a/sub/three.py"),
         ])
 
-    def test_skip_by_folder_name_and_by_path(self):
-        found = [rel for rel, _ in source_files(["a"], {".py"}, skip={"node_modules", "a/skipped.py"})]
+    def test_skip_by_path(self):
+        found = [rel for rel, _ in source_files(["a"], {".py"}, skip={"a/skipped.py"})]
         self.assertEqual(found, ["a/one.py", "a/sub/three.py"])
 
-    def test_skip_names_a_folder_not_a_file(self):
-        found = [rel for rel, _ in source_files(["a"], {".py"}, skip={"one.py"})]
-        self.assertIn("a/one.py", found)
+    def test_skip_takes_a_whole_path(self):
+        found = [rel for rel, _ in source_files(["a"], {".py"}, skip={"one.py", "a/sub", "sub"})]
+        self.assertEqual(found, ["a/one.py", "a/skipped.py", "a/sub/three.py"])
 
     def test_every_dir_given(self):
-        found = [rel for rel, _ in source_files(["b", "a"], {".py"}, skip={"node_modules", "sub"})]
-        self.assertEqual(found, ["b/six.py", "a/one.py", "a/skipped.py"])
+        found = [rel for rel, _ in source_files(["b", "a"], {".py"})]
+        self.assertEqual(found, ["b/six.py", "a/one.py", "a/skipped.py", "a/sub/three.py"])
 
     def test_no_suffixes_takes_every_file(self):
-        found = [rel for rel, _ in source_files(["a"], None, skip={"node_modules", "sub"})]
-        self.assertEqual(found, ["a/no_suffix", "a/one.py", "a/skipped.py", "a/two.txt"])
+        found = [rel for rel, _ in source_files(["a"], None)]
+        self.assertEqual(found, ["a/no_suffix", "a/one.py", "a/skipped.py", "a/sub/three.py", "a/two.txt"])
 
 
 class LineOf(unittest.TestCase):
