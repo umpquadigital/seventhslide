@@ -1501,6 +1501,46 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     ui.check_no_warnings();
 }
 
+TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scroll]")
+{
+    MemoryFacade facade;
+    facade.library_show().live()->play_song(long_song("Live", "Shine"), seventhslide::session::Land::Live);
+    REQUIRE(facade.library_show().program()->totalLines() == 40);
+
+    OperatorUi ui(facade);
+    auto* well = seventhslide::test::program_well(ui.window());
+    REQUIRE(well != nullptr);
+    auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
+    REQUIRE(lines != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
+    REQUIRE(settled_y(lines) == 0);
+
+    // The live line goes out of sight below, and with the list scrolled
+    // down, out of sight above.
+    REQUIRE(ui.find_component("ControllerColumn")->setProperty("autoScroll", false));
+    REQUIRE(facade.library_show().program()->jumpToLine(30));
+    stays_at(lines, 0);
+    REQUIRE(lines->setProperty("contentY", 300));
+    REQUIRE(facade.library_show().program()->jumpToLine(0));
+    stays_at(lines, 300);
+
+    // Its lines listed anew, by another stack's tab and back: on the live
+    // line at once.
+    REQUIRE(facade.library_show().program()->jumpToLine(20));
+    auto* stacks = facade.library_show().stacks();
+    const auto main = stacks->focusedStackId();
+    REQUIRE(stacks->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    stacks->setFocusedStackId(stacks->stacks().back().toMap().value(QStringLiteral("id")).toString());
+    REQUIRE(stacks->focusedStackId() != main);
+    stacks->setFocusedStackId(main);
+    const qreal row = well->property("lineRowHeight").toReal() + lines->property("spacing").toReal();
+    const qreal live_top = 20 * row - content_y(lines);
+    CHECK(live_top >= 0);
+    CHECK(live_top + row <= lines->height());
+    stays_at(lines, content_y(lines));
+    ui.check_no_warnings();
+}
+
 TEST_CASE("A take puts each well's thumbnails where the other well's stood",
           "[ui][preview][scroll]")
 {

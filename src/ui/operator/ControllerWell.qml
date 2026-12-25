@@ -165,7 +165,8 @@ ColumnLayout {
     /// The lines were replaced: put the list where it belongs at once,
     /// without scrolling. Where the other well had it, after a take, if this
     /// well lists it the same way; otherwise on the current line, as the
-    /// follow would.
+    /// follow would. Lines are put on theirs with Follow live line off too:
+    /// a list made anew has lost where it stood.
     function placeList() {
         const handoff = well.pendingScroll
         if (handoff) {
@@ -178,7 +179,10 @@ ColumnLayout {
                 return
             }
         }
-        well.followLiveAfterNav(false)
+        if (lineList.visible)
+            lineList.followLiveLine(false)
+        if (well.autoScroll && galleryView.visible)
+            galleryView.followActiveThumb(false)
     }
 
     /// Jump to a clicked row without re-anchoring the list.
@@ -387,6 +391,8 @@ ColumnLayout {
             model: visible && well.ready ? well.view.lines : null
             spacing: 3
             currentIndex: well.ready ? well.view.lineCursor : -1
+            // Off, the list does not bring the live line into view by itself.
+            highlightFollowsCurrentItem: well.autoScroll
             ScrollBar.vertical: AppScrollBar {}
 
             NumberAnimation {
@@ -433,7 +439,7 @@ ColumnLayout {
                 // follow from onFocusedStackChanged can run before the
                 // binding has applied and would scroll to the previous line.
                 const index = well.ready ? well.view.lineCursor : -1
-                if (!well.autoScroll || index < 0 || count <= 0)
+                if (index < 0 || count <= 0)
                     return
                 const target = centeredContentY(index)
                 if (!animated || Math.abs(contentY - target) < 0.5) {
