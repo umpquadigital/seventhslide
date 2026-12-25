@@ -138,7 +138,7 @@ std::filesystem::path AppUpdater::download_dir() const
     // A data folder chosen for testing keeps everything; otherwise the
     // cache, which stays on this computer (Windows' local AppData, not the
     // roaming one) and which the system may empty.
-    if (qEnvironmentVariableIsSet(platform::k_data_dir_env.data())) {
+    if (!qEnvironmentVariableIsEmpty(platform::k_data_dir_env.data())) {
         return platform::Paths{}.data_dir() / "updates";
     }
     return std::filesystem::path(

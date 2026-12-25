@@ -5,6 +5,9 @@
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
+#include <QByteArray>
+#include <QtGlobal>
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -36,6 +39,31 @@ PathEnvironment make_env(std::map<std::string, std::string> vars,
     };
     return env;
 }
+
+/// An environment variable set to ``value`` until this goes, then as it was.
+class SetVariable {
+public:
+    SetVariable(const char* name, const char* value)
+        : name_(name)
+        , before_(qgetenv(name))
+    {
+        qputenv(name, value);
+    }
+    ~SetVariable()
+    {
+        if (before_.isNull()) {
+            qunsetenv(name_);
+        } else {
+            qputenv(name_, before_);
+        }
+    }
+    SetVariable(const SetVariable&) = delete;
+    SetVariable& operator=(const SetVariable&) = delete;
+
+private:
+    const char* name_;
+    QByteArray before_;
+};
 
 } // namespace
 
@@ -132,6 +160,30 @@ TEST_CASE("system Paths resolves a real data dir path", "[paths][system]")
         || dir.string().find(std::string{k_app_name}) != std::string::npos
         || std::getenv(std::string{k_data_dir_env}.c_str()) != nullptr;
     REQUIRE(looks_like_app_data);
+}
+
+TEST_CASE("A variable set to nothing counts as not set", "[paths][system]")
+{
+    const std::string data_dir(k_data_dir_env);
+    {
+        const SetVariable none(data_dir.c_str(), "");
+        const Paths paths;
+        CHECK(paths.data_dir() == paths.platform_data_dir());
+    }
+    const auto linux_dir = [] {
+        auto env = PathEnvironment::system();
+        env.platform_id = "linux";
+        return Paths(std::move(env)).platform_data_dir();
+    };
+    const SetVariable xdg("XDG_DATA_HOME", "");
+    {
+        const SetVariable home("HOME", "/home/test");
+        const SetVariable profile("USERPROFILE", "/home/test");
+        CHECK(linux_dir() == fs::path{"/home/test/.local/share"} / std::string{k_app_name});
+    }
+    const SetVariable home("HOME", "");
+    const SetVariable profile("USERPROFILE", "");
+    CHECK(linux_dir().is_absolute());
 }
 
 TEST_CASE("leaf_filename keeps the last path element and refuses non-names", "[paths]")
