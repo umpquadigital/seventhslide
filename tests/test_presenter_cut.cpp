@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "recording_sink.hpp"
 #include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
@@ -121,13 +122,6 @@ struct Quarter {
 [[nodiscard]] qint64 buffer_of(const QImage& image)
 {
     return image.cacheKey() >> 32;
-}
-
-[[nodiscard]] bool close_to(QRgb a, QRgb b, int tolerance)
-{
-    return std::abs(qRed(a) - qRed(b)) <= tolerance && std::abs(qGreen(a) - qGreen(b)) <= tolerance
-           && std::abs(qBlue(a) - qBlue(b)) <= tolerance
-           && std::abs(qAlpha(a) - qAlpha(b)) <= tolerance;
 }
 
 /// A sink keeping every new picture it is handed, of one fixed size (as a
@@ -327,12 +321,13 @@ TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]
                 const float k = column(x) * factors.rows[static_cast<std::size_t>(y)];
                 const QRgb p = plain.pixel(x, y);
                 const auto dim = [k](int c) { return static_cast<int>(std::lround(c * k)); };
-                const QRgb want =
-                    qRgba(dim(qRed(p)), dim(qGreen(p)), dim(qBlue(p)), dim(qAlpha(p)));
                 const QRgb got = soft.pixel(x, y);
                 const bool premultiplied = qRed(got) <= qAlpha(got) && qGreen(got) <= qAlpha(got)
                                            && qBlue(got) <= qAlpha(got);
-                if (!close_to(got, want, 1) || !premultiplied) {
+                const bool dimmed = seventhslide::test::nearly_rgb(
+                                        got, dim(qRed(p)), dim(qGreen(p)), dim(qBlue(p)), 1)
+                                    && std::abs(qAlpha(got) - dim(qAlpha(p))) <= 1;
+                if (!dimmed || !premultiplied) {
                     if (wrong++ == 0) {
                         first = QPoint(x, y);
                     }

@@ -37,20 +37,28 @@ const std::string k_main(seventhslide::model::k_default_stack_id);
 constexpr const char* k_projector = "out-projector";
 constexpr const char* k_stage = "out-stage";
 
-/// Two outputs and two stacks: a song live on Main, and a Top stack above it
-/// that has never shown anything.
-struct Show {
+/// A session with a Top stack above Main.
+struct TwoStacks {
     ApproxTextMeasurer measurer;
     Session session{measurer};
-    std::string top;
+    const std::string top = add_stack(session, "Top", "info");
 
+    [[nodiscard]] SceneFrame frame(const char* output_id) const
+    {
+        const auto f = session.scene_frame(output_id);
+        REQUIRE(f.has_value());
+        return *f;
+    }
+};
+
+/// Two outputs: a song live on Main, and a Top stack that has never shown
+/// anything.
+struct Show : TwoStacks {
     Show()
     {
         OutputConfig projector{.id = k_projector, .name = "Projector"};
         OutputConfig stage{.id = k_stage, .name = "Stage"};
         session.set_outputs({projector, stage});
-
-        top = add_stack(session, "Top", "info");
 
         const Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
                         .verse_order = "v1"};
@@ -61,13 +69,6 @@ struct Show {
     {
         LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
         session.play_media(media, stack_id);
-    }
-
-    [[nodiscard]] SceneFrame frame(const char* output_id) const
-    {
-        const auto f = session.scene_frame(output_id);
-        REQUIRE(f.has_value());
-        return *f;
     }
 };
 
@@ -169,6 +170,15 @@ TEST_CASE("A frozen output keeps its picture when a stack that never played goes
 TEST_CASE("Global blank and freeze hold when a stack that never played goes live", "[session][display]")
 {
     Show show;
+    const auto lifted = [&show] {
+        for (const char* output : {k_projector, k_stage}) {
+            INFO(output);
+            const auto frame = show.frame(output);
+            CHECK_FALSE(frame.is_blank);
+            CHECK_FALSE(frame.is_frozen);
+            CHECK(shows_image(frame));
+        }
+    };
 
     SECTION("blank")
     {
@@ -177,7 +187,7 @@ TEST_CASE("Global blank and freeze hold when a stack that never played goes live
         CHECK(fully_blank(show.frame(k_projector)));
         CHECK(fully_blank(show.frame(k_stage)));
         show.session.set_global_blank(false);
-        CHECK(shows_image(show.frame(k_projector)));
+        lifted();
     }
     SECTION("freeze")
     {
@@ -191,7 +201,7 @@ TEST_CASE("Global blank and freeze hold when a stack that never played goes live
             CHECK(lyrics(frame) == "Praise");
         }
         show.session.set_global_freeze(false);
-        CHECK(shows_image(show.frame(k_projector)));
+        lifted();
     }
 }
 
@@ -357,27 +367,6 @@ TEST_CASE("An output's button lifts a global blank or freeze on that output", "[
     CHECK_FALSE(show.session.global_freeze());
 }
 
-TEST_CASE("Global blank and freeze lift after a second stack goes live", "[session][display]")
-{
-    // The same key on and off, with content arriving on another stack in
-    // between, must leave every output showing it.
-    Show show;
-    show.session.set_global_blank(true);
-    show.session.set_global_freeze(true);
-    show.show_image_on(show.top);
-    CHECK(fully_blank(show.frame(k_projector)));
-
-    show.session.set_global_blank(!show.session.global_blank());
-    show.session.set_global_freeze(!show.session.global_freeze());
-    for (const char* output : {k_projector, k_stage}) {
-        INFO(output);
-        const auto frame = show.frame(output);
-        CHECK_FALSE(frame.is_blank);
-        CHECK_FALSE(frame.is_frozen);
-        CHECK(shows_image(frame));
-    }
-}
-
 TEST_CASE("Clearing blank and freeze lifts every output's and every stack's", "[session][display]")
 {
     Show show;
@@ -469,11 +458,7 @@ enum class Asked { NoOne, Library, Output, Theme };
 /// A song live on Main over the "Red" background theme, on both outputs. Only
 /// the projector and its themes ask for anything of a blank; the "Blue" theme
 /// and "Clear", which paints nothing, are there to be picked.
-struct BackgroundShow {
-    ApproxTextMeasurer measurer;
-    Session session{measurer};
-    std::string top;
-
+struct BackgroundShow : TwoStacks {
     explicit BackgroundShow(Asked asked)
     {
         OutputConfig projector{
@@ -491,8 +476,6 @@ struct BackgroundShow {
         }
         session.set_outputs({projector, stage});
         session.set_blank_backgrounds(asked == Asked::Library);
-
-        top = add_stack(session, "Top", "info");
         play_song_over("red", k_main);
     }
 
@@ -508,13 +491,6 @@ struct BackgroundShow {
         song.theme_map["active"] = "a1";
         song.theme_map["arrangements"] = nlohmann::json::array({std::move(arrangement)});
         session.play_song(song, stack_id);
-    }
-
-    [[nodiscard]] SceneFrame frame(const char* output_id) const
-    {
-        const auto f = session.scene_frame(output_id);
-        REQUIRE(f.has_value());
-        return *f;
     }
 };
 

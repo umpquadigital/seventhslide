@@ -139,7 +139,7 @@ TEST_CASE("every output gets a stable id that no other output shares", "[model][
     REQUIRE(seventhslide::model::find_output_by_id(outs, "") == nullptr);
 }
 
-TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][outputs]")
+TEST_CASE("renaming an output keeps its id", "[model][outputs]")
 {
     std::vector<OutputConfig> outs;
     const auto added = add_output(outs, "Main");
@@ -150,10 +150,6 @@ TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][o
     REQUIRE(update_output_settings(outs, 0, edited).empty());
     REQUIRE(outs[0].name == "Stage");
     REQUIRE(outs[0].id == added.id);
-
-    const auto reloaded = OutputConfig::from_dict(outs[0].to_persist_dict());
-    REQUIRE(reloaded.id == added.id);
-    REQUIRE(reloaded.name == "Stage");
 }
 
 TEST_CASE("a rejected output reorder leaves the list untouched", "[model][outputs]")

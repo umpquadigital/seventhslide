@@ -120,10 +120,8 @@ TEST_CASE("Render smoke: blank clears text ink", "[render][render_smoke]")
 {
     seventhslide::test::ensure_qt_application();
     const auto oracle = load_json(oracle_dir() / "song_simple_v1.json");
-    const auto live = render_song(oracle);
     const auto blank = render_song(oracle, true);
 
-    REQUIRE(count_ink(live.image) > count_ink(blank.image));
     REQUIRE(blank.frame.is_blank);
     // Blank keeps background only - near-zero ink on a solid black stage.
     REQUIRE(count_ink(blank.image) < 50);

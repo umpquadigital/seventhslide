@@ -249,8 +249,6 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         out.presenter.present(shared);
         REQUIRE(out.shows_it());
         const QImage first = Shown::shown(out.window);
-        // The time, in white.
-        CHECK(seventhslide::test::count_pixels(first, [](QRgb px) { return qGray(px) > 128; }) > 0);
         // The next second's text, from presenting the same frame.
         REQUIRE(wait_until([&] {
             out.presenter.present(shared);

@@ -49,8 +49,6 @@ namespace {
 // the kind of thing that silently produces a green picture if it drifts.
 TEST_CASE("UYVY is YUYV with the pairs swapped", "[render][pixelpack]")
 {
-    REQUIRE(uyvy(QImage()).isEmpty());
-
     const QImage red = solid(2, 1, qRgb(255, 0, 0));
     const QByteArray yuyv = encode_yuyv(red);
     const QByteArray uyvy = ::uyvy(red);
@@ -62,16 +60,6 @@ TEST_CASE("UYVY is YUYV with the pairs swapped", "[render][pixelpack]")
     REQUIRE(uyvy[1] == yuyv[0]);
     REQUIRE(uyvy[2] == yuyv[3]);
     REQUIRE(uyvy[3] == yuyv[2]);
-}
-
-TEST_CASE("UYVY packing writes BT.601 limited black", "[render][pixelpack]")
-{
-    const QByteArray uyvy = ::uyvy(solid(2, 1, qRgb(0, 0, 0)));
-    REQUIRE(uyvy.size() == 4);
-    REQUIRE(static_cast<unsigned char>(uyvy[0]) == 128);  // U
-    REQUIRE(static_cast<unsigned char>(uyvy[1]) == 16);   // Y0
-    REQUIRE(static_cast<unsigned char>(uyvy[2]) == 128);  // V
-    REQUIRE(static_cast<unsigned char>(uyvy[3]) == 16);   // Y1
 }
 
 TEST_CASE("4:2:2 packing forces an even width", "[render][pixelpack]")

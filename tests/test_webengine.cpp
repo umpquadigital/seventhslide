@@ -271,19 +271,22 @@ TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[
         REQUIRE(renderer->sound() != nullptr);
         renderer->load(QUrl::fromLocalFile(QString::fromStdString((dir.path / page).string())),
                        QSize(320, 180), 1.0);
-        // The level of the latest block, until it is that of the tone.
         std::vector<float> block(seventhslide::audio::k_block_frames * seventhslide::audio::k_channels);
-        double rms = 0.0;
-        QDeadlineTimer deadline(20000);
-        while (rms < least) {
-            REQUIRE_FALSE(deadline.hasExpired());
-            QTest::qWait(10);
-            renderer->sound()->read(block.data(), seventhslide::audio::k_block_frames);
+        const auto level = [&block] {
             double sum = 0.0;
             for (const float v : block) {
                 sum += static_cast<double>(v) * v;
             }
-            rms = std::sqrt(sum / static_cast<double>(block.size()));
+            return std::sqrt(sum / static_cast<double>(block.size()));
+        };
+        double rms = 0.0;
+        QDeadlineTimer deadline(20000);
+        // The level of the latest block, until it is that of the tone.
+        while (rms < least) {
+            REQUIRE_FALSE(deadline.hasExpired());
+            QTest::qWait(10);
+            renderer->sound()->read(block.data(), seventhslide::audio::k_block_frames);
+            rms = level();
         }
         // A half-scale sine: 0.35.
         CHECK(rms < most);
@@ -292,11 +295,7 @@ TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[
         for (int i = 0; i < 20; ++i) {
             renderer->sound()->read(block.data(), seventhslide::audio::k_block_frames);
         }
-        double sum = 0.0;
-        for (const float v : block) {
-            sum += static_cast<double>(v) * v;
-        }
-        const double settled = std::sqrt(sum / static_cast<double>(block.size()));
+        const double settled = level();
         CHECK(settled > least);
         CHECK(settled < most);
     };
