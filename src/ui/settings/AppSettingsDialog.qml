@@ -65,9 +65,10 @@ ModalWindow {
         onDeleteProfileAsked: function (message) { deleteProfileConfirm.ask(message) }
         onAttachAsked: libraryFolderDialog.open()
         onJoinAsked: joinDialog.open = true
-        onNameAsked: function (title, acceptLabel, initial) {
+        onNameAsked: function (title, acceptLabel, initial, act) {
             libraryNamePrompt.title = title
             libraryNamePrompt.acceptLabel = acceptLabel
+            libraryNamePrompt.act = act
             libraryNamePrompt.ask(initial)
         }
         // Re-read the stored fields so Save cannot write the previous
@@ -765,8 +766,13 @@ ModalWindow {
 
     AppPromptDialog {
         id: libraryNamePrompt
+        objectName: "libraryNamePrompt"
+        property var act: null
         label: qsTr("Name")
-        onAccepted: libraryState.submitName(libraryNamePrompt.value)
+        onAccepted: {
+            const act = libraryNamePrompt.act
+            act(libraryNamePrompt.trimmedValue)
+        }
     }
 
     LazyLoader {
