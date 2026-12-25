@@ -547,8 +547,6 @@ void SessionFacade::wire_show(ShowConsole& show)
                 &FreeformLibraryController::rebuild_browser);
         connect(show.outputSettings(), &OutputSettingsController::outputsEdited,
                 freeform_library_.get(), &FreeformLibraryController::rebuild_browser);
-        connect(show.stacks(), &StackController::appSettingsChanged, this,
-                &SessionFacade::appSettingsChanged);
     }
 }
 

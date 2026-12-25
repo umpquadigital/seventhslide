@@ -57,17 +57,6 @@ namespace {
     return out;
 }
 
-QVariantMap stack_def_map(const model::StackDef& s, bool preview, bool loop)
-{
-    QVariantMap m;
-    m.insert(QStringLiteral("id"), QString::fromStdString(s.id));
-    m.insert(QStringLiteral("name"), QString::fromStdString(s.name));
-    m.insert(QStringLiteral("icon"), QString::fromStdString(s.icon));
-    m.insert(QStringLiteral("preview"), preview);
-    m.insert(QStringLiteral("loop"), loop);
-    return m;
-}
-
 } // namespace
 
 StackController::StackController(session::Session& session,
@@ -87,22 +76,20 @@ StackController::StackController(session::Session& session,
 
 QString StackController::commit(const std::string& why, const ShowStacks& stacks)
 {
-    return why.empty() ? persist(stacks) : QString::fromStdString(why);
+    if (!why.empty()) {
+        return QString::fromStdString(why);
+    }
+    persist(stacks);
+    return {};
 }
 
-QString StackController::persist(const ShowStacks& stacks)
+void StackController::persist(const ShowStacks& stacks)
 {
-    try {
-        setup_.save_stacks(stacks);
-    } catch (const std::exception& ex) {
-        return report_entry_error(__func__, ex);
-    }
+    setup_.save_stacks(stacks);
     apply_settings();
-    emit appSettingsChanged();
     // Paint order, rundown pins and focus can all move with the stack list;
     // the application's reaction to liveChanged refreshes this controller too.
     emit liveChanged(true);
-    return {};
 }
 
 void StackController::refresh_state()
@@ -144,7 +131,8 @@ try {
         return refusal::stack_gone();
     }
     stacks.loops.insert_or_assign(id, on);
-    return persist(stacks);
+    persist(stacks);
+    return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -189,8 +177,12 @@ QVariantList StackController::stacks() const
     for (const auto& s : session_.stack_defs()) {
         const auto* stack = session_.find_stack(s.id);
         const auto loop = applied_.loops.find(s.id);
-        out.push_back(stack_def_map(s, stack != nullptr && stack->preview.has_value(),
-                                    loop != applied_.loops.end() && loop->second));
+        out.push_back(QVariantMap{
+            {QStringLiteral("id"), QString::fromStdString(s.id)},
+            {QStringLiteral("name"), QString::fromStdString(s.name)},
+            {QStringLiteral("icon"), QString::fromStdString(s.icon)},
+            {QStringLiteral("preview"), stack != nullptr && stack->preview.has_value()},
+            {QStringLiteral("loop"), loop != applied_.loops.end() && loop->second}});
     }
     return out;
 }
@@ -238,7 +230,6 @@ void StackController::setFocusedStackId(const QString& id)
     // follows focusedStackChanged (the line map shows the focused stack).
     refresh_state();
     emit focusedStackChanged();
-    emit mediaStateChanged();
 }
 
 QString StackController::armedSendToId() const
@@ -340,9 +331,7 @@ try {
         return refusal::stack_gone();
     }
     const auto why = model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
-    if (const auto it = stacks.loops.find(stack_id.toStdString()); it != stacks.loops.end()) {
-        stacks.loops.erase(it);
-    }
+    stacks.loops.erase(stack_id.toStdString());
     return commit(why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -356,7 +345,8 @@ try {
         return refusal::stack_gone();
     }
     model::rename_stack(stacks.defs, *stack, name.toStdString());
-    return persist(stacks);
+    persist(stacks);
+    return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -369,7 +359,8 @@ try {
         return refusal::stack_gone();
     }
     model::set_stack_icon(*stack, icon.toStdString());
-    return persist(stacks);
+    persist(stacks);
+    return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -459,7 +450,8 @@ try {
         return {};
     }
     stacks.type_defaults.for_type(key) = id;
-    return persist(stacks);
+    persist(stacks);
+    return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -563,7 +555,7 @@ QString StackController::setAutoAdvance(const QString& stack_id,
                                         bool loop)
 try {
     const std::string id = stack_id.trimmed().toStdString();
-    if (id.empty() || session_.find_stack(id) == nullptr) {
+    if (session_.find_stack(id) == nullptr) {
         return refusal::stack_gone();
     }
     if (setup_.keeps_loops()) {

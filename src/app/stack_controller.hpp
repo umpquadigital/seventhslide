@@ -183,7 +183,6 @@ signals:
     void focusedIdChanged();
     /// ``typeDefaults`` changed.
     void typeDefaultsChanged();
-    void appSettingsChanged();
     void autoAdvanceChanged();
     void takeFadeMsChanged();
     /// This controller set the Fade (``setTakeFadeMs``), which is every
@@ -192,7 +191,6 @@ signals:
     /// Focus moved: everything the controller column shows changed with it.
     /// Nothing went live, so the application only follows the new focus.
     void focusedStackChanged();
-    void mediaStateChanged();
     void errorOccurred(const QString& message);
     /// Live content changed (see RundownController::liveChanged); the
     /// application's reaction refreshes this controller's state too.
@@ -203,11 +201,11 @@ signals:
     void sidesSwapped(const QString& stackId);
 
 private:
-    /// Keep ``stacks`` as the show's and push them into the session. Empty
-    /// when kept; otherwise why not.
-    [[nodiscard]] QString persist(const ShowStacks& stacks);
+    /// Keep ``stacks`` as the show's and push them into the session. Throws,
+    /// with nothing changed, when they cannot be kept.
+    void persist(const ShowStacks& stacks);
     /// A stack edit's result for QML: ``why`` the model refused it, else
-    /// ``stacks``, as it edited them, kept (and why not, if that failed).
+    /// ``stacks``, as it edited them, kept (``persist``).
     [[nodiscard]] QString commit(const std::string& why, const ShowStacks& stacks);
     /// Give the session's stacks the Previews this computer keeps for the
     /// show, forgetting those kept for stacks it no longer has. Without a
