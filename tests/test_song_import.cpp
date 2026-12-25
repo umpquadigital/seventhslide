@@ -739,6 +739,16 @@ TEST_CASE("A song file that gives no verse order plays its verses as written", "
     CHECK(titled.error == "No lyrics found");
 }
 
+TEST_CASE("An OpenLyrics song without a title is named by its file", "[parse][song_import]")
+{
+    const auto imported = only_song(read_song_bytes("Be Thou My Vision.xml", R"(<?xml version="1.0"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
+  <properties><titles><title> </title></titles></properties>
+  <lyrics><verse name="v1"><lines>Words</lines></verse></lyrics>
+</song>)"));
+    CHECK(imported.song.title == "Be Thou My Vision");
+}
+
 TEST_CASE("OpenLyrics this app wrote reads back as SeventhSlide", "[parse][song_import]")
 {
     const Song song{.title = "Mine", .lyrics = "---[Verse:1]---\nWords"};

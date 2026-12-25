@@ -530,7 +530,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     return minor && *minor > 9;
 }
 
-[[nodiscard]] ImportedSong parse_openlyrics_song(pugi::xml_node s)
+[[nodiscard]] ImportedSong parse_openlyrics_song(pugi::xml_node s, std::string_view fallback_title)
 {
     ImportedSong imported;
     const std::string_view created_in = s.attribute("createdIn").value();
@@ -548,7 +548,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     std::vector<std::string> also_known_as;
     song.title = pick_title(s, song_lang, also_known_as);
     if (song.title.empty()) {
-        song.title = "Untitled";
+        song.title = util::trim(fallback_title);
     }
 
     const auto formats = tag_formats(s);
@@ -691,7 +691,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         std::vector<ImportedSong> out;
         out.reserve(song_nodes.size());
         for (auto s : song_nodes) {
-            out.push_back(parse_openlyrics_song(s));
+            out.push_back(parse_openlyrics_song(s, fallback_title));
         }
         return out;
     }
