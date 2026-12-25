@@ -16,6 +16,7 @@ add_library(seventhslide_audio STATIC
     mixer.cpp
     pipewire_source.cpp
     sound_layout.cpp
+    stereo_resampler.cpp
     stream_source.cpp
 )
 
