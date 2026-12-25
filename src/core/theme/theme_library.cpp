@@ -60,15 +60,8 @@ std::string slot_url(const nlohmann::json& style, const AssetSlot& slot)
 
 std::string theme_bg_key(std::string_view theme_id)
 {
-    bool safe = !theme_id.empty();
-    for (char c : theme_id) {
-        const bool ok = util::is_alnum(c) || c == '_' || c == '-';
-        if (!ok) {
-            safe = false;
-            break;
-        }
-    }
-    if (safe) {
+    const auto is_safe = [](char c) { return util::is_alnum(c) || c == '_' || c == '-'; };
+    if (!theme_id.empty() && std::ranges::all_of(theme_id, is_safe)) {
         return std::string(theme_id);
     }
     // Stable fallback for hostile ids. It names files already on disk, so the
@@ -304,11 +297,6 @@ bool seed_default_themes(model::OutputConfig& oc)
         changed = true;
     }
     return changed;
-}
-
-model::OutputConfig new_output(std::string_view name, const std::vector<model::OutputConfig>& existing)
-{
-    return new_output(name, existing, model::new_output_id());
 }
 
 model::OutputConfig new_output(std::string_view name,

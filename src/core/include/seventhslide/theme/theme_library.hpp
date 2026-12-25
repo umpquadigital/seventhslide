@@ -5,6 +5,7 @@
 // Plain C++20 + nlohmann/json; filesystem only for owned background assets.
 
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
 
 #include <nlohmann/json.hpp>
@@ -55,15 +56,13 @@ inline constexpr std::size_t k_max_theme_tag_bytes = 40;
 /// mutated.
 bool seed_default_themes(model::OutputConfig& oc);
 
-/// A new output as every output starts: a fresh id, ``name`` sanitised and made
-/// unique among ``existing``, the reference canvas, and the Base themes.
-[[nodiscard]] model::OutputConfig new_output(std::string_view name,
-                                             const std::vector<model::OutputConfig>& existing);
-/// The same with the id ``id``, which its Base themes take theirs from: for a
-/// show whose outputs' ids are of a form of their own (a signage program's).
+/// A new output as every output starts: ``name`` sanitized and made unique
+/// among ``existing``, the reference canvas, and the Base themes, which take
+/// their ids from ``id``. A show whose outputs' ids are of a form of their own
+/// (a signage program's) gives it; any other's is fresh.
 [[nodiscard]] model::OutputConfig new_output(std::string_view name,
                                              const std::vector<model::OutputConfig>& existing,
-                                             std::string id);
+                                             std::string id = model::new_output_id());
 
 [[nodiscard]] std::vector<model::ThemeEntry>& theme_list(model::OutputConfig& oc, ThemeKind kind);
 [[nodiscard]] const std::vector<model::ThemeEntry>& theme_list(const model::OutputConfig& oc,
