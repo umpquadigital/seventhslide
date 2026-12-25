@@ -52,8 +52,6 @@ ListWell {
 
     readonly property string _count: qsTr("%1 of %2").arg(list.chosen.length).arg(list.rows.length)
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
     // What its rows take.
     Layout.preferredHeight: bar.implicitHeight + rowList.contentHeight + rowList.topMargin
                             + rowList.bottomMargin + 2 * list.edge

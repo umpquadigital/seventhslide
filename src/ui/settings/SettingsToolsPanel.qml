@@ -197,7 +197,6 @@ ScrollPage {
                 }
                 ReleaseNotesWell {
                     objectName: "releaseNotes"
-                    Layout.fillWidth: true
                     notes: panel.updates.notes
                 }
             }

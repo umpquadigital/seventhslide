@@ -86,8 +86,6 @@ Item {
         }
 
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.topMargin: -4
 
             WellPane {

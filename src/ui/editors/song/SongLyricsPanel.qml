@@ -341,8 +341,6 @@ Item {
 
         // Guided: the verses beside the selected verse's editor.
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.topMargin: -4
             visible: panel.dialog.lyricsMode === "guided" && !panel.themesShown
 
@@ -363,8 +361,6 @@ Item {
         // Guided, a theme change picked: the theme changes beside the picked
         // one's themes on each screen.
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             visible: panel.themesShown
 
             SongThemeChangeList {
@@ -379,8 +375,6 @@ Item {
 
         // XML: the lyrics as markup.
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             visible: panel.dialog.lyricsMode === "raw"
             border.color: rawLyricsEdit.activeFocus ? Style.focusEdge : Style.wellEdge
 

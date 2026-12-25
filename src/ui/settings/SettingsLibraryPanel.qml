@@ -36,9 +36,6 @@ Item {
             spacing: 10
 
             ListWell {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
                 BrowserColumn {
                     id: librariesColumn
                     Layout.preferredWidth: 1
