@@ -13,10 +13,8 @@ ScrollPage {
     id: panel
 
     required property SettingsStacksState dialog
-    /// ``dialog.show``, typed, so calls on it are checked.
-    readonly property ShowConsole show: panel.dialog.show
     /// The show's stacks each have a Loop (a signage program's).
-    readonly property bool loopsKept: !!panel.show && panel.show.stacks.loopsKept
+    readonly property bool loopsKept: panel.dialog.show.stacks.loopsKept
 
     interactive: !stage.dragId.length
     stickyGutter: false
@@ -78,7 +76,6 @@ ScrollPage {
             primary: true
             label: qsTr("New")
             iconSource: Icons.url("plus", ink)
-            enabled: !!panel.show
             onClicked: {
                 if (panel.dialog.addNewStack())
                     details.editName()
