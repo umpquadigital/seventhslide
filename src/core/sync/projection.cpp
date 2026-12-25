@@ -4,8 +4,8 @@
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
 
-#include <algorithm>
 #include <optional>
+#include <set>
 #include <utility>
 
 namespace seventhslide::sync {
@@ -75,8 +75,9 @@ std::vector<std::string> words_in(const json& list)
     if (!parsed || !parsed->is_array()) {
         return out;
     }
+    std::set<std::string_view> listed;
     for (const auto& word : *parsed) {
-        if (word.is_string() && std::ranges::find(out, word.get_ref<const std::string&>()) == out.end()) {
+        if (word.is_string() && listed.insert(word.get_ref<const std::string&>()).second) {
             out.push_back(word.get<std::string>());
         }
     }

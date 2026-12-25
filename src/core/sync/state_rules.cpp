@@ -516,8 +516,13 @@ std::vector<std::string> read_words(const WordList& list)
             present.push_back(word);
         }
     }
-    if (list.order && std::ranges::is_permutation(list.order->words, present)) {
-        return list.order->words;
+    // ``present`` is in the order of its bytes, as the map is.
+    if (list.order) {
+        auto ordered = list.order->words;
+        std::ranges::sort(ordered);
+        if (ordered == present) {
+            return list.order->words;
+        }
     }
     return present;
 }

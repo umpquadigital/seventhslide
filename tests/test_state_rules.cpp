@@ -5,6 +5,7 @@
 #include "sync_history_helpers.hpp"
 
 #include "seventhslide/sync/file_changes.hpp"
+#include "seventhslide/sync/projection.hpp"
 #include "seventhslide/sync/state_rules.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -1803,6 +1805,44 @@ TEST_CASE("Words added and removed at once are neither lost nor kept too long", 
         CHECK(topics(c.church) == json::array());
     }
     CHECK(sync::read_field(c.church.state(), c.church.view(), song('1'), "tags") == std::nullopt);
+}
+
+TEST_CASE("Words are in the order last written only when it lists them all, each once", "[sync][rules]")
+{
+    const auto read = [](const std::vector<std::string>& order) {
+        sync::WordList list;
+        list.words["a"].added["church"] = 1;
+        list.words["b"].added["church"] = 1;
+        list.words["gone"] = {.added = {{"church", 1}}, .removed = {{"church", 1}}};
+        list.order = sync::WordOrder{order, {}};
+        return sync::read_words(list);
+    };
+    using Words = std::vector<std::string>;
+    CHECK(read({"b", "a"}) == Words{"b", "a"});
+    CHECK(read({"b"}) == Words{"a", "b"});
+    CHECK(read({"b", "b"}) == Words{"a", "b"});
+    CHECK(read({"b", "a", "a"}) == Words{"a", "b"});
+    CHECK(read({"b", "a", "gone"}) == Words{"a", "b"});
+    CHECK(read({}) == Words{"a", "b"});
+    CHECK(sync::words_in(R"(["b", "a", "b", 5, "a"])") == Words{"b", "a"});
+}
+
+TEST_CASE("Very many words are read in one pass", "[sync][rules]")
+{
+    // Looked through for each word, a list this long takes many minutes.
+    constexpr int k_words = 400000;
+    auto listed = json::array();
+    sync::WordList list;
+    list.order.emplace();
+    for (int i = 0; i < k_words; ++i) {
+        listed.push_back(std::to_string(i));
+        list.words[std::to_string(i)].added["church"] = 1;
+        list.order->words.push_back(std::to_string(k_words - 1 - i));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(sync::words_in(listed.dump()).size() == k_words);
+    CHECK((sync::read_words(list) == list.order->words));
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::minutes(1));
 }
 
 TEST_CASE("A record whose values were not read is judged, and not read", "[sync][rules]")

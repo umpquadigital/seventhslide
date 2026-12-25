@@ -180,6 +180,23 @@ TEST_CASE("Folders are added from the top down", "[db][sync][projection]")
     CHECK(library.id_of(folder('2')) < library.id_of(folder('1')));
 }
 
+TEST_CASE("Folders in folders met before are added after them all the same", "[db][sync][projection]")
+{
+    // In the order of their uids, 1 is met first, and 5 on the way up from it.
+    Computer ada("ada");
+    ada.create(folder('5'), {{"name", "Top"}});
+    ada.create(folder('1'), {{"name", "Beside"}, {"parent_id", uid('5')}});
+    ada.create(folder('3'), {{"name", "Middle"}, {"parent_id", uid('5')}});
+    ada.create(folder('2'), {{"name", "Bottom"}, {"parent_id", uid('3')}});
+    ada.send();
+    Library library;
+    library.take(ada.sent().back());
+    library.check_shown();
+    for (const auto& [above, below] : {std::pair('5', '1'), std::pair('5', '3'), std::pair('3', '2')}) {
+        CHECK(library.id_of(folder(above)) < library.id_of(folder(below)));
+    }
+}
+
 TEST_CASE("Only what reads otherwise is written", "[db][sync][projection]")
 {
     const RecordId service{"services", uid('1')};
