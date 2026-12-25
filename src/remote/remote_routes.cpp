@@ -51,17 +51,6 @@ namespace {
 
 using Status = QHttpServerResponse::StatusCode;
 
-/// A file of the web app's, as it is sent.
-QHttpServerResponse asset_response(const QString& resource_path, const QByteArray& bytes)
-{
-    QHttpServerResponse response(http::mime_for(resource_path), bytes);
-    QHttpHeaders headers = response.headers();
-    // The app shell must not be cached - a rebuilt binary ships new assets.
-    headers.append(QHttpHeaders::WellKnownHeader::CacheControl, "no-cache");
-    response.setHeaders(std::move(headers));
-    return response;
-}
-
 /// What every answer tells the browser about how it may be used: as the type
 /// it says and no other, sending no Referer onwards, read by no page of
 /// another site (a picture, a file), inside no other site's frame (a page on
@@ -70,7 +59,8 @@ QHttpServerResponse asset_response(const QString& resource_path, const QByteArra
 /// scripts and connections. The glyph sprite in the page styles itself
 /// inline, and a stack's icon is a data: URL. The socket is named outright:
 /// older Safari does not count ws: to the page's own host as 'self'. An API
-/// answer without a cache rule of its own is not kept.
+/// answer without a cache rule of its own is not kept; anything else is asked
+/// for again each time, as a rebuilt binary ships new files.
 void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse& response)
 {
     QByteArray authority = request.url().authority(QUrl::FullyEncoded).toLatin1();
@@ -87,9 +77,9 @@ void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse
                    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                    "connect-src 'self' ws://" + authority + "; object-src 'none'; "
                    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-    if (request.url().path().startsWith(QLatin1String("/api/"))
-        && !headers.contains(QHttpHeaders::WellKnownHeader::CacheControl)) {
-        headers.append(QHttpHeaders::WellKnownHeader::CacheControl, "no-store");
+    if (!headers.contains(QHttpHeaders::WellKnownHeader::CacheControl)) {
+        const bool api = request.url().path().startsWith(QLatin1String("/api/"));
+        headers.append(QHttpHeaders::WellKnownHeader::CacheControl, api ? "no-store" : "no-cache");
     }
     response.setHeaders(std::move(headers));
 }
@@ -103,11 +93,7 @@ QByteArray read_asset(const QString& resource_path)
 
 QHttpServerResponse asset(const QString& resource_path)
 {
-    const QByteArray bytes = read_asset(resource_path);
-    if (bytes.isEmpty()) {
-        return http::json_error(ErrorCode::NotFound, "not found");
-    }
-    return asset_response(resource_path, bytes);
+    return QHttpServerResponse(http::mime_for(resource_path), read_asset(resource_path));
 }
 
 /// The request's query as a browser's form encoding writes it
@@ -119,9 +105,6 @@ QUrlQuery form_query(const QHttpServerRequest& request)
     raw.replace(QLatin1Char('+'), QStringLiteral("%20"));
     return QUrlQuery(raw);
 }
-
-/// Where index.html takes the glyph sprite.
-constexpr std::string_view k_glyphs_marker = "<!-- glyphs -->";
 
 /// Why the body of ``request`` is not read; none when it is.
 std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& request)
@@ -334,18 +317,10 @@ void RemoteServer::register_asset_routes()
 QHttpServerResponse RemoteServer::index_page()
 {
     if (index_html_.isEmpty()) {
-        QByteArray page = read_asset(QStringLiteral("index.html"));
-        const QByteArray marker = QByteArray::fromStdString(std::string(k_glyphs_marker));
-        const qsizetype at = page.indexOf(marker);
-        if (at >= 0) {
-            page.replace(at, marker.size(), QByteArray::fromStdString(bridge_.glyph_sprite()));
-        }
-        index_html_ = std::move(page);
+        const QByteArray sprite = QByteArray::fromStdString(bridge_.glyph_sprite());
+        index_html_ = read_asset(QStringLiteral("index.html")).replace("<!-- glyphs -->", sprite);
     }
-    if (index_html_.isEmpty()) {
-        return http::json_error(ErrorCode::NotFound, "not found");
-    }
-    return asset_response(QStringLiteral("index.html"), index_html_);
+    return QHttpServerResponse(http::mime_for(QStringLiteral("index.html")), index_html_);
 }
 
 void RemoteServer::register_api_routes()
