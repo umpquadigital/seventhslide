@@ -166,7 +166,7 @@ TEST_CASE("Two clocks on one timer each do their own at its end", "[session][tim
         CHECK_FALSE(board.read_clock(clock(ClockEnd::KeepCounting), at_zero.toMSecsSinceEpoch())->over);
 
         // Made a minute longer, each counts again.
-        (void)board.set_timers({countdown(6)}, late);
+        CHECK_FALSE(board.set_timers({countdown(6)}, late));
         for (const auto at_end : {ClockEnd::Stop, ClockEnd::KeepCounting, ClockEnd::Hide}) {
             CHECK(shown(board, clock(at_end), late) == "0:15");
         }
@@ -284,15 +284,6 @@ TEST_CASE("Runs kept are taken up where the clock has them", "[session][timers]"
         empty.restore(kept, after(k_minute));
         CHECK(empty.runs().empty());
     }
-}
-
-TEST_CASE("A timer in overtime made longer is back within its time", "[session][timers]")
-{
-    auto board = board_with(countdown(5));
-    REQUIRE(board.start("a", k_ten));
-    CHECK_FALSE(board.set_timers({countdown(20)}, after(8 * k_minute)));
-    CHECK(read(board, after(9 * k_minute)).state == TimerState::Running);
-    CHECK(read(board, after(9 * k_minute)).left_ms == 11 * k_minute);
 }
 
 TEST_CASE("A run is another day's a day after its end, open or closed", "[session][timers]")

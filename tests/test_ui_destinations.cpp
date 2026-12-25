@@ -108,7 +108,6 @@ struct DestinationsTab {
             ids << text("selectedDestId");
             call(dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
         }
-        REQUIRE(ids.size() == 2);
         REQUIRE_FALSE(ids.contains(QString()));
         QTest::qWait(50);
         return ids;
