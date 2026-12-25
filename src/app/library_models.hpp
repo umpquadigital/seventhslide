@@ -64,7 +64,6 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
     void set_verses(std::vector<model::BibleVerse> verses);
-    void clear();
 
 private:
     friend struct RowSteps;
@@ -106,8 +105,9 @@ public:
     /// another place moving there, and stays where it is scrolled; another
     /// starts over, from the top.
     void set_entries(std::vector<MediaBrowserEntry> entries, const QString& view = {});
-    /// Ordered entry ids for ``folder`` or ``file`` kinds (skips parent / id < 0).
-    Q_INVOKABLE QVariantList entryIds(const QString& kind_filter) const;
+    /// The ids of the folders (``kind`` "folder") or of the files ("file"),
+    /// in order; an entry of no id is left out.
+    Q_INVOKABLE QVariantList entryIds(const QString& kind) const;
 
 private:
     friend struct RowSteps;
