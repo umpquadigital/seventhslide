@@ -29,7 +29,6 @@ using seventhslide::test::load_doc;
 using seventhslide::freeform::can_disable_line_control;
 using seventhslide::freeform::can_delete_cue;
 using seventhslide::freeform::collect_field_names;
-using seventhslide::freeform::collect_document_tokens;
 using seventhslide::freeform::count_field_usage;
 using seventhslide::freeform::make_shape_object;
 using seventhslide::freeform::deck_list_rows;
@@ -76,13 +75,7 @@ TEST_CASE("Document tokens skip illegal braces", "[freeform][tokens]")
     seventhslide::freeform::Object text;
     text.text = "{title} {Title} {has space} {-subtitle} {ok}";
     doc.decks[0].slides[0].objects.push_back(text);
-    const auto hits = collect_document_tokens(doc);
-    REQUIRE(hits.size() == 3);
-    REQUIRE(hits[0].name == "title");
-    REQUIRE_FALSE(hits[0].hide_line_if_empty);
-    REQUIRE(hits[1].name == "subtitle");
-    REQUIRE(hits[1].hide_line_if_empty);
-    REQUIRE(hits[2].name == "ok");
+    REQUIRE(collect_field_names(doc) == std::vector<std::string>{"title", "subtitle", "ok"});
 }
 
 TEST_CASE("JSON round-trip is semantically equal", "[freeform][document]")
@@ -880,16 +873,10 @@ TEST_CASE("Live tokens are no fields", "[freeform][tokens]")
           == std::vector<std::string>{"current-verse", "title", "alert-message"});
 }
 
-TEST_CASE("collect_document_tokens reports the hide form", "[freeform][tokens]")
+TEST_CASE("A field used in both forms is listed once", "[freeform][tokens]")
 {
-    const auto doc = doc_with_text("{title}\n{-subtitle}\n{-title}");
-    const auto hits = collect_document_tokens(doc);
-    REQUIRE(hits.size() == 2);
-    REQUIRE(hits[0].name == "title");
-    // Any occurrence spelling ``{-title}`` marks the field.
-    REQUIRE(hits[0].hide_line_if_empty);
-    REQUIRE(hits[1].name == "subtitle");
-    REQUIRE(hits[1].hide_line_if_empty);
+    CHECK(collect_field_names(doc_with_text("{title}\n{-subtitle}\n{-title}"))
+          == std::vector<std::string>{"title", "subtitle"});
 }
 
 TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][tokens]")

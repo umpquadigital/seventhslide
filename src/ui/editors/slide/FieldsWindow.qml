@@ -58,8 +58,7 @@ Item {
         const songs = root.dialog.session ? root.dialog.session.library.songs : null
         return root.edit.fields.tokenNames(root.dialog.themeContext,
                                            songs ? songs.songbookNames() : []).map(
-                    name => ({ name: name, value: "", unused: false,
-                               token: root.edit.fields.tokenFor(name) }))
+                    name => ({ name: name, value: "" }))
     }
 
     // The insert arrow's menu, for the row that opened it.

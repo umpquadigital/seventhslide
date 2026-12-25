@@ -27,11 +27,6 @@ inline constexpr int k_max_field_name = 28;
 /// A name none of ``taken`` has: ``field-1``, else the next number free.
 [[nodiscard]] std::string fresh_field_name(const std::vector<std::string>& taken);
 
-struct TokenHit {
-    std::string name;
-    bool hide_line_if_empty = false;
-};
-
 /// True when ``name`` is a section token (``parse::k_section_tokens``) in
 /// ``doc``, filled from the verse playing and so not a field. A document that
 /// already has a field of that name keeps the field.
@@ -46,13 +41,8 @@ struct TokenHit {
 /// to the cues, in a cue's text or its own styling of one.
 [[nodiscard]] bool uses_section_tokens(const Document& doc, const Object& obj);
 
-/// Valid tokens across every text object, live tokens aside: the
-/// document's fields. First occurrence of each name in document order.
-/// ``hide_line_if_empty`` is set when *any* occurrence spells the ``{-name}``
-/// form.
-[[nodiscard]] std::vector<TokenHit> collect_document_tokens(const Document& doc);
-
-/// Names of ``collect_document_tokens``, first-seen order.
+/// Names of the valid tokens across every text object, live tokens aside: the
+/// fields the document uses, each once, in document order.
 [[nodiscard]] std::vector<std::string> collect_field_names(const Document& doc);
 
 /// Fill ``{token}`` / ``{-token}``. Only ``is_valid_field_name`` keys substitute;
@@ -61,7 +51,7 @@ struct TokenHit {
     std::string_view text, const std::map<std::string, std::string>& values);
 
 /// Occurrences of ``{name}`` / ``{-name}`` across the document - every one, not
-/// the first per text. Reaches the same text as ``collect_document_tokens``.
+/// the first per text. Reaches the same text as ``collect_field_names``.
 [[nodiscard]] int count_field_usage(const Document& doc, std::string_view name);
 
 /// Rewrite every ``{old}`` / ``{-old}`` to ``{new}`` / ``{-new}``, keeping the

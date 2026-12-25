@@ -7,7 +7,6 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
-#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
@@ -255,12 +254,6 @@ QVariant FreeformFieldListModel::data(const QModelIndex& index, int role) const
         return row.name;
     case ValueRole:
         return row.value;
-    case UnusedRole:
-        return row.unused;
-    case HideRole:
-        return row.hide;
-    case TokenRole:
-        return QString::fromStdString(freeform::field_token(row.name.toStdString(), row.hide));
     default:
         return {};
     }
@@ -271,9 +264,6 @@ QHash<int, QByteArray> FreeformFieldListModel::roleNames() const
     return {
         {NameRole, "name"},
         {ValueRole, "value"},
-        {UnusedRole, "unused"},
-        {TokenRole, "token"},
-        {HideRole, "hide"},
     };
 }
 
@@ -281,17 +271,11 @@ void FreeformFieldListModel::reload(const freeform::Editor& editor)
 {
     std::vector<Row> next;
     for (const auto& field : editor.field_rows()) {
-        Row row;
-        row.name = QString::fromStdString(field.name);
-        row.value = QString::fromStdString(field.value);
-        row.unused = field.unused;
-        row.hide = field.hide;
-        next.push_back(std::move(row));
+        next.push_back({QString::fromStdString(field.name), QString::fromStdString(field.value)});
     }
-    // Rows are kept by name: a value typed, or a field becoming used, unused
-    // or hidden, re-reads that row alone, and the delegate holding the caret
-    // stays. A field that moves (used ones come first) goes and comes back,
-    // so no delegate is left showing another field.
+    // Rows are kept by name: a value typed re-reads that row alone, and the
+    // delegate holding the caret stays. A field that moves (used ones come
+    // first) goes and comes back, so no delegate is left showing another field.
     RowSteps::replace(*this, rows_, std::move(next), &Row::name, Reordered::Moved);
 }
 

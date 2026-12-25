@@ -8,7 +8,6 @@
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/freeform/object_properties.hpp"
 #include "seventhslide/freeform/tokens.hpp"
-#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -108,29 +107,17 @@ int Editor::slide_count() const noexcept
 
 std::vector<FieldRow> Editor::field_rows() const
 {
-    const auto used = collect_document_tokens(doc_);
+    const auto used = collect_field_names(doc_);
     std::vector<FieldRow> rows;
     rows.reserve(used.size() + doc_.fields.size());
-    for (const auto& hit : used) {
-        FieldRow row;
-        row.name = hit.name;
-        const auto it = doc_.fields.find(hit.name);
-        if (it != doc_.fields.end()) {
-            row.value = it->second;
-        }
-        row.unused = false;
-        row.hide = hit.hide_line_if_empty;
-        rows.push_back(std::move(row));
+    for (const auto& name : used) {
+        const auto it = doc_.fields.find(name);
+        rows.push_back({name, it != doc_.fields.end() ? it->second : std::string{}});
     }
     for (const auto& [name, value] : doc_.fields) {
-        if (util::find_by(used, name, &TokenHit::name) != nullptr) {
-            continue;
+        if (std::ranges::find(used, name) == used.end()) {
+            rows.push_back({name, value});
         }
-        FieldRow row;
-        row.name = name;
-        row.value = value;
-        row.unused = true;
-        rows.push_back(std::move(row));
     }
     return rows;
 }

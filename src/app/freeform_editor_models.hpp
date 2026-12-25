@@ -92,7 +92,7 @@ class FreeformFieldListModel : public QAbstractListModel {
     Q_OBJECT
     QML_ANONYMOUS
 public:
-    enum Roles { NameRole = Qt::UserRole + 1, ValueRole, UnusedRole, TokenRole, HideRole };
+    enum Roles { NameRole = Qt::UserRole + 1, ValueRole };
     explicit FreeformFieldListModel(QObject* parent = nullptr);
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
@@ -105,8 +105,6 @@ private:
     struct Row {
         QString name;
         QString value;
-        bool unused = false;
-        bool hide = false;
 
         [[nodiscard]] bool operator==(const Row&) const noexcept = default;
     };
