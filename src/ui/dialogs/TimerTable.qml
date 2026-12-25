@@ -162,13 +162,10 @@ Item {
         }
         const length = table.seconds(typed)
         if (length < 0 || (length === 0 && fields.kind === "countdown"))
-            table.reported(table.lengthHelp())
+            table.reported(qsTr("Type a time as minutes (30), minutes and seconds (4:05) or hours, minutes "
+                                + "and seconds (1:30:00)."))
         else
             table.change(fields, fields.kind === "countdown" ? { lengthS: length } : { limitS: length })
-    }
-    function lengthHelp() {
-        return qsTr("Type a time as minutes (30), minutes and seconds (4:05) or hours, minutes and "
-                    + "seconds (1:30:00).")
     }
 
     ColumnLayout {
