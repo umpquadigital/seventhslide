@@ -198,7 +198,6 @@ void SlideEditSession::close_document()
     theme_output_.clear();
     theme_kind_.clear();
     theme_id_.clear();
-    slides_->preview_build_ = {};
     slides_->mark_preview_dirty();
     slides_->list_.reload(freeform_);
     fields_->list_.reload(freeform_);

@@ -13,6 +13,7 @@
 
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/freeform/document.hpp>
+#include <seventhslide/render/scene_presenter.hpp>
 
 #include <QColor>
 #include <QUrl>
@@ -130,6 +131,32 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
         REQUIRE_FALSE(was.isNull());
         CHECK(was != here);
         edit->cancel();
+    }
+}
+
+// An edit renews the build that Play and the thumbnails both draw from.
+TEST_CASE("The animation preview and a slide's thumbnail both follow an edit", "[app][previews]")
+{
+    MemoryFacade facade;
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(text_tile(facade, 1920, 1080, "Hello")));
+    const QSize size(160, 90);
+    for (const char* color : {"#0000ff", "#00ff00"}) {
+        INFO(color);
+        auto* slides = edit->slides();
+        REQUIRE(slides->setBackground(QStringLiteral("color"), QString::fromLatin1(color)).isEmpty());
+        const QImage thumb = finish_elsewhere(slides->prepare_preview({}, size, slides->currentId()));
+        REQUIRE_FALSE(thumb.isNull());
+        CHECK(thumb.pixelColor(5, 5) == QColor(QString::fromLatin1(color)));
+
+        edit->animations()->play();
+        CHECK(edit->animations()->playing());
+        auto* presenter = edit->animations()->presenter();
+        presenter->settle();
+        const QImage played = presenter->surface(size, QColor(Qt::black));
+        edit->animations()->stop();
+        REQUIRE_FALSE(played.isNull());
+        CHECK(played.pixelColor(5, 5) == thumb.pixelColor(5, 5));
     }
 }
 

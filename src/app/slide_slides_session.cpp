@@ -52,7 +52,6 @@ void SlideSlidesSession::refresh_current_slide()
 
 void SlideSlidesSession::mark_preview_dirty()
 {
-    preview_build_dirty_ = true;
     preview_document_.reset();
     preview_builds_.clear();
 }
@@ -252,19 +251,34 @@ QVariantMap SlideSlidesSession::background() const
     return m;
 }
 
-void SlideSlidesSession::ensure_preview_build() const
+const build::OutputRuntime& SlideSlidesSession::SharedPreviewBuild::runtime(
+    PreviewResources& previews)
 {
-    if (!owner_.freeform_mode()) {
-        preview_build_ = {};
-        preview_build_dirty_ = true;
-        return;
+    std::call_once(once, [&] {
+        result = build_freeform_slides(*document, {output}, theme_priority, previews);
+    });
+    return result.outputs.front();
+}
+
+std::shared_ptr<SlideSlidesSession::SharedPreviewBuild> SlideSlidesSession::shared_build(
+    const std::string& output_id) const
+{
+    const auto* oc = model::find_output_by_id(owner_.session_->outputs(), output_id);
+    if (oc == nullptr) {
+        return nullptr;
     }
-    if (!preview_build_dirty_ && !preview_build_.outputs.empty()) {
-        return;
+    auto& shared = preview_builds_[output_id];
+    if (!shared) {
+        if (!preview_document_) {
+            preview_document_ =
+                std::make_shared<const freeform::Document>(owner_.freeform_.document());
+        }
+        shared = std::make_shared<SharedPreviewBuild>();
+        shared->document = preview_document_;
+        shared->output = *oc;
+        shared->theme_priority = owner_.session_->theme_priority();
     }
-    preview_build_ = build_freeform_slides(owner_.freeform_.document(), owner_.session_->outputs(),
-                                           owner_.session_->theme_priority(), owner_.previews_);
-    preview_build_dirty_ = false;
+    return shared;
 }
 
 PreviewJob SlideSlidesSession::prepare_preview(const QString& output, const QSize& size,
@@ -288,43 +302,22 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, const QSiz
         return {};
     }
     const auto slide_index = static_cast<int>(slide - deck->slides.begin());
-    const auto& outputs = owner_.session_->outputs();
-    const auto oc = std::find_if(outputs.begin(), outputs.end(),
-                                 [&](const model::OutputConfig& o) { return o.id == output_id; });
-    if (oc == outputs.end()) {
-        return {};
-    }
     // The output is laid out on the thread that finishes the thumbnail, from
     // copies made here, once for all its slides until the document changes.
-    auto& shared = preview_builds_[output_id];
+    const auto shared = shared_build(output_id);
     if (!shared) {
-        if (!preview_document_) {
-            preview_document_ = std::make_shared<const freeform::Document>(editor.document());
-        }
-        shared = std::make_shared<SharedPreviewBuild>();
-        shared->document = preview_document_;
-        shared->output = *oc;
-        shared->theme_priority = owner_.session_->theme_priority();
+        return {};
     }
-    const auto canvas = model::output_canvas(outputs, output_id);
+    const auto canvas = model::output_canvas(owner_.session_->outputs(), output_id);
     QSize want = size_or(
         size, QSize(320, std::max(1, 320 * canvas.height / std::max(1, canvas.width))));
     const int max_edge = std::max(want.width(), want.height());
     if (max_edge > 512) {
         want = want.scaled(512, 512, Qt::KeepAspectRatio);
     }
-    return {.lay_out = [shared, output_id, canvas, slide_index, want,
+    return {.lay_out = [shared, canvas, slide_index, want,
                         &previews = owner_.previews_]() -> std::optional<render::StillPaint> {
-        std::call_once(shared->once, [&] {
-            shared->result = build_freeform_slides(*shared->document, {shared->output},
-                                                   shared->theme_priority, previews);
-        });
-        for (const auto& rt : shared->result.outputs) {
-            if (rt.output_id == output_id) {
-                return freeform_slide_still(rt, canvas, slide_index, want, previews);
-            }
-        }
-        return std::nullopt;
+        return freeform_slide_still(shared->runtime(previews), canvas, slide_index, want, previews);
     }};
 }
 

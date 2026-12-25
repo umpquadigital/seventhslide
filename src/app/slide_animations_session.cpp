@@ -257,13 +257,10 @@ void SlideAnimationsSession::play_step(int step, std::uint64_t run)
     if (run != run_ || !owner_.freeform_mode()) {
         return;
     }
-    owner_.slides_->ensure_preview_build();
-    const auto& built = owner_.slides_->preview_build_;
-    const auto& output = owner_.freeform_.output_id();
-    const auto rt = std::find_if(built.outputs.begin(), built.outputs.end(),
-                                 [&](const build::OutputRuntime& r) { return r.output_id == output; });
+    const auto shared = owner_.slides_->shared_build(owner_.freeform_.output_id());
+    const auto* rt = shared ? &shared->runtime(owner_.previews_) : nullptr;
     const int slide = owner_.freeform_.slide_index();
-    if (rt == built.outputs.end() || slide < 0
+    if (rt == nullptr || slide < 0
         || slide >= static_cast<int>(rt->compiled_slides.size())) {
         stop();
         return;
