@@ -8,6 +8,7 @@ Row {
     id: tab
     required property SlideEditState dialog
     readonly property SessionFacade session: tab.dialog.session
+    readonly property SlideObjectsSession objects: tab.dialog.edit.objects
     readonly property bool text: tab.dialog.selSupports("font")
     readonly property bool runs: tab.dialog.selSupports("runs")
 
@@ -148,81 +149,154 @@ Row {
                 objectName: "ribbonAlign"
                 icon: "alignLeft"
                 label: qsTr("Align")
-                enabled: tab.dialog.hasSel
                 onClicked: alignButton.toggleMenu()
-                MenuItemRow { icon: "alignLeft"; label: qsTr("Left"); onTriggered: tab.arrange("align", CanvasAlign.Left) }
-                MenuItemRow { icon: "alignCenter"; label: qsTr("Center"); onTriggered: tab.arrange("align", CanvasAlign.Center) }
-                MenuItemRow { icon: "alignRight"; label: qsTr("Right"); onTriggered: tab.arrange("align", CanvasAlign.Right) }
+                MenuItemRow {
+                    icon: "alignLeft"
+                    label: qsTr("Left")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Left))
+                }
+                MenuItemRow {
+                    icon: "alignCenter"
+                    label: qsTr("Center")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Center))
+                }
+                MenuItemRow {
+                    icon: "alignRight"
+                    label: qsTr("Right")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Right))
+                }
                 MenuRule {}
-                MenuItemRow { icon: "alignTop"; label: qsTr("Top"); onTriggered: tab.arrange("align", CanvasAlign.Top) }
-                MenuItemRow { icon: "alignMiddle"; label: qsTr("Middle"); onTriggered: tab.arrange("align", CanvasAlign.Middle) }
-                MenuItemRow { icon: "alignBottom"; label: qsTr("Bottom"); onTriggered: tab.arrange("align", CanvasAlign.Bottom) }
+                MenuItemRow {
+                    icon: "alignTop"
+                    label: qsTr("Top")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Top))
+                }
+                MenuItemRow {
+                    icon: "alignMiddle"
+                    label: qsTr("Middle")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Middle))
+                }
+                MenuItemRow {
+                    icon: "alignBottom"
+                    label: qsTr("Bottom")
+                    onTriggered: tab.dialog.report(tab.settled().align(CanvasAlign.Bottom))
+                }
                 MenuRule {}
-                MenuItemRow { icon: "distributeH"; label: qsTr("Distribute horizontally"); enabled: tab.dialog.selCount >= 3; onTriggered: tab.arrange("distribute", CanvasDistribute.Horizontal) }
-                MenuItemRow { icon: "distributeV"; label: qsTr("Distribute vertically"); enabled: tab.dialog.selCount >= 3; onTriggered: tab.arrange("distribute", CanvasDistribute.Vertical) }
+                MenuItemRow {
+                    icon: "distributeH"
+                    label: qsTr("Distribute horizontally")
+                    enabled: tab.dialog.selCount >= 3
+                    onTriggered: tab.dialog.report(tab.settled().distribute(CanvasDistribute.Horizontal))
+                }
+                MenuItemRow {
+                    icon: "distributeV"
+                    label: qsTr("Distribute vertically")
+                    enabled: tab.dialog.selCount >= 3
+                    onTriggered: tab.dialog.report(tab.settled().distribute(CanvasDistribute.Vertical))
+                }
             },
             RibbonMenuButton {
                 id: orderButton
                 objectName: "ribbonOrder"
                 icon: "toFront"
                 label: qsTr("Order")
-                enabled: tab.dialog.hasSel
                 onClicked: orderButton.toggleMenu()
-                MenuItemRow { icon: "toFront"; label: qsTr("Bring to front"); shortcut: Platform.shortcutText("Ctrl+Shift+]"); enabled: tab.dialog.canRaiseSel; onTriggered: tab.arrange("order", CanvasOrder.Front) }
-                MenuItemRow { icon: "up"; label: qsTr("Bring forward"); shortcut: Platform.shortcutText("Ctrl+]"); enabled: tab.dialog.canRaiseSel; onTriggered: tab.arrange("order", CanvasOrder.Forward) }
-                MenuItemRow { icon: "down"; label: qsTr("Send backward"); shortcut: Platform.shortcutText("Ctrl+["); enabled: tab.dialog.canLowerSel; onTriggered: tab.arrange("order", CanvasOrder.Backward) }
-                MenuItemRow { icon: "toBack"; label: qsTr("Send to back"); shortcut: Platform.shortcutText("Ctrl+Shift+["); enabled: tab.dialog.canLowerSel; onTriggered: tab.arrange("order", CanvasOrder.Back) }
+                MenuItemRow {
+                    icon: "toFront"
+                    label: qsTr("Bring to front")
+                    shortcut: Platform.shortcutText("Ctrl+Shift+]")
+                    enabled: tab.objects.canRaise
+                    onTriggered: tab.dialog.report(tab.settled().reorderSelected(CanvasOrder.Front))
+                }
+                MenuItemRow {
+                    icon: "up"
+                    label: qsTr("Bring forward")
+                    shortcut: Platform.shortcutText("Ctrl+]")
+                    enabled: tab.objects.canRaise
+                    onTriggered: tab.dialog.report(tab.settled().reorderSelected(CanvasOrder.Forward))
+                }
+                MenuItemRow {
+                    icon: "down"
+                    label: qsTr("Send backward")
+                    shortcut: Platform.shortcutText("Ctrl+[")
+                    enabled: tab.objects.canLower
+                    onTriggered: tab.dialog.report(tab.settled().reorderSelected(CanvasOrder.Backward))
+                }
+                MenuItemRow {
+                    icon: "toBack"
+                    label: qsTr("Send to back")
+                    shortcut: Platform.shortcutText("Ctrl+Shift+[")
+                    enabled: tab.objects.canLower
+                    onTriggered: tab.dialog.report(tab.settled().reorderSelected(CanvasOrder.Back))
+                }
             }
         ]
         row2: [
             RibbonMenuButton {
                 objectName: "ribbonGroup"
-                icon: tab.dialog.canUngroupSel ? "ungroup" : "group"
-                label: tab.dialog.canUngroupSel ? qsTr("Ungroup") : qsTr("Group")
-                enabled: tab.dialog.canGroupSel || tab.dialog.canUngroupSel
-                onClicked: tab.arrange(tab.dialog.canUngroupSel ? "ungroup" : "group")
-                MenuItemRow { icon: "group"; label: qsTr("Group"); shortcut: Platform.shortcutText("Ctrl+G"); enabled: tab.dialog.canGroupSel; onTriggered: tab.arrange("group") }
-                MenuItemRow { icon: "ungroup"; label: qsTr("Ungroup"); shortcut: Platform.shortcutText("Ctrl+Shift+G"); enabled: tab.dialog.canUngroupSel; onTriggered: tab.arrange("ungroup") }
+                icon: tab.objects.canUngroup ? "ungroup" : "group"
+                label: tab.objects.canUngroup ? qsTr("Ungroup") : qsTr("Group")
+                enabled: tab.objects.canGroup || tab.objects.canUngroup
+                onClicked: {
+                    const ungroups = tab.objects.canUngroup
+                    const objects = tab.settled()
+                    tab.dialog.report(ungroups ? objects.ungroup() : objects.group())
+                }
+                MenuItemRow {
+                    icon: "group"
+                    label: qsTr("Group")
+                    shortcut: Platform.shortcutText("Ctrl+G")
+                    enabled: tab.objects.canGroup
+                    onTriggered: tab.dialog.report(tab.settled().group())
+                }
+                MenuItemRow {
+                    icon: "ungroup"
+                    label: qsTr("Ungroup")
+                    shortcut: Platform.shortcutText("Ctrl+Shift+G")
+                    enabled: tab.objects.canUngroup
+                    onTriggered: tab.dialog.report(tab.settled().ungroup())
+                }
             },
             RibbonMenuButton {
                 objectName: "ribbonFlip"
                 icon: "flipH"
                 label: qsTr("Flip")
-                enabled: tab.dialog.hasSel
-                onClicked: tab.arrange("flip", CanvasFlip.Horizontal)
-                MenuItemRow { icon: "flipH"; label: qsTr("Flip horizontally"); onTriggered: tab.arrange("flip", CanvasFlip.Horizontal) }
-                MenuItemRow { icon: "flipV"; label: qsTr("Flip vertically"); onTriggered: tab.arrange("flip", CanvasFlip.Vertical) }
+                onClicked: tab.dialog.report(tab.settled().flip(CanvasFlip.Horizontal))
+                MenuItemRow {
+                    icon: "flipH"
+                    label: qsTr("Flip horizontally")
+                    onTriggered: tab.dialog.report(tab.settled().flip(CanvasFlip.Horizontal))
+                }
+                MenuItemRow {
+                    icon: "flipV"
+                    label: qsTr("Flip vertically")
+                    onTriggered: tab.dialog.report(tab.settled().flip(CanvasFlip.Vertical))
+                }
             },
             RibbonButton {
                 objectName: "ribbonLock"
-                icon: tab.dialog.selLocked ? "lock" : "unlock"
-                hint: tab.dialog.selLocked ? qsTr("Unlock") : qsTr("Lock")
-                on: tab.dialog.selLocked
-                enabled: tab.dialog.hasSel
-                onClicked: tab.arrange("lock", !tab.dialog.selLocked)
+                icon: tab.objects.selectionLocked ? "lock" : "unlock"
+                hint: tab.objects.selectionLocked ? qsTr("Unlock") : qsTr("Lock")
+                on: tab.objects.selectionLocked
+                onClicked: {
+                    const locks = !tab.objects.selectionLocked
+                    tab.dialog.report(tab.settled().setLocked(locks))
+                }
             },
             RibbonButton {
                 objectName: "ribbonDelete"
                 icon: "trash"
                 hint: qsTr("Delete")
-                enabled: tab.dialog.hasSel
-                onClicked: tab.dialog.report(tab.dialog.edit.objects.deleteSelected())
+                onClicked: tab.dialog.report(tab.objects.deleteSelected())
             }
         ]
     }
 
-    /// An Arrange choice: align, distribute, group, ungroup, order, flip, lock.
-    function arrange(action, value) {
-        const o = tab.dialog.edit.objects
+    /// The objects, with what was being typed kept: a change of how they are
+    /// arranged ends the typing first. That may land and select a picture, so a
+    /// button that does one of two things settles which before it calls this.
+    function settled(): SlideObjectsSession {
         tab.dialog.endTextEdit(true)
-        switch (action) {
-        case "align": tab.dialog.report(o.align(value)); break
-        case "distribute": tab.dialog.report(o.distribute(value)); break
-        case "group": tab.dialog.report(o.group()); break
-        case "ungroup": tab.dialog.report(o.ungroup()); break
-        case "order": tab.dialog.report(o.reorderSelected(value)); break
-        case "flip": tab.dialog.report(o.flip(value)); break
-        case "lock": tab.dialog.report(o.setLocked(value)); break
-        }
+        return tab.objects
     }
 }

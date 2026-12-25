@@ -3146,6 +3146,29 @@ TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]"
     }
 }
 
+// Group stands for all that arranges: each ends the typing the same way.
+TEST_CASE("Arranging keeps what was being typed", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Arrange");
+    const auto one = w.add_text(QStringLiteral("One"));
+    const auto two = w.add_text(QStringLiteral("Two"));
+    w.objects()->selectIds({one, two});
+    REQUIRE(w.objects()->group().isEmpty());
+    REQUIRE(w.objects()->canUngroup());
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.canvas_object(two)))));
+    REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("Typed")));
+    REQUIRE(w.state->property("textEditing").toBool());
+    CHECK(w.control("ribbonGroup")->property("label").toString() == QStringLiteral("Ungroup"));
+
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonGroup"), "clicked"));
+    CHECK_FALSE(w.state->property("textEditing").toBool());
+    CHECK(w.canvas_object(two).value(QStringLiteral("text")).toString() == QStringLiteral("Typed"));
+    CHECK(w.canvas_object(one).value(QStringLiteral("text")).toString() == QStringLiteral("One"));
+    w.objects()->selectObject(two);
+    CHECK(w.objects()->selectedIds() == QStringList{two});
+}
+
 // The stage puts a box's words where its vertical alignment says, as the
 // output does: top, middle or bottom of a box taller than they are.
 TEST_CASE("The stage puts a box's words at its vertical alignment", "[ui][slide-editor]")
