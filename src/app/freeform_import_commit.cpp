@@ -504,7 +504,7 @@ private:
             const auto& item = plan_.items[i];
             const auto& listed = m.items[item.index];
             model::FreeformItem row;
-            row.name = listed.name.empty() ? item.document.name : listed.name;
+            row.name = model::freeform_name_or_untitled(listed.name.empty() ? item.document.name : listed.name);
             row.folder_id = folder_for(folder_for, listed.folder);
             row.tags = listed.tags;
             row.document = item.document.to_json();

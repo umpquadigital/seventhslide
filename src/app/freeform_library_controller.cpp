@@ -171,7 +171,7 @@ try {
     if (!item) {
         return refusal::freeform_gone();
     }
-    item->name = doc.name;
+    item->name = model::freeform_name_or_untitled(doc.name);
     auto owned = doc;
     own_files(owned, item->uid);
     item->document = owned.to_json();
@@ -198,9 +198,7 @@ std::optional<session::LiveFreeformContent> FreeformLibraryController::live_cont
 session::LiveFreeformContent FreeformLibraryController::live_content(std::int64_t id,
                                                                      freeform::Document document)
 {
-    if (document.name.empty()) {
-        document.name = model::k_untitled_freeform_name;
-    }
+    document.name = model::freeform_name_or_untitled(std::move(document.name));
     session::LiveFreeformContent live;
     live.name = document.name;
     live.document = std::move(document);
@@ -214,7 +212,7 @@ qint64 FreeformLibraryController::add_document(freeform::Document doc, std::stri
         return -1;
     }
     model::FreeformItem item;
-    item.name = doc.name.empty() ? std::string(model::k_untitled_freeform_name) : doc.name;
+    item.name = model::freeform_name_or_untitled(doc.name);
     if (owner.empty()) {
         owner = freeform::new_own_media_owner();
     }
@@ -341,9 +339,8 @@ try {
     for (const auto& oc : show_.outputs()) {
         outputs.push_back(oc.id);
     }
-    const auto trimmed = name.trimmed();
     model::FreeformItem item;
-    item.name = trimmed.isEmpty() ? std::string(model::k_untitled_freeform_name) : trimmed.toStdString();
+    item.name = model::freeform_name_or_untitled(name.trimmed().toStdString());
     item.folder_id = folders_.folder();
     auto doc = freeform::make_document(item.name, outputs);
     freeform::normalize(doc);
@@ -365,10 +362,7 @@ try {
     if (!copy) {
         return -1;
     }
-    if (copy->name.empty()) {
-        copy->name = model::k_untitled_freeform_name;
-    }
-    copy->name += " copy";
+    copy->name = model::freeform_name_or_untitled(std::move(copy->name)) + " copy";
     // A copy owns copies of the files, so either can change on its own.
     const auto owner = freeform::new_own_media_owner();
     if (auto doc = freeform::load_document(copy->document, copy->name)) {

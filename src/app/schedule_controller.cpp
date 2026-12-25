@@ -411,7 +411,7 @@ try {
     auto owned = doc;
     sources_.freeform.own_files(owned, e->uid);
     auto data = signage::content_data(e->data);
-    data["name"] = owned.name.empty() ? std::string(model::k_untitled_freeform_name) : owned.name;
+    data["name"] = model::freeform_name_or_untitled(owned.name);
     data["document"] = owned.to_json();
     db::SignageRepository(*db).replace_entry_data(id, data);
     // What plays the entry shows the saved copy in place.
