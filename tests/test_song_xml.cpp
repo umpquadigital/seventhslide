@@ -300,6 +300,23 @@ TEST_CASE("The OpenLyrics reader takes line breaks and formatting however they a
              "---[Verse:2]---\nNot bold, not italic, <b>bold</b>");
 }
 
+TEST_CASE("The OpenLyrics reader takes words straight inside a verse", "[parse][song_xml]")
+{
+    constexpr std::string_view xml = R"(<?xml version="1.0"?>
+<song>
+  <properties><titles><title>Straight</title></titles></properties>
+  <lyrics>
+    <verse name="v1">
+      Straight &amp; plain
+    </verse>
+    <verse name="v2"> </verse>
+  </lyrics>
+</song>)";
+    const auto songs = songs_in_xml(xml);
+    REQUIRE(songs.size() == 1);
+    CHECK(songs[0].lyrics == "---[Verse:1]---\nStraight & plain");
+}
+
 TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>

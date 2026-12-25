@@ -120,7 +120,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     }
 }
 
-/// "V1 C V2 C B" as the app's codes, against the sections the song has.
+/// "V1 C V2 C B" as the app's codes.
 [[nodiscard]] std::string presentation_order(std::string_view presentation)
 {
     std::string out;

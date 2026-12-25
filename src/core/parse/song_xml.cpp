@@ -238,21 +238,10 @@ void collect_by_local_name(pugi::xml_node root,
     return out;
 }
 
-[[nodiscard]] pugi::xml_node find_first_local(pugi::xml_node root,
-                                              std::string_view want)
-{
-    return local_name_is(root, want)
-               ? root
-               : root.find_node([&](pugi::xml_node n) { return local_name_is(n, want); });
-}
-
 [[nodiscard]] std::string find_text_local(pugi::xml_node root,
                                           std::string_view want)
 {
-    if (auto n = find_first_local(root, want)) {
-        return n.child_value();
-    }
-    return {};
+    return root.find_node([&](pugi::xml_node n) { return local_name_is(n, want); }).child_value();
 }
 
 /// Formatting markup that is only formatting: what it opens shows no text
@@ -315,10 +304,7 @@ void collect_by_local_name(pugi::xml_node root,
         }
     } else {
         // Flattened text fallback.
-        const auto flat = util::trim(xml_text(v_node));
-        if (!flat.empty()) {
-            lines.push_back(util::trim(model::normalize_imported_markup(flat)));
-        }
+        lines.push_back(clean_inner_xml(xml_text(v_node)));
     }
     return util::join(lines, "\n");
 }
@@ -418,9 +404,6 @@ void append_labeled_block(std::vector<std::string>& parts,
         if (language == keep) {
             out.push_back(verse);
             continue;
-        }
-        if (language.empty()) {
-            language = "unknown";
         }
         if (std::find(left_out.begin(), left_out.end(), language) == left_out.end()) {
             left_out.push_back(std::move(language));
