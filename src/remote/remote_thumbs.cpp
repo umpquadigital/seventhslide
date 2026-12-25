@@ -23,23 +23,11 @@ int clamp_width(int width) noexcept
 std::string ThumbCache::key_for(const ThumbRequest& r, const std::string& revision)
 {
     std::string key;
-    key.reserve(r.kind.size() + r.name.size() + r.sub.size() + r.stack.size() + r.side.size()
-                + revision.size() + 32);
-    key += r.kind;
-    key += '\x1f';
-    key += r.name;
-    key += '\x1f';
-    key += r.sub;
-    key += '\x1f';
-    key += r.stack;
-    key += '\x1f';
-    key += r.side;
-    key += '\x1f';
-    key += std::to_string(r.slide_index);
-    key += '\x1f';
-    key += std::to_string(r.width);
-    key += '\x1f';
-    key += revision;
+    for (const std::string& part : {r.kind, r.name, r.sub, r.stack, r.side,
+                                    std::to_string(r.slide_index), std::to_string(r.width), revision}) {
+        key += part;
+        key += '\x1f';
+    }
     return key;
 }
 
