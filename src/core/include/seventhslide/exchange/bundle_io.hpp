@@ -86,8 +86,6 @@ struct WriteOutcome {
     std::vector<std::string> fonts_not_included;
     /// Faces ("Lato Bold") whose files could not be read.
     std::vector<std::string> font_files_unreadable;
-    std::size_t media_files = 0;
-    std::size_t font_files = 0;
 };
 
 /// Write ``source`` as a Freeform file at ``file`` (replaced). On anything but

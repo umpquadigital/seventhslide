@@ -3,6 +3,8 @@
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
 
+#include "exchange_internal.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -32,32 +34,20 @@ public:
 
     std::string text(const char* key, bool required = true, std::size_t max = 4096)
     {
-        const json* v = find(key);
-        if (v == nullptr) {
-            ok_ = ok_ && !required;
-            return {};
-        }
-        if (!v->is_string() || v->get_ref<const std::string&>().size() > max) {
+        const std::string* v = string_at(key, required);
+        if (v != nullptr && v->size() > max) {
             ok_ = false;
             return {};
         }
-        return v->get<std::string>();
+        return v != nullptr ? *v : std::string();
     }
 
     /// A name or title: cut at ``max`` bytes (between characters) rather
     /// than refused, so what a library let someone type always reads back.
     std::string label(const char* key, bool required = true, std::size_t max = 400)
     {
-        const json* v = find(key);
-        if (v == nullptr) {
-            ok_ = ok_ && !required;
-            return {};
-        }
-        if (!v->is_string()) {
-            ok_ = false;
-            return {};
-        }
-        return std::string(util::utf8_prefix(v->get_ref<const std::string&>(), max));
+        const std::string* v = string_at(key, required);
+        return v != nullptr ? std::string(util::utf8_prefix(*v, max)) : std::string();
     }
 
     std::vector<std::string> labels(const char* key, std::size_t max = 200)
@@ -73,7 +63,7 @@ public:
         return out;
     }
 
-    std::int64_t number(const char* key, std::int64_t lo, std::int64_t hi)
+    int number(const char* key, int lo, int hi)
     {
         const json* v = find(key);
         if (v == nullptr || !v->is_number_integer() || v->get<std::int64_t>() < lo
@@ -81,7 +71,7 @@ public:
             ok_ = false;
             return lo;
         }
-        return v->get<std::int64_t>();
+        return v->get<int>();
     }
 
     std::uint64_t size(const char* key)
@@ -155,6 +145,22 @@ private:
         }
         const auto it = j_.find(key);
         return it == j_.end() || it->is_null() ? nullptr : &*it;
+    }
+
+    /// The string at ``key``, or null. A missing one that is ``required``, or a
+    /// value of another type, is noted.
+    const std::string* string_at(const char* key, bool required)
+    {
+        const json* v = find(key);
+        if (v == nullptr) {
+            ok_ = ok_ && !required;
+            return nullptr;
+        }
+        if (!v->is_string()) {
+            ok_ = false;
+            return nullptr;
+        }
+        return v->get_ptr<const std::string*>();
     }
 
     const json& j_;
@@ -301,24 +307,20 @@ json to_json(const Manifest& m)
 
 std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
 {
-    const auto damaged = [&refusal]() -> std::optional<Manifest> {
-        refusal = std::string(k_damaged);
-        return std::nullopt;
-    };
+    const auto damaged = [&refusal] { return refuse(refusal, k_damaged); };
     if (!j.is_object() || !j.contains("format") || j["format"] != k_bundle_format) {
         return damaged();
     }
     Fields top(j);
     Manifest m;
-    m.format_version = static_cast<int>(top.number("format_version", 1, 1'000'000));
+    m.format_version = top.number("format_version", 1, 1'000'000);
     if (!top.ok()) {
         return damaged();
     }
     if (m.format_version > k_bundle_format_version) {
-        refusal = "The file was made by a newer SeventhSlide. Update SeventhSlide to import it.";
-        return std::nullopt;
+        return refuse(refusal, "The file was made by a newer SeventhSlide. Update SeventhSlide to import it.");
     }
-    m.freeform_schema_version = static_cast<int>(top.number("freeform_schema_version", 1, 1'000'000));
+    m.freeform_schema_version = top.number("freeform_schema_version", 1, 1'000'000);
     m.made_by = top.label("made_by", false, 200);
     m.made_at = top.text("made_at", false, 64);
     m.source_library = top.text("source_library", false, 200);
@@ -335,8 +337,8 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         BundleOutput out;
         out.id = f.text("id", true, 200);
         out.name = f.label("name", false, 200);
-        out.canvas.width = static_cast<int>(f.number("width", 1, 100000));
-        out.canvas.height = static_cast<int>(f.number("height", 1, 100000));
+        out.canvas.width = f.number("width", 1, 100000);
+        out.canvas.height = f.number("height", 1, 100000);
         if (!f.ok() || out.id.empty() || !output_ids.insert(out.id).second) {
             return damaged();
         }
@@ -432,8 +434,7 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         return damaged();
     }
     if (m.items.empty() && !m.has_rundown) {
-        refusal = "The file holds nothing to import.";
-        return std::nullopt;
+        return refuse(refusal, "The file holds nothing to import.");
     }
     return m;
 }
@@ -535,10 +536,7 @@ json row_data(model::ContentKind kind, const json& data)
 std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>& items,
                                     std::string& refusal)
 {
-    const auto damaged = [&refusal]() -> std::optional<Rundown> {
-        refusal = std::string(k_damaged);
-        return std::nullopt;
-    };
+    const auto damaged = [&refusal] { return refuse(refusal, k_damaged); };
     std::set<std::string> item_entries;
     for (const auto& i : items) {
         item_entries.insert(i.entry);
@@ -556,9 +554,9 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
         model::Timer timer;
         timer.name = f.label("name");
         timer.kind = model::timer_kind_from_string(f.text("kind", true, 32));
-        timer.length_s = static_cast<int>(f.number("length_s", 1, model::k_timer_max_length_s));
-        timer.limit_s = static_cast<int>(f.number("limit_s", 0, model::k_timer_max_length_s));
-        timer.time_of_day_s = static_cast<int>(f.number("time_of_day_s", 0, model::k_seconds_a_day - 1));
+        timer.length_s = f.number("length_s", 1, model::k_timer_max_length_s);
+        timer.limit_s = f.number("limit_s", 0, model::k_timer_max_length_s);
+        timer.time_of_day_s = f.number("time_of_day_s", 0, model::k_seconds_a_day - 1);
         if (!f.ok()) {
             return damaged();
         }
@@ -592,8 +590,7 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
             if (const json* stack = a.object("clear")) {
                 read_stack(*stack, action.stack_id, action.stack_name);
             } else {
-                action.play = static_cast<std::size_t>(
-                    a.number("play", 0, static_cast<std::int64_t>(rows.size()) - 1));
+                action.play = static_cast<std::size_t>(a.number("play", 0, static_cast<int>(rows.size()) - 1));
             }
             if (!a.ok()) {
                 f.fail();

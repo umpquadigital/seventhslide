@@ -125,6 +125,7 @@ TEST_CASE("A manifest out of shape is refused in words for people", "[freeform-f
     CHECK(refused(with(good, "/media/0/sha256", "not a hash")));
     CHECK(refused(with(good, "/media/0/kind", "audio")));
     CHECK(refused(with(good, "/outputs/0/width", 0)));
+    CHECK(refused(with(good, "/outputs/0/width", (std::int64_t{1} << 32) + 1920)));  // not 1920
     CHECK(refused(with(good, "/items/0/name", 7)));
 }
 
@@ -349,6 +350,10 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
                                        .family = "Lato", .style = "Bold", .bold = true};
     source.fonts.push_back({tmp.path / "Lato-Bold.ttf", lato});
     source.fonts_not_included = {"Gotham"};
+    // A picture and a font that are gone by the time they are read.
+    source.media["unread.jpg"] = {tmp.path / "unread.jpg", "Unread picture", MediaRefKind::Picture};
+    source.fonts.push_back({tmp.path / "unread.ttf",
+                            {.filename = "def.ttf", .display_name = "Oswald Regular", .family = "Oswald", .style = "Regular"}});
 
     const auto file = tmp.path / "Welcome.ssfb";
     int heard = 0;
@@ -358,9 +363,10 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
     });
     REQUIRE(written.ok);
     CHECK(heard > 0);
-    CHECK(written.media_files == 1);
-    CHECK(written.font_files == 1);
     CHECK(written.media_not_included == std::vector<std::string>{"Lost picture"});
+    CHECK(written.media_unreadable == std::vector<std::string>{"Unread picture"});
+    CHECK(written.fonts_not_included == std::vector<std::string>{"Gotham"});
+    CHECK(written.font_files_unreadable == std::vector<std::string>{"Oswald Regular"});
 
     std::string refusal;
     const auto opened = ex::open_freeform_file(file, refusal);
@@ -376,7 +382,8 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
     CHECK(m.media[0].size == 13);
     REQUIRE(m.fonts.size() == 1);
     CHECK(m.fonts[0].family == "Lato");
-    CHECK(m.fonts_not_included == std::vector<std::string>{"Gotham"});
+    CHECK(m.media_not_included == std::vector<std::string>{"Lost picture", "Unread picture"});
+    CHECK(m.fonts_not_included == std::vector<std::string>{"Gotham", "Oswald"});
     CHECK(ex::read_preview(*opened, 0) == "PNGDATA");
     CHECK(ex::read_preview(*opened, 1).empty());
 
@@ -420,7 +427,6 @@ TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[fr
     const auto written = ex::write_package(package, "Sunday.ssfb", tmp.path / "Sunday.ssfb",
                                            {{"Media/02 Loop.mp4", tmp.path / "loop.mp4"}}, {});
     REQUIRE(written.ok);
-    CHECK(written.media_files == 1);
 
     std::string refusal;
     const auto opened = ex::open_freeform_file(package, refusal);
@@ -707,6 +713,48 @@ TEST_CASE("A file whose entries are not as its manifest says is refused", "[free
     write_zip(tmp.path / "two.zip", {{"One.ssfb", bundle}, {"Two.ssfb", bundle}});
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "two.zip", refusal));
     CHECK(refusal.find("not a Freeform file") != std::string::npos);
+}
+
+TEST_CASE("A file without a font its manifest names, or named only .ssfb in an archive, is refused",
+          "[freeform-files]")
+{
+    seventhslide::test::TempDir tmp;
+    auto m = sample_manifest();
+    m.media.clear();
+    m.items.resize(1);
+    m.items[0].preview.clear();
+    m.has_rundown = false;
+    const auto manifest = ex::to_json(m).dump();
+    const auto item = ff::make_document("x", {"main"}).to_json().dump();
+    write_zip(tmp.path / "good.ssfb", {{ex::k_manifest_entry, manifest},
+                                       {"items/0001.json", item},
+                                       {m.fonts[0].entry, "01234567890123456789"}});
+    std::string refusal;
+    REQUIRE(ex::open_freeform_file(tmp.path / "good.ssfb", refusal));
+    write_zip(tmp.path / "gone.ssfb", {{ex::k_manifest_entry, manifest}, {"items/0001.json", item}});
+    CHECK_FALSE(ex::open_freeform_file(tmp.path / "gone.ssfb", refusal));
+    CHECK(refusal.find("fonts are missing") != std::string::npos);
+
+    const auto bundle = read_file(tmp.path / "good.ssfb");
+    write_zip(tmp.path / "upper.zip", {{"SUNDAY.SSFB", bundle}});
+    CHECK(ex::open_freeform_file(tmp.path / "upper.zip", refusal));
+    write_zip(tmp.path / "nameless.zip", {{".ssfb", bundle}});
+    CHECK_FALSE(ex::open_freeform_file(tmp.path / "nameless.zip", refusal));
+}
+
+TEST_CASE("A package stopped while it is packed leaves nothing", "[freeform-files]")
+{
+    seventhslide::test::TempDir tmp;
+    write_file(tmp.path / "Sunday.ssfb", "bundle");
+    write_file(tmp.path / "loop.mp4", std::string(3 << 20, 'z'));
+    // Past the first read of the files, into the second.
+    const auto written = ex::write_package(tmp.path / "Sunday.zip", "Sunday.ssfb", tmp.path / "Sunday.ssfb",
+                                           {{"Media/01 Loop.mp4", tmp.path / "loop.mp4"}},
+                                           [](std::uint64_t done, std::uint64_t total) { return done < total * 3 / 4; });
+    CHECK_FALSE(written.ok);
+    CHECK(written.stopped);
+    CHECK(written.error.empty());
+    CHECK_FALSE(fs::exists(tmp.path / "Sunday.zip"));
 }
 
 TEST_CASE("A name longer than a file keeps is cut, not refused", "[freeform-files]")
