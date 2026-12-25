@@ -98,12 +98,16 @@ TEST_CASE("DateText: dates as typed in their three fields", "[app][date-text]")
     CHECK(parts.value(QStringLiteral("Y")) == QStringLiteral("2026"));
     CHECK(DateText::partsOf(QStringLiteral("2026-4-3")).value(QStringLiteral("Y")).toString().isEmpty());
 
-    CHECK(DateText::typedDate(QStringLiteral("30"), QStringLiteral("2"), QStringLiteral("26"),
-                              QStringLiteral("MDY"), QStringLiteral("/"))
-          == QStringLiteral("02/30/2026"));
-    CHECK(DateText::typedDate(QStringLiteral("30"), QStringLiteral("2"), QStringLiteral("26"),
-                              QStringLiteral("DMY"), QStringLiteral("."))
-          == QStringLiteral("30.02.2026"));
+    {
+        const AppLocale us(QLocale(QLocale::English, QLocale::UnitedStates));
+        CHECK(DateText::typedDate(QStringLiteral("30"), QStringLiteral("2"), QStringLiteral("26"))
+              == QStringLiteral("02/30/2026"));
+    }
+    {
+        const AppLocale german(QLocale(QLocale::German, QLocale::Germany));
+        CHECK(DateText::typedDate(QStringLiteral("30"), QStringLiteral("2"), QStringLiteral("26"))
+              == QStringLiteral("30.02.2026"));
+    }
 }
 
 TEST_CASE("DateText: the fields' order and what is between them follow the locale's date",

@@ -89,8 +89,7 @@ ModalWindow {
             if (when._date === "")
                 return when.noDay
             if (when._date === null)
-                return qsTr("“%1” is not a date.").arg(DateText.typedDate(
-                            when.day, when.month, when.year, DateText.dateOrder, DateText.dateSeparator))
+                return qsTr("“%1” is not a date.").arg(DateText.typedDate(when.day, when.month, when.year))
             if (when._time === "")
                 return when.noTime
             if (when._time === null)
