@@ -116,13 +116,15 @@ TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid 
     CHECK(setup.fitted.front().canvas.height == 1920);
     CHECK(seventhslide::model::output_canvas(setup.outputs.back()).width == 1080);
 
-    SECTION("a setup that refuses to keep a new one says why, and the show does not take it")
+    SECTION("a setup that refuses to keep a new one or a new order says why, and the show does not take it")
     {
         setup.refuse = true;
         const auto refused = outputs.createOutput(QStringLiteral("Lobby"));
         CHECK(refused.contains(QStringLiteral("error")));
         CHECK(setup.outputs.size() == 2);
         CHECK(session.outputs().size() == 2);
+        CHECK_FALSE(outputs.reorderOutputs({QStringLiteral("Stage"), QStringLiteral("Main")}).isEmpty());
+        CHECK(session.outputs().front().name == "Main");
     }
 }
 

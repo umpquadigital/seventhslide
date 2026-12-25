@@ -4,11 +4,11 @@
 //
 // The outputs are the session's; each command edits them in place, keeps them
 // as the show's through its setup (IShowSetup) and emits outputsEdited, on
-// which the application rebuilds. A deleted output's windows, stored
-// destinations and theme files go with it, once the outputs without it are
-// saved. Whether an output is on is this computer's alone
-// (library::DestinationStore, under the setup's key). A show's ShowConsole
-// owns one and exposes it as `show.outputSettings`.
+// which the application rebuilds. An edit that cannot be kept leaves them as
+// they were. A deleted output's windows, stored destinations and theme files go
+// with it, once the outputs without it are saved. Whether an output is on is
+// this computer's alone (library::DestinationStore, under the setup's key). A
+// show's ShowConsole owns one and exposes it as `show.outputSettings`.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"
@@ -101,8 +101,7 @@ private:
     [[nodiscard]] QString fit_to_canvas(std::vector<model::OutputConfig>& outputs,
                                         std::size_t index);
     /// Keep the session's outputs, as they are now, as the show's; throws
-    /// when they cannot be kept. Every edit saves through it before
-    /// ``outputsEdited``.
+    /// when they cannot be kept.
     void save_outputs() const;
 
     session::Session& session_;
