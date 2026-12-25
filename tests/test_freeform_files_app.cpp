@@ -651,7 +651,7 @@ TEST_CASE("A package made elsewhere comes in without a date or a file the librar
     source.outputs = {{"main", "Main", {1920, 1080}}};
     ex::Rundown rundown;
     rundown.name = "Sunday";
-    rundown.service_at = "2026-13-40T10:00:00";
+    rundown.service_at = GENERATE("", "2026-13-40T10:00:00", "2026-11-30", "2026-11-30T10:00:00Z");
     ex::RundownRow picture;
     picture.kind = model::ContentKind::Image;
     picture.title = "Notes";

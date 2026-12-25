@@ -75,7 +75,8 @@ model::Service service_from_row(QSqlQuery& q)
 
 QDateTime service_date(std::string_view service_at)
 {
-    return QDateTime::fromString(sql_text(service_at), k_service_at);
+    // Not by a written-out format, which Qt takes far longer to read.
+    return QDateTime::fromString(sql_text(service_at), Qt::ISODate);
 }
 
 std::optional<std::string> service_at_from_text(std::string_view text)
