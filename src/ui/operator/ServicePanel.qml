@@ -461,50 +461,35 @@ Rectangle {
     /// sent to the stack whose tab it is over then (``live``: Shift held at
     /// the drop), else moved to where it was dropped.
     function finishItemDrag(live, mapItem, mx, my) {
+        const from = itemList.reorder.from
         // Where it is let go, not where it last moved: the tabs may have
         // moved since.
-        const overTab = mapItem
-                ? root.trackRowStackDrop(itemList.reorder.from, mapItem, mx, my) : ""
+        const overTab = root.trackRowStackDrop(from, mapItem, mx, my).length > 0
         const stackId = root.stackDropId
+        // Over a tab that cannot take it, it drops nowhere.
+        const insertBefore = overTab ? -1 : itemList.reorder.insertBefore
         root.endStackDrop()
         // Let go of the row held before the rows change: all that is read of
         // it (``mapItem``) has been.
         itemList.currentIndex = -1
-        if (overTab.length && !stackId.length) {
-            // Over a tab that cannot take it: it drops nowhere.
-            itemList.reorder.insertBefore = -1
-        }
-        if (stackId.length && itemList.reorder.from >= 0) {
-            const row = itemList.reorder.from
-            itemList.endRowDrag()
-            root.show.live.selectServiceItem(row, !!live, stackId)
+        itemList.endRowDrag()
+        if (stackId.length) {
+            root.show.live.selectServiceItem(from, !!live, stackId)
             return
         }
-        const from = itemList.reorder.from
-        const insertBefore = itemList.reorder.insertBefore
-        itemList.endRowDrag()
         if (insertBefore < 0)
             return
-        const n = itemList.count
-        if (n <= 0)
-            return
-        const fromId = from >= 0 ? root.serviceItemIdAtRow(from) : -1
         const sel = root.selectedItemIds
-        const moveGroup = sel.length > 1 && fromId >= 0 && MultiSelect.containsId(sel, fromId)
-        const ids = Array.from({ length: n }, (_, row) => root.serviceItemIdAtRow(row))
-        const movingIds = moveGroup ? ids.filter(id => MultiSelect.containsId(sel, id))
-                        : fromId >= 0 ? [fromId] : []
-        if (!movingIds.length)
-            return
-        if (movingIds.length === 1) {
-            const to = Reorder.landing(from, insertBefore, n)
-            if (to >= 0)
-                root.show.rundown.moveItemTo(from, to)
+        if (sel.length > 1 && MultiSelect.containsId(sel, root.serviceItemIdAtRow(from))) {
+            const ids = Array.from({ length: itemList.count }, (_, row) => root.serviceItemIdAtRow(row))
+            const next = Reorder.movedBlock(ids, sel, insertBefore)
+            if (next.some((id, i) => id !== ids[i]))
+                root.show.rundown.reorderItems(next)
             return
         }
-        const next = Reorder.movedBlock(ids, movingIds, insertBefore)
-        if (next.some((id, i) => id !== ids[i]))
-            root.show.rundown.reorderItems(next)
+        const to = Reorder.landing(from, insertBefore, itemList.count)
+        if (to >= 0)
+            root.show.rundown.moveItemTo(from, to)
     }
 
     ColumnLayout {
