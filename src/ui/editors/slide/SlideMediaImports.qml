@@ -26,7 +26,7 @@ QtObject {
     /// An import failed; ``message`` says why.
     signal failed(string message)
 
-    /// The imports under way, by request id: {use, video, slideId, objectId}.
+    /// The imports under way, by request id: {use, slideId, objectId}.
     property var pending: ({})
     /// Files in, waiting for ``held`` to end: [{entry, filename}].
     property var waiting: []
@@ -57,18 +57,22 @@ QtObject {
     function start(requestId, use, objectId) {
         imports.pending[String(requestId)] = {
             use: String(use),
-            video: imports.isVideo(use),
             slideId: imports.edit.slides.currentId,
             objectId: objectId
         }
     }
 
-    /// Whether ``entry``'s file waits for ``held`` to end; it is kept then.
-    function hold(entry, filename) {
-        if (!imports.held)
-            return false
-        imports.waiting = imports.waiting.concat([{ entry: entry, filename: filename }])
-        return true
+    /// ``entry``'s file is in: it is used at once or, if it changes the
+    /// selection while ``held``, when that ends, and only if the operator is
+    /// still on the slide it was chosen for. A Freeform item's own file not
+    /// used goes when the editor closes.
+    function deliver(entry, filename) {
+        if (!imports.active || imports.edit.slides.currentId !== entry.slideId)
+            return
+        if (imports.held && !entry.use.startsWith("background_"))
+            imports.waiting = imports.waiting.concat([{ entry: entry, filename: filename }])
+        else
+            imports.arrived(entry, filename)
     }
 
     /// Nothing under way and nothing waiting: an import that lands later is
@@ -84,23 +88,12 @@ QtObject {
         if (!entry)
             return
         delete imports.pending[key]
-        const names = (result && result.filenames) ? result.filenames : []
-        if (names && names.length) {
-            // The file is in either way; it is used only if the operator is
-            // still on the slide it was chosen for. A Freeform item's own
-            // file nothing names goes when the editor closes.
-            if (imports.onSlideOf(entry))
-                imports.arrived(entry, String(names[0]))
-            return
-        }
-        const errs = (result && result.errors) ? result.errors : []
-        imports.failed(errs && errs.length ? String(errs[0])
-                       : entry.video ? qsTr("Could not import that video.")
-                       : qsTr("Could not import that image."))
-    }
-
-    function onSlideOf(entry) {
-        return imports.active && imports.edit.slides.currentId === entry.slideId
+        if (result.filenames.length)
+            imports.deliver(entry, result.filenames[0])
+        else
+            imports.failed(result.errors.length ? result.errors[0]
+                           : imports.isVideo(entry.use) ? qsTr("Could not import that video.")
+                           : qsTr("Could not import that image."))
     }
 
     onHeldChanged: {
@@ -108,10 +101,8 @@ QtObject {
             return
         const waited = imports.waiting
         imports.waiting = []
-        for (let i = 0; i < waited.length; ++i) {
-            if (imports.onSlideOf(waited[i].entry))
-                imports.arrived(waited[i].entry, waited[i].filename)
-        }
+        for (const file of waited)
+            imports.deliver(file.entry, file.filename)
     }
 
     readonly property Connections mediaWatch: Connections {
