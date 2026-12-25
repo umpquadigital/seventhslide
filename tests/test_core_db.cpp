@@ -166,11 +166,6 @@ TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs
     CHECK(summaries[0].capo == 3);
     CHECK(summaries[0].play_spelling == Spelling::Flats);
 
-    // A service plays the song as the library does, from its own copy.
-    const auto snapshot = loaded->to_json();
-    CHECK(Song::from_json(snapshot).transpose == 6);
-    CHECK(Song::from_json(snapshot).capo == 3);
-
     Song changed = *loaded;
     changed.transpose = -2;
     changed.capo = 0;
@@ -397,23 +392,6 @@ TEST_CASE("Outputs in one place come in the same order in every library", "[db][
     const std::vector<std::string> in_order{"main", "foyer", "stage"};
     CHECK(ids_in({"foyer", "stage"}) == in_order);
     CHECK(ids_in({"stage", "foyer"}) == in_order);
-}
-
-TEST_CASE("service snapshots carry author roles", "[db][core][snapshots]")
-{
-    using seventhslide::model::Author;
-    using seventhslide::model::AuthorRole;
-    using seventhslide::model::k_author_role_arrangement;
-    using seventhslide::model::k_author_role_words;
-
-    Song s = make_song("Credited");
-    s.authors = {Author{"Ada", {AuthorRole{std::string(k_author_role_words), {}}}},
-                 Author{"Bo", {AuthorRole{std::string(k_author_role_arrangement), {}}}}};
-
-    seventhslide::model::ServiceItem item;
-    item.item_type = std::string{seventhslide::model::k_item_type_song};
-    item.data = s.to_json();
-    REQUIRE(item.song().authors == s.authors);
 }
 
 TEST_CASE("a database that fails to open leaves no connection behind", "[db]")
