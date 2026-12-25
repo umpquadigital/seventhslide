@@ -254,8 +254,8 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     // An address kept from sending to a receiver (192.0.2.1 is no one's)
     // is not where it waits: it waits on every address.
     settings.host = "192.0.2.1";
-    SrtStreamer streamer;
     std::atomic<int> told{0};
+    SrtStreamer streamer;
     streamer.set_status_listener([&] { ++told; });
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));

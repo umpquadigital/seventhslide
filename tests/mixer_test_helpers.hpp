@@ -20,6 +20,8 @@ inline constexpr std::size_t k_block_samples = audio::k_block_frames * audio::k_
 
 /// Writes a constant frame and counts its reads. ``gone`` marks it removed,
 /// so a read after that counts as late; ``gate`` holds a read until opened.
+/// Declared before an engine that runs: a REQUIRE that fails then stops the
+/// engine before the source it reads goes.
 class TestSource final : public audio::AudioSource {
 public:
     TestSource(float left, float right) : left_(left), right_(right) {}
