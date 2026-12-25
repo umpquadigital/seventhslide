@@ -31,7 +31,6 @@ Window {
     required property SessionFacade facade
     width: 640; height: 400; visible: true
     property alias view: view
-    property int menusClosed: 0
     property var held: null
     property string toggled: ""
 
@@ -45,7 +44,6 @@ Window {
             { id: "c", name: "Gamma", tags: [] }
         ]
         defaults: ({ song: { theme: "c" } })
-        onMenusClosed: win.menusClosed++
         onDefaultToggled: function (category, field, themeId) {
             win.toggled = category + ":" + field + ":" + themeId
         }
@@ -175,10 +173,10 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
                       + row.value(QStringLiteral("count")).toString();
     }
     CHECK(counts == QStringList{QStringLiteral("live:2"), QStringLiteral("stage:1")});
-    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleFilterMenu"));
-    QTest::qWait(30);
     QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
     REQUIRE(menu != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    QTest::qWait(30);
     REQUIRE(g.view->property("menuOpen").toBool());
     CHECK(g.view->property("searchFocused").toBool());
     auto* list = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuList")));
@@ -297,12 +295,16 @@ TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][galler
     }
 }
 
-TEST_CASE("Theme gallery view tells its owner when it closes its menus", "[ui][gallery]")
+TEST_CASE("Theme gallery view closes its tag menu when asked", "[ui][gallery]")
 {
     GalleryWindow g;
+    QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
+    REQUIRE(menu != nullptr);
+    const auto is_open = [&] { return g.view->property("menuOpen").toBool(); };
+    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    REQUIRE(QTest::qWaitFor(is_open));
     REQUIRE(QMetaObject::invokeMethod(g.view, "closeMenus"));
-    CHECK(!g.view->property("menuOpen").toBool());
-    CHECK(g.window->property("menusClosed").toInt() == 1);
+    CHECK(QTest::qWaitFor([&] { return !is_open(); }));
 }
 
 TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui][gallery]")
@@ -378,6 +380,19 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
     QTest::qWait(20);
     seventhslide::test::click(window, held);
     CHECK(g.window->property("toggled").toString().isEmpty());
+
+    // A background can be the songs' default or Bible's: each has its chip.
+    const auto holds = [](const char* theme) {
+        return QVariantMap{{QStringLiteral("bg"), QString::fromLatin1(theme)}};
+    };
+    g.view->setProperty("editable", false);
+    g.view->setProperty("kind", QStringLiteral("bg"));
+    g.view->setProperty("defaults", QVariantMap{{QStringLiteral("song"), holds("b")},
+                                                {QStringLiteral("bible"), holds("c")}});
+    CHECK(visible_text_under(alpha, QStringLiteral("SONG")) != nullptr);
+    CHECK(visible_text_under(alpha, QStringLiteral("BIBLE")) == nullptr);
+    CHECK(visible_text_under(gamma, QStringLiteral("SONG")) == nullptr);
+    CHECK(visible_text_under(gamma, QStringLiteral("BIBLE")) != nullptr);
 }
 
 TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][gallery]")
