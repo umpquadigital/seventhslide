@@ -142,7 +142,7 @@ public:
         /// invites to name it.
         std::vector<std::string> addresses;
         /// With none typed, say this computer's addresses on its networks on
-        /// the list instead: a computer always on, on a network it stays on.
+        /// the list instead (``SyncNode::addresses``): a computer always on, on a network it stays on.
         /// Never a laptop's, which would write an entry at every move.
         bool publish_found_addresses = false;
         /// Off, it syncs only when asked (``sync_now``).
@@ -240,8 +240,10 @@ public:
     [[nodiscard]] bool listening() const { return link_->port() != 0; }
     /// How the others reach it, "host:port" each: those given, at the port it
     /// is set to when they say none (where a router forwards, whatever port it
-    /// had to take today), else this computer's IPv4 addresses on its networks
-    /// and its global IPv6 ones (``ipv6_to_give``; none on a computer without).
+    /// had to take today), else the one address it listens at
+    /// (``Options::listen``), else, listening at all, this computer's IPv4
+    /// addresses on its networks and its global IPv6 ones (``ipv6_to_give``;
+    /// none on a computer without).
     [[nodiscard]] std::vector<std::string> addresses() const;
     /// Say ``addresses`` from now on (``Options::addresses``): none to say it
     /// takes none, unless it publishes those it finds.

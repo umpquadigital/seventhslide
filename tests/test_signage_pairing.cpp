@@ -52,6 +52,7 @@ struct Pair {
         facade.load_libraries(dir.path / "church");
         SyncController::Options o;
         o.data_dir = dir.path / "church";
+        o.listen = QHostAddress::LocalHost;
         o.port = 0;
         o.box_params = seventhslide::crypto::k_box_params_quick;
         o.discovery.port = 0;

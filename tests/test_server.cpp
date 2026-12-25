@@ -1086,6 +1086,11 @@ TEST_CASE("How a computer is reached is always what the list can keep", "[server
         CHECK(node->addresses() == std::vector<std::string>{"slides.example.org:9001"});
         CHECK(node_with({}, false)->addresses().empty());
     }
+    {
+        // Listening at one address: at that one, not at the computer's others.
+        const auto node = node_with({}, true);
+        CHECK(node->addresses() == std::vector<std::string>{"127.0.0.1:" + std::to_string(node->port())});
+    }
 }
 
 TEST_CASE("Of the IPv6 addresses a computer finds, it gives the global ones that last", "[server]")
@@ -1121,9 +1126,10 @@ TEST_CASE("Of the IPv6 addresses a computer finds, it gives the global ones that
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path);
+    auto options = node_options(machines, dir.path, true);
+    options.listen = QHostAddress::Any;
     const seventhslide::link::SyncNode node(
-        seventhslide::sync::Identity{"node", "Node", seventhslide::crypto::SigningKey::generate()},
-        node_options(machines, dir.path, true));
+        seventhslide::sync::Identity{"node", "Node", seventhslide::crypto::SigningKey::generate()}, options);
     for (const auto& a : node.addresses()) {
         INFO(a);
         const auto at = seventhslide::sync::parse_address(a);

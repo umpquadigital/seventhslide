@@ -266,6 +266,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     link::SyncNode::Options node{.machines = *machine};
     node.data = options_.data_dir;
     node.network = options_.network;
+    node.listen = options_.listen;
     port_at_start_ = settings_.port.value_or(options_.port);
     node.port = port_at_start_;
     // Found on the church network wherever it listens; and when a port was
