@@ -102,7 +102,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ServiceAudioSlot.qml
         dialogs/ServiceAudioDialog.qml
         dialogs/ServiceTimersState.qml
-        dialogs/TimerConfirm.qml
+        dialogs/ConfirmDialog.qml
         dialogs/TimerTable.qml
         dialogs/ServiceExportPage.qml
         dialogs/ServiceExportState.qml

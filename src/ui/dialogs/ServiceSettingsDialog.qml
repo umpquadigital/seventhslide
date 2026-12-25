@@ -160,7 +160,7 @@ ModalWindow {
         onCanceled: root.cancel()
         onAccepting: root.errorText = ""
         // Not while what was being typed will not do, or is asked about.
-        onAccepted: if (!root.errorText.length && !timerConfirm.open) root.save()
+        onAccepted: if (!root.errorText.length && !confirm.open) root.save()
 
         ServiceGeneralPage {
             id: generalPage
@@ -242,8 +242,8 @@ ModalWindow {
                 onRemoved: function (uid) { ownTimers.remove(uid) }
                 onMoved: function (uid, step) { ownTimers.move(uid, step) }
                 onReported: function (error) { root.errorText = error }
-                onConfirmWanted: function (deleting, question, act) {
-                    timerConfirm.askThen(deleting, question, act)
+                onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+                    confirm.askThen(title, acceptLabel, danger, question, act)
                 }
             }
         }
@@ -280,8 +280,8 @@ ModalWindow {
                            outputDefault: true }]
     }
 
-    TimerConfirm {
-        id: timerConfirm
+    ConfirmDialog {
+        id: confirm
     }
 
     // How an export ended, over the main window if this one has closed.

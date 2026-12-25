@@ -57,8 +57,8 @@ ModalWindow {
         session: root.session
         onReported: function (error) { root.errorText = error }
         onDeleteAsked: function (id, message) {
-            deleteConfirm.serviceId = id
-            deleteConfirm.ask(message)
+            confirm.askThen(qsTr("Delete service"), qsTr("Delete"), true, message,
+                            () => services.performDelete(id))
         }
         onOpened: root.close()
         onCreated: function (id) {
@@ -152,8 +152,8 @@ ModalWindow {
                     (sendLoader.load() as SendProgramDialog).openFor(id, name, machine)
                 }
                 onDeleteAsked: function (id, message) {
-                    programDeleteConfirm.programId = id
-                    programDeleteConfirm.ask(message)
+                    confirm.askThen(qsTr("Delete program"), qsTr("Delete"), true, message,
+                                    () => root.signagePage.performDelete(id))
                 }
             }
         }
@@ -368,13 +368,8 @@ ModalWindow {
         acknowledge: true
     }
 
-    AppDialog {
-        id: deleteConfirm
-        property var serviceId: -1
-        title: qsTr("Delete service")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: services.performDelete(deleteConfirm.serviceId)
+    ConfirmDialog {
+        id: confirm
     }
 
     LazyLoader {
@@ -384,16 +379,6 @@ ModalWindow {
             machines: root.session ? root.session.signageMachines : null
             onReported: function (error) { root.errorText = error }
         }
-    }
-
-    AppDialog {
-        id: programDeleteConfirm
-        objectName: "programDeleteConfirm"
-        property var programId: -1
-        title: qsTr("Delete program")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: root.signagePage.performDelete(programDeleteConfirm.programId)
     }
 
     /// Open what is picked on the page shown, as Open does.

@@ -52,6 +52,7 @@ Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 
 using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
@@ -517,13 +518,63 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     song.verse_order = "v1";
     facade.library_show().session().play_song(song, main);
     REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     QObject* confirm = dialog_titled(dialog, QStringLiteral("Turn Preview off"));
     REQUIRE(confirm != nullptr);
-    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     CHECK(confirm->property("open").toBool());
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
     CHECK(facade.library_show().session().preview_stack_ids().empty());
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Settings deletes an output, a stack or a profile once asked", "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto& stacks = *facade.library_show().stacks();
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Lobby"))
+                .contains(QStringLiteral("name")));
+    REQUIRE(stacks.addStack(QStringLiteral("Lower thirds")).isEmpty());
+    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    const auto say_yes = [dialog](const char* title) {
+        QObject* ask = dialog_titled(dialog, QString::fromLatin1(title));
+        REQUIRE(ask != nullptr);
+        REQUIRE(ask->property("open").toBool());
+        CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
+        CHECK(ask->property("danger").toBool());
+        REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
+        CHECK_FALSE(ask->property("open").toBool());
+    };
+
+    QObject* outputs = need_qml_object(dialog, "SettingsOutputsState");
+    const QStringList ids = outputs->property("ids").toStringList();
+    REQUIRE(ids.size() == 2);
+    REQUIRE(outputs->setProperty("selectedId", ids.back()));
+    call(outputs, "beginDeleteOutput");
+    CHECK(outputs->property("ids").toStringList() == ids);
+    say_yes("Delete output");
+    CHECK(outputs->property("ids").toStringList() == QStringList{ids.front()});
+
+    call(need_qml_object(dialog, "SettingsStacksState"), "beginDeleteStack",
+         stacks.stacks().back().toMap().value(QStringLiteral("id")));
+    CHECK(stacks.stacks().size() == 2);
+    say_yes("Delete stack");
+    REQUIRE(stacks.stacks().size() == 1);
+    CHECK(stacks.stacks().front().toMap().value(QStringLiteral("name")) != QStringLiteral("Lower thirds"));
+
+    const auto profiles = [&facade] { return facade.profiles()->styleProfiles(); };
+    REQUIRE(profiles().size() == 2);
+    QObject* library = need_qml_object(dialog, "SettingsLibraryState");
+    call(library, "chooseProfile", profiles().back().toMap().value(QStringLiteral("id")));
+    call(library, "beginDeleteProfile");
+    CHECK(profiles().size() == 2);
+    say_yes("Delete profile");
+    REQUIRE(profiles().size() == 1);
+    CHECK(profiles().front().toMap().value(QStringLiteral("name")) != QStringLiteral("Evening"));
     ui.check_no_warnings();
 }
 

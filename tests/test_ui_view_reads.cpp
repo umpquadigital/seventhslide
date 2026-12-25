@@ -2881,7 +2881,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     REQUIRE(store->list().size() == 1);
     REQUIRE(state->setProperty("selectedTokenId", QString::fromStdString(store->list().front().id)));
     call(state, "revokeSelected");
-    QObject* confirm = settings->findChild<QObject*>(QStringLiteral("revokeTokenConfirm"));
+    QObject* confirm = seventhslide::test::dialog_titled(settings, QStringLiteral("Revoke token"));
     REQUIRE(confirm != nullptr);
     CHECK(confirm->property("open").toBool());
     CHECK(confirm->property("blurb").toString().contains(QStringLiteral("Lobby captions")));
