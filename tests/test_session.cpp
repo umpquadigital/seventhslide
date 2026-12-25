@@ -1183,33 +1183,6 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     CHECK(frames[0].background.type == BackgroundType::Video);
 }
 
-TEST_CASE("Session select_service_item leaves other stacks sticky", "[session][stacks]")
-{
-    Session session(g_measurer);
-    session.set_outputs({main_output()});
-
-    const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
-
-    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
-
-    ServiceItem song;
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"},
-                 {"lyrics", "---[Verse:1]---\nOne\n"},
-                 {"verse_order", "v1"}};
-    session.open_service(1, {}, {song});
-    // open_service clears stacks - re-send atmosphere after the rundown is loaded.
-    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
-    REQUIRE(session.select_service_item(0));
-
-    REQUIRE(session.occupied_stacks().size() == 2);
-    auto frames = session.scene_frames();
-    REQUIRE(frames.size() == 1);
-    REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Song);
-    REQUIRE(frames[0].stacked_below.size() == 1);
-    REQUIRE(frames[0].stacked_below[0]->mode == seventhslide::scene::SceneMode::Image);
-}
-
 TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
 {
     Session session(g_measurer);

@@ -114,64 +114,6 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
 namespace refusal = seventhslide::app::refusal;
 
-TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
-{
-    MemoryFacade facade;
-
-    const auto id_a = insert_song(facade, "Alpha", "[V1]\nOne\nTwo");
-    const auto id_b = insert_song(facade, "Beta", "[V1]\nThree\nFour");
-
-    facade.library()->refresh_songs();
-    REQUIRE(facade.library()->songs()->rowCount() == 2);
-
-    const auto svc_id = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(svc_id > 0);
-    REQUIRE(facade.library_show().rundown()->serviceId() == svc_id);
-    REQUIRE(facade.library_show().rundown()->name() == QStringLiteral("Sunday"));
-    REQUIRE(facade.library()->services()->rowCount() == 1);
-    REQUIRE(facade.library()->services()
-                ->data(facade.library()->services()->index(0),
-                       seventhslide::app::ServiceListModel::IsOpenRole)
-                .toBool());
-
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
-    REQUIRE(facade.library_show().live()->service_item_index() == -1); // adding only adds; nothing goes live
-
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
-    REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Alpha"));
-
-    REQUIRE(facade.library_show().rundown()->moveItemTo(0, 1));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
-    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Beta"));
-    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Alpha"));
-
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
-    REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Alpha"));
-}
-
-TEST_CASE("A song added at a place goes in there", "[app][dnd]")
-{
-    MemoryFacade facade;
-    REQUIRE(facade.library()->createService(QStringLiteral("Order")) > 0);
-
-    const auto id_a = insert_song(facade, "First", "[V1]\nA");
-    const auto id_b = insert_song(facade, "Second", "[V1]\nB");
-    const auto id_c = insert_song(facade, "Insert", "[V1]\nC");
-    facade.library()->refresh_songs();
-
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_c), 1));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
-    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("First"));
-    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Insert"));
-    REQUIRE(rundown_row(facade, 2, ServiceItemModel::TitleRole).toString() == QStringLiteral("Second"));
-}
-
 TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divider]")
 {
     MemoryFacade facade;
@@ -224,50 +166,6 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
                 ->data(facade.library_show().rundown()->items()->index(1),
                        seventhslide::app::ServiceItemModel::SelectedRole)
                 .toBool());
-}
-
-TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
-{
-    MemoryFacade facade;
-    REQUIRE(facade.library()->createService(QStringLiteral("Lib svc")) > 0);
-
-    using seventhslide::db::MediaKind;
-    using seventhslide::model::FreeformItem;
-    using seventhslide::model::BibleVerse;
-
-    FreeformItem card;
-    card.name = "Welcome";
-    const auto freeform_id = facade.freeform_repo()->create_item(card);
-
-    std::vector<BibleVerse> verses{
-        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved"},
-        {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent not"},
-    };
-    const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
-
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "slide.png", "Slide");
-    const auto vfolder = facade.media_repo()->folders(MediaKind::Video).create("Clips");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Video, vfolder, "clip.mp4");
-
-    facade.refresh_library();
-    REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
-    REQUIRE(facade.bibles()->bibles()->rowCount() == 1);
-    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 1);
-    REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 1);
-
-    REQUIRE(add_freeform(*facade.library_show().rundown(), static_cast<qint64>(freeform_id)));
-    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("slide.png")));
-    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
-
-    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
-    REQUIRE(add_passage(*facade.library_show().rundown(), 16, 17));
-
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 4);
-    // Adding only adds; nothing goes live.
-    REQUIRE(facade.library_show().live()->service_item_index() == -1);
-    REQUIRE(facade.library_show().live()->current_title().isEmpty());
 }
 
 TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
@@ -499,6 +397,10 @@ TEST_CASE("The rundown opens a service and names the one open", "[app][library][
         REQUIRE(facade.library_show().session().service_id() == svc);
         CHECK(rundown.name() == QStringLiteral("Easter"));
         CHECK(live.count() == 1);
+        // The library's list of services marks it as the one open.
+        const auto* services = library.services();
+        CHECK(services->data(services->index(0), seventhslide::app::ServiceListModel::IsOpenRole)
+                  .toBool());
     }
 
     SECTION("the open service's name is announced whenever it changes, and only then")
@@ -589,37 +491,6 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
     CHECK(loaded.value(QStringLiteral("meter")).toString() == QStringLiteral("11.12.12.10"));
     CHECK(loaded.value(QStringLiteral("authors")).toList().size() == 1);
     CHECK(loaded.value(QStringLiteral("showCopyright")).toBool());
-}
-
-TEST_CASE("SessionFacade library song CRUD", "[app]")
-{
-    MemoryFacade facade;
-
-    const auto song_id =
-        create_song(facade, QStringLiteral("Brand New"),
-                    QStringLiteral("---[Verse:1]---\nFirst line\nSecond line\n"), QStringLiteral("v1"));
-    REQUIRE(facade.library()->songs()->rowCount() == 1);
-
-    const auto loaded = facade.library()->getSong(song_id);
-    REQUIRE(loaded.value(QStringLiteral("title")).toString() == QStringLiteral("Brand New"));
-    REQUIRE(loaded.value(QStringLiteral("lyrics")).toString().contains(QStringLiteral("First line")));
-
-    const QString err = facade.library()->updateSong(
-        song_id,
-        QStringLiteral("Renamed"),
-        QStringLiteral("---[Verse:1]---\nUpdated line\nAnother\n"),
-        QStringLiteral("v1"));
-    REQUIRE(err.isEmpty());
-    REQUIRE(facade.library()->getSong(song_id).value(QStringLiteral("title")).toString()
-            == QStringLiteral("Renamed"));
-    REQUIRE(facade.library()->songs()
-                ->data(facade.library()->songs()->index(0), seventhslide::app::SongListModel::TitleRole)
-                .toString()
-            == QStringLiteral("Renamed"));
-
-    REQUIRE(facade.library()->deleteSongs({song_id}).isEmpty());
-    REQUIRE(facade.library()->songs()->rowCount() == 0);
-    REQUIRE(facade.library()->getSong(song_id).isEmpty());
 }
 
 namespace {
@@ -1656,6 +1527,7 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     CHECK(song_titles(facade) == QStringList{"Abide With Me", "Amazing Grace", "Be Thou My Vision"});
     REQUIRE(library->deleteSongs({well}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision"});
+    CHECK(library->getSong(well).isEmpty());
     // A search finds a song saved since.
     library->songs()->setFilter(QStringLiteral("vision"));
     CHECK(song_titles(facade) == QStringList{"Be Thou My Vision"});

@@ -729,16 +729,6 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
     REQUIRE(facade.library_show().rundown()->serviceId() < 0);
 }
 
-TEST_CASE("SessionFacade playImage standalone", "[app]")
-{
-    MemoryFacade facade;
-
-    REQUIRE(facade.library_show().live()->playImage(QStringLiteral("welcome.png")));
-    REQUIRE(facade.library_show().program()->imageMode());
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Image);
-}
-
 // A live clock repaints the outputs every second. The preview revision only
 // reloads the operator's live video frame, which has no clock in it, so a tick
 // leaves it alone (as a repeat video frame does).
@@ -1129,22 +1119,6 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("bible")).toString() == lobby);
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("song")).toString()
             == QStringLiteral("main"));
-}
-
-TEST_CASE("SessionFacade refuses a stale stack order without losing stacks", "[app][stacks]")
-{
-    MemoryFacade facade;
-    const auto lobby = new_stack(facade, "Lobby", "info");
-
-    REQUIRE_FALSE(facade.library_show().stacks()->reorderStacks({lobby, QStringLiteral("gone")}).isEmpty());
-    REQUIRE(facade.library_show().stacks()->stacks().size() == 2);
-
-    // The next edit persists both stacks, in their original order.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds"), QStringLiteral("text")).isEmpty());
-    const auto stacks = facade.library_show().stacks()->stacks();
-    REQUIRE(stacks.size() == 3);
-    REQUIRE(stacks.front().toMap().value(QStringLiteral("id")).toString() == QStringLiteral("main"));
-    REQUIRE(stacks.at(1).toMap().value(QStringLiteral("id")).toString() == lobby);
 }
 
 TEST_CASE("SessionFacade setStackTypeDefault persists one type", "[app][stacks]")

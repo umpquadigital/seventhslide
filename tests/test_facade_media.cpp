@@ -66,31 +66,6 @@ TEST_CASE("An image folder goes into a service as its images, one by one", "[app
     CHECK(rundown->items()->rowCount() == 3);
 }
 
-TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
-{
-    MemoryFacade facade;
-
-    using seventhslide::db::MediaKind;
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "x.png", "X");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "y.png", "Y");
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("LivePack");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "x.png");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "y.png");
-    facade.refresh_library();
-
-    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id), 1));
-    REQUIRE(facade.library_show().program()->imageMode());
-    REQUIRE(facade.library_show().program()->totalLines() == 2);
-    REQUIRE(facade.library_show().program()->lines()->rowCount() == 2);
-    REQUIRE(facade.library_show().program()->lineCursor() == 1);
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Image);
-    REQUIRE(facade.library_show().program()->jumpToLine(0));
-    CHECK(facade.library_show().program()->lineCursor() == 0);
-    REQUIRE(facade.library_show().program()->nextSlide());
-    CHECK(facade.library_show().program()->lineCursor() == 1);
-}
-
 TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
 {
     MemoryFacade facade;
