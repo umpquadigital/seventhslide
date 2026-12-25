@@ -1,11 +1,6 @@
-// Roles on LineMapModel and ServiceItemModel that nothing else asserts.
-//
-// The facade tests reach most roles in passing, but four carry real derivation
-// and were never checked: isVisible / isNext (which drive the operator's line
-// list highlighting and are computed from the slide maps, not stored), and
-// stackId / stackIcon (a three-step fallback that decides which tab icon a
-// rundown row shows). These same models are what the web remote serialises, so
-// a wrong role here is wrong in two places.
+// What the app's list models answer for a row, and which rows they say changed.
+// The web remote sends what LineMapModel and ServiceItemModel answer, so a
+// wrong role is wrong in two places.
 
 #include "test_qt_app.hpp"
 
@@ -77,6 +72,14 @@ bool role_bool(const LineMapModel& model, int row, int role)
     return model.data(model.index(row), role).toBool();
 }
 
+/// Open ``items`` as service 1 of the library show; the rundown's list of them.
+ServiceItemModel* open_rows(SessionFacade& facade, std::vector<ServiceItem> items)
+{
+    auto* rundown = facade.library_show().rundown();
+    rundown->open_rundown(1, memory_rows(std::move(items)));
+    return rundown->items();
+}
+
 } // namespace
 
 // --- LineMapModel --------------------------------------------------------
@@ -84,7 +87,7 @@ bool role_bool(const LineMapModel& model, int row, int role)
 TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved", "[app][line_map]")
 {
     // The remote and the operator's line list both react to dataChanged, so a
-    // step used to re-push every row of a long song.
+    // step must not push every row of a long song.
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     facade.set_outputs({make_main()});
@@ -343,15 +346,12 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     REQUIRE_FALSE(role_bool(*map, 0, LineMapModel::IsCurrentRole));
     REQUIRE(role_bool(*map, 1, LineMapModel::IsCurrentRole));
 
-    // Pictures are numbered, not grouped: none starts a section.
-    for (int row = 0; row < map->rowCount(); ++row) {
-        CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
-    }
-
-    // Only one image is on screen at a time, so nothing is ever "also visible",
-    // and none is marked next.
+    // Pictures are numbered, not grouped: none starts a section. Only one is on
+    // screen at a time, so nothing is ever "also visible", and none is marked
+    // next.
     for (int row = 0; row < map->rowCount(); ++row) {
         INFO("row " << row);
+        CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
         REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsVisibleRole));
         REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsNextRole));
     }
@@ -382,9 +382,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First"), make_song_item("Second")}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {make_song_item("First"), make_song_item("Second")});
     REQUIRE(model->rowCount() == 2);
     REQUIRE(model->data(model->index(1), ServiceItemModel::DisplayNumberRole).toInt() == 2);
 
@@ -418,8 +416,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
         }
         return items;
     };
-    facade.library_show().rundown()->open_rundown(1, memory_rows(rundown("Second")));
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, rundown("Second"));
     REQUIRE(model->rowCount() == 3);
 
     struct Change {
@@ -450,7 +447,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
     // The same rows with the middle one retitled: that row is read again in
     // full, the others for the stacks alone.
     changes.clear();
-    facade.library_show().rundown()->open_rundown(1, memory_rows(rundown("Second, again")));
+    open_rows(facade, rundown("Second, again"));
     CHECK(resets == 0);
     std::vector<int> full;
     for (const auto& change : changes) {
@@ -474,9 +471,7 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
     const QString lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
 
-    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {make_song_item("First")});
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
@@ -502,9 +497,7 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     ServiceItem pinned = make_song_item("Pinned");
     pinned.data["stack_id"] = lower.toStdString();
 
-    facade.library_show().rundown()->open_rundown(1, memory_rows({pinned, make_song_item("Unpinned")}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {pinned, make_song_item("Unpinned")});
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == lower);
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
@@ -529,9 +522,7 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
     ServiceItem orphan = make_song_item("Orphan");
     orphan.data["stack_id"] = "deleted-stack-id";
 
-    facade.library_show().rundown()->open_rundown(1, memory_rows({orphan}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {orphan});
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == QStringLiteral("deleted-stack-id"));
 
@@ -548,9 +539,7 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
 
     const QString lobby = new_stack(facade, "Lobby", "info");
 
-    facade.library_show().rundown()->open_rundown(1, memory_rows({make_song_item("First")}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {make_song_item("First")});
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
@@ -592,11 +581,8 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    facade.library_show().rundown()->open_rundown(
-        1, memory_rows({make_divider("Welcome"), make_song_item("One"), make_song_item("Two"),
-                        make_divider("Message"), make_song_item("Three")}));
-
-    auto* model = facade.library_show().rundown()->items();
+    auto* model = open_rows(facade, {make_divider("Welcome"), make_song_item("One"), make_song_item("Two"),
+                                     make_divider("Message"), make_song_item("Three")});
     REQUIRE(model->rowCount() == 5);
 
     const auto number = [&](int row) {
