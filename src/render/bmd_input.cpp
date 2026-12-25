@@ -126,7 +126,6 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
             std::lock_guard lock(mu);
             frame = std::move(picture);
             stats.size = QSize(w, h);
-            ++stats.frames;
             problem.clear();
         }
         if (on_frame) {

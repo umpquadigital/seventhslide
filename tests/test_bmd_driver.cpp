@@ -672,7 +672,6 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
         REQUIRE(fake.send_frame(235, 128, 128) == 1);
         CHECK(arrived == 1);
         CHECK(receiver.problem().isEmpty());
-        CHECK(receiver.stats().frames == 1);
         CHECK(receiver.stats().size == QSize(2, 2));
         const QImage white = receiver.frame();
         REQUIRE_FALSE(white.isNull());

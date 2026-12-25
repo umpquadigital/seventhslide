@@ -44,7 +44,6 @@ public:
     struct Stats {
         QSize size;
         double frame_rate = 0.0;
-        std::uint64_t frames = 0;
     };
 
     /// ``sound`` outlives this receiver, so a stack's strip can keep it
