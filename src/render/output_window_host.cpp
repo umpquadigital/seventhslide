@@ -773,15 +773,14 @@ void OutputWindowHost::remove_output(const QString& output_id)
         return;
     }
     const QStringList removed = registry_.remove_output(output_id);
-    if (removed.isEmpty()) {
-        return;
-    }
     for (const QString& id : removed) {
         destroy_destination(id);
         closed_.remove(id);
     }
     surfaces_.forget_output(output_id);
-    announce();
+    if (!removed.isEmpty()) {
+        announce();
+    }
 }
 
 void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
