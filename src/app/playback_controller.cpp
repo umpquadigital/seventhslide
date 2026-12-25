@@ -742,9 +742,8 @@ void PlaybackController::give_windows() const
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
         windows_->set_source_frames("video", objects_.frames());
-        // Left out when there is none: the outputs are told once, as it stops
-        // (sync_background_video). One frozen then refuses that, and keeps
-        // its picture for the change it thaws with.
+        // Left out when there is none: sync_background_video tells the outputs
+        // that it stopped, and each keeps its last picture for its change.
         if (!background_.frame().isNull()) {
             windows_->set_background_video_frame(background_.frame());
         }

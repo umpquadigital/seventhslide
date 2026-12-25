@@ -851,9 +851,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
 
     // Thawing shows the sources as they are now.
     const bool sources_moved = take_source_frames();
+    const bool video_gone = let_background_video_go();
     // A clock's text is only known at paint time: the session re-presents an
     // otherwise identical frame every second to drive it.
-    if (!changed && !sources_moved && !scene_frame_has_clock(*whole_)) {
+    if (!changed && !sources_moved && !video_gone && !scene_frame_has_clock(*whole_)) {
         return false;
     }
     bump();
@@ -904,6 +905,7 @@ bool ScenePresenter::advance()
         }
     }
     if (moved) {
+        let_background_video_go();
         bump();
     }
     return moved;
@@ -919,6 +921,7 @@ void ScenePresenter::settle()
         layer.background.finish();
     }
     if (was_fading) {
+        let_background_video_go();
         bump();  // once settled, so a watcher finds it so
     }
 }
@@ -950,6 +953,7 @@ void ScenePresenter::set_fade_progress_for_test(double t)
         layer.background.set_progress(t);
         layer.background_clock.reached = t;
     }
+    let_background_video_go();
     bump();
 }
 
@@ -1046,7 +1050,8 @@ void ScenePresenter::share_image_cache(std::shared_ptr<BackgroundImageCache> cac
 
 void ScenePresenter::set_background_video_frame(QImage frame)
 {
-    if (frame.cacheKey() == bg_video_frame_.cacheKey() || frozen()) {
+    bg_video_over_ = frame.isNull();
+    if (bg_video_over_ || frame.cacheKey() == bg_video_frame_.cacheKey() || frozen()) {
         return;
     }
     bg_video_frame_ = std::move(frame);
@@ -1055,6 +1060,23 @@ void ScenePresenter::set_background_video_frame(QImage frame)
     if (current == nullptr || current->background.type == layout::BackgroundType::Video) {
         bump(Moved::Picture);
     }
+}
+
+bool ScenePresenter::let_background_video_go()
+{
+    if (!bg_video_over_ || bg_video_frame_.isNull() || frozen() || layers_.empty()) {
+        return false;
+    }
+    // The top stack's is the one background that shows it. On its way to a
+    // video that has no picture, it would show there too.
+    const auto& background = layers_.back().background;
+    const auto& current = background.current();
+    const bool shows_video = current && current->type == layout::BackgroundType::Video;
+    if (background.is_fading() && !shows_video) {
+        return false;
+    }
+    bg_video_frame_ = {};
+    return shows_video;
 }
 
 void ScenePresenter::set_source_frames(const SourceFrames& frames)
