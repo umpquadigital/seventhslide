@@ -169,26 +169,22 @@ TEST_CASE("parse_verses plays a verse's lettered sections apart in the lyrics as
 
 TEST_CASE("parse_verses merges lettered sections into one verse", "[parse][lyrics]")
 {
+    const std::string joined = "A\n" + std::string(k_forced_split) + "\nB";
     const auto all = parse_verses(
         "---[Verse:1a]---\nA\n\n---[Verse:1b]---\nB\n\n---[Chorus:1]---\nC\n",
         "v1 c1");
     REQUIRE(all.verse_codes == std::vector<std::string>{"v1", "c1"});
-    REQUIRE(all.verses.size() == 2);
-    REQUIRE(all.verses[0].find("A") != std::string::npos);
-    REQUIRE(all.verses[0].find("B") != std::string::npos);
-    REQUIRE(all.verses[0].find(std::string(k_forced_split)) != std::string::npos);
-    REQUIRE(all.verses[1] == "C");
+    REQUIRE(all.verses == std::vector<std::string>{joined, "C"});
 
     const auto exact = parse_verses(
         "---[Verse:1a]---\nA\n\n---[Verse:1b]---\nB\n", "v1a");
     REQUIRE(exact.verse_codes == std::vector<std::string>{"v1"});
-    REQUIRE(exact.verses.size() == 1);
-    REQUIRE(exact.verses[0].find("A") != std::string::npos);
-    REQUIRE(exact.verses[0].find("B") != std::string::npos);
+    REQUIRE(exact.verses == std::vector<std::string>{joined});
 
     const auto collapsed = parse_verses(
         "---[Verse:1a]---\nA\n\n---[Verse:1b]---\nB\n", "v1a v1b");
     REQUIRE(collapsed.verse_codes == std::vector<std::string>{"v1"});
+    REQUIRE(collapsed.verses == std::vector<std::string>{joined});
 }
 
 TEST_CASE("parse_verses picks a verse by its whole number", "[parse][lyrics]")
@@ -208,13 +204,6 @@ TEST_CASE("parse_verses skips theme chips in verse order", "[parse][lyrics]")
     const auto only_theme = parse_verses(
         "---[Verse:1]---\nA\n", "TH1");
     REQUIRE(only_theme.verses.empty());
-}
-
-TEST_CASE("validate_verse_order allows theme chips", "[parse][lyrics]")
-{
-    const std::string lyrics = "---[Verse:1]---\nA\n\n---[Chorus:1]---\nC\n";
-    REQUIRE_FALSE(validate_verse_order("TH1 v1 c1", lyrics).has_value());
-    REQUIRE_FALSE(validate_verse_order("th2 t1 v1", lyrics).has_value());
 }
 
 TEST_CASE("parse_verses suppress_titles virtual and baked", "[parse][lyrics]")
@@ -244,10 +233,7 @@ TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
 
     const auto with_title = parse_verses("Para one\n\nPara two", "t1 v1", true);
     REQUIRE(with_title.verse_codes == std::vector<std::string>{"t1", "", ""});
-    REQUIRE(with_title.verses.size() == 3);
-    REQUIRE(with_title.verses[0].empty());
-    REQUIRE(with_title.verses[1] == "Para one");
-    REQUIRE(with_title.verses[2] == "Para two");
+    REQUIRE(with_title.verses == std::vector<std::string>{"", "Para one", "Para two"});
 
     // Without suppress_titles, t1 tokens are ignored for plain lyrics.
     const auto no_suppress = parse_verses("Para one", "t1 v1", false);
@@ -291,12 +277,14 @@ TEST_CASE("validate_verse_order and blank lines", "[parse][lyrics]")
     const std::string lyrics = "---[Verse:1]---\nA\n\n---[Chorus:1]---\nC\n";
     REQUIRE_FALSE(validate_verse_order("v1 c1", lyrics).has_value());
     REQUIRE_FALSE(validate_verse_order("t1 v1", lyrics).has_value());
+    // Theme changes name no verse.
+    REQUIRE_FALSE(validate_verse_order("TH1 v1 c1", lyrics).has_value());
+    REQUIRE_FALSE(validate_verse_order("th2 t1 v1", lyrics).has_value());
     // A section letter selects its verse.
     REQUIRE_FALSE(validate_verse_order("v1a c1b", lyrics).has_value());
     const auto bad = validate_verse_order("v1 v9", lyrics);
     REQUIRE(bad.has_value());
-    REQUIRE(bad->find("v9") != std::string::npos);
-    // The codes the song has are named as such (it used to say "val:").
+    // The codes the song has are named as such.
     REQUIRE(*bad == "Invalid codes: v9\nValid codes: c1, v1");
 
     REQUIRE_FALSE(validate_no_blank_lines_in_verse(lyrics).has_value());
@@ -411,8 +399,7 @@ TEST_CASE("join_labelled_verses writes what labelled_verses reads", "[parse][lyr
     CHECK(join_labelled_verses({}).empty());
 }
 
-// The song editor's label grammar. Each case matches what the editor's own
-// JavaScript did with that label before it moved here.
+// The song editor's label grammar.
 TEST_CASE("Verse labels read the way the song editor reads them", "[parse][lyrics][labels]")
 {
     namespace parse = seventhslide::parse;
