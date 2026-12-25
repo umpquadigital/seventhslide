@@ -11,7 +11,6 @@
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QColor>
-#include <QDateTime>
 #include <QImage>
 #include <QPainter>
 
@@ -58,13 +57,16 @@ TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
     const SourceFrames frames{{"content 1", {src, {}}}};
 
     QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
+    out.fill(QColor(0, 255, 0));
+    const QImage before = out;
+    const auto paint = [&](const SourceFrames* shown) {
+        QPainter p(&out);
+        paint_source_media(p, frame, {.source_frames = shown});
+    };
 
     SECTION("enabled paints the area")
     {
-        out.fill(QColor(0, 255, 0));
-        QPainter p(&out);
-        paint_source_media(p, frame, {.source_frames = &frames});
-        p.end();
+        paint(&frames);
         // contain into 100x100: 100x50 band at y=25, letterboxed on black.
         REQUIRE(nearly_rgb(out.pixel(50, 50), 255, 0, 0));
         REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 0, 0));
@@ -72,26 +74,25 @@ TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
         REQUIRE(nearly_rgb(out.pixel(150, 50), 0, 255, 0));
     }
 
+    SECTION("with no picture yet, the area is black")
+    {
+        paint(nullptr);
+        REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 0, 0));
+        REQUIRE(nearly_rgb(out.pixel(150, 50), 0, 255, 0));
+    }
+
     SECTION("disabled leaves the canvas alone")
     {
         frame.video->area.enabled = false;
-        out.fill(QColor(0, 255, 0));
-        const QImage before = out;
-        QPainter p(&out);
-        paint_source_media(p, frame, {.source_frames = &frames});
-        p.end();
+        paint(&frames);
         REQUIRE(out == before);
     }
 
     SECTION("a video with no url paints nothing, not even the plate")
     {
         frame.video->url.clear();
-        out.fill(QColor(0, 255, 0));
-        QPainter p(&out);
-        paint_source_media(p, frame, {.source_frames = &frames});
-        p.end();
-        REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 255, 0));
-        REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 255, 0));
+        paint(&frames);
+        REQUIRE(out == before);
     }
 }
 

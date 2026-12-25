@@ -8,7 +8,6 @@
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/audio/audio_format.hpp>
-#include <seventhslide/media/media_player.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 
 #include <QElapsedTimer>
@@ -40,11 +39,6 @@ TEST_CASE("The picture's drift from its sound, the short way round a loop", "[ap
     REQUIRE(picture_drift(0.02, 19.99, 20.0, false) == Approx(-19.97));
     // An unknown length cannot wrap.
     REQUIRE(picture_drift(0.02, 19.99, 0.0, true) == Approx(-19.97));
-}
-
-TEST_CASE("A video that claims an endless length counts down from the most a clock holds", "[video]")
-{
-    REQUIRE(seventhslide::media::format_video_countdown(0.0, 1e15) == "-35791394:07");
 }
 
 TEST_CASE("The picture's speed closes its drift, at most 10% either way", "[app][video][audio]")

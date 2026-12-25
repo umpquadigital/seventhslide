@@ -506,6 +506,8 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
     video.area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1};
     frame.video = video;
     CHECK(area_as(frame, SceneMode::Video) == QRectF(3, 4, 640, 720));
+    frame.video->area = {.enabled = true, .x = 5, .y = 10, .width = 0, .height = 0};
+    CHECK(area_as(frame, SceneMode::Video) == QRectF(5, 10, 1280, 720));
 }
 
 TEST_CASE("A rotated or flipped object paints about its own centre, live or cached",
