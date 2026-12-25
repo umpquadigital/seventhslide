@@ -2,6 +2,7 @@
 
 #include "app_updater.hpp"
 
+#include "off_gui.hpp"
 #include "release_notes.hpp"
 #include "utf8_text.hpp"
 
@@ -566,16 +567,29 @@ void AppUpdater::install()
     if (busy() || !downloaded_ || !downloaded()) {
         return;
     }
-    const Target target = *downloaded_;
-    const QString version = q(target.version.text());
     // The file sat in a folder this user can write to since it was checked:
     // check it again, so a changed file is said to be one. A deb or an rpm
     // is checked once more by root, on a copy no user can change
     // (update::install_command), as anything could still swap this file
     // while the password is asked for. The Windows installer and the disk
     // image are opened by the system just after this check, with no such
-    // copy.
-    if (crypto::sha256_hex_of_file(target.path) != target.sha256) {
+    // copy. The file is over a hundred megabytes, so it is read off the
+    // window's thread, which draws the outputs.
+    const Target target = *downloaded_;
+    hashing_ = true;
+    report(true, tr("Checking the download…"));
+    run_off_gui(
+        this, pool_,
+        [target] { return crypto::sha256_hex_of_file(target.path) == target.sha256; },
+        [this, target](const OffGui<bool>& same) {
+            hashing_ = false;
+            on_hashed(target, same.value.value_or(false));
+        });
+}
+
+void AppUpdater::on_hashed(const Target& target, bool same)
+{
+    if (!same) {
         std::error_code ec;
         std::filesystem::remove(target.path, ec);
         downloaded_.reset();
@@ -619,7 +633,7 @@ void AppUpdater::install()
     // Said first: a program that cannot start reports at once.
     report(true, tr("Installing SeventhSlide %1… Enter an administrator’s password if you are "
                     "asked for one.")
-                     .arg(version));
+                     .arg(q(target.version.text())));
     installer_->start();
 }
 

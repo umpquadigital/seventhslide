@@ -464,10 +464,13 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
         std::ofstream{f.tmp.path / "updates" / k_deb, std::ios::binary} << "something else";
     }
     f.updater.install();
-    CHECK(f.updater.failed());
-    CHECK(f.updater.status().contains(QStringLiteral("changed since it was checked")));
+    // Read again off the window's thread, busy meanwhile.
+    CHECK(f.updater.busy());
+    CHECK(f.updater.status() == QStringLiteral("Checking the download…"));
+    const auto [ok, message] = f.outcome();
+    CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("changed since it was checked")));
     CHECK_FALSE(f.updater.downloaded());
-    CHECK_FALSE(f.updater.busy());
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
 
