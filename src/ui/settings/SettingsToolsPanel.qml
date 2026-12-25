@@ -156,19 +156,12 @@ ScrollPage {
                             visible: panel.updates.downloading
                             value: panel.updates.progress
                         }
+                        // The release's page: its notes or, for a build that
+                        // was not packaged, each package.
                         AppButton {
-                            visible: panel.updates.canDownload
                             size: "control"
-                            label: qsTr("What’s new")
-                            onClicked: Qt.openUrlExternally(panel.updates.releaseUrl)
-                        }
-                        // A build that was not packaged gets the release's
-                        // page, where each package is.
-                        AppButton {
-                            visible: !panel.updates.canDownload
-                            size: "control"
-                            primary: true
-                            label: qsTr("Open release page")
+                            primary: !panel.updates.canDownload
+                            label: panel.updates.canDownload ? qsTr("What’s new") : qsTr("Open release page")
                             onClicked: Qt.openUrlExternally(panel.updates.releaseUrl)
                         }
                         AppButton {
@@ -237,27 +230,24 @@ ScrollPage {
 
                 // The light before the name; the name fills, so the version
                 // and path sit at the row's right edge.
-                ColumnLayout {
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 2
                     Layout.bottomMargin: 2
-                    spacing: 3
-                    RowLayout {
-                        spacing: 8
-                        Rectangle {
-                            implicitWidth: 8
-                            implicitHeight: 8
-                            radius: 4
-                            color: toolRow.error.length ? Style.textDanger
-                                 : toolRow.good ? Style.runningDot
-                                 : Style.textFaint
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: toolRow.modelData.name
-                            color: Style.textStrong
-                            font.pixelSize: Style.fontBody
-                        }
+                    spacing: 8
+                    Rectangle {
+                        implicitWidth: 8
+                        implicitHeight: 8
+                        radius: 4
+                        color: toolRow.error.length ? Style.textDanger
+                             : toolRow.good ? Style.runningDot
+                             : Style.textFaint
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: toolRow.modelData.name
+                        color: Style.textStrong
+                        font.pixelSize: Style.fontBody
                     }
                 }
                 ColumnLayout {

@@ -33,6 +33,8 @@ QtObject {
     /// its ``state`` is undefined while it has said nothing of them.
     readonly property var update: state.machine ? state.machine.update : ({})
     readonly property bool checking: !!state.update.checking
+    /// It is fetching or installing a release.
+    readonly property bool busy: ["downloading", "installing"].includes(state.update.state)
 
     /// Under Check for updates: what a check is doing or came to, else when
     /// the last one was.
@@ -59,12 +61,11 @@ QtObject {
                                                 : qsTr("Last checked %1.").arg(when)
     }
     readonly property bool checkFailed: !state.checking && !!state.update.trouble
-                                        && state.update.trouble.length > 0
     /// It cannot update itself, so does not check: ``update.why`` says why.
     readonly property bool cannotCheck: state.update.state === "cannot" && !state.update.version
     /// Connected here, able to, and not already at it.
     readonly property bool canCheck: state.editable && state.found && !state.checking && !state.cannotCheck
-                                     && !["downloading", "installing"].includes(state.update.state)
+                                     && !state.busy
 
     /// The newer release it may install, or is installing; empty for none.
     /// One too old to say may have this computer's.
@@ -92,8 +93,7 @@ QtObject {
     readonly property bool releaseFailed: ["failed", "cannot"].includes(state.update.state)
     /// It is here to be told: connected, or too old to be.
     readonly property bool canInstall: state.editable
-        && (state.tooOld
-            || (state.found && !["downloading", "installing", "cannot"].includes(state.update.state)))
+        && (state.tooOld || (state.found && !state.busy && state.update.state !== "cannot"))
     readonly property var releaseNotes: state.notes ? state.notes.notes : []
     readonly property string releaseUrl: state.notes ? state.notes.pageUrl : ""
 
@@ -112,7 +112,7 @@ QtObject {
     /// Connected here, and said; the release being downloaded or installed
     /// stays the one it was.
     readonly property bool canSetChannel: state.editable && state.found && state.channel.length > 0
-                                          && !["downloading", "installing"].includes(state.update.state)
+                                          && !state.busy
     /// Its update hours, and each end as its field shows it: as the machine
     /// has it, unless it is being typed.
     readonly property var hours: state.machine ? state.machine.updateHours : null
@@ -132,23 +132,21 @@ QtObject {
         state.showHours()
     }
 
+    // checkNow, install, setAutomatic and setChannel are asked for by controls
+    // that are off without a machine.
     function checkNow() {
-        if (state.machine)
-            state.reported(state.machines.checkNow(state.machine.machine))
+        state.reported(state.machines.checkNow(state.machine.machine))
     }
     function install() {
-        if (state.machine)
-            state.reported(state.machines.updateNow(state.machine.machine))
+        state.reported(state.machines.updateNow(state.machine.machine))
     }
     function setAutomatic(on) {
-        if (state.machine)
-            state.reported(state.machines.setUpdateAutomatic(state.machine.machine, on))
+        state.reported(state.machines.setUpdateAutomatic(state.machine.machine, on))
     }
     /// Take betas as well as final releases, or (``beta`` off) final releases
     /// only.
     function setChannel(beta) {
-        if (state.machine)
-            state.reported(state.machines.setUpdateChannel(state.machine.machine, beta))
+        state.reported(state.machines.setUpdateChannel(state.machine.machine, beta))
     }
     /// The fields not being typed, as the machine's own hours are; a new pair
     /// starts as 2 to 5 in the morning.
