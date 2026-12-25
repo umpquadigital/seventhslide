@@ -152,15 +152,8 @@ void FileImporter::deliver(ImportBatch batch,
     }
     files_total_ -= static_cast<int>(batch.files.size());
     files_done_ -= static_cast<int>(batch.files.size());
-    if (files_total_ <= 0) {
-        files_total_ = 0;
-        files_done_ = 0;
-        current_fraction_ = 0.0;
-    }
     on_progress_();
-    if (on_finished) {
-        on_finished(std::move(batch));
-    }
+    on_finished(std::move(batch));
 }
 
 void FileImporter::sweep_staging(const std::filesystem::path& dir)

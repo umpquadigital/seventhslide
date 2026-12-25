@@ -9,10 +9,9 @@ namespace seventhslide::app {
 
 void FolderBrowser::attach(db::FolderTree tree)
 {
+    detach();
     // emplace: a FolderTree holds a reference, so it cannot be assigned.
     tree_.emplace(std::move(tree));
-    show(std::nullopt);
-    search_.clear();
 }
 
 void FolderBrowser::detach()

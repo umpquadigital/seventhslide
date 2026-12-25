@@ -28,13 +28,12 @@ class EditionMaker final : public QObject {
 
 public:
     /// Where library ``uid`` keeps its media files' hashes
-    /// (``sync::PieceHashes``); empty for nowhere.
+    /// (``sync::PieceHashes``); an empty path for nowhere.
     using Pieces = std::function<std::filesystem::path(const std::string& uid)>;
     /// The edition made, or why it was not.
     using Made = std::function<void(std::shared_ptr<const signage::Edition> edition, const QString& why)>;
 
     EditionMaker(OpenLibrary& library, Pieces pieces, QObject* parent = nullptr);
-    ~EditionMaker() override;
 
     /// Make the edition of program ``program_id`` for ``machine``. ``done``
     /// is called once this returned, whatever came of it, unless this is gone.

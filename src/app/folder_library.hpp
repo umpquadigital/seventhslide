@@ -54,7 +54,6 @@ public:
     [[nodiscard]] qint64 folderId() const noexcept { return qml_id(folders_.folder()); }
     /// The folder shown and the search, for the library's own code.
     [[nodiscard]] FolderBrowser& folder_browser() noexcept { return folders_; }
-    [[nodiscard]] const FolderBrowser& folder_browser() const noexcept { return folders_; }
 
     /// Build the browser again for the folder shown, the search and the rows:
     /// the shown folder's folders that match the search, then ``file_rows``;
