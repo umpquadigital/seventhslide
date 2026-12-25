@@ -34,8 +34,12 @@ constexpr std::string_view k_not_ours =
 struct Hashed {
     std::uint64_t size = 0;
     std::uint32_t crc = 0;
+    /// Empty unless asked for (``Naming::ByBytes``).
     std::string sha256;
 };
+
+/// Whether a file is named by its bytes, which takes their SHA-256.
+enum class Naming { ByBytes, AsGiven };
 
 /// Counts bytes done against a total, and asks whether to go on.
 class Tally {
@@ -62,9 +66,9 @@ private:
     bool stopped_ = false;
 };
 
-/// The file's size, CRC and SHA-256 in one read, or nullopt when it cannot
-/// be read (or the tally stops it).
-[[nodiscard]] std::optional<Hashed> hash_file(const fs::path& path, Tally& tally)
+/// The file's size, CRC and, to name it ``ByBytes``, SHA-256 in one read, or
+/// nullopt when it cannot be read (or the tally stops it).
+[[nodiscard]] std::optional<Hashed> hash_file(const fs::path& path, Tally& tally, Naming naming)
 {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
@@ -82,7 +86,9 @@ private:
         }
         const std::string_view piece(chunk.data(), got);
         crc.update(piece);
-        sha.update(piece);
+        if (naming == Naming::ByBytes) {
+            sha.update(piece);
+        }
         h.size += got;
         if (!tally.add(got)) {
             return std::nullopt;
@@ -92,7 +98,9 @@ private:
         return std::nullopt;
     }
     h.crc = crc.value();
-    h.sha256 = sha.finish_hex();
+    if (naming == Naming::ByBytes) {
+        h.sha256 = sha.finish_hex();
+    }
     return h;
 }
 
@@ -132,7 +140,7 @@ WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, const Tally& 
     return outcome;
 }
 
-/// A file named by its bytes, to go into a zip.
+/// A file to go into a zip.
 struct Packed {
     fs::path path;
     Hashed hash;
@@ -197,7 +205,7 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
             if (const auto known = entry_of_path.find(media.path); known != entry_of_path.end()) {
                 entry = known->second;
             } else {
-                const auto hash = hash_file(media.path, tally);
+                const auto hash = hash_file(media.path, tally, Naming::ByBytes);
                 if (tally.stopped()) {
                     outcome.stopped = true;
                     return outcome;
@@ -227,7 +235,7 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
 
     std::map<std::string, Packed, std::less<>> packed_fonts;
     for (const auto& font : source.fonts) {
-        const auto hash = hash_file(font.path, tally);
+        const auto hash = hash_file(font.path, tally, Naming::ByBytes);
         if (tally.stopped()) {
             outcome.stopped = true;
             return outcome;
@@ -317,7 +325,7 @@ WriteOutcome write_package(const fs::path& file, std::string_view bundle_name, c
     Tally tally(progress, total * 2);
     std::vector<std::pair<std::string, Packed>> packed;  // name -> file
     const auto hash_one = [&](std::string name, const fs::path& path) {
-        const auto hash = hash_file(path, tally);
+        const auto hash = hash_file(path, tally, Naming::AsGiven);
         if (!hash) {
             return false;
         }
