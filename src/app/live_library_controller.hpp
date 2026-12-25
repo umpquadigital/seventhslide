@@ -80,7 +80,9 @@ public:
     using Finder = std::function<std::vector<model::LiveSource>()>;
 
     /// Streams added by hand are kept in ``library``'s settings.
-    explicit LiveLibraryController(OpenLibrary& library, QObject* parent = nullptr);
+    /// ``live_sources`` are the sources live, for their size and their signal;
+    /// they outlive this.
+    LiveLibraryController(OpenLibrary& library, LiveSources& live_sources, QObject* parent = nullptr);
     ~LiveLibraryController() override;
 
     /// Tests: find with ``finder`` (and say nothing is missing); on the GUI
@@ -88,8 +90,6 @@ public:
     void set_finder(Finder finder, bool in_background = false);
     /// How the thumbnails' preview streams are received.
     void set_receiver_factory(LiveReceiverFactory factory);
-    /// The sources live, for their size and their signal.
-    void set_live_sources(LiveSources* sources);
     /// The thumbnail of source ``key``; null until its first picture.
     [[nodiscard]] QImage thumbnail(const QString& key) const;
     /// Counts each time some thumbnail changed (thumbnailsChanged), so a
@@ -197,6 +197,7 @@ private:
     [[nodiscard]] model::LiveSource source_from(const QString& kind, const QString& name) const;
 
     OpenLibrary& library_;
+    LiveSources& live_sources_;
     Finder finder_;
     bool own_finder_ = true;
     bool in_background_ = true;
@@ -213,7 +214,6 @@ private:
     std::vector<model::LiveSource> found_;
     bool signage_ = false;
     LiveReceiverFactory factory_;
-    LiveSources* live_sources_ = nullptr;
     struct Preview {
         std::unique_ptr<LiveReceiver> receiver;
         QElapsedTimer opened;

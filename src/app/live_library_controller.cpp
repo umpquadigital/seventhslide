@@ -61,9 +61,11 @@ std::string_view setting_of(std::string_view kind)
 
 } // namespace
 
-LiveLibraryController::LiveLibraryController(OpenLibrary& library, QObject* parent)
+LiveLibraryController::LiveLibraryController(OpenLibrary& library, LiveSources& live_sources,
+                                             QObject* parent)
     : QObject(parent)
     , library_(library)
+    , live_sources_(live_sources)
 {
     connect(this, &LiveLibraryController::sourcesChanged, this, &LiveLibraryController::update_rows);
     scan_.setMaxThreadCount(1);
@@ -71,6 +73,33 @@ LiveLibraryController::LiveLibraryController(OpenLibrary& library, QObject* pare
     connect(&poll_, &QTimer::timeout, this, &LiveLibraryController::refresh);
     lease_.setSingleShot(true);
     connect(&lease_, &QTimer::timeout, this, &LiveLibraryController::update_searching);
+    // A source going live (or off) changes its signal and, once it has a
+    // picture, the size it says; live, its still is of its picture.
+    connect(&live_sources_, &LiveSources::stateChanged, this, [this] {
+        // Kept for when it is off again.
+        for (const auto& key : live_sources_.keys()) {
+            if (const auto said = signal_of(key); !said.isEmpty()) {
+                signal_[key] = said == QStringLiteral("ok");
+                if (!signal_[key]) {
+                    stilled_.erase(key);  // looked at again once it is off
+                }
+            }
+            if (const auto* r = live_sources_.receiver(key); r && !r->stats().size.isEmpty()) {
+                sizes_[key] = r->stats().size;
+                measured_.insert(key);
+            }
+        }
+        emit sourcesChanged();
+        take_stills_soon();
+    });
+    // A device opens for one reader: its preview stream lets go before it is
+    // received live.
+    connect(&live_sources_, &LiveSources::aboutToReceive, this, [this](const QString& key) {
+        previews_.erase(key.toStdString());
+        if (measuring_ && measuring_->key == key.toStdString()) {
+            measuring_.reset();
+        }
+    });
     // NDI's finder is made the first time the tab looks: it listens on the
     // network from then on.
     finder_ = [this] {
@@ -120,43 +149,6 @@ void LiveLibraryController::set_receiver_factory(LiveReceiverFactory factory)
     take_stills();
 }
 
-void LiveLibraryController::set_live_sources(LiveSources* sources)
-{
-    if (live_sources_ != nullptr) {
-        disconnect(live_sources_, nullptr, this, nullptr);
-    }
-    live_sources_ = sources;
-    if (live_sources_ != nullptr) {
-        // A source going live (or off) changes its signal and, once it has a
-        // picture, the size it says; live, its still is of its picture.
-        connect(live_sources_, &LiveSources::stateChanged, this, [this] {
-            // Kept for when it is off again.
-            for (const auto& key : live_sources_->keys()) {
-                if (const auto said = signal_of(key); !said.isEmpty()) {
-                    signal_[key] = said == QStringLiteral("ok");
-                    if (!signal_[key]) {
-                        stilled_.erase(key);  // looked at again once it is off
-                    }
-                }
-                if (const auto* r = live_sources_->receiver(key); r && !r->stats().size.isEmpty()) {
-                    sizes_[key] = r->stats().size;
-                    measured_.insert(key);
-                }
-            }
-            emit sourcesChanged();
-            take_stills_soon();
-        });
-        // A device opens for one reader: its preview stream lets go before
-        // it is received live.
-        connect(live_sources_, &LiveSources::aboutToReceive, this, [this](const QString& key) {
-            previews_.erase(key.toStdString());
-            if (measuring_ && measuring_->key == key.toStdString()) {
-                measuring_.reset();
-            }
-        });
-    }
-}
-
 QImage LiveLibraryController::thumbnail(const QString& key) const
 {
     const auto it = thumbnails_.find(key.toStdString());
@@ -169,7 +161,7 @@ QString LiveLibraryController::detail_of(const model::LiveSource& source) const
     QStringList parts;
     // The size only from the source received in full: NDI's preview is
     // smaller.
-    const auto* live = live_sources_ != nullptr ? live_sources_->receiver(key) : nullptr;
+    const auto* live = live_sources_.receiver(key);
     if (live != nullptr && !live->stats().size.isEmpty()) {
         parts << quality_of(live->stats().size);
     } else if (const auto it = sizes_.find(key); it != sizes_.end()) {
@@ -191,7 +183,7 @@ QString LiveLibraryController::signal_of(const std::string& key) const
 {
     // Live: as it is now; otherwise as its still (or live) last said.
     std::optional<bool> ok;
-    if (const auto* r = live_sources_ != nullptr ? live_sources_->receiver(key) : nullptr) {
+    if (const auto* r = live_sources_.receiver(key)) {
         if (r->lost()) {
             ok = false;
         } else if (!r->frame().isNull()) {
@@ -229,7 +221,7 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows() const
 QVariantList LiveLibraryController::sources() const
 {
     QVariantList out;
-    const auto live = live_sources_ != nullptr ? live_sources_->keys() : std::vector<std::string>{};
+    const auto live = live_sources_.keys();
     for (const auto& row : source_rows()) {
         const bool on = std::ranges::find(live, row.key.toStdString()) != live.end();
         out.push_back(QVariantMap{{QStringLiteral("kind"), row.kind},
@@ -287,7 +279,7 @@ void LiveLibraryController::take_stills()
             continue;
         }
         // Live: its picture, rather than opening it twice.
-        if (const auto* live = live_sources_ != nullptr ? live_sources_->receiver(key) : nullptr) {
+        if (const auto* live = live_sources_.receiver(key)) {
             if (const QImage picture = live->frame(); !picture.isNull() && !live->lost()) {
                 thumbnails_[key] = still_of(picture);
                 stilled_.insert(key);
@@ -411,7 +403,7 @@ bool LiveLibraryController::measure()
         const auto key = model::live_source_key(s);
         // One live says its size itself.
         if (s.kind != model::k_live_kind_ndi || !stilled_.contains(key) || measured_.contains(key)
-            || (live_sources_ != nullptr && live_sources_->receiver(key) != nullptr)) {
+            || live_sources_.receiver(key) != nullptr) {
             continue;
         }
         auto receiver = factory_(s, LiveQuality::Full);
