@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
+#include <QThread>
 #include <QtGlobal>
 
 #include <algorithm>
@@ -470,9 +471,7 @@ struct MpvMediaPlayer::Impl {
     /// The core on its way, from the first load until it is taken up.
     std::shared_ptr<Making> making;
     bool loop = false;
-    /// Written under ``mu``; atomic because has_media() reads it without the lock.
-    std::atomic<bool> has{false};
-    mutable std::mutex mu;
+    bool has = false;
     State state;
     std::shared_ptr<Wakeup> wakeup = std::make_shared<Wakeup>();
 
@@ -757,6 +756,8 @@ struct MpvMediaPlayer::Impl {
     /// instead of waiting on frames forever.
     void pump_events()
     {
+        Q_ASSERT(QCoreApplication::instance() == nullptr
+                 || QThread::currentThread() == QCoreApplication::instance()->thread());
         // First: a call posted for a core that did not start must not hold
         // off the next core's.
         wakeup->posted = false;
@@ -827,7 +828,6 @@ struct MpvMediaPlayer::Impl {
             [alive = w->shared_from_this()] {
                 const std::lock_guard hold(alive->mu);
                 if (alive->impl != nullptr) {
-                    const std::lock_guard lock(alive->impl->mu);
                     alive->impl->pump_events();
                 }
             },
@@ -952,7 +952,6 @@ std::thread::id MpvMediaPlayer::last_core_gone_on_for_tests()
 
 bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 {
-    std::lock_guard lock(impl_->mu);
     if (path.empty()) {
         impl_->clear_media();
         return false;
@@ -1001,7 +1000,6 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 
 void MpvMediaPlayer::play()
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return;
     }
@@ -1015,7 +1013,6 @@ void MpvMediaPlayer::play()
 
 void MpvMediaPlayer::pause()
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return;
     }
@@ -1026,7 +1023,6 @@ void MpvMediaPlayer::pause()
 
 void MpvMediaPlayer::seek(double position_sec)
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return;
     }
@@ -1036,7 +1032,6 @@ void MpvMediaPlayer::seek(double position_sec)
 
 void MpvMediaPlayer::restart()
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return;
     }
@@ -1048,24 +1043,21 @@ void MpvMediaPlayer::restart()
 
 void MpvMediaPlayer::unload()
 {
-    std::lock_guard lock(impl_->mu);
     impl_->clear_media();
 }
 
 bool MpvMediaPlayer::has_media() const
 {
-    return impl_->has.load();
+    return impl_->has;
 }
 
 bool MpvMediaPlayer::making_core() const
 {
-    std::lock_guard lock(impl_->mu);
     return impl_->making != nullptr;
 }
 
 bool MpvMediaPlayer::is_playing() const
 {
-    std::lock_guard lock(impl_->mu);
     // The clock tick polls this. Without reading events here a player whose
     // frames nobody pulls would never learn that mpv could not open its file,
     // and would report playing forever.
@@ -1078,21 +1070,18 @@ bool MpvMediaPlayer::is_playing() const
 
 bool MpvMediaPlayer::ended() const
 {
-    std::lock_guard lock(impl_->mu);
     impl_->pump_events();
     return impl_->has && impl_->state.eof;
 }
 
 double MpvMediaPlayer::position_sec() const
 {
-    std::lock_guard lock(impl_->mu);
     impl_->pump_events();
     return impl_->state.time_pos;
 }
 
 double MpvMediaPlayer::duration_sec() const
 {
-    std::lock_guard lock(impl_->mu);
     impl_->pump_events();
     const double d = impl_->state.duration;
     return std::isfinite(d) && d > 0.0 ? d : 0.0;
@@ -1100,13 +1089,11 @@ double MpvMediaPlayer::duration_sec() const
 
 bool MpvMediaPlayer::loop() const
 {
-    std::lock_guard lock(impl_->mu);
     return impl_->loop;
 }
 
 double MpvMediaPlayer::frame_rate() const
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return 0.0;
     }
@@ -1117,7 +1104,6 @@ double MpvMediaPlayer::frame_rate() const
 
 bool MpvMediaPlayer::clock_running() const
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return false;
     }
@@ -1128,7 +1114,6 @@ bool MpvMediaPlayer::clock_running() const
 
 void MpvMediaPlayer::set_speed(double speed)
 {
-    std::lock_guard lock(impl_->mu);
     // A core not asked for yet starts at real time; one being made takes it
     // when it comes.
     if (!impl_->core && !impl_->making) {
@@ -1140,7 +1125,6 @@ void MpvMediaPlayer::set_speed(double speed)
 
 QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
 {
-    std::lock_guard lock(impl_->mu);
     if (!impl_->has) {
         return {};
     }
