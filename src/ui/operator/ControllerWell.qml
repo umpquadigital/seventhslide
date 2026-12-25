@@ -259,14 +259,19 @@ ColumnLayout {
         readonly property bool audioOnly: well.mediaControls && !videoPreview
         readonly property bool singleImagePreview: imageGallery && well.view.totalLines === 1
 
+        // Each picture is given the show only while it is shown: hidden, it
+        // follows nothing.
+
         // Live video.
         MediaPreviewFrame {
             anchors.fill: parent
             anchors.margins: 6
             visible: parent.videoPreview
-            liveShow: parent.videoPreview ? well.show : null
-            liveView: parent.videoPreview ? well.view : null
-            rimColor: Style.accent
+            LiveVideoItem {
+                anchors.fill: parent
+                show: wellFace.videoPreview ? well.show : null
+                view: wellFace.videoPreview ? well.view : null
+            }
         }
 
         // Live source (a camera), or why it is not showing.
@@ -275,11 +280,13 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 6
             visible: parent.sourcePreview
-            liveKind: "source"
-            liveShow: parent.sourcePreview ? well.show : null
-            liveView: parent.sourcePreview ? well.view : null
             // Its last picture held: the source has stopped.
             rimColor: well.view.liveSourceLost ? Style.signalLost : Style.accent
+            LiveSourceItem {
+                anchors.fill: parent
+                show: wellFace.sourcePreview ? well.show : null
+                view: wellFace.sourcePreview ? well.view : null
+            }
         }
         Text {
             objectName: "liveSourceProblem"
@@ -301,10 +308,11 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 6
             visible: parent.webPreview
-            liveKind: "web"
-            liveShow: parent.webPreview ? well.show : null
-            liveView: parent.webPreview ? well.view : null
-            rimColor: Style.accent
+            LiveWebItem {
+                anchors.fill: parent
+                show: wellFace.webPreview ? well.show : null
+                view: wellFace.webPreview ? well.view : null
+            }
         }
         Text {
             objectName: "liveWebProblem"
@@ -326,16 +334,26 @@ ColumnLayout {
 
         // Lone image. Binding currentImageFilename reloads it when the image is swapped.
         MediaPreviewFrame {
+            id: imageFrame
             anchors.fill: parent
             anchors.margins: 6
             visible: parent.singleImagePreview
-            rimColor: Style.accent
-            source: {
-                if (!parent.singleImagePreview)
-                    return ""
-                const fn = well.view.currentImageFilename
-                return fn.length ? well.session.media.mediaFileUrl(MediaKind.Image, fn, well.session.media.filesRevision)
-                                 : ""
+            Image {
+                anchors.fill: parent
+                source: {
+                    if (!wellFace.singleImagePreview)
+                        return ""
+                    const fn = well.view.currentImageFilename
+                    return fn.length ? well.session.media.mediaFileUrl(MediaKind.Image, fn,
+                                                                       well.session.media.filesRevision)
+                                     : ""
+                }
+                asynchronous: true
+                // Sized from the frame: this Image's size derives from the
+                // decoded size, so using it here would be a binding loop.
+                sourceSize: Qt.size(
+                    Math.max(1, Math.round(Math.min(imageFrame.width, 1280) * 2)),
+                    Math.max(1, Math.round(Math.min(imageFrame.height, 1280) * 2)))
             }
         }
 
