@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -162,6 +163,173 @@ TEMPLATE_TEST_CASE("copy and paste land on top, keep groups together, and undo a
     REQUIRE(t.ed.undo());
     CHECK(t.ids() == ids);
     CHECK(t.ed.selected_ids().empty());
+}
+
+TEMPLATE_TEST_CASE("the same copy pasted twice lands twice, each a step and a group of its own",
+                   "[canvas_editor]", ThemeEditor, FreeformEditor)
+{
+    TestType t;
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    const auto ids = t.ids();
+    t.ed.select_ids(ids);
+    REQUIRE(t.ed.group_selected());
+    REQUIRE(t.ed.copy_selected());
+    REQUIRE(t.ed.paste());
+    const auto once = t.ids();
+    REQUIRE(t.ed.paste());
+    const auto twice = t.ids();
+    REQUIRE(twice.size() == 6);
+    CHECK(std::set<std::string>(twice.begin(), twice.end()).size() == 6);
+    CHECK(t.ed.selected_ids() == std::vector<std::string>{twice[4], twice[5]});
+    std::set<std::string> groups;
+    for (std::size_t i = 0; i < twice.size(); i += 2) {
+        CHECK(t.object(twice[i]).group_id == t.object(twice[i + 1]).group_id);
+        groups.insert(t.object(twice[i]).group_id);
+    }
+    CHECK(groups.size() == 3);
+    CHECK_FALSE(groups.contains(""));
+    // On top in the order they came.
+    for (std::size_t i = 1; i < twice.size(); ++i) {
+        CHECK(t.object(twice[i]).z > t.object(twice[i - 1]).z);
+    }
+
+    REQUIRE(t.ed.undo());
+    CHECK(t.ids() == once);
+    REQUIRE(t.ed.undo());
+    CHECK(t.ids() == ids);
+    REQUIRE(t.ed.redo());
+    REQUIRE(t.ed.redo());
+    CHECK(t.ids() == twice);
+}
+
+TEMPLATE_TEST_CASE("a group made from a group is one flat group", "[canvas_editor]", ThemeEditor,
+                   FreeformEditor)
+{
+    TestType t;
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    const auto ids = t.ids();
+    const auto group = [&](std::size_t i) { return t.object(ids[i]).group_id; };
+    t.ed.select_ids({ids[0], ids[1]});
+    REQUIRE(t.ed.group_selected());
+    const auto inner = group(0);
+    // One member picked brings the other.
+    t.ed.select_ids({ids[1], ids[2]});
+    CHECK(t.ed.selected_ids() == std::vector<std::string>{ids[0], ids[1], ids[2]});
+    REQUIRE(t.ed.group_selected());
+    CHECK(group(0) != inner);
+    CHECK(group(1) == group(0));
+    CHECK(group(2) == group(0));
+    CHECK(group(3).empty());
+
+    // Additive, a click on any member takes the whole group out again.
+    t.ed.select(ids[3], true);
+    REQUIRE(t.ed.selected_ids().size() == 4);
+    t.ed.select(ids[2], true);
+    CHECK(t.ed.selected_ids() == std::vector<std::string>{ids[3]});
+
+    t.ed.select(ids[2]);
+    REQUIRE(t.ed.ungroup_selected());
+    CHECK(group(0).empty());
+    CHECK(group(1).empty());
+    CHECK(group(2).empty());
+    REQUIRE(t.ed.undo());
+    CHECK_FALSE(group(2).empty());
+    REQUIRE(t.ed.undo());
+    CHECK(group(0) == inner);
+    CHECK(group(1) == inner);
+    CHECK(group(2).empty());
+}
+
+TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[canvas_editor]",
+                   ThemeEditor, FreeformEditor)
+{
+    using seventhslide::canvas::Align;
+    using seventhslide::canvas::FlipAxis;
+    TestType t;
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    const auto ids = t.ids();
+    REQUIRE(t.ed.set_geometry(ids[0], 40, 60, 200, 100, 0));
+    t.ed.select(ids[0]);
+    REQUIRE(t.ed.set_property("align", "left"));
+    t.ed.select(ids[1]);
+    REQUIRE(t.ed.set_selected_locked(true));
+    t.ed.select_ids(ids);
+    REQUIRE(t.ed.selection_locked());
+    std::vector<Object> before;
+    for (const auto& id : ids) {
+        before.push_back(t.object(id));
+    }
+    for (const auto& refused :
+         {t.ed.delete_selected(), t.ed.flip_selected(FlipAxis::Horizontal),
+          t.ed.align_selected(Align::Right), t.ed.nudge_selected(5, 5),
+          t.ed.distribute_selected(seventhslide::canvas::Distribute::Horizontal)}) {
+        CHECK_FALSE(refused);
+        CHECK(refused.error == "selection is locked");
+    }
+    REQUIRE(t.ids() == ids);
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        CHECK(t.object(ids[i]) == before[i]);
+    }
+}
+
+TEMPLATE_TEST_CASE("a selection with a gap moves through the stack", "[canvas_editor]", ThemeEditor,
+                   FreeformEditor)
+{
+    // Objects 0 and 2 of 0 1 2 3, and where each move leaves the four.
+    struct Move {
+        ZOrderOp op;
+        std::vector<std::size_t> after;
+    };
+    for (const auto& [op, after] : {Move{ZOrderOp::ToFront, {1, 3, 0, 2}},
+                                    Move{ZOrderOp::Forward, {1, 0, 3, 2}},
+                                    Move{ZOrderOp::Backward, {0, 2, 1, 3}},
+                                    Move{ZOrderOp::ToBack, {0, 2, 1, 3}}}) {
+        INFO(static_cast<int>(op));
+        TestType t;
+        for (int i = 0; i < 4; ++i) {
+            REQUIRE(t.add());
+        }
+        const auto ids = t.ids();
+        t.ed.select_ids({ids[0], ids[2]});
+        REQUIRE(t.ed.can_reorder_selected(op));
+        REQUIRE(t.ed.reorder_selected(op));
+        std::vector<std::string> want;
+        for (const std::size_t i : after) {
+            want.push_back(ids[i]);
+        }
+        CHECK(t.ids() == want);
+        for (std::size_t i = 1; i < want.size(); ++i) {
+            CHECK(t.object(want[i]).z > t.object(want[i - 1]).z);
+        }
+        REQUIRE(t.ed.undo());
+        CHECK(t.ids() == ids);
+    }
+}
+
+TEMPLATE_TEST_CASE("a flipped object stays flipped as it moves", "[canvas_editor]", ThemeEditor,
+                   FreeformEditor)
+{
+    using seventhslide::canvas::Align;
+    using seventhslide::canvas::FlipAxis;
+    TestType t;
+    REQUIRE(t.add());
+    const auto id = t.ids().front();
+    t.ed.select(id);
+    REQUIRE(t.ed.flip_selected(FlipAxis::Horizontal));
+    REQUIRE(t.ed.flip_selected(FlipAxis::Vertical));
+    REQUIRE(t.ed.set_geometry(id, 10, 20, 300, 200, 0));
+    REQUIRE(t.ed.nudge_selected(5, 5));
+    REQUIRE(t.ed.align_selected(Align::Right));
+    REQUIRE(t.ed.set_property("width", 250));
+    CHECK(t.object(id).flip_h);
+    CHECK(t.object(id).flip_v);
+    CHECK(t.object(id).w == Approx(250));
 }
 
 TEMPLATE_TEST_CASE("flip is one undo step, alignment included", "[canvas_editor]",
