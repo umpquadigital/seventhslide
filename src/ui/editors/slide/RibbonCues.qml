@@ -12,6 +12,13 @@ Row {
     readonly property bool lineControl: tab.cues.lineControl
     readonly property var cue: tab.cues.current
 
+    /// Make ``change`` to the cue's label. A box may show it as a verse number,
+    /// so typing in one ends first.
+    function relabel(change) {
+        tab.dialog.endTextEdit(true)
+        tab.dialog.report(change())
+    }
+
     RibbonGroup {
         row1: [
             RibbonButton {
@@ -41,7 +48,10 @@ Row {
                 icon: "trash"
                 hint: qsTr("Delete cue")
                 enabled: tab.cues.canDelete
-                onClicked: tab.dialog.report(tab.cues.remove())
+                onClicked: {
+                    tab.dialog.endTextEdit(true)
+                    tab.dialog.report(tab.cues.remove())
+                }
             }
         ]
         row2: [
@@ -61,12 +71,12 @@ Row {
                 label: qsTr("Label")
                 fieldWidth: 160
                 cues: tab.cues
-                onAsked: function (change) { tab.dialog.report(change()) }
+                onAsked: function (change) { tab.relabel(change) }
             },
             CueLabelNumber {
                 named: "ribbonCue"
                 cues: tab.cues
-                onAsked: function (change) { tab.dialog.report(change()) }
+                onAsked: function (change) { tab.relabel(change) }
             }
         ]
         row2: [

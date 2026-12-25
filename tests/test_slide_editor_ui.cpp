@@ -239,6 +239,17 @@ struct EditorWindow {
         REQUIRE(dialog->property("visible").toBool());
         return id;
     }
+    /// Open ``doc``, its one deck the primary output's, with its box "t1"
+    /// selected.
+    void open_document(seventhslide::freeform::Document doc)
+    {
+        doc.decks.front().output_id = facade.library_show().session().primary_output()->id;
+        seventhslide::model::FreeformItem item;
+        item.name = "Linked";
+        item.document = doc.to_json();
+        REQUIRE(edit()->openFreeform(facade.freeform_repo()->create_item(item)));
+        objects()->selectObject(QStringLiteral("t1"));
+    }
     /// Open the first theme of ``kind``, and select its ``box`` when one is
     /// named.
     void open_theme(const char* kind, const char* box = nullptr)
@@ -3557,14 +3568,9 @@ TEST_CASE("Superscript takes a linked box whose line starts with chords alone", 
     EditorWindow w;
     auto doc = seventhslide::test::linked_doc({"Amaz", "[ G ]", "ing", "Next"}, {0, 0, 0, 1});
     auto& deck = doc.decks.front();
-    deck.output_id = w.facade.library_show().session().primary_output()->id;
     deck.cue_flow = {{.id = "c3", .runs_on = true, .in_word = true}};
     deck.slides.front().objects.front().show_upcoming = true;
-    seventhslide::model::FreeformItem item;
-    item.name = "Chords alone";
-    item.document = doc.to_json();
-    REQUIRE(w.edit()->openFreeform(w.facade.freeform_repo()->create_item(item)));
-    w.objects()->selectObject(QStringLiteral("t1"));
+    w.open_document(doc);
     REQUIRE(w.edit()->cues()->linkedEditInfo().value(QStringLiteral("upcoming")).toInt() == 1);
 
     w.strip("ribbonTypeStrip", "super");
@@ -3574,6 +3580,94 @@ TEST_CASE("Superscript takes a linked box whose line starts with chords alone", 
     CHECK(box->cue_overlays.contains("c1"));
     CHECK(box->cue_overlays.contains("c3"));
     CHECK(w.edit()->freeform_editor().document().cues == doc.cues);
+}
+
+// Typing ended after the cues or the selection change is refused, as its lines
+// are not theirs: it ends first, whatever changes them.
+TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    auto doc = seventhslide::test::linked_doc({"For God so loved", "the {who}", "Next"}, {0, 0, 1});
+    doc.fields["who"] = "world";
+    doc.cues.front().chapter = 3;
+    doc.cues.front().verse = 16;
+    doc.cues.front().show_ref = true;
+    w.open_document(std::move(doc));
+    REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+    REQUIRE(w.edit()->animations()->add(QStringLiteral("fade")).isEmpty());
+    w.objects()->selectObject(QStringLiteral("t1"));
+    auto* cues = w.edit()->cues();
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    REQUIRE(w.state->property("textEditId").toString() == QStringLiteral("t1"));
+    w.strip("ribbonTypeStrip", "bold");
+
+    std::string second = "<b>the {who}</b>";
+    SECTION("the cue deleted")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDeleteCue"), "clicked"));
+        CHECK(cues->rows().size() == 2);
+    }
+    SECTION("the verse number changed")
+    {
+        w.commit("ribbonCueVerse", 17);
+        CHECK(cues->current().value(QStringLiteral("verse")).toInt() == 17);
+    }
+    SECTION("the label taken off")
+    {
+        w.pick("ribbonCueLabel", QString());
+        CHECK(cues->current().value(QStringLiteral("chapter")).toInt() == 0);
+    }
+    SECTION("the verse number hidden")
+    {
+        w.toggle("sideCueShowRef");
+        CHECK_FALSE(cues->current().value(QStringLiteral("show_ref")).toBool());
+    }
+    SECTION("a field renamed")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+        auto* name = seventhslide::test::row_of(w.item("fieldsList"), 0)->findChild<QObject*>(QStringLiteral("fieldName"));
+        REQUIRE(name != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(name, "committed", Q_ARG(QString, QStringLiteral("whom"))));
+        CHECK(w.field_names() == std::vector<std::string>{"whom"});
+        CHECK(w.state->property("textEditDraft").toString().contains(QStringLiteral("{whom}")));
+        w.end_typing(true);  // the box is still open, for the fields' +
+        second = "<b>the {whom}</b>";
+    }
+    SECTION("a field deleted")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+        REQUIRE(need_qml_object(w.dialog, "FieldsWindow")->setProperty("selectedName", QStringLiteral("who")));
+        REQUIRE(QMetaObject::invokeMethod(w.control("fieldsDelete"), "clicked"));
+        CHECK_FALSE(w.edit()->freeform_editor().document().fields.contains("who"));
+        CHECK(w.state->property("textEditing").toBool());
+        w.end_typing(true);
+        second = "<b>the </b>";
+    }
+    SECTION("line control turned off, and back by Undo")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonLineControl"), "clicked"));
+        CHECK_FALSE(cues->lineControl());
+        w.end_typing(true);
+        REQUIRE(w.objects()->undo().isEmpty());
+        w.objects()->selectObject(QStringLiteral("t1"));
+    }
+    SECTION("another object's animation picked")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation",
+                                          Q_ARG(QVariant, w.edit()->animations()->list().front())));
+        CHECK(w.objects()->selectedType() == QStringLiteral("shape"));
+        w.end_typing(true);
+        w.objects()->selectObject(QStringLiteral("t1"));
+    }
+    CHECK_FALSE(w.state->property("textEditing").toBool());
+    w.end_typing(true);
+    CHECK(w.state->property("errorText").toString().isEmpty());
+    const auto* box = w.edit()->freeform_editor().selected_item();
+    REQUIRE(box != nullptr);
+    REQUIRE(box->cue_overlays.contains("c2"));
+    const auto& overlay = box->cue_overlays.at("c2");
+    INFO(overlay);
+    CHECK(overlay == second);
 }
 
 // The Edit cues window: one cue at a time, its words and chords.
