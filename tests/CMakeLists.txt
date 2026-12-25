@@ -439,6 +439,7 @@ seventhslide_add_tests(sync
         test_server.cpp
         test_server_config.cpp
         test_shared_log.cpp
+        test_signed_file.cpp
         test_snapshot_parts.cpp
         sync_order.cpp
         sync_world.cpp
