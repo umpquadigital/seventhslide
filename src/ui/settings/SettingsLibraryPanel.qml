@@ -227,8 +227,8 @@ Item {
     component BrowserColumn: WellPane {
         id: column
         property bool focused: false
-        property var model: []
-        property Component delegate: null
+        property alias model: list.model
+        property alias delegate: list.delegate
         property alias emptyTitle: list.emptyTitle
         property alias emptyHint: list.emptyHint
 
@@ -236,8 +236,6 @@ Item {
 
         WellList {
             id: list
-            model: column.model
-            delegate: column.delegate
         }
     }
 }
