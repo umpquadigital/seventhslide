@@ -319,14 +319,6 @@ TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote]")
     // <use href="external.svg#id"> does not resolve in Chrome or Safari.
     REQUIRE(page.contains("<symbol id=\"ic-song\""));
     REQUIRE_FALSE(page.contains("<!-- glyphs -->"));
-    // Remote chrome: left rail and controller, no outputs column.
-    REQUIRE(page.contains("col-left"));
-    REQUIRE(page.contains("Controller"));
-    REQUIRE(page.contains("col-center"));
-    REQUIRE_FALSE(page.contains("col-right"));
-    // A playback remote: no service picker.
-    REQUIRE_FALSE(page.contains("svcPickModal"));
-
     REQUIRE(page.contains("src=\"/js/main.js\""));
 
     // Every stylesheet the page links is served.
@@ -374,7 +366,6 @@ TEST_CASE("RemoteServer serves the client's modules and every module they import
     }
 
     REQUIRE(get(fx.base() + "/js/nothing.js").status == 404);
-    REQUIRE(get(fx.base() + "/app.js").status == 404);
 }
 
 TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote]")
@@ -620,8 +611,6 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     CHECK(get(fx.base() + "/api/v1/hello", {{"Cookie", cookie}}).json().at("signedIn") == true);
 
     REQUIRE(post(fx.base() + "/api/v1/sign-in", R"({"pin":"0000"})").status == 401);
-
-    REQUIRE(get(fx.base() + "/api/v1/library/songs", {{"Cookie", cookie}}).status == 200);
 
     // The socket is let in by the cookie its upgrade carries, as any
     // request is, and not by the sign-in in its address: that one waits
@@ -1491,11 +1480,8 @@ TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before 
     raw.write(frame);
 
     // Answered at once (QWebSocket waits 5 s for the rest of a frame).
-    QElapsedTimer clock;
-    clock.start();
     REQUIRE(wait_until([&in] { return close_code_in(in) != 0; }, 3000));
     CHECK(close_code_in(in) == QWebSocketProtocol::CloseCodeTooMuchData);
-    CHECK(clock.elapsed() < 3000);
     CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
 }
 

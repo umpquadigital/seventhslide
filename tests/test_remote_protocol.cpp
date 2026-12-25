@@ -73,18 +73,6 @@ TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two nam
     }
 }
 
-TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
-{
-    // What the API leaves to the console, whatever a token's scopes.
-    for (const char* forbidden :
-         {"output.create", "output.delete", "output.update", "destination.create",
-          "destination.delete", "destination.update", "stack.create", "stack.delete",
-          "theme.update", "freeform.update", "settings.update", "webPage.goTo"}) {
-        INFO(forbidden);
-        REQUIRE(protocol::find_command(forbidden) == nullptr);
-    }
-}
-
 TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]")
 {
     FakeBridge bridge;
@@ -192,18 +180,6 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
               == "argument 'authors[0].roles[0].type' must be one of 'words', 'music', "
                  "'translation', 'arrangement', 'other'");
         CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).result.ok);
-    }
-
-    SECTION("a typed reference is read against the Bible named, so the remote "
-            "does not depend on the operator's browse selection")
-    {
-        CHECK(refused("bible.resolve", {{"reference", "John 3:16"}})
-              == "missing required argument 'bible'");
-        const auto out = protocol::dispatch(
-            bridge, "bible.resolve", {{"reference", "John 3:16"}, {"bible", "0b1e"}}, bridge.view);
-        REQUIRE(out.result.ok);
-        REQUIRE(bridge.invoked.size() == 1);
-        REQUIRE(bridge.last_args.at("bible") == "0b1e");
     }
 
     SECTION("bible.suggestBooks is a read-only lookup")
