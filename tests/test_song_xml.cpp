@@ -255,6 +255,25 @@ TEST_CASE("write_song_xml writes a song without headers as verses", "[parse][son
     CHECK(songs[0].lyrics == "---[Verse:1]---\nOne\nTwo\n\n---[Verse:2]---\nThree");
 }
 
+TEST_CASE("A song keeps its verses and order when a label names no verse type", "[parse][song_xml]")
+{
+    const Song song{.lyrics = "---[My part]---\nOne\n[---][---]\nOne more\n\n---[Tag]---\nTwo\n\n"
+                              "---[Other:1]---\nThree\n\n---[Refrain]---\nFour\n[---][---]\nFour more\n\n"
+                              "---[Verse:1]---\nFive",
+                    .verse_order = "o1 misc v1 misc"};
+    const auto xml = seventhslide::parse::write_song_xml(song);
+    INFO(xml);
+    const auto songs = songs_in_xml(xml);
+    REQUIRE(songs.size() == 1);
+    // A label of several words, or one the reader would take for a verse type
+    // ("Tag"), is numbered.
+    CHECK(songs[0].lyrics
+          == "---[Misc1]---\nOne\n[---][---]\nOne more\n\n---[Misc2]---\nTwo\n\n"
+             "---[Other:1]---\nThree\n\n---[Refrain]---\nFour\n[---][---]\nFour more\n\n"
+             "---[Verse:1]---\nFive");
+    CHECK(songs[0].verse_order == song.verse_order);
+}
+
 TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
