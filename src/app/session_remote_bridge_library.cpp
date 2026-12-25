@@ -21,6 +21,7 @@
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/util/strings.hpp>
 

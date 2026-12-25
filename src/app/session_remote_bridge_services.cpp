@@ -103,6 +103,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     const std::int64_t service = id_arg(ids, a, "service", "services");
     // invoke() found it in the open service.
     const std::int64_t item = id_arg(ids, a, "item", k_items);
+    const int item_at = session.service_row_of(item);
     const QString stack = qs(a, "stack");
     // What is played goes past its stack's Preview.
     const bool at_once = qb(a, "live");
@@ -164,23 +165,19 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
 
     // A service's section
     case Command::SectionPlay:
-    case Command::SectionStop: {
-        const auto row = static_cast<std::size_t>(item_row(ids, items, json::str_or(a, "item")));
-        if (items[row].item_type != model::k_item_type_divider) {
+    case Command::SectionStop:
+        if (items[static_cast<std::size_t>(item_at)].item_type != model::k_item_type_divider) {
             return refused(refusal::not_a_divider());
         }
         return from_error(show.sections()->set_playing(item, command == Command::SectionPlay));
-    }
 
     // The open service's rundown
-    case Command::RundownPlay: {
-        const int row = item_row(ids, items, json::str_or(a, "item"));
+    case Command::RundownPlay:
         // Played as an item, it would take its stack's picture away.
-        if (items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
+        if (items[static_cast<std::size_t>(item_at)].item_type == model::k_item_type_divider) {
             return refused(tr("A divider cannot be played."));
         }
-        return played(live->selectServiceItem(row, at_once, stack, arg_int(a, "line")));
-    }
+        return played(live->selectServiceItem(item_at, at_once, stack, arg_int(a, "line")));
     // On from the row the stack shows, played as a double-click plays it.
     case Command::RundownNext:
     case Command::RundownPrevious: {
@@ -257,12 +254,10 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     }
     case Command::RundownRemove:
         return from_error(rundown->removeItems(one_item(item)));
-    case Command::RundownMove: {
-        const int row = item_row(ids, items, json::str_or(a, "item"));
+    case Command::RundownMove:
         // Where it is already is where it was asked to be.
-        return from_bool(row == at_index || rundown->moveItemTo(row, at_index),
+        return from_bool(item_at == at_index || rundown->moveItemTo(item_at, at_index),
                          tr("The item could not be moved."));
-    }
     case Command::RundownReorder:
         return from_bool(rundown->reorderItems(item_list(ids, a)),
                          tr("The service could not be put in that order."));
@@ -282,7 +277,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                 actions.emplace_back(model::ClearAction{std::move(cleared)});
                 continue;
             }
-            const int row = item_row(ids, items, json::str_or(action, "play"));
+            const int row = session.service_row_of(ids.id(k_items, json::str_or(action, "play")));
             if (row < 0) {
                 return not_found(refusal::service_item_gone());
             }
