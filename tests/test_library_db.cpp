@@ -196,12 +196,12 @@ TEST_CASE("retarget_file prepares each statement once, however many rows change"
 
 TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
 {
+    Database db = memory_library();
+    add_image_users(db, 2);
+    MediaRepository media(db);
     SECTION("on its own")
     {
-        Database db = memory_library();
-        add_image_users(db, 2);
         refuse_freeform_writes(db);
-        MediaRepository media(db);
         // The service items are written before the Freeform items fail.
         REQUIRE_THROWS(media.retarget_file(MediaKind::Image, "a.png", "b.png"));
         CHECK(db.transaction_depth() == 0);
@@ -209,10 +209,7 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
     SECTION("inside the caller's transaction, which goes on")
     {
-        Database db = memory_library();
-        add_image_users(db, 2);
         refuse_freeform_writes(db);
-        MediaRepository media(db);
         {
             seventhslide::db::Transaction tx(db);
             media.upsert_file(MediaKind::Image, "b.png", "B");
@@ -225,9 +222,6 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
     SECTION("inside the caller's transaction, which it commits or rolls back with")
     {
-        Database db = memory_library();
-        add_image_users(db, 2);
-        MediaRepository media(db);
         {
             seventhslide::db::Transaction tx(db);
             CHECK(media.retarget_file(MediaKind::Image, "a.png", "b.png") == 4);

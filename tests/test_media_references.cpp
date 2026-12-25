@@ -2,6 +2,7 @@
 
 #include "db_test_helpers.hpp"
 #include "facade_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
 
@@ -17,7 +18,6 @@
 #include <set>
 #include <unordered_set>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -32,6 +32,7 @@ using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
 using seventhslide::test::memory_library;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -53,19 +54,6 @@ nlohmann::json doc_with_image(const std::string& object_file, const std::string&
         slide.background.image = bg_file;
     }
     return doc.to_json();
-}
-
-/// A media folder in ``tmp``, with its images and videos subfolders.
-const std::filesystem::path& fresh_media_root(const seventhslide::test::TempDir& tmp)
-{
-    std::filesystem::create_directories(tmp.path / "images");
-    std::filesystem::create_directories(tmp.path / "videos");
-    return tmp.path;
-}
-
-void touch(const std::filesystem::path& p)
-{
-    std::ofstream(p, std::ios::binary) << "x";
 }
 
 [[nodiscard]] bool referenced(MediaRepository& media, const std::string& filename)
@@ -319,13 +307,13 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
 {
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
-    const auto& root = fresh_media_root(tmp);
+    const auto& root = tmp.path;
     facade.set_media_root(root);
     auto* media = facade.media_repo();
 
     for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png", "in-fill.png",
                            "left-by-fill.png"}) {
-        touch(root / "images" / fn);
+        write_file(root / "images" / fn, "x");
         media->upsert_file(seventhslide::db::MediaKind::Image, fn, std::string("Nice ") + fn);
     }
     const auto folder = media->folders(MediaKind::Image).create("Pack");
@@ -354,9 +342,10 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
                        {"fill_picture", {{"file", "left-by-fill.png"}, {"fit", "cover"}}}});
     (void)facade.freeform_repo()->create_item(card);
 
+    auto* images = facade.media()->library(MediaKindQml::Image);
     SECTION("folder delete")
     {
-        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
+        REQUIRE(images->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
         REQUIRE(media->folders(MediaKind::Image).children(std::nullopt).empty());
         // Used by the rundown item: kept on disk, hidden, name kept.
         REQUIRE(std::filesystem::exists(root / "images" / "in-folder-item.png"));
@@ -370,15 +359,12 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     }
     SECTION("single image used only by a Freeform library item")
     {
-        REQUIRE(facade.media()
-                    ->library(MediaKindQml::Image)->deleteItems({QStringLiteral("in-freeform.png")}, {})
-                    .isEmpty());
+        REQUIRE(images->deleteItems({QStringLiteral("in-freeform.png")}, {}).isEmpty());
         REQUIRE(std::filesystem::exists(root / "images" / "in-freeform.png"));
         REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-freeform.png")->library_visible);
     }
     SECTION("a picture a fill shows is hidden; one it let go is removed")
     {
-        auto* images = facade.media()->library(MediaKindQml::Image);
         REQUIRE(images->deleteItems({QStringLiteral("in-fill.png")}, {}).isEmpty());
         REQUIRE(std::filesystem::exists(root / "images" / "in-fill.png"));
         REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-fill.png")->library_visible);
@@ -388,9 +374,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     }
     SECTION("single unused image is removed")
     {
-        REQUIRE(facade.media()
-                    ->library(MediaKindQml::Image)->deleteItems({QStringLiteral("solo.png")}, {})
-                    .isEmpty());
+        REQUIRE(images->deleteItems({QStringLiteral("solo.png")}, {}).isEmpty());
         REQUIRE_FALSE(std::filesystem::exists(root / "images" / "solo.png"));
     }
 }
@@ -400,12 +384,12 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
 {
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
-    const auto& root = fresh_media_root(tmp);
+    const auto& root = tmp.path;
     facade.set_media_root(root);
     auto* media = facade.media_repo();
 
-    touch(root / "videos" / "used.mp4");
-    touch(root / "videos" / "spare.mp4");
+    write_file(root / "videos" / "used.mp4", "x");
+    write_file(root / "videos" / "spare.mp4", "x");
     const auto folder = media->folders(MediaKind::Video).create("Clips");
     const auto nested = media->folders(MediaKind::Video).create("More", folder);
     (void)media->add_folder_item(MediaKind::Video, folder, "spare.mp4");
@@ -456,14 +440,14 @@ TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a s
 {
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
-    const auto& root = fresh_media_root(tmp);
+    const auto& root = tmp.path;
     facade.set_media_root(root);
     auto* media = facade.media_repo();
     for (const char* fn : {"lobby.png", "in-slides.png"}) {
-        touch(root / "images" / fn);
+        write_file(root / "images" / fn, "x");
         media->upsert_file(MediaKind::Image, fn, std::string("Nice ") + fn);
     }
-    touch(root / "videos" / "loop.mp4");
+    write_file(root / "videos" / "loop.mp4", "x");
     const auto clips = media->folders(MediaKind::Video).create("Clips");
     (void)media->add_folder_item(MediaKind::Video, clips, "loop.mp4");
 

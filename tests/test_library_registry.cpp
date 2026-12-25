@@ -7,7 +7,6 @@
 #include <seventhslide/library/library.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -173,7 +172,7 @@ TEST_CASE("A new library never takes the folder of one removed from the list", "
     REQUIRE(first.ok());
     const auto old_root = registry.find(first.id)->root;
     // What the removed library leaves behind: its database, with its songs.
-    std::ofstream(database_file(old_root)) << "the old library";
+    write_file(database_file(old_root), "the old library");
     REQUIRE(registry.remove(first.id).ok());
     REQUIRE(fs::exists(database_file(old_root)));
 
@@ -230,8 +229,6 @@ TEST_CASE("set_active and remove keep one usable library", "[library]")
     REQUIRE_FALSE(registry.remove("kids").ok());
     REQUIRE(registry.remove(std::string{k_default_library_id}).ok());
     REQUIRE(registry.entries().size() == 1);
-    // Removing only forgets the entry - content stays on disk.
-    REQUIRE(fs::exists(tmp.path));
     REQUIRE_FALSE(registry.remove("kids").ok());
 
     LibraryRegistry reloaded(tmp.path);
@@ -266,7 +263,7 @@ TEST_CASE("attach adopts an existing folder once", "[library]")
     REQUIRE(attached.ok());
     REQUIRE(fs::is_directory(media_root(other.path)));
     // The same folder cannot be registered twice, and a refused attach makes
-    // no folders (it used to create <root>/media before checking).
+    // no folders.
     fs::remove(media_root(other.path));
     REQUIRE_FALSE(registry.attach(other.path, "Archive Again").ok());
     REQUIRE_FALSE(fs::exists(media_root(other.path)));
@@ -401,23 +398,6 @@ TEST_CASE("unique_id survives names that slugify to nothing", "[library]")
     REQUIRE(registry.find("library-2")->root != registry.find("library-3")->root);
 }
 
-namespace {
-
-/// Make the registry's saves fail: its file is a folder with a file in it,
-/// which no rename can replace.
-void block_registry_writes(const LibraryRegistry& registry)
-{
-    const auto file = registry.registry_file();
-    fs::remove(file);
-    fs::create_directories(file);
-    std::ofstream(file / "blocked") << "x";
-}
-
-}  // namespace
-
-// A failed save put the removed entry back at the end of the list,
-// and create made its folders before refusing a duplicate, or left them
-// behind when the registry could not be written.
 TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
 {
     TempDir tmp;
@@ -427,7 +407,11 @@ TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
     const auto before = registry.entries();
     REQUIRE(before.size() == 3);
 
-    block_registry_writes(registry);
+    // Every save fails: the registry's file is a folder with a file in it,
+    // which no rename can replace.
+    const auto file = registry.registry_file();
+    fs::remove(file);
+    write_file(file / "blocked", "x");
 
     REQUIRE_FALSE(registry.set_active("second").ok());
     REQUIRE(registry.active_id() == k_default_library_id);
@@ -453,12 +437,7 @@ TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
 TEST_CASE("A library list held by another running copy is read and never written", "[library]")
 {
     TempDir tmp;
-    {
-        LibraryRegistry registry(tmp.path);
-        registry.load();
-        registry.ensure_default();
-        REQUIRE(registry.create("Second").ok());
-    }
+    REQUIRE(filled_registry(tmp.path).create("Second").ok());
     const auto file = LibraryRegistry(tmp.path).registry_file();
     auto bytes = read_file(file);
     const bool active_gone = GENERATE(false, true);

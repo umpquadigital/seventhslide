@@ -34,11 +34,6 @@ using seventhslide::test::RowSignals;
 
 namespace {
 
-OutputConfig make_output(const char* id, const char* name)
-{
-    return {.id = id, .name = name};
-}
-
 /// Every row of ``model`` with every role it names.
 std::vector<QVariantMap> dump(const QAbstractItemModel& model)
 {
@@ -58,7 +53,7 @@ std::vector<QVariantMap> dump(const QAbstractItemModel& model)
 SlideEditSession& open_deck(SessionFacade& facade)
 {
     REQUIRE(facade.open_memory_database());
-    facade.set_outputs({make_output("out-main", "Main")});
+    facade.set_outputs({OutputConfig{.id = "out-main", .name = "Main"}});
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
     auto& edit = *facade.slideEdit();
     auto* objects = edit.objects();
