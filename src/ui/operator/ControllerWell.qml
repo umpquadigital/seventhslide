@@ -130,11 +130,10 @@ ColumnLayout {
     function followLiveAfterNav(animated) {
         if (!well.autoScroll)
             return
-        const anim = animated !== false
         if (lineList.visible)
-            lineList.followLiveLine(anim)
+            lineList.followLiveLine(animated)
         if (galleryView.visible)
-            galleryView.followActiveThumb(anim)
+            galleryView.followActiveThumb(animated)
     }
 
     /// Which of the list and the gallery shows, and where it stands (where a
@@ -414,29 +413,21 @@ ColumnLayout {
                 contentY = Math.max(0, Math.min(y, maxContentY()))
             }
 
-            function centeredContentY(index) {
-                if (index < 0 || count <= 0 || height <= 0)
-                    return contentY
-                const itemH = well.lineRowHeight
-                const stride = itemH + spacing
-                const ideal = index * stride - (height - itemH) * followAnchor
-                return Math.max(0, Math.min(ideal, maxContentY()))
-            }
-
             function followLiveLine(animated) {
                 // Read the session cursor, not ListView.currentIndex: a
                 // follow from onFocusedStackChanged can run before the
                 // binding has applied and would scroll to the previous line.
                 const index = well.ready ? well.view.lineCursor : -1
-                if (index < 0 || count <= 0)
+                if (index < 0 || count <= 0 || height <= 0)
                     return
-                const target = centeredContentY(index)
+                const itemH = well.lineRowHeight
+                const ideal = index * (itemH + spacing) - (height - itemH) * followAnchor
+                const target = Math.max(0, Math.min(ideal, maxContentY()))
+                followAnim.stop()
                 if (!animated || Math.abs(contentY - target) < 0.5) {
-                    followAnim.stop()
                     contentY = target
                     return
                 }
-                followAnim.stop()
                 followAnim.from = contentY
                 followAnim.to = target
                 followAnim.start()
@@ -555,7 +546,6 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onPressed: well.interacted()
                     onClicked: well.jumpToLineFromList(row.lineIndex)
                 }
             }
