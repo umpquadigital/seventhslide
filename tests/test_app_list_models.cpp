@@ -546,7 +546,7 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
     model->reload();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
-    REQUIRE(facade.library_show().session().resolve_target_stack("song", "") == lobby.toStdString());
+    REQUIRE(facade.library_show().session().resolve_target_stack("song") == lobby.toStdString());
     REQUIRE(facade.library_show().live()->resolvePlannedStack(QStringLiteral("song")) != lobby);
 }
 

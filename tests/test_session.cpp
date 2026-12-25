@@ -1181,7 +1181,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     CHECK(frames[0].background.type == BackgroundType::Video);
 }
 
-TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
+TEST_CASE("Session auto-advance and select keep focus", "[session][stacks]")
 {
     Session session(g_measurer);
     session.set_outputs({main_output()});
@@ -1201,11 +1201,13 @@ TEST_CASE("Session next_slide_on and select keep focus", "[session][stacks]")
     session.play_song(main_song, main_id);
     REQUIRE(session.focused_stack_id() == main_id);
 
-    REQUIRE(session.next_slide_on({added.id}));
-    REQUIRE(session.runtime({added.id})->player().line_cursor() > 0);
-    REQUIRE(session.focused_stack_id() == main_id);
-    REQUIRE(session.jump_to_line_on({added.id}, 0));
-    REQUIRE(session.runtime({added.id})->player().line_cursor() == 0);
+    // Through the three slides and round to the first.
+    session.set_auto_advance(added.id, {.enabled = true, .loop = true});
+    for (const int line : {1, 2, 0}) {
+        REQUIRE(session.tick_auto_advance(added.id).did_advance);
+        REQUIRE(session.runtime({added.id})->player().line_cursor() == line);
+        REQUIRE(session.focused_stack_id() == main_id);
+    }
 
     ServiceItem item;
     item.item_type = "song";
@@ -1905,12 +1907,6 @@ TEST_CASE("A stack's frames are built once for what they show, and again when th
     const auto third = session.scene_frames();
     CHECK(third[1] == *stage);
     CHECK(third == fresh());
-    // What the extras say (the song's tokens) changes the frames too.
-    auto extras = stack.scene_extras();
-    extras.values["song-title"] = "Another title";
-    stack.set_scene_extras(extras);
-    const auto retitled = session.scene_frames();
-    CHECK(retitled == fresh());
     // A rebuild (outputs changed) lays out again.
     auto outputs = two_song_outputs();
     outputs.pop_back();

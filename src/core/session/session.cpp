@@ -102,11 +102,9 @@ void Session::arm_send_to(std::string id)
     }
 }
 
-std::string Session::resolve_target_stack(std::string_view item_type,
-                                          std::string_view item_override) const
+std::string Session::resolve_target_stack(std::string_view item_type) const
 {
-    return model::resolve_stack_id(stack_defs_, type_defaults_, armed_send_to_, item_override,
-                                   item_type);
+    return model::resolve_stack_id(stack_defs_, type_defaults_, armed_send_to_, {}, item_type);
 }
 
 std::string Session::resolve_planned_stack(std::string_view item_type,
@@ -746,18 +744,6 @@ void Session::sync_playback()
     }
 }
 
-bool Session::next_slide_on(const Slot& slot)
-{
-    auto* st = runtime(slot);
-    return st != nullptr && st->next_slide();
-}
-
-bool Session::jump_to_line_on(const Slot& slot, int line_index)
-{
-    auto* st = runtime(slot);
-    return st != nullptr && st->jump_to_line(line_index);
-}
-
 bool Session::program_media_ended(std::string_view stack_id) const
 {
     const auto* stack = find_stack(stack_id);
@@ -1344,23 +1330,24 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
         return tick;
     }
     const AutoAdvanceState state = it->second;
+    auto* stack = find_stack(stack_id);
     // Taken off the air with what it showed cued: it waits for the take
     // rather than switching itself off.
-    if (const auto* stack = find_stack(stack_id); stack != nullptr && !stack->program.occupied()
-                                                  && stack->preview && stack->preview->occupied()) {
+    if (stack != nullptr && !stack->program.occupied() && stack->preview
+        && stack->preview->occupied()) {
         return tick;
     }
 
     // Auto-advance moves what is live, Preview or not.
-    const Slot live{std::string(stack_id)};
+    //
     // 1. Ordinary case - another slide left on this stack.
-    if (next_slide_on(live)) {
+    if (stack != nullptr && stack->program.next_slide()) {
         tick.did_advance = true;
         return tick;
     }
 
     // 2. Start the item again.
-    if (state.loop && jump_to_line_on(live, 0)) {
+    if (state.loop && stack != nullptr && stack->program.jump_to_line(0)) {
         tick.did_advance = true;
         return tick;
     }

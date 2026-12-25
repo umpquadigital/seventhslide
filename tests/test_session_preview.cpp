@@ -278,7 +278,7 @@ TEST_CASE("A Preview's blank goes with what is cued", "[session][preview]")
 
     // A step through it keeps it; a Clear of the Preview lifts it.
     REQUIRE(session.toggle_preview_blank(t.main_id));
-    REQUIRE(session.next_slide_on({t.main_id, StackSide::Preview}));
+    REQUIRE(session.runtime({t.main_id, StackSide::Preview})->next_slide());
     CHECK(session.preview_is_blank(t.main_id));
     REQUIRE(session.clear({t.main_id, StackSide::Preview}));
     CHECK_FALSE(session.preview_is_blank(t.main_id));
@@ -363,7 +363,7 @@ TEST_CASE("A take comes in by the theme's transition or its own, until the next 
 
     // The next move comes as moves do.
     REQUIRE(session.transition(t.main_id, own));
-    REQUIRE(session.next_slide_on({t.main_id}));
+    REQUIRE(session.runtime({t.main_id})->next_slide());
     frames = session.scene_frames();
     CHECK(frames.front().content_transition == theme_way);
 }

@@ -30,8 +30,6 @@ struct AdvanceTick {
     bool did_advance = false;
     /// Nothing left to advance to; the stack has been switched off.
     bool exhausted = false;
-
-    [[nodiscard]] bool operator==(const AdvanceTick&) const noexcept = default;
 };
 
 } // namespace seventhslide::session
