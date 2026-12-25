@@ -54,13 +54,7 @@ public:
             names.push_back(std::move(name));
         };
         if (!style.color.empty()) {
-            std::string name = "color-";
-            for (const char ch : style.color) {
-                if (util::is_alnum(ch)) {
-                    name.push_back(util::to_lower(ch));
-                }
-            }
-            use(std::move(name), {.color = style.color});
+            use("color-" + util::fold_alnum(style.color), {.color = style.color});
         }
         if (!style.font_family.empty()) {
             auto [it, added] = fonts_.try_emplace(style.font_family, fonts_.size() + 1);

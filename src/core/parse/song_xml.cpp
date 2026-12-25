@@ -607,7 +607,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     // writer of both words and music appears twice; fold repeats of a name into
     // a single author carrying both roles instead of listing it twice.
     for (auto authors : find_all_local(s, "authors")) {
-        for (pugi::xml_node a = authors.first_child(); a; a = a.next_sibling()) {
+        for (auto a : authors.children()) {
             if (!local_name_is(a, "author")) {
                 continue;
             }
@@ -632,7 +632,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
 
     // Every songbook, in the file's order.
     for (auto songbooks : find_all_local(s, "songbooks")) {
-        for (pugi::xml_node sb = songbooks.first_child(); sb; sb = sb.next_sibling()) {
+        for (auto sb : songbooks.children()) {
             if (!local_name_is(sb, "songbook")) {
                 continue;
             }
