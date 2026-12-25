@@ -18,8 +18,6 @@ ThemeGalleryView {
     /// What takes focus when the search field lets go of it.
     required property Item focusSink
 
-    readonly property bool anyMenuOpen: gallery.menuOpen
-
     show: gallery.dialog.show
     themes: gallery.dialog.themes
     defaults: gallery.dialog.defaults
@@ -27,13 +25,7 @@ ThemeGalleryView {
     kind: gallery.dialog.kind
     selectedId: gallery.dialog.selectedId
     editable: true
-    title: {
-        for (const k of gallery.dialog.themeKinds) {
-            if (k.kind === gallery.dialog.kind)
-                return k.label
-        }
-        return ""
-    }
+    title: gallery.dialog.themeKinds.find(k => k.kind === gallery.dialog.kind)?.label ?? ""
     hint: {
         switch (gallery.dialog.kind) {
         case "bg":

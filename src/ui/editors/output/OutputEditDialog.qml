@@ -7,7 +7,7 @@ import SeventhSlide
 // Output editor: its pages in a WindowShell. A theme opened from its gallery
 // is edited in the slide editor (SlideEditorWindow), which draws over this.
 // OutputEditState is its view-model; this is the sheet around its panels,
-// plus what only a view has: the confirms the state asks for, focus and keys.
+// plus what only a view has: the confirm the state asks for, focus and keys.
 // Closing with a change to General unsaved asks first; the other pages keep
 // each change as it is made.
 ModalWindow {
@@ -33,14 +33,14 @@ ModalWindow {
     }
 
     function hasChanges() {
-        return outputEditState.hasChanges()
+        return outputEditState.dirty
     }
 
     /// A gallery menu, when one is open.
     function dismissInner() {
-        if (!themeGallery.anyMenuOpen)
+        if (!themeGallery.menuOpen)
             return false
-        outputEditState.closeGalleryMenus()
+        themeGallery.closeMenus()
         return true
     }
 
@@ -99,7 +99,7 @@ ModalWindow {
             anchors.fill: parent
             focus: true
             onClicked: {
-                outputEditState.closeGalleryMenus()
+                themeGallery.closeMenus()
                 root.clearFieldFocus()
             }
 
