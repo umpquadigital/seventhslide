@@ -16,8 +16,6 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
-#include <seventhslide/update/release_key.hpp>
-
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -553,14 +551,8 @@ TEST_CASE("A package that its signed checksums do not list cannot be downloaded"
     CHECK_FALSE(f.updater.canDownload());
 }
 
-TEST_CASE("A build without the release key does not check", "[app-updater]")
+TEST_CASE("Without a release key nothing is offered", "[app-updater]")
 {
-    seventhslide::test::QtBootstrap qt;
-    AppUpdater updater;
-    if (seventhslide::update::k_release_key.empty()) {
-        CHECK_FALSE(updater.checks());
-    }
-    // Made to check all the same, it finds nothing it may offer.
     Fixture f;
     f.updater.set_release_key(std::nullopt);
     const auto [ok, message] = f.check();

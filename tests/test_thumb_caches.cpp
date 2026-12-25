@@ -598,6 +598,8 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     REQUIRE(write_thumb_jpeg(rendered, k_media_thumb_tier_md, md));
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-c", "t1", fonts));
 
+    REQUIRE(store_tile(root, 7, "key-a", "t1", tile, rendered));
+    REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
     remove_freeform_thumbs(root, 7);
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
     REQUIRE_NOTHROW(remove_freeform_thumbs(root, 999));
