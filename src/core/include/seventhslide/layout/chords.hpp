@@ -53,21 +53,6 @@ struct ChordLineItem {
     ChordCell cell;  // meaningful when ``kind == Cell``
 
     [[nodiscard]] bool operator==(const ChordLineItem&) const noexcept = default;
-
-    [[nodiscard]] static ChordLineItem space()
-    {
-        ChordLineItem it;
-        it.kind = ChordItemKind::Space;
-        return it;
-    }
-
-    [[nodiscard]] static ChordLineItem make_cell(ChordCell c)
-    {
-        ChordLineItem it;
-        it.kind = ChordItemKind::Cell;
-        it.cell = std::move(c);
-        return it;
-    }
 };
 
 struct ChordLine {
@@ -115,14 +100,6 @@ struct ChordPlacement {
                                                     const FontStyle& chord,
                                                     ITextMeasurer& measurer,
                                                     double max_width);
-
-/// Every syllable of ``items`` wider than ``max_width`` cut between characters
-/// into cells of their own, the chord on the first. A single character wider
-/// than the box stays whole, as a chord does: there is nowhere to cut one.
-void cut_wide_syllables(std::vector<ChordLineItem>& items,
-                        const FontStyle& lyric,
-                        ITextMeasurer& measurer,
-                        double max_width);
 
 /// A chord line as a box draws it: wide syllables cut, then wrapped.
 struct ChordRows {
