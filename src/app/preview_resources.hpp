@@ -16,10 +16,20 @@
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/render/background_painter.hpp>
 
+#include <QSize>
+
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace seventhslide::render {
+struct StillPaint;
+}
+
+namespace seventhslide::scene {
+struct SceneFrame;
+}
 
 namespace seventhslide::app {
 
@@ -43,6 +53,9 @@ public:
     {
         return image_cache_;
     }
+    /// ``frame`` to be painted at ``size`` with these pictures and faces. Any
+    /// thread.
+    [[nodiscard]] render::StillPaint still(scene::SceneFrame frame, QSize size) const;
     /// Root the cache at ``media_root``. Re-rooting empties it, so a library
     /// switch cannot serve the previous library's images.
     void set_media_root(const std::filesystem::path& media_root);

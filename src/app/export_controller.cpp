@@ -281,11 +281,7 @@ struct LaidOut {
                     out.stopped = true;
                     return out;
                 }
-                render::StillPaint still;
-                still.frame = scene::share_frame(std::move(frames[s]));
-                still.size = QSize(canvas.width, canvas.height);
-                still.cache = previews.image_cache();
-                still.faces = &previews.measurer().faces();
+                const auto still = previews.still(std::move(frames[s]), QSize(canvas.width, canvas.height));
                 const QByteArray png = png_bytes(render::paint_still(still));
                 const auto name = folders[o] + padded(k + 1, laid.size()) + "-"
                                   + padded(s + 1, most_slides) + " " + stem + ".png";
