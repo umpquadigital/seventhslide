@@ -173,43 +173,6 @@ double clamp_overlay_letter_spacing(double raw) noexcept
     return std::round(clamp_letter_spacing_px(raw) * 1000.0) / 1000.0;
 }
 
-std::string substitute_variables(
-    std::string_view text,
-    const std::map<std::string, std::string>& values)
-{
-    std::string result;
-    bool first = true;
-    for (const auto line : util::split(text, "\n")) {
-        if (line_has_required_empty_token(line, values)) {
-            continue;
-        }
-
-        // Substitute known tokens (including empty -> ""); leave unknown braces.
-        std::string out_line;
-        std::size_t pos = 0;
-        for (auto t = next_token(line, 0); t; t = next_token(line, pos)) {
-            out_line.append(line.substr(pos, t->begin - pos));
-            if (const auto value = token_value(values, t->key)) {
-                out_line += util::trim_view(*value);
-            } else if (parse::is_section_token(t->key)) {
-                // Left for a Freeform item to fill, which knows this spelling.
-                out_line += (t->required ? "{-" : "{") + t->key + '}';
-            } else {
-                out_line.append(line.substr(t->begin, t->end - t->begin));
-            }
-            pos = t->end;
-        }
-        out_line.append(line.substr(pos));
-
-        if (!first) {
-            result.push_back('\n');
-        }
-        first = false;
-        result += out_line;
-    }
-    return result;
-}
-
 std::map<std::string, std::string> song_template_vars(const model::Song& song,
                                                      std::string_view ccli_licence)
 {
@@ -257,8 +220,8 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
 namespace {
 
 /// ``span`` with its tokens filled in, onto ``out``; text left empty adds
-/// nothing. A key is a run of its own that keeps its case: in a title shown
-/// in capitals, Bb is not BB.
+/// nothing. A key is a run of its own that keeps its case: in a box shown in
+/// capitals, Bb is not BB.
 void append_filled(model::RichLine& out,
                    const model::TextSpan& span,
                    const std::map<std::string, std::string>& values)
@@ -276,11 +239,16 @@ void append_filled(model::RichLine& out,
     std::size_t done = 0;
     for (auto t = next_token(span.text, 0); t; t = next_token(span.text, t->end)) {
         const auto value = token_value(values, t->key);
-        if (!value) {
+        if (!value && !parse::is_section_token(t->key)) {
             continue;  // not known: it stays as written
         }
         open.append(span.text, done, t->begin - done);
         done = t->end;
+        if (!value) {
+            // Left for a Freeform item to fill, which knows this spelling.
+            open += (t->required ? "{-" : "{") + t->key + '}';
+            continue;
+        }
         const auto filled = util::trim_view(*value);
         if (t->key == "key" || t->key == "written-key") {
             push(std::exchange(open, {}), false);
@@ -295,6 +263,30 @@ void append_filled(model::RichLine& out,
 
 }  // namespace
 
+std::vector<model::RichLine> fill_tokens(
+    const std::vector<model::RichLine>& lines,
+    const std::map<std::string, std::string>& values)
+{
+    std::vector<model::RichLine> out;
+    out.reserve(lines.size());
+    for (const auto& line : lines) {
+        if (line_has_required_empty_token(model::plain_text(line), values)) {
+            continue;
+        }
+        model::RichLine filled;
+        filled.reserve(line.size());
+        for (const auto& span : line) {
+            append_filled(filled, span, values);
+        }
+        if (filled.empty() && !line.empty()) {
+            // A blank line keeps its paragraph's settings.
+            filled.emplace_back().style.line = line.front().style.line;
+        }
+        out.push_back(std::move(filled));
+    }
+    return out;
+}
+
 OverlayScene build_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& token_values)
@@ -302,30 +294,15 @@ OverlayScene build_overlay_scene(
     OverlayScene scene;
     for (const auto& tpl : templates) {
         OverlayBox ob = tpl;
-        ob.lines.clear();
         canvas::fill_type_defaults(ob);
         ob.line_height = clamp_overlay_line_height(tpl.line_height);
         ob.line_gap = clamp_overlay_line_gap(tpl.line_gap);
         ob.letter_spacing = clamp_overlay_letter_spacing(tpl.letter_spacing);
 
-        for (const auto& ln : tpl.lines) {
-            if (line_has_required_empty_token(model::plain_text(ln), token_values)) {
-                continue;
-            }
-            model::RichLine out;
-            out.reserve(ln.size());
-            for (const auto& sp : ln) {
-                model::TextSpan run = sp;
-                if (run.style.size_pct <= 0) {
-                    run.style.size_pct = 100;
-                }
-                append_filled(out, run, token_values);
-            }
-            if (!value_nonempty(model::plain_text(out))) {
-                continue;
-            }
-            ob.lines.push_back(std::move(out));
-        }
+        ob.lines = fill_tokens(tpl.lines, token_values);
+        std::erase_if(ob.lines, [](const model::RichLine& line) {
+            return !value_nonempty(model::plain_text(line));
+        });
         if (!ob.lines.empty()) {
             scene.boxes.push_back(std::move(ob));
         }

@@ -320,6 +320,61 @@ TEST_CASE("A song slide fills the tokens a title slide does", "[scene][overlay]"
     CHECK(element_text(frame, "te_copyright") == "Amazing Grace 108 New Britain");
 }
 
+TEST_CASE("A song slide's text box fills its tokens after its markup is read", "[scene][overlay]")
+{
+    ApproxTextMeasurer measurer;
+    const Song meta{.title = "<i>Hope</i> &amp; Peace", .copyright = "© 1962\n© 1995",
+                    .show_copyright = true, .key = "Bb"};
+    const auto lines_of = [&](const std::string& text) {
+        auto oc = make_song_oc();
+        auto design = th::design_of(oc);
+        auto& box = th::element_in(design.song, "te_copyright").object;
+        box.text = text;
+        box.bold = true;
+        th::use_design(oc, design);
+        const auto built = build_slides(song_input("---[Verse:1]---\nOne\n", "v1", {oc}), measurer);
+        const auto frame = build_scene_frame(
+            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, song_extras(meta)});
+        const auto* so = object(frame, "te_copyright");
+        return so != nullptr && so->text ? so->text->lines
+                                         : std::vector<seventhslide::model::RichLine>{};
+    };
+    using seventhslide::model::plain_text;
+    using seventhslide::model::plain_text_lines;
+
+    SECTION("a key keeps its case")
+    {
+        const auto lines = lines_of("Key of {key}");
+        REQUIRE(lines.size() == 1);
+        REQUIRE(lines[0].size() == 2);
+        CHECK_FALSE(lines[0][0].style.keep_case);
+        CHECK(lines[0][1].text == "Bb");
+        CHECK(lines[0][1].style.keep_case);
+        CHECK(lines[0][1].style.bold);
+    }
+    SECTION("a value is plain text, whatever it holds")
+    {
+        const auto lines = lines_of("{song-title}");
+        REQUIRE(lines.size() == 1);
+        CHECK(plain_text(lines[0]) == meta.title);
+        CHECK(lines[0][0].style.bold);
+        CHECK_FALSE(lines[0][0].style.italic);
+    }
+    SECTION("a value's line break starts a line, in the token's style")
+    {
+        const auto lines = lines_of("Sung: <i>{copyright}</i>");
+        REQUIRE(lines.size() == 2);
+        CHECK(plain_text(lines[0]) == "Sung: © 1962");
+        CHECK(plain_text(lines[1]) == "© 1995");
+        CHECK(lines[1][0].style.italic);
+    }
+    SECTION("blank lines keep their place, but not in a box with nothing else")
+    {
+        CHECK(plain_text_lines(lines_of("\n{key}\n\n{capo}\n")) == "\nBb\n\n\n");
+        CHECK(lines_of("{capo}\n{-capo}").empty());
+    }
+}
+
 TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene][copyright][show_when][title]")
 {
     // Title boxes reach the frame through the overlay, not the element object

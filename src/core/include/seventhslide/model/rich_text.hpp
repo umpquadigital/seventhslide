@@ -80,8 +80,8 @@ struct TextStyle {
     /// That margin, even of nothing, is the space after the span: where a line
     /// is wrapped any space there is not drawn, and the row may break there.
     bool margin_for_space = false;
-    /// Shown as written whatever case its box is in: a key filled into a
-    /// title (Bb is not BB). Not written to markup.
+    /// Shown as written whatever case its box is in: a key filled in for its
+    /// token (Bb is not BB). Not written to markup.
     bool keep_case = false;
     /// The paragraph's own settings; the same on every run of a line.
     LineFormat line;
