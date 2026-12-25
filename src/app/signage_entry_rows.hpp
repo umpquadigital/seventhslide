@@ -41,7 +41,7 @@ public:
                      std::string program,
                      LibraryOutputs library_outputs);
 
-    /// The program's name and audio fades; a schedule's.
+    /// The program's name; a schedule gives its rows no themes or fades.
     [[nodiscard]] std::optional<RundownHeader> header() override;
     [[nodiscard]] std::vector<model::ServiceItem> list() override;
     [[nodiscard]] std::optional<model::ServiceItem> get(std::int64_t item_id) override;
@@ -54,9 +54,6 @@ public:
     [[nodiscard]] bool remove(const std::vector<std::int64_t>& item_ids) override;
     void reorder(const std::vector<std::int64_t>& item_ids) override;
     void replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows) override;
-
-    /// The entries, in schedule order.
-    [[nodiscard]] std::vector<model::SignageEntry> entries();
 
 private:
     /// The program's id in the library now (a sync may change it).
