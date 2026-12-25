@@ -320,6 +320,39 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     CHECK_FALSE(again.value(QStringLiteral("ok")).toBool());
 }
 
+TEST_CASE("Freeform folders that hold each other go into a file once each", "[freeform-files][app]")
+{
+    const seventhslide::test::TempDir tmp;
+    MemoryFacade facade;
+    auto* repo = facade.freeform_repo();
+    const auto id = facade.library_show().session().outputs().front().id;
+    const auto outer = repo->folders().create("Outer");
+    const auto inner = repo->folders().create("Inner", outer);
+    model::FreeformItem welcome{
+        .name = "Welcome", .folder_id = inner, .document = ff::make_document("Welcome", {id}).to_json()};
+    (void)repo->create_item(welcome);
+    // As two computers' moves, each sound alone, leave them.
+    facade.open_library().database()->exec("UPDATE freeform_folders SET parent_id = " + std::to_string(inner)
+                                           + " WHERE id = " + std::to_string(outer));
+
+    auto& exporter = *facade.exporter();
+    const auto one = QVariant::fromValue<qint64>(outer);
+    const auto both = QVariantList{one, QVariant::fromValue<qint64>(inner)};
+    for (const auto& chosen : {QVariantList{one}, both}) {
+        const auto file = tmp.path / "Folders.ssfb";
+        export_ok(exporter, exporter.exportFreeformFile({}, chosen, url_of(file)));
+        std::string refusal;
+        const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
+        INFO(refusal);
+        REQUIRE(opened);
+        CHECK(opened->manifest.items.size() == 1);
+        REQUIRE(opened->manifest.folders.size() == 2);
+        CHECK(opened->manifest.folders[0].name == "Outer");
+        CHECK(opened->manifest.folders[1].name == "Inner");
+        CHECK(opened->manifest.folders[1].parent == opened->manifest.folders[0].key);
+    }
+}
+
 TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][app]")
 {
     const seventhslide::test::TempDir out;

@@ -204,7 +204,7 @@ MediaBrowserEntries {
                 const suffix = exporter.freeformFileExtension(items.length, folders.length > 0)
                 const filter = qsTr("Freeform files (*%1)").arg(suffix)
                 root.exportToFile(qsTr("Export as a Freeform file"), filter, suffix.slice(1),
-                                  exporter.suggestedFileWith(name, suffix),
+                                  exporter.suggestedFile(name, suffix),
                                   file => exporter.exportFreeformFile(items, folders, file))
             }
         } else if (id === "files" && !root.isItemLibrary) {

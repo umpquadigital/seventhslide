@@ -49,7 +49,6 @@
 
 #include <QBuffer>
 #include <QDir>
-#include <QImageWriter>
 #include <QMetaObject>
 #include <QStandardPaths>
 #include <QUuid>
@@ -95,8 +94,7 @@ namespace fs = std::filesystem;
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
-    QImageWriter writer(&buffer, "png");
-    if (image.isNull() || !writer.write(image)) {
+    if (!image.save(&buffer, "PNG")) {
         return {};
     }
     return bytes;
@@ -509,8 +507,6 @@ struct SheetsJob {
 struct MediaExportFile {
     fs::path source;
     std::string title;
-    /// The library file's extension (``.mp4``), which its copy keeps.
-    std::string extension;
 };
 
 /// A library folder, as a folder of the export, or (the root) the folder
@@ -609,8 +605,9 @@ private:
         }
         // Under the first name free when it is put there, whatever has
         // come into the folder while it copied.
+        const auto extension = file.source.extension().string();
         const auto name = util::place_at_free_name(
-            taken, title_stem(file.title, file.extension), file.extension,
+            taken, title_stem(file.title, extension), extension,
             [&](const std::string& n) { return util::move_new_file_durably(staged, dir / n); });
         if (!name) {
             fs::remove(staged, ec);
@@ -703,12 +700,7 @@ QUrl ExportController::lastFolder() const
     return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
 }
 
-QUrl ExportController::suggestedFile(const QString& title) const
-{
-    return suggestedFileWith(title, QStringLiteral(".zip"));
-}
-
-QUrl ExportController::suggestedFileWith(const QString& title, const QString& extension) const
+QUrl ExportController::suggestedFile(const QString& title, const QString& extension) const
 {
     const auto folder = local_path_from_qml(lastFolder().toString());
     return QUrl::fromLocalFile(path_text(
@@ -816,8 +808,7 @@ try {
     if (job->entries.empty()) {
         return refuse(tr("This service has nothing in it to export."));
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, stills_work(std::move(job), previews_));
+    return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
 }
@@ -843,8 +834,7 @@ try {
             job->entries.push_back({song->title, std::move(*song)});
         }
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, stills_work(std::move(job), previews_));
+    return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
 }
@@ -874,8 +864,7 @@ try {
     if (job->entries.empty()) {
         return refuse(tr("Choose the verses to export."));
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, stills_work(std::move(job), previews_));
+    return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
 }
@@ -933,8 +922,7 @@ try {
     if (job->entries.empty()) {
         return refuse(tr("There is nothing in those folders to export."));
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, stills_work(std::move(job), previews_));
+    return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
 }
@@ -978,8 +966,7 @@ try {
     if (!ids || ids->empty()) {
         return refuse(tr("Choose the songs to export."));
     }
-    auto made = std::make_shared<SheetsJob>();
-    auto* job = made.get();
+    auto job = std::make_shared<SheetsJob>();
     job->options.chords = options.value(QStringLiteral("chords"), true).toBool();
     job->options.order = options.value(QStringLiteral("order")).toString() == QStringLiteral("arranged")
                              ? build::SheetOrder::Arranged
@@ -1011,8 +998,7 @@ try {
         return refuse(tr("Choose the songs to export."));
     }
     const auto folder = job->separate ? job->target : job->target.parent_path();
-    return start(folder, [job = std::shared_ptr<const SheetsJob>(std::move(made)),
-                          &previews = previews_](const ExportProgress& progress) {
+    return start(folder, [job, &previews = previews_](const ExportProgress& progress) {
         return write_song_sheets(*job, previews, progress);
     });
 } catch (const std::exception& ex) {
@@ -1086,8 +1072,7 @@ try {
     const auto media_dir = open_library_.media_root() / db::media_subdir(*mk);
     const auto file_of = [&](const std::string& filename) {
         const auto leaf = util::leaf_filename(filename);
-        return MediaExportFile{media_dir / leaf, media_.title_of(*mk, leaf),
-                               fs::path(leaf).extension().string()};
+        return MediaExportFile{media_dir / leaf, media_.title_of(*mk, leaf)};
     };
     const auto tree = repo->folders(*mk);
     // Each folder once within one chosen: synced folders may hold each other.
@@ -1161,9 +1146,9 @@ namespace {
 }
 
 /// The library's files on their way from another computer among
-/// ``sync_paths`` (``images/<name>``), and its fonts' (when ``fonts``).
+/// ``sync_paths`` (``images/<name>``) and ``fonts``' own.
 [[nodiscard]] QString still_coming(MediaController& media, const std::vector<std::string>& sync_paths,
-                                   const std::vector<db::LibraryFont>* fonts, const fs::path& media_root)
+                                   const std::vector<db::LibraryFont>& fonts, const fs::path& media_root)
 {
     for (const auto& path : sync_paths) {
         if (media.on_its_way(path)) {
@@ -1171,15 +1156,13 @@ namespace {
                                          "Export once they have come.");
         }
     }
-    if (fonts != nullptr) {
-        for (const auto& font : *fonts) {
-            std::error_code ec;
-            const auto sync_path = std::string(model::k_fonts_subdir) + "/" + font.filename;
-            if (!fs::exists(media_root / sync_path, ec) && media.on_its_way(sync_path)) {
-                return ExportController::tr("The library's font “%1” is still on its way from another computer. "
-                                             "Export once it has come, so any words in it are laid out in it.")
-                    .arg(QString::fromStdString(font.family));
-            }
+    for (const auto& font : fonts) {
+        std::error_code ec;
+        const auto sync_path = std::string(model::k_fonts_subdir) + "/" + font.filename;
+        if (!fs::exists(media_root / sync_path, ec) && media.on_its_way(sync_path)) {
+            return ExportController::tr("The library's font “%1” is still on its way from another computer. "
+                                         "Export once it has come, so any words in it are laid out in it.")
+                .arg(QString::fromStdString(font.family));
         }
     }
     return {};
@@ -1266,19 +1249,17 @@ try {
 
     // The folders first, each with all beneath it, so an item chosen and in
     // a folder chosen keeps its folder. A folder inside another chosen is
-    // walked as part of it.
+    // walked as part of it; of two that hold each other (synced folders may),
+    // the first chosen holds the other.
     const auto tree = repo->folders();
-    const std::set<std::int64_t> chosen(folders->begin(), folders->end());
-    const auto inside_chosen = [&](std::int64_t id) {
-        auto at = tree.get(id);
-        for (std::size_t steps = 0; at && at->parent_id && steps < 1000; ++steps) {
-            if (chosen.contains(*at->parent_id)) {
-                return true;
-            }
-            at = tree.get(*at->parent_id);
+    std::set<std::int64_t> inside_chosen;
+    for (const auto id : *folders) {
+        if (!inside_chosen.contains(id)) {
+            const auto ids_below = tree.subtree_ids(id);
+            inside_chosen.insert(ids_below.begin(), ids_below.end());
+            inside_chosen.erase(id);
         }
-        return false;
-    };
+    }
     std::set<std::int64_t> seen;
     std::set<std::int64_t> seen_folders;
     const auto add_folder = [&](const auto& self, std::int64_t folder_id, const std::string& parent) -> void {
@@ -1300,7 +1281,7 @@ try {
         }
     };
     for (const auto id : *folders) {
-        if (!inside_chosen(id)) {
+        if (!inside_chosen.contains(id)) {
             add_folder(add_folder, id, {});
         }
     }
@@ -1321,7 +1302,7 @@ try {
     for (const auto& f : source.fonts) {
         named_fonts.push_back(f.font);
     }
-    if (const auto coming = still_coming(media_, missing, &named_fonts, index.media_root); !coming.isEmpty()) {
+    if (const auto coming = still_coming(media_, missing, named_fonts, index.media_root); !coming.isEmpty()) {
         return refuse(coming);
     }
     for (const auto& [ref, media] : source.media) {
@@ -1336,8 +1317,7 @@ try {
             }
         }
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, [job, &previews = previews_](const ExportProgress& progress) {
+    return start(job->file.parent_path(), [job, &previews = previews_](const ExportProgress& progress) {
         return write_freeform_file(*job, previews, progress);
     });
 } catch (const std::exception& ex) {
@@ -1402,11 +1382,10 @@ try {
             }
         }
     }
-    if (const auto coming = still_coming(media_, sync_paths, &job->fonts, job->media.media_root); !coming.isEmpty()) {
+    if (const auto coming = still_coming(media_, sync_paths, job->fonts, job->media.media_root); !coming.isEmpty()) {
         return refuse(coming);
     }
-    const auto folder = job->file.parent_path();
-    return start(folder, [job, &previews = previews_](const ExportProgress& progress) {
+    return start(job->file.parent_path(), [job, &previews = previews_](const ExportProgress& progress) {
         return write_package_file(*job, previews, progress);
     });
 } catch (const std::exception& ex) {
