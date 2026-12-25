@@ -5,10 +5,11 @@ The area controllers share state (OpenLibrary, PreviewResources, a show's
 session and setup) and announce changes by signals; a show's ShowConsole
 decides what follows within the show, and SessionFacade::wire_controllers what
 follows across the library and its shows. A controller that holds another
-controller is a dependency ALLOWED below has to name. This lists every
-``SomethingController&`` or ``*`` a header in src/app holds or takes, other
-than its own class's, and fails on any not in ALLOWED. It knows a controller
-by that name alone: a class that is one, named otherwise, is not seen.
+controller is a dependency ALLOWED below has to name; an entry that matches
+nothing fails too. This lists every ``SomethingController&`` or ``*`` a header
+in src/app holds or takes, other than its own class's, and fails on any not in
+ALLOWED. It knows a controller by that name alone: a class that is one, named
+otherwise, is not seen.
 
 SessionFacade, the composition root, and main.cpp make them all, and a
 show's ShowEngine and ShowConsole make its own, so they are not checked.
@@ -16,7 +17,7 @@ show's ShowEngine and ShowConsole make its own, so they are not checked.
 import re
 import sys
 
-from _check import blank, report, source_files
+from _check import blank, report, source_files, unused
 
 # Header -> the controllers it may hold, and why.
 ALLOWED = {
@@ -74,6 +75,7 @@ OWN = re.compile(r"^\s*class\s+(\w+)\b[^;]*$", re.MULTILINE)
 
 def main() -> int:
     problems = []
+    used = set()
     for rel, text in source_files(["src/app"], {".hpp"}):
         name = rel.rsplit("/", 1)[-1]
         if name in SKIPPED:
@@ -81,8 +83,13 @@ def main() -> int:
         text = blank(text, strings=False)
         own = set(OWN.findall(text))
         held = set(HELD.findall(text)) - own
-        for controller in sorted(held - ALLOWED.get(name, set())):
-            problems.append(f"{rel}: holds {controller}")
+        for controller in sorted(held):
+            if controller in ALLOWED.get(name, set()):
+                used.add((name, controller))
+            else:
+                problems.append(f"{rel}: holds {controller}")
+    problems += unused("controller_deps.py", [f"{h}: {c}" for h, allowed in ALLOWED.items()
+                                              for c in sorted(allowed) if (h, c) not in used])
     return report("controller dependencies", problems)
 
 
