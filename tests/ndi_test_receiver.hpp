@@ -11,6 +11,8 @@
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -175,10 +177,9 @@ public:
     };
 
     /// Every frame for ``duration`` (connected with ``video`` for pictures),
-    /// calling ``between`` after each short wait so the caller's event loop,
-    /// which sends the pictures, runs.
-    template <typename Between>
-    Seen watch(std::chrono::milliseconds duration, Between between)
+    /// running the event loop, which sends the pictures, after each short
+    /// wait.
+    Seen watch(std::chrono::milliseconds duration)
     {
         Seen out;
         const auto until = std::chrono::steady_clock::now() + duration;
@@ -199,7 +200,7 @@ public:
                 ++out.audio_frames;
                 api_->recv_free_audio_v3(recv_, &audio);
             }
-            between();
+            QCoreApplication::processEvents();
         }
         return out;
     }

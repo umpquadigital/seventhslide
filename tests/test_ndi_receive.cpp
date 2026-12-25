@@ -24,12 +24,7 @@
 using seventhslide::render::NdiFinder;
 using seventhslide::render::NdiReceiver;
 using seventhslide::render::NdiSink;
-
-namespace {
-
 using seventhslide::test::wait_until;
-
-} // namespace
 
 TEST_CASE("NDI from this machine is found and received, picture and sound",
           "[render][ndi][live][receive]")
@@ -111,8 +106,6 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
         10000));
     CHECK(left < 0.55f);
     CHECK(std::abs(right - left / 2.0f) < 0.02f);
-
-    sink.stop();
 }
 
 TEST_CASE("NDI receiving without a runtime that receives finds nothing", "[render][ndi]")
