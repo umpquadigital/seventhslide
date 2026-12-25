@@ -4,16 +4,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "real_ffmpeg.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/ytdlp.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
-
-#include <QProcess>
-#include <QString>
-#include <QStringList>
 
 #include <algorithm>
 #include <filesystem>
@@ -24,6 +21,7 @@
 
 namespace fs = std::filesystem;
 using namespace seventhslide::media;
+using seventhslide::test::run_tool;
 
 namespace {
 
@@ -240,33 +238,18 @@ TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")
     if (!ytdlp || !ffmpeg) {
         SKIP("no yt-dlp and ffmpeg here");
     }
-    const auto run = [](const fs::path& program, const std::vector<std::string>& args,
-                        std::string* out) {
-        QProcess p;
-        QStringList list;
-        for (const auto& a : args) {
-            list << QString::fromStdString(a);
-        }
-        p.start(QString::fromStdString(program.string()), list);
-        REQUIRE(p.waitForFinished(120000));
-        *out = p.readAllStandardOutput().toStdString();
-        INFO(p.readAllStandardError().toStdString());
-        return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
-    };
     const seventhslide::test::TempDir tmp;
     const fs::path clip = tmp.path / "clip.mp4";
-    std::string ignored;
-    REQUIRE(run(ffmpeg->path,
-                {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=10",
-                 "-pix_fmt", "yuv420p", clip.string()},
-                &ignored));
+    REQUIRE(run_tool(ffmpeg->path,
+                     {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=10",
+                      "-pix_fmt", "yuv420p", clip.string()}));
     const std::string url = "file://" + clip.string();
 
     // A file:// link needs yt-dlp's own permission, given only here.
     auto lookup = ytdlp_lookup_args(url);
     lookup.insert(lookup.begin(), "--enable-file-urls");
     std::string json;
-    REQUIRE(run(ytdlp->path, lookup, &json));
+    REQUIRE(run_tool(ytdlp->path, lookup, &json));
     const auto info = parse_ytdlp_info(json);
     REQUIRE(info.has_value());
     CHECK_FALSE(info->playlist);
@@ -276,7 +259,7 @@ TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")
     auto download = ytdlp_download_args(url, DownloadChoice{}, out, ffmpeg->path);
     download.insert(download.begin(), "--enable-file-urls");
     std::string printed;
-    REQUIRE(run(ytdlp->path, download, &printed));
+    REQUIRE(run_tool(ytdlp->path, download, &printed));
     std::optional<std::pair<std::string, fs::path>> file;
     YtdlpProgress progress;
     std::optional<double> last;
