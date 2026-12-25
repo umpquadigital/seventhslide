@@ -126,7 +126,6 @@ Rectangle {
                 return
             }
             field.clearFocus()
-            event.accepted = true
             field.escaped()
         }
         Keys.onUpPressed: function (event) {
