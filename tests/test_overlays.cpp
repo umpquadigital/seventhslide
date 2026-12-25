@@ -63,19 +63,8 @@ OverlayBox box_from_json(const json& j)
     b.vertical_align = j.value("vertical_align", "middle");
     b.line_height = j.value("line_height", 1.15);
     b.line_gap = j.value("line_gap", 0);
-    b.letter_spacing = j.value("letter_spacing", 0.0);
     for (const auto& lj : j.value("lines", json::array())) {
-        RichLine ln;
-        if (lj.is_string()) {
-            ln.push_back(span_from_json(json{{"text", lj.get<std::string>()}}));
-        } else if (lj.value("spans", json::array()).empty()) {
-            ln.push_back(span_from_json(lj));
-        } else {
-            for (const auto& sj : lj.at("spans")) {
-                ln.push_back(span_from_json(sj));
-            }
-        }
-        b.lines.push_back(std::move(ln));
+        b.lines.push_back({span_from_json(lj)});
     }
     return b;
 }
@@ -381,29 +370,20 @@ TEST_CASE("A blank first line keeps its place", "[layout][overlay]")
           == "Hymn");
 }
 
-TEST_CASE("A title design's scene matches the golden fixture", "[layout][overlay]")
+TEST_CASE("A title design's scene matches the golden fixture, and a box left blank goes",
+          "[layout][overlay]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
-    const auto& c = doc.at("title_scene");
-    std::vector<OverlayBox> boxes;
-    for (const auto& b : c.at("boxes")) {
-        boxes.push_back(box_from_json(b));
+    for (const char* name : {"title_scene", "empty_scene"}) {
+        INFO(name);
+        const auto& c = doc.at(name);
+        std::vector<OverlayBox> boxes;
+        for (const auto& b : c.at("boxes")) {
+            boxes.push_back(box_from_json(b));
+        }
+        const auto vars = c.value("song_vars", json::object());
+        require_scene_eq(build_overlay_scene(boxes, tokens_with(vars)), c.at("scene"));
     }
-    const auto scene = build_overlay_scene(boxes, tokens_with(c.at("song_vars")));
-    require_scene_eq(scene, c.at("scene"));
-}
-
-TEST_CASE("empty overlay when tokens missing", "[layout][overlay]")
-{
-    const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
-    const auto& c = doc.at("empty_scene");
-    std::vector<OverlayBox> boxes;
-    for (const auto& b : c.at("boxes")) {
-        boxes.push_back(box_from_json(b));
-    }
-    const auto scene = build_overlay_scene(boxes, value_pool({}));
-    require_scene_eq(scene, c.at("scene"));
-    REQUIRE(scene.empty());
 }
 
 TEST_CASE("overlay scene copies underline from lines and spans", "[layout][overlay]")

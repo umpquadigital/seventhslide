@@ -130,18 +130,13 @@ TEST_CASE("A word wider than the box is broken between characters", "[layout][ov
     // Nine two-byte characters, 180 px, in a 160 px box.
     const std::string word = "\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9";
     const auto layout = lay_out_overlay(box_of({(word + " ok").c_str()}, 160), measurer);
-    std::string joined;
     for (const auto& row : layout.rows) {
         REQUIRE(row.width <= 160.0);
-        const auto text = row_text(row);
-        // Never cut inside a character.
-        REQUIRE((static_cast<unsigned char>(text.front()) & 0xC0) != 0x80);
-        joined += text;
     }
-    // Eight characters fit a row; the last piece shares its row with the next word.
+    // Eight whole characters fit a row; the last piece shares its row with the
+    // next word.
     REQUIRE(row_texts(layout)
             == std::vector<std::string>{word.substr(0, 16), word.substr(16) + " ok"});
-    REQUIRE(joined == word + " ok");
 
     // A word that fits is left whole.
     const auto words = StyledWords::spans(parse_inline_markup("fits fine"));

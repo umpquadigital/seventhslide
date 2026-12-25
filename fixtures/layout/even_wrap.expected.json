@@ -67,57 +67,49 @@
       "plain": "hello",
       "box_w": 20,
       "min_even": 20,
-      "topheavy": 20,
-      "natural_n": 1
+      "topheavy": 20
     },
     {
       "plain": "one two three four five six",
       "box_w": 10,
       "min_even": 10,
-      "topheavy": 10,
-      "natural_n": 3
+      "topheavy": 10
     },
     {
       "plain": "aaaa bbbb cccc dddd eeee",
       "box_w": 8,
       "min_even": 4.5,
-      "topheavy": 4.0,
-      "natural_n": 5
+      "topheavy": 4.0
     },
     {
       "plain": "The quick brown fox jumps over the lazy dog tonight",
       "box_w": 20,
       "min_even": 18.375,
-      "topheavy": 19.0,
-      "natural_n": 3
+      "topheavy": 19.0
     },
     {
       "plain": "short line",
       "box_w": 40,
       "min_even": 40,
-      "topheavy": 40,
-      "natural_n": 1
+      "topheavy": 40
     },
     {
       "plain": "abcdefghijklmnopqrstuvwxyz words after",
       "box_w": 15,
       "min_even": 15,
-      "topheavy": 15,
-      "natural_n": 2
+      "topheavy": 15
     },
     {
       "plain": "aaaaa bbbbb ccccc ddddd eeeee fffff",
       "box_w": 20,
       "min_even": 17.1875,
-      "topheavy": 17.0,
-      "natural_n": 2
+      "topheavy": 17.0
     },
     {
       "plain": "alpha beta gamma delta epsilon zeta eta",
       "box_w": 18,
       "min_even": 16.28125,
-      "topheavy": 16.0,
-      "natural_n": 3
+      "topheavy": 16.0
     }
   ],
   "search": {

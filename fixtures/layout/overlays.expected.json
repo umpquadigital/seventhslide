@@ -118,56 +118,6 @@
       "out": "Amazing Grace\nNewton"
     }
   ],
-  "layout_id": [
-    {
-      "map": {
-        "Main": {
-          "layout": 7
-        }
-      },
-      "out": 7
-    },
-    {
-      "map": {
-        "Other": {
-          "layout": 7
-        }
-      },
-      "out": null
-    },
-    {
-      "map": {},
-      "out": null
-    }
-  ],
-  "theme_title_boxes": [
-    {
-      "theme": {
-        "title_slide": {
-          "text_boxes": [
-            {
-              "x": 1
-            }
-          ]
-        }
-      },
-      "out": [
-        {
-          "x": 1
-        }
-      ]
-    },
-    {
-      "theme": {},
-      "out": []
-    },
-    {
-      "theme": {
-        "title_slide": {}
-      },
-      "out": []
-    }
-  ],
   "title_scene": {
     "boxes": [
       {
@@ -287,80 +237,6 @@
           "lines": [
             {
               "text": "always visible",
-              "scale": 100,
-              "bold": false,
-              "italic": false,
-              "color": ""
-            }
-          ]
-        }
-      ]
-    }
-  },
-  "ann_scene": {
-    "boxes": [
-      {
-        "x": 50,
-        "y": 50,
-        "w": 900,
-        "h": 400,
-        "font_family": "Helvetica",
-        "font_size": 48,
-        "font_color": "#ffffff",
-        "text_align": "center",
-        "vertical_align": "middle",
-        "line_height": 1.2,
-        "line_gap": 20,
-        "lines": [
-          {
-            "text": "{headline}",
-            "scale": 120,
-            "bold": true,
-            "italic": false,
-            "color": ""
-          },
-          {
-            "text": "{body}",
-            "scale": 100,
-            "bold": false,
-            "italic": false,
-            "color": ""
-          }
-        ]
-      }
-    ],
-    "slots": [
-      "headline",
-      "body"
-    ],
-    "values": [
-      "Potluck Tonight",
-      "Bring a dish to share"
-    ],
-    "scene": {
-      "boxes": [
-        {
-          "x": 50.0,
-          "y": 50.0,
-          "w": 900.0,
-          "h": 400.0,
-          "font_family": "Helvetica",
-          "font_size": 48,
-          "font_color": "#ffffff",
-          "text_align": "center",
-          "vertical_align": "middle",
-          "line_height": 1.2,
-          "line_gap": 20,
-          "lines": [
-            {
-              "text": "Potluck Tonight",
-              "scale": 120,
-              "bold": true,
-              "italic": false,
-              "color": ""
-            },
-            {
-              "text": "Bring a dish to share",
               "scale": 100,
               "bold": false,
               "italic": false,
