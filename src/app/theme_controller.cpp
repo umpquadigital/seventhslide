@@ -166,15 +166,10 @@ model::OutputConfig* ThemeController::find_output_mutable(const QString& name)
     return model::find_output_by_name(session_.outputs(), name.toStdString());
 }
 
-void ThemeController::save_outputs() const
-{
-    setup_.save_outputs(session_.outputs());
-}
-
 QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::OutputConfig before)
 {
     try {
-        save_outputs();
+        setup_.save_outputs(session_.outputs());
         return {};
     } catch (const std::exception& ex) {
         oc = std::move(before);
@@ -420,12 +415,15 @@ try {
     if (oc == nullptr) {
         return refusal::output_gone();
     }
+    auto before = *oc;
     const auto result = theme::set_category_default(
         *oc, category.toStdString(), field.toStdString(), theme_id.toStdString());
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
-    save_outputs();
+    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
+        return why;
+    }
     emit outputsEdited();
     library_changed();
     return {};

@@ -156,4 +156,14 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
         CHECK(session.outputs().front().song_themes.size()
               == setup.outputs.front().song_themes.size());
     }
+
+    SECTION("a setup that refuses to keep a default says why, and the output keeps the one it had")
+    {
+        const auto main = QStringLiteral("Main");
+        const auto before = themes.categoryDefaults(main);
+        setup.refuse = true;
+        CHECK_FALSE(themes.setDefault(main, QStringLiteral("song"), QStringLiteral("theme"),
+                                      QString::fromStdString(id)).isEmpty());
+        CHECK(themes.categoryDefaults(main) == before);
+    }
 }
