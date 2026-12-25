@@ -78,9 +78,8 @@ TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]
 {
     FakeBridge bridge;
     const auto out = protocol::dispatch(bridge, "deleteEverything", {}, bridge.view);
-    REQUIRE_FALSE(out.result.ok);
-    CHECK(out.result.code == ErrorCode::UnknownCommand);
-    REQUIRE(out.dirty.empty());
+    REQUIRE_FALSE(out.ok);
+    CHECK(out.code == ErrorCode::UnknownCommand);
     // Crucially, the bridge was never consulted.
     REQUIRE(bridge.invoked.empty());
 }
@@ -92,11 +91,10 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
     /// What ``name`` is refused for, before the bridge hears of it.
     const auto refused = [&bridge](const char* name, const nlohmann::json& args) {
         const auto out = protocol::dispatch(bridge, name, args, bridge.view);
-        CHECK_FALSE(out.result.ok);
-        CHECK(out.result.code == ErrorCode::InvalidArgs);
-        CHECK(out.dirty.empty());
+        CHECK_FALSE(out.ok);
+        CHECK(out.code == ErrorCode::InvalidArgs);
         CHECK(bridge.invoked.empty());
-        return out.result.error;
+        return out.error;
     };
 
     SECTION("missing required argument")
@@ -125,7 +123,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
               == "argument 'items' must be an array of strings");
         const auto out = protocol::dispatch(bridge, "rundown.reorder",
                                             {{"items", {"c3", "a1", "b2"}}}, bridge.view);
-        CHECK(out.result.ok);
+        CHECK(out.ok);
         CHECK(bridge.invoked.size() == 1);
     }
 
@@ -149,7 +147,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
               == "argument 'side' must be one of 'program', 'preview', 'either'");
         REQUIRE(protocol::dispatch(bridge, "stack.clear", {{"stack", "main"}, {"side", "either"}},
                                    bridge.view)
-                    .result.ok);
+                    .ok);
         CHECK(bridge.invoked.size() == 1);
     }
 
@@ -180,7 +178,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         CHECK(refused("song.create", role("lyrics"))
               == "argument 'authors[0].roles[0].type' must be one of 'words', 'music', "
                  "'translation', 'arrangement', 'other'");
-        CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).result.ok);
+        CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).ok);
     }
 
     SECTION("bible.suggestBooks is a read-only lookup")
@@ -188,9 +186,8 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         const auto out = protocol::dispatch(
             bridge, "bible.suggestBooks", {{"reference", "Reve 3"}, {"bible", "0b1e"}},
             bridge.view);
-        REQUIRE(out.result.ok);
+        REQUIRE(out.ok);
         REQUIRE(bridge.invoked == std::vector<std::string>{"bible.suggestBooks"});
-        REQUIRE(out.dirty.empty());
     }
 }
 
@@ -201,9 +198,9 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         FakeBridge bridge;
         const auto out =
             protocol::dispatch(bridge, "slide.goTo", {{"line", line}}, bridge.view);
-        CHECK(bridge.invoked.size() == (out.result.ok ? 1U : 0U));
-        CHECK(out.result.error == (out.result.ok ? "" : "argument 'line' must be an integer"));
-        return out.result.ok;
+        CHECK(bridge.invoked.size() == (out.ok ? 1U : 0U));
+        CHECK(out.error == (out.ok ? "" : "argument 'line' must be an integer"));
+        return out.ok;
     };
     // An index fits an int. As a client's arrive, parsed from the text: one
     // with no sign is held unsigned, so the largest is tried too.
@@ -221,31 +218,26 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
     CHECK_FALSE(taken(4294967297));
 }
 
-TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[remote]")
+TEST_CASE("Protocol: a valid command reaches the bridge", "[remote]")
 {
     FakeBridge bridge;
     const auto out = protocol::dispatch(bridge, "slide.goTo", {{"line", 4}}, bridge.view);
 
-    REQUIRE(out.result.ok);
+    REQUIRE(out.ok);
     REQUIRE(bridge.invoked == std::vector<std::string>{"slide.goTo"});
     REQUIRE(bridge.last_args.at("line") == 4);
-    REQUIRE_FALSE(out.dirty.empty());
-    REQUIRE(std::find(out.dirty.begin(), out.dirty.end(), Section::Program)
-            != out.dirty.end());
 }
 
-TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
+TEST_CASE("Protocol: a command the bridge refuses says why", "[remote]")
 {
     FakeBridge bridge;
     bridge.refuses = true;
     const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
 
-    REQUIRE_FALSE(out.result.ok);
-    REQUIRE(out.result.error == "Nothing is live on that stack.");
-    CHECK(out.result.code == ErrorCode::Refused);
+    REQUIRE_FALSE(out.ok);
+    REQUIRE(out.error == "Nothing is live on that stack.");
+    CHECK(out.code == ErrorCode::Refused);
     REQUIRE(bridge.invoked.size() == 1);
-    // Nothing changed, so nothing should be broadcast.
-    REQUIRE(out.dirty.empty());
 }
 
 TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
@@ -289,10 +281,9 @@ TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]
     bridge.throws = true;
     const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
 
-    REQUIRE_FALSE(out.result.ok);
-    REQUIRE(out.result.error.find("database is locked") != std::string::npos);
-    CHECK(out.result.code == ErrorCode::Failed);
-    REQUIRE(out.dirty.empty());
+    REQUIRE_FALSE(out.ok);
+    REQUIRE(out.error.find("database is locked") != std::string::npos);
+    CHECK(out.code == ErrorCode::Failed);
 }
 
 TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
@@ -365,7 +356,7 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
         REQUIRE(d.message);
         FakeBridge bridge;
         const auto out = protocol::dispatch(bridge, d.message->name, d.message->args, bridge.view);
-        REQUIRE_FALSE(out.result.ok);
+        REQUIRE_FALSE(out.ok);
         REQUIRE(bridge.invoked.empty());
     }
 }

@@ -11,34 +11,17 @@
 #include <cstdint>
 #include <exception>
 #include <limits>
+#include <utility>
 
 namespace seventhslide::remote::protocol {
 
 namespace {
 
 using C = Command;
-using S = Section;
 using A = ArgType;
-
-/// Navigation inside the current item, on either side.
-const std::vector<S> k_nav{S::Program, S::ProgramImages, S::Preview, S::PreviewImages};
-/// Something new went live on a stack, or was cued in its Preview: the
-/// rundown's live and cued rows may move with it.
-const std::vector<S> k_live{S::Stacks,        S::Rundown, S::AutoAdvance,  S::Program,
-                            S::ProgramLines,  S::ProgramImages, S::Preview, S::PreviewLines,
-                            S::PreviewImages};
-/// Media transport, on either side.
-const std::vector<S> k_media{S::Program, S::Preview};
-/// Blank / freeze.
-const std::vector<S> k_mask{S::Show, S::Outputs, S::Stacks};
-/// The rundown changed shape.
-const std::vector<S> k_rundown{S::Rundown};
 
 std::vector<CommandSpec> build_table()
 {
-    /// Wholesale change - a different service, or another tab.
-    const std::vector<S>& everything = all_sections();
-
     // The stack a command works where one may be left out.
     const ArgSpec at_stack{"stack", A::String, false,
                            "The stack. Without it, the connection's tab, or the console's over "
@@ -147,71 +130,66 @@ std::vector<CommandSpec> build_table()
     return {
         // ---- moving through what is showing ----
         {C::SlideNext, "slide.next", {at_stack, side}, Scope::Control,
-         "Go to the next slide, or the next build on it. At the end, nothing happens.", k_nav},
+         "Go to the next slide, or the next build on it. At the end, nothing happens."},
         {C::SlidePrevious, "slide.previous", {at_stack, side}, Scope::Control,
-         "Go back one slide or build. At the start, nothing happens.", k_nav},
+         "Go back one slide or build. At the start, nothing happens."},
         {C::SlideGoTo, "slide.goTo",
          {{"line", A::Int, true, "The line, or the picture in a picture folder, counted from 0."},
           {"step", A::Int, false,
            "The build on the line, counted from 0, gone to at once."},
           at_stack, side},
          Scope::Control,
-         "Go to a line, or to a picture in a picture folder, or to a build on a line.", k_nav},
+         "Go to a line, or to a picture in a picture folder, or to a build on a line."},
         {C::PlaybackPlay, "playback.play", {at_stack, side}, Scope::Control,
-         "Play the video or sound.", k_media},
-        {C::PlaybackPause, "playback.pause", {at_stack, side}, Scope::Control, "Pause it.",
-         k_media},
+         "Play the video or sound."},
+        {C::PlaybackPause, "playback.pause", {at_stack, side}, Scope::Control, "Pause it."},
         {C::PlaybackSeek, "playback.seek",
          {{"positionSec", A::Number, true, "The time to move to, in seconds."}, at_stack, side},
-         Scope::Control, "Move to a time in it.", k_media},
+         Scope::Control, "Move to a time in it."},
         {C::PlaybackRestart, "playback.restart", {at_stack, side}, Scope::Control,
-         "Play it from the start.", k_media},
+         "Play it from the start."},
         {C::WebPageBack, "webPage.back", {at_stack}, Scope::Control,
-         "Go back to the page before.", {S::Program}},
+         "Go back to the page before."},
         {C::WebPageReload, "webPage.reload", {at_stack}, Scope::Control,
-         "Load the live page again.", {S::Program}},
+         "Load the live page again."},
 
         // ---- the whole show ----
         {C::ShowBlank, "show.blank", {on}, Scope::Control,
-         "Blank every output that is not exempt.", k_mask},
+         "Blank every output that is not exempt."},
         {C::ShowFreeze, "show.freeze", {on}, Scope::Control,
-         "Freeze every output that is not exempt.", k_mask},
+         "Freeze every output that is not exempt."},
         {C::ShowClearBlankFreeze, "show.clearBlankFreeze", {}, Scope::Control,
-         "Lift every blank and freeze, on outputs and stacks.", k_mask},
-        {C::ShowClear, "show.clear", {}, Scope::Control, "Clear every stack.", everything},
+         "Lift every blank and freeze, on outputs and stacks."},
+        {C::ShowClear, "show.clear", {}, Scope::Control, "Clear every stack."},
         // This computer's, as Transition's menu on the console sets it.
         {C::ShowSetTakeFade, "show.setTakeFade",
          {{"durationMs", A::Int, true, "The length, in milliseconds."}},
-         Scope::Control, "Set how long this computer's Fade takes.", {S::Show}},
+         Scope::Control, "Set how long this computer's Fade takes."},
         {C::ShowSetLive, "show.setLive", {switched}, Scope::Setup,
          "Turn the console's Live button on or off. Off, no destination sends but those that "
-         "ignore it.", {S::Destinations}},
+         "ignore it."},
 
         // ---- one output ----
-        {C::OutputBlank, "output.blank", {output, on}, Scope::Control, "Blank one output.",
-         k_mask},
-        {C::OutputFreeze, "output.freeze", {output, on}, Scope::Control, "Freeze one output.",
-         k_mask},
+        {C::OutputBlank, "output.blank", {output, on}, Scope::Control, "Blank one output."},
+        {C::OutputFreeze, "output.freeze", {output, on}, Scope::Control, "Freeze one output."},
         {C::OutputSetGain, "output.setGain", {output, gain}, Scope::Control,
-         "Set the level of an output's sound.", {S::Mixer}},
-        {C::OutputMute, "output.mute", {output, on}, Scope::Control, "Mute an output's sound.",
-         {S::Mixer}},
+         "Set the level of an output's sound."},
+        {C::OutputMute, "output.mute", {output, on}, Scope::Control, "Mute an output's sound."},
         {C::OutputListen, "output.listen", {output, on}, Scope::Control,
-         "Hear an output's sound on this computer's Listen.", {S::Mixer}},
+         "Hear an output's sound on this computer's Listen."},
         {C::OutputSetOn, "output.setOn", {output, switched}, Scope::Setup,
-         "Switch an output on or off on this computer. One output is always on.", everything},
+         "Switch an output on or off on this computer. One output is always on."},
 
         // ---- one destination: where an output goes ----
         {C::DestinationSetOn, "destination.setOn",
          {{"destination", A::String, true, "The destination's id."}, switched}, Scope::Setup,
          "Switch a destination on or off. On, it takes its screen or device from any other "
-         "destination.", {S::Destinations}},
+         "destination."},
 
         // ---- one stack ----
         {C::StackBlank, "stack.blank", {stack, side, on}, Scope::Control,
-         "Blank one stack, or what is cued on it.", {S::Stacks}},
-        {C::StackFreeze, "stack.freeze", {stack, on}, Scope::Control, "Freeze one stack.",
-         {S::Stacks}},
+         "Blank one stack, or what is cued on it."},
+        {C::StackFreeze, "stack.freeze", {stack, on}, Scope::Control, "Freeze one stack."},
         // The take: by the theme's transition, or by the one named.
         {C::StackTake, "stack.take",
          {stack,
@@ -225,188 +203,180 @@ std::vector<CommandSpec> build_table()
           {"easing", A::String, false, "How transition moves: ease_in_out without it.",
            {"ease_in_out", "linear"}}},
          Scope::Control,
-         "Take what is cued live. What was live goes back to the Preview.", everything},
+         "Take what is cued live. What was live goes back to the Preview."},
         {C::StackClear, "stack.clear",
          {stack,
           {"side", A::String, false,
            "What is live (program, the default), what is cued (preview), or what is live and, "
            "with nothing live, what is cued (either).",
            {"program", "preview", "either"}}},
-         Scope::Control, "Clear what is live on a stack, or what is cued.", k_live},
+         Scope::Control, "Clear what is live on a stack, or what is cued."},
         {C::StackSetAutoAdvance, "stack.setAutoAdvance",
          {stack,
           {"enabled", A::Bool, false, "Whether it runs."},
           {"intervalSec", A::Int, false, "How long each slide stays, in seconds: 1 to 3600."},
           {"loop", A::Bool, false, "At the end, start again."}},
          Scope::Control,
-         "Change a stack's auto-advance. What is left out stays as it is.", {S::AutoAdvance}},
+         "Change a stack's auto-advance. What is left out stays as it is."},
         {C::StackSetGain, "stack.setGain", {stack, sound_side, gain}, Scope::Control,
-         "Set the level of a stack's sound.", {S::Mixer}},
+         "Set the level of a stack's sound."},
         {C::StackMute, "stack.mute", {stack, sound_side, on}, Scope::Control,
-         "Mute a stack's sound.", {S::Mixer}},
+         "Mute a stack's sound."},
         {C::StackListen, "stack.listen", {stack, sound_side, on}, Scope::Control,
-         "Hear a stack's sound on this computer's Listen.", {S::Mixer}},
+         "Hear a stack's sound on this computer's Listen."},
 
         // ---- the stack a connection follows ----
         {C::TabSelect, "tab.select", {stack}, Scope::Read,
-         "Choose the stack this connection follows. WebSocket only.", everything},
+         "Choose the stack this connection follows. WebSocket only."},
 
         // ---- library: play only, never change ----
-        {C::SongPlay, "song.play", {song, to_stack, live}, Scope::Control, "Play a song.",
-         k_live},
+        {C::SongPlay, "song.play", {song, to_stack, live}, Scope::Control, "Play a song."},
         {C::BiblePlay, "bible.play",
          {bible, book, chapter, verse_start, verse_end, to_stack, live}, Scope::Control,
-         "Play a Bible passage.", k_live},
+         "Play a Bible passage."},
         {C::FreeformPlay, "freeform.play", {freeform, to_stack, live}, Scope::Control,
-         "Play a Freeform item.", k_live},
+         "Play a Freeform item."},
         {C::ImagePlay, "image.play", {filename, to_stack, live}, Scope::Control,
-         "Show an image.", k_live},
+         "Show an image."},
         {C::ImageFolderPlay, "imageFolder.play",
          {folder, {"line", A::Int, false, "The picture to start at, counted from 0."}, to_stack,
           live},
-         Scope::Control, "Show a folder of images.", k_live},
+         Scope::Control, "Show a folder of images."},
         {C::VideoPlay, "video.play", {filename, loop, to_stack, live}, Scope::Control,
-         "Play a video.", k_live},
+         "Play a video."},
         {C::AudioPlay, "audio.play", {filename, loop, to_stack, live}, Scope::Control,
-         "Play a sound.", k_live},
+         "Play a sound."},
         {C::WebPagePlay, "webPage.play", {page, to_stack, live}, Scope::Control,
-         "Show a web page.", k_live},
+         "Show a web page."},
         {C::LiveSourcePlay, "liveSource.play", {source, to_stack, live}, Scope::Control,
-         "Show a live source.", k_live},
+         "Show a live source."},
         {C::BibleResolve, "bible.resolve",
          {bible, {"reference", A::String, true, "The reference, as typed."}}, Scope::Read,
-         "Read a typed reference and return its passage.", {}},
+         "Read a typed reference and return its passage."},
         {C::BibleSuggestBooks, "bible.suggestBooks",
          {bible, {"reference", A::String, true, "The reference, as typed so far."}}, Scope::Read,
-         "Return the books a reference being typed could mean.", {}},
+         "Return the books a reference being typed could mean."},
 
         // ---- the library's songs: read and change ----
-        {C::SongGet, "song.get", {song}, Scope::Read, "Return a song, words and all.", {}},
+        {C::SongGet, "song.get", {song}, Scope::Read, "Return a song, words and all."},
         {C::SongCreate, "song.create",
          with({required(song_title), required(lyrics), required(verse_order)}, song_details),
-         Scope::Library, "Add a song to the library.", {}},
+         Scope::Library, "Add a song to the library."},
         {C::SongUpdate, "song.update", with({song, song_title, lyrics, verse_order}, song_details),
-         Scope::Library, "Change a song of the library. What is left out stays as it is.", {}},
-        {C::SongDelete, "song.delete", {song}, Scope::Library, "Delete a song from the library.",
-         {}},
+         Scope::Library, "Change a song of the library. What is left out stays as it is."},
+        {C::SongDelete, "song.delete", {song}, Scope::Library, "Delete a song from the library."},
 
         // ---- the library's web pages: read and change ----
-        {C::WebPageGet, "webPage.get", {page}, Scope::Read, "Return a web page's details.", {}},
+        {C::WebPageGet, "webPage.get", {page}, Scope::Read, "Return a web page's details."},
         {C::WebPageCreate, "webPage.create",
          with(with({{"url", A::String, true, "Its address, http or https."}}, page_details),
               {{"folder", A::String, false, "The folder's id. Without it, the top level."}}),
-         Scope::Library, "Add a web page to the library.", {}},
+         Scope::Library, "Add a web page to the library."},
         {C::WebPageUpdate, "webPage.update",
          with({page, {"url", A::String, false, "Its address, http or https."}}, page_details),
-         Scope::Library, "Change a web page of the library. What is left out stays as it is.", {}},
+         Scope::Library, "Change a web page of the library. What is left out stays as it is."},
         {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
-         "Delete a web page from the library.", {}},
+         "Delete a web page from the library."},
 
         // ---- services ----
-        {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service.",
-         everything},
-        {C::ServiceClose, "service.close", {}, Scope::Control, "Close the open service.",
-         everything},
+        {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service."},
+        {C::ServiceClose, "service.close", {}, Scope::Control, "Close the open service."},
         // On the console a new service opens, which clears every stack. Making
         // one here runs no show, so it needs only the rundown scope.
         {C::ServiceCreate, "service.create",
          {{"name", A::String, true, "Its name."}}, Scope::Rundown,
-         "Make an empty service, dated now. It does not open.", {}},
+         "Make an empty service, dated now. It does not open."},
         {C::ServiceDuplicate, "service.duplicate",
          {service, {"name", A::String, true, "The copy's name."}}, Scope::Rundown,
-         "Copy a service with all its items. The copy is dated now, and does not open.", {}},
+         "Copy a service with all its items. The copy is dated now, and does not open."},
         {C::ServiceRename, "service.rename",
          {service, {"name", A::String, true, "Its new name."}}, Scope::Rundown,
-         "Rename a service.", k_rundown},
+         "Rename a service."},
         {C::ServiceSetDate, "service.setDate",
          {service,
           {"serviceAt", A::String, true,
            "When it is held, as 2026-12-24T19:00:00, in this computer's time. Empty for no "
            "date."}},
-         Scope::Rundown, "Set when a service is held.", {}},
+         Scope::Rundown, "Set when a service is held."},
         {C::ServiceSetTags, "service.setTags",
          {service, {"tags", A::StringArray, true, "Every tag it is to have; empty for none."}},
-         Scope::Rundown, "Set a service's tags.", {}},
-        {C::ServiceDelete, "service.delete", {service}, Scope::Rundown, "Delete a service.",
-         everything},
+         Scope::Rundown, "Set a service's tags."},
+        {C::ServiceDelete, "service.delete", {service}, Scope::Rundown, "Delete a service."},
 
         // ---- a service's section: the items under a divider ----
         {C::SectionPlay, "section.play", {divider}, Scope::Control,
          "Play the items under a divider, one after another. They go live at once, past a "
-         "stack's Preview. A section that plays already plays on.", everything},
+         "stack's Preview. A section that plays already plays on."},
         {C::SectionStop, "section.stop", {divider}, Scope::Control,
-         "Stop playing the items under a divider. What is live stays.", everything},
+         "Stop playing the items under a divider. What is live stays."},
 
         // ---- the open service's rundown ----
         {C::RundownPlay, "rundown.play",
          {item, {"line", A::Int, false, "The line to start at, counted from 0."},
           to_stack, live},
-         Scope::Control, "Play an item. A divider is refused.", everything},
+         Scope::Control, "Play an item. A divider is refused."},
         {C::RundownNext, "rundown.next", {at_stack, live}, Scope::Control,
          "Play the item after the one live on a stack: the next one in the rundown that "
          "plays there, past dividers. Refused when there is none, or when nothing of the "
-         "service is live there.", everything},
+         "service is live there."},
         {C::RundownPrevious, "rundown.previous", {at_stack, live}, Scope::Control,
          "Play the item before the one live on a stack: the one before it in the rundown "
          "that plays there, past dividers. Refused when there is none, or when nothing of the "
-         "service is live there.", everything},
-        {C::RundownAddSong, "rundown.addSong", {song, index}, Scope::Rundown, "Add a song.",
-         k_rundown},
+         "service is live there."},
+        {C::RundownAddSong, "rundown.addSong", {song, index}, Scope::Rundown, "Add a song."},
         {C::RundownAddBible, "rundown.addBible",
          {bible, book, chapter, verse_start, verse_end, index}, Scope::Rundown,
-         "Add a Bible passage.", k_rundown},
+         "Add a Bible passage."},
         {C::RundownAddFreeform, "rundown.addFreeform", {freeform, index}, Scope::Rundown,
-         "Add a Freeform item.", k_rundown},
+         "Add a Freeform item."},
         {C::RundownAddFreeformFolder, "rundown.addFreeformFolder", {folder, index},
-         Scope::Rundown, "Add a Freeform folder.", k_rundown},
+         Scope::Rundown, "Add a Freeform folder."},
         {C::RundownAddImage, "rundown.addImage", {filename, index}, Scope::Rundown,
-         "Add an image.", k_rundown},
+         "Add an image."},
         {C::RundownAddImageFolder, "rundown.addImageFolder", {folder, index}, Scope::Rundown,
-         "Add an image folder.", k_rundown},
+         "Add an image folder."},
         {C::RundownAddVideo, "rundown.addVideo", {filename, index}, Scope::Rundown,
-         "Add a video.", k_rundown},
+         "Add a video."},
         {C::RundownAddVideoFolder, "rundown.addVideoFolder", {folder, index}, Scope::Rundown,
-         "Add a video folder.", k_rundown},
+         "Add a video folder."},
         {C::RundownAddAudio, "rundown.addAudio", {filename, index}, Scope::Rundown,
-         "Add a sound.", k_rundown},
+         "Add a sound."},
         {C::RundownAddAudioFolder, "rundown.addAudioFolder", {folder, index}, Scope::Rundown,
-         "Add an audio folder.", k_rundown},
+         "Add an audio folder."},
         {C::RundownAddWebPage, "rundown.addWebPage", {page, index}, Scope::Rundown,
-         "Add a web page.", k_rundown},
+         "Add a web page."},
         {C::RundownAddWebPageFolder, "rundown.addWebPageFolder", {folder, index}, Scope::Rundown,
-         "Add a folder of web pages.", k_rundown},
+         "Add a folder of web pages."},
         {C::RundownAddLiveSource, "rundown.addLiveSource", {source, index}, Scope::Rundown,
-         "Add a live source.", k_rundown},
+         "Add a live source."},
         {C::RundownAddDivider, "rundown.addDivider",
          {divider_title, section_interval, section_loop, section_play_next, index}, Scope::Rundown,
-         "Add a divider.", k_rundown},
+         "Add a divider."},
         {C::RundownSetDivider, "rundown.setDivider",
          {divider, divider_title, section_interval, section_loop, section_play_next}, Scope::Rundown,
-         "Change a divider. What is left out stays as it is.", k_rundown},
+         "Change a divider. What is left out stays as it is."},
         {C::RundownGetSong, "rundown.getSong", {item}, Scope::Read,
-         "Return a song item's own copy of its song.", {}},
+         "Return a song item's own copy of its song."},
         {C::RundownUpdateSong, "rundown.updateSong",
          {item, song_title, lyrics, verse_order, transpose, capo, play_spelling}, Scope::Rundown,
-         "Change a song item's own copy of its song. What is left out stays as it is.", k_live},
-        {C::RundownRemove, "rundown.remove", {item}, Scope::Rundown, "Remove an item.",
-         {S::Rundown, S::Program, S::ProgramLines, S::ProgramImages, S::Preview, S::PreviewLines,
-          S::PreviewImages}},
+         "Change a song item's own copy of its song. What is left out stays as it is."},
+        {C::RundownRemove, "rundown.remove", {item}, Scope::Rundown, "Remove an item."},
         {C::RundownMove, "rundown.move",
          {item, {"index", A::Int, true, "Its new place, counted from 0."}}, Scope::Rundown,
-         "Move an item to a place.", k_rundown},
+         "Move an item to a place."},
         {C::RundownReorder, "rundown.reorder",
          {{"items", A::StringArray, true, "Every item's id, in the new order."}}, Scope::Rundown,
-         "Put every item in this order.", k_rundown},
+         "Put every item in this order."},
         {C::RundownSetStack, "rundown.setStack",
          {item,
           {"stack", A::String, true, "The stack's id. Empty for the one its type plays on."}},
-         Scope::Rundown, "Choose the stack an item plays on.", k_rundown},
+         Scope::Rundown, "Choose the stack an item plays on."},
         {C::RundownSetActions, "rundown.setActions",
          {item,
           {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each has either `play` or `clear`.", {},
            {{"play", A::String, false, "The id of the item to play. A divider plays its section."},
             {"clear", A::String, false, "The id of the stack to clear."}}}},
-         Scope::Rundown, "Set what else happens when an item is played.", k_rundown},
+         Scope::Rundown, "Set what else happens when an item is played."},
     };
 }
 
@@ -528,35 +498,29 @@ std::string validate_args(const CommandSpec& spec, const nlohmann::json& args)
     return object_problem(spec.args, args, {});
 }
 
-Dispatch dispatch(IRemoteBridge& bridge,
-                  std::string_view name,
-                  const nlohmann::json& args,
-                  View& view)
+CommandResult dispatch(IRemoteBridge& bridge,
+                       std::string_view name,
+                       const nlohmann::json& args,
+                       View& view)
 {
     const CommandSpec* spec = find_command(name);
     if (spec == nullptr) {
-        return {CommandResult::fail("unknown command '" + std::string(name) + "'",
-                                    ErrorCode::UnknownCommand),
-                {}};
+        return CommandResult::fail("unknown command '" + std::string(name) + "'",
+                                   ErrorCode::UnknownCommand);
     }
-    if (const std::string problem = validate_args(*spec, args); !problem.empty()) {
-        return {CommandResult::fail(problem, ErrorCode::InvalidArgs), {}};
+    if (std::string problem = validate_args(*spec, args); !problem.empty()) {
+        return CommandResult::fail(std::move(problem), ErrorCode::InvalidArgs);
     }
-    CommandResult result;
     try {
-        result = bridge.invoke(spec->command, args, view);
+        return bridge.invoke(spec->command, args, view);
     } catch (const std::exception& ex) {
         // The client is told in plain words; a database's own stay in the log.
         log_failure(std::string(spec->name).c_str());
-        return {CommandResult::fail(util::message_for_people(ex), ErrorCode::Failed), {}};
+        return CommandResult::fail(util::message_for_people(ex), ErrorCode::Failed);
     } catch (...) {
         log_failure(std::string(spec->name).c_str());
-        return {CommandResult::fail("The command failed.", ErrorCode::Failed), {}};
+        return CommandResult::fail("The command failed.", ErrorCode::Failed);
     }
-    if (!result.ok) {
-        return {std::move(result), {}};
-    }
-    return {std::move(result), spec->dirty};
 }
 
 DecodedMessage decode_client_message(std::string_view text)
