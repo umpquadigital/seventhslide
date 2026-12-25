@@ -128,7 +128,6 @@ AppDialog {
     }
 
     ListWell {
-        Layout.fillWidth: true
         Layout.preferredHeight: 220
 
         WellPane {

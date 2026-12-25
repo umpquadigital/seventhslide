@@ -78,9 +78,6 @@ ColumnLayout {
     }
 
     ListWell {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-
         WellPane {
             WellList {
                 id: buildList

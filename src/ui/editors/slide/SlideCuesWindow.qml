@@ -263,9 +263,6 @@ ModalWindow {
             }
 
             ListWell {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
                 WellPane {
                     id: cuePane
                     Layout.fillWidth: false

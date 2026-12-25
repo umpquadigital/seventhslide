@@ -155,7 +155,6 @@ ScrollPage {
                 }
                 ReleaseNotesWell {
                     objectName: "machineReleaseNotes"
-                    Layout.fillWidth: true
                     notes: page.dialog.releaseNotes
                 }
             }

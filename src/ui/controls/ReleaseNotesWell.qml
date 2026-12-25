@@ -19,6 +19,7 @@ ListWell {
 
     // One height, whatever the notes: longer ones scroll.
     implicitHeight: 140
+    Layout.fillHeight: false
     visible: well.notes.length > 0
 
     WellPane {
