@@ -51,10 +51,10 @@ struct StackDef {
     std::string icon{std::string(k_default_stack_icon)};
 
     [[nodiscard]] bool operator==(const StackDef&) const = default;
-
-    [[nodiscard]] nlohmann::json to_json() const;
-    static StackDef from_json(const nlohmann::json& j);
 };
+
+void to_json(nlohmann::json& j, const StackDef& v);
+void from_json(const nlohmann::json& j, StackDef& v);
 
 /// Content-type -> stack id. Empty / unknown ids are remapped by ``normalize_type_defaults``.
 /// The stack each content type plays on unless something says otherwise.
@@ -149,8 +149,5 @@ void set_stack_icon(StackDef& stack, std::string_view icon);
 /// Nothing is left out for having no content.
 [[nodiscard]] bool output_enables_type(const std::vector<std::string>& disabled_content_types,
                                        std::string_view item_type);
-
-void to_json(nlohmann::json& j, const StackDef& v);
-void from_json(const nlohmann::json& j, StackDef& v);
 
 } // namespace seventhslide::model
