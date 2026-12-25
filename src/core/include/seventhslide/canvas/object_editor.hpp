@@ -20,7 +20,6 @@
 //   std::optional<Place> here() const;       where the stack is (its slide,
 //                                            its context), or none
 //   geom::CanvasSize canvas() const;         what align / nudge fit within
-//   EditResult writable() const;             why the stack may not change now
 //   EditResult within_limits() const;        why the document may not be kept
 //                                            as an edit left it (too large)
 //   void after_edit();                       after a committed edit
@@ -343,7 +342,7 @@ public:
     [[nodiscard]] bool can_reorder_selected(ZOrderOp op) const override
     {
         const auto* list = self().stack();
-        return list != nullptr && !selected_ids_.empty() && self().writable()
+        return list != nullptr && !selected_ids_.empty()
             && list_can_reorder(*list, selected_ids_, op);
     }
 
@@ -358,9 +357,6 @@ public:
         const auto* current = self().stack();
         if (current == nullptr) {
             return EditResult::fail("no slide selected");
-        }
-        if (const auto ok = self().writable(); !ok) {
-            return ok;
         }
         if (!list_can_reorder(*current, selected_ids_, op)) {
             return EditResult::success();
@@ -472,14 +468,13 @@ public:
 
     [[nodiscard]] bool can_group_selected() const override
     {
-        return selected_ids_.size() >= 2 && self().writable();
+        return selected_ids_.size() >= 2;
     }
 
     [[nodiscard]] bool can_ungroup_selected() const override
     {
         const auto* list = self().stack();
-        return list != nullptr && self().writable()
-            && list_selection_grouped(*list, selected_ids_);
+        return list != nullptr && list_selection_grouped(*list, selected_ids_);
     }
 
     // --- properties -------------------------------------------------------------
@@ -603,22 +598,10 @@ protected:
      * One undoable edit of the document: snapshot, ``fn(doc)``, and keep the
      * step only when it succeeds. A refused edit, or one that throws, puts
      * the document back as it was, so it may write before giving up; inside a
-     * gesture too. Refused while the editor is inactive or ``writable()``
-     * says no.
+     * gesture too. Refused while the editor is inactive.
      */
     template <class Fn>
     [[nodiscard]] EditResult commit(Fn&& fn)
-    {
-        if (const auto ok = self().writable(); !ok) {
-            return ok;
-        }
-        return commit_document(std::forward<Fn>(fn));
-    }
-
-    /// ``commit`` without the ``writable()`` check, for edits a read-only
-    /// stack still allows (the Freeform document's name).
-    template <class Fn>
-    [[nodiscard]] EditResult commit_document(Fn&& fn)
     {
         return commit_whole(std::forward<Fn>(fn), [] { return true; });
     }
@@ -745,7 +728,7 @@ private:
         return commit_part([&](Doc&) { return fn(item); }, [&] { return !(item == before); });
     }
 
-    /// ``commit_document``, keeping the step only while ``kept()`` says so.
+    /// ``commit``, keeping the step only while ``kept()`` says so.
     template <class Fn, class Kept>
     [[nodiscard]] EditResult commit_whole(Fn&& fn, Kept&& kept)
     {
@@ -774,9 +757,6 @@ private:
     template <class Fn, class Kept>
     [[nodiscard]] EditResult commit_part(Fn&& fn, Kept&& kept)
     {
-        if (const auto ok = self().writable(); !ok) {
-            return ok;
-        }
         if (!active_) {
             return EditResult::fail("editor inactive");
         }

@@ -178,7 +178,7 @@ EditResult Editor::set_design(Field Design::* field, Field value)
     if (doc_.*field == value) {
         return EditResult::success();
     }
-    return commit_document([&](Design& design) {
+    return commit([&](Design& design) {
         design.*field = std::move(value);
         return EditResult::success();
     });

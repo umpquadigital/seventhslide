@@ -226,7 +226,7 @@ EditResult Editor::set_name(std::string name)
     if (name.empty()) {
         return EditResult::fail("Name is required");
     }
-    return commit_document([&](Document& doc) {
+    return commit([&](Document& doc) {
         doc.name = std::move(name);
         return EditResult::success();
     });
