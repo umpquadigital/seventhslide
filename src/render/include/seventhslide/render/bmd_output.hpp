@@ -65,8 +65,10 @@ public:
     ~BmdSink() override;
 
     /// Video mode key from ``bmd_list_display_modes``. Empty picks the
-    /// device's best 1080p mode. Set before ``start()``; changing it on a live
-    /// sink does nothing until the next start.
+    /// device's most usual one: 1080p at 59.94, 60, 50, 29.97, 30 or 25, in
+    /// that order, then the first 1080p it lists, then its first mode. Set
+    /// before ``start()``; changing it on a live sink does nothing until the
+    /// next start.
     void set_mode_key(QString key);
 
     /// The mode this sink resolved to. Valid once the device has been seen,

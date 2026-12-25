@@ -203,7 +203,7 @@ void DestinationRegistry::choose_target(Destination& dest)
         dest.label = dest.target_key;
         break;
     case DestinationKind::Bmd:
-        // mode_key stays empty: the sink picks the card's best 1080p mode
+        // mode_key stays empty: the sink picks the card's usual 1080p mode
         // until the operator chooses one.
         dest.target_key = unused_bmd_device();
         dest.label = DeviceCatalog::bmd_device_label(dest.target_key);

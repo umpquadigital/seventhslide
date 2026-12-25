@@ -9,10 +9,10 @@
 // answers only the interfaces a driver of that age had of those the build
 // uses: IUnknown and IDeckLink.
 //
-// One card, "Fake DeckLink (1)", with three modes: 1080p59.94 and 1080p29.97,
-// which it plays in BGRA or 8-bit YUV, and 1080i59.94, in 8-bit YUV only. It
-// keys internally in its progressive modes; a test can take its keyers or
-// their keying away, and say what the card answers of its input.
+// One card, "Fake DeckLink (1)", with four modes: 1080p23.98, 1080p59.94 and
+// 1080p29.97, which it plays in BGRA or 8-bit YUV, and 1080i59.94, in 8-bit
+// YUV only. It keys internally in its progressive modes; a test can take its
+// keyers or their keying away, and say what the card answers of its input.
 // Every object counts itself, so a test can see that all were released, and
 // the frame buffers check that their bytes are reached only between
 // StartAccess and EndAccess.
@@ -144,6 +144,7 @@ struct ModeInfo {
 };
 
 constexpr ModeInfo k_modes[] = {
+    {bmdModeHD1080p2398, "1080p23.98", 1920, 1080, 1001, 24000, bmdProgressiveFrame},
     {bmdModeHD1080p5994, "1080p59.94", 1920, 1080, 1001, 60000, bmdProgressiveFrame},
     {bmdModeHD1080i5994, "1080i59.94", 1920, 1080, 1001, 30000, bmdUpperFieldFirst},
     {bmdModeHD1080p2997, "1080p29.97", 1920, 1080, 1001, 30000, bmdProgressiveFrame},

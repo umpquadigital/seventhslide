@@ -64,8 +64,8 @@ struct FakeDeckLinkControls {
     /// fill and key out). It starts with the internal one only. Its keyer
     /// refuses to turn on as one it lacks.
     void (*set_keyers)(int internal, int external);
-    /// Whether the card can key in 1080p59.94 and 1080p29.97 (it can at
-    /// first). 1080i59.94, played only in YUV, never keys.
+    /// Whether the card can key in its progressive modes (it can at first).
+    /// 1080i59.94, played only in YUV, never keys.
     void (*set_keyable)(int keyable);
     /// The keyer refuses to turn on though the card says it has one: as
     /// internal (1), as external (2), as either (3) or never (0).

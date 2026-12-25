@@ -217,22 +217,23 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     CHECK(inputs.front().name == k_name);
 
     const auto modes = bmd_list_display_modes(k_device);
-    REQUIRE(modes.size() == 3);
+    REQUIRE(modes.size() == 4);
     for (const auto& mode : modes) {
         CHECK(mode.width == 1920);
         CHECK(mode.height == 1080);
     }
-    CHECK(modes[0].key == QStringLiteral("Hp59"));
-    CHECK(modes[0].name == QStringLiteral("1080p59.94"));
-    CHECK(modes[0].fps() == Catch::Approx(59.94).epsilon(0.001));
-    CHECK_FALSE(modes[0].interlaced);
-    CHECK(modes[0].can_key);
-    CHECK(modes[1].key == QStringLiteral("Hi59"));
-    CHECK(modes[1].interlaced);
+    CHECK(modes[0].key == QStringLiteral("23ps"));
+    CHECK(modes[1].key == QStringLiteral("Hp59"));
+    CHECK(modes[1].name == QStringLiteral("1080p59.94"));
+    CHECK(modes[1].fps() == Catch::Approx(59.94).epsilon(0.001));
+    CHECK_FALSE(modes[1].interlaced);
+    CHECK(modes[1].can_key);
+    CHECK(modes[2].key == QStringLiteral("Hi59"));
+    CHECK(modes[2].interlaced);
     // Played only in YUV, which the keyer does not take.
-    CHECK_FALSE(modes[1].can_key);
-    CHECK(modes[2].key == QStringLiteral("Hp29"));
-    CHECK(modes[2].can_key);
+    CHECK_FALSE(modes[2].can_key);
+    CHECK(modes[3].key == QStringLiteral("Hp29"));
+    CHECK(modes[3].can_key);
 
     // Every object the driver handed out was released.
     CHECK(fake.log().live_objects == 0);
@@ -627,8 +628,8 @@ TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over blac
     // A mode the card does not key in.
     fake.set_keyable(0);
     const auto modes = bmd_list_display_modes(k_device);
-    REQUIRE(modes.size() == 3);
-    CHECK_FALSE(modes[0].can_key);
+    REQUIRE(modes.size() == 4);
+    CHECK_FALSE(modes[1].can_key);
     check_unkeyed(fake, QStringLiteral("This Blackmagic device cannot key in 1080p59.94."));
     fake.set_keyable(1);
 
