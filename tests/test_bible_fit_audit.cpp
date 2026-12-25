@@ -322,7 +322,7 @@ void audit_passages(const std::vector<Look>& audited,
             for (std::size_t o = 0; o < built.outputs.size(); ++o) {
                 INFO("output " << o);
                 check_passage_fits(built.outputs[o], verses, in.bible.chapter,
-                                   built.player.total_lines, numbers[o], measurer, fit);
+                                   built.player.total_lines(), numbers[o], measurer, fit);
             }
             const auto doc = seventhslide::scene::document_from_build(
                 built, in.outputs, measurer, {.name = "Passage"});
