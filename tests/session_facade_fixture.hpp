@@ -126,17 +126,8 @@ inline session::StackBuildContext build_context(layout::ITextMeasurer& measurer,
 /// Objects on the slide the slide editor is showing.
 inline int edited_object_count(SessionFacade& facade)
 {
-    const auto& editor = facade.slideEdit()->freeform_editor();
-    const auto& doc = editor.document();
-    const auto* deck = seventhslide::freeform::find_deck(doc, editor.output_id());
-    if (deck == nullptr) {
-        return 0;
-    }
-    const int slide = editor.slide_index();
-    if (slide < 0 || slide >= static_cast<int>(deck->slides.size())) {
-        return 0;
-    }
-    return static_cast<int>(deck->slides[static_cast<std::size_t>(slide)].objects.size());
+    const auto* slide = facade.slideEdit()->freeform_editor().current_slide();
+    return slide != nullptr ? static_cast<int>(slide->objects.size()) : 0;
 }
 
 /// A text box with ``text`` on the slide the slide editor is showing, selected.
@@ -228,11 +219,10 @@ inline QVariantMap song_theme_map_with_chip(const QVariantMap& chip)
 /// The TH1 chip's per-output map in a song theme map as QML receives it.
 inline QVariantMap first_chip(const QVariant& theme_map)
 {
-    const auto arrangements = theme_map.toMap().value(QStringLiteral("arrangements")).toList();
-    if (arrangements.isEmpty()) {
-        return {};
-    }
-    return arrangements.front()
+    return theme_map.toMap()
+        .value(QStringLiteral("arrangements"))
+        .toList()
+        .value(0)
         .toMap()
         .value(QStringLiteral("chips"))
         .toMap()

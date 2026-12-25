@@ -22,7 +22,6 @@
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/rich_text.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -42,7 +41,6 @@
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -90,16 +88,14 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
     REQUIRE_FALSE(cur.contains(QStringLiteral("bundleLocalFonts")));
     REQUIRE_FALSE(cur.value(QStringLiteral("remoteEnabled")).toBool());
 
-    QVariantMap fields;
-    fields.insert(QStringLiteral("organizationName"), QStringLiteral(" Grace Church "));
-    fields.insert(QStringLiteral("ccliLicenceNumber"), QStringLiteral("  998877 "));
-    fields.insert(QStringLiteral("themePriority"),
-                  QVariantList{QStringLiteral("global"),
-                               QStringLiteral("service"),
-                               QStringLiteral("content")});
-    fields.insert(QStringLiteral("remoteEnabled"), true);
-    fields.insert(QStringLiteral("remotePin"), QStringLiteral("246810"));
-    REQUIRE(facade.updateAppSettings(fields).isEmpty());
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), QStringLiteral(" Grace Church ")},
+                                      {QStringLiteral("ccliLicenceNumber"), QStringLiteral("  998877 ")},
+                                      {QStringLiteral("themePriority"),
+                                       QVariantList{QStringLiteral("global"), QStringLiteral("service"),
+                                                    QStringLiteral("content")}},
+                                      {QStringLiteral("remoteEnabled"), true},
+                                      {QStringLiteral("remotePin"), QStringLiteral("246810")}})
+                .isEmpty());
 
     REQUIRE(facade.remote_enabled());
     REQUIRE(facade.library_show().session().ccli_licence_number() == "998877");
@@ -404,7 +400,7 @@ TEST_CASE("A library list that cannot be read is reported at start and left on d
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "libraries.json";
     const std::string bytes = "{ \"version\": 1, \"libraries\": [ {\"id\": \"kids\", ";
-    std::ofstream(file, std::ios::binary) << bytes;
+    seventhslide::test::write_file_bytes(file, bytes);
 
     SessionFacade facade;
     CHECK_FALSE(facade.init_libraries(tmp.path));
@@ -413,8 +409,7 @@ TEST_CASE("A library list that cannot be read is reported at start and left on d
     CHECK(facade.libraries()->libraries().isEmpty());
     CHECK_FALSE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
 
-    std::ifstream in(file, std::ios::binary);
-    CHECK(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()) == bytes);
+    CHECK(seventhslide::test::file_bytes(file) == bytes);
     CHECK_FALSE(std::filesystem::exists(tmp.path / "libraries" / "default"));
 }
 
@@ -755,9 +750,7 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
     CHECK_FALSE(kept.value(listen_off).toBool());
 }
 
-// Destinations used to be one machine-wide list keyed by output name,
-// and every library open deleted the entries its outputs did not name. Two
-// libraries whose outputs share a name ("Main") also shared one setup.
+// Two libraries whose outputs share a name ("Main") keep a setup each.
 TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libraries]")
 {
     seventhslide::test::ensure_qt_application();
@@ -826,35 +819,6 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     // The other library is untouched throughout.
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
     REQUIRE(titles(host) == QStringList{sunday_main + QStringLiteral("/Sanctuary")});
-}
-
-TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]")
-{
-    MemoryFacade facade;
-    REQUIRE(facade.ready());
-
-    const auto sid = insert_song(facade, "Amazing Grace", "[V1]\nline\n\n[C1]\nchorus", "V1 C1");
-    facade.refresh_library();
-
-    const auto sunday = facade.profiles()->activeProfileId();
-    REQUIRE(sunday >= 0);
-    const auto evening = new_profile(facade, QStringLiteral("Evening"));
-
-    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
-    REQUIRE(facade.profiles()->activeProfileId() == evening);
-    // The new profile has no order for the song, which keeps its own.
-    REQUIRE(facade.song_repo()->get(sid)->verse_order == "V1 C1");
-
-    facade.song_repo()->set_verse_orders({{sid, "V1 V1 C1"}});
-    REQUIRE(facade.profiles()->activateProfile(sunday).isEmpty());
-    REQUIRE(facade.song_repo()->get(sid)->verse_order == "V1 C1");
-
-    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
-    REQUIRE(facade.song_repo()->get(sid)->verse_order == "V1 V1 C1");
-
-    REQUIRE(facade.profiles()->deleteProfile(evening).isEmpty());
-    REQUIRE(facade.profiles()->activeProfileId() == sunday);
-    REQUIRE_FALSE(facade.profiles()->deleteProfile(sunday).isEmpty());
 }
 
 // A profile is the library's: its songs' play orders and theme chips, each
@@ -953,6 +917,9 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
 
     // Evening: a default of its own, and the library's song played its own way.
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
+    REQUIRE(facade.profiles()->activeProfileId() == evening);
+    // The new profile has no order for the song, which keeps its own.
+    REQUIRE(facade.song_repo()->get(chosen_id)->verse_order == "TH1 V1 C1");
     set_default(evening_text);
     facade.song_repo()->set_verse_orders({{chosen_id, "C1"}});
     facade.song_repo()->set_theme_maps({{chosen_id, nlohmann::json::object()}});
@@ -1007,64 +974,12 @@ TEST_CASE("Closing a library writes nothing to its style profile, and the next s
     CHECK(facade.song_repo()->get(sid)->theme_map == nlohmann::json::object());
 }
 
-TEST_CASE("A library this computer only views opens read-only, and nothing is put right in it",
-          "[app][library]")
-{
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
-    REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
-    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-
-    // The default library, over a connection of its own, holding what opening
-    // it would put right: an output with no id and no themes, and no profile.
-    const auto file = facade.open_library().registry()->find("default")->database_file();
-    const auto count = [&](const char* sql) {
-        auto db = seventhslide::db::Database::open_file(file);
-        return db.query_int(sql, -1);
-    };
-    {
-        auto db = seventhslide::db::Database::open_file(file);
-        seventhslide::db::ConfigRepository config(db);
-        auto outputs = config.load_outputs();
-        REQUIRE(outputs.size() == 1);
-        outputs.front().id.clear();
-        outputs.front().song_themes.clear();
-        config.save_outputs(outputs);
-        db.exec("DELETE FROM style_profiles");
-        db.exec("DELETE FROM sync_outbox");
-    }
-
-    facade.set_read_only_check([](const std::string& id) { return id == "default"; });
-    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
-    CHECK(facade.ready());
-    CHECK(facade.readOnly());
-    CHECK(facade.open_library().last_error().isEmpty());
-    // Put right for the window, and not written.
-    REQUIRE(facade.library_show().session().outputs().size() == 1);
-    CHECK_FALSE(facade.library_show().session().outputs().front().id.empty());
-    CHECK_FALSE(facade.library_show().session().outputs().front().song_themes.empty());
-    CHECK(count("SELECT COUNT(*) FROM sync_outbox") == 0);
-    CHECK(count("SELECT COUNT(*) FROM style_profiles") == 0);
-    {
-        auto db = seventhslide::db::Database::open_file(file);
-        const auto stored = seventhslide::db::ConfigRepository(db).load_outputs();
-        REQUIRE(stored.size() == 1);
-        CHECK(stored.front().id.empty());
-        CHECK(stored.front().song_themes.empty());
-    }
-
-    // Closing it writes nothing either, and the next library takes writes.
-    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-    CHECK_FALSE(facade.readOnly());
-    CHECK(facade.open_library().last_error().isEmpty());
-    CHECK(count("SELECT COUNT(*) FROM sync_outbox") == 0);
-}
-
 namespace {
 
 /// A facade with two libraries, Kids open, and the default library as an
 /// older build left it: an output with the id of the one before it, one with
-/// none, and no profile. Only the default library is one this computer views.
+/// no id and no themes, and no profile. Only the default library is one this
+/// computer views.
 struct ViewedLibrary {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir tmp;
@@ -1086,6 +1001,7 @@ struct ViewedLibrary {
         outputs.push_back(outputs.front());
         outputs.back().name = "Lobby";
         outputs.back().id.clear();
+        outputs.back().song_themes.clear();
         config.save_outputs(outputs);
         db.exec("DELETE FROM style_profiles");
         db.exec("DELETE FROM sync_outbox");
@@ -1113,6 +1029,34 @@ struct ViewedLibrary {
 };
 
 }  // namespace
+
+TEST_CASE("A library this computer only views opens read-only, and nothing is put right in it",
+          "[app][library]")
+{
+    ViewedLibrary lib;
+    auto& facade = lib.facade;
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    CHECK(facade.ready());
+    CHECK(facade.readOnly());
+    CHECK(facade.open_library().last_error().isEmpty());
+    // Put right for the window, and not written.
+    const auto& outputs = facade.library_show().session().outputs();
+    REQUIRE(outputs.size() == 3);
+    CHECK_FALSE(outputs.back().id.empty());
+    CHECK_FALSE(outputs.back().song_themes.empty());
+    CHECK(lib.count("SELECT COUNT(*) FROM sync_outbox") == 0);
+    CHECK(lib.count("SELECT COUNT(*) FROM style_profiles") == 0);
+    const auto stored = lib.stored();
+    REQUIRE(stored.size() == 3);
+    CHECK(stored.back().id.empty());
+    CHECK(stored.back().song_themes.empty());
+
+    // Closing it writes nothing either, and the next library takes writes.
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+    CHECK_FALSE(facade.readOnly());
+    CHECK(facade.open_library().last_error().isEmpty());
+    CHECK(lib.count("SELECT COUNT(*) FROM sync_outbox") == 0);
+}
 
 TEST_CASE("A viewed library's outputs keep the ids they are given from one open to the next",
           "[app][library]")
@@ -1435,8 +1379,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
     {
-        SessionFacade maker;
-        REQUIRE(maker.open_database(path));
+        DiskFacade maker(dir.path);
     }
     const auto unattached = [](SessionFacade& facade) {
         CHECK_FALSE(facade.ready());
@@ -1470,8 +1413,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
     {
         // The songs are listed before the Bibles are read, and that fails.
         {
-            SessionFacade maker;
-            REQUIRE(maker.open_database(path));
+            DiskFacade maker(dir.path);
             REQUIRE(maker.library()->createSong(QStringLiteral("Amazing Grace"),
                                                 QStringLiteral("[V1]\nline"), QStringLiteral("v1"))
                         .contains(QStringLiteral("songId")));

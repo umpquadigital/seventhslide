@@ -54,7 +54,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::insert_song;
 
 namespace {
@@ -69,8 +69,7 @@ constexpr const char* k_preview_stack = "Stage";
 /// of it.
 nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 {
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(data_dir));
+    LibrariesFacade facade(data_dir);
     const auto lib = seventhslide::test::fill_sample_library(facade);
     // The app the tests run is the program, which copies its shipped Bibles
     // into a library the first time it opens one: noted as done, the library
@@ -167,11 +166,10 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         {}, QStringLiteral("Overflow room"), QStringLiteral("srt://127.0.0.1:9"));
     REQUIRE(stream.contains(QStringLiteral("key")));
 
-    QVariantMap remote;
-    remote.insert(QStringLiteral("remoteEnabled"), true);
-    remote.insert(QStringLiteral("remotePin"), QString::fromUtf8(k_pin));
-    remote.insert(QStringLiteral("remotePort"), port);
-    REQUIRE(facade.updateAppSettings(remote).isEmpty());
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
+                                      {QStringLiteral("remotePin"), QString::fromUtf8(k_pin)},
+                                      {QStringLiteral("remotePort"), port}})
+                .isEmpty());
 
     // The observer's token, as Settings makes one.
     seventhslide::library::ApiTokenStore tokens(data_dir);
