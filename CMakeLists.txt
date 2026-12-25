@@ -46,9 +46,6 @@ endif()
 # Ubuntu's is new enough, and its deb uses it, in /usr.
 set(SEVENTHSLIDE_DEB_FOR "" CACHE STRING "The Ubuntu a deb is for, as its file names it (ubuntu-26.04)")
 option(SEVENTHSLIDE_BUNDLE_QT "The deb carries its own Qt, in /opt/seventhslide" OFF)
-# The sizes the Linux icon is installed at (packaging/icons/hicolor): those
-# the hicolor icon theme lists.
-set(SEVENTHSLIDE_ICON_SIZES 16 22 24 32 48 64 128 256 512)
 if(SEVENTHSLIDE_PACKAGE STREQUAL "deb" AND NOT SEVENTHSLIDE_DEB_FOR MATCHES "^ubuntu-[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "A deb needs SEVENTHSLIDE_DEB_FOR, the Ubuntu it is for (ubuntu-26.04), "
         "not \"${SEVENTHSLIDE_DEB_FOR}\"")
@@ -303,12 +300,10 @@ if(SEVENTHSLIDE_BUILD_APP)
         if(SEVENTHSLIDE_BUNDLE_QT)
             set(_ss_share "/usr/share")
         endif()
-        foreach(_ss_size IN LISTS SEVENTHSLIDE_ICON_SIZES)
-            install(FILES "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor/${_ss_size}x${_ss_size}/seventhslide.png"
-                DESTINATION "${_ss_share}/icons/hicolor/${_ss_size}x${_ss_size}/apps"
-                COMPONENT seventhslide
-            )
-        endforeach()
+        install(DIRECTORY "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor"
+            DESTINATION "${_ss_share}/icons"
+            COMPONENT seventhslide
+        )
         install(FILES "${CMAKE_SOURCE_DIR}/packaging/seventhslide.desktop"
             DESTINATION "${_ss_share}/applications"
             COMPONENT seventhslide

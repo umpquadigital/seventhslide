@@ -124,11 +124,11 @@ else()
         /usr/share/polkit-1
         /usr/share/polkit-1/rules.d
     )
-    foreach(_ss_size IN LISTS SEVENTHSLIDE_ICON_SIZES)
-        list(APPEND CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
-            /usr/share/icons/hicolor/${_ss_size}x${_ss_size}
-            /usr/share/icons/hicolor/${_ss_size}x${_ss_size}/apps)
-    endforeach()
+    file(GLOB _ss_icon_folders RELATIVE "${CMAKE_SOURCE_DIR}/packaging"
+        "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor/*"
+        "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor/*/apps")
+    list(TRANSFORM _ss_icon_folders PREPEND "/usr/share/")
+    list(APPEND CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION ${_ss_icon_folders})
 endif()
 
 include(CPack)
