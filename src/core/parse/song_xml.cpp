@@ -25,10 +25,10 @@ namespace {
     return xml_local_name(node.name()) == want;
 }
 
-/// Elements ``normalize_imported_markup`` turns into formatting or a newline.
+/// Elements ``normalize_imported_markup`` turns into formatting.
 [[nodiscard]] bool is_markup_element(std::string_view name)
 {
-    return is_one_of({"b", "strong", "i", "em", "u", "sup", "super", "br"}, name);
+    return is_one_of({"b", "strong", "i", "em", "u", "sup", "super"}, name);
 }
 
 /// What a file's ``<format>`` says each ``<tag name="...">`` of its lyrics
@@ -121,7 +121,8 @@ void append_text(std::string& out, std::string_view text, bool fold_line_ends)
 
 /// Emit descendants with **local** element names (no xmlns / prefixes).
 /// Default-xmlns OpenLyrics files would otherwise serialize ``<b>`` as ``ns0:b``, which the
-/// allowlist then escapes. Local names keep ``<b>/<i>/<u>`` importable.
+/// allowlist then escapes. Local names keep ``<b>/<i>/<u>`` importable. Their
+/// attributes say nothing the app shows, and are left out.
 ///
 /// A chord (see ``InlineRead``) becomes ``[X]`` followed by whatever it
 /// wraps. An OpenLyrics ``<tag>`` that ``formats`` defines wraps its text in
@@ -165,25 +166,20 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
                 continue;
             }
         }
-        if (!is_markup_element(name)) {
+        if (util::iequals(name, "br")) {
+            out.push_back('\n');
+            append_inner_xml(child, out, read);
+            continue;
+        }
+        if (!is_markup_element(name) || !child.first_child()) {
             // Structure the lyrics cannot show (an image, a vendor tag):
-            // keep whatever text it wraps, drop the element.
+            // keep whatever text it wraps, drop the element. Formatting with
+            // nothing in it goes too.
             append_inner_xml(child, out, read);
             continue;
         }
         out.push_back('<');
         out.append(name);
-        for (pugi::xml_attribute attr : child.attributes()) {
-            out.push_back(' ');
-            out += attr.name();
-            out += "=\"";
-            out += util::xml_escape(attr.value(), true);
-            out.push_back('"');
-        }
-        if (!child.first_child()) {
-            out += " />";
-            continue;
-        }
         out.push_back('>');
         append_inner_xml(child, out, read);
         out += "</";
