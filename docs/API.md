@@ -2192,7 +2192,7 @@ searches the folder listed and not those inside it.
 | Kind | Parameters | Fields of a row |
 |---|---|---|
 | `songs` | `q` | `id`, `title`, `authors`, `matchedLine` |
-| `freeform` | `folder`, `q` | `id`, `name` |
+| `freeform` | `folder`, `q` | `id`, `name`, `revision` |
 | `bibles` | `q` | `id`, `name` |
 | `bible-books` | `bible`, `q` | `book` |
 | `bible-chapters` | `bible`, `book` | `chapter` |
@@ -2278,12 +2278,12 @@ immutable`).
 | A slide | `build` of `programLines`, or of `previewLines` |
 | An output with a video, a web page or a live source on it | `pictureRevision` of `program` |
 | Any output, once in a while | The time |
-| A web page, a live source | `revision` of its row |
-| An image, a video, a Freeform item | None, or the time if it may have been edited |
+| A Freeform item, a web page, a live source | `revision` of its row |
+| An image, a video | None, or the time if it may have been edited |
 
-`build`, `pictureRevision` and a live source's `revision` count from the
-start again when the app restarts. If you keep pictures longer than that, put
-`boot` of the WebSocket's `hello` in front of them.
+`build`, `pictureRevision` and the `revision` of a Freeform item or a live
+source count from the start again when the app restarts. If you keep pictures
+longer than that, put `boot` of the WebSocket's `hello` in front of them.
 
 For example, the third slide of what is live on `main`, when
 `programLines.build` is 41 and the output's id is `0c9d2e71`:

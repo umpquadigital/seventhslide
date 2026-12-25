@@ -407,6 +407,12 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
     return {.rows = std::move(entries), .then = {}};
 }
 
+std::string FreeformLibraryController::thumbs_revision() const
+{
+    return theme_identity(show_) + '-' + std::to_string(previews_.pictures_revision()) + '-'
+           + std::to_string(previews_.fonts().library_revision());
+}
+
 QString FreeformLibraryController::delete_items(const QVariantList& items,
                                                 const std::vector<std::int64_t>& folders)
 {

@@ -5,6 +5,7 @@
 
 #include "session_remote_bridge_internal.hpp"
 
+#include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
 #include "live_library_controller.hpp"
 #include "rundown_controller.hpp"
@@ -145,10 +146,16 @@ void list_freeform(Listing& l)
         return;
     }
     add_folders(l, "freeform_folders", repo->folders().children(folder.id));
+    const auto thumbs = l.facade.freeformLibrary()->thumbs_revision();
     // The browser rows: a name needs no document.
     for (const auto& item : repo->list_browser_rows(folder.id)) {
         if (l.matches(item.name) && l.rows.take()) {
-            l.rows.add_item({{"id", l.ids.uid("freeform_items", item.id)}, {"name", item.name}});
+            // The picture is named by its first slide, the output that slide
+            // is drawn for, and what it is drawn with.
+            l.rows.add_item({{"id", l.ids.uid("freeform_items", item.id)},
+                             {"name", item.name},
+                             {"revision",
+                              item.thumb_output_id + '-' + item.thumb_key + '-' + thumbs}});
         }
     }
 }
