@@ -4,7 +4,7 @@
 // holds, and the message builders.
 //
 // The table below is the security boundary as well as the scope boundary. The
-// facade exposes roughly 380 Q_INVOKABLEs; a remote may reach the few listed
+// app has hundreds of Q_INVOKABLEs; a client may reach the commands listed
 // here and nothing else. Dispatch is by explicit table lookup - never by
 // reflection over the metaobject.
 //

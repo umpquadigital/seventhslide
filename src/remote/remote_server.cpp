@@ -46,7 +46,7 @@ QString peer_key(const QHostAddress& address, quint16 port)
     return address.toString() + QLatin1Char('#') + QString::number(port);
 }
 
-/// Patch coalescing window. One service open marks six sections and fires
+/// Patch coalescing window. One service open marks every section and fires
 /// sessionChanged several times; this turns that into a single broadcast.
 constexpr int k_flush_interval_ms = 50;
 
