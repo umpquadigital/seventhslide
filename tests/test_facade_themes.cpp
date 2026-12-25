@@ -979,7 +979,7 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
     doc.setHtml(QStringLiteral("<span style=\"font-size:48px\">Hello<br/>World</span>"));
     REQUIRE(doc.documentMargin() == Catch::Approx(4.0));
 
-    seventhslide::app::apply_text_edit_line_height(&doc, 1.15, 0.0, 48.0);
+    seventhslide::app::apply_text_edit_line_height(&doc, 1.15, 48.0);
     REQUIRE(doc.documentMargin() == Catch::Approx(0.0));
     const auto fmt = doc.begin().blockFormat();
     REQUIRE(fmt.lineHeightType() == QTextBlockFormat::FixedHeight);
@@ -993,7 +993,7 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
     mixed.setHtml(QStringLiteral(
         "<div><span style=\"font-size:48px\">Active</span></div>"
         "<div><span style=\"font-size:32px\">Upcoming</span></div>"));
-    seventhslide::app::apply_text_edit_line_height(&mixed, 1.15, 0.0, 48.0);
+    seventhslide::app::apply_text_edit_line_height(&mixed, 1.15, 48.0);
     REQUIRE(mixed.begin().blockFormat().lineHeight()
             == Catch::Approx(seventhslide::layout::css_line_height_px(48.0, 1.15)));
     REQUIRE(mixed.begin().next().blockFormat().lineHeight()

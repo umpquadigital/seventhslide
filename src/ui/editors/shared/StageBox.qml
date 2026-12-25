@@ -108,7 +108,7 @@ Item {
                     return
                 boxText.applyingLayout = true
                 TextEditTools.setLineHeight(
-                            boxText, root.lineHeight > 0 ? root.lineHeight : 1.15, 0)
+                            boxText, root.lineHeight > 0 ? root.lineHeight : 1.15)
                 boxText.applyingLayout = false
             }
             onTextChanged: Qt.callLater(boxText.applyCssLineHeight)

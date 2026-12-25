@@ -38,11 +38,11 @@ TEST_CASE("TextEditTools.setLineHeight leaves a settled text alone", "[app][rich
     QObject* edit = scene.create("import QtQuick\nTextEdit { text: 'one\\ntwo' }");
     REQUIRE(edit != nullptr);
     TextEditTools tools;
-    tools.setLineHeight(edit, 1.2, 0);
+    tools.setLineHeight(edit, 1.2);
     QSignalSpy changed(edit, SIGNAL(textChanged()));
-    tools.setLineHeight(edit, 1.2, 0);
+    tools.setLineHeight(edit, 1.2);
     CHECK(changed.isEmpty());
-    tools.setLineHeight(edit, 2.0, 0);
+    tools.setLineHeight(edit, 2.0);
     CHECK_FALSE(changed.isEmpty());
 }
 
