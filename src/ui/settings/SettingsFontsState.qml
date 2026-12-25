@@ -12,7 +12,7 @@ import SeventhSlide
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     /// The page is showing. Nothing is read, or loaded into Qt, until it is.
     property bool active: false
     property string searchText: ""
@@ -23,10 +23,9 @@ QtObject {
     property var pendingFilenames: []
     property string pendingFamily: ""
 
-    readonly property FontController fonts: state.session ? state.session.fonts : null
+    readonly property FontController fonts: state.session.fonts
     /// Fonts can be added and removed now.
-    readonly property bool canChange: !!state.fonts && !state.session.readOnly && !state.fonts.live
-                                      && !state.fonts.adding
+    readonly property bool canChange: !state.session.readOnly && !state.fonts.live && !state.fonts.adding
     /// There is something selected to remove, and it can go now.
     readonly property bool canRemove: state.canChange && !!state.shownFamily
                                       && state.shownFamily.faces > 0
@@ -48,7 +47,7 @@ QtObject {
     /// The rows the search leaves, each with the heading it goes under: the
     /// missing apart from the library's, and no heading when none are missing.
     readonly property var familyRows: {
-        if (!state.active || !state.fonts)
+        if (!state.active)
             return []
         const rows = state.fonts.rows.filter(function (row) {
             return SearchText.matches(String(row.name), state.searchText)
@@ -66,7 +65,7 @@ QtObject {
                                        ?? state.familyRows[0] ?? null
 
     /// Its faces (``FontController::faces``).
-    readonly property var shownFaces: state.active && state.fonts && state.shownFamily
+    readonly property var shownFaces: state.active && state.shownFamily
                                       ? state.fonts.faces(state.shownFamily.name, state.fonts.revision)
                                       : []
 
@@ -76,7 +75,7 @@ QtObject {
     readonly property bool shownMissing: !!state.shownFamily && state.shownFamily.state === "missing"
     /// Where a missing family is used (``FontController::uses``); none for the
     /// library's own.
-    readonly property var shownUses: state.active && state.fonts && state.shownMissing
+    readonly property var shownUses: state.active && state.shownMissing
                                      ? state.fonts.uses(state.shownName,
                                                         state.fonts.revision + state.usesRevision)
                                      : []
@@ -103,8 +102,6 @@ QtObject {
     onSearchTextChanged: state.faceSelection.clear()
 
     onActiveChanged: {
-        if (!state.fonts)
-            return
         if (state.active)
             state.fonts.refresh()
         else
@@ -137,7 +134,7 @@ QtObject {
     /// as does anything of a signage program's, which is edited in the
     /// program.
     function openUse(use) {
-        if (!state.session || !use)
+        if (!use)
             return
         state.reported("")
         switch (String(use.kind)) {
@@ -167,7 +164,7 @@ QtObject {
     /// What was opened from here has closed: read what is missing, and where
     /// it is used, again.
     function reread() {
-        if (!state.active || !state.fonts)
+        if (!state.active)
             return
         state.fonts.refresh()
         state.usesRevision += 1
@@ -175,7 +172,7 @@ QtObject {
 
     /// The slide editor, opened over Settings, closing.
     readonly property Connections editorWatch: Connections {
-        target: state.session ? state.session.slideEdit : null
+        target: state.session.slideEdit
         function onActiveChanged() {
             if (!state.session.slideEdit.active)
                 state.reread()
@@ -189,8 +186,6 @@ QtObject {
 
     /// Add the files at ``urls``, as a file chooser gives them.
     function addFiles(urls) {
-        if (!state.fonts)
-            return
         state.fonts.addFiles(urls.map(url => String(url)))
     }
 
@@ -234,17 +229,13 @@ QtObject {
     /// ``text``, and what removing ``family`` (or its faces ``filenames``)
     /// does to files still on their way here.
     function _withArriving(text, family, filenames) {
-        const note = state.fonts ? state.fonts.arrivingRemoveNote(family, filenames) : ""
+        const note = state.fonts.arrivingRemoveNote(family, filenames)
         return note.length ? text + " " + note : text
     }
 
     function performRemove() {
-        if (!state.fonts)
-            return
         state.reported(state.pendingFilenames.length ? state.fonts.removeFaces(state.pendingFilenames)
                                                      : state.fonts.removeFamily(state.pendingFamily))
-        state.pendingFilenames = []
-        state.pendingFamily = ""
         state.faceSelection.clear()
     }
 }

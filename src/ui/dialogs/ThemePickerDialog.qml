@@ -31,9 +31,7 @@ ModalWindow {
         root.kind = String(themeKind || "")
         root.selectedId = String(currentId || "")
         root.resetBrowse()
-        root.defaults = (root.show && root.outputName.length)
-                        ? (root.show.themes.categoryDefaults(root.outputName) || {})
-                        : ({})
+        root.defaults = root.outputName.length ? root.show.themes.categoryDefaults(root.outputName) : ({})
         root.galleryRevision += 1
         root.open = true
     }
@@ -64,11 +62,9 @@ ModalWindow {
     // ``themes.list`` is a method, so a binding that called it directly would
     // never re-run; naming the revisions here makes it track them.
     readonly property var themes: (
-        (root.show ? root.show.themes.libraryRevision : 0),
+        root.show.themes.libraryRevision,
         root.galleryRevision,
-        ((root.show && root.outputName.length)
-         ? (root.show.themes.list(root.outputName, root.kind) || [])
-         : [])
+        root.outputName.length ? root.show.themes.list(root.outputName, root.kind) : []
     )
 
     readonly property string resolvedTitle: {

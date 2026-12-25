@@ -21,7 +21,7 @@ QtObject {
 
     signal reported(string error)
 
-    readonly property bool editable: !!state.machines && state.machines.editable
+    readonly property bool editable: state.machines.editable
     /// It is connected here, to be told of its updates.
     readonly property bool found: !!state.machine && state.machine.found
     /// It speaks another protocol, as it runs an older SeventhSlide.
@@ -94,13 +94,12 @@ QtObject {
     /// It is here to be told: connected, or too old to be.
     readonly property bool canInstall: state.editable
         && (state.tooOld || (state.found && !state.busy && state.update.state !== "cannot"))
-    readonly property var releaseNotes: state.notes ? state.notes.notes : []
-    readonly property string releaseUrl: state.notes ? state.notes.pageUrl : ""
+    readonly property var releaseNotes: state.notes.notes
+    readonly property string releaseUrl: state.notes.pageUrl
 
     readonly property Binding _notes: Binding {
         target: state.notes
         property: "version"
-        when: !!state.notes
         value: state.shown ? state.available : ""
     }
 

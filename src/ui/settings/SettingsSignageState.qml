@@ -14,7 +14,7 @@ QtObject {
     id: state
 
     required property SessionFacade session
-    readonly property SignageMachinesController machines: state.session ? state.session.signageMachines : null
+    readonly property SignageMachinesController machines: state.session.signageMachines
 
     /// The machine picked, by id; "" for none.
     property string selectedMachine: ""
@@ -26,11 +26,10 @@ QtObject {
     /// Edit was asked for, of machine ``machine``.
     signal editAsked(string machine)
 
-    readonly property bool editable: !!state.machines && state.machines.editable
+    readonly property bool editable: state.machines.editable
     /// Those the search leaves: connected here first, then the others.
     readonly property var machineRows: {
-        const all = state.machines ? state.machines.all.filter(m => SearchText.matches(String(m.name), state.search))
-                                   : []
+        const all = state.machines.all.filter(m => SearchText.matches(String(m.name), state.search))
         return all.filter(m => m.found).concat(all.filter(m => !m.found))
     }
     /// The machine picked, while it is listed; null for none.

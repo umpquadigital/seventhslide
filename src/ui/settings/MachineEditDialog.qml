@@ -16,7 +16,7 @@ ModalWindow {
     id: card
 
     required property SessionFacade session
-    readonly property SignageMachinesController machines: card.session ? card.session.signageMachines : null
+    readonly property SignageMachinesController machines: card.session.signageMachines
     /// The machine it shows, by id.
     property string machineId: ""
     /// The page showing: "destinations" or "updates".
@@ -24,8 +24,7 @@ ModalWindow {
 
     /// The machine as ``SignageMachinesController.all`` lists it now; null
     /// once it is gone.
-    readonly property var machine: card.machines ? card.machines.all.find(m => m.machine === card.machineId) || null
-                                                 : null
+    readonly property var machine: card.machines.all.find(m => m.machine === card.machineId) || null
     // Removed from the library meanwhile: nothing left to set up.
     onMachineChanged: if (card.open && card.machine === null) card.close()
 
@@ -44,8 +43,7 @@ ModalWindow {
 
     function close() {
         card.open = false
-        if (card.machines)
-            card.machines.destinationEditor.machine = ""
+        card.machines.destinationEditor.machine = ""
     }
 
     // Over Settings, which opens it from its Signage page.
@@ -54,7 +52,7 @@ ModalWindow {
     OutputDestinationsState {
         id: table
         session: card.session
-        editor: card.machines ? card.machines.destinationEditor : null
+        editor: card.machines.destinationEditor
         outputId: card.machineId
         outputName: card.machine ? String(card.machine.name) : ""
         shown: card.open && card.page === "destinations"
@@ -79,8 +77,8 @@ ModalWindow {
         id: updates
         machines: card.machines
         machine: card.machine
-        notes: card.session ? card.session.releaseNotes : null
-        thisVersion: card.session ? card.session.updates.version : ""
+        notes: card.session.releaseNotes
+        thisVersion: card.session.updates.version
         shown: card.open && card.page === "updates"
         onReported: function (error) { shell.errorText = error }
     }

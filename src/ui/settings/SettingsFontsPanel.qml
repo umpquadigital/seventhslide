@@ -15,15 +15,12 @@ Item {
     id: panel
 
     required property SettingsFontsState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: panel.dialog.session
     readonly property FontController fonts: panel.dialog.fonts
     readonly property bool searching: panel.dialog.searchText.trim().length > 0
     /// The family showing, or null.
     readonly property var family: panel.dialog.shownFamily
     /// Why fonts cannot change now, or "".
-    readonly property string held: !panel.fonts ? ""
-                                 : !!panel.session && panel.session.readOnly
+    readonly property string held: panel.dialog.session.readOnly
                                    ? qsTr("This library is view only on this computer, so fonts "
                                           + "cannot be added or removed here.")
                                  : panel.fonts.live
@@ -86,7 +83,7 @@ Item {
                 objectName: "addFonts"
                 size: "control"
                 primary: true
-                label: !!panel.fonts && panel.fonts.adding ? qsTr("Adding…") : qsTr("Add fonts…")
+                label: panel.fonts.adding ? qsTr("Adding…") : qsTr("Add fonts…")
                 iconSource: Icons.url("import", ink)
                 enabled: panel.dialog.canChange
                 onClicked: panel.dialog.openAdd()
@@ -264,7 +261,7 @@ Item {
                                 width: parent.width - parent.leftPadding - parent.rightPadding
                                 wrapMode: Text.WordWrap
                                 text: qsTr("Text in it shows in %1 until its font files are added with "
-                                           + "Add fonts.").arg(panel.fonts ? panel.fonts.standIn : "")
+                                           + "Add fonts.").arg(panel.fonts.standIn)
                                 color: Style.textCaption
                                 font.pixelSize: Style.fontBody
                             }
