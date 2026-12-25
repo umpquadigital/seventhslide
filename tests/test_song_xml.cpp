@@ -207,7 +207,6 @@ TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[p
     song.meter = "10.10.9.10";
     song.topics = {"Grace", "Hope"};
     song.comments = "Line one\nLine two";
-    song.show_copyright = true;
 
     const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test");
     INFO(xml);
