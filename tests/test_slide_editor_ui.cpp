@@ -101,6 +101,8 @@ struct EditorWindow {
     [[nodiscard]] seventhslide::app::SlideEditSession* edit() { return facade.slideEdit(); }
     [[nodiscard]] seventhslide::app::SlideObjectsSession* objects() { return edit()->objects(); }
     [[nodiscard]] QVariantMap selection() { return objects()->selection(); }
+    /// The selected object's ``key``.
+    [[nodiscard]] QVariant sel(const char* key) { return selection().value(QLatin1StringView(key)); }
     /// The open item's fields by name, in order.
     [[nodiscard]] std::vector<std::string> field_names()
     {
@@ -164,12 +166,21 @@ struct EditorWindow {
     {
         return control(name)->property("value");
     }
+    [[nodiscard]] bool visible(const char* name) const
+    {
+        return item(name)->isVisible();
+    }
+    /// A button's click.
+    void press(const char* name)
+    {
+        REQUIRE(QMetaObject::invokeMethod(control(name), "clicked"));
+    }
 
     /// Add a text box of ``words`` to the slide, and select it: its id.
     QString add_text(const QString& words)
     {
         REQUIRE(objects()->insert(QStringLiteral("text")).isEmpty());
-        const auto id = selection().value(QStringLiteral("id")).toString();
+        const auto id = sel("id").toString();
         REQUIRE(objects()->setText(id, words, false, false, false).isEmpty());
         return id;
     }
@@ -190,7 +201,7 @@ struct EditorWindow {
     void imported(const char* use, const QString& filename)
     {
         const QVariantMap pending{{QStringLiteral("use"), QString::fromLatin1(use)},
-                                  {QStringLiteral("objectId"), selection().value(QStringLiteral("id"))}};
+                                  {QStringLiteral("objectId"), sel("id")}};
         REQUIRE(QMetaObject::invokeMethod(state, "useImportedMedia", Q_ARG(QVariant, pending),
                                           Q_ARG(QVariant, filename)));
     }
@@ -334,10 +345,10 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
     SECTION("nothing typed in: the object")
     {
         w.strip("ribbonTypeStrip", "italic");
-        CHECK(w.selection().value(QStringLiteral("italic")).toBool());
+        CHECK(w.sel("italic").toBool());
         CHECK(w.flag_shown("italic"));
         w.strip("ribbonTypeStrip", "italic");  // a toggle
-        CHECK_FALSE(w.selection().value(QStringLiteral("italic")).toBool());
+        CHECK_FALSE(w.sel("italic").toBool());
         CHECK_FALSE(w.flag_shown("italic"));
 
         w.strip("ribbonTypeStrip", "super");
@@ -380,7 +391,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
         w.end_typing(true);
 
         // Saved as runs: the object as a whole is not underlined.
-        CHECK_FALSE(w.selection().value(QStringLiteral("underline")).toBool());
+        CHECK_FALSE(w.sel("underline").toBool());
         edit(0, 0);
         CHECK(on(1, "underline"));
         CHECK_FALSE(on(5, "underline"));
@@ -462,8 +473,8 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     REQUIRE(w.state->property("selType").toString() == QStringLiteral("text"));
 
     // A new text box has neither, and says so.
-    CHECK(w.control("sideFillSection")->property("visible").toBool());
-    CHECK(w.control("sideLineSection")->property("visible").toBool());
+    CHECK(w.visible("sideFillSection"));
+    CHECK(w.visible("sideLineSection"));
     CHECK(w.shown("sideFillKind").toString() == QStringLiteral("none"));
     CHECK(w.shown("sideLineDash").toString() == QStringLiteral("solid"));
 
@@ -484,8 +495,8 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
 
     // Off again: the colour is kept for when it comes back.
     w.pick("sideFillKind", QStringLiteral("none"));
-    CHECK(w.selection().value(QStringLiteral("fill_kind")).toString() == QStringLiteral("none"));
-    CHECK(w.selection().value(QStringLiteral("fill")).toString() == QStringLiteral("#1a2b3c"));
+    CHECK(w.sel("fill_kind").toString() == QStringLiteral("none"));
+    CHECK(w.sel("fill").toString() == QStringLiteral("#1a2b3c"));
 
     // The stage draws the frame the output paints: the text box's own shape
     // item.
@@ -504,19 +515,19 @@ TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-ed
     // Text options starts folded.
     REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
     w.add_text(QStringLiteral("Welcome"));
-    CHECK(w.control("sideTextCase")->property("visible").toBool());
+    CHECK(w.visible("sideTextCase"));
     CHECK(w.shown("sideTextCase").toString() == QStringLiteral("none"));
 
     w.pick("sideTextCase", QStringLiteral("upper"));
 
-    CHECK(w.selection().value(QStringLiteral("text_case")).toString() == QStringLiteral("upper"));
+    CHECK(w.sel("text_case").toString() == QStringLiteral("upper"));
     CHECK(w.shown("sideTextCase").toString() == QStringLiteral("upper"));
 
     // A clock has the control too.
     REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
-    CHECK(w.control("sideTextCase")->property("visible").toBool());
+    CHECK(w.visible("sideTextCase"));
     w.pick("sideTextCase", QStringLiteral("lower"));
-    CHECK(w.selection().value(QStringLiteral("text_case")).toString() == QStringLiteral("lower"));
+    CHECK(w.sel("text_case").toString() == QStringLiteral("lower"));
 }
 
 TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "[ui][slide-editor][timers]")
@@ -529,30 +540,28 @@ TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "
     w.open_freeform("Card");
     REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
     REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
-    const auto visible = [&](const char* name) { return w.control(name)->property("visible").toBool(); };
-    const auto selected = [&](const char* key) { return w.selection().value(QLatin1StringView(key)).toString(); };
     CHECK(w.shown("sideClockMode").toString() == QStringLiteral("wall_clock"));
-    CHECK(visible("sideClock24h"));
-    CHECK_FALSE(visible("sideClockTimer"));
+    CHECK(w.visible("sideClock24h"));
+    CHECK_FALSE(w.visible("sideClockTimer"));
 
     w.pick("sideClockMode", QStringLiteral("timer"));
-    CHECK_FALSE(visible("sideClock24h"));
-    CHECK(visible("sideClockTimer"));
+    CHECK_FALSE(w.visible("sideClock24h"));
+    CHECK(w.visible("sideClockTimer"));
     CHECK(w.shown("sideClockTimer").toString() == QStringLiteral("service_start"));
-    CHECK(visible("sideClockAtEnd"));
+    CHECK(w.visible("sideClockAtEnd"));
     CHECK(w.shown("sideClockAtEnd").toString() == QStringLiteral("stop"));
     w.pick("sideClockAtEnd", QStringLiteral("keep_counting"));
-    CHECK(selected("clock_at_end") == QStringLiteral("keep_counting"));
+    CHECK(w.sel("clock_at_end").toString() == QStringLiteral("keep_counting"));
     w.swatch("sideClockOverColor", "#0000ff");
-    CHECK(selected("clock_over_color") == QStringLiteral("#0000ff"));
+    CHECK(w.sel("clock_over_color").toString() == QStringLiteral("#0000ff"));
 
     // What it does at the end is the clock's, whichever timer it follows.
     w.pick("sideClockTimer", QStringLiteral("library/Doors"));
-    CHECK(selected("clock_follows") == QStringLiteral("library"));
-    CHECK(selected("clock_timer_name") == QStringLiteral("Doors"));
+    CHECK(w.sel("clock_follows").toString() == QStringLiteral("library"));
+    CHECK(w.sel("clock_timer_name").toString() == QStringLiteral("Doors"));
     CHECK(w.shown("sideClockTimer").toString() == QStringLiteral("library/Doors"));
-    CHECK(visible("sideClockAtEnd"));
-    CHECK(visible("sideClockOverColor"));
+    CHECK(w.visible("sideClockAtEnd"));
+    CHECK(w.visible("sideClockOverColor"));
     CHECK(w.objects()->clockText(w.objects()->selectedIds().front()) == QStringLiteral("10:00"));
 }
 
@@ -562,7 +571,7 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
     EditorWindow w;
     w.open_freeform("Card");
     w.add_text(QStringLiteral("Welcome"));
-    CHECK(w.control("sideEffectsSection")->property("visible").toBool());
+    CHECK(w.visible("sideEffectsSection"));
 
     // A frame to put the shadow and glow round.
     w.pick("sideFillKind", QStringLiteral("solid"));
@@ -633,7 +642,7 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
 
     // The strip's lit item, clicked again, takes the bullets off.
     w.pick("ribbonBullets", QStringLiteral("number"));
-    CHECK(w.selection().value(QStringLiteral("bullets")).toString() == QStringLiteral("none"));
+    CHECK(w.sel("bullets").toString() == QStringLiteral("none"));
 
     CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
         const auto paragraph = item->property("object").toMap().value(QStringLiteral("paragraph")).toMap();
@@ -690,7 +699,7 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     REQUIRE(asked.count() == 1);
     CHECK(asked.at(0).at(0).toString() == QStringLiteral("fill"));
     REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
-    CHECK(w.selection().value(QStringLiteral("fill_kind")).toString() == QStringLiteral("solid"));
+    CHECK(w.sel("fill_kind").toString() == QStringLiteral("solid"));
     REQUIRE(w.objects()->undo().isEmpty());
     sel = w.selection();
     CHECK(sel.value(QStringLiteral("fill_kind")).toString() == QStringLiteral("picture"));
@@ -717,12 +726,12 @@ TEST_CASE("The sidebar names a fill's picture and a video's poster by their titl
 
     REQUIRE(w.objects()->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("ellipse")}}).isEmpty());
     w.imported("fill", own("1a2b3c4d-Ocean.png"));
-    REQUIRE(w.selection().value(QStringLiteral("fill_picture_file")).toString() == own("1a2b3c4d-Ocean.png"));
+    REQUIRE(w.sel("fill_picture_file").toString() == own("1a2b3c4d-Ocean.png"));
     CHECK(shows("Ocean.png"));
 
     REQUIRE(w.objects()->insert(QStringLiteral("video"), {{QStringLiteral("filename"), QStringLiteral("a.mp4")}}).isEmpty());
     w.imported("poster", own("5e6f7a8b-Still.png"));
-    REQUIRE(w.selection().value(QStringLiteral("video_poster")).toString() == own("5e6f7a8b-Still.png"));
+    REQUIRE(w.sel("video_poster").toString() == own("5e6f7a8b-Still.png"));
     CHECK(shows("Still.png"));
 }
 
@@ -736,7 +745,7 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     w.open_freeform("Files");
     QSignalSpy asked(w.state, SIGNAL(mediaFileAsked(QString)));
     const auto click = [&](const char* name) {
-        REQUIRE(QMetaObject::invokeMethod(w.control(name), "clicked"));
+        w.press(name);
         REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
         REQUIRE_FALSE(asked.isEmpty());
         return asked.takeLast().at(0).toString();
@@ -748,18 +757,18 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     const auto pictures = count();
     CHECK(click("sidePictureChange") == QStringLiteral("element"));
     w.imported("element", QStringLiteral("b.png"));
-    CHECK(w.selection().value(QStringLiteral("filename")).toString() == QStringLiteral("b.png"));
+    CHECK(w.sel("filename").toString() == QStringLiteral("b.png"));
     CHECK(count() == pictures);
 
     REQUIRE(w.objects()->insert(QStringLiteral("video"), {{QStringLiteral("filename"), QStringLiteral("a.mp4")}}).isEmpty());
     QTest::qWait(0);
     CHECK(click("sideVideoChange") == QStringLiteral("video_file"));
     w.imported("video_file", QStringLiteral("b.mp4"));
-    CHECK(w.selection().value(QStringLiteral("filename")).toString() == QStringLiteral("b.mp4"));
+    CHECK(w.sel("filename").toString() == QStringLiteral("b.mp4"));
     CHECK(click("sideVideoPoster") == QStringLiteral("poster"));
     w.imported("poster", QStringLiteral("still.png"));
-    CHECK(w.selection().value(QStringLiteral("video_poster")).toString() == QStringLiteral("still.png"));
-    const auto video = w.selection().value(QStringLiteral("id")).toString();
+    CHECK(w.sel("video_poster").toString() == QStringLiteral("still.png"));
+    const auto video = w.sel("id").toString();
     CHECK(click("ribbonBackgroundPicture") == QStringLiteral("background_image"));
     CHECK(click("ribbonBackgroundVideo") == QStringLiteral("background_video"));
     for (const char* kind : {"image", "video"}) {
@@ -777,7 +786,7 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("text")),
                                       Q_ARG(QVariant, QVariant())));
     REQUIRE(w.state->property("textEditing").toBool());
-    const auto box = w.selection().value(QStringLiteral("id")).toString();
+    const auto box = w.sel("id").toString();
     const auto deliver = [&](const QString& filename) {
         REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
                                           Q_ARG(QVariant, pending), Q_ARG(QVariant, filename)));
@@ -788,11 +797,11 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     CHECK(w.edit()->slides()->background().value(QStringLiteral("image")).toString()
           == QStringLiteral("back.png"));
     CHECK(w.state->property("textEditing").toBool());
-    CHECK(w.selection().value(QStringLiteral("id")).toString() == box);
+    CHECK(w.sel("id").toString() == box);
     w.end_typing(true);
-    CHECK(w.selection().value(QStringLiteral("id")).toString() == box);
+    CHECK(w.sel("id").toString() == box);
     w.objects()->selectObject(video);
-    CHECK(w.selection().value(QStringLiteral("video_poster")).toString() == QStringLiteral("later.png"));
+    CHECK(w.sel("video_poster").toString() == QStringLiteral("later.png"));
 }
 
 TEST_CASE("A picture not here is held a place on the stage, saying how far it has come",
@@ -899,9 +908,9 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
 {
     EditorWindow w;
     w.open_freeform("Card");
-    CHECK(w.control("sideTabs")->property("visible").toBool());
+    CHECK(w.visible("sideTabs"));
     w.state->setProperty("sidebarTab", QStringLiteral("notes"));
-    CHECK(w.control("sideNotesPane")->property("visible").toBool());
+    CHECK(w.visible("sideNotesPane"));
 
     QObject* notes = w.control("sideNotes");
     REQUIRE(QMetaObject::invokeMethod(notes, "forceActiveFocus"));
@@ -924,7 +933,7 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
     // A theme has no notes, so no tabs.
     EditorWindow t;
     t.open_theme("song");
-    CHECK_FALSE(t.control("sideTabs")->property("visible").toBool());
+    CHECK_FALSE(t.visible("sideTabs"));
 }
 
 TEST_CASE("The sidebar's tabs keep its full width while Properties scrolls", "[ui][slide-editor][layout]")
@@ -953,12 +962,12 @@ TEST_CASE("A theme's boxes take a fill too; its media areas do not", "[ui][slide
     w.open_theme("song", "te_lyrics");
     // The lyrics box is a text box: a band behind the words is a fill.
     REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("lyrics"));
-    CHECK(w.control("sideFillSection")->property("visible").toBool());
-    CHECK(w.control("sideLineSection")->property("visible").toBool());
+    CHECK(w.visible("sideFillSection"));
+    CHECK(w.visible("sideLineSection"));
     w.pick("sideFillKind", QStringLiteral("solid"));
     w.swatch("sideFill", "#80000000");
-    CHECK(w.selection().value(QStringLiteral("fill")).toString() == QStringLiteral("#80000000"));
-    CHECK(w.selection().value(QStringLiteral("fill_kind")).toString() == QStringLiteral("solid"));
+    CHECK(w.sel("fill").toString() == QStringLiteral("#80000000"));
+    CHECK(w.sel("fill_kind").toString() == QStringLiteral("solid"));
 
     // A picture area shows a picture, not a frame. A media theme opens on it.
     w.open_theme("media");
@@ -970,7 +979,7 @@ TEST_CASE("A theme's boxes take a fill too; its media areas do not", "[ui][slide
         }
     }
     REQUIRE(saw_area);
-    CHECK_FALSE(w.control("sideFillSection")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideFillSection"));
 }
 
 TEST_CASE("A lyrics box's active line and other lines take types of their own", "[ui][slide-editor][lines]")
@@ -978,25 +987,24 @@ TEST_CASE("A lyrics box's active line and other lines take types of their own", 
     EditorWindow w;
     w.open_theme("song", "te_lyrics");
     REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("lyrics"));
-    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
 
     // The sections are there once lines follow.
     w.edit()->theme()->setSetting(QStringLiteral("follow_lines"), 0);
-    CHECK_FALSE(w.control("sideActiveLineSection")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideActiveLineSection"));
     w.edit()->theme()->setSetting(QStringLiteral("follow_lines"), 2);
-    CHECK(w.control("sideActiveLineSection")->property("visible").toBool());
-    CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
+    CHECK(w.visible("sideActiveLineSection"));
+    CHECK(w.visible("sideOtherLinesSection"));
     // With the active lines alone, there are no other lines to style.
     w.toggle("sideActiveLinesOnly");
     CHECK(w.edit()->theme()->settings().value(QStringLiteral("active_lines_only")).toBool());
-    CHECK_FALSE(w.control("sideOtherLinesSection")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideOtherLinesSection"));
     w.toggle("sideActiveLinesOnly");
-    CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
+    CHECK(w.visible("sideOtherLinesSection"));
 
     // Until a line has a type of its own, the controls show the box's; the
     // other lines start dimmed.
-    CHECK(w.shown("sideActiveSize").toInt() == el("font_size").toInt());
-    CHECK(w.shown("sideActiveColor").toString() == el("font_color").toString());
+    CHECK(w.shown("sideActiveSize").toInt() == w.sel("font_size").toInt());
+    CHECK(w.shown("sideActiveColor").toString() == w.sel("font_color").toString());
     CHECK(w.shown("sideOthersFont").toString().isEmpty());
     CHECK(w.shown("sideOthersColor").toString() == QStringLiteral("#888888"));
 
@@ -1005,22 +1013,22 @@ TEST_CASE("A lyrics box's active line and other lines take types of their own", 
     w.strip("sideActiveStyle", "bold");
     w.strip("sideOthersStyle", "italic");
     w.swatch("sideOthersColor", "#777777");
-    CHECK(el("active_line_family").toString() == QStringLiteral("Liberation Serif"));
-    CHECK(el("active_line_size").toInt() == 64);
-    CHECK(el("active_line_bold").toBool());
-    CHECK(el("active_line_italic").isNull());
-    CHECK(el("other_lines_italic").toBool());
-    CHECK(el("other_lines_color").toString() == QStringLiteral("#777777"));
-    CHECK(el("other_lines_size").toInt() == 0);
+    CHECK(w.sel("active_line_family").toString() == QStringLiteral("Liberation Serif"));
+    CHECK(w.sel("active_line_size").toInt() == 64);
+    CHECK(w.sel("active_line_bold").toBool());
+    CHECK(w.sel("active_line_italic").isNull());
+    CHECK(w.sel("other_lines_italic").toBool());
+    CHECK(w.sel("other_lines_color").toString() == QStringLiteral("#777777"));
+    CHECK(w.sel("other_lines_size").toInt() == 0);
     CHECK(w.shown("sideActiveSize").toInt() == 64);
-    CHECK(w.shown("sideOthersSize").toInt() == el("font_size").toInt());
+    CHECK(w.shown("sideOthersSize").toInt() == w.sel("font_size").toInt());
 
     // Same as box hands the family back; a second press turns the flag off.
     w.pick("sideActiveFont", QStringLiteral(""));
-    CHECK(el("active_line_family").toString().isEmpty());
+    CHECK(w.sel("active_line_family").toString().isEmpty());
     w.strip("sideActiveStyle", "bold");
-    CHECK(el("active_line_bold").toBool() == false);
-    CHECK_FALSE(el("active_line_bold").isNull());
+    CHECK(w.sel("active_line_bold").toBool() == false);
+    CHECK_FALSE(w.sel("active_line_bold").isNull());
 }
 
 TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][contexts]")
@@ -1046,7 +1054,7 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK(transitions().value(QStringLiteral("video")).toMap().value(QStringLiteral("ms")).toInt() == 900);
     CHECK(type_of("image") == QStringLiteral("cut"));
     // A text theme has no background fade of its own: that is the background theme's.
-    CHECK_FALSE(w.control("ribbonBgFade")->property("visible").toBool());
+    CHECK_FALSE(w.visible("ribbonBgFade"));
     // A moving one comes from a side.
     CHECK_FALSE(w.control("ribbonSlideChangeDirection")->property("enabled").toBool());
     w.pick("ribbonSlideChange", QStringLiteral("push"));
@@ -1086,19 +1094,19 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     const auto blanks = [&w] {
         return w.edit()->theme()->settings().value(QStringLiteral("background_blanks")).toBool();
     };
-    const auto offered = [&w] { return w.item("ribbonBgBlanks")->isVisible(); };
+    const auto offered = [&w] { return w.visible("ribbonBgBlanks"); };
 
     w.open_theme("bg");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
     REQUIRE(offered());
     REQUIRE_FALSE(blanks());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonBgBlanks"), "clicked"));
+    w.press("ribbonBgBlanks");
     CHECK(blanks());
     CHECK(w.control("ribbonBgBlanks")->property("on").toBool());
     REQUIRE(w.edit()->save().isEmpty());
     w.open_theme("bg");
     CHECK(blanks());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonBgBlanks"), "clicked"));
+    w.press("ribbonBgBlanks");
     CHECK_FALSE(blanks());
 
     // A text theme has no background to blank.
@@ -1158,9 +1166,9 @@ TEST_CASE("The Insert tab adds a box for the stage message", "[ui][slide-editor]
     EditorWindow w;
     const auto insert = [&w] {
         w.state->setProperty("ribbonTab", QStringLiteral("insert"));
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertMessage"), "clicked"));
-        CHECK(w.selection().value(QStringLiteral("type")).toString() == QStringLiteral("text"));
-        CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{alert-message}"));
+        w.press("ribbonInsertMessage");
+        CHECK(w.sel("type").toString() == QStringLiteral("text"));
+        CHECK(w.sel("text").toString() == QStringLiteral("{alert-message}"));
         // It is not opened for typing, and one undo takes it back.
         CHECK_FALSE(w.state->property("textEditing").toBool());
         const auto count = w.objects()->canvasObjects().size();
@@ -1184,31 +1192,30 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
     w.strip("ribbonAlignStrip", "left");
     w.commit("sideOpacity", 50);
 
-    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
-    CHECK(el("x").toInt() == 200);
-    CHECK(el("font_size").toInt() == 60);
-    CHECK(el("align").toString() == QStringLiteral("left"));
-    CHECK_THAT(el("opacity").toDouble(), WithinAbs(0.5, 1e-9));
+    CHECK(w.sel("x").toInt() == 200);
+    CHECK(w.sel("font_size").toInt() == 60);
+    CHECK(w.sel("align").toString() == QStringLiteral("left"));
+    CHECK_THAT(w.sel("opacity").toDouble(), WithinAbs(0.5, 1e-9));
     CHECK(w.shown("ribbonFontSize").toInt() == 60);
 
     // The ribbon styles the box, though it has no words until a song fills it.
     for (const char* flag : {"bold", "italic", "underline"}) {
         w.strip("ribbonTypeStrip", flag);
     }
-    CHECK(el("bold").toBool());
-    CHECK(el("italic").toBool());
-    CHECK(el("underline").toBool());
+    CHECK(w.sel("bold").toBool());
+    CHECK(w.sel("italic").toBool());
+    CHECK(w.sel("underline").toBool());
     w.strip("ribbonTypeStrip", "bold");  // a toggle
-    CHECK_FALSE(el("bold").toBool());
-    CHECK(el("italic").toBool());
+    CHECK_FALSE(w.sel("bold").toBool());
+    CHECK(w.sel("italic").toBool());
 
     // The element's own fields, by the names the sections write them with.
     w.pick("sideRule", QStringLiteral("first"));
     w.toggle("sideShowChords");
     w.pick("sideChordShapes", QStringLiteral("capo"));
-    CHECK(el("rule").toString() == QStringLiteral("first"));
-    CHECK(el("show_chords").toBool());
-    CHECK(el("chord_shapes").toString() == QStringLiteral("capo"));
+    CHECK(w.sel("rule").toString() == QStringLiteral("first"));
+    CHECK(w.sel("show_chords").toBool());
+    CHECK(w.sel("chord_shapes").toString() == QStringLiteral("capo"));
 
     // A theme-wide setting, from the Lines section.
     w.commit("sideFollowLines", 2);
@@ -1220,7 +1227,6 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
           "[ui][slide-editor][slide_breaks]")
 {
     EditorWindow w;
-    const auto offered = [&w](const char* name) { return w.item(name)->isVisible(); };
     const auto choices = [&w](const char* name) {
         QStringList out;
         for (const auto& option : w.control(name)->property("options").toList()) {
@@ -1236,9 +1242,9 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
     const QString output = QStringLiteral("output");
     w.open_theme("song", "te_lyrics");
     CHECK(w.shown("sideSongBreaks").toString() == fit);
-    CHECK(offered("sideFluid"));
-    CHECK_FALSE(offered("sideFollowLines"));
-    CHECK_FALSE(offered("sideSongBreaksOutput"));
+    CHECK(w.visible("sideFluid"));
+    CHECK_FALSE(w.visible("sideFollowLines"));
+    CHECK_FALSE(w.visible("sideSongBreaksOutput"));
     CHECK(choices("sideSongBreaks") == QStringList{fit, fixed});  // no other output
 
     auto* outputs = w.facade.library_show().outputSettings();
@@ -1250,9 +1256,9 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
     CHECK(choices("sideSongBreaks") == QStringList{fit, fixed, output});
 
     w.pick("sideSongBreaks", fixed);
-    CHECK(offered("sideFollowLines"));
-    CHECK(offered("sideActiveLinesOnly"));
-    CHECK(offered("sideNoMixedTops"));
+    CHECK(w.visible("sideFollowLines"));
+    CHECK(w.visible("sideActiveLinesOnly"));
+    CHECK(w.visible("sideNoMixedTops"));
     CHECK(setting("follow_lines").toInt() == 2);
     // Picked again, it keeps its count.
     w.commit("sideFollowLines", 3);
@@ -1260,10 +1266,10 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
     CHECK(setting("follow_lines").toInt() == 3);
 
     w.pick("sideSongBreaks", output);
-    CHECK(offered("sideSongBreaksOutput"));
-    CHECK_FALSE(offered("sideFollowLines"));
-    CHECK_FALSE(offered("sideNoMixedTops"));
-    CHECK(offered("sideFluid"));  // the gap between verses needs it
+    CHECK(w.visible("sideSongBreaksOutput"));
+    CHECK_FALSE(w.visible("sideFollowLines"));
+    CHECK_FALSE(w.visible("sideNoMixedTops"));
+    CHECK(w.visible("sideFluid"));  // the gap between verses needs it
     CHECK(choices("sideSongBreaksOutput") == ids);
     CHECK(setting("slide_breaks_from").toString() == ids[0]);
     CHECK(setting("follow_lines").toInt() == 0);
@@ -1294,7 +1300,7 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
     CHECK(w.shown("sideBibleBreaks").toString() == fit);
     CHECK(choices("sideBibleBreaks") == QStringList{fit, output});
     w.pick("sideBibleBreaks", output);
-    CHECK(offered("sideBibleBreaksOutput"));
+    CHECK(w.visible("sideBibleBreaksOutput"));
     CHECK(w.shown("sideBibleBreaksOutput").toString() == ids[0]);
 }
 
@@ -1303,37 +1309,35 @@ TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[u
     EditorWindow w;
     w.open_theme("song");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
-    REQUIRE(w.control("ribbonInsertUpcoming")->property("visible").toBool());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertUpcoming"), "clicked"));
-    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
+    REQUIRE(w.visible("ribbonInsertUpcoming"));
+    w.press("ribbonInsertUpcoming");
     REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("upcoming"));
-    CHECK(el("next_shows").toString() == QStringLiteral("next_slide"));
+    CHECK(w.sel("next_shows").toString() == QStringLiteral("next_slide"));
     // The line count shows only for a box showing lines.
-    CHECK_FALSE(w.control("sideUpcomingCount")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideUpcomingCount"));
     w.pick("sideUpcomingShows", QStringLiteral("next_lines"));
-    CHECK(w.control("sideUpcomingCount")->property("visible").toBool());
+    CHECK(w.visible("sideUpcomingCount"));
     w.commit("sideUpcomingCount", 3);
-    CHECK(el("next_shows").toString() == QStringLiteral("next_lines"));
-    CHECK(el("next_count").toInt() == 3);
+    CHECK(w.sel("next_shows").toString() == QStringLiteral("next_lines"));
+    CHECK(w.sel("next_count").toInt() == 3);
 
     // In a Bible design it counts verses.
     w.open_theme("bible");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
-    REQUIRE(w.control("ribbonInsertUpcoming")->property("visible").toBool());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertUpcoming"), "clicked"));
+    REQUIRE(w.visible("ribbonInsertUpcoming"));
+    w.press("ribbonInsertUpcoming");
     REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("upcoming"));
     const auto options = w.control("sideUpcomingShows")->property("options").toList();
     REQUIRE(options.size() == 2);
     CHECK(options[1].toMap().value(QStringLiteral("label")).toString() == QStringLiteral("Next verses"));
     w.pick("sideUpcomingShows", QStringLiteral("next_lines"));
-    CHECK(w.control("sideUpcomingCount")->property("visible").toBool());
+    CHECK(w.visible("sideUpcomingCount"));
 }
 
 TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")
 {
     EditorWindow w;
-    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
-    const auto only_when_shown = [&w] { return w.item("sideShowWhen")->isVisible(); };
+    const auto only_when_shown = [&w] { return w.visible("sideShowWhen"); };
 
     // A song's slides and its title slides both play beside the song's toggle,
     // and each opens with a notice that follows it.
@@ -1346,9 +1350,9 @@ TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui
         CHECK(only_when_shown());
         CHECK(w.shown("sideShowWhen").toString() == QStringLiteral("song_copyright"));
         w.pick("sideShowWhen", QStringLiteral("always"));
-        CHECK(el("show_when").toString() == QStringLiteral("always"));
+        CHECK(w.sel("show_when").toString() == QStringLiteral("always"));
         w.pick("sideShowWhen", QStringLiteral("song_copyright"));
-        CHECK(el("show_when").toString() == QStringLiteral("song_copyright"));
+        CHECK(w.sel("show_when").toString() == QStringLiteral("song_copyright"));
     }
 
     // A Bible passage has no song to ask.
@@ -1359,9 +1363,9 @@ TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui
 TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")
 {
     EditorWindow w;
-    const auto offered = [&w] { return w.item("sideIgnoreBlank")->isVisible(); };
+    const auto offered = [&w] { return w.visible("sideIgnoreBlank"); };
     const auto ignores = [&w] {
-        return w.selection().value(QStringLiteral("ignore_blank")).toBool();
+        return w.sel("ignore_blank").toBool();
     };
     for (const auto& [kind, body] : {std::pair{"song", "te_lyrics"}, std::pair{"bible", "te_bible_text"}}) {
         INFO("theme " << kind);
@@ -1404,7 +1408,7 @@ TEST_CASE("The sidebar sets a Freeform indicator's label gap", "[ui][slide-edito
 
     w.commit("sideIndicatorGap", 0.6);
 
-    CHECK_THAT(w.selection().value(QStringLiteral("indicator_gap")).toDouble(), WithinAbs(0.6, 1e-9));
+    CHECK_THAT(w.sel("indicator_gap").toDouble(), WithinAbs(0.6, 1e-9));
     CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(0.6, 1e-9));
     // The stage draws the new gap: a 60% space between the labels.
     const auto objects = w.objects()->canvasObjects();
@@ -1426,7 +1430,7 @@ TEST_CASE("The sidebar sets a theme indicator's label gap", "[ui][slide-editor]"
 
     w.commit("sideIndicatorGap", 2.5);
 
-    CHECK_THAT(w.selection().value(QStringLiteral("indicator_gap")).toDouble(), WithinAbs(2.5, 1e-9));
+    CHECK_THAT(w.sel("indicator_gap").toDouble(), WithinAbs(2.5, 1e-9));
     CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(2.5, 1e-9));
 }
 
@@ -1439,7 +1443,7 @@ TEST_CASE("The sidebar sets which verses an indicator shows and how", "[ui][slid
     REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("indicator")),
                                       Q_ARG(QVariant, QString())));
     CHECK(w.shown("sideIndicatorShows").toString() == QStringLiteral("all"));
-    CHECK(w.control("sideIndicatorGap")->property("visible").toBool());
+    CHECK(w.visible("sideIndicatorGap"));
     // A theme set to All verses has no use for it.
     QObject* fallback = w.control("sideIndicatorFallback");
     CHECK_FALSE(fallback->property("visible").toBool());
@@ -1447,13 +1451,13 @@ TEST_CASE("The sidebar sets which verses an indicator shows and how", "[ui][slid
     w.pick("sideIndicatorShows", QStringLiteral("next"));
     CHECK(fallback->property("visible").toBool());
     w.pick("sideIndicatorLabel", QStringLiteral("name"));
-    CHECK(w.selection().value(QStringLiteral("indicator_shows")).toString() == QStringLiteral("next"));
-    CHECK(w.selection().value(QStringLiteral("indicator_label")).toString() == QStringLiteral("name"));
+    CHECK(w.sel("indicator_shows").toString() == QStringLiteral("next"));
+    CHECK(w.sel("indicator_label").toString() == QStringLiteral("name"));
     // One verse has no gap to set.
-    CHECK_FALSE(w.control("sideIndicatorGap")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideIndicatorGap"));
 
     w.pick("sideIndicatorShows", QStringLiteral("slide_number"));
-    CHECK_FALSE(w.control("sideIndicatorLabel")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideIndicatorLabel"));
     CHECK_FALSE(fallback->property("visible").toBool());
 }
 
@@ -1498,7 +1502,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     // From selection: the words selected become a field, their token in their place.
     REQUIRE(QMetaObject::invokeMethod(text_edit, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
     REQUIRE(w.control("fieldsFromSelection")->property("enabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(w.control("fieldsFromSelection"), "clicked"));
+    w.press("fieldsFromSelection");
     CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
     CHECK(w.edit()->fields()->list()->rowCount() == 2);
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
@@ -1506,7 +1510,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
 
     // Saved, the box keeps the tokens and the field has the words.
     w.end_typing(true);
-    CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
+    CHECK(w.sel("text").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
     CHECK(w.edit()->fields()->usage(QStringLiteral("speaker")) == 2);
     CHECK(w.edit()->fields()->usage(QStringLiteral("field-1")) == 1);
     // Each row of the window counts its own.
@@ -1596,12 +1600,12 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     REQUIRE(w.facade.song_repo()->insert(song) > 0);
     w.facade.refresh_library();
     w.open_theme("song");
-    CHECK_FALSE(w.control("slideEditorFields")->property("visible").toBool());
+    CHECK_FALSE(w.visible("slideEditorFields"));
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
     QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     REQUIRE(fields->property("open").toBool());
     REQUIRE(fields->property("tokensOnly").toBool());
-    CHECK_FALSE(w.control("fieldsNew")->property("visible").toBool());
+    CHECK_FALSE(w.visible("fieldsNew"));
 
     QObject* list = w.control("fieldsList");
     // One row per built-in token, and per token of a songbook.
@@ -1643,7 +1647,7 @@ TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-edito
     QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
     REQUIRE(fields->property("open").toBool());
 
-    REQUIRE(QMetaObject::invokeMethod(w.control("fieldsNew"), "clicked"));
+    w.press("fieldsNew");
     QTest::qWait(50);  // the list makes its row
     CHECK(w.field_names() == std::vector<std::string>{"field-1"});
     CHECK(fields->property("selectedName").toString() == QStringLiteral("field-1"));
@@ -1658,7 +1662,7 @@ TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-edito
     CHECK_FALSE(row->findChild<QObject*>(QStringLiteral("fieldInsert"))->property("enabled").toBool());
     CHECK_FALSE(w.control("fieldsFromSelection")->property("enabled").toBool());
 
-    REQUIRE(QMetaObject::invokeMethod(w.control("fieldsDelete"), "clicked"));
+    w.press("fieldsDelete");
     CHECK(w.field_names().empty());
     CHECK(fields->property("selectedName").toString().isEmpty());
 }
@@ -1691,7 +1695,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     w.open_freeform("Card");
     const auto first = w.add_text(QStringLiteral("Welcome"));
     REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
-    const auto second = w.selection().value(QStringLiteral("id")).toString();
+    const auto second = w.sel("id").toString();
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
     auto* anims = w.edit()->animations();
     const auto list = [anims] { return anims->list(); };
@@ -1765,9 +1769,9 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     // The Build tab, which the Animations tab brought up, lists them; picking
     // one selects its object.
     CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("build"));
-    CHECK(w.control("sideBuildPane")->property("visible").toBool());
+    CHECK(w.visible("sideBuildPane"));
     REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, list().at(0))));
-    CHECK(w.selection().value(QStringLiteral("id")).toString() == second);
+    CHECK(w.sel("id").toString() == second);
     // Reordered by the pane's drag: the words first, and the pick goes
     // with the one picked.
     auto* drag = w.state->property("buildDrag").value<QObject*>();
@@ -1781,7 +1785,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     // And by its arrows, no further than the ends.
     const auto press = [&](const char* button) {
         REQUIRE(w.control(button)->property("enabled").toBool());
-        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+        w.press(button);
     };
     press("sideBuildUp");
     CHECK(entry(0, "objectId").toString() == second);
@@ -1795,7 +1799,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     press("sideBuildPlay");
     CHECK(anims->playing());
     QTest::qWait(50);
-    CHECK(w.control("stageBuildPreview")->property("visible").toBool());
+    CHECK(w.visible("stageBuildPreview"));
     press("sideBuildPlay");
     CHECK_FALSE(anims->playing());
 
@@ -1874,11 +1878,11 @@ TEST_CASE("The build picked stays the one edited, in a group and as it is moved"
     const auto picked = [&] { return w.state->property("currentAnimation").toMap().value(QStringLiteral("index")); };
     const auto press = [&](const char* button) {
         REQUIRE(w.control(button)->property("enabled").toBool());
-        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+        w.press(button);
     };
     const auto insert = [&] {
         REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
-        return w.selection().value(QStringLiteral("id")).toString();
+        return w.sel("id").toString();
     };
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
 
@@ -2023,7 +2027,7 @@ TEST_CASE("Insert Video places a video object, set in its sidebar section", "[ui
     EditorWindow w;
     w.open_freeform("Clip");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
-    REQUIRE(w.control("ribbonInsertVideo")->property("visible").toBool());
+    REQUIRE(w.visible("ribbonInsertVideo"));
     // The ribbon's Video asks for a video file; once it is in the library it
     // is inserted.
     REQUIRE(QMetaObject::invokeMethod(w.state, "insertVideo", Q_ARG(QVariant, QStringLiteral("clip.mp4"))));
@@ -2066,7 +2070,7 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
         return cell.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("draw:polyline");
     }));
     REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("line"))));
-    CHECK(w.control("stageDraw")->property("visible").toBool());
+    CHECK(w.visible("stageDraw"));
     // A line by its two ends: a box round them, at least 8 px tall.
     const QVariantList ends{QVariantList{100, 100}, QVariantList{500, 100}};
     REQUIRE(QMetaObject::invokeMethod(w.state, "finishDrawing", Q_ARG(QVariant, ends), Q_ARG(QVariant, false)));
@@ -2077,9 +2081,9 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     CHECK(sel.value(QStringLiteral("x")).toDouble() == 100);
     CHECK(sel.value(QStringLiteral("width")).toDouble() == 400);
     CHECK(sel.value(QStringLiteral("height")).toDouble() == 8);
-    CHECK_FALSE(w.control("sideFillSection")->property("visible").toBool());
+    CHECK_FALSE(w.visible("sideFillSection"));
     w.pick("sideLineEnd", QStringLiteral("arrow"));
-    CHECK(w.selection().value(QStringLiteral("line_end")).toString() == QStringLiteral("arrow"));
+    CHECK(w.sel("line_end").toString() == QStringLiteral("arrow"));
 
     // A curve, joined up: it fills.
     REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("curve"))));
@@ -2090,10 +2094,10 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     const auto path = sel.value(QStringLiteral("shape_path")).toList();
     REQUIRE(path.size() == 3);
     CHECK(path.front().toList().at(2).toInt() == 1);
-    CHECK(w.control("sideFillSection")->property("visible").toBool());
+    CHECK(w.visible("sideFillSection"));
     // Unjoined again.
     w.toggle("sideShapeClosed");
-    CHECK_FALSE(w.selection().value(QStringLiteral("shape_closed")).toBool());
+    CHECK_FALSE(w.sel("shape_closed").toBool());
 
     // A click or two in one place draws nothing.
     REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("polyline"))));
@@ -2107,7 +2111,7 @@ TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui]
     EditorWindow w;
     w.open_freeform("Rota");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertTable"), "clicked"));
+    w.press("ribbonInsertTable");
     auto sel = w.selection();
     REQUIRE(sel.value(QStringLiteral("type")).toString() == QStringLiteral("table"));
     CHECK(sel.value(QStringLiteral("table_rows")).toInt() == 3);
@@ -2127,7 +2131,7 @@ TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui]
     }
     REQUIRE(first != nullptr);
     REQUIRE(QMetaObject::invokeMethod(first, "committed", Q_ARG(QString, QStringLiteral("Reader"))));
-    CHECK(w.selection().value(QStringLiteral("table_cells")).toList().front().toString()
+    CHECK(w.sel("table_cells").toList().front().toString()
           == QStringLiteral("Reader"));
     // A commit keeps the fields: the one clicked next is still there.
     bool kept = false;
@@ -2149,7 +2153,7 @@ TEST_CASE("A text box sets its words in columns", "[ui][slide-editor][columns]")
     const auto sel = w.selection();
     CHECK(sel.value(QStringLiteral("columns")).toInt() == 2);
     CHECK(sel.value(QStringLiteral("column_gap")).toDouble() == 30);
-    CHECK(w.control("sideColumnGap")->property("visible").toBool());
+    CHECK(w.visible("sideColumnGap"));
 }
 
 TEST_CASE("A drawing in progress goes with its slide", "[ui][slide-editor][drawn]")
@@ -2182,7 +2186,7 @@ TEST_CASE("While text is open, alignment and spacing are the caret's paragraph's
                                       Q_ARG(QVariant, QStringLiteral("align")), Q_ARG(QVariant, QStringLiteral("left"))));
     CHECK(shown.toString() == QStringLiteral("right"));
     w.end_typing(true);
-    CHECK(w.selection().value(QStringLiteral("text")).toString()
+    CHECK(w.sel("text").toString()
           == QStringLiteral("One\n<p=align:right,before:50>Two"));
     // Closed, the same control is the box's, and takes it off the paragraph.
     w.strip("ribbonAlignStrip", "center");
@@ -2374,7 +2378,7 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     EditorWindow w;
     const auto id = w.open_freeform("Click");
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto box = w.selection().value(QStringLiteral("id")).toString();
+    const auto box = w.sel("id").toString();
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
     auto* quick = w.exposed();
     const auto click_box = [&] {
@@ -2386,7 +2390,7 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
         const QPointF at = canvas->mapToScene(QPointF(800 * sc, 450 * sc));
         QTest::mouseClick(quick, Qt::LeftButton, Qt::NoModifier, at.toPoint());
         QTest::qWait(0);
-        return w.selection().value(QStringLiteral("id")).toString();
+        return w.sel("id").toString();
     };
     CHECK(click_box() == box);
     REQUIRE(w.edit()->save().isEmpty());
@@ -2406,7 +2410,7 @@ TEST_CASE("The stage's handles are the one box's, or go round several", "[ui][sl
     w.open_freeform("Handles");
     const auto shape = [&](double x, double y) {
         REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
-        const auto id = w.selection().value(QStringLiteral("id")).toString();
+        const auto id = w.sel("id").toString();
         REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, x, y, 200, 100)).isEmpty());
         return id;
     };
@@ -2490,7 +2494,7 @@ TEST_CASE("A double-click opens a box's words, but not on its handles nor while 
     EditorWindow w;
     w.open_freeform("Double click");
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
+    const auto id = w.sel("id").toString();
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 400, 300, 800, 300)).isEmpty());
     auto* quick = w.exposed();
     auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
@@ -2525,7 +2529,7 @@ TEST_CASE("A double-click opens a box's words, but not on its handles nor while 
 
     // Typed in, the words stay whatever lies over the box there.
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto over = w.selection().value(QStringLiteral("id")).toString();
+    const auto over = w.sel("id").toString();
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(over, 660, 110, 160, 80)).isEmpty());
     double_click(740, 760);
     REQUIRE(w.state->property("textEditId").toString() == id);
@@ -2572,12 +2576,12 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     REQUIRE(layer != nullptr);
     CHECK(layer->x() > 40);
     // The theme itself is edited on the drop, and the whole draft shown.
-    CHECK(w.selection().value(QStringLiteral("x")).toInt() == 400);
+    CHECK(w.sel("x").toInt() == 400);
     QTest::mouseRelease(quick, Qt::LeftButton, {}, from + QPoint(80, 0));
     QTest::qWait(0);
     CHECK_FALSE(w.state->property("draftLifted").toBool());
     CHECK(lifted_layer() == nullptr);
-    CHECK(w.selection().value(QStringLiteral("x")).toInt() > 400);
+    CHECK(w.sel("x").toInt() > 400);
 }
 
 // The words typed are kept first, for Undo to bring back with the box; a
@@ -2592,7 +2596,7 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
 
     SECTION("undone, it is back as it was typed")
     {
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        w.press("ribbonDelete");
         CHECK_FALSE(w.state->property("textEditing").toBool());
         CHECK(w.objects()->canvasObjects().isEmpty());
         CHECK(w.state->property("errorText").toString().isEmpty());
@@ -2602,7 +2606,7 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
     SECTION("a locked box stays, and is still typed in")
     {
         REQUIRE(w.objects()->setLocked(true).isEmpty());
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        w.press("ribbonDelete");
         CHECK(w.objects()->canvasObjects().size() == 1);
         CHECK(w.state->property("textEditing").toBool());
         CHECK_FALSE(w.state->property("errorText").toString().isEmpty());
@@ -2614,7 +2618,7 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
                                 {QStringLiteral("objectId"), QString()}};
         REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
                                           Q_ARG(QVariant, entry), Q_ARG(QVariant, QStringLiteral("late.png"))));
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        w.press("ribbonDelete");
         CHECK_FALSE(w.state->property("textEditing").toBool());
         REQUIRE(w.objects()->canvasObjects().size() == 1);
         CHECK(w.objects()->canvasObjects().front().toMap().value(QStringLiteral("type")).toString()
@@ -2629,7 +2633,7 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
     w.open_freeform("Cancel");
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     QObject* confirm = w.control("slideEditorDiscardConfirm");
-    REQUIRE(QMetaObject::invokeMethod(w.control("slideEditorCancel"), "clicked"));
+    w.press("slideEditorCancel");
     QTest::qWait(0);
     CHECK(confirm->property("open").toBool());
     CHECK(w.edit()->property("active").toBool());
@@ -2638,7 +2642,7 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
     // Nothing to lose: it closes at once.
     REQUIRE(w.edit()->save().isEmpty());
     w.open_freeform("Clean");
-    REQUIRE(QMetaObject::invokeMethod(w.control("slideEditorCancel"), "clicked"));
+    w.press("slideEditorCancel");
     QTest::qWait(0);
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK_FALSE(w.edit()->property("active").toBool());
@@ -2858,7 +2862,7 @@ TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
     REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
     // A line for the slide, with no words standing in for it.
     CHECK(w.edit()->cues()->current().value(QStringLiteral("text")).toString().isEmpty());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertCue"), "clicked"));
+    w.press("ribbonInsertCue");
     QTest::qWait(50);
     REQUIRE(w.state->property("cueInlineRenameIndex").toInt() == 1);
     QTest::keyClick(quick, Qt::Key_H);
@@ -2876,7 +2880,7 @@ TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
     w.open_freeform("Cues");
     auto* quick = w.exposed();
     REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertCue"), "clicked"));
+    w.press("ribbonInsertCue");
     QTest::qWait(50);
     REQUIRE(w.state->property("cueInlineRenameIndex").toInt() == 1);
     QQuickItem* rename = quick->activeFocusItem();
@@ -2965,7 +2969,7 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
     INFO(html.toStdString());
     CHECK_FALSE(html.contains(QStringLiteral("#ff0000")));
     CHECK_FALSE(html.contains(QStringLiteral("italic")));
-    const auto second = w.selection().value(QStringLiteral("id")).toString();
+    const auto second = w.sel("id").toString();
     w.end_typing(true);
     QTest::qWait(0);
     CHECK(w.canvas_object(second).value(QStringLiteral("text")).toString() == QStringLiteral("x"));
@@ -3098,7 +3102,7 @@ TEST_CASE("Escape in a text box keeps what was typed", "[ui][slide-editor]")
     w.open_freeform("Escape");
     auto* quick = w.exposed();
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
+    const auto id = w.sel("id").toString();
     w.begin_typing();
     QTest::keyClick(quick, Qt::Key_H);
     QTest::keyClick(quick, Qt::Key_I);
@@ -3115,17 +3119,16 @@ TEST_CASE("The slide buttons are on the Slide tab, for a Freeform item only", "[
 {
     EditorWindow w;
     w.open_freeform("Slides");
-    const auto shown = [&](const char* name) { return w.control(name)->property("visible").toBool(); };
-    CHECK(shown("ribbonDelete"));
-    CHECK_FALSE(shown("ribbonDeleteSlide"));
+    CHECK(w.visible("ribbonDelete"));
+    CHECK_FALSE(w.visible("ribbonDeleteSlide"));
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
-    CHECK_FALSE(shown("ribbonDelete"));
-    CHECK(shown("ribbonDeleteSlide"));
+    CHECK_FALSE(w.visible("ribbonDelete"));
+    CHECK(w.visible("ribbonDeleteSlide"));
     // A theme has no slides to add or delete.
     w.open_theme("song");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
-    CHECK(shown("ribbonTitleSlides"));
-    CHECK_FALSE(shown("ribbonDeleteSlide"));
+    CHECK(w.visible("ribbonTitleSlides"));
+    CHECK_FALSE(w.visible("ribbonDeleteSlide"));
 }
 
 TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]")
@@ -3139,7 +3142,7 @@ TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]"
         REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
         REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
         REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("hi")));
-        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+        w.press(button);
         CHECK_FALSE(w.state->property("textEditing").toBool());
         if (QByteArrayView(button) == "ribbonDeleteSlide") {
             REQUIRE(w.edit()->undo().isEmpty());
@@ -3166,7 +3169,7 @@ TEST_CASE("Arranging keeps what was being typed", "[ui][slide-editor]")
     REQUIRE(w.state->property("textEditing").toBool());
     CHECK(w.control("ribbonGroup")->property("label").toString() == QStringLiteral("Ungroup"));
 
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonGroup"), "clicked"));
+    w.press("ribbonGroup");
     CHECK_FALSE(w.state->property("textEditing").toBool());
     CHECK(w.canvas_object(two).value(QStringLiteral("text")).toString() == QStringLiteral("Typed"));
     CHECK(w.canvas_object(one).value(QStringLiteral("text")).toString() == QStringLiteral("One"));
@@ -3271,14 +3274,14 @@ TEST_CASE("bench: slide editor", "[.bench]")
         for (int b = 0; b < 4; ++b) {
             REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
             REQUIRE(w.objects()
-                        ->setText(w.selection().value(QStringLiteral("id")).toString(),
+                        ->setText(w.sel("id").toString(),
                                   QStringLiteral("**Point %1** of slide %2\nA _second_ line\nA third")
                                       .arg(b)
                                       .arg(s),
                                   false, false, false)
                         .isEmpty());
             REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(
-                        w.selection().value(QStringLiteral("id")).toString(), 80, 60 + b * 240, 1200, 200))
+                        w.sel("id").toString(), 80, 60 + b * 240, 1200, 200))
                         .isEmpty());
         }
         for (int k = 0; k < 2; ++k) {
@@ -3444,7 +3447,6 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     auto* picker = w.control("ribbonCueLabel");
     const auto shown = [&] { return picker->property("currentLabel").toString().toStdString(); };
     const auto cue = [&](const char* key) { return cues->current().value(QString::fromLatin1(key)); };
-    const auto visible = [&](const char* name) { return w.item(name)->isVisible(); };
 
     CHECK(shown() == "Chorus");
     auto* repeat = w.control("ribbonCueNewSection");
@@ -3461,19 +3463,19 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     CHECK_FALSE(repeat->property("enabled").toBool());
     cues->select(1);
 
-    CHECK(visible("ribbonCueNumber"));
-    CHECK_FALSE(visible("ribbonCueChapter"));
+    CHECK(w.visible("ribbonCueNumber"));
+    CHECK_FALSE(w.visible("ribbonCueChapter"));
     w.pick("ribbonCueLabel", QStringLiteral("bible"));
     CHECK(shown() == "Bible verse");
-    CHECK_FALSE(visible("ribbonCueNumber"));
+    CHECK_FALSE(w.visible("ribbonCueNumber"));
     w.commit("ribbonCueChapter", 3);
     w.commit("ribbonCueVerse", 16);
     CHECK(cue("chapter").toInt() == 3);
     CHECK(cue("verse").toInt() == 16);
     w.pick("ribbonCueLabel", QString());
     CHECK(cue("chapter").toInt() == 0);
-    CHECK_FALSE(visible("ribbonCueNumber"));
-    CHECK_FALSE(visible("ribbonCueChapter"));
+    CHECK_FALSE(w.visible("ribbonCueNumber"));
+    CHECK_FALSE(w.visible("ribbonCueChapter"));
 }
 
 // What a text box shows of its cues is the box's, in the sidebar: nothing
@@ -3485,14 +3487,13 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     auto* cues = w.edit()->cues();
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     auto* quick = w.exposed();
-    const auto shown = [&](const char* name) { return w.item(name)->isVisible(); };
     const auto toggle = [&](const char* name) {
-        REQUIRE(shown(name));
+        REQUIRE(w.visible(name));
         w.toggle(name);
         QTest::qWait(0);
     };
     REQUIRE(quick != nullptr);
-    CHECK_FALSE(shown("sideShowsCues"));
+    CHECK_FALSE(w.visible("sideShowsCues"));
 
     REQUIRE(cues->setLineControl(true).isEmpty());
     cues->select(0);
@@ -3500,21 +3501,21 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     REQUIRE(cues->rename(QStringLiteral("For God so loved")).isEmpty());
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     QTest::qWait(0);
-    CHECK_FALSE(shown("sideShowUpcoming"));
-    CHECK_FALSE(shown("sideCueChords"));
-    CHECK_FALSE(shown("sideCueShowRef"));
+    CHECK_FALSE(w.visible("sideShowUpcoming"));
+    CHECK_FALSE(w.visible("sideCueChords"));
+    CHECK_FALSE(w.visible("sideCueShowRef"));
     toggle("sideShowsCues");
-    CHECK(w.selection().value(QStringLiteral("cue_linked")).toBool());
+    CHECK(w.sel("cue_linked").toBool());
 
-    CHECK_FALSE(shown("sideUpcomingColor"));
+    CHECK_FALSE(w.visible("sideUpcomingColor"));
     toggle("sideShowUpcoming");
-    CHECK(w.selection().value(QStringLiteral("show_upcoming")).toBool());
-    CHECK(shown("sideUpcomingColor"));
-    CHECK(shown("sideUpcomingSize"));
-    CHECK(shown("sideUpcomingStyle"));
-    CHECK_FALSE(shown("sideChordSize"));
+    CHECK(w.sel("show_upcoming").toBool());
+    CHECK(w.visible("sideUpcomingColor"));
+    CHECK(w.visible("sideUpcomingSize"));
+    CHECK(w.visible("sideUpcomingStyle"));
+    CHECK_FALSE(w.visible("sideChordSize"));
     toggle("sideCueChords");
-    CHECK(w.selection().value(QStringLiteral("show_chords")).toBool());
+    CHECK(w.sel("show_chords").toBool());
 
     // The picked cue's verse, by its number; a cue with none has no switch.
     CHECK(w.control("sideCueShowRef")->property("accessibleName").toString() == QStringLiteral("Show number 3:16"));
@@ -3524,11 +3525,11 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     CHECK(w.objects()->selectedIds().size() == 1);
     REQUIRE(cues->setVerse(QStringLiteral("Verse"), 1).isEmpty());
     QTest::qWait(0);
-    CHECK_FALSE(shown("sideCueShowRef"));
+    CHECK_FALSE(w.visible("sideCueShowRef"));
 
     toggle("sideShowsCues");
-    CHECK_FALSE(w.selection().value(QStringLiteral("cue_linked")).toBool());
-    CHECK_FALSE(shown("sideShowUpcoming"));
+    CHECK_FALSE(w.sel("cue_linked").toBool());
+    CHECK_FALSE(w.visible("sideShowUpcoming"));
 }
 
 // A word highlighted in a linked box takes the chord typed on the ribbon.
@@ -3767,7 +3768,7 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
         return out;
     };
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonEditCues"), "clicked"));
+        w.press("ribbonEditCues");
         REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
     };
     const auto shell = [&] { return need_qml_object(w.dialog, "SlideCuesWindow"); };
@@ -3850,7 +3851,7 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
     auto* chord = w.control("cuesChord");
     auto* shell = need_qml_object(w.dialog, "SlideCuesWindow");
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonEditCues"), "clicked"));
+        w.press("ribbonEditCues");
         REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
     };
     const auto draft = [&] { return shell->property("draft").toString().toStdString(); };
@@ -3935,15 +3936,15 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         w.commit("cuesLabelChapter", 3);
         w.commit("cuesLabelVerse", 16);
         CHECK(row(0, "code") == "3:16");
-        REQUIRE(QMetaObject::invokeMethod(w.control("cuesDuplicate"), "clicked"));
+        w.press("cuesDuplicate");
         CHECK(cues->index() == 1);
         CHECK(row(1, "text") == "Amazing grace");
         CHECK(row(1, "code") == "3:16");
-        REQUIRE(QMetaObject::invokeMethod(w.control("cuesAdd"), "clicked"));
+        w.press("cuesAdd");
         CHECK(cues->index() == 2);
         CHECK(row(2, "text").empty());
         CHECK(cues->rows().size() == 62);
-        REQUIRE(QMetaObject::invokeMethod(w.control("cuesDelete"), "clicked"));
+        w.press("cuesDelete");
         CHECK(cues->rows().size() == 61);
     }
     SECTION("Backspace held down stops at the cue it empties")
@@ -4380,7 +4381,7 @@ TEST_CASE("Each sidebar section rules off every row it shows but the first, and 
         w.open_theme("bible", "te_bible_text");
         REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("verse_numbers"), true).isEmpty());
         check_sidebar_rules(w);
-        const auto family = [&w] { return w.selection().value(QStringLiteral("verse_font_family")); };
+        const auto family = [&w] { return w.sel("verse_font_family"); };
         REQUIRE(family().isValid());
         CHECK(w.shown("sideVerseFont") == family());
         w.pick("sideVerseFont", QStringLiteral("Liberation Serif"));
