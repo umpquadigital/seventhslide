@@ -225,9 +225,7 @@ bool ScheduleController::ready(const model::SignageEntry& entry) const
             return false;
         }
     }
-    return std::ranges::all_of(needs.families, [this](const std::string& family) {
-        return !sources_.font_here || sources_.font_here(family);
-    });
+    return std::ranges::all_of(needs.families, sources_.font_here);
 }
 
 void ScheduleController::refresh_entries()

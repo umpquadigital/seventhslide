@@ -409,9 +409,6 @@ try {
 QString ThemeController::why_still_coming(const model::ThemeEntry& theme,
                                           const std::vector<std::string>& held) const
 {
-    if (!on_its_way_) {
-        return {};
-    }
     for (const auto& path : theme::shared_assets_not_here(theme, library_.media_root())) {
         if (std::ranges::find(held, path) == held.end() && on_its_way_(path)) {
             return tr("Its background is still on its way from another computer. Try again once it "
