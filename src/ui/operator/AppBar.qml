@@ -37,14 +37,14 @@ Rectangle {
 
     /// Work running or waiting in the background: the ring shows while there
     /// is any.
-    readonly property bool importing: !!bar.session && bar.session.media.importing
-    readonly property bool exporting: !!bar.session && bar.session.exporter.exporting
-    readonly property bool converting: !!bar.session && bar.session.convert.jobs.length > 0
-    readonly property bool downloading: !!bar.session && bar.session.download.jobs.length > 0
+    readonly property bool importing: bar.session.media.importing
+    readonly property bool exporting: bar.session.exporter.exporting
+    readonly property bool converting: bar.session.convert.jobs.length > 0
+    readonly property bool downloading: bar.session.download.jobs.length > 0
     /// A PowerPoint presentation's slides being made and brought in.
-    readonly property bool presenting: !!bar.session && bar.session.powerPoint.jobs.length > 0
+    readonly property bool presenting: bar.session.powerPoint.jobs.length > 0
     /// A Freeform file or a service's package being read or brought in.
-    readonly property bool bringing: !!bar.session && bar.session.freeformImport.busy
+    readonly property bool bringing: bar.session.freeformImport.busy
     /// The libraries joined here that have not all come yet
     /// (``SyncController.libraryStates``, ``arriving``), by name: each its
     /// ``title`` (name), ``note`` (its state in words), ``trouble``, and
@@ -97,14 +97,14 @@ Rectangle {
 
     /// Families text asks for that the library has no font for, shown in a
     /// stand-in.
-    readonly property int missingFonts: bar.session ? bar.session.fonts.missing.length : 0
+    readonly property int missingFonts: bar.session.fonts.missing.length
 
     /// The open library's and profile's names, for the left button.
-    readonly property string libraryName: bar.session ? bar.session.libraries.activeName : ""
-    readonly property string profileName: bar.session ? bar.session.profiles.activeName : ""
+    readonly property string libraryName: bar.session.libraries.activeName
+    readonly property string profileName: bar.session.profiles.activeName
     /// The open library's sync state (``SyncController.libraryStates``);
     /// empty when it is not synced.
-    readonly property var syncState: bar.sync && bar.session
+    readonly property var syncState: bar.sync
                                      ? (bar.sync.libraryStates[bar.session.libraries.activeId] || ({}))
                                      : ({})
     /// Its sync is under way: sending, downloading, or any file going either
@@ -180,7 +180,7 @@ Rectangle {
 
         BarButton {
             icon: "database"
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.librariesRequested()
 
             Text {
@@ -192,7 +192,7 @@ Rectangle {
                 font.weight: Font.DemiBold
             }
             StatusBadge {
-                visible: !!bar.session && bar.session.readOnly
+                visible: bar.session.readOnly
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("View only")
             }
@@ -216,7 +216,7 @@ Rectangle {
         BarButton {
             objectName: "syncButton"
             visible: !!bar.syncState.state
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.syncRequested()
 
             Image {
@@ -251,8 +251,8 @@ Rectangle {
         BarButton {
             id: liveButton
             objectName: "liveButton"
-            readonly property bool liveOn: !!bar.libraryShow && bar.libraryShow.destinations.liveOn
-            enabled: !!bar.session && bar.session.ready
+            readonly property bool liveOn: bar.libraryShow.destinations.liveOn
+            enabled: bar.session.ready
             onClicked: {
                 const destinations = bar.libraryShow.destinations
                 if (!liveButton.liveOn)
@@ -285,7 +285,7 @@ Rectangle {
         BarButton {
             objectName: "fontsButton"
             visible: bar.missingFonts > 0
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.fontsRequested()
 
             Image {
@@ -472,7 +472,7 @@ Rectangle {
             label: qsTr("Collaboration")
             visible: !!bar.sync && bar.sync.log.available
             dot: !!bar.sync && bar.sync.log.unread
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.collaborationRequested()
         }
         // A newer SeventhSlide. It only waits here: nothing opens by itself
@@ -482,9 +482,9 @@ Rectangle {
             icon: "download"
             label: qsTr("Update available")
             dot: true
-            visible: !!bar.session && bar.session.updates.available
+            visible: bar.session.updates.available
                      && !bar.session.updates.installed
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.updatesRequested()
         }
         // A newer build of the app's own yt-dlp, found by a check. Like the
@@ -494,14 +494,14 @@ Rectangle {
             icon: "download"
             label: qsTr("yt-dlp update")
             dot: true
-            visible: !!bar.session && bar.session.tools.ytdlp.available
-            enabled: !!bar.session && bar.session.ready
+            visible: bar.session.tools.ytdlp.available
+            enabled: bar.session.ready
             onClicked: bar.updatesRequested()
         }
         BarButton {
             icon: "settings"
             label: qsTr("Settings")
-            enabled: !!bar.session && bar.session.ready
+            enabled: bar.session.ready
             onClicked: bar.settingsRequested()
         }
     }
