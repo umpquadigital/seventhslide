@@ -4,7 +4,6 @@
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/util/strings.hpp"
 
-#include <QFile>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
@@ -113,9 +112,6 @@ QtFontFaces::FaceEntry QtFontFaces::load_face(const fonts::FontMatch& match)
     FaceEntry face;
     face.variable = match.variable;
     const QString qpath = QString::fromStdString(match.path.string());
-    if (!QFile::exists(qpath)) {
-        return face;
-    }
     // A library's file may have come by sync from anyone, and the font engine is
     // not the place to find out what it holds. What the program ships is known.
     if (!qpath.startsWith(QLatin1Char(':'))) {
