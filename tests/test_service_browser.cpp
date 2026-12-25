@@ -167,6 +167,8 @@ TEST_CASE("Service browser changes rows in place while the order holds", "[app][
     CHECK(resets.isEmpty());
     CHECK(removed.size() == 1);
     CHECK(f.browser.rowCount() == shown - 1);
+    f.browser.refresh();
+    CHECK(resets.isEmpty());
 
     // How they are shown is another view: from the top.
     f.browser.setSearch(QStringLiteral("Divine"));
