@@ -29,7 +29,11 @@ QtObject {
         if (first >= 0 && row > first)
             return
         guard.keptBuffer = v.cacheBuffer
-        v.cacheBuffer = 0
+        // A folded panel's list has a negative height, its margins being all
+        // there is of it. Without a buffer to make up for that, the view has no
+        // room to make a row that comes in at the top, and puts it out of sight
+        // above.
+        v.cacheBuffer = Math.max(0, -v.height)
         Qt.callLater(guard.restore)
     }
 
