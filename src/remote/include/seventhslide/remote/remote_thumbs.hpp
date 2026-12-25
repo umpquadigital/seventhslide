@@ -39,7 +39,6 @@ public:
     void clear();
 
     // ---- For tests ----------------------------------------------------
-    [[nodiscard]] std::size_t entry_count() const noexcept { return map_.size(); }
     [[nodiscard]] std::size_t byte_count() const noexcept { return bytes_; }
 
 private:

@@ -1104,8 +1104,7 @@ std::string SessionRemoteBridge::glyph_sprite() const
 remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) const
 {
     if (r.kind == "output") {
-        const QString output_id =
-            QString::fromStdString(r.name.empty() ? primary_output_id() : r.name);
+        const QString output_id = QString::fromStdString(r.name);
         // A slide is one of its stack's deck: the stack the request names,
         // else the console's; and of its Program's, unless it names the
         // Preview, whose picture without a slide is its current slide's.
@@ -1117,8 +1116,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
             // Its current slide on that output: lines share slides, each
             // output its own way.
             const auto* cued = facade_.library_show().session().focused_stack().side(side);
-            const auto* nav = cued != nullptr ? cued->player().find_output(output_id.toStdString())
-                                              : nullptr;
+            const auto* nav = cued != nullptr ? cued->player().find_output(r.name) : nullptr;
             slide = nav != nullptr ? nav->index : 0;
         }
         const auto* previews = facade_.library_show().outputPreviews();
