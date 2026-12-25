@@ -89,7 +89,7 @@ int SideView::totalLines() const
     return st->image_mode_active() ? st->image_playlist().count() : st->player().total_lines();
 }
 
-int SideView::currentStep() const
+int SideView::current_step() const
 {
     const auto* st = runtime();
     return st != nullptr ? side_step(*st) : 0;
