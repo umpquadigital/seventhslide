@@ -76,10 +76,6 @@ public:
     /// How this computer's console is set up for each library (which stacks
     /// have a Preview). Null until ``load_registry``.
     [[nodiscard]] library::ConsoleStore* console_store() noexcept { return console_store_.get(); }
-    [[nodiscard]] const library::ConsoleStore* console_store() const noexcept
-    {
-        return console_store_.get();
-    }
     /// How each library's timers run on this computer. Null until
     /// ``load_registry``. Only TimersController uses it, one thread at a time.
     [[nodiscard]] const library::TimerRunStore* timer_run_store() const noexcept
