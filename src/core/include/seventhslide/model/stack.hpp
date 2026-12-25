@@ -145,8 +145,7 @@ void set_stack_icon(StackDef& stack, std::string_view icon);
                                         std::string_view stack_id) noexcept;
 
 /// Whether an output leaving out ``disabled_content_types`` paints ``item_type``,
-/// which may be any item type or scene mode.
-/// Nothing is left out for having no content.
+/// which may be any item type or scene mode: one not listed is painted.
 [[nodiscard]] bool output_enables_type(const std::vector<std::string>& disabled_content_types,
                                        std::string_view item_type);
 

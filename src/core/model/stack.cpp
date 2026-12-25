@@ -1,6 +1,5 @@
 #include <seventhslide/model/stack.hpp>
 
-#include "seventhslide/model/content.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/random_id.hpp"
@@ -81,42 +80,14 @@ void from_json(const nlohmann::json& j, StackDef& v)
 
 namespace {
 
-/// Index of ``key`` in ``k_stack_type_keys``. Compile-time only, so a key that
-/// is not in the list is a build error rather than an index past the end.
-consteval std::size_t slot_of(std::string_view key)
-{
-    for (std::size_t i = 0; i < k_stack_type_keys.size(); ++i) {
-        if (k_stack_type_keys[i] == key) {
-            return i;
-        }
-    }
-    throw "not a stack type key";
-}
+static_assert(k_stack_type_keys.front() == "song");
 
-/// Index into ``k_stack_type_keys`` of the type ``item_type`` plays as.
+/// Index into ``k_stack_type_keys`` of the type ``item_type`` plays as: its
+/// own, or a song's.
 [[nodiscard]] std::size_t type_slot(std::string_view item_type)
 {
-    switch (content_kind_from_string(item_type)) {
-    case ContentKind::Bible:
-        return slot_of("bible");
-    case ContentKind::Freeform:
-        return slot_of("freeform");
-    case ContentKind::Image:
-        return slot_of("image");
-    case ContentKind::Video:
-        return slot_of("video");
-    case ContentKind::Audio:
-        return slot_of("audio");
-    case ContentKind::Web:
-        return slot_of("web");
-    case ContentKind::Live:
-        return slot_of("live");
-    case ContentKind::Song:
-    case ContentKind::Divider:
-    case ContentKind::Empty:
-        break;
-    }
-    return slot_of("song");
+    const auto at = std::ranges::find(k_stack_type_keys, item_type);
+    return at == k_stack_type_keys.end() ? 0 : static_cast<std::size_t>(at - k_stack_type_keys.begin());
 }
 
 }  // namespace
@@ -332,13 +303,7 @@ bool output_enables_stack(const std::vector<std::string>& enabled_stack_ids,
 bool output_enables_type(const std::vector<std::string>& disabled_content_types,
                          std::string_view item_type)
 {
-    const auto kind = content_kind_from_string(item_type);
-    if (kind == ContentKind::Empty || kind == ContentKind::Divider) {
-        return true;
-    }
-    return std::find(disabled_content_types.begin(), disabled_content_types.end(),
-                     k_stack_type_keys[type_slot(item_type)])
-        == disabled_content_types.end();
+    return std::ranges::find(disabled_content_types, item_type) == disabled_content_types.end();
 }
 
 } // namespace seventhslide::model
