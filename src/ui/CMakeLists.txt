@@ -321,6 +321,7 @@ qt_add_qml_module(seventhslide_ui
         js/Reorder.js
         js/Fades.js
         js/LibraryTabs.js
+        js/TagPick.js
         js/ThemeGallery.js
         js/ThemeMap.js
         js/MultiSelect.js
