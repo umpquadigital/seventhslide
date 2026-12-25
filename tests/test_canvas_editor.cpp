@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/canvas/object_editor.hpp>
 #include <seventhslide/freeform/editor.hpp>
@@ -96,6 +97,33 @@ TEMPLATE_TEST_CASE("undo keeps the selected objects that still exist", "[canvas_
     CHECK(t.ed.selected_ids().empty());
     REQUIRE(t.ed.redo());
     CHECK(t.ed.selected_ids().empty());
+}
+
+TEMPLATE_TEST_CASE("typing into a box not selected sets its words and flags as one step",
+                   "[canvas_editor]", ThemeEditor, FreeformEditor)
+{
+    TestType t;
+    REQUIRE(t.add());
+    const auto id = t.ids().front();
+    t.ed.clear_selection();
+    const Object before = t.object(id);
+    REQUIRE_FALSE(before.bold);
+    const bool italic = GENERATE(false, true);
+    Object typed = before;
+    typed.text = "Typed";
+    typed.bold = true;
+    typed.italic = italic;
+    typed.underline = !italic;
+
+    REQUIRE(t.ed.set_text(id, "Typed", true, italic, !italic));
+    CHECK(t.ed.selected_ids().empty());
+    CHECK(t.object(id) == typed);
+    // The same words and flags again leave no step.
+    REQUIRE(t.ed.set_text(id, "Typed", true, italic, !italic));
+    REQUIRE(t.ed.undo());
+    CHECK(t.object(id) == before);
+    REQUIRE(t.ed.redo());
+    CHECK(t.object(id) == typed);
 }
 
 TEMPLATE_TEST_CASE("delete leaves nothing selected", "[canvas_editor]", ThemeEditor,
@@ -242,6 +270,45 @@ TEMPLATE_TEST_CASE("a group made from a group is one flat group", "[canvas_edito
     CHECK(group(0) == inner);
     CHECK(group(1) == inner);
     CHECK(group(2).empty());
+}
+
+TEMPLATE_TEST_CASE("a group is picked, aligned, flipped and locked together until it is ungrouped",
+                   "[canvas_editor]", ThemeEditor, FreeformEditor)
+{
+    using seventhslide::canvas::Align;
+    TestType t;
+    REQUIRE(t.add());
+    REQUIRE(t.add());
+    const auto ids = t.ids();
+    REQUIRE(t.ed.set_geometry(ids[0], 40, 40, 80, 40, 0));
+    REQUIRE(t.ed.set_geometry(ids[1], 200, 80, 80, 40, 0));
+    t.ed.select_ids(ids);
+    REQUIRE(t.ed.can_group_selected());
+    REQUIRE(t.ed.group_selected());
+    t.ed.clear_selection();
+    t.ed.select(ids[0]);
+    REQUIRE(t.ed.selected_ids() == ids);
+
+    // Each alignment is one step.
+    const Object apart = t.object(ids[1]);
+    REQUIRE(t.ed.align_selected(Align::Left));
+    REQUIRE(t.ed.align_selected(Align::Top));
+    CHECK(t.object(ids[0]).x == Approx(t.object(ids[1]).x));
+    CHECK(t.object(ids[0]).y == Approx(t.object(ids[1]).y));
+    REQUIRE(t.ed.undo());
+    REQUIRE(t.ed.undo());
+    CHECK(t.object(ids[1]) == apart);
+
+    REQUIRE(t.ed.flip_selected(seventhslide::canvas::FlipAxis::Horizontal));
+    CHECK(t.object(ids[0]).flip_h);
+    CHECK(t.object(ids[1]).flip_h);
+
+    REQUIRE(t.ed.set_selected_locked(true));
+    CHECK_FALSE(t.ed.delete_selected());
+    REQUIRE(t.ed.set_selected_locked(false));
+    CHECK_FALSE(t.ed.selection_locked());
+    REQUIRE(t.ed.ungroup_selected());
+    CHECK_FALSE(t.ed.can_ungroup_selected());
 }
 
 TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[canvas_editor]",

@@ -174,7 +174,7 @@ TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
     REQUIRE_FALSE(again.dirty());
 }
 
-TEST_CASE("theme editor field clamps and text persist", "[theme][editor]")
+TEST_CASE("theme editor clamps fields", "[theme][editor]")
 {
     auto ed = editor_of(ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
@@ -184,27 +184,6 @@ TEST_CASE("theme editor field clamps and text persist", "[theme][editor]")
     REQUIRE(ed.selected_item()->object.w == 8);
     REQUIRE(ed.set_property("opacity", 2.5));
     REQUIRE(ed.selected_item()->object.opacity == 1.0);
-    REQUIRE(ed.set_text(ed.selected_id(), "Hello", true, false, true));
-    REQUIRE(ed.selected_item()->object.text == "Hello");
-    REQUIRE(ed.selected_item()->object.bold);
-    REQUIRE(ed.selected_item()->object.underline);
-}
-
-TEST_CASE("A theme's typed text is one step, and the same text again none", "[theme][editor]")
-{
-    auto ed = editor_of(ElementSet{});
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    const auto id = ed.selected_id();
-    const auto before = ed.selected_item()->object.text;
-    ed.clear_selection();
-
-    REQUIRE(ed.set_text(id, "Hello", true, true, false));
-    CHECK(ed.selected_ids().empty());
-    REQUIRE(ed.set_text(id, "Hello", true, true, false));
-    REQUIRE(ed.undo());
-    CHECK(ed.find(id)->object.text == before);
-    CHECK_FALSE(ed.find(id)->object.bold);
-    CHECK_FALSE(ed.find(id)->object.italic);
 }
 
 TEST_CASE("A theme's whole-box style and transition go to the selected element",
@@ -492,41 +471,6 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
     CHECK(object_controls(ObjectType::Image, ElementBinding::WebArea) == ObjectControls{.fit = true});
     // An upcoming lines box is styled as any text box is.
     CHECK(object_controls(ObjectType::Text, ElementBinding::Upcoming) == text);
-}
-
-TEST_CASE("theme editor groups, aligns, and locks the selection", "[theme][editor][layout]")
-{
-    using seventhslide::canvas::Align;
-    using seventhslide::canvas::FlipAxis;
-    auto ed = editor_of(default_elements());
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    const auto a = ed.selected_id();
-    REQUIRE(ed.set_geometry(a, 40, 40, 80, 40, 0));
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    const auto b = ed.selected_id();
-    REQUIRE(ed.set_geometry(b, 200, 80, 80, 40, 0));
-
-    ed.select_ids({a, b});
-    REQUIRE(ed.can_group_selected());
-    REQUIRE(ed.group_selected());
-    ed.clear_selection();
-    ed.select(a);
-    REQUIRE(ed.selected_ids().size() == 2);
-
-    REQUIRE(ed.align_selected(Align::Top));
-    REQUIRE(ed.find(a)->object.y == ed.find(b)->object.y);
-    REQUIRE(ed.undo());
-
-    ed.select_ids({a, b});
-    REQUIRE(ed.flip_selected(FlipAxis::Horizontal));
-    REQUIRE(ed.find(a)->object.flip_h);
-
-    REQUIRE(ed.set_selected_locked(true));
-    REQUIRE(ed.selection_locked());
-    REQUIRE_FALSE(ed.delete_selected());
-    REQUIRE(ed.set_selected_locked(false));
-    REQUIRE(ed.ungroup_selected());
-    REQUIRE_FALSE(ed.can_ungroup_selected());
 }
 
 TEST_CASE("a failed group leaves every object as it was", "[freeform][edit][layout]")

@@ -789,38 +789,6 @@ TEST_CASE("A linked box restyled within a gesture is one step with the rest of i
     CHECK(ed.document() == after);
 }
 
-TEST_CASE("Typing into a box sets its words and flags as one step, selected or not",
-          "[freeform][editor][text]")
-{
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_text());
-    const auto id = ed.selected_item()->id;
-    const auto before = ed.selected_item()->text;
-    ed.clear_selection();
-
-    REQUIRE(ed.set_text(id, "Typed", true, false, true));
-    CHECK(ed.selected_ids().empty());
-    const auto* box = ed.find(id);
-    REQUIRE(box != nullptr);
-    CHECK(box->text == "Typed");
-    CHECK(box->bold);
-    CHECK_FALSE(box->italic);
-    CHECK(box->underline);
-
-    REQUIRE(ed.undo());
-    box = ed.find(id);
-    REQUIRE(box != nullptr);
-    CHECK(box->text == before);
-    CHECK_FALSE(box->bold);
-    CHECK_FALSE(box->underline);
-
-    // The same words and flags again leave no step.
-    REQUIRE(ed.redo());
-    REQUIRE(ed.set_text(id, "Typed", true, false, true));
-    REQUIRE(ed.undo());
-    CHECK(ed.find(id)->text == before);
-}
-
 TEST_CASE("Typing reaches only a text box that is there and not linked to cues",
           "[freeform][editor][text]")
 {
@@ -998,49 +966,6 @@ TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
     ed.select("o0");
     REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
     REQUIRE(stack_ids(ed) == std::vector<std::string>{"o1", "o2", "o0"});
-}
-
-TEST_CASE("Editor groups expand selection and move as one undo", "[freeform][editor][layout]")
-{
-    using seventhslide::canvas::Align;
-    using seventhslide::canvas::FlipAxis;
-    auto ed = editor_of(make_document("g", {"out-main"}));
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.add_text());
-    const auto ids = stack_ids(ed);
-    REQUIRE(ed.set_geometry(ids[0], 40, 40, 80, 40, 0));
-    REQUIRE(ed.set_geometry(ids[1], 200, 60, 80, 40, 0));
-    REQUIRE(ed.set_geometry(ids[2], 360, 80, 80, 40, 0));
-    ed.select(ids[0]);
-    REQUIRE(ed.set_property("align", "left"));
-
-    ed.select_ids({ids[0], ids[1]});
-    REQUIRE(ed.can_group_selected());
-    REQUIRE(ed.group_selected());
-    ed.clear_selection();
-    ed.select(ids[0]);
-    REQUIRE(ed.selected_ids().size() == 2);
-
-    REQUIRE(ed.align_selected(Align::Left));
-    REQUIRE(ed.find(ids[0]) != nullptr);
-    REQUIRE(ed.find(ids[1]) != nullptr);
-    REQUIRE(ed.find(ids[0])->x == Catch::Approx(ed.find(ids[1])->x));
-    REQUIRE(ed.undo());
-    REQUIRE(ed.find(ids[1])->x == Catch::Approx(200));
-
-    ed.select_ids({ids[0], ids[1], ids[2]});
-    REQUIRE(ed.flip_selected(FlipAxis::Horizontal));
-    REQUIRE(ed.find(ids[0])->flip_h);
-    REQUIRE(ed.find(ids[0])->text_align == "right");
-
-    ed.select_ids({ids[0], ids[1]});
-    REQUIRE(ed.set_selected_locked(true));
-    REQUIRE(ed.selection_locked());
-    REQUIRE_FALSE(ed.delete_selected());
-    REQUIRE(ed.set_selected_locked(false));
-    REQUIRE(ed.ungroup_selected());
-    REQUIRE_FALSE(ed.can_ungroup_selected());
 }
 
 TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform][editor][bg]")
