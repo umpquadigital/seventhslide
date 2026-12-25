@@ -22,6 +22,9 @@ let lastHeard = 0;
 let silenceTimer = 0;
 let cmdSeq = 0;
 const pendingAcks = new Map();
+// The answer to a command that did not reach the server, or whose answer did
+// not come back.
+const NOT_CONNECTED = { ok: false, error: 'Not connected' };
 // main.js's handlers, from startConnection.
 let views = null;
 
@@ -44,17 +47,13 @@ export function send(name, args) {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     toast('Not connected');
     dropPendingCursor();
-    return Promise.resolve(refusal('Not connected'));
+    return Promise.resolve(NOT_CONNECTED);
   }
   const id = `c${++cmdSeq}`;
   return new Promise((resolve) => {
     pendingAcks.set(id, resolve);
     socket.send(JSON.stringify({ type: 'cmd', id, name, args: args || {} }));
   });
-}
-
-function refusal(error) {
-  return { ok: false, error };
 }
 
 // A line the page showed ahead of the server, for a command that will not
@@ -66,7 +65,7 @@ function dropPendingCursor() {
 // Answer every command still waiting with a refusal: the connection it went
 // out on is gone.
 function refuseWaiting() {
-  for (const wait of pendingAcks.values()) wait(refusal('Not connected'));
+  for (const wait of pendingAcks.values()) wait(NOT_CONNECTED);
   pendingAcks.clear();
   dropPendingCursor();
 }
