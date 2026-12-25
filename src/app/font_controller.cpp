@@ -418,44 +418,37 @@ QStringList FontController::missing() const
 QVariantList FontController::rows() const
 {
     std::map<std::string, int> faces;
-    std::map<std::string, QString> library;
+    QStringList in_library;
     if (auto opened = store()) {
         for (const auto& face : opened->library_faces()) {
-            const auto key = util::to_lower(face.family);
-            ++faces[key];
-            library.emplace(key, QString::fromStdString(face.family));
+            if (++faces[util::to_lower(face.family)] == 1) {
+                in_library.push_back(QString::fromStdString(face.family));
+            }
         }
     }
+    std::ranges::sort(in_library, db::name_collator());
     std::set<std::string> named;
     for (const auto& family : named_) {
         named.insert(util::to_lower(family));
     }
 
-    const auto row = [&](const QString& name, const char* state) {
-        const auto key = util::to_lower(name.toStdString());
-        const auto count = faces.find(key);
-        return QVariantMap{{QStringLiteral("name"), name},
-                           {QStringLiteral("state"), QLatin1String(state)},
-                           {QStringLiteral("faces"), count == faces.end() ? 0 : count->second},
-                           {QStringLiteral("named"), named.contains(key)}};
-    };
     QVariantList out;
-    const auto missing_names = missing();
     std::set<std::string> said;
-    for (const auto& name : missing_names) {
-        said.insert(util::to_lower(name.toStdString()));
-        out.push_back(row(name, "missing"));
-    }
-    QStringList in_library;
-    for (const auto& [key, name] : library) {
-        if (!said.contains(key)) {
-            in_library.push_back(name);
+    // A family the library has and that is missing all the same is said once,
+    // as missing.
+    const auto add = [&](const QStringList& names, const char* state) {
+        for (const auto& name : names) {
+            const auto key = util::to_lower(name.toStdString());
+            if (said.insert(key).second) {
+                out.push_back(QVariantMap{{QStringLiteral("name"), name},
+                                          {QStringLiteral("state"), QLatin1String(state)},
+                                          {QStringLiteral("faces"), faces[key]},
+                                          {QStringLiteral("named"), named.contains(key)}});
+            }
         }
-    }
-    std::ranges::sort(in_library, db::name_collator());
-    for (const auto& name : in_library) {
-        out.push_back(row(name, "library"));
-    }
+    };
+    add(missing(), "missing");
+    add(in_library, "library");
     return out;
 }
 
@@ -472,36 +465,33 @@ QString FontController::standIn()
 
 QVariantList FontController::faces(const QString& family, int /*revision*/)
 {
-    // A library's font is checked before Qt loads it.
-    const auto preview = [this](const QString& path, const QString& filename, const QString& style) {
-        const auto key = path.toStdString();
-        auto loaded = previews_loaded_.find(key);
+    QVariantList out;
+    auto opened = store();
+    if (!opened) {
+        return out;
+    }
+    const auto wanted = util::to_lower(family.toStdString());
+    for (const auto& face : opened->library_faces()) {
+        if (util::to_lower(face.family) != wanted) {
+            continue;
+        }
+        const auto path = opened->file_of(face).string();
+        auto loaded = previews_loaded_.find(path);
         if (loaded == previews_loaded_.end()) {
+            // A library's font is checked before Qt loads it.
             loaded = previews_loaded_
-                         .emplace(key, layout::QtFontFaces::load_file(
-                                           fonts::FontMatch{key, fonts::FontSource::Library, false}))
+                         .emplace(path, layout::QtFontFaces::load_file(
+                                            fonts::FontMatch{path, fonts::FontSource::Library, false}))
                          .first;
         }
         const auto& font = loaded->second.font;
-        return QVariantMap{{QStringLiteral("filename"), filename},
-                           {QStringLiteral("style"), style},
-                           {QStringLiteral("loaded"), loaded->second.loaded},
-                           {QStringLiteral("qtFamily"), font.family()},
-                           {QStringLiteral("qtStyle"), font.styleName()},
-                           {QStringLiteral("weight"), font.weight()},
-                           {QStringLiteral("italic"), font.italic()}};
-    };
-
-    const auto wanted = util::to_lower(family.toStdString());
-    QVariantList out;
-    if (auto opened = store()) {
-        for (const auto& face : opened->library_faces()) {
-            if (util::to_lower(face.family) == wanted) {
-                out.push_back(preview(QString::fromStdString(opened->file_of(face).string()),
-                                      QString::fromStdString(face.filename),
-                                      QString::fromStdString(face.style)));
-            }
-        }
+        out.push_back(QVariantMap{{QStringLiteral("filename"), QString::fromStdString(face.filename)},
+                                  {QStringLiteral("style"), QString::fromStdString(face.style)},
+                                  {QStringLiteral("loaded"), loaded->second.loaded},
+                                  {QStringLiteral("qtFamily"), font.family()},
+                                  {QStringLiteral("qtStyle"), font.styleName()},
+                                  {QStringLiteral("weight"), font.weight()},
+                                  {QStringLiteral("italic"), font.italic()}});
     }
     return out;
 }
@@ -627,21 +617,28 @@ void FontController::start_adding(std::vector<std::filesystem::path> paths, bool
     adding_keeps_ = keep_occupied;
     adding_hold_ = std::move(hold);
     emit addingChanged();
-    workers_.start([this, paths = std::move(paths), media_root = library_.media_root(),
-                    generation = generation_] {
-        std::vector<AddingFile> files;
-        files.reserve(paths.size());
-        for (const auto& path : paths) {
-            files.push_back(AddingFile{path.filename().string(),
-                                       FontStore::check_and_write(path, media_root)});
-        }
-        QMetaObject::invokeMethod(
-            this,
-            [this, generation, files = std::move(files)]() mutable {
-                finish_adding(generation, std::move(files));
-            },
-            Qt::QueuedConnection);
-    });
+    run_off_gui(
+        this, workers_,
+        [paths = std::move(paths), media_root = library_.media_root()] {
+            std::vector<AddingFile> files;
+            files.reserve(paths.size());
+            for (const auto& path : paths) {
+                files.push_back(AddingFile{path.filename().string(),
+                                           FontStore::check_and_write(path, media_root)});
+            }
+            return files;
+        },
+        [this, generation = generation_](OffGui<std::vector<AddingFile>> files) {
+            if (files.value) {
+                finish_adding(generation, std::move(*files.value));
+                return;
+            }
+            // What went wrong is told, and the next add has its turn.
+            adding_ = false;
+            emit addingChanged();
+            emit errorOccurred(files.error_text("adding fonts"));
+            adding_ended();
+        });
 }
 
 void FontController::finish_adding(std::uint64_t generation, std::vector<AddingFile> files)

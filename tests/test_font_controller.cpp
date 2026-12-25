@@ -790,6 +790,14 @@ TEST_CASE("A font's file coming after its row is drawn once it is here", "[fonts
     CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("Liberation Sans"));
     settle();
     CHECK(fonts.missing() == QStringList{QStringLiteral("SSFixture Sans")});
+    // One row for it, not another among the library's.
+    const auto rows = fonts.rows();
+    CHECK(std::ranges::count_if(rows, [](const QVariant& row) {
+        return row.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("SSFixture Sans");
+    }) == 1);
+    const auto row = row_of(fonts, QStringLiteral("SSFixture Sans"));
+    CHECK(row.value(QStringLiteral("state")).toString() == QStringLiteral("missing"));
+    CHECK(row.value(QStringLiteral("faces")).toInt() == 1);
     QSignalSpy reloaded(&fonts, &FontController::fontsReloaded);
     fonts.files_may_have_arrived();
     CHECK(reloaded.isEmpty());
