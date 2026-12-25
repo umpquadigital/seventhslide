@@ -23,13 +23,13 @@ AppMenu {
 
     MenuItemRow {
         objectName: "takeCut"
-        label: TransitionKinds.label("cut")
+        label: qsTr("Cut")
         enabled: menu.column.canTake
         onTriggered: menu.takeBy("cut")
     }
     MenuItemRow {
         objectName: "takeFade"
-        label: TransitionKinds.label("fade")
+        label: qsTr("Fade")
         enabled: menu.column.canTake
         onTriggered: menu.takeBy("fade")
     }
