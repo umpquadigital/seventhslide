@@ -8,6 +8,7 @@
 
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
 
+#include "file_test_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
@@ -32,6 +33,7 @@ using namespace seventhslide::test::facade;
 
 using seventhslide::app::WebRenderer;
 using seventhslide::test::wait_until;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -123,10 +125,7 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     // output's preview.
     const seventhslide::test::TempDir dir;
     const auto file = dir.path / "page.html";
-    {
-        std::ofstream out(file);
-        out << "<body style='margin:0;background:#0000ff'></body>";
-    }
+    write_file(file, "<body style='margin:0;background:#0000ff'></body>");
     MemoryFacade facade;
     facade.set_web_renderer_factory(seventhslide::app::webengine_renderer_factory());
     const auto saved = facade.webLibrary()->savePage(
@@ -218,13 +217,10 @@ TEST_CASE("Qt WebEngine's pages keep what they store", "[webengine][.]")
     need_webengine();
     const seventhslide::test::TempDir dir;
     const auto file = dir.path / "page.html";
-    {
-        std::ofstream out(file);
-        // Red the first time the page is seen; green once it has stored that.
-        out << "<body style='margin:0'><script>"
-               "document.body.style.background = localStorage.getItem('seen') ? 'lime' : 'red';"
-               "localStorage.setItem('seen', '1');</script></body>";
-    }
+    // Red the first time the page is seen; green once it has stored that.
+    write_file(file, "<body style='margin:0'><script>"
+                     "document.body.style.background = localStorage.getItem('seen') ? 'lime' : 'red';"
+                     "localStorage.setItem('seen', '1');</script></body>");
     const auto storage = dir.path / "store";
     const auto factory = seventhslide::app::webengine_renderer_factory(
         QString::fromStdString(storage.string()));
@@ -245,10 +241,7 @@ TEST_CASE("Qt WebEngine's page is heard through its sound, not the speakers", "[
 {
     need_webengine();
     const seventhslide::test::TempDir dir;
-    const auto write = [&](const char* name, const std::string& text) {
-        std::ofstream out(dir.path / name, std::ios::binary);
-        out << text;
-    };
+    const auto write = [&](const char* name, const char* text) { write_file(dir.path / name, text); };
     // A half-scale 440 Hz tone, ten seconds of 16-bit stereo WAV.
     {
         constexpr int rate = 48000;
@@ -317,10 +310,7 @@ TEST_CASE("Qt WebEngine draws a page's thumbnail once it has loaded", "[webengin
 {
     need_webengine();
     const seventhslide::test::TempDir dir;
-    {
-        std::ofstream out(dir.path / "page.html");
-        out << "<body style='margin:0;background:#00f'></body>";
-    }
+    write_file(dir.path / "page.html", "<body style='margin:0;background:#00f'></body>");
     seventhslide::app::WebThumbs thumbs([&] { return dir.path / "thumbs"; });
     thumbs.set_factory(seventhslide::app::webengine_renderer_factory());
     seventhslide::model::WebPage page;
@@ -343,10 +333,7 @@ TEST_CASE("Qt WebEngine's page follows its links, and goes back", "[webengine][.
 {
     need_webengine();
     const seventhslide::test::TempDir dir;
-    const auto write = [&](const char* name, const char* text) {
-        std::ofstream out(dir.path / name);
-        out << text;
-    };
+    const auto write = [&](const char* name, const char* text) { write_file(dir.path / name, text); };
     // Each page one link filling it: the next page, then one for a new window.
     write("one.html", "<body style='margin:0'><a href='two.html' style='display:block;"
                       "width:100vw;height:100vh;background:red'></a></body>");

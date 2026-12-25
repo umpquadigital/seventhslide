@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "signed_release.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -21,13 +22,13 @@
 #include <QStringList>
 
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 using namespace seventhslide::update;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -545,9 +546,7 @@ TEST_CASE("Checksums signed by tools/sign_release.py are taken with its key", "[
         return done && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
     };
     // A throwaway key, where this openssl can make and use one (OpenSSL 3).
-    {
-        std::ofstream{tmp.path / "probe"} << "x";
-    }
+    write_file(tmp.path / "probe", "x");
     if (!run(openssl, {QStringLiteral("genpkey"), QStringLiteral("-algorithm"),
                        QStringLiteral("ed25519"), QStringLiteral("-out"), path("key.pem")})
         || !run(openssl, {QStringLiteral("pkeyutl"), QStringLiteral("-sign"), QStringLiteral("-rawin"),
@@ -566,9 +565,7 @@ TEST_CASE("Checksums signed by tools/sign_release.py are taken with its key", "[
     REQUIRE(key);
 
     const std::string sums = std::string(64, 'a') + "  seventhslide-ubuntu-24.04-amd64.deb\n";
-    {
-        std::ofstream{tmp.path / "SHA2-256SUMS", std::ios::binary} << sums;
-    }
+    write_file(tmp.path / "SHA2-256SUMS", sums);
     REQUIRE(run(python, {script, QStringLiteral("sign-file"), path("key.pem"),
                          QStringLiteral("1.3.1"), path("SHA2-256SUMS")}));
     const auto signature = seventhslide::util::read_file(tmp.path / "SHA2-256SUMS.sig");
