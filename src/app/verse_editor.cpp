@@ -413,7 +413,6 @@ void expand_to_word(const QTextDocument* doc, int pos, int& start, int& end)
 {
     const QString t = doc->toPlainText();
     const int n = t.size();
-    pos = std::clamp(pos, 0, n);
     start = pos;
     end = pos;
     auto is_word = [](QChar c) {
@@ -433,9 +432,6 @@ void trim_range(const QTextDocument* doc, int& start, int& end)
     const int n = t.size();
     start = std::clamp(start, 0, n);
     end = std::clamp(end, 0, n);
-    if (end < start) {
-        std::swap(start, end);
-    }
     while (start < end && t[start].isSpace()) {
         ++start;
     }
