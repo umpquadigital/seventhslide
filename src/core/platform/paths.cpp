@@ -126,7 +126,7 @@ bool Paths::ensure_data_dir() const
     const fs::path dir = data_dir();
     std::error_code ec;
     fs::create_directories(dir, ec);
-    return !ec || fs::is_directory(dir);
+    return fs::is_directory(dir, ec);
 }
 
 bool Paths::path_is_within(const std::filesystem::path& path,
