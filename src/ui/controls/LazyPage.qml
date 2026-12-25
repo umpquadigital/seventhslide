@@ -13,8 +13,4 @@ LazyLoader {
         if (page.shown)
             page.load()
     }
-    Component.onCompleted: {
-        if (page.shown)
-            page.load()
-    }
 }

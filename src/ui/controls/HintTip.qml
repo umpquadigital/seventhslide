@@ -5,7 +5,7 @@ import QtQuick.Controls
 import SeventhSlide
 
 // The tip a control shows while the pointer rests on it: ``text`` in a small
-// menu-faced box under ``target``, or over it where there is no room below,
+// menu-faced box under its parent, or over it where there is no room below,
 // after Style.hintDelay. It is drawn on the window's overlay, so a panel that
 // clips cannot cut it, and it takes no input, so it never stands in the way
 // of a click. A press puts it away until the pointer leaves, so it never
@@ -16,16 +16,14 @@ Loader {
     id: hint
 
     property string text: ""
-    /// The pointer rests on the target.
+    /// The pointer rests on the parent.
     property bool shown: false
-    /// The target is pressed, or has its menu open.
+    /// The parent is pressed, or has its menu open.
     property bool down: false
-    /// What it describes: by default, the item it sits in.
-    property Item target: parent
     /// Pressed since the pointer came.
     property bool _spent: false
 
-    active: hint.shown && !hint.down && !hint._spent && hint.text.length > 0 && !!hint.target
+    active: hint.shown && !hint.down && !hint._spent && hint.text.length > 0 && !!hint.parent
             && !!hint.Overlay.overlay
 
     onDownChanged: {
@@ -40,15 +38,15 @@ Loader {
     sourceComponent: Rectangle {
         id: tip
 
-        /// Where the tip goes, as the target stands when it shows: under it,
+        /// Where the tip goes, as the parent stands when it shows: under it,
         /// centred, over it where the window has no room below, and inside the
         /// window's edges.
         function place() {
             const room = tip.parent
-            const at = hint.target.mapToItem(room, 0, 0)
-            const below = at.y + hint.target.height + tip.gap
+            const at = hint.parent.mapToItem(room, 0, 0)
+            const below = at.y + hint.parent.height + tip.gap
             tip.x = Math.max(tip.gap, Math.min(room.width - tip.width - tip.gap,
-                                               Math.round(at.x + (hint.target.width - tip.width) / 2)))
+                                               Math.round(at.x + (hint.parent.width - tip.width) / 2)))
             tip.y = below + tip.height <= room.height - tip.gap
                     ? below : Math.max(tip.gap, at.y - tip.height - tip.gap)
         }

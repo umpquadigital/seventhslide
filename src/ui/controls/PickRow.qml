@@ -45,7 +45,6 @@ Rectangle {
     /// Its content's inset at each end, and the gap between its parts.
     readonly property int inset: 10
     readonly property int gap: 8
-    readonly property bool hovered: area.containsMouse
     signal clicked()
     signal doubleClicked()
     signal dragStarted(real x, real y)
@@ -161,20 +160,10 @@ Rectangle {
         }
     }
     Rectangle {
-        visible: row.dropAbove
+        visible: row.dropAbove || row.dropBelow
         anchors.left: parent.left
         anchors.right: parent.right
-        y: -2
-        height: 2
-        radius: 1
-        color: Style.dropIndicator
-        z: 2
-    }
-    Rectangle {
-        visible: row.dropBelow
-        anchors.left: parent.left
-        anchors.right: parent.right
-        y: parent.height
+        y: row.dropAbove ? -2 : parent.height
         height: 2
         radius: 1
         color: Style.dropIndicator

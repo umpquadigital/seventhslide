@@ -170,7 +170,6 @@ AppMenu {
                     delegate: TagChip {
                         required property string modelData
                         text: modelData
-                        removable: true
                         onRemoveClicked: menu.toggled(modelData)
                     }
                 }

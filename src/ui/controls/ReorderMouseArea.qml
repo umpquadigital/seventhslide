@@ -15,10 +15,6 @@ MouseArea {
     property string label: ""
     property string icon: ""
 
-    /// The row was picked up.
-    signal dragStarted()
-
-    readonly property bool dragging: area._dragging
     property bool _dragging: false
     property real _pressX: 0
     property real _pressY: 0
@@ -41,7 +37,6 @@ MouseArea {
         const y = area.mapToItem(area.rows, mouse.x, mouse.y).y
         if (!area._dragging && Math.abs(y - area._pressRowsY) > Style.dragStart) {
             area._dragging = true
-            area.dragStarted()
             area.reorder.start(area.label, area.icon, area.index + 1, area._pressX, area._pressY)
         }
         if (area._dragging)

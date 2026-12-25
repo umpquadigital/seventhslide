@@ -141,8 +141,6 @@ WellPane {
                     topRightRadius: Style.radiusLarge
                     RoundedImage {
                         anchors.fill: parent
-                        topLeftRadius: Style.radiusLarge
-                        topRightRadius: Style.radiusLarge
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize: Qt.size(Math.max(160, preview.width * 2),
