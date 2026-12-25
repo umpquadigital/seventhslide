@@ -29,6 +29,7 @@ BackgroundCopy background_copy_of(const layout::BackgroundFill& fill, model::Tra
             break;
         }
         out.background.kind = SlideBackgroundKind::Video;
+        out.background.video_loop_fade_ms = fill.video_loop_fade_ms;
         out.copy_from_url = fill.video;
         break;
     }

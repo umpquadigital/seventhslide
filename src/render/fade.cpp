@@ -24,6 +24,15 @@ FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept
 
 namespace {
 
+/// ``a`` and ``b`` paint the same, however a video of theirs comes round to
+/// its start: that is the player's, in the pictures it makes. It binds every
+/// field, as ``same_but_objects`` does.
+[[nodiscard]] bool same_background(const scene::SceneBackground& a, const scene::SceneBackground& b)
+{
+    [[maybe_unused]] const auto& [type, color, image, video, video_loop_fade_ms] = a;
+    return a.type == b.type && a.color == b.color && a.image == b.image && a.video == b.video;
+}
+
 /// ``a`` and ``b`` are the same but for their title text and objects, which
 /// ``difference`` compares. Freeze, the timers the clocks read and whether the
 /// background blanks are not new content: a change to them fades nothing. The
@@ -45,7 +54,7 @@ namespace {
            && a.canvas_width == b.canvas_width && a.canvas_height == b.canvas_height
            && a.mode == b.mode && a.slide_index == b.slide_index && a.stack_id == b.stack_id
            && a.transition_key == b.transition_key && a.is_blank == b.is_blank
-           && a.background == b.background && a.text == b.text && a.image == b.image
+           && same_background(a.background, b.background) && a.text == b.text && a.image == b.image
            && a.video == b.video && a.web == b.web && a.live == b.live
            && a.media_stand_in == b.media_stand_in
            && a.content_transition == b.content_transition
@@ -103,10 +112,13 @@ FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,
                                                    const model::Transition& spec)
 {
     // What a blank took paints nothing, whichever it was.
-    if (current_ == next || (current_ && paints_nothing(*current_) && paints_nothing(next))) {
+    if (current_
+        && (same_background(*current_, next)
+            || (paints_nothing(*current_) && paints_nothing(next)))) {
         return FadePresentAction::Noop;
     }
-    if (spec.plays() && is_fading() && current_ && outgoing() == next
+    if (spec.plays() && is_fading() && current_ && outgoing()
+        && same_background(*outgoing(), next)
         && (paints_nothing(*current_) || paints_nothing(next))) {
         return turn_back();
     }

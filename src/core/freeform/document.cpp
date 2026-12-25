@@ -258,6 +258,9 @@ void to_json(nlohmann::json& j, const SlideBackground& v)
     if (!v.video.empty()) {
         j["video"] = v.video;
     }
+    if (v.video_loop_fade_ms > 0) {
+        j["video_loop_fade"] = v.video_loop_fade_ms;
+    }
 }
 
 void from_json(const nlohmann::json& j, SlideBackground& v)
@@ -270,6 +273,7 @@ void from_json(const nlohmann::json& j, SlideBackground& v)
     v.color = str_or(j, "color");
     v.image = str_or(j, "image");
     v.video = str_or(j, "video");
+    v.video_loop_fade_ms = std::max(0, int_or(j, "video_loop_fade", 0));
 }
 
 void to_json(nlohmann::json& j, const Slide& v)

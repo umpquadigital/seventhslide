@@ -65,6 +65,8 @@ struct SlideBackground {
     std::string image;
     /// ``kind == Video``: library video filename (or a ``/static/...`` URL).
     std::string video;
+    /// ``kind == Video``: as ``layout::BackgroundFill::video_loop_fade_ms``.
+    int video_loop_fade_ms = 0;
 
     [[nodiscard]] bool is_none() const noexcept
     {

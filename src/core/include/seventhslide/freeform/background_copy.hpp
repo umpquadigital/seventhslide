@@ -1,7 +1,7 @@
 #pragma once
 
 // What a background theme gives a Freeform slide when it is copied in: its
-// colour, picture or video and its fade, written into the
+// colour, picture or video (and how it loops) and its fade, written into the
 // slide's own fields once. Nothing links the slide to the theme afterwards,
 // so a theme that changes or is deleted leaves the slide as it was.
 //

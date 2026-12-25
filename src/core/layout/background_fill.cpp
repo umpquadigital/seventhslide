@@ -3,6 +3,7 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/enum_names.hpp"
 
+#include <algorithm>
 #include <iterator>
 
 namespace seventhslide::layout {
@@ -45,6 +46,8 @@ std::optional<BackgroundFill> background_fill_from_style(const nlohmann::json& s
     }
     if (fill.type == BackgroundType::Video) {
         fill.video = str_or(style, "background_video", "");
+        fill.video_loop_fade_ms =
+            std::max(0, json::style_int(style, "background_video_loop_fade", 0));
     }
     return fill;
 }

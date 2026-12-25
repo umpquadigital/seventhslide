@@ -251,6 +251,7 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
         ThemeEntry{"scripture", "Scripture",
                    nlohmann::json{{"background_type", "video"},
                                   {"background_video", "/static/theme_backgrounds/water.mp4"},
+                                  {"background_video_loop_fade", 1200},
                                   {"bg_enable_fade", true},
                                   {"bg_fade_duration", 900}}}};
     oc.category_defaults = {{"song", {{"bg", "songs"}}}, {"bible", {{"bg", "scripture"}}}};
@@ -263,6 +264,7 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
     for (const auto& slide : doc.decks.front().slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Video);
         CHECK(slide.background.video == "/static/theme_backgrounds/water.mp4");
+        CHECK(slide.background.video_loop_fade_ms == 1200);
         CHECK(slide.background_transition == Transition{TransitionType::Fade, 900});
     }
 }

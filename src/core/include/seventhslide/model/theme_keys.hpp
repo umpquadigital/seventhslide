@@ -22,6 +22,7 @@ inline constexpr std::string_view k_bg_theme_keys[] = {
     "background_image",
     "background_type",
     "background_video",
+    "background_video_loop_fade",
     "bg_enable_fade",
     "bg_fade_duration",
 };
