@@ -1081,9 +1081,6 @@ void OutputWindowHost::on_window_place_changed(const QString& destination_id, QR
 
 void OutputWindowHost::on_screen_removed(QScreen* screen)
 {
-    if (!screen) {
-        return;
-    }
     screens_settling_.start();
     surfaces_.close_windows_on(screen);
     const bool moved = follow_screen_keys();
@@ -1093,9 +1090,6 @@ void OutputWindowHost::on_screen_removed(QScreen* screen)
 
 void OutputWindowHost::watch_screen(QScreen* screen)
 {
-    if (screen == nullptr) {
-        return;
-    }
     connect(screen, &QScreen::geometryChanged, this,
             [this, screen] { on_screen_geometry_changed(screen); });
 }
