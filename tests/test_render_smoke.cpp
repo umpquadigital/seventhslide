@@ -47,10 +47,9 @@ struct RenderedSong {
     session.set_outputs({seventhslide::test::oc_from_oracle(oracle.at("outputs").at(0))});
 
     const auto& input = oracle.at("input");
-    seventhslide::model::Song song;
-    song.title = input.value("title", "");
-    song.lyrics = input.at("lyrics").get<std::string>();
-    song.verse_order = input.value("verse_order", "");
+    const seventhslide::model::Song song{.title = input.value("title", ""),
+                                         .lyrics = input.at("lyrics").get<std::string>(),
+                                         .verse_order = input.value("verse_order", "")};
     session.play_song(song);
     session.set_global_blank(blank);
 
