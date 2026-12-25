@@ -326,17 +326,16 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
     }
     conversion->job_id = 0;
     if (conversion->cancelled || job.state == ToolJobState::Cancelled) {
-        finish(conversion_id, std::nullopt, tr("Stopped"));
+        finish(conversion_id, tr("Stopped"));
         return;
     }
     if (job.state != ToolJobState::Done) {
-        finish(conversion_id, std::nullopt,
-               tr("Could not be read: %1").arg(first_line(job.error)));
+        finish(conversion_id, tr("Could not be read: %1").arg(first_line(job.error)));
         return;
     }
     const auto probe = media::parse_probe(job.output);
     if (!probe) {
-        finish(conversion_id, std::nullopt, tr("Could not be read"));
+        finish(conversion_id, tr("Could not be read"));
         return;
     }
     conversion->probe = *probe;
@@ -409,13 +408,12 @@ void ConvertController::write(qint64 conversion_id)
         return;
     }
     if (library_.media_root() != conversion->media_root) {
-        finish(conversion_id, std::nullopt,
-               tr("Another library was opened before it finished"));
+        finish(conversion_id, tr("Another library was opened before it finished"));
         return;
     }
     const auto ffmpeg = tools_.location(platform::k_tool_ffmpeg);
     if (!ffmpeg) {
-        finish(conversion_id, std::nullopt, no_tools());
+        finish(conversion_id, no_tools());
         return;
     }
     if (encoders_of_ != ffmpeg->path) {
@@ -428,14 +426,14 @@ void ConvertController::write(qint64 conversion_id)
                 }
                 asking->job_id = 0;
                 if (asking->cancelled || job.state == ToolJobState::Cancelled) {
-                    finish(conversion_id, std::nullopt, tr("Stopped"));
+                    finish(conversion_id, tr("Stopped"));
                     return;
                 }
                 encoders_error_ = take_encoders(path, job);
                 const QString error = encoders_error_;
                 emit encodersChanged();
                 if (!error.isEmpty()) {
-                    finish(conversion_id, std::nullopt, error);
+                    finish(conversion_id, error);
                     return;
                 }
                 write(conversion_id);
@@ -446,7 +444,7 @@ void ConvertController::write(qint64 conversion_id)
     const media::MediaProbe& probe = conversion->probe;
     if (const auto unmet = media::unmet_encoders(conversion->choice, probe, missing_);
         !unmet.empty()) {
-        finish(conversion_id, std::nullopt, no_encoder(unmet));
+        finish(conversion_id, no_encoder(unmet));
         return;
     }
     const std::string extension{
@@ -469,8 +467,7 @@ void ConvertController::write(qint64 conversion_id)
     std::error_code made_dir;
     std::filesystem::create_directories(conversion->staged.parent_path(), made_dir);
     if (made_dir) {
-        finish(conversion_id, std::nullopt,
-               tr("Could not write to the library’s media folder"));
+        finish(conversion_id, tr("Could not write to the library’s media folder"));
         return;
     }
 
@@ -500,34 +497,32 @@ void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
     }
     conversion->job_id = 0;
     if (conversion->cancelled || job.state == ToolJobState::Cancelled) {
-        finish(conversion_id, std::nullopt, tr("Stopped"));
+        finish(conversion_id, tr("Stopped"));
         return;
     }
     if (job.state != ToolJobState::Done) {
-        finish(conversion_id, std::nullopt,
-               why_not_written(conversion->choice, conversion->probe, job.error));
+        finish(conversion_id, why_not_written(conversion->choice, conversion->probe, job.error));
         return;
     }
     if (library_.media_root() != conversion->media_root) {
-        finish(conversion_id, std::nullopt,
-               tr("Another library was opened before it finished"));
+        finish(conversion_id, tr("Another library was opened before it finished"));
         return;
     }
     const std::optional<std::string> replacing =
         conversion->replace ? std::optional<std::string>{conversion->filename} : std::nullopt;
     QString error;
     const std::string extension{media::extension_of(conversion->choice)};
-    auto filename = media_.importer().adopt_staged(conversion->out_kind, conversion->staged, extension,
-                                        conversion->title, conversion->folder_id, replacing,
-                                        error);
+    const auto filename =
+        media_.importer().adopt_staged(conversion->out_kind, conversion->staged, extension,
+                                       conversion->title, conversion->folder_id, replacing, error);
     // adopt_staged has the staged file either way.
     conversion->staged.clear();
-    finish(conversion_id, std::move(filename), error);
+    finish(conversion_id, error, filename);
 }
 
 void ConvertController::finish(qint64 conversion_id,
-                               std::optional<std::string> filename,
-                               QString error)
+                               const QString& error,
+                               const std::optional<std::string>& filename)
 {
     std::unique_ptr<Conversion> done = conversions_.take(conversion_id);
     if (!done) {

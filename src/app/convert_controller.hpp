@@ -166,9 +166,11 @@ private:
     /// all when it lacks one the choice needs.
     void write(qint64 conversion_id);
     void on_written(qint64 conversion_id, const ToolJob& job);
-    /// ``conversion`` is over: take it out, report it into its request,
-    /// and report the request when it was the last.
-    void finish(qint64 conversion_id, std::optional<std::string> filename, QString error);
+    /// ``conversion_id`` is over: take it out, report the ``filename`` it
+    /// made, or else ``error``, into its request, and report the request
+    /// when it was the last.
+    void finish(qint64 conversion_id, const QString& error,
+                const std::optional<std::string>& filename = std::nullopt);
     [[nodiscard]] std::filesystem::path source_path(db::MediaKind kind,
                                                     const std::string& filename) const;
     /// Ask the ffmpeg found for its encoders, for the dialog.
