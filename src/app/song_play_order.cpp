@@ -72,15 +72,10 @@ int SongPlayOrder::themePlace() const
     if (theme_code_.isEmpty()) {
         return -1;
     }
-    if (theme_index_ >= 0 && theme_index_ < chips_.size() && is_open_theme(chips_.at(theme_index_))) {
+    if (chips_.value(theme_index_).toUpper() == theme_code_) {
         return theme_index_;
     }
-    for (int i = 0; i < chips_.size(); ++i) {
-        if (is_open_theme(chips_.at(i))) {
-            return i;
-        }
-    }
-    return -1;
+    return static_cast<int>(chips_.indexOf(theme_code_, 0, Qt::CaseInsensitive));
 }
 
 void SongPlayOrder::setThemeOpen(bool open)
@@ -310,11 +305,6 @@ QStringList SongPlayOrder::theme_codes() const
         }
     }
     return out;
-}
-
-bool SongPlayOrder::is_open_theme(const QString& code) const
-{
-    return code.toUpper() == theme_code_;
 }
 
 }  // namespace seventhslide::app
