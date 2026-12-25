@@ -38,12 +38,10 @@ void add_identity(QVariantMap& m, const canvas::Object& o)
     m.insert(QStringLiteral("id"), QString::fromStdString(o.id));
     m.insert(QStringLiteral("type"), QString::fromUtf8(canvas::to_string(o.type)));
     m.insert(QStringLiteral("text"), QString::fromStdString(o.text));
-    m.insert(QStringLiteral("plain"), plain_of(o));
     m.insert(QStringLiteral("z"), o.z);
     m.insert(QStringLiteral("locked"), o.locked);
     m.insert(QStringLiteral("flip_h"), o.flip_h);
     m.insert(QStringLiteral("flip_v"), o.flip_v);
-    m.insert(QStringLiteral("group_id"), QString::fromStdString(o.group_id));
     m.insert(QStringLiteral("transition_type"), transition_type_label(o.transition));
     m.insert(QStringLiteral("transition_ms"), o.transition.duration_ms);
     // The effects whole, for the stage's items, which paint them as the
@@ -184,8 +182,7 @@ QString SlideObjectsSession::setTransition(const QString& type, int duration_ms)
     if (!owner_.canvas_open()) {
         return refusal::nothing_open();
     }
-    const auto spec = spec_from_qml(type, duration_ms).value_or(model::Transition{});
-    return apply(canvas_->set_transition(spec));
+    return apply(canvas_->set_transition(spec_from_qml(type, duration_ms)));
 }
 
 QString SlideObjectsSession::clock_text(const canvas::Object& clock) const
