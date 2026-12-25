@@ -277,9 +277,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     (void)facade.freeform_repo()->create_item(promo);
     // A card whose box fills with one picture, and whose other box's fill
     // was a picture before it was a colour.
-    seventhslide::model::FreeformItem card;
-    card.name = "Card";
-    card.document = doc_with_image("in-freeform.png");
+    seventhslide::model::FreeformItem card{.name = "Card", .document = doc_with_image("in-freeform.png")};
     auto& objects = card.document["decks"][0]["slides"][0]["objects"];
     objects.push_back({{"id", "o8"},
                        {"type", "text"},

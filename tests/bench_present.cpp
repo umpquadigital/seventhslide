@@ -86,14 +86,10 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
     }
     song.verse_order = "v1";
     session.play_song(song, std::string(seventhslide::model::k_default_stack_id));
-    seventhslide::model::BiblePassage bible;
-    bible.book = "John";
-    bible.chapter = 3;
-    bible.verse_start = 16;
-    bible.verse_end = 17;
-    bible.ref = "John 3:16-17";
-    bible.verses = {{16, "For God so loved the world, that he gave his only begotten Son."},
-                    {17, "For God sent not his Son into the world to condemn the world."}};
+    const seventhslide::model::BiblePassage bible{
+        .book = "John", .chapter = 3, .verse_start = 16, .verse_end = 17, .ref = "John 3:16-17",
+        .verses = {{16, "For God so loved the world, that he gave his only begotten Son."},
+                   {17, "For God sent not his Son into the world to condemn the world."}}};
     session.play_bible(bible, lobby);
     auto frame = session.scene_frame(oc.id);
     REQUIRE(frame.has_value());
@@ -124,11 +120,7 @@ TEST_CASE("bench: presenting a frame", "[.bench]")
     SceneFrame busy = layered;
     {
         seventhslide::scene::SceneObject box;
-        seventhslide::layout::OverlayBox text;
-        text.x = 100;
-        text.y = 100;
-        text.w = 800;
-        text.h = 200;
+        seventhslide::layout::OverlayBox text{{100, 100, 800, 200}};
         text.lines = seventhslide::model::parse_markup_lines(
             "A line of words on a busy slide\nlaid out as the frame is built");
         text.layout = seventhslide::layout::lay_out_overlay(text, measurer);

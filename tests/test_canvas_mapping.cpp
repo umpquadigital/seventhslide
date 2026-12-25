@@ -524,7 +524,6 @@ TEST_CASE("resizing an output's deck moves that deck alone", "[freeform][canvas]
     auto doc = freeform::make_document("x", {"out-main", "out-stage"});
     freeform::Object text;
     text.id = "o1";
-    text.type = freeform::ObjectType::Text;
     text.x = 320;
     text.w = 1280;
     for (auto& deck : doc.decks) {

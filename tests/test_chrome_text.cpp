@@ -72,10 +72,7 @@ namespace {
 
 TEST_CASE("The stock copyright notice shows the song's credits", "[scene][copyright]")
 {
-    Song song;
-    song.show_copyright = true;
-    song.authors = {"Alice", "Bob"};
-    song.copyright = "© 2020";
+    Song song{.authors = {"Alice", "Bob"}, .copyright = "© 2020", .show_copyright = true};
     REQUIRE(copyright_text(song, "12345") == "Alice, Bob\n© 2020\nCCLI License #12345");
 
     // The song's own toggle hides the notice.

@@ -450,20 +450,11 @@ TEST_CASE("A build plays by its own clock within the change", "[builds][render]"
     seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    session.set_outputs({main});
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
     // A red box that fades in on a click, over 400 ms after 100 ms.
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
-    seventhslide::freeform::Object box;
-    box.id = "box";
-    box.type = seventhslide::canvas::ObjectType::Shape;
-    box.x = 100;
-    box.y = 100;
-    box.w = 200;
-    box.h = 200;
-    box.fill.kind = seventhslide::canvas::FillKind::Solid;
+    auto box = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::canvas::ObjectType::Shape, 100, 100, 200, 200, "box");
     box.fill.color = "#ff0000";
     box.animations = {anim(1, AnimationEffect::Fade, AnimationTrigger::OnClick, 400, 100)};
     doc.decks[0].slides[0].objects = {box};
@@ -496,21 +487,12 @@ TEST_CASE("An object plays each of its builds in a step, and an exit stays gone"
     seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    session.set_outputs({main});
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
     // A red box that fades in on a click and out after it; then a slide
     // that fades in.
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
-    seventhslide::freeform::Object box;
-    box.id = "box";
-    box.type = seventhslide::canvas::ObjectType::Shape;
-    box.x = 100;
-    box.y = 100;
-    box.w = 200;
-    box.h = 200;
-    box.fill.kind = seventhslide::canvas::FillKind::Solid;
+    auto box = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::canvas::ObjectType::Shape, 100, 100, 200, 200, "box");
     box.fill.color = "#ff0000";
     box.animations = {anim(1, AnimationEffect::Fade, AnimationTrigger::OnClick, 400),
                       anim(2, AnimationEffect::FadeOut, AnimationTrigger::AfterPrevious, 400)};
@@ -748,12 +730,7 @@ TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
     frame.canvas_height = 100;
     seventhslide::scene::SceneObject so;
     so.id = "words";
-    seventhslide::layout::OverlayBox box;
-    box.w = 400;
-    box.h = 100;
-    box.font_size = 48;
-    box.font_color = "#ffffff";
-    box.text_align = "left";
+    seventhslide::layout::OverlayBox box{{0, 0, 400, 100}, {.text_align = "left"}};
     box.lines.push_back({{"MMMMMMMMMMMMMMMM"}});
     so.text = box;
     so.builds = {{.effect = AnimationEffect::Wipe,

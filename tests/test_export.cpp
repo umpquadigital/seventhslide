@@ -91,12 +91,10 @@ namespace {
 /// A song of two short verses: two slides on any output.
 [[nodiscard]] seventhslide::model::Song two_verse_song()
 {
-    seventhslide::model::Song song;
-    song.title = "Test Song";
-    song.lyrics = "---[Verse:1]---\nPraise to the Lord\nThe Almighty\n\n"
-                  "---[Verse:2]---\nO my soul praise Him\nFor He is thy health";
-    song.verse_order = "v1 v2";
-    return song;
+    return {.title = "Test Song",
+            .lyrics = "---[Verse:1]---\nPraise to the Lord\nThe Almighty\n\n"
+                      "---[Verse:2]---\nO my soul praise Him\nFor He is thy health",
+            .verse_order = "v1 v2"};
 }
 
 constexpr std::string_view k_png_signature = "\x89PNG\r\n\x1a\n";
@@ -229,9 +227,9 @@ TEST_CASE("still_frames gives a frame per slide, per image, none for media, and 
     // An output it was not laid out for has none.
     CHECK_FALSE(first_still_frame(two_verse_song(), ctx, "out-gone").has_value());
 
-    seventhslide::model::ServiceItem picture;
-    picture.item_type = seventhslide::model::k_item_type_image;
-    picture.data = seventhslide::model::image_item_data("a.png", "A");
+    const seventhslide::model::ServiceItem picture{
+        .item_type = std::string(seventhslide::model::k_item_type_image),
+        .data = seventhslide::model::image_item_data("a.png", "A")};
     const auto images = still_frames(picture, ctx);
     REQUIRE(images.size() == 2);
     REQUIRE(images[0].frames.size() == 1);
@@ -242,9 +240,9 @@ TEST_CASE("still_frames gives a frame per slide, per image, none for media, and 
     REQUIRE(image->image.has_value());
     CHECK(image->image->url == "/static/images/a.png");
 
-    seventhslide::model::ServiceItem video;
-    video.item_type = seventhslide::model::k_item_type_video;
-    video.data = seventhslide::model::playback_item_data("clip.mp4", "Clip");
+    const seventhslide::model::ServiceItem video{
+        .item_type = std::string(seventhslide::model::k_item_type_video),
+        .data = seventhslide::model::playback_item_data("clip.mp4", "Clip")};
     for (const auto& output : still_frames(video, ctx)) {
         CHECK(output.frames.empty());
     }

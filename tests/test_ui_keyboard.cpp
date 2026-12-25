@@ -1672,9 +1672,7 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
     CHECK(program->mediaPlaying());
 
     // A side without media leaves the other's alone.
-    seventhslide::model::Song song;
-    song.lyrics = "[V1]\nOne";
-    song.verse_order = "v1";
+    const seventhslide::model::Song song{.lyrics = "[V1]\nOne", .verse_order = "v1"};
     library_show.live()->play_song(song);
     REQUIRE_FALSE(preview->mediaTransport());
     QTest::keyClick(window, Qt::Key_Space);

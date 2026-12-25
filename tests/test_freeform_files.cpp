@@ -4,6 +4,7 @@
 
 #include "test_temp_dir.hpp"
 #include "file_test_helpers.hpp"
+#include "scene_object_helpers.hpp"
 
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
@@ -78,13 +79,8 @@ void write_zip(const fs::path& path, const std::vector<std::pair<std::string_vie
 {
     auto doc = ff::make_document("Welcome", outputs);
     for (auto& deck : doc.decks) {
-        ff::Object image;
-        image.type = ff::ObjectType::Image;
+        auto image = seventhslide::test::placed<ff::Object>(ff::ObjectType::Image, 100, 100, 400, 200);
         image.filename = picture;
-        image.x = 100;
-        image.y = 100;
-        image.w = 400;
-        image.h = 200;
         deck.slides.front().objects.push_back(image);
     }
     return doc;
@@ -155,19 +151,17 @@ TEST_CASE("Entry names are ours alone", "[freeform-files]")
 TEST_CASE("A rundown of every kind of row reads back as it was written", "[freeform-files]")
 {
     const auto m = sample_manifest();
-    ex::Rundown r;
-    r.name = "Sunday 30 November";
-    r.tags = {"Communion"};
-    r.service_at = "2026-11-30T10:00:00";
-    r.audio_fades = {{"9f3c", {{"fade_in_ms", 500}}}};
-    r.timers = {{.name = "Sermon", .length_s = 2100},
-                {.name = "Welcome", .kind = seventhslide::model::TimerKind::Elapsed, .limit_s = 180},
-                {.name = "Doors", .kind = seventhslide::model::TimerKind::CountdownTo, .time_of_day_s = 34200}};
+    ex::Rundown r{
+        .name = "Sunday 30 November",
+        .tags = {"Communion"},
+        .service_at = "2026-11-30T10:00:00",
+        .audio_fades = {{"9f3c", {{"fade_in_ms", 500}}}},
+        .timers = {{.name = "Sermon", .length_s = 2100},
+                   {.name = "Welcome", .kind = seventhslide::model::TimerKind::Elapsed, .limit_s = 180},
+                   {.name = "Doors", .kind = seventhslide::model::TimerKind::CountdownTo,
+                    .time_of_day_s = 34200}}};
     const auto row = [](ContentKind kind, std::string title) {
-        ex::RundownRow made;
-        made.kind = kind;
-        made.title = std::move(title);
-        return made;
+        return ex::RundownRow{.kind = kind, .title = std::move(title)};
     };
     auto song = row(ContentKind::Song, "Amazing Grace");
     song.item = "items/0001.json";
@@ -416,18 +410,10 @@ TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[fr
     ex::BundleSource source;
     source.outputs = {{"main", "Main", {1920, 1080}}};
     source.items.push_back({"Amazing Grace", "", {}, sample_document({"main"}, ""), ""});
-    ex::Rundown rundown;
-    rundown.name = "Sunday";
-    ex::RundownRow song;
-    song.kind = ContentKind::Song;
-    song.title = "Amazing Grace";
-    song.item = ex::item_entry(1);
-    ex::RundownRow video;
-    video.kind = ContentKind::Video;
-    video.title = "Loop";
-    video.file = "Media/02 Loop.mp4";
-    rundown.rows = {song, video};
-    source.rundown = rundown;
+    source.rundown = ex::Rundown{
+        .name = "Sunday",
+        .rows = {{.kind = ContentKind::Song, .title = "Amazing Grace", .item = ex::item_entry(1)},
+                 {.kind = ContentKind::Video, .title = "Loop", .file = "Media/02 Loop.mp4"}}};
     REQUIRE(ex::write_bundle(source, tmp.path / "Sunday.ssfb", {}).ok);
 
     const auto package = tmp.path / "Sunday.zip";
@@ -613,16 +599,10 @@ TEST_CASE("A file that holds nothing is refused", "[freeform-files]")
 TEST_CASE("A rundown row keeps only what its kind holds, of the types it holds", "[freeform-files]")
 {
     const auto m = sample_manifest();
-    ex::RundownRow video;
-    video.kind = ContentKind::Video;
-    video.title = "Loop";
-    video.file = "Media/01 Loop.mp4";
-    ex::RundownRow picture;
-    picture.kind = ContentKind::Image;
-    picture.title = "Notices";
-    ex::Rundown r;
-    r.name = "S";
-    r.rows = {video, picture};
+    const ex::Rundown r{
+        .name = "S",
+        .rows = {{.kind = ContentKind::Video, .title = "Loop", .file = "Media/01 Loop.mp4"},
+                 {.kind = ContentKind::Image, .title = "Notices"}}};
     auto j = ex::to_json(r);
     j["rows"][0]["data"] = {{"loop", "yes"}, {"autoplay", false}, {"filename", "../../x"}};
     j["rows"][0]["actions"] = {{{"play", 0}}, {{"play", 1}}};

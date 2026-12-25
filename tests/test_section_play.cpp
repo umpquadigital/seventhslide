@@ -44,10 +44,9 @@ constexpr Ms k_second = 1000;
 
 ServiceItem divider(std::int64_t id, Section section = {})
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = std::string(seventhslide::model::k_item_type_divider);
-    item.data = {{"title", "Section " + std::to_string(id)}};
+    ServiceItem item{.item_id = id,
+                     .item_type = std::string(seventhslide::model::k_item_type_divider),
+                     .data = {{"title", "Section " + std::to_string(id)}}};
     seventhslide::model::set_section(item.data, section);
     return item;
 }
@@ -59,11 +58,8 @@ ServiceItem song(std::int64_t id, int slides)
     for (int i = 0; i < slides; ++i) {
         lyrics += "Line " + std::to_string(i + 1) + "\n[---][---]\n";
     }
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = "song";
-    item.data = {{"title", "Song " + std::to_string(id)}, {"lyrics", lyrics}, {"verse_order", "v1"}};
-    return item;
+    return {.item_id = id, .item_type = "song",
+            .data = {{"title", "Song " + std::to_string(id)}, {"lyrics", lyrics}, {"verse_order", "v1"}}};
 }
 
 ServiceItem picture(std::int64_t id)
@@ -577,9 +573,7 @@ TEST_CASE("A section stops when its stack's auto-advance is set by anyone else",
     Show show;
     show.open({divider(1), song(2, 3), song(3, 1)});
     REQUIRE(show.start(1));
-    seventhslide::session::AutoAdvanceState mine;
-    mine.enabled = true;
-    mine.interval_ms = 3000;
+    seventhslide::session::AutoAdvanceState mine{.enabled = true, .interval_ms = 3000};
     SECTION("its time")
     {
     }

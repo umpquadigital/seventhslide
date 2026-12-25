@@ -765,17 +765,15 @@ TEST_CASE("OpenLyrics this app wrote reads back as SeventhSlide", "[parse][song_
 
 TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][song_xml]")
 {
-    Song song;
-    song.title = "Strict";
-    song.lyrics = "---[Verse:1]---\nOne\n\n---[Zed!]---\nTwo";
-    song.authors = {
-        {"Ada", {AuthorRole{"words", {}}, AuthorRole{"arrangement", {}}}},
-        {"Bo", {AuthorRole{"translation", {}}}},  // no language: not a translation credit
-        {"Cy", {AuthorRole{"other", {}}}},
-        {"Di", {AuthorRole{"translation", "pt-BR"}}},
-    };
-    song.ccli_song_number = "CCLI-22025";
-    song.songbooks = {{{}, "45", "Slane"}};  // no songbook name
+    const Song song{
+        .title = "Strict",
+        .lyrics = "---[Verse:1]---\nOne\n\n---[Zed!]---\nTwo",
+        .authors = {{"Ada", {AuthorRole{"words", {}}, AuthorRole{"arrangement", {}}}},
+                    {"Bo", {AuthorRole{"translation", {}}}},  // no language: not a translation credit
+                    {"Cy", {AuthorRole{"other", {}}}},
+                    {"Di", {AuthorRole{"translation", "pt-BR"}}}},
+        .songbooks = {{{}, "45", "Slane"}},  // no songbook name
+        .ccli_song_number = "CCLI-22025"};
 
     const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test");
     INFO(xml);

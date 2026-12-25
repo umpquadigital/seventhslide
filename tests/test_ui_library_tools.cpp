@@ -1475,10 +1475,8 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
             + "' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done\n"
             + seventhslide::test::answer_encoders(
                 seventhslide::test::encoder_listing({"libx264", "libx265", "libsvtav1"})));
-    seventhslide::platform::ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = bin.string();
-    facade.tools()->set_search(search);
+    facade.tools()->set_search(
+        {.path_env = bin.string(), .platform_id = seventhslide::test::tool_platform()});
     const fs::path clip = dir.path / "clip.mp4";
     std::ofstream{clip} << "source bytes";
     const auto imported = seventhslide::test::wait_for_import(

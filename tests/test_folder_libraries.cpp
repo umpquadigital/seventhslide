@@ -65,9 +65,7 @@ std::vector<Tab> tabs(SessionFacade& facade)
          }},
         {"web pages", facade.webLibrary(),
          [&facade](const std::string& name) {
-             seventhslide::model::WebPage page;
-             page.name = name;
-             page.url = "https://example.com/" + name;
+             seventhslide::model::WebPage page{.name = name, .url = "https://example.com/" + name};
              return QVariant(static_cast<qint64>(facade.webLibrary()->repo()->create_item(page)));
          }},
     };

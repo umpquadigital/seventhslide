@@ -18,6 +18,7 @@
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include "freeform_test_helpers.hpp"
+#include "scene_object_helpers.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -727,10 +728,9 @@ TEST_CASE("build_scene_frame follows the player through a fixture song", "[scene
     Session session(measurer);
     session.set_outputs({seventhslide::test::oc_from_oracle(oracle.at("outputs").at(0))});
 
-    seventhslide::model::Song song;
-    song.title = oracle.at("input").value("title", "");
-    song.lyrics = oracle.at("input").at("lyrics").get<std::string>();
-    song.verse_order = oracle.at("input").value("verse_order", "");
+    seventhslide::model::Song song{.title = oracle.at("input").value("title", ""),
+                                   .lyrics = oracle.at("input").at("lyrics").get<std::string>(),
+                                   .verse_order = oracle.at("input").value("verse_order", "")};
     session.play_song(std::move(song));
 
     auto frame = session.scene_frame(session.outputs()[0].id);
@@ -751,12 +751,8 @@ TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
 {
     ApproxTextMeasurer measurer;
     auto doc = seventhslide::freeform::make_document("Welcome", {"out-main"});
-    seventhslide::freeform::Object text;
-    text.type = seventhslide::freeform::ObjectType::Text;
-    text.x = 10;
-    text.y = 20;
-    text.w = 80;
-    text.h = 40;
+    auto text = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::freeform::ObjectType::Text, 10, 20, 80, 40);
     text.text = "{title}";
     doc.decks[0].slides[0].objects.push_back(text);
     doc.fields["title"] = "Hello";
@@ -1220,10 +1216,9 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
     const auto title_slide = [&](const std::string& markup, const std::string& message) {
         auto oc = make_song_oc();
         auto design = th::design_of(oc);
-        ThemeEntry entry;
-        entry.id = "t1";
-        entry.name = "Message";
-        entry.style = th::with_titles(json::object(), design, {th::title_text_element(markup)});
+        const ThemeEntry entry{
+            .id = "t1", .name = "Message",
+            .style = th::with_titles(json::object(), design, {th::title_text_element(markup)})};
         oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
         oc.song_themes = {entry};
         in.outputs = {oc};

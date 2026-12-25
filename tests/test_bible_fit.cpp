@@ -54,12 +54,12 @@ constexpr const char* k_psalm23 =
 {
     double w = 0;
     for (const auto& span : runs) {
-        FontStyle st;
-        st.family = span.style.font_family.empty() ? box.font_family : span.style.font_family;
-        st.size_px = box.font_size * (std::max(10, span.style.size_pct) / 100.0);
-        st.bold = box.bold || span.style.bold;
-        st.italic = box.italic || span.style.italic;
-        st.letter_spacing = box.letter_spacing;
+        const FontStyle st{
+            .family = span.style.font_family.empty() ? box.font_family : span.style.font_family,
+            .size_px = box.font_size * (std::max(10, span.style.size_pct) / 100.0),
+            .bold = box.bold || span.style.bold,
+            .italic = box.italic || span.style.italic,
+            .letter_spacing = box.letter_spacing};
         w += measurer.measure_width(span.text, st);
         w += st.size_px * (std::max(0, span.style.margin_right_pct) / 100.0);
     }

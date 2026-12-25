@@ -971,15 +971,9 @@ TEST_CASE("the cached fade blend matches painting both sides live", "[render][of
     // Real themed frames carry objects with stable ids, which transition one at
     // a time and so cannot be flattened into the cached layers. Cover both that
     // path and the flat one, since they cache different things.
-    const auto with_object = [](SceneFrame frame, const std::string& colour) {
-        seventhslide::layout::OverlayBox box;
-        box.x = 10;
-        box.y = 10;
-        box.w = 80;
-        box.h = 40;
-        box.font_family = sans_family();
-        box.font_size = 24;
-        box.font_color = colour;
+    const auto with_object = [](SceneFrame frame, const std::string& color) {
+        seventhslide::layout::OverlayBox box{
+            {10, 10, 80, 40}, {.font_family = sans_family(), .font_size = 24, .font_color = color}};
         box.id = "element";
         seventhslide::scene::SceneObject object{.z = 5, .id = "element", .text = std::move(box)};
         frame.objects.push_back(std::move(object));

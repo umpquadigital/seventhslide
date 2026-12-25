@@ -2706,11 +2706,8 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     DiskFacade facade(dir.path);
     const auto lib = seventhslide::test::fill_sample_library(facade);
     REQUIRE(facade.bibles()->setBibleAbbreviation(lib.bible, QStringLiteral("SB")).isEmpty());
-    seventhslide::model::BibleVerse verse;
-    verse.book = "John";
-    verse.chapter = 3;
-    verse.verse_num = 16;
-    verse.text = "For God so loved the world";
+    const seventhslide::model::BibleVerse verse{
+        .book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved the world"};
     const auto second = facade.bible_repo()->import_bible("Another Bible", "", {verse});
     REQUIRE(facade.bibles()->setBibleAbbreviation(second, QStringLiteral("XB")).isEmpty());
     facade.bibles()->refresh_bibles();

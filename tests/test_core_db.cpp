@@ -321,10 +321,7 @@ TEST_CASE("ConfigRepository settings and outputs", "[db][core][config]")
     REQUIRE(settings["ccli_licence_number"] == "12345");
     REQUIRE(settings["theme_priority"].size() == 3);
 
-    OutputConfig out;
-    out.name = "Main";
-    out.canvas_width = 1920;
-    out.canvas_height = 1080;
+    OutputConfig out{.name = "Main", .canvas_width = 1920, .canvas_height = 1080};
     // Element switches ride on the text theme, not on the output row: only
     // structural + intrinsic fields are persisted per output.
     out.song_themes.push_back(seventhslide::model::ThemeEntry{

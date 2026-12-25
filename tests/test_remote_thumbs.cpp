@@ -2,6 +2,8 @@
 
 #include <seventhslide/remote/remote_thumbs.hpp>
 
+#include <string>
+
 using seventhslide::remote::clamp_width;
 using seventhslide::remote::ThumbCache;
 using seventhslide::remote::ThumbRequest;
@@ -11,11 +13,7 @@ namespace {
 
 ThumbResult make(std::size_t bytes)
 {
-    ThumbResult r;
-    r.ok = true;
-    r.mime = "image/png";
-    r.bytes.assign(bytes, 'x');
-    return r;
+    return {.ok = true, .mime = "image/png", .bytes = std::string(bytes, 'x')};
 }
 
 } // namespace

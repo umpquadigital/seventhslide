@@ -476,15 +476,12 @@ struct BackgroundShow {
 
     explicit BackgroundShow(Asked asked)
     {
-        OutputConfig projector;
-        projector.id = k_projector;
-        projector.name = "Projector";
-        projector.bg_themes = {
-            {"red", "Red", {{"background_type", "color"}, {"background_color", "#ff0000"}}},
-            {"blue", "Blue", {{"background_type", "color"}, {"background_color", "#0000ff"}}},
-            {"clear", "Clear", {{"background_type", "transparent"}}},
-        };
-        projector.category_defaults = {{"song", {{"bg", "red"}}}};
+        OutputConfig projector{
+            .id = k_projector, .name = "Projector",
+            .bg_themes = {{"red", "Red", {{"background_type", "color"}, {"background_color", "#ff0000"}}},
+                          {"blue", "Blue", {{"background_type", "color"}, {"background_color", "#0000ff"}}},
+                          {"clear", "Clear", {{"background_type", "transparent"}}}},
+            .category_defaults = {{"song", {{"bg", "red"}}}}};
         OutputConfig stage = projector;
         stage.id = k_stage;
         stage.name = "Stage";

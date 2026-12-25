@@ -56,10 +56,8 @@ TEST_CASE("show_upcoming_on_title matches the golden fixture", "[layout][title]"
         LayoutResult result;
         if (c.contains("all_lines")) {
             for (std::size_t i = 0; i < c.at("all_lines").size(); ++i) {
-                seventhslide::build::LayoutLine line;
-                line.text = c.at("all_lines")[i].get<std::string>();
-                line.label = c.at("line_labels")[i].get<std::string>();
-                result.lines.push_back(std::move(line));
+                result.lines.push_back({.text = c.at("all_lines")[i].get<std::string>(),
+                                        .label = c.at("line_labels")[i].get<std::string>()});
             }
         } else {
             seventhslide::build::LayoutLine line{.label = "t1", .is_title = true};

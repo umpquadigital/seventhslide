@@ -313,12 +313,11 @@ TEST_CASE("Qt WebEngine draws a page's thumbnail once it has loaded", "[webengin
     write_file(dir.path / "page.html", "<body style='margin:0;background:#00f'></body>");
     seventhslide::app::WebThumbs thumbs([&] { return dir.path / "thumbs"; });
     thumbs.set_factory(seventhslide::app::webengine_renderer_factory());
-    seventhslide::model::WebPage page;
-    page.url = QUrl::fromLocalFile(QString::fromStdString((dir.path / "page.html").string()))
+    const seventhslide::model::WebPage page{
+        .url = QUrl::fromLocalFile(QString::fromStdString((dir.path / "page.html").string()))
                    .toString()
-                   .toStdString();
-    page.width = 1280;
-    page.height = 720;
+                   .toStdString(),
+        .width = 1280, .height = 720};
     thumbs.want({page});
     REQUIRE(wait_until([&] { return thumbs.pending() == 0; }, 30000));
     const QImage kept(QString::fromStdString(thumbs.path_of(page).string()));

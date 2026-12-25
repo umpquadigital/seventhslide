@@ -141,17 +141,15 @@ TEST_CASE("Session plays a rundown song's theme chips over the service's themes"
     oc.category_defaults = {{"song", {{"theme", "t1"}, {"bg", "base"}}}};
     session.set_outputs({oc});
 
-    ServiceItem song_item;
-    song_item.item_type = "song";
-    song_item.item_id = 1;
-    song_item.data = {
-        {"title", "Chips"},
-        {"lyrics", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Verse:3]---\nThree\n"},
-        {"verse_order", "TH1 v1 TH2 v2 TH3 v3"},
-        {"theme_map", seventhslide::test::chip_pack(
-                          "TH1 v1 TH2 v2 TH3 v3",
-                          {{"TH1", {{"bg", "dusk"}}}, {"TH2", {{"theme", "t2"}}}, {"TH3", {{"bg", "@above"}}}})},
-    };
+    const ServiceItem song_item{
+        .item_id = 1, .item_type = "song",
+        .data = {{"title", "Chips"},
+                 {"lyrics", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Verse:3]---\nThree\n"},
+                 {"verse_order", "TH1 v1 TH2 v2 TH3 v3"},
+                 {"theme_map", seventhslide::test::chip_pack("TH1 v1 TH2 v2 TH3 v3",
+                                                             {{"TH1", {{"bg", "dusk"}}},
+                                                              {"TH2", {{"theme", "t2"}}},
+                                                              {"TH3", {{"bg", "@above"}}}})}}};
     session.open_service(1,
                          seventhslide::theme::service_themes_from_json(
                              json{{"out-main", {{"song", {{"bg", "svc"}}}}}}),
@@ -189,7 +187,6 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
 
     auto doc = seventhslide::freeform::make_document("Welcome", {"out-main"});
     seventhslide::freeform::Object text;
-    text.type = seventhslide::freeform::ObjectType::Text;
     text.text = "{title}";
     doc.decks[0].slides[0].objects.push_back(text);
     doc.fields["title"] = "Hello";

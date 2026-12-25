@@ -81,9 +81,6 @@ seventhslide::freeform::Document hello_document(const std::vector<std::string>& 
     auto doc = seventhslide::freeform::make_document("Welcome", decks);
     for (auto& deck : doc.decks) {
         seventhslide::freeform::Object text;
-        text.type = seventhslide::freeform::ObjectType::Text;
-        text.w = 100;
-        text.h = 100;
         text.bold = true;
         text.text = "{title}";
         deck.slides[0].objects.push_back(text);
@@ -186,9 +183,7 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
 
 TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"font_size", 20}});
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     oc.song_themes = {
@@ -368,9 +363,8 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
 
     ThemeEntry off{.id = "t2", .name = "Off", .style = titled_style()};
     off.style["show_title_slides"] = false;
-    OutputConfig stage_oc{.id = "out-stage", .name = "Stage"};
-    stage_oc.category_defaults = {{"song", {{"theme", "t2"}}}};
-    stage_oc.song_themes = {off};
+    const OutputConfig stage_oc{.id = "out-stage", .name = "Stage", .song_themes = {off},
+                                .category_defaults = {{"song", {{"theme", "t2"}}}}};
 
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {main_oc, stage_oc});
     in.song.title = "A Mighty Fortress";
@@ -444,9 +438,7 @@ TEST_CASE("A song on no output has no lines to walk", "[session]")
 
 TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"font_size", 48}});
     oc.song_themes = {
         ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
@@ -479,10 +471,9 @@ TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_
 
 TEST_CASE("A verse either side of a theme chip is two sections", "[session][theme_chips][indicator]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})}};
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})}}};
     auto in = song_input("---[Verse:3]---\nThree\n", "v3 TH1 v3", {oc});
     in.song.theme_map = chip_pack("v3 TH1 v3", {{"TH1", {{"theme", "t-a"}}}});
 
@@ -506,9 +497,7 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
 // nothing (Previous), and leaves a theme to the service where it says Above.
 TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][theme_chips]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"font_size", 48}});
     oc.song_themes = {
         ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
@@ -547,17 +536,12 @@ TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][t
 
 TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][follow]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 1}, {"fluid_slides", true},
                  {"other_lines", {{"color", "#888888"}}}, {"highlight_color", "#ffffff"}};
     look["elements"] = seventhslide::devsupport::elements_from_flat_style(look).to_json();
-    oc.song_themes = {
-        ThemeEntry{"t-a", "A", look},
-        ThemeEntry{"t-b", "B", look},
-    };
+    const OutputConfig oc{.id = "out-main", .name = "Main",
+                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}}};
 
     auto in = song_input(
         "---[Verse:1]---\nFirst line\nSecond line\n---[Verse:2]---\nThird line\nFourth line\n",
@@ -593,19 +577,14 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
 
 TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chips][follow]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 2}, {"title_slide_show_lines", true},
                  {"other_lines", {{"color", "#888888"}}}};
     auto design = seventhslide::devsupport::elements_from_flat_style(look);
     design.titles.clear();
     look["elements"] = design.to_json();
-    oc.song_themes = {
-        ThemeEntry{"t-a", "A", look},
-        ThemeEntry{"t-b", "B", look},
-    };
+    const OutputConfig oc{.id = "out-main", .name = "Main",
+                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}}};
 
     auto in = song_input("---[Verse:1]---\nHello after the title\nAnd another line\n",
                          "TH1 t1 TH2 v1", {oc});
@@ -635,9 +614,6 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
 {
     using seventhslide::theme::ElementBinding;
 
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
     json look = {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 2},
                  {"active_lines_only", true}, {"fluid_slides", true},
                  {"title_slide_show_lines", true}, {"other_lines", {{"color", "#888888"}}},
@@ -647,8 +623,8 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     design.song.push_back(seventhslide::theme::make_element(
         seventhslide::freeform::ObjectType::Text, ElementBinding::Upcoming, "te_next", {1920, 1080}));
     look["elements"] = design.to_json();
-    oc.song_themes = {seventhslide::model::ThemeEntry{"t-a", "A", look},
-                      seventhslide::model::ThemeEntry{"t-b", "B", look}};
+    const OutputConfig oc{.id = "out-main", .name = "Main",
+                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}}};
 
     auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\n---[Verse:2]---\nFour\nFive\n",
                          "TH1 t1 v1 TH2 v2", {oc});

@@ -253,7 +253,6 @@ inline qint64 add_library_freeform(SessionFacade& facade, const std::string& nam
     }
     for (auto& slide : doc.decks[0].slides) {
         seventhslide::freeform::Object box;
-        box.type = seventhslide::freeform::ObjectType::Text;
         box.w = 400;
         box.h = 100;
         box.text = name;

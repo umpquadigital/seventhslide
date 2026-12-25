@@ -60,10 +60,7 @@ struct LibrariesFacade : private QtBootstrap, app::SessionFacade {
 inline std::int64_t insert_song(app::SessionFacade& facade, const std::string& title,
                                 const std::string& lyrics, const std::string& order = "v1")
 {
-    model::Song song;
-    song.title = title;
-    song.lyrics = lyrics;
-    song.verse_order = order;
+    model::Song song{.title = title, .lyrics = lyrics, .verse_order = order};
     return facade.song_repo()->insert(song);
 }
 

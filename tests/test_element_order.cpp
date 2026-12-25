@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -90,12 +91,7 @@ struct Media {
     SceneObject obj;
     obj.id = std::move(id);
     obj.z = z;
-    seventhslide::canvas::Object shape;
-    shape.type = seventhslide::canvas::ObjectType::Shape;
-    shape.x = 20;
-    shape.y = 30;
-    shape.w = 40;
-    shape.h = 40;
+    auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 20, 30, 40, 40);
     shape.fill.color = "#00ff00";
     obj.object = shape;
     return obj;
@@ -206,16 +202,7 @@ struct Media {
 /// A title box of white "HHH" filling the canvas, at ``z``.
 [[nodiscard]] seventhslide::layout::OverlayBox title_box(int z)
 {
-    seventhslide::layout::OverlayBox box;
-    box.x = 0;
-    box.y = 0;
-    box.w = k_w;
-    box.h = k_h;
-    box.font_family = "Liberation Sans";
-    box.font_size = 60;
-    box.font_color = "#ffffff";
-    box.text_align = "center";
-    box.vertical_align = "middle";
+    seventhslide::layout::OverlayBox box{{0, 0, k_w, k_h}, {.font_size = 60}};
     // Short enough to stay on one line: a title box wraps to its width.
     box.lines.push_back({seventhslide::model::TextSpan{"HHH", {}}});
     box.z = z;

@@ -443,9 +443,7 @@ TEST_CASE("A gap is a style that stored text keeps", "[model][rich_text]")
     CHECK(flags.mixed);
     CHECK(flags.text == "<gap=40>3:16</gap> In");
     // Held to what the tag can say.
-    seventhslide::model::TextSpan span;
-    span.text = "x";
-    span.style.margin_right_pct = 1000;
-    span.style.margin_for_space = true;
+    const seventhslide::model::TextSpan span{
+        .text = "x", .style = {.margin_right_pct = 1000, .margin_for_space = true}};
     CHECK(seventhslide::model::format_inline_markup({span}) == "<gap=400>x</gap>");
 }

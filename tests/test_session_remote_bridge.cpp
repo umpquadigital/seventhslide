@@ -59,7 +59,6 @@
 #include <QTest>
 
 #include <algorithm>
-#include <cstdint>
 #include <future>
 #include <set>
 #include <string>
@@ -1442,9 +1441,9 @@ TEST_CASE("Bridge: a Freeform item's revision changes when its picture does", "[
     MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
     Remote bridge{facade};
-    seventhslide::model::FreeformItem item;
-    item.name = "Notices";
-    item.document = seventhslide::freeform::make_document("Notices", {"out-Main"}).to_json();
+    seventhslide::model::FreeformItem item{
+        .name = "Notices",
+        .document = seventhslide::freeform::make_document("Notices", {"out-Main"}).to_json()};
     item.id = facade.freeform_repo()->create_item(item);
 
     const auto revision = [&] {

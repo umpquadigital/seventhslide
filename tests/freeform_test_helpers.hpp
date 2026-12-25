@@ -51,7 +51,6 @@ namespace seventhslide::test {
     deck.line_to_slide = std::move(line_to_slide);
     freeform::Object box;
     box.id = "t1";
-    box.type = freeform::ObjectType::Text;
     box.w = 1600;
     box.h = 900;
     box.cue_linked = true;

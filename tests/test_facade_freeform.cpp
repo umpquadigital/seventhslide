@@ -930,7 +930,6 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
     auto doc = seventhslide::freeform::make_document(
         "Card", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
     box.w = 1800;
     box.h = 900;
     box.text = "WIDE";
@@ -1290,7 +1289,6 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
     deck.line_to_slide = {0, 0};
     deck.cue_flow = {{.id = "c2", .gap_above = 30}};
     seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
     box.w = 1600;
     box.h = 900;
     box.cue_linked = true;
@@ -1434,7 +1432,6 @@ TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app]
     const auto box = [](const char* text) {
         seventhslide::freeform::Object obj;
         obj.id = "o90";
-        obj.type = seventhslide::freeform::ObjectType::Text;
         obj.w = 400;
         obj.h = 100;
         obj.text = text;

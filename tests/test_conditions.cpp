@@ -70,9 +70,7 @@ namespace {
 
 [[nodiscard]] SlideBuildInput song_input(const std::string& order)
 {
-    OutputConfig oc;
-    oc.id = "out-main";
-    oc.name = "Main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     th::set_look(oc, {{"width_px", 1600}, {"height_px", 500}, {"font_size", 48}});
     auto in = th::song_input(
         "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nSing\n", order, {oc});

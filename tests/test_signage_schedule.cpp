@@ -86,9 +86,8 @@ TEST_CASE("Only held content Until it ends and Forever holds its stack", "[signa
 TEST_CASE("A row plays video or audio from the start, looping it only for a set time",
           "[signage][schedule]")
 {
-    SignageEntry e;
-    e.item_type = "video";
-    e.data = {{"filename", "clip.mp4"}, {"loop", true}, {"stack_id", "main"}};
+    SignageEntry e{.item_type = "video",
+                   .data = {{"filename", "clip.mp4"}, {"loop", true}, {"stack_id", "main"}}};
     auto data = play_data(e);
     CHECK(data["autoplay"] == true);
     CHECK(data["loop"] == false);

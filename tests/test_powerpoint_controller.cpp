@@ -58,11 +58,9 @@ struct Library {
         const fs::path program = seventhslide::test::need_fake_tool(dir.path / "bin", "powerpoint", body);
         facade.powerPoint()->set_export_job_for_tests(
             [program](const fs::path& source, const fs::path& out_dir) {
-                seventhslide::app::ToolJobSpec spec;
-                spec.tool = std::string(powerpoint::k_tool);
-                spec.program = program;
-                spec.args = {source.string(), out_dir.string()};
-                return std::optional(spec);
+                return seventhslide::app::ToolJobSpec{.tool = std::string(powerpoint::k_tool),
+                                                      .program = program,
+                                                      .args = {source.string(), out_dir.string()}};
             });
     }
 

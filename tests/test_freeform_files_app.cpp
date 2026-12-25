@@ -176,7 +176,6 @@ void add_fonts(SessionFacade& facade, std::initializer_list<std::string_view> fi
         auto image = placed<ff::Object>(ff::ObjectType::Image, 100, 50, 400, 225);
         image.filename = picture;
         ff::Object text;
-        text.type = ff::ObjectType::Text;
         text.text = "Welcome";
         text.font_family = std::string(family);
         deck.slides.front().objects = {image, text};
@@ -635,8 +634,6 @@ TEST_CASE("A package made elsewhere comes in with its own date or none, and no f
     write_file(out.path / "notes.txt", "some notes");
     ex::BundleSource source;
     source.outputs = {{"main", "Main", {1920, 1080}}};
-    ex::Rundown rundown;
-    rundown.name = "Sunday";
     // As it is written in the package, and as the service then has it.
     const auto [written, held_at] = GENERATE(table<std::string, std::string>({
         {"", ""},
@@ -645,13 +642,9 @@ TEST_CASE("A package made elsewhere comes in with its own date or none, and no f
         {"2026-11-30 10:00:00", "2026-11-30T10:00:00"},
     }));
     CAPTURE(written);
-    rundown.service_at = written;
-    ex::RundownRow picture;
-    picture.kind = model::ContentKind::Image;
-    picture.title = "Notes";
-    picture.file = "Media/01 notes.txt";
-    rundown.rows = {picture};
-    source.rundown = rundown;
+    source.rundown = ex::Rundown{
+        .name = "Sunday", .service_at = written,
+        .rows = {{.kind = model::ContentKind::Image, .title = "Notes", .file = "Media/01 notes.txt"}}};
     REQUIRE(ex::write_bundle(source, out.path / "Sunday.ssfb", {}).ok);
     const auto file = out.path / "Sunday.zip";
     REQUIRE(ex::write_package(file, "Sunday.ssfb", out.path / "Sunday.ssfb",
@@ -921,9 +914,9 @@ TEST_CASE("An import the library refuses takes back the library's files and the 
     const auto service_id = from.library()->createService(QStringLiteral("Morning"));
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("row.png", "Row"));
-    model::FreeformItem card;
-    card.name = "Card";
-    card.document = sample_document("Card", {"src-main"}, "own.png", "Liberation Sans").to_json();
+    const model::FreeformItem card{
+        .name = "Card",
+        .document = sample_document("Card", {"src-main"}, "own.png", "Liberation Sans").to_json()};
     (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
     auto& exporter = *from.exporter();
     const auto file = out.path / "Morning.zip";

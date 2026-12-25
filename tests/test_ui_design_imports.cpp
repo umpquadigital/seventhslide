@@ -1031,7 +1031,6 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
     deck.cue_flow = {{.id = "c2", .gap_above = 30}};
     seventhslide::freeform::Object text;
     text.id = "t1";
-    text.type = seventhslide::freeform::ObjectType::Text;
     text.w = 1600;
     text.h = 900;
     text.cue_linked = true;
