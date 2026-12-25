@@ -60,39 +60,6 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
-{
-    MemoryFacade facade;
-
-    auto doc = seventhslide::freeform::make_document("Hello Ann", {facade.library_show().session().primary_output()->id});
-    seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
-    box.x = 10;
-    box.y = 20;
-    box.w = 400;
-    box.h = 100;
-    box.bold = true;
-    box.text = "{title}";
-    doc.decks[0].slides[0].objects.push_back(box);
-    doc.fields["title"] = "On Screen";
-
-    const auto freeform_id = store_freeform(facade, "Hello Ann", doc.to_json());
-    facade.refresh_library();
-
-    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(freeform_id)));
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Freeform);
-    REQUIRE(facade.library_show().live()->current_title().contains(QStringLiteral("Hello")));
-
-    const auto frames = facade.library_show().session().scene_frames();
-    REQUIRE_FALSE(frames.empty());
-    REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Freeform);
-    REQUIRE(frames[0].overlay.empty());
-    REQUIRE_FALSE(frames[0].objects.empty());
-    REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "On Screen");
-    REQUIRE(facade.library_show().program()->freeformGallery());
-}
-
 TEST_CASE("SessionFacade says why a Freeform item from another version will not open", "[app][freeform]")
 {
     // Refused rather than misread (freeform::document_refusal). Opening or

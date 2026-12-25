@@ -1694,6 +1694,8 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     const QString added = id_of(QStringLiteral("Stack"));
     REQUIRE_FALSE(added.isEmpty());
     REQUIRE(stacks->renameStack(added, QStringLiteral("Lower Third")).isEmpty());
+    CHECK(stacks->reorderStacks({added, nope}) == refusal::stack_gone());
+    CHECK(names() == start + QStringList{QStringLiteral("Lower Third")});
     REQUIRE(stacks->reorderStacks({added, main}).isEmpty());
     CHECK(names() == QStringList{QStringLiteral("Lower Third"), start.front()});
 
