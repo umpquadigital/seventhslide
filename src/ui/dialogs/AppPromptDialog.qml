@@ -11,7 +11,7 @@ import SeventhSlide
 //   AppPromptDialog {
 //       title: qsTr("New folder")
 //       acceptLabel: qsTr("Create")
-//       onAccepted: session.createFolder(value)
+//       onAccepted: library.createFolder(value)
 //   }
 AppDialog {
     id: root
