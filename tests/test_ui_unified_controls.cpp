@@ -67,12 +67,11 @@ Window {
         Ui.GroupList {
             width: parent.width
             Ui.GroupRow {
-                interactive: true
                 Ui.HandleTile { draggable: true }
                 Text { Layout.fillWidth: true; text: "Song / Item" }
                 Ui.StatusBadge { text: "Highest" }
             }
-            Ui.GroupRow { selected: true; Text { text: "Lower Thirds" } }
+            Ui.GroupRow { Text { text: "Lower Thirds" } }
             Ui.FormRow {
                 objectName: "nameRow"
                 width: parent.width
