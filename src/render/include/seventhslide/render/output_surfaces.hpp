@@ -73,8 +73,8 @@ public:
     /// ``view``, ``video``, ``frame_rate``, ``keep_aspect``) now, without
     /// reopening it.
     void apply_format(const Destination& dest);
-    /// Close ``dest_id``'s window. False when it had none.
-    bool close_window(const QString& dest_id);
+    /// Close ``dest_id``'s window, if it has one.
+    void close_window(const QString& dest_id);
     /// Stop and delete ``dest_id``'s sink. False when it had none.
     bool close_sink(const QString& dest_id);
     /// Close every window and sink.
@@ -201,7 +201,7 @@ private:
     QHash<QString, scene::SharedSceneFrame> last_frames_;  // output id -> last present
     QImage last_bg_video_frame_;
     /// Each provider's pictures, and all of them together.
-    std::map<std::string, SourceFrames, std::less<>> provided_frames_;
+    std::map<std::string, SourceFrames> provided_frames_;
     SourceFrames last_source_frames_;
     /// Every output's presenter draws pictures from this one cache, so a
     /// picture shown on several is decoded once.

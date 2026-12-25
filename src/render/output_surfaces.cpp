@@ -146,17 +146,16 @@ void OutputSurfaces::apply_format(const Destination& dest)
     update_presenting();
 }
 
-bool OutputSurfaces::close_window(const QString& dest_id)
+void OutputSurfaces::close_window(const QString& dest_id)
 {
     OutputWindow* win = windows_.take(dest_id);
     if (!win) {
-        return false;
+        return;
     }
     const QString output_id = win->output_id();
     retire_window(win);
     release_presenter_if_unused(output_id);
     update_presenting();
-    return true;
 }
 
 bool OutputSurfaces::close_sink(const QString& dest_id)
@@ -282,7 +281,7 @@ QHash<QString, QString> OutputSurfaces::open_screens() const
 bool OutputSurfaces::has_window_on(const QScreen* screen) const
 {
     return std::any_of(windows_.cbegin(), windows_.cend(), [screen](const OutputWindow* win) {
-        return !win->desktop() && win->target_screen() == screen;
+        return win->target_screen() == screen;
     });
 }
 
@@ -298,7 +297,7 @@ void OutputSurfaces::close_windows_on(const QScreen* screen)
     const auto ids = windows_.keys();
     for (const QString& id : ids) {
         OutputWindow* win = windows_.value(id);
-        if (win && !win->desktop() && win->target_screen() == screen) {
+        if (win && win->target_screen() == screen) {
             close_window(id);
         }
     }
@@ -306,13 +305,8 @@ void OutputSurfaces::close_windows_on(const QScreen* screen)
 
 void OutputSurfaces::refit()
 {
-    for (OutputWindow* win : std::as_const(windows_)) {
-        if (win->desktop()) {
-            continue;
-        }
-        if (QScreen* s = win->target_screen(); s != nullptr && QGuiApplication::screens().contains(s)) {
-            win->move_to_screen(s);
-        }
+    for (QScreen* screen : QGuiApplication::screens()) {
+        refit_on(screen);
     }
 }
 
@@ -321,7 +315,7 @@ QStringList OutputSurfaces::refit_on(QScreen* screen)
     QStringList ids;
     for (auto it = windows_.begin(); it != windows_.end(); ++it) {
         OutputWindow* win = it.value();
-        if (!win->desktop() && win->target_screen() == screen) {
+        if (win->target_screen() == screen) {
             win->move_to_screen(screen);
             ids.push_back(it.key());
         }
@@ -380,9 +374,7 @@ ScenePresenter* OutputSurfaces::presenter_for(const QString& output_id)
     auto* presenter = new ScenePresenter();
     presenter->share_image_cache(pictures_);
     presenter->set_font_faces(font_faces_);
-    if (!last_bg_video_frame_.isNull()) {
-        presenter->set_background_video_frame(last_bg_video_frame_);
-    }
+    presenter->set_background_video_frame(last_bg_video_frame_);
     presenter->set_source_frames(last_source_frames_);
     // A destination opening mid-show starts on the output's current picture.
     if (const auto last = last_frames_.constFind(output_id); last != last_frames_.cend()) {
@@ -483,11 +475,7 @@ void OutputSurfaces::set_background_video_frame(QImage frame)
 
 void OutputSurfaces::set_source_frames(std::string_view provider, const SourceFrames& frames)
 {
-    if (const auto it = provided_frames_.find(provider); it != provided_frames_.end()) {
-        it->second = frames;
-    } else {
-        provided_frames_.emplace(std::string(provider), frames);
-    }
+    provided_frames_[std::string(provider)] = frames;
     last_source_frames_.clear();
     for (const auto& [name, own] : provided_frames_) {
         last_source_frames_.insert(own.begin(), own.end());
