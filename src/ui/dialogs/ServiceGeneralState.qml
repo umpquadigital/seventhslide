@@ -72,11 +72,7 @@ QtObject {
     }
 
     function removeTag(index) {
-        if (index < 0 || index >= state.draftTags.length)
-            return
-        const next = state.draftTags.slice()
-        next.splice(index, 1)
-        state.draftTags = next
+        state.draftTags = state.draftTags.filter((tag, i) => i !== index)
     }
 
     /// What changed, as ``library.updateService`` takes it: only the fields
