@@ -29,9 +29,8 @@ model::ServiceItem item_from_row(QSqlQuery& q)
 {
     model::ServiceItem item;
     item.item_id = q.value(0).toLongLong();
-    item.order_num = q.value(1).toLongLong();
-    item.item_type = q.value(2).toString().toStdString();
-    item.data = parse_json_object(q.value(3).toString());
+    item.item_type = q.value(1).toString().toStdString();
+    item.data = parse_json_object(q.value(2).toString());
     return item;
 }
 
@@ -40,7 +39,7 @@ model::ServiceItem item_from_row(QSqlQuery& q)
 QSqlQuery items_of(Database& db, std::int64_t service_id)
 {
     const auto sql = QStringLiteral(
-        "SELECT id, order_num, item_type, data FROM service_items "
+        "SELECT id, item_type, data FROM service_items "
         "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
     return exec(db, sql, {static_cast<qint64>(service_id)}, "list items");
 }
@@ -294,7 +293,7 @@ void ServiceRepository::replace_item_data(std::int64_t item_id, const nlohmann::
 std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_id)
 {
     const auto sql = QStringLiteral(
-        "SELECT id, order_num, item_type, data FROM service_items WHERE id = ?");
+        "SELECT id, item_type, data FROM service_items WHERE id = ?");
     return first_row(exec(db_, sql, {static_cast<qint64>(item_id)}, "get item"), item_from_row);
 }
 
@@ -310,7 +309,7 @@ std::vector<model::ServiceItem> ServiceRepository::first_items(
     std::vector<model::ServiceItem> out;
     auto q = items_of(db_, service_id);
     while (out.size() < count && q.next()) {
-        if (wanted(model::content_kind_from_string(q.value(2).toString().toStdString()))) {
+        if (wanted(model::content_kind_from_string(q.value(1).toString().toStdString()))) {
             out.push_back(item_from_row(q));
         }
     }

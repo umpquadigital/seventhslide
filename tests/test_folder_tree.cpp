@@ -55,7 +55,7 @@ TEST_CASE("Reordering folders touches only that parent's children", "[db][folder
     REQUIRE(roots[0].id == b);
     REQUIRE(roots[1].id == a);
     // ``inner`` is not a root folder, so its place under ``a`` is unchanged.
-    REQUIRE(tree.children(a).front().sort_order == 0);
+    REQUIRE(db.query_int("SELECT sort_order FROM video_folders WHERE name = 'Inner'", -1) == 0);
 
     REQUIRE(tree.remove(a));
     CHECK_FALSE(tree.get(inner));  // it went with its parent

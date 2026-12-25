@@ -32,7 +32,6 @@ struct MediaFile {
 struct Folder {
     std::optional<std::int64_t> id;
     std::string name;
-    std::int64_t sort_order = 0;
     std::optional<std::int64_t> parent_id;
 
     [[nodiscard]] bool operator==(const Folder&) const = default;
@@ -83,7 +82,6 @@ struct FreeformItem {
     std::optional<std::int64_t> id;
     std::string name;
     std::optional<std::int64_t> folder_id;
-    std::int64_t sort_order = 0;
     /// Freeform ``Document`` JSON (see ``freeform::load_document``).
     nlohmann::json document = nlohmann::json::object();
     std::vector<std::string> tags;

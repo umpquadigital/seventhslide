@@ -118,7 +118,6 @@ inline constexpr std::string_view k_item_type_divider = to_string(ContentKind::D
 /// and the only copy: everything else is read out of it when asked for.
 struct ServiceItem {
     std::optional<std::int64_t> item_id;
-    std::int64_t order_num = 0;
     std::string item_type = std::string(k_item_type_song);
     nlohmann::json data = nlohmann::json::object();
 

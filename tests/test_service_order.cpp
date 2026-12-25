@@ -189,7 +189,7 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     db.exec("UPDATE service_items SET order_num = " + std::to_string(high));
     add(services, service, 1);
     CHECK(listed(services, service) == std::vector<int>{0, 1});
-    CHECK(services.list_items(service).back().order_num > high);
+    CHECK(db.query_int64("SELECT MAX(order_num) FROM service_items") > high);
 
     seventhslide::db::MediaRepository media(db);
     auto folders = media.folders(seventhslide::db::MediaKind::Image);
@@ -199,7 +199,7 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     const auto made = folders.children(std::nullopt);
     REQUIRE(made.size() == 2);
     CHECK(made.back().name == "Second");
-    CHECK(made.back().sort_order > high);
+    CHECK(db.query_int64("SELECT MAX(sort_order) FROM image_folders") > high);
 
     (void)media.add_folder_item(seventhslide::db::MediaKind::Image, first, "a.png");
     db.exec("UPDATE image_folder_items SET sort_order = " + std::to_string(high));
@@ -217,13 +217,20 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     seventhslide::model::FreeformItem two;
     two.name = "Two";
     (void)freeform.create_item(two);
-    CHECK(two.sort_order > high);
+    const auto placed = db.query_int64("SELECT MAX(sort_order) FROM freeform_items");
+    CHECK(placed > high);
     const auto titled = freeform.list_items_in_folder(std::nullopt);
     REQUIRE(titled.size() == 2);
     CHECK(titled.back().name == "Two");
     // Saved again, its number stays as it was.
     freeform.update_item(titled.back());
-    CHECK(freeform.list_items_in_folder(std::nullopt).back().sort_order == two.sort_order);
+    CHECK(db.query_int64("SELECT MAX(sort_order) FROM freeform_items") == placed);
+    // And one moved since it was read stays where it is.
+    const auto folder = freeform.folders().create("Kept");
+    REQUIRE(freeform.move_item(titled.back().id.value_or(-1), folder));
+    freeform.update_item(titled.back());
+    CHECK(freeform.list_items_in_folder(folder).size() == 1);
+    CHECK(db.query_int64("SELECT sort_order FROM freeform_items WHERE name = 'Two'", -1) == 0);
 
     seventhslide::db::WebPageRepository pages(db);
     seventhslide::model::WebPage home{.name = "Home", .url = "https://example.org/"};

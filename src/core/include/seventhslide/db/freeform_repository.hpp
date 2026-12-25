@@ -39,8 +39,9 @@ public:
     /// Stores ``item`` as a new item, under ``uid`` when one is given (the
     /// owner its files were put under) and a new one otherwise; ``item.uid``
     /// is never read, so an item read back and stored again is a new one.
-    /// Sets ``item``'s id, sort order and uid.
+    /// Sets ``item``'s id and uid.
     [[nodiscard]] std::int64_t create_item(model::FreeformItem& item, std::string_view uid = {});
+    /// Its folder and place are moved by ``move_item`` and ``reorder_items``.
     void update_item(const model::FreeformItem& item);
     [[nodiscard]] std::optional<model::FreeformItem> get_item(std::int64_t id);
     /// Items whose ``folder_id`` is ``folder_id`` (nullopt = library root).
