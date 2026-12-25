@@ -1,92 +1,9 @@
 #include "library_models.hpp"
 #include "list_model_replace.hpp"
-#include "qml_ids.hpp"
 
 #include <tuple>
 
 namespace seventhslide::app {
-
-// --- BibleListModel ---
-
-BibleListModel::BibleListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-    connect(this, &QAbstractItemModel::rowsInserted, this, &BibleListModel::countChanged);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &BibleListModel::countChanged);
-    connect(this, &QAbstractItemModel::modelReset, this, &BibleListModel::countChanged);
-}
-
-int BibleListModel::rowCount(const QModelIndex& parent) const
-{
-    return parent.isValid() ? 0 : static_cast<int>(bibles_.size());
-}
-
-QVariant BibleListModel::data(const QModelIndex& index, int role) const
-{
-    const auto* b = index.isValid() ? bible_at(index.row()) : nullptr;
-    if (b == nullptr) {
-        return {};
-    }
-    switch (role) {
-    case BibleIdRole:
-        return qml_id(b->id);
-    case NameRole:
-        return QString::fromStdString(b->name);
-    case AbbreviationRole:
-        return QString::fromStdString(b->abbreviation);
-    case EnabledRole:
-        return b->enabled;
-    default:
-        return {};
-    }
-}
-
-QHash<int, QByteArray> BibleListModel::roleNames() const
-{
-    return {{BibleIdRole, "bibleId"},
-            {NameRole, "name"},
-            {AbbreviationRole, "abbreviation"},
-            {EnabledRole, "enabled"}};
-}
-
-void BibleListModel::set_bibles(std::vector<model::Bible> bibles)
-{
-    RowSteps::replace(*this, bibles_, std::move(bibles),
-                      [](const model::Bible& b) { return b.id.value_or(-1); });
-}
-
-const model::Bible* BibleListModel::bible_at(int row) const
-{
-    if (row < 0 || static_cast<std::size_t>(row) >= bibles_.size()) {
-        return nullptr;
-    }
-    return &bibles_[static_cast<std::size_t>(row)];
-}
-
-QString BibleListModel::nameAt(int row) const
-{
-    const auto* b = bible_at(row);
-    return b ? QString::fromStdString(b->name) : QString();
-}
-
-QString BibleListModel::abbreviationAt(int row) const
-{
-    const auto* b = bible_at(row);
-    return b ? QString::fromStdString(b->abbreviation) : QString();
-}
-
-qint64 BibleListModel::idAt(int row) const
-{
-    // A Bible with no id yet reads as -1, the same as no row.
-    const auto* b = bible_at(row);
-    return b ? qml_id(b->id) : qint64(-1);
-}
-
-bool BibleListModel::enabledAt(int row) const
-{
-    const auto* b = bible_at(row);
-    return b != nullptr && b->enabled;
-}
 
 // --- BibleVerseListModel ---
 

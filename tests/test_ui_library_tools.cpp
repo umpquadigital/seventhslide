@@ -1381,6 +1381,38 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     ui.check_no_warnings();
 }
 
+TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-tools]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto& bibles = *facade.bibles();
+    const auto alpha = facade.bible_repo()->import_bible("Alpha Bible", "", {});
+    const auto beta = facade.bible_repo()->import_bible("Beta Bible", "", {});
+    const auto gamma = facade.bible_repo()->import_bible("Gamma Bible", "", {});
+    REQUIRE(bibles.setBibleEnabled(beta, false).isEmpty());
+    OperatorUi ui(facade);
+    REQUIRE(ui.find_component("LibraryPanel")->setProperty("tabIndex", 2));
+    laid_out(ui.window());
+    auto* content = ui.window()->contentItem();
+
+    click(ui.window(), centre_of(visible_text_under(content, QStringLiteral("Alpha Bible"))));
+    const auto rows = [&] { return seventhslide::test::visible_qml_items_of(content, "MenuItemRow"); };
+    REQUIRE(wait_until([&] { return rows().size() == 2; }, 5000));
+    CHECK(rows()[0]->property("label").toString() == QStringLiteral("Alpha Bible"));
+    CHECK(rows()[0]->property("checked").toBool());
+    CHECK(rows()[1]->property("label").toString() == QStringLiteral("Gamma Bible"));
+    CHECK_FALSE(rows()[1]->property("checked").toBool());
+    click(ui.window(), centre_of(rows()[1]));
+    CHECK(bibles.selectedBibleId() == gamma);
+    CHECK(wait_until([&] { return rows().isEmpty(); }, 5000));
+
+    REQUIRE(bibles.setBibleEnabled(alpha, false).isEmpty());
+    REQUIRE(bibles.setBibleEnabled(gamma, false).isEmpty());
+    CHECK(wait_until(
+        [&] { return visible_text_under(content, QStringLiteral("Every Bible is switched off")) != nullptr; }, 5000));
+    ui.check_no_warnings();
+}
+
 TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
 {
     const seventhslide::test::TempDir dir;

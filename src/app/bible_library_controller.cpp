@@ -6,6 +6,7 @@
 #include "entry_error.hpp"
 #include "local_file_path.hpp"
 #include "off_gui.hpp"
+#include "qml_ids.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/db/bible_lookup.hpp>
@@ -68,8 +69,6 @@ void BibleLibraryController::detach()
 
 BibleLibraryController::BibleLibraryController(QObject* parent)
     : QObject(parent)
-    , bible_model_(this)
-    , enabled_bible_model_(this)
     , bible_verses_model_(this)
 {
     workers_.setMaxThreadCount(1);
@@ -87,11 +86,10 @@ BibleLibraryController::~BibleLibraryController()
 void BibleLibraryController::refresh_bibles()
 {
     if (!bible_repo_) {
-        bible_model_.set_bibles({});
-        enabled_bible_model_.set_bibles({});
+        list_bibles({});
         return;
     }
-    auto all = bible_repo_->list_all();
+    const auto all = bible_repo_->list_all();
     std::vector<model::Bible> enabled;
     std::ranges::copy_if(all, std::back_inserter(enabled),
                          [](const model::Bible& b) { return b.enabled && b.id; });
@@ -112,8 +110,22 @@ void BibleLibraryController::refresh_bibles()
     } else if (selected_bible_id_) {
         selectBible(-1);
     }
-    bible_model_.set_bibles(std::move(all));
-    enabled_bible_model_.set_bibles(std::move(enabled));
+    list_bibles(all);
+}
+
+void BibleLibraryController::list_bibles(const std::vector<model::Bible>& all)
+{
+    QVariantList rows;
+    for (const auto& b : all) {
+        rows.push_back(QVariantMap{{QStringLiteral("id"), qml_id(b.id)},
+                                   {QStringLiteral("name"), QString::fromStdString(b.name)},
+                                   {QStringLiteral("abbreviation"), QString::fromStdString(b.abbreviation)},
+                                   {QStringLiteral("enabled"), b.enabled}});
+    }
+    if (rows != bibles_) {
+        bibles_ = std::move(rows);
+        emit biblesChanged();
+    }
 }
 
 void BibleLibraryController::take_shipped_bibles()

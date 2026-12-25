@@ -1,7 +1,7 @@
 #pragma once
 
-// List models of the library: Bibles, a passage's verses, and the rows of a
-// tab with folders.
+// List models of the library: a passage's verses, and the rows of a tab with
+// folders.
 
 #include <seventhslide/model/library.hpp>
 
@@ -16,40 +16,6 @@
 #include <vector>
 
 namespace seventhslide::app {
-
-class BibleListModel : public QAbstractListModel {
-    Q_OBJECT
-    QML_ANONYMOUS
-    /// The number of Bibles, for bindings: a ``rowCount()`` call in a binding
-    /// is not re-evaluated when the list changes.
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
-public:
-    enum Roles { BibleIdRole = Qt::UserRole + 1, NameRole, AbbreviationRole, EnabledRole };
-    explicit BibleListModel(QObject* parent = nullptr);
-    [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-    void set_bibles(std::vector<model::Bible> bibles);
-    Q_INVOKABLE [[nodiscard]] QString nameAt(int row) const;
-    /// "" when ``row`` is out of range or the Bible has no abbreviation.
-    Q_INVOKABLE [[nodiscard]] QString abbreviationAt(int row) const;
-    /// -1 when ``row`` is out of range. Pairs with ``nameAt`` so QML can
-    /// look a translation up by id without reaching for a role constant.
-    Q_INVOKABLE [[nodiscard]] qint64 idAt(int row) const;
-    /// Offered for lookup; false when ``row`` is out of range.
-    Q_INVOKABLE [[nodiscard]] bool enabledAt(int row) const;
-
-signals:
-    void countChanged();
-
-private:
-    friend struct RowSteps;
-
-    /// The Bible at ``row``, or null past either end.
-    [[nodiscard]] const model::Bible* bible_at(int row) const;
-
-    std::vector<model::Bible> bibles_;
-};
 
 /// Per-verse rows for the library Bibles tab (search results / chapter browse).
 class BibleVerseListModel : public QAbstractListModel {

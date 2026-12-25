@@ -26,6 +26,7 @@
 #include <QPersistentModelIndex>
 #include <QSignalSpy>
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <utility>
@@ -258,12 +259,10 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     REQUIRE(jude.value(QStringLiteral("verse_start")).toInt() == 2);
 
     REQUIRE(facade.bibles()->renameBible(static_cast<qint64>(bible_id), QStringLiteral("Authorized")).isEmpty());
-    REQUIRE(facade.bibles()->bibles()->data(facade.bibles()->bibles()->index(0),
-                                   seventhslide::app::BibleListModel::NameRole)
-                .toString()
+    REQUIRE(facade.bibles()->bibles().value(0).toMap().value(QStringLiteral("name")).toString()
             == QStringLiteral("Authorized"));
     REQUIRE(facade.bibles()->deleteBible(static_cast<qint64>(bible_id)).isEmpty());
-    REQUIRE(facade.bibles()->bibles()->rowCount() == 0);
+    REQUIRE(facade.bibles()->bibles().isEmpty());
     REQUIRE(facade.bibles()->selectedBibleId() < 0);
 }
 
@@ -290,23 +289,33 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
     const auto amp = facade.bible_repo()->import_bible("Amplified", "", {});
     const auto kjv = facade.bible_repo()->import_bible("King James", "", {});
     library->refresh_bibles();
-    REQUIRE(library->enabledBibles()->rowCount() == 2);
+    const auto offered = [library] {
+        const auto all = library->bibles();
+        return std::ranges::count_if(
+            all, [](const QVariant& b) { return b.toMap().value(QStringLiteral("enabled")).toBool(); });
+    };
+    REQUIRE(offered() == 2);
     REQUIRE(library->selectedBibleId() == amp);
 
+    // The list is told of when it changes, and only then.
+    QSignalSpy told(library, &BibleLibraryController::biblesChanged);
+    library->refresh_bibles();
+    CHECK(told.isEmpty());
     REQUIRE(library->setBibleAbbreviation(amp, QStringLiteral(" AMP ")).isEmpty());
+    CHECK(told.count() == 1);
     CHECK(library->selectedBibleAbbreviation() == QStringLiteral("AMP"));
-    CHECK(library->bibles()->abbreviationAt(0) == QStringLiteral("AMP"));
+    CHECK(library->bibles().value(0).toMap().value(QStringLiteral("abbreviation")).toString() == QStringLiteral("AMP"));
 
     // Switching off the selected one moves the selection to one still on;
     // Settings still lists both.
     REQUIRE(library->setBibleEnabled(amp, false).isEmpty());
-    CHECK(library->enabledBibles()->rowCount() == 1);
-    CHECK(library->bibles()->rowCount() == 2);
+    CHECK(offered() == 1);
+    CHECK(library->bibles().size() == 2);
     CHECK(library->selectedBibleId() == kjv);
     CHECK(library->selectedBibleAbbreviation().isEmpty());
 
     REQUIRE(library->setBibleEnabled(kjv, false).isEmpty());
-    CHECK(library->enabledBibles()->rowCount() == 0);
+    CHECK(offered() == 0);
     CHECK(library->selectedBibleId() < 0);
 
     REQUIRE(library->setBibleEnabled(kjv, true).isEmpty());
@@ -1220,7 +1229,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto* library = facade.bibles();
-    REQUIRE(library->bibles()->rowCount() == 0);
+    REQUIRE(library->bibles().isEmpty());
 
     // A whole Bible's worth of verses.
     const auto file = dir.path / "big.xml";
@@ -1246,7 +1255,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const auto id = library->importBible(QString::fromStdString(file.string()));
     // Asked: nothing in yet, and the answer comes later.
     CHECK(told.isEmpty());
-    CHECK(library->bibles()->rowCount() == 0);
+    CHECK(library->bibles().isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return !told.isEmpty(); }, 60000));
     CHECK(told.front().at(0).toLongLong() == id);
     const auto result = told.front().at(1).toMap();
@@ -1259,14 +1268,14 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     CHECK(facade.open_library().database()->query_int("SELECT COUNT(*) FROM verses WHERE bible_id = "
                                                       + std::to_string(bible_id))
           == 60 * 20 * 25);
-    CHECK(library->bibles()->rowCount() == 1);
+    CHECK(library->bibles().size() == 1);
 
     // A file with no verse says so, and adds nothing.
     const auto empty = dir.path / "empty.xml";
     seventhslide::test::write_file(empty, "<XMLBIBLE biblename=\"Empty\"></XMLBIBLE>");
     const auto none = import_bible(*library, QString::fromStdString(empty.string()));
     CHECK(none.contains(QStringLiteral("error")));
-    CHECK(library->bibles()->rowCount() == 1);
+    CHECK(library->bibles().size() == 1);
 }
 
 TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone",

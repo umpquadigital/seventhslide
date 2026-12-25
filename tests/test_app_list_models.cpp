@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "library_controller.hpp"
-#include "library_models.hpp"
 #include "line_map_model.hpp"
 #include "service_list_model.hpp"
 #include "service_item_model.hpp"
@@ -611,24 +610,4 @@ TEST_CASE("Service list snapshots carry every role by its QML name", "[app][serv
     CHECK(s.value(QStringLiteral("name")).toString() == QStringLiteral("Sunday"));
     CHECK(s.value(QStringLiteral("tags")).toStringList() == QStringList{QStringLiteral("Advent")});
     CHECK(s.value(QStringLiteral("isOpen")).typeId() == QMetaType::Bool);
-}
-
-TEST_CASE("BibleListModel answers nameAt and idAt only for its rows", "[app][bibles]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::app::BibleListModel model;
-    seventhslide::model::Bible kjv;
-    kjv.id = 4;
-    kjv.name = "KJV";
-    seventhslide::model::Bible unsaved;
-    unsaved.name = "Draft";
-    model.set_bibles({kjv, unsaved});
-    CHECK(model.nameAt(0) == QStringLiteral("KJV"));
-    CHECK(model.idAt(0) == 4);
-    CHECK(model.nameAt(1) == QStringLiteral("Draft"));
-    CHECK(model.idAt(1) == -1);  // no id yet
-    for (const int row : {-1, 2}) {
-        CHECK(model.nameAt(row).isEmpty());
-        CHECK(model.idAt(row) == -1);
-    }
 }

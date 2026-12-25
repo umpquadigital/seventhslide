@@ -164,7 +164,7 @@ ALLOWED = {
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
     "test_ui_keyboard.cpp": (240, 0, "the click helper's settles"),
-    "test_ui_library_tools.cpp": (1110, 0, UI_SETTLES),
+    "test_ui_library_tools.cpp": (1130, 0, UI_SETTLES),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
                                         "(ui_test_helpers.hpp)"),
     "test_ui_loads.cpp": (2630, 0, UI_SETTLES),
