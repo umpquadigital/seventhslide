@@ -244,12 +244,9 @@ void ProgramsController::copy_backgrounds(std::int64_t program_id,
 {
     const auto media_dir = library_.media_root();
     for (auto& copy : copies) {
-        ImportBatch batch;
-        batch.dir = theme::theme_assets_dir(media_dir);
-        ImportFile file;
-        file.source = copy.copy.source;
-        file.display = copy.copy.source.filename().string();
-        batch.files.push_back(std::move(file));
+        const auto& source = copy.copy.source;
+        ImportBatch batch{.dir = theme::theme_assets_dir(media_dir),
+                          .files = {{.source = source, .display = source.filename().string()}}};
         copier_.start(std::move(batch), [this, program_id, copy = std::move(copy)](ImportBatch done) {
             // A copy that fails leaves the theme on the shared file, as the
             // library's own duplicate does.
