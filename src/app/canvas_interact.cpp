@@ -1,5 +1,6 @@
 #include "canvas_interact.hpp"
 
+#include "object_geometry_qml.hpp"
 #include "qml_ids.hpp"
 
 #include <seventhslide/canvas/interact.hpp>
@@ -11,21 +12,6 @@
 
 namespace seventhslide::app {
 namespace {
-
-[[nodiscard]] canvas::Rect rect_from_map(const QVariantMap& m)
-{
-    canvas::Rect r;
-    r.id = m.value(QStringLiteral("id")).toString().toStdString();
-    r.x = m.value(QStringLiteral("x")).toDouble();
-    r.y = m.value(QStringLiteral("y")).toDouble();
-    r.w = m.value(QStringLiteral("w"), m.value(QStringLiteral("width"))).toDouble();
-    r.h = m.value(QStringLiteral("h"), m.value(QStringLiteral("height"))).toDouble();
-    r.rotation = m.value(QStringLiteral("rotation")).toDouble();
-    r.locked = m.value(QStringLiteral("locked")).toBool();
-    r.flip_h = m.value(QStringLiteral("flipH"), m.value(QStringLiteral("flip_h"))).toBool();
-    r.flip_v = m.value(QStringLiteral("flipV"), m.value(QStringLiteral("flip_v"))).toBool();
-    return r;
-}
 
 [[nodiscard]] QVariantMap map_from_rect(const canvas::Rect& r)
 {
@@ -48,16 +34,6 @@ namespace {
     out.reserve(static_cast<int>(rects.size()));
     for (const auto& r : rects) {
         out.push_back(map_from_rect(r));
-    }
-    return out;
-}
-
-[[nodiscard]] std::vector<canvas::Rect> rects_from_list(const QVariantList& list)
-{
-    std::vector<canvas::Rect> out;
-    out.reserve(static_cast<std::size_t>(list.size()));
-    for (const auto& row : list) {
-        out.push_back(rect_from_map(row.toMap()));
     }
     return out;
 }

@@ -15,11 +15,10 @@
 
 namespace seventhslide::freeform {
 
-// The result of an edit, the z-order operations and the geometry an editor
-// writes are canvas/edit_result.hpp's; these are their names here.
+// The result of an edit, the z-order operations and an editor's units are
+// canvas/edit_result.hpp's; these are their names here.
 using canvas::EditResult;
 using canvas::GeometryUnits;
-using canvas::ObjectGeometry;
 using canvas::ZOrderOp;
 
 enum class ListRowKind {

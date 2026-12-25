@@ -620,7 +620,7 @@ void SlideObjectsSession::endGesture()
 
 QString SlideObjectsSession::setGeometries(const QVariantList& geometries)
 {
-    return apply(canvas_->set_geometries(geometries_from_qml(geometries)), Touched::Geometry);
+    return apply(canvas_->set_geometries(rects_from_list(geometries)), Touched::Geometry);
 }
 
 QString SlideObjectsSession::align(CanvasAlignQml::Align align)

@@ -238,14 +238,14 @@ template <class List>
     return EditResult::success();
 }
 
-/// Write geometry for many objects in one pass. Missing ids are skipped; a
-/// locked target, or a geometry that is not all numbers, fails the whole call
-/// before anything is written. Sizes never drop below 8 px, places and sizes
-/// stay within ``k_max_reach``, as a stored object's are read, and a rotation
-/// is kept within one turn (``normalized_rotation``).
+/// Write geometry for many objects in one pass, flips too. Missing ids are
+/// skipped; a locked target, or a geometry that is not all numbers, fails the
+/// whole call before anything is written. Sizes never drop below 8 px, places
+/// and sizes stay within ``k_max_reach``, as a stored object's are read, and a
+/// rotation is kept within one turn (``normalized_rotation``).
 template <class List>
 [[nodiscard]] EditResult list_set_geometries(List& list,
-                                             const std::vector<ObjectGeometry>& geometries,
+                                             const std::vector<Rect>& geometries,
                                              GeometryUnits units)
 {
     if (geometries.empty()) {
@@ -286,10 +286,8 @@ template <class List>
         obj->w = within_reach(unit(g.w), 8.0);
         obj->h = within_reach(unit(g.h), 8.0);
         obj->rotation = normalized_rotation(g.rotation);
-        if (g.has_flip) {
-            obj->flip_h = g.flip_h;
-            obj->flip_v = g.flip_v;
-        }
+        obj->flip_h = g.flip_h;
+        obj->flip_v = g.flip_v;
     }
     return EditResult::success();
 }
@@ -320,28 +318,6 @@ template <class List>
         if (const auto* item = list_find(list, id)) {
             out.push_back(rect_of(object_of(*item)));
         }
-    }
-    return out;
-}
-
-/// ``canvas::*_rects`` output back as geometry; ``include_flip`` for a flip.
-[[nodiscard]] inline std::vector<ObjectGeometry> geometries_from_rects(
-    const std::vector<canvas::Rect>& rects, bool include_flip)
-{
-    std::vector<ObjectGeometry> out;
-    out.reserve(rects.size());
-    for (const auto& r : rects) {
-        ObjectGeometry g;
-        g.id = r.id;
-        g.x = r.x;
-        g.y = r.y;
-        g.w = r.w;
-        g.h = r.h;
-        g.rotation = r.rotation;
-        g.flip_h = r.flip_h;
-        g.flip_v = r.flip_v;
-        g.has_flip = include_flip;
-        out.push_back(std::move(g));
     }
     return out;
 }
