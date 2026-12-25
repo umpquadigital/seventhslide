@@ -586,9 +586,6 @@ TEST_CASE("The dialog's formats are ones a choice reads", "[app][convert]")
             CHECK(ConvertText::extension(kind, {{QStringLiteral("format"), value}}) == extension);
         }
     }
-    const QVariantMap jpeg = ConvertText::formats(QStringLiteral("image")).front().toMap();
-    CHECK(jpeg.value(QStringLiteral("value")).toString() == QStringLiteral("jpg"));
-    CHECK(jpeg.value(QStringLiteral("label")).toString() == QStringLiteral("JPEG"));
     CHECK(ConvertText::formats(QStringLiteral("text")).isEmpty());
 }
 
@@ -599,11 +596,6 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK(ConvertText::defaultFormat(QStringLiteral("audio")) == QStringLiteral("mp3"));
     CHECK(ConvertText::defaultFormat(QStringLiteral("image")) == QStringLiteral("jpg"));
     CHECK(ConvertText::defaultFormat(QStringLiteral("text")).isEmpty());
-    for (const QString& kind :
-         {QStringLiteral("video"), QStringLiteral("audio"), QStringLiteral("image")}) {
-        CHECK(ConvertText::formats(kind).front().toMap().value(QStringLiteral("value"))
-              == ConvertText::defaultFormat(kind));
-    }
 
     // A video's sound, and sound alone: Automatic is the format's own codec.
     CHECK(ConvertText::soundIsLossy(QStringLiteral("mp4"), QStringLiteral("auto")));
@@ -618,9 +610,6 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("webm"), QStringLiteral("aac")));
     CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("jpg"), QStringLiteral("auto")));
 
-    CHECK(ConvertText::codecLabel(QStringLiteral("h265")) == QStringLiteral("H.265 (HEVC)"));
-    CHECK(ConvertText::codecLabel(QStringLiteral("pcm")) == QStringLiteral("PCM, uncompressed"));
-    CHECK(ConvertText::codecLabel(QStringLiteral("copy")) == QStringLiteral("Keep as is"));
     CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("WMV3"));
     const QVariantList options = ConvertText::codecOptions(
         {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("av1")},

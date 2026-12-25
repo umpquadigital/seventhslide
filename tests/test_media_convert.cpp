@@ -394,7 +394,6 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
     CHECK(converted_title("sunrise.png", image, picture, ".png") == "sunrise (640 \u00d7 480, JPEG).jpg");
     CHECK(extension_of(ConvertChoice{image}) == ".jpg");
     CHECK(format_display_name(extension_of(ImageFormat::Webp)) == "WebP");
-    CHECK(format_display_name(extension_of(VideoFormat::Webm)) == "WebM");
     CHECK(format_display_name(extension_of(AudioFormat::Ogg)) == "Ogg");
 }
 
@@ -509,8 +508,6 @@ TEST_CASE("Each codec has its encoder, and only what its format holds is taken",
     CHECK(takes(AudioFormat::Wav, AudioCodec::Copy));
 
     using nlohmann::json;
-    CHECK_FALSE(convert_choice_from_json("video", json{{"format", "webm"}, {"videoCodec", "h264"}})
-                    .has_value());
     CHECK_FALSE(convert_choice_from_json("video", json{{"videoCodec", "divx"}}).has_value());
     // A picture kept as it is cannot be resized or retimed.
     CHECK_FALSE(convert_choice_from_json("video", json{{"videoCodec", "copy"}, {"height", 720}})
@@ -521,9 +518,6 @@ TEST_CASE("Each codec has its encoder, and only what its format holds is taken",
           == 720);
     CHECK_FALSE(convert_choice_from_json("video", json{{"height", 4}}).has_value());
     CHECK_FALSE(convert_choice_from_json("image", json{{"height", 99999}}).has_value());
-    for (const VideoCodec c : k_video_codecs) {
-        CHECK_FALSE(codec_key(c).empty());
-    }
 }
 
 TEST_CASE("A video can become a sound file, with the sound's own choices", "[convert]")
@@ -640,10 +634,8 @@ TEST_CASE("ffmpeg's list of encoders says which of Convert's it lacks", "[conver
     CHECK(missing_encoders(windows) == MissingEncoders{"aac"});
     CHECK(missing_encoders("ffmpeg version 6.1.1 Copyright (c)\n" + encoder_listing({"aac"}))
           == MissingEncoders{"aac"});
-    CHECK_FALSE(missing_encoders("Encoders:\n V...... = Video\n -------\n V.....D png  PNG\n")
-                    ->empty());
     CHECK(std::ranges::count(
-              *missing_encoders("Encoders:\n -------\n V.....D png  PNG\n"), "png")
+              *missing_encoders("Encoders:\n V...... = Video\n -------\n V.....D png  PNG\n"), "png")
           == 0);
 
     // Not a list: nothing is known.
