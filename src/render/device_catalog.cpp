@@ -27,9 +27,6 @@ namespace {
 
 [[nodiscard]] QSize native_size(const QScreen* screen)
 {
-    if (!screen) {
-        return {};
-    }
     const qreal s = screen->devicePixelRatio();
     const QRect g = screen->geometry();
     return QSize(qRound(g.width() * s), qRound(g.height() * s));
@@ -37,9 +34,6 @@ namespace {
 
 [[nodiscard]] QString human_screen_name(const QScreen* screen)
 {
-    if (!screen) {
-        return {};
-    }
     const QString model = screen->model().trimmed();
     const QString manufacturer = screen->manufacturer().trimmed();
     if (!model.isEmpty()) {
@@ -56,14 +50,16 @@ namespace {
     return {};
 }
 
-[[nodiscard]] QString friendly_label(const QScreen* screen, int index1, bool primary)
+/// "Screen 1 · DELL U2720Q · 3840×2160": ``index1`` is the screen's place
+/// among the connected ones, from 1.
+[[nodiscard]] QString friendly_label(const QScreen* screen, qsizetype index1)
 {
     QStringList parts;
     parts << QStringLiteral("Screen %1").arg(index1);
     const QString human = human_screen_name(screen);
     if (!human.isEmpty()) {
         parts << human;
-    } else if (primary) {
+    } else if (screen == QGuiApplication::primaryScreen()) {
         parts << QStringLiteral("primary");
     }
     const QSize n = native_size(screen);
@@ -83,22 +79,6 @@ namespace {
         return QStringLiteral("%1×%2").arg(parts.at(2).trimmed(), parts.at(3).trimmed());
     }
     return QStringLiteral("Not connected");
-}
-
-[[nodiscard]] QString screen_label_for(const QScreen* screen)
-{
-    if (!screen) {
-        return {};
-    }
-    const auto screens = QGuiApplication::screens();
-    QScreen* primary = QGuiApplication::primaryScreen();
-    for (int i = 0; i < screens.size(); ++i) {
-        if (screens[i] == screen) {
-            return friendly_label(screen, i + 1, screen == primary);
-        }
-    }
-    const QString human = human_screen_name(screen);
-    return human.isEmpty() ? QStringLiteral("Display") : human;
 }
 
 }  // namespace
@@ -467,20 +447,10 @@ std::vector<DeviceCatalog::Screen> DeviceCatalog::screens()
 {
     std::vector<Screen> out;
     const auto all = QGuiApplication::screens();
-    QScreen* primary = QGuiApplication::primaryScreen();
-    for (int i = 0; i < all.size(); ++i) {
-        QScreen* s = all[i];
-        const bool is_primary = (s == primary);
-        out.push_back({
-            .key = screen_key(s),
-            .index = i + 1,
-            .label = friendly_label(s, i + 1, is_primary),
-            .name = s->name(),
-            .primary = is_primary,
-            .scale = s->devicePixelRatio(),
-            .bounds = s->geometry(),
-            .native = native_size(s),
-        });
+    for (qsizetype i = 0; i < all.size(); ++i) {
+        out.push_back({.key = screen_key(all[i]),
+                       .label = friendly_label(all[i], i + 1),
+                       .native = native_size(all[i])});
     }
     return out;
 }
@@ -536,8 +506,10 @@ QString DeviceCatalog::target_label(const Destination& d) const
 {
     switch (d.kind) {
     case DestinationKind::Display: {
-        const QString label = screen_label_for(match_screen(d));
-        return label.isEmpty() ? disconnected_screen_label(d.label, d.bounds) : label;
+        QScreen* screen = match_screen(d);
+        return screen == nullptr
+                   ? disconnected_screen_label(d.label, d.bounds)
+                   : friendly_label(screen, QGuiApplication::screens().indexOf(screen) + 1);
     }
     case DestinationKind::Ndi:
         return d.target_key;

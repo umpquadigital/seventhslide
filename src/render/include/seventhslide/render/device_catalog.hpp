@@ -9,7 +9,6 @@
 #include "seventhslide/render/virtual_camera.hpp"
 
 #include <QHash>
-#include <QRect>
 #include <QSize>
 #include <QString>
 
@@ -71,17 +70,12 @@ public:
 
     struct Screen {
         QString key;
-        /// 1-based, in QGuiApplication::screens() order.
-        int index = 0;
         /// "Screen 1 · DELL U2720Q · 3840×2160".
         QString label;
-        QString name;
-        bool primary = false;
-        qreal scale = 1.0;
-        QRect bounds;
         /// Device pixels.
         QSize native;
     };
+    /// The connected screens, in QGuiApplication::screens() order.
     [[nodiscard]] static std::vector<Screen> screens();
 
     /// The camera's label, or ``device_path`` when it is not attached.
