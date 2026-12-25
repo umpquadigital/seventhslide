@@ -5,12 +5,12 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/link/off_thread.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/enum_names.hpp>
 
-#include <QDateTime>
 #include <QLoggingCategory>
 
 #include <algorithm>
@@ -310,7 +310,7 @@ void MachineUpdater::listed(QNetworkReply* reply)
             list_due_ = false;
             list_trouble_.clear();
             sums_trouble_.clear();
-            checked_ = QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
+            checked_ = sync::now_utc();
             look();
             return;
         }
