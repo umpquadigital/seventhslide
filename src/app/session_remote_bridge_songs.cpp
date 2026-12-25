@@ -136,9 +136,11 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
     case Command::RundownUpdateSong: {
         auto& show = facade_.library_show();
         auto* rundown = show.rundown();
-        const auto& items = show.session().service_items();
+        const auto& session = show.session();
+        const std::int64_t id = id_arg(ids, a, "item", k_items);
+        // invoke() found it in the open service.
         const auto& item =
-            items[static_cast<std::size_t>(item_row(ids, items, json::str_or(a, "item")))];
+            session.service_items()[static_cast<std::size_t>(session.service_row_of(id))];
         if (item.item_type != model::k_item_type_song) {
             return refused(refusal::not_a_song());
         }
@@ -149,9 +151,8 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
             return CommandResult::good(std::move(answer));
         }
         return from_error(rundown->updateSongItem(
-            id_arg(ids, a, "item", k_items), sent_or(a, "title", song.title),
-            sent_or(a, "lyrics", song.lyrics), sent_or(a, "verseOrder", song.verse_order), {},
-            sent_song_fields(a)));
+            id, sent_or(a, "title", song.title), sent_or(a, "lyrics", song.lyrics),
+            sent_or(a, "verseOrder", song.verse_order), {}, sent_song_fields(a)));
     }
 
     default:

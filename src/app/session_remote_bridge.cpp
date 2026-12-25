@@ -183,10 +183,7 @@ nlohmann::json item_uid(const session::Session& session, const session::StackRun
                         WireIds& ids)
 {
     const auto item = st.service_item_id();
-    const bool listed = item && std::ranges::any_of(session.service_items(),
-                                                    [&item](const model::ServiceItem& row) {
-                                                        return row.item_id == item;
-                                                    });
+    const bool listed = item && session.service_row_of(*item) >= 0;
     return listed ? or_null(ids.uid(k_items, *item)) : nlohmann::json();
 }
 
@@ -782,19 +779,18 @@ QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohm
     if (sent(args, "source") && !source_named(facade, json::str_or(args, "source"))) {
         return refusal::live_source_gone();
     }
-    const auto& show = facade.library_show();
+    const auto& session = facade.library_show().session();
     if (sent(args, "output")
-        && model::find_output_by_id(show.session().outputs(), json::str_or(args, "output"))
-               == nullptr) {
+        && model::find_output_by_id(session.outputs(), json::str_or(args, "output")) == nullptr) {
         return refusal::output_gone();
     }
-    const auto& items = show.session().service_items();
-    if (sent(args, "item") && item_row(ids, items, json::str_or(args, "item")) < 0) {
+    // An item of another service is not the open rundown's to change.
+    if (sent(args, "item") && session.service_row_of(id_arg(ids, args, "item", k_items)) < 0) {
         return refusal::service_item_gone();
     }
     if (sent(args, "items")
         && std::ranges::any_of(args.at("items"), [&](const nlohmann::json& uid) {
-               return item_row(ids, items, uid.get_ref<const std::string&>()) < 0;
+               return session.service_row_of(ids.id(k_items, uid.get_ref<const std::string&>())) < 0;
            })) {
         return refusal::items_gone();
     }

@@ -10,7 +10,6 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/json/read.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
@@ -18,13 +17,11 @@
 
 #include <QString>
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace seventhslide::app::bridge_internal {
 
@@ -109,15 +106,6 @@ inline bool sent(const nlohmann::json& args, const char* key)
 {
     const auto it = args.find(key);
     return it != args.end() && !it->is_null();
-}
-
-/// The row in ``items``, the open service's, of the item whose uid is ``uid``;
-/// -1 when none has it. An item of another service is not the open rundown's
-/// to change.
-inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items, std::string_view uid)
-{
-    const auto it = std::ranges::find(items, ids.id(k_items, uid), &model::ServiceItem::item_id);
-    return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
 }
 
 /// The live source the API names ``id`` (model::live_source_id); none for what
