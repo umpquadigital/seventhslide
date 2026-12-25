@@ -14,14 +14,10 @@ export default defineConfig({
   // A test that passes only on a retry is a bug in the test or the remote.
   retries: 0,
   forbidOnly: !!process.env.CI,
-  timeout: 30_000,
-  expect: { timeout: 5_000 },
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
   use: {
-    browserName: 'chromium',
-    headless: true,
     viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

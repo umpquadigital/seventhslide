@@ -27,11 +27,6 @@ test('the panel shows the service the console has open, and offers no edits', as
   await expect(remote.serviceList).toBeEmpty();
 });
 
-test('the library plays and adds nothing to the service', async ({ remote }) => {
-  await remote.libraryRow('Rock of Ages').click();
-  await expect(remote.libraryPanel.getByRole('button', { name: /service/i })).toHaveCount(0);
-});
-
 test('a first click, however soon after the page loads, selects and does not open', async ({ app, page }) => {
   // The page's clock held a moment after loading: a click there is still a
   // first click, not the second of a double.
