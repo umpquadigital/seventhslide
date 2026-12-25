@@ -221,13 +221,14 @@ void YtdlpUpdater::clearStatus()
     emit changed();
 }
 
-void YtdlpUpdater::when_ready(std::function<void()> then)
+void YtdlpUpdater::when_ready(QObject* context, std::function<void()> then)
 {
     if (download_ || (reply_ && installing_)) {
-        waiting_.push_back(std::move(then));
+        connect(this, &YtdlpUpdater::finished, context, std::move(then),
+                Qt::SingleShotConnection);
         return;
     }
-    QMetaObject::invokeMethod(this, std::move(then), Qt::QueuedConnection);
+    QMetaObject::invokeMethod(context, std::move(then), Qt::QueuedConnection);
 }
 
 void YtdlpUpdater::fetch_sums(bool installing)
@@ -381,11 +382,6 @@ void YtdlpUpdater::done(bool ok, const QString& message, bool news)
     failed_ = !ok;
     emit changed();
     emit finished(ok, message);
-    auto waiting = std::move(waiting_);
-    waiting_.clear();
-    for (auto& then : waiting) {
-        then();
-    }
 }
 
 } // namespace seventhslide::app

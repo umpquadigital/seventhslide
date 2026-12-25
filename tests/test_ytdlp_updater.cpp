@@ -315,7 +315,14 @@ TEST_CASE("A download waits for an install or update, never for a check", "[ytdl
     f.updater.check();
     REQUIRE(f.updater.busy());
     bool ran = false;
-    f.updater.when_ready([&ran] { ran = true; });
+    bool ran_without_context = false;
+    // ``context`` is gone before its turn comes, and its callback with it.
+    const auto wait_without_context = [&] {
+        QObject context;
+        f.updater.when_ready(&context, [&ran_without_context] { ran_without_context = true; });
+    };
+    wait_without_context();
+    f.updater.when_ready(&f.updater, [&ran] { ran = true; });
     CHECK_FALSE(ran);
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 200));
     REQUIRE(finished.wait(5000));
@@ -325,11 +332,13 @@ TEST_CASE("A download waits for an install or update, never for a check", "[ytdl
     f.updater.update();
     REQUIRE(f.updater.busy());
     ran = false;
-    f.updater.when_ready([&ran] { ran = true; });
+    wait_without_context();
+    f.updater.when_ready(&f.updater, [&ran] { ran = true; });
     QCoreApplication::processEvents();
     CHECK_FALSE(ran);
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
     CHECK_FALSE(f.updater.busy());
+    CHECK_FALSE(ran_without_context);
 }
 
 TEST_CASE("Checks on their own come at most once a day, with a copy installed and asked for",
@@ -428,7 +437,7 @@ TEST_CASE("The app's own copy is not uninstalled while anything runs it", "[ytdl
         seventhslide::app::ToolJobSpec spec;
         spec.tool = std::string{seventhslide::platform::k_tool_ytdlp};
         spec.program = f.updater.managed_path();
-        f.tools.jobs().start(std::move(spec), [&reported](const auto&) { reported = true; });
+        f.tools.jobs().start(std::move(spec), &f.updater, [&reported](const auto&) { reported = true; });
         const QString why = f.updater.uninstall();
         CHECK(why.contains(QStringLiteral("downloading")));
         CHECK(f.updater.status() == why);
@@ -441,7 +450,7 @@ TEST_CASE("The app's own copy is not uninstalled while anything runs it", "[ytdl
         seventhslide::app::ToolJobSpec spec;
         spec.tool = ToolsController::version_lane(seventhslide::platform::k_tool_ytdlp);
         spec.program = f.updater.managed_path();
-        f.tools.jobs().start(std::move(spec), [&reported](const auto&) { reported = true; });
+        f.tools.jobs().start(std::move(spec), &f.updater, [&reported](const auto&) { reported = true; });
         const QString why = f.updater.uninstall();
         CHECK(why.contains(QStringLiteral("version")));
         CHECK(f.updater.failed());

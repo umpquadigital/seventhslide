@@ -18,6 +18,7 @@
 
 #include <charconv>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -80,7 +81,7 @@ struct FakeJob : private seventhslide::test::QtBootstrap {
         spec.program = need_fake_tool(tmp.path, "fake", script);
     }
 
-    qint64 start() { return jobs.start(spec, into(report)); }
+    qint64 start() { return jobs.start(spec, &jobs, into(report)); }
 };
 
 } // namespace
@@ -142,7 +143,7 @@ TEST_CASE("A program that is not there reports Failed, still from the event loop
     ToolJobSpec spec;
     spec.tool = "fake";
     spec.program = tmp.path / "missing";
-    jobs.start(spec, into(report));
+    jobs.start(spec, &jobs, into(report));
     CHECK_FALSE(report.delivered);
     REQUIRE(wait_delivered(report));
     CHECK(report.job.state == ToolJobState::Failed);
@@ -206,12 +207,12 @@ TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
     spec.program = tool;
     spec.tool = "a";
     spec.args = {(tmp.path / "go1").string()};
-    const qint64 id1 = jobs.start(spec, into(first));
+    const qint64 id1 = jobs.start(spec, &jobs, into(first));
     spec.args = {(tmp.path / "go2").string()};
-    const qint64 id2 = jobs.start(spec, into(second));
+    const qint64 id2 = jobs.start(spec, &jobs, into(second));
     spec.tool = "b";
     spec.args = {(tmp.path / "go3").string()};
-    jobs.start(spec, into(other));
+    jobs.start(spec, &jobs, into(other));
 
     auto states = jobs.jobs();
     REQUIRE(states.size() == 3);
@@ -250,8 +251,8 @@ TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[
     Report first;
     Report second;
     ToolJobSpec spec{.tool = "a", .program = tool};
-    jobs.start(spec, into(first));
-    jobs.start(spec, into(second));
+    jobs.start(spec, &jobs, into(first));
+    jobs.start(spec, &jobs, into(second));
     REQUIRE(jobs.jobs().size() == 2);
     jobs.cancel_all();
     REQUIRE(wait_delivered(second));
@@ -259,6 +260,16 @@ TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[
     REQUIRE(wait_delivered(first, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
     CHECK(first.job.state == ToolJobState::Cancelled);
     CHECK_FALSE(jobs.busy());
+}
+
+TEST_CASE("A job whose context is gone ends without its callback", "[tools][jobs]")
+{
+    FakeJob fake("exit 0\n");
+    auto context = std::make_unique<QObject>();
+    fake.jobs.start(fake.spec, context.get(), into(fake.report));
+    context.reset();
+    REQUIRE(QTest::qWaitFor([&fake] { return !fake.jobs.busy(); }, seventhslide::test::k_tool_wait_ms));
+    CHECK_FALSE(fake.report.delivered);
 }
 
 TEST_CASE("Destroying the runner kills what is running and reports nothing", "[tools][jobs]")
@@ -270,7 +281,7 @@ TEST_CASE("Destroying the runner kills what is running and reports nothing", "[t
     {
         ToolJobs jobs;
         ToolJobSpec spec{.tool = "a", .program = tool};
-        jobs.start(spec, into(report));
+        jobs.start(spec, &jobs, into(report));
         REQUIRE(QTest::qWaitFor([&jobs] { return jobs.running("a").has_value(); }, seventhslide::test::k_tool_wait_ms));
     }
     QTest::qWait(50);

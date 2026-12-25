@@ -18,6 +18,7 @@
 // Seam: Qt Core. Call on the GUI thread.
 
 #include <QObject>
+#include <QPointer>
 #include <QProcess>
 #include <QtGlobal>
 
@@ -81,9 +82,9 @@ public:
     ~ToolJobs() override;
 
     /// Queue ``spec`` behind the jobs of its tool. ``on_finished`` runs once,
-    /// from the event loop, unless this object is destroyed first. Returns
-    /// the job's id.
-    qint64 start(ToolJobSpec spec, Finished on_finished);
+    /// from the event loop, unless ``context`` or this object is destroyed
+    /// first. Returns the job's id.
+    qint64 start(ToolJobSpec spec, QObject* context, Finished on_finished);
 
     /// Stop job ``id``: taken out of the queue, or asked, terminated and then
     /// killed. It reports Cancelled. Unknown ids are ignored.
@@ -111,6 +112,7 @@ private:
     struct Entry {
         ToolJob job;
         ToolJobSpec spec;
+        QPointer<QObject> context;
         Finished on_finished;
         std::unique_ptr<QProcess> process;
         bool cancel_asked = false;

@@ -45,11 +45,12 @@ ToolJobs::~ToolJobs()
     }
 }
 
-qint64 ToolJobs::start(ToolJobSpec spec, Finished on_finished)
+qint64 ToolJobs::start(ToolJobSpec spec, QObject* context, Finished on_finished)
 {
     auto entry = std::make_unique<Entry>();
     entry->job.id = next_id_++;
     entry->spec = std::move(spec);
+    entry->context = context;
     entry->on_finished = std::move(on_finished);
     const qint64 id = entry->job.id;
     entries_.push_back(std::move(entry));
@@ -288,7 +289,7 @@ void ToolJobs::report(Entry& entry, ToolJobState state, std::string error)
             }
             emit changed();
             pump();
-            if (done->on_finished) {
+            if (done->context && done->on_finished) {
                 done->on_finished(done->job);
             }
         },

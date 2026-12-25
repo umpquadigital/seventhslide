@@ -16,7 +16,6 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <QMetaObject>
-#include <QPointer>
 #include <QTemporaryDir>
 #include <QUrl>
 
@@ -202,28 +201,23 @@ qint64 ConvertController::probeMedia(MediaKindQml::Kind kind, const QString& fil
     spec.args = media::ffprobe_args(source);
     spec.capture_stdout = true;
     const bool video = *mk == db::MediaKind::Video;
-    tools_.jobs().start(std::move(spec), [self = QPointer(this), id, source,
-                                          video](const ToolJob& job) {
-        if (!self) {
-            return;
-        }
-        ConvertController* const me = self.data();
+    tools_.jobs().start(std::move(spec), this, [this, id, source, video](const ToolJob& job) {
         if (job.state != ToolJobState::Done) {
-            emit me->probeFinished(id, probe_error(job.state == ToolJobState::Cancelled
-                                                       ? tr("Stopped")
-                                                       : first_line(job.error)));
+            emit probeFinished(id, probe_error(job.state == ToolJobState::Cancelled
+                                                   ? tr("Stopped")
+                                                   : first_line(job.error)));
             return;
         }
         const auto probe = media::parse_probe(job.output);
         if (!probe) {
-            emit me->probeFinished(id, probe_error(tr("ffprobe said nothing it could read.")));
+            emit probeFinished(id, probe_error(tr("ffprobe said nothing it could read.")));
             return;
         }
         if (video && probe->has_video) {
-            me->grab_frame(id, source, *probe);
+            grab_frame(id, source, *probe);
             return;
         }
-        emit me->probeFinished(id, probe_map(*probe));
+        emit probeFinished(id, probe_map(*probe));
     });
     return id;
 }
@@ -251,17 +245,13 @@ void ConvertController::grab_frame(qint64 id,
     // long one.
     const double at = probe.duration_s > 0.0 ? std::min(probe.duration_s / 3.0, 10.0) : 0.0;
     spec.args = media::frame_args(source, at, 180, dest);
-    tools_.jobs().start(std::move(spec), [self = QPointer(this), id, dest,
-                                          result](const ToolJob& job) mutable {
-        if (!self) {
-            return;
-        }
+    tools_.jobs().start(std::move(spec), this, [this, id, dest, result](const ToolJob& job) mutable {
         std::error_code ec;
         if (job.state == ToolJobState::Done && std::filesystem::exists(dest, ec)) {
             result.insert(QStringLiteral("frame"),
                           QUrl::fromLocalFile(QString::fromStdString(dest.string())).toString());
         }
-        emit self->probeFinished(id, result);
+        emit probeFinished(id, result);
     });
 }
 
@@ -338,12 +328,8 @@ void ConvertController::start_probe(Conversion& conversion, const std::filesyste
     spec.args = media::ffprobe_args(source_path(conversion.kind, conversion.filename));
     spec.capture_stdout = true;
     const qint64 id = conversion.id;
-    conversion.job_id = tools_.jobs().start(std::move(spec),
-                                            [self = QPointer(this), id](const ToolJob& job) {
-                                                if (self) {
-                                                    self->on_probed(id, job);
-                                                }
-                                            });
+    conversion.job_id = tools_.jobs().start(
+        std::move(spec), this, [this, id](const ToolJob& job) { on_probed(id, job); });
 }
 
 void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
@@ -411,13 +397,7 @@ qint64 ConvertController::start_encoders_job(const std::filesystem::path& ffmpeg
     spec.program = ffmpeg;
     spec.args = media::encoders_args();
     spec.capture_stdout = true;
-    return tools_.jobs().start(std::move(spec),
-                               [self = QPointer(this), on_finished = std::move(on_finished)](
-                                   const ToolJob& job) {
-                                   if (self) {
-                                       on_finished(job);
-                                   }
-                               });
+    return tools_.jobs().start(std::move(spec), this, std::move(on_finished));
 }
 
 QString ConvertController::take_encoders(const std::filesystem::path& ffmpeg, const ToolJob& job)
@@ -521,11 +501,8 @@ void ConvertController::write(qint64 conversion_id)
     spec.stop_input = "q";
     conversion->writing = true;
     conversion->job_id = tools_.jobs().start(
-        std::move(spec), [self = QPointer(this), conversion_id](const ToolJob& done) {
-            if (self) {
-                self->on_written(conversion_id, done);
-            }
-        });
+        std::move(spec), this,
+        [this, conversion_id](const ToolJob& job) { on_written(conversion_id, job); });
     emit jobsChanged();
 }
 

@@ -15,7 +15,6 @@
 #include <seventhslide/platform/tools.hpp>
 
 #include <QMetaObject>
-#include <QPointer>
 
 #include <algorithm>
 #include <sstream>
@@ -173,14 +172,11 @@ qint64 DownloadController::lookupUrl(const QString& url)
         refuse_lookup(id, QString::fromUtf8(k_no_ytdlp), true);
         return id;
     }
-    tools_.ytdlp()->when_ready([self = QPointer(this), id, link] {
-        if (!self) {
-            return;
-        }
+    tools_.ytdlp()->when_ready(this, [this, id, link] {
         // Found again: an update may have just put the app's own copy in.
-        const auto ytdlp = self->tools_.location(platform::k_tool_ytdlp);
+        const auto ytdlp = tools_.location(platform::k_tool_ytdlp);
         if (!ytdlp) {
-            self->refuse_lookup(id, QString::fromUtf8(k_no_ytdlp), true);
+            refuse_lookup(id, QString::fromUtf8(k_no_ytdlp), true);
             return;
         }
         ToolJobSpec spec;
@@ -189,26 +185,23 @@ qint64 DownloadController::lookupUrl(const QString& url)
         spec.args = media::ytdlp_lookup_args(link.toStdString());
         spec.capture_stdout = true;
         const bool managed = ytdlp->source == platform::ToolSource::Managed;
-        self->tools_.jobs().start(std::move(spec), [self, id, managed](const ToolJob& job) {
-            if (!self) {
-                return;
-            }
+        tools_.jobs().start(std::move(spec), this, [this, id, managed](const ToolJob& job) {
             if (job.state != ToolJobState::Done) {
                 const QString why =
                     job.state == ToolJobState::Cancelled ? tr("Stopped") : error_of(job.error);
-                emit self->lookupFinished(
+                emit lookupFinished(
                     id, lookup_failure(why, false,
                                        managed && media::ytdlp_error_suggests_update(job.error)));
                 return;
             }
             const auto info = media::parse_ytdlp_info(job.output);
             if (!info) {
-                emit self->lookupFinished(
+                emit lookupFinished(
                     id, lookup_failure(tr("yt-dlp said nothing about this link that "
                                           "SeventhSlide could read.")));
                 return;
             }
-            emit self->lookupFinished(id, info_map(*info));
+            emit lookupFinished(id, info_map(*info));
         });
     });
     return id;
@@ -266,11 +259,7 @@ qint64 DownloadController::downloadUrl(const QString& url,
     const qint64 id = download->id;
     (void)downloads_.add(std::move(download));
     emit jobsChanged();
-    tools_.ytdlp()->when_ready([self = QPointer(this), id] {
-        if (self) {
-            self->start(id);
-        }
-    });
+    tools_.ytdlp()->when_ready(this, [this, id] { start(id); });
     return id;
 }
 
@@ -304,12 +293,8 @@ void DownloadController::start(qint64 id)
     spec.capture_stdout = true;
     auto progress = std::make_shared<media::YtdlpProgress>();
     spec.progress = [progress](std::string_view line) { return progress->read(line); };
-    download->job_id = tools_.jobs().start(std::move(spec),
-                                           [self = QPointer(this), id](const ToolJob& job) {
-                                               if (self) {
-                                                   self->on_done(id, job);
-                                               }
-                                           });
+    download->job_id = tools_.jobs().start(
+        std::move(spec), this, [this, id](const ToolJob& job) { on_done(id, job); });
     emit jobsChanged();
 }
 
@@ -399,13 +384,7 @@ void DownloadController::cancelDownload(qint64 id)
     const Download* download = downloads_.find(id);
     if (download != nullptr && download->job_id == 0) {
         QMetaObject::invokeMethod(
-            this,
-            [self = QPointer(this), id] {
-                if (self) {
-                    self->finish(id, {}, {tr("Stopped")}, false);
-                }
-            },
-            Qt::QueuedConnection);
+            this, [this, id] { finish(id, {}, {tr("Stopped")}, false); }, Qt::QueuedConnection);
     }
 }
 

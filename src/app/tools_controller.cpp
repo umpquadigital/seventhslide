@@ -123,7 +123,7 @@ void ToolsController::probe(Tool& tool)
     spec.args = {version_flag(tool.name)};
     spec.capture_stdout = true;
     tool.probing = true;
-    const qint64 id = jobs_.start(std::move(spec), [this, &tool](const ToolJob& job) {
+    const qint64 id = jobs_.start(std::move(spec), this, [this, &tool](const ToolJob& job) {
         // A probe a refresh cancelled reports after the refresh's own has
         // started; it must not answer for the tool found since, and its
         // ``tool`` is gone.
