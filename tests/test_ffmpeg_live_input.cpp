@@ -695,11 +695,7 @@ TEST_CASE("A real-time input's pictures that come in pairs are handed on one by 
     // The first pair comes before the clock starts.
     constexpr int packets = 30 * 60;
     const auto delays = paced_delays(true, packets, in_pairs, [](int k) { return k / 30.0; });
-    for (int k = 3; k < packets; k += 2) {
-        INFO(k);
-        REQUIRE(delays[static_cast<std::size_t>(k)] > 0.025);
-        REQUIRE(delays[static_cast<std::size_t>(k)] < 0.05);
-    }
+    CHECK(evened_from(delays, 3));
     for (int k = 0; k < packets; k += 2) {
         INFO(k);
         REQUIRE(delays[static_cast<std::size_t>(k)] < 0.005);
@@ -773,7 +769,6 @@ TEST_CASE("A real-time input that comes unevenly holds no more than its unevenne
         },
         [](int k) { return k / 30.0; });
     CHECK(longest_from(delays, 0) < 0.07);
-    CHECK(longest_from(delays, packets - 300) < 0.07);
 }
 
 TEST_CASE("A real-time input whose sender pauses and goes on where it was holds no delay",

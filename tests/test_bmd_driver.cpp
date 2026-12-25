@@ -196,6 +196,10 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     REQUIRE(bmd_runtime_available());
     CHECK(bmd_runtime_state() == BmdDriverState::Ready);
     CHECK(bmd_runtime_version() == QStringLiteral("16.6.0"));
+    // Looking again leaves a driver that works as it is.
+    bmd_runtime_refresh();
+    CHECK(bmd_runtime_state() == BmdDriverState::Ready);
+    CHECK(bmd_runtime_version() == QStringLiteral("16.6.0"));
     CHECK(destination_kind_available(DestinationKind::Bmd));
 
     const auto devices = bmd_list_devices();
