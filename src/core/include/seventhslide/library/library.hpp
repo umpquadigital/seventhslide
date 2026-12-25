@@ -73,16 +73,20 @@ inline constexpr std::string_view k_staging_suffix = ".part";
 [[nodiscard]] bool is_local_only(const std::filesystem::path& relative);
 
 /// ``from`` at ``to``: a hard link, or a copy where there are none (another
-/// disk). A copy is made under a staging name beside ``to`` and only then
-/// named, so a copy cut short (a crash, a full disk) never sits under the name
-/// of the whole file. Nothing writes a library's media file in place (each is
-/// written whole under another name, then named), so a file linked stays as it
-/// was. Whether it is there.
+/// disk). A file that is a link is copied: from ``to`` the link could lead
+/// nowhere, and other programs may write the file it leads to in place. A copy
+/// is made under a staging name beside ``to`` and only then named, so a copy
+/// cut short (a crash, a full disk) never sits under the name of the whole
+/// file. Nothing writes a library's media file in place (each is written whole
+/// under another name, then named), so a file linked stays as it was. Whether
+/// it is there.
 [[nodiscard]] bool link_or_copy(const std::filesystem::path& from, const std::filesystem::path& to);
 /// Every media file of the library at ``from`` in the library at ``to``, at
 /// the same place, each by ``link_or_copy``: not thumbnails, nor what is not
-/// whole yet (``is_local_only``, a file sync is still fetching). Whether every
-/// one is there.
+/// whole yet (``is_local_only``, a file sync is still fetching). The media
+/// folder may be a link, and so may the folders and files in it; one of those
+/// to nothing is passed by, as ``from`` lacks it too. Whether every other file
+/// is there.
 [[nodiscard]] bool link_media(const std::filesystem::path& from, const std::filesystem::path& to);
 /// The bytes the media files in ``media`` (a library's ``media_root``) take
 /// on the disk: not thumbnails; a file sync is still fetching (``*.part``), as

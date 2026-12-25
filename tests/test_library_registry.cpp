@@ -16,6 +16,7 @@ namespace fs = std::filesystem;
 using seventhslide::library::LibraryRegistry;
 using seventhslide::library::database_file;
 using seventhslide::library::k_default_library_id;
+using seventhslide::library::link_media;
 using seventhslide::library::media_root;
 using seventhslide::library::slugify;
 
@@ -529,3 +530,48 @@ TEST_CASE("is_local_only names what stays on this computer", "[library][sync]")
     CHECK_FALSE(is_local_only(""));
 }
 
+TEST_CASE("A library's copy holds the media its links lead to, and leaves it as it was", "[library]")
+{
+    TempDir tmp;
+    const auto library = tmp.path / "library";
+    const auto disk = tmp.path / "disk";
+    const auto copy = tmp.path / "copy";
+    fs::create_directories(library);
+    fs::create_directories(copy);
+    write_file(disk / "images" / "a.png", "an image");
+    write_file(disk / "images" / "b.png.part", "half of one");
+    write_file(disk / "thumbs" / "160" / "a.jpg", "a thumbnail");
+    write_file(tmp.path / "videos" / "a.png", "of the same name");
+    write_file(tmp.path / "pictures" / "c.png", "a linked file");
+    fs::create_directories(disk / "fonts");
+    // Where no links can be made (Windows) there are none to follow.
+    std::error_code ec;
+    fs::create_directory_symlink(disk, media_root(library), ec);
+    if (ec) {
+        return;
+    }
+    fs::create_directory_symlink(tmp.path / "videos", disk / "videos");
+    fs::create_symlink(fs::path("..") / ".." / "pictures" / "c.png", disk / "images" / "c.png");
+    fs::create_symlink("nowhere.ttf", disk / "fonts" / "gone.ttf");
+    // The original's other name tells it from a file written over it.
+    fs::create_hard_link(disk / "images" / "a.png", tmp.path / "original");
+
+    REQUIRE(link_media(library, copy));
+    const auto media = media_root(copy);
+    CHECK(read_file(media / "images" / "a.png") == "an image");
+    CHECK(read_file(media / "videos" / "a.png") == "of the same name");
+    CHECK(read_file(media / "images" / "c.png") == "a linked file");
+    CHECK_FALSE(fs::is_symlink(media / "images" / "c.png"));
+    CHECK_FALSE(fs::exists(media / "images" / "b.png.part"));
+    CHECK_FALSE(fs::exists(media / "thumbs"));
+    CHECK(fs::equivalent(disk / "images" / "a.png", tmp.path / "original"));
+
+    fs::remove_all(copy);
+    CHECK(read_file(disk / "images" / "a.png") == "an image");
+    CHECK(read_file(tmp.path / "videos" / "a.png") == "of the same name");
+    CHECK(read_file(tmp.path / "pictures" / "c.png") == "a linked file");
+
+    // One that cannot be read is told: here a link to itself.
+    fs::create_symlink("loop.png", disk / "images" / "loop.png");
+    CHECK_FALSE(link_media(library, copy));
+}
