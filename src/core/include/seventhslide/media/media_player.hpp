@@ -4,6 +4,7 @@
 // depend on this interface - never on mpv types.
 // Seam: plain C++20 (no Qt).
 
+#include <cmath>
 #include <string>
 #include <string_view>
 
@@ -20,13 +21,14 @@ class IMediaPlayer {
 public:
     virtual ~IMediaPlayer() = default;
 
-    /// Load ``path``, paused, standing at ``start_sec`` (clamped by the
-    /// impl), so what was playing goes on from where it was. ``loop`` maps
-    /// to endless playback, which comes round to the start of the file, not
-    /// to ``start_sec``. Returns false if missing.
+    /// Load ``path``, paused, standing at ``start_sec``, so what was playing
+    /// goes on from where it was: the file's start for no number or one below
+    /// 0; one past the end is the player's to clamp. ``loop`` maps to endless
+    /// playback, which comes round to the start of the file, not to
+    /// ``start_sec``. Returns false if missing.
     bool load(std::string_view path, bool loop, double start_sec = 0.0)
     {
-        return do_load(path, loop, start_sec);
+        return do_load(path, loop, std::isfinite(start_sec) && start_sec > 0.0 ? start_sec : 0.0);
     }
     virtual void play() = 0;
     virtual void pause() = 0;
@@ -45,8 +47,9 @@ public:
     [[nodiscard]] virtual bool loop() const = 0;
 
 private:
-    /// ``load``: where a file starts is said with the load, not by a seek
-    /// after it, which a file still opening may not take.
+    /// ``load``, ``start_sec`` 0 or a finite number above it: where a file
+    /// starts is said with the load, not by a seek after it, which a file
+    /// still opening may not take.
     virtual bool do_load(std::string_view path, bool loop, double start_sec) = 0;
 };
 

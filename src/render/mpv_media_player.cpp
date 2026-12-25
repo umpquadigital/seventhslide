@@ -988,9 +988,6 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     std::erase_if(impl_->requests, [](const Request& r) {
         return r.words.front() == "loadfile" || r.words.front() == "stop";
     });
-    if (!std::isfinite(start_sec) || start_sec < 0.0) {
-        start_sec = 0.0;
-    }
     // Until it has opened, the place asked for is where it stands.
     impl_->state.time_pos = start_sec;
 
