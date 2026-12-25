@@ -45,7 +45,6 @@ StackDef make_default_stack()
     StackDef s;
     s.id = std::string(k_default_stack_id);
     s.name = std::string(k_default_stack_name);
-    s.icon = std::string(k_default_stack_icon);
     return s;
 }
 
@@ -183,10 +182,7 @@ std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)
         s.id = trim_name(s.id);
         s.name = trim_name(s.name);
         s.icon = normalize_stack_icon(s.icon);
-        if (s.id.empty()) {
-            s.id = new_stack_id();
-        }
-        if (seen_ids.count(s.id)) {
+        if (s.id.empty() || seen_ids.contains(s.id)) {
             s.id = new_stack_id();
         }
         seen_ids.insert(s.id);
@@ -250,14 +246,11 @@ StackMutationResult remove_stack(std::vector<StackDef>& stacks,
         r.message = "Cannot delete the last stack";
         return r;
     }
-    auto it = std::find_if(stacks.begin(), stacks.end(), [&](const StackDef& s) {
-        return s.id == id;
-    });
+    const auto it = std::ranges::find(stacks, id, &StackDef::id);
     if (it == stacks.end()) {
         r.message = "Unknown stack";
         return r;
     }
-    r.id = it->id;
     stacks.erase(it);
     defaults = normalize_type_defaults(std::move(defaults), stacks);
     r.ok = true;
@@ -286,7 +279,6 @@ StackMutationResult release_type_default(StackTypeDefaults& defaults,
     }
     on = fallback;
     r.ok = true;
-    r.id = fallback;
     return r;
 }
 
@@ -311,38 +303,14 @@ StackMutationResult reorder_stacks(std::vector<StackDef>& stacks,
     return r;
 }
 
-StackMutationResult rename_stack(std::vector<StackDef>& stacks,
-                                 std::string_view id,
-                                 std::string_view name_in)
+void rename_stack(const std::vector<StackDef>& stacks, StackDef& stack, std::string_view name)
 {
-    StackMutationResult r;
-    for (std::size_t i = 0; i < stacks.size(); ++i) {
-        if (stacks[i].id != id) {
-            continue;
-        }
-        stacks[i].name = unique_stack_name(name_in, stacks, i);
-        r.ok = true;
-        r.id = stacks[i].id;
-        return r;
-    }
-    r.message = "Unknown stack";
-    return r;
+    stack.name = unique_stack_name(name, stacks, static_cast<std::size_t>(&stack - stacks.data()));
 }
 
-StackMutationResult set_stack_icon(std::vector<StackDef>& stacks,
-                                   std::string_view id,
-                                   std::string_view icon)
+void set_stack_icon(StackDef& stack, std::string_view icon)
 {
-    StackMutationResult r;
-    auto* s = find_stack(stacks, id);
-    if (!s) {
-        r.message = "Unknown stack";
-        return r;
-    }
-    s->icon = normalize_stack_icon(icon);
-    r.ok = true;
-    r.id = s->id;
-    return r;
+    stack.icon = normalize_stack_icon(icon);
 }
 
 std::string resolve_stack_id(const std::vector<StackDef>& stacks,

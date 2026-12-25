@@ -100,7 +100,7 @@ private:
 struct StackMutationResult {
     bool ok = false;
     std::string message;
-    std::string id;
+    std::string id; // the added stack's
 };
 
 [[nodiscard]] StackMutationResult add_stack(std::vector<StackDef>& stacks,
@@ -117,13 +117,12 @@ struct StackMutationResult {
 [[nodiscard]] StackMutationResult reorder_stacks(std::vector<StackDef>& stacks,
                                                  const std::vector<std::string>& ids);
 
-[[nodiscard]] StackMutationResult rename_stack(std::vector<StackDef>& stacks,
-                                               std::string_view id,
-                                               std::string_view name_in);
+/// Call ``stack``, one of ``stacks``, ``name``: trimmed, capped and made
+/// unique among them.
+void rename_stack(const std::vector<StackDef>& stacks, StackDef& stack, std::string_view name);
 
-[[nodiscard]] StackMutationResult set_stack_icon(std::vector<StackDef>& stacks,
-                                                 std::string_view id,
-                                                 std::string_view icon);
+/// Give ``stack`` ``icon``, or the default for one not in ``k_stack_icons``.
+void set_stack_icon(StackDef& stack, std::string_view icon);
 
 /// ``item_type`` no longer plays on stack ``id``: it goes to the fallback
 /// stack. Refused for the fallback stack itself, which has nowhere to send it,
