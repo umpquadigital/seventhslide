@@ -9,11 +9,6 @@
 
 namespace seventhslide::app {
 
-MixerChannelModel::MixerChannelModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int MixerChannelModel::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(rows_.size());

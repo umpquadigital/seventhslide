@@ -7,11 +7,6 @@
 
 namespace seventhslide::app {
 
-TimerListModel::TimerListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int TimerListModel::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(rows_.size());

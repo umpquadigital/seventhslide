@@ -5,11 +5,6 @@
 
 namespace seventhslide::app {
 
-LiveVideoItem::LiveVideoItem(QQuickItem* parent)
-    : LiveFrameItem(parent)
-{
-}
-
 void LiveVideoItem::connect_show(ShowConsole& show)
 {
     // A new frame from the playback tick, or a change to what is live

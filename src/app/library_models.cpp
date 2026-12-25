@@ -90,11 +90,6 @@ bool BibleListModel::enabledAt(int row) const
 
 // --- BibleVerseListModel ---
 
-BibleVerseListModel::BibleVerseListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int BibleVerseListModel::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(verses_.size());
@@ -134,11 +129,6 @@ void BibleVerseListModel::set_verses(std::vector<model::BibleVerse> verses)
 }
 
 // --- MediaBrowserModel ---
-
-MediaBrowserModel::MediaBrowserModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
 
 int MediaBrowserModel::rowCount(const QModelIndex& parent) const
 {

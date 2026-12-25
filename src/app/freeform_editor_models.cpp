@@ -61,11 +61,6 @@ QString FreeformSlideListModel::row_key(const Row& row)
     return QStringLiteral("s#") + QString::number(row.index);
 }
 
-FreeformSlideListModel::FreeformSlideListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int FreeformSlideListModel::rowCount(const QModelIndex& parent) const
 {
     if (parent.isValid()) {
@@ -224,11 +219,6 @@ QVariantMap FreeformSlideListModel::rowAt(int row) const
     return m;
 }
 
-FreeformFieldListModel::FreeformFieldListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int FreeformFieldListModel::rowCount(const QModelIndex& parent) const
 {
     if (parent.isValid()) {
@@ -273,8 +263,6 @@ void FreeformFieldListModel::reload(const freeform::Editor& editor)
     // first) goes and comes back, so no delegate is left showing another field.
     RowSteps::replace(*this, rows_, std::move(next), &Row::name, Reordered::Moved);
 }
-
-CanvasObjectModel::CanvasObjectModel(QObject* parent) : QAbstractListModel(parent) {}
 
 int CanvasObjectModel::rowCount(const QModelIndex& parent) const
 {

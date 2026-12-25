@@ -41,7 +41,7 @@ class MediaArrivals final : public QObject {
     Q_OBJECT
 
 public:
-    explicit MediaArrivals(QObject* parent = nullptr);
+    using QObject::QObject;
 
     /// What sync knows, in place of what it knew.
     void set(std::map<std::string, FileArrival> arrivals);

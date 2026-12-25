@@ -8,11 +8,6 @@
 
 namespace seventhslide::app {
 
-ServiceListModel::ServiceListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int ServiceListModel::rowCount(const QModelIndex& parent) const
 {
     if (parent.isValid()) {

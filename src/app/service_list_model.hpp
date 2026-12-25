@@ -35,7 +35,7 @@ public:
         ServiceAtRole,
     };
 
-    explicit ServiceListModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;

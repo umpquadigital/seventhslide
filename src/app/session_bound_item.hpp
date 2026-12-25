@@ -29,7 +29,7 @@ class SessionBoundPaintedItem : public QQuickPaintedItem {
     Q_PROPERTY(seventhslide::app::SessionFacade* session READ session WRITE setSession NOTIFY sessionChanged)
 
 public:
-    explicit SessionBoundPaintedItem(QQuickItem* parent = nullptr);
+    using QQuickPaintedItem::QQuickPaintedItem;
 
     [[nodiscard]] SessionFacade* session() const;
     void setSession(SessionFacade* session);

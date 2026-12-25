@@ -7,11 +7,6 @@
 
 namespace seventhslide::app {
 
-MediaArrivals::MediaArrivals(QObject* parent)
-    : QObject(parent)
-{
-}
-
 void MediaArrivals::set(std::map<std::string, FileArrival> arrivals)
 {
     if (arrivals == arrivals_) {
