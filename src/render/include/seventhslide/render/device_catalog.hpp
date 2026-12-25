@@ -51,8 +51,6 @@ public:
     /// A screen for an output with nowhere else to go: one the operator is
     /// not on, else the first.
     [[nodiscard]] static QScreen* audience_screen();
-    /// "x,y,w,h" of the screen's logical geometry; empty for none.
-    [[nodiscard]] static QString bounds_string(const QScreen* screen);
     /// The screen ``key`` names; the primary screen for an empty key.
     [[nodiscard]] static QScreen* screen_by_key(const QString& key);
     /// The screen display destination ``d`` was last on: by key; then, for a

@@ -1186,7 +1186,7 @@ bool OutputWindowHost::follow_screen_keys()
         const QString key = DeviceCatalog::screen_key(s);
         const QString was = known_keys_.value(s);
         if (!was.isEmpty() && was != key && same_monitor(was, key)) {
-            moves.insert(was, {.key = key, .bounds = DeviceCatalog::bounds_string(s)});
+            moves.insert(was, {.key = key, .bounds = bounds_text(s->geometry())});
         }
         known_keys_.insert(s, key);
     }

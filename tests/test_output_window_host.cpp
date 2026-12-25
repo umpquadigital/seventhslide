@@ -1804,7 +1804,7 @@ TEST_CASE("A display whose key is gone but whose screen is there is not missing"
     QScreen* primary = QGuiApplication::primaryScreen();
     REQUIRE(primary != nullptr);
     const std::string bounds =
-        seventhslide::render::DeviceCatalog::bounds_string(primary).toStdString();
+        seventhslide::render::bounds_text(primary->geometry()).toStdString();
     const std::string own_key =
         seventhslide::render::DeviceCatalog::screen_key(primary).toStdString();
 
@@ -1834,7 +1834,7 @@ TEST_CASE("Two outputs' displays on one screen open one window", "[render][desti
     REQUIRE(primary != nullptr);
     const std::string key = seventhslide::render::DeviceCatalog::screen_key(primary).toStdString();
     const std::string bounds =
-        seventhslide::render::DeviceCatalog::bounds_string(primary).toStdString();
+        seventhslide::render::bounds_text(primary->geometry()).toStdString();
 
     const nlohmann::json main{{"id", "a"}, {"output", "main"}, {"type", "display"},
                               {"key", key}, {"bounds", bounds}, {"enabled", true}};

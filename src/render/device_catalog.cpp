@@ -174,7 +174,7 @@ namespace {
         .identity = screen_identity(screen),
         .model = screen_model(screen),
         .name = screen->name(),
-        .bounds = DeviceCatalog::bounds_string(screen),
+        .bounds = bounds_text(screen->geometry()),
     };
 }
 
@@ -346,28 +346,21 @@ QString DeviceCatalog::screen_key(const QScreen* screen)
     if (!screen) {
         return {};
     }
+    const QString bounds = bounds_text(screen->geometry());
     if (const QString identity = screen_identity(screen); !identity.isEmpty()) {
         const auto all = QGuiApplication::screens();
         const bool shared = std::any_of(all.cbegin(), all.cend(), [&](const QScreen* s) {
             return s != screen && screen_identity(s) == identity;
         });
-        return identity_key(identity, bounds_string(screen), shared);
+        return identity_key(identity, bounds, shared);
     }
     if (const QString model = screen_model(screen); !model.isEmpty()) {
-        return QStringLiteral("model:%1@%2").arg(model, bounds_string(screen));
+        return QStringLiteral("model:%1@%2").arg(model, bounds);
     }
     if (!screen->name().isEmpty()) {
-        return QStringLiteral("name:%1@%2").arg(screen->name(), bounds_string(screen));
+        return QStringLiteral("name:%1@%2").arg(screen->name(), bounds);
     }
-    return QStringLiteral("geom:%1").arg(bounds_string(screen));
-}
-
-QString DeviceCatalog::bounds_string(const QScreen* screen)
-{
-    if (!screen) {
-        return {};
-    }
-    return bounds_text(screen->geometry());
+    return QStringLiteral("geom:%1").arg(bounds);
 }
 
 QScreen* DeviceCatalog::screen_by_key(const QString& key)
@@ -429,7 +422,7 @@ void DeviceCatalog::apply_screen(Destination& dest, const QScreen* screen)
     }
     dest.target_key = screen_key(screen);
     dest.label = screen->name();
-    dest.bounds = bounds_string(screen);
+    dest.bounds = bounds_text(screen->geometry());
 }
 
 bool DeviceCatalog::opaque_name(const QString& name)
