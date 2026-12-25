@@ -33,11 +33,8 @@ ColumnLayout {
     /// It shows its gallery: a Freeform's slides, or a folder's images.
     readonly property bool showsGallery: wellFace.slideGallery && !wellFace.singleImagePreview
     readonly property alias gallery: galleryView
-    /// It has a show and a side to show; a Preview the stack does not have
-    /// is no side, and the well shows nothing.
-    readonly property bool ready: !!(well.show && well.view)
     /// It shows a Preview: what is cued, not what is live.
-    readonly property bool cued: !!(well.view && well.view.preview)
+    readonly property bool cued: well.view.preview
     signal interacted()
 
     /// Last line / rundown item the view scrolled to, so an unattended
@@ -65,7 +62,7 @@ ColumnLayout {
     readonly property int lineRowHeight: 36
 
     /// Video or audio -> seek strip + Play/Pause-Blank-Freeze-Restart transport.
-    readonly property bool mediaControls: !!(well.view && well.view.mediaTransport)
+    readonly property bool mediaControls: well.view.mediaTransport
     // Constant, so the transport Repeater rebuilds only when the mode flips.
     // A Preview clears its cue where a Program freezes.
     readonly property var slideTransport: well.cued ? ["prev", "blank", "clear", "next"]
@@ -76,7 +73,7 @@ ColumnLayout {
     /// A web page: the address bar, and Previous (the page before, after a
     /// link) / Reload in place of the slide steps, Previous where the
     /// slides' is.
-    readonly property bool webControls: !!(well.view && well.view.webMode)
+    readonly property bool webControls: well.view.webMode
     readonly property var webTransport: well.cued ? ["webBack", "blank", "clear", "webReload"]
                                                   : ["webBack", "blank", "freeze", "webReload"]
 
@@ -86,7 +83,7 @@ ColumnLayout {
                                        && (well.cued ? well.stackEntry.previewBlank
                                                      : well.stackEntry.live && well.stackEntry.blank))
     /// Its Blank works: something is on its side to blank, or it is blanked.
-    readonly property bool canBlank: well.ready && !!well.stackEntry
+    readonly property bool canBlank: !!well.stackEntry
                                      && (well.blanked
                                          || (well.cued ? well.view.occupied : well.stackEntry.live))
 
@@ -104,14 +101,14 @@ ColumnLayout {
     /// Freeze the stack on every output (Freeze, Shift+F): a Program's.
     /// Nothing while the stack is neither live nor frozen.
     function toggleStackFreeze() {
-        if (well.ready && !well.cued && well.stackEntry
+        if (!well.cued && well.stackEntry
                 && (well.stackEntry.live || well.stackEntry.frozen))
             well.show.stacks.toggleStackFreeze(well.stackEntry.id)
     }
 
     /// Drop what is cued (a Preview's Clear); what is live stays.
     function clearCue() {
-        if (well.ready && well.cued)
+        if (well.cued)
             well.show.stacks.clearPreview(well.show.stacks.focusedId)
     }
 
@@ -192,8 +189,6 @@ ColumnLayout {
 
     /// Jump to a clicked row without re-anchoring the list.
     function jumpToLineFromList(index) {
-        if (!well.ready)
-            return
         well.skipFollowOnce = true
         if (!well.view.jumpToLine(index))
             well.skipFollowOnce = false
@@ -202,8 +197,6 @@ ColumnLayout {
     /// One step through the live item: ``step`` asks the session for it. A
     /// refused step (the item's end, or nothing live) does not move the list.
     function navigate(step) {
-        if (!well.ready)
-            return false
         well.interacted()
         if (!step())
             return false
@@ -242,11 +235,8 @@ ColumnLayout {
     // side's properties, and the bindings on them, read what it now shows.
     Connections {
         target: well.show
-        enabled: well.ready
 
         function onFocusedStackChanged() {
-            if (!well.ready)
-                return
             const cursor = well.view.lineCursor
             const item = well.view.serviceItemId
             const replaced = well.linesReplaced || item !== well.lastFollowedItem
@@ -265,7 +255,7 @@ ColumnLayout {
 
     // The rows were reset: the views went back to the top with them.
     Connections {
-        target: well.ready ? well.view.lines : null
+        target: well.view.lines
 
         function onModelReset() {
             well.linesReplaced = true
@@ -282,17 +272,16 @@ ColumnLayout {
         radius: Style.radius
         clip: true
 
-        readonly property bool imageGallery: !!(well.ready && well.view.imageMode)
-        readonly property bool freeformGallery: !!(well.ready && well.view.freeformGallery)
+        readonly property bool imageGallery: well.view.imageMode
+        readonly property bool freeformGallery: well.view.freeformGallery
         readonly property bool slideGallery: imageGallery || freeformGallery
-        readonly property bool videoPreview: !!(well.ready && well.view.videoMode)
-        readonly property bool webPreview: !!(well.ready && well.view.webMode)
-        readonly property bool sourcePreview: !!(well.ready && well.view.liveSourceMode)
+        readonly property bool videoPreview: well.view.videoMode
+        readonly property bool webPreview: well.view.webMode
+        readonly property bool sourcePreview: well.view.liveSourceMode
         /// Audio has no picture and no lines, and the area stays empty rather
         /// than saying nothing is live.
         readonly property bool audioOnly: well.mediaControls && !videoPreview
-        readonly property bool singleImagePreview: imageGallery
-                                                  && !!(well.ready && well.view.totalLines === 1)
+        readonly property bool singleImagePreview: imageGallery && well.view.totalLines === 1
 
         // Live video.
         MediaPreviewFrame {
@@ -314,14 +303,14 @@ ColumnLayout {
             liveShow: parent.sourcePreview ? well.show : null
             liveView: parent.sourcePreview ? well.view : null
             // Its last picture held: the source has stopped.
-            rimColor: well.ready && well.view.liveSourceLost ? Style.signalLost : Style.accent
+            rimColor: well.view.liveSourceLost ? Style.signalLost : Style.accent
         }
         Text {
             objectName: "liveSourceProblem"
             anchors.centerIn: parent
             width: parent.width - 32
             visible: parent.sourcePreview && text.length > 0
-            text: well.ready ? well.view.liveSourceProblem : ""
+            text: well.view.liveSourceProblem
             textFormat: Text.PlainText
             color: Style.textCaption
             font.pixelSize: Style.fontBody
@@ -347,8 +336,6 @@ ColumnLayout {
             width: parent.width - 32
             visible: parent.webPreview && text.length > 0
             text: {
-                if (!well.ready)
-                    return ""
                 const view = well.view
                 return view.webProblem.length ? view.webProblem
                                               : (view.webLoading ? qsTr("Loading…") : "")
@@ -368,7 +355,7 @@ ColumnLayout {
             visible: parent.singleImagePreview
             rimColor: Style.accent
             source: {
-                if (!well.ready || !parent.singleImagePreview)
+                if (!parent.singleImagePreview)
                     return ""
                 const fn = well.view.currentImageFilename
                 return fn.length ? well.session.media.mediaFileUrl(MediaKind.Image, fn, well.session.media.filesRevision)
@@ -395,9 +382,9 @@ ColumnLayout {
             visible: !parent.slideGallery && !parent.videoPreview && !parent.webPreview
                      && !parent.sourcePreview
             clip: true
-            model: visible && well.ready ? well.view.lines : null
+            model: visible ? well.view.lines : null
             spacing: 3
-            currentIndex: well.ready ? well.view.lineCursor : -1
+            currentIndex: well.view.lineCursor
             // Off, the list does not bring the live line into view by itself.
             highlightFollowsCurrentItem: well.autoScroll
             ScrollBar.vertical: AppScrollBar {}
@@ -436,7 +423,7 @@ ColumnLayout {
                 // Read the session cursor, not ListView.currentIndex: a
                 // follow from onFocusedStackChanged can run before the
                 // binding has applied and would scroll to the previous line.
-                const index = well.ready ? well.view.lineCursor : -1
+                const index = well.view.lineCursor
                 if (index < 0 || count <= 0 || height <= 0)
                     return
                 const itemH = well.lineRowHeight
@@ -587,9 +574,8 @@ ColumnLayout {
         // An empty gallery says what it lacks.
         Text {
             anchors.centerIn: parent
-            visible: well.showsGallery && well.ready && well.view.totalLines <= 0
-            text: well.ready && well.view.imageMode ? qsTr("No images")
-                                                              : qsTr("No slides")
+            visible: well.showsGallery && well.view.totalLines <= 0
+            text: well.view.imageMode ? qsTr("No images") : qsTr("No slides")
             color: Style.textMuted
             font.pixelSize: Style.fontUi
         }
@@ -598,14 +584,9 @@ ColumnLayout {
         // app's mark, faint.
         Image {
             anchors.centerIn: parent
-            visible: {
-                if (!well.ready || parent.audioOnly)
-                    return true
-                if (parent.videoPreview || parent.webPreview || parent.sourcePreview
-                        || parent.slideGallery)
-                    return false
-                return lineList.count === 0
-            }
+            visible: parent.audioOnly
+                     || (!parent.videoPreview && !parent.webPreview && !parent.sourcePreview
+                         && !parent.slideGallery && lineList.count === 0)
             // The mark's own proportions, 902 by 626.
             width: Math.round(Math.min(parent.width * 0.2, 124))
             height: Math.round(width * 626 / 902)

@@ -40,7 +40,7 @@ GridView {
     }
     // The slides' shape: the primary output's, no taller than 9:16.
     readonly property real slideAspect:
-        galleryView.well.ready ? Math.max(9 / 16, galleryView.well.show.outputPreviews.slideAspect) : 16 / 9
+        Math.max(9 / 16, galleryView.well.show.outputPreviews.slideAspect)
     // From the gutter-free width, so the scrollbar appearing cannot
     // shrink rows and toggle overflow.
     readonly property int thumbH:
@@ -60,7 +60,7 @@ GridView {
         const edge = [160, 320, 512, 1024].find(step => step >= wanted) ?? 1920
         // An image is fitted in what is asked for, then cropped to the thumb:
         // a square leaves a tall one more of its width.
-        if (galleryView.well.ready && galleryView.well.view.imageMode)
+        if (galleryView.well.view.imageMode)
             return Qt.size(edge, edge)
         return slideAspect >= 1 ? Qt.size(edge, Math.round(edge / slideAspect))
                                 : Qt.size(Math.round(edge * slideAspect), edge)
@@ -71,7 +71,7 @@ GridView {
     // Floored to 1/16 px so GridView always lays out columnCount columns.
     cellWidth: Math.max(1, Math.floor(width / columnCount * 16) / 16)
     cellHeight: thumbH + gap
-    model: visible && galleryView.well.ready ? galleryView.well.view.lines : null
+    model: visible ? galleryView.well.view.lines : null
     ScrollBar.vertical: AppScrollBar {}
 
     NumberAnimation {
@@ -104,7 +104,7 @@ GridView {
     }
 
     function followActiveThumb(animated) {
-        if (!visible || !galleryView.well.ready)
+        if (!visible)
             return
         const idx = galleryView.well.view.lineCursor
         if (idx < 0 || height <= 0 || count <= 0)
@@ -143,7 +143,7 @@ GridView {
         const top = _topThumb
         forceLayout()
         _resizing = false
-        if (galleryView.well.autoScroll && galleryView.well.ready && galleryView.well.view.lineCursor >= 0) {
+        if (galleryView.well.autoScroll && galleryView.well.view.lineCursor >= 0) {
             followActiveThumb(false)
             return
         }
@@ -194,8 +194,6 @@ GridView {
             Image {
                 anchors.fill: parent
                 source: {
-                    if (!galleryView.well.ready)
-                        return ""
                     const files = galleryView.well.session.media.filesRevision
                     if (galleryView.well.view.imageMode)
                         return galleryView.well.session.media.mediaThumbUrl(MediaKind.Image, cell.text, files)
