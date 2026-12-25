@@ -56,9 +56,6 @@ public:
 
     explicit ToolsController(platform::ToolSearch search, QObject* parent = nullptr);
 
-    /// Look elsewhere (tests). Forgets what was found until the next refresh.
-    void set_search(platform::ToolSearch search);
-
     /// Look for every tool again and read its version.
     Q_INVOKABLE void refresh();
     /// ``refresh`` has run.
@@ -80,6 +77,8 @@ public:
     [[nodiscard]] YtdlpUpdater* ytdlp() noexcept { return &ytdlp_; }
 
     // ---- For tests ----------------------------------------------------
+    /// Look elsewhere. Forgets what was found until the next refresh.
+    void set_search(platform::ToolSearch search);
     /// The tools the last refresh found.
     [[nodiscard]] const std::vector<Tool>& found() const noexcept { return tools_; }
 
