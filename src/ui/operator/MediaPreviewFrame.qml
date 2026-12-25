@@ -3,34 +3,28 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// An image, video, web page or live source in a well of the Controller, fitted
-// by aspect and rimmed in the accent colour.
+// A picture in a well of the Controller (an image, a video, a web page or a
+// live source: the one item declared in it), fitted by its shape and rimmed.
 Item {
     id: frame
-    property url source: ""
-    /// Set for a live picture, which is drawn from the show's frames rather
-    /// than loaded from ``source``.
-    property ShowConsole liveShow: null
-    /// The side of the stack whose picture it is.
-    property SideView liveView: null
-    /// With ``liveShow``, what is drawn: the side's ``video``, web page
-    /// (``web``) or live source (``source``).
-    property string liveKind: "video"
-    readonly property bool live: liveShow !== null
-    readonly property var liveItem: liveKind === "web" ? liveWeb
-                                  : liveKind === "source" ? liveSource : liveVideo
+    /// The picture. Its implicit size is its natural one, and it fills its
+    /// parent, which is the fitted rect.
+    default property alias content: fitBox.data
+    readonly property Item picture: fitBox.children[0] ?? null
+    /// The picture when it is a web page; null for the others.
+    readonly property LiveWebItem web: frame.picture as LiveWebItem
     /// Accent rim thickness; the ring is drawn just *outside* the pixels so
     /// it encompasses the frame without covering its edge rows.
     readonly property int rimWidth: 2
     property color rimColor: Style.accent
-    /// The live web page has been clicked into: it has the pointer and keys
+    /// The web page has been clicked into: it has the pointer and keys
     /// until Shift+Escape.
-    readonly property bool webInteracting: live && liveKind === "web" && liveWeb.interacting
+    readonly property bool webInteracting: frame.web !== null && frame.web.interacting
 
     // Natural size of the picture shown. Independent of our own
     // geometry, so the fit box below cannot feed back into it.
-    readonly property real naturalW: live ? liveItem.implicitWidth : mediaImg.implicitWidth
-    readonly property real naturalH: live ? liveItem.implicitHeight : mediaImg.implicitHeight
+    readonly property real naturalW: frame.picture ? frame.picture.implicitWidth : 0
+    readonly property real naturalH: frame.picture ? frame.picture.implicitHeight : 0
     readonly property real fitScale: (naturalW > 0 && naturalH > 0
                                       && width > 0 && height > 0)
                                      ? Math.min(width / naturalW, height / naturalH)
@@ -48,44 +42,11 @@ Item {
         width: frame.fitW
         height: frame.fitH
 
-        // Stretch: the box is already the fitted rect.
-        Image {
-            id: mediaImg
-            anchors.fill: parent
-            visible: !frame.live
-            fillMode: Image.Stretch
-            source: frame.live ? "" : frame.source
-            asynchronous: true
-            // Sized from the frame: this Image's size derives from the
-            // decoded size, so using it here would be a binding loop.
-            sourceSize: Qt.size(
-                Math.max(1, Math.round(Math.min(frame.width, 1280) * 2)),
-                Math.max(1, Math.round(Math.min(frame.height, 1280) * 2)))
-        }
-        LiveVideoItem {
-            id: liveVideo
-            anchors.fill: parent
-            visible: frame.live && frame.liveKind === "video"
-            show: frame.liveKind === "video" ? frame.liveShow : null
-            view: frame.liveKind === "video" ? frame.liveView : null
-        }
-        LiveWebItem {
-            id: liveWeb
-            anchors.fill: parent
-            visible: frame.live && frame.liveKind === "web"
-            show: frame.liveKind === "web" ? frame.liveShow : null
-            view: frame.liveKind === "web" ? frame.liveView : null
-        }
         HoverHandler {
             id: webHover
-            enabled: frame.live && frame.liveKind === "web"
-        }
-        LiveSourceItem {
-            id: liveSource
-            anchors.fill: parent
-            visible: frame.live && frame.liveKind === "source"
-            show: frame.liveKind === "source" ? frame.liveShow : null
-            view: frame.liveKind === "source" ? frame.liveView : null
+            // Off while hidden: a page that comes back has no hover left
+            // from before.
+            enabled: frame.visible && frame.web !== null
         }
     }
 
@@ -127,7 +88,7 @@ Item {
         height: 22
         radius: Style.radius
         color: frame.webInteracting ? Style.focusEdge : Style.edgeIdle
-        visible: frame.live && frame.liveKind === "web" && fitBox.width > width + 16
+        visible: frame.web !== null && fitBox.width > width + 16
                  && (frame.webInteracting || webHover.hovered)
         z: 3
 
