@@ -128,7 +128,6 @@ private:
     /// order and the list agree; with no change left, the verses show again.
     void follow_theme();
     [[nodiscard]] QStringList theme_codes() const;
-    [[nodiscard]] bool is_open_theme(const QString& code) const;
 
     QStringList chips_;
     int picked_ = -1;

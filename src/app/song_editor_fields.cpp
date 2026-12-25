@@ -66,9 +66,6 @@ model::Song song_with_qml_fields(const model::Song& song, const QVariantMap& fie
 
 nlohmann::json song_theme_map_from_qvariant(const QVariant& v)
 {
-    if (!v.isValid() || v.isNull()) {
-        return nlohmann::json::object();
-    }
     return theme::SongThemeMap::from_json(to_json(v)).to_json();
 }
 

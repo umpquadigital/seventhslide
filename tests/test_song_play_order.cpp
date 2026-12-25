@@ -47,6 +47,15 @@ TEST_CASE("SongPlayOrder picks a chip by its kind", "[app][play-order]")
     CHECK(play.pickedVerse().isEmpty());
     CHECK(loaded.size() == 1);
 
+    // The order rewritten round it, in any case: where it was picked while it
+    // is still there, else its first place.
+    play.setChips(order("T1 th1 th1 V1"));
+    CHECK(play.themePlace() == 2);
+    play.setChips(order("T1 V1 V2 th1 c1 th1"));
+    CHECK(play.themePlace() == 3);
+    play.setChips(order("T1 V1 th1 c1 V1"));
+    CHECK(play.themePlace() == 2);
+
     // A title shows the verses, with no verse picked.
     CHECK(play.pick(0).isEmpty());
     CHECK(play.picked() == 0);
