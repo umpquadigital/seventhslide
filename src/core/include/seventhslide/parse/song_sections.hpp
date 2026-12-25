@@ -69,16 +69,14 @@ public:
 private:
     struct Section {
         std::string type;
+        /// 0 until ``end`` numbers it, when its heading gave none.
         int number = 0;
         std::vector<std::string> lines;
     };
 
-    [[nodiscard]] std::string code_of(const Section& section) const;
-
     std::vector<Section> sections_;
     std::vector<std::string> order_;
     std::optional<Section> open_;
-    bool open_explicit_number_ = false;
 };
 
 /// Give a song that has no verse order (``has_verse_order``) the one it is
