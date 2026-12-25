@@ -1520,7 +1520,7 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
     REQUIRE_FALSE(player.has_media());
     REQUIRE_FALSE(player.load("", false));
 
-    // There, but not sound: refused a moment later, as mpv did.
+    // There, but not sound: refused a moment later.
     const auto text = dir.path / "notes.mp3";
     std::ofstream(text) << "not audio at all\n";
     REQUIRE(player.load(text.string(), false));
