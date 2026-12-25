@@ -232,7 +232,7 @@ SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb QTWEBENGINE_DISABLE_SANDBOX=1 
 ```
 
 `QTWEBENGINE_DISABLE_SANDBOX` is only needed where user namespaces are
-restricted, such as Ubuntu 24.04 with AppArmor.
+restricted, such as Ubuntu 24.04 and later.
 
 ## Data locations
 
@@ -281,6 +281,9 @@ The workflows are in `.github/workflows`:
   deployed program (`packaging/windows/check.ps1`), and the tests.
 - `benchmarks.yml`: the `[.bench]` and `[.startup]` tests, nightly.
 - `release.yml`: the release packages (see [Releases](#releases)).
+
+The Linux tests run on Ubuntu 26.04 with Qt 6.8, the oldest supported. No tests
+run on Ubuntu 24.04; `release.yml` builds its deb there and starts the app.
 
 `seventhslide --startup-check` starts the app, waits for the first frame, and
 exits non-zero if anything went wrong (QML warnings, no TLS backend, no
