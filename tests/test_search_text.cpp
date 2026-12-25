@@ -197,7 +197,7 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
 
     // The web remote's library lists.
     seventhslide::app::SessionRemoteBridge bridge(facade);
-    for (const char* kind : {"songs", "freeform", "images"}) {
+    for (const char* kind : {"songs", "freeform", "images", "services"}) {
         check_every_case(kind, [&bridge, kind](const QString& q) {
             seventhslide::remote::LibraryQuery query;
             query.kind = kind;
@@ -213,16 +213,4 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
             return out;
         });
     }
-    check_every_case("remote services", [&bridge](const QString& q) {
-        seventhslide::remote::LibraryQuery query;
-        query.kind = "services";
-        query.query = q.toStdString();
-        const auto page = bridge.library_page(query);
-        REQUIRE(page);
-        QStringList out;
-        for (const auto& service : page->at("rows")) {
-            out << QString::fromStdString(service.at("name").get<std::string>());
-        }
-        return out;
-    });
 }
