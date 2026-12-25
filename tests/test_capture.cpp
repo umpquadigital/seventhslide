@@ -15,6 +15,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -411,6 +412,31 @@ TEST_CASE("Words are added, removed and put in order each on its own", "[db][syn
     CHECK(topics.added == std::set<std::string>{"peace"});
     CHECK(topics.removed == std::map<std::string, sync::FileCounts>{{"joy", {{"ada", 1}}}});
     CHECK(topics.order == std::vector<std::string>{"faith", "peace"});
+}
+
+TEST_CASE("An edit of very many words is told in one pass", "[db][sync][capture]")
+{
+    // Looked through for each word, a list this long takes many minutes.
+    constexpr int k_words = 300000;
+    std::set<std::string> words;
+    for (int i = 0; i < k_words; ++i) {
+        words.insert(std::to_string(i));
+    }
+    Computer ada("ada");
+    ada.create(song('1'), {{"title", "Hope"}});
+    ada.add_words(song('1'), "topics", words);
+    ada.send();
+    Library library(ada);
+    const auto first = *words.begin();
+    words.erase(words.begin());
+    library.write(song('1'), {{"topics", json(words).dump()}});
+    const auto start = std::chrono::steady_clock::now();
+    const auto changes = library.work();
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::minutes(1));
+    REQUIRE(changes);
+    const auto& topics = changes->records.at(song('1')).words.at("topics");
+    CHECK(topics.added.empty());
+    CHECK(topics.removed == std::map<std::string, sync::FileCounts>{{first, {{"ada", 1}}}});
 }
 
 TEST_CASE("A picture filed in another album is no work on the one it left", "[db][sync][capture]")

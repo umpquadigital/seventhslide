@@ -274,14 +274,16 @@ void Capture::write_words(const RecordId& id, const std::string& field, const st
     if (now == was) {
         return;
     }
+    const std::set<std::string_view> words_now(now.begin(), now.end());
+    const std::set<std::string_view> words_before(was.begin(), was.end());
     auto& change = changes_.records[id].words[field];
     for (const auto& word : now) {
-        if (std::ranges::find(was, word) == was.end()) {
+        if (!words_before.contains(word)) {
             change.added.insert(word);
         }
     }
     for (const auto& word : was) {
-        if (std::ranges::find(now, word) == now.end()) {
+        if (!words_now.contains(word)) {
             change.removed[word] = state_.values.at(id).words.at(field).words.at(word).added;
         }
     }
