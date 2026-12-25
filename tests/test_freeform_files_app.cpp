@@ -17,6 +17,7 @@
 #include "font_store.hpp"
 #include "freeform_import_controller.hpp"
 #include "freeform_library_controller.hpp"
+#include "media_controller.hpp"
 #include "preview_resources.hpp"
 #include "timers_controller.hpp"
 
@@ -51,6 +52,7 @@
 #include <array>
 #include <filesystem>
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -354,6 +356,40 @@ TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][
     INFO(refusal);
     REQUIRE(opened);
     CHECK(opened->manifest.media.size() == 1);
+}
+
+TEST_CASE("An item whose picture is still on its way is not exported yet", "[freeform-files][app]")
+{
+    using seventhslide::app::FileArrival;
+    const seventhslide::test::TempDir out;
+    MediaFacade from;
+    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
+    const ff::OwnMedia own{.owner = std::string(32, 'a'), .name = "1234abcd-Sunrise.jpg"};
+    for (const auto& [picture, sync_path] :
+         std::map<std::string, std::string>{{"coming.png", "images/coming.png"},
+                                            {"/static/videos/coming.mp4", "videos/coming.mp4"},
+                                            {ff::own_media_url(own), own.sync_path()}}) {
+        CAPTURE(picture);
+        model::FreeformItem card;
+        card.name = "Card";
+        card.document =
+            sample_document("Card", {"src-main"}, picture, seventhslide::test::k_fixture_sans).to_json();
+        const auto id = from.freeformLibrary()->repo()->create_item(card);
+        const auto ok = [&] {
+            auto& exporter = *from.exporter();
+            const auto file = url_of(out.path / ("Card " + std::to_string(id)));
+            return wait_for_export(
+                       exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)},
+                                                             QVariantList{}, file))
+                .value(QStringLiteral("ok"))
+                .toBool();
+        };
+        from.media()->set_arrivals({{sync_path, {FileArrival::State::Queued, 0, 0}}});
+        CHECK_FALSE(ok());
+        // No computer has it: the item goes without it.
+        from.media()->set_arrivals({{sync_path, {FileArrival::State::Nowhere, 0, 0}}});
+        CHECK(ok());
+    }
 }
 
 TEST_CASE("Items that share a picture each have it before the import commits", "[freeform-files][app]")
@@ -1434,6 +1470,7 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
             const auto own = ff::own_media_of(slide.background.image);
             REQUIRE(own);
             CHECK(fs::exists(ff::own_media_path(to.media_root(), *own)));
+            CHECK(ff::own_media_title(own->name) == "Background.png");
         }
         CHECK(to.media_repo()->list_files(MediaKind::Image, false).empty());
         const auto before = paint_slides(from, played[r], from_outputs, "src-main");

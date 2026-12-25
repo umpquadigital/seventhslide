@@ -57,11 +57,10 @@ class PreviewResources;
 // --- Freeform files and service packages (export_bundle.cpp) ------------------
 
 /// What the files a document names are, read off the library on the GUI
-/// thread so the worker can find them: the media folder, the themes' folder,
-/// and the library's titles of its pictures and videos.
+/// thread so the worker can find them: the media folder and the library's
+/// titles of its pictures and videos.
 struct MediaIndex {
     std::filesystem::path media_root;
-    std::filesystem::path theme_dir;
     std::map<std::string, std::string, std::less<>> picture_titles;
     std::map<std::string, std::string, std::less<>> video_titles;
 };

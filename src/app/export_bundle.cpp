@@ -29,7 +29,6 @@
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_copy.hpp>
 #include <seventhslide/util/file_name.hpp>
-#include <seventhslide/util/leaf_filename.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QSize>
@@ -56,9 +55,8 @@ constexpr int k_preview_width = 480;
 
 /// Where the file ``ref`` (a library file's name, a document's own file, or
 /// a ``/static/...`` URL) is, what it is called, and its place as sync names
-/// it (``images/<name>``, ``freeform_media/<owner>/<name>``). Its path is left empty when it is not on this
-/// computer. Only the three folders a document's files are in are looked
-/// in, unlike ``render::resolve_static_asset``, which serves every one.
+/// it (``images/<name>``, ``freeform_media/<owner>/<name>``). Its path is left
+/// empty when it is not on this computer.
 struct FoundFile {
     exchange::FileToPack file;
     std::string sync_path;
@@ -68,50 +66,27 @@ struct FoundFile {
 {
     FoundFile found;
     found.file.kind = kind;
+    fs::path path;
     if (const auto own = freeform::own_media_of(ref)) {
         // A document's own file, called what it was brought in as.
-        auto path = freeform::own_media_path(index.media_root, *own);
+        path = freeform::own_media_path(index.media_root, *own);
         found.file.title = freeform::own_media_title(own->name);
         found.sync_path = own->sync_path();
-        std::error_code ec;
-        if (!index.media_root.empty() && fs::is_regular_file(path, ec)) {
-            found.file.path = std::move(path);
+    } else if (const auto file = freeform::library_file_of(ref, kind)) {
+        path = index.media_root / file->folder / file->name;
+        if (file->folder == model::k_theme_backgrounds_subdir) {
+            // A theme's file's own name is no one's to read.
+            found.file.title = "Background";
+        } else {
+            const auto& titles =
+                file->folder == model::k_videos_subdir ? index.video_titles : index.picture_titles;
+            // A file the library has no title for leaves it to the importer
+            // ("Imported picture"), not its opaque name.
+            if (const auto it = titles.find(file->name); it != titles.end()) {
+                found.file.title = it->second;
+            }
+            found.sync_path = std::string(file->folder) + "/" + std::string(file->name);
         }
-        return found;
-    }
-    const bool video = kind == canvas::MediaRefKind::Video;
-    std::string_view sub = db::media_subdir(video ? db::MediaKind::Video : db::MediaKind::Image);
-    std::string_view name;
-    constexpr std::string_view k_static = "/static/";
-    if (ref.starts_with(k_static)) {
-        const auto rest = ref.substr(k_static.size());
-        const auto slash = rest.find('/');
-        if (slash == std::string_view::npos) {
-            return found;
-        }
-        sub = rest.substr(0, slash);
-        name = rest.substr(slash + 1);
-    } else {
-        name = model::media_basename(ref);
-    }
-    if (!freeform::is_plain_file_name(name)) {
-        return found;
-    }
-    fs::path path;
-    if (sub == model::k_theme_backgrounds_subdir) {
-        path = index.theme_dir / std::string(name);
-        // A theme's file's own name is no one's to read.
-        found.file.title = "Background";
-    } else if (sub == model::k_images_subdir || sub == model::k_videos_subdir) {
-        path = index.media_root / std::string(sub) / std::string(name);
-        const auto& titles = sub == model::k_videos_subdir ? index.video_titles : index.picture_titles;
-        const auto it = titles.find(name);
-        // A file the library has no title for leaves it to the importer
-        // ("Imported picture"), not its opaque name.
-        found.file.title = it != titles.end() ? it->second : std::string();
-        found.sync_path = std::string(sub) + "/" + std::string(name);
-    } else {
-        return found;
     }
     std::error_code ec;
     if (!index.media_root.empty() && fs::is_regular_file(path, ec)) {
