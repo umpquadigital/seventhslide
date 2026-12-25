@@ -222,12 +222,14 @@ async function loadLibrary(reset) {
     if (gen !== reading.gen) return;
     reading.busy = false;
     if (err.message === 'unauthorized') return;
+    reading.failed = true;
     if (reset) {
       // The rows drawn are of the list before; the way back up stays.
-      $('libList')?.replaceChildren(...(lib.folder ? [parentRow()] : []));
+      const list = $('libList');
+      list?.setAttribute('aria-label', tab().label);
+      list?.replaceChildren(...(lib.folder ? [parentRow()] : []));
       toast('Could not load library', 'error');
     } else {
-      reading.failed = true;
       syncMore();
     }
   }
@@ -253,7 +255,9 @@ async function refreshLive() {
     const body = await api(`/api/v1/library/${lib.kind}?${listParams(0, 200).toString()}`);
     if (gen !== reading.gen || !tab().live) return;
     const { rows } = body;
-    if (JSON.stringify(rows) === JSON.stringify(lib.rows)) return;
+    // A list that could not be read is drawn, if only to say it is empty.
+    if (!reading.failed && JSON.stringify(rows) === JSON.stringify(lib.rows)) return;
+    reading.failed = false;
     lib.rows = rows;
     lib.total = body.total;
     if (!rows.some((row) => `live:${row.id}` === lib.sel)) lib.sel = '';
