@@ -1,9 +1,9 @@
 #pragma once
 
-// What the SessionFacade tests share: a Main output, a demo song, song theme
-// maps with a TH1 chip, a flat background theme, a style profile, a library
-// Freeform, John 3 looked up, a browser's rows and a document store with no
-// database. Split by controller like the app (test_facade_*.cpp).
+// What the SessionFacade tests share: a Main output, a facade showing on it, a
+// demo song, song theme maps with a TH1 chip, a flat background theme, a style
+// profile, a library Freeform, John 3 looked up, a browser's rows and a document
+// store with no database. Split by controller like the app (test_facade_*.cpp).
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -33,7 +33,6 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
-#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
@@ -61,7 +60,6 @@
 #include <QTextBlockFormat>
 #include <QTextDocument>
 #include <chrono>
-#include <fstream>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -93,6 +91,11 @@ inline OutputConfig make_main()
 {
     return {.id = "out-main", .name = "Main"};
 }
+
+/// A facade without a library, showing on Main.
+struct MainFacade : private QtBootstrap, app::SessionFacade {
+    MainFacade() { set_outputs({make_main()}); }
+};
 
 /// Main, and a second output called Hall.
 inline std::vector<OutputConfig> main_and_hall()

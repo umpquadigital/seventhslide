@@ -76,9 +76,7 @@ TEST_CASE("SessionFacade video and preview notifications are their own signals",
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     auto& show = facade.library_show();
     for (const char* order : {"", "TH1", "v9"}) {
         INFO("order \"" << order << "\"");
@@ -102,9 +100,7 @@ TEST_CASE("A song whose verse order names nothing plays no slides, and the next 
 
 TEST_CASE("SessionFacade service select updates selected role", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First", "[V1]\nOne\nTwo"));
@@ -164,9 +160,7 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][act
 
 TEST_CASE("SessionFacade blank toggles refresh output roles", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     const auto idx = facade.library_show().outputs()->index(0);
@@ -209,9 +203,7 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
 
 TEST_CASE("SessionFacade line map + jumpToLine + shortcuts", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
@@ -479,9 +471,7 @@ TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[
 
 TEST_CASE("An output card's preview lets go of a host that goes first", "[app][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     seventhslide::app::OutputPreviewItem card;
     card.setShow(&facade.library_show());
     card.setOutputId(QStringLiteral("out-main"));
@@ -914,9 +904,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
 // open window and leaves it showing the live content.
 TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     facade.library_show().live()->play_song(demo_song());
@@ -954,9 +942,7 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
 
 TEST_CASE("An output is listed as open while its host has it open", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     const auto* outputs = facade.library_show().outputs();
     const auto open = [outputs] {
         return outputs->data(outputs->index(0), seventhslide::app::OutputListModel::IsOpenRole).toBool();
@@ -988,9 +974,7 @@ TEST_CASE("An output is listed as open while its host has it open", "[app][desti
 
 TEST_CASE("Each change to a destination is told once", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     facade.enable_audience_outputs();
@@ -1028,9 +1012,7 @@ TEST_CASE("Each change to a destination is told once", "[app][destinations]")
 
 TEST_CASE("An output host that was replaced tells the destinations nothing", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     seventhslide::render::OutputWindowHost first;
     seventhslide::render::OutputWindowHost second;
     facade.set_output_host(&first);
@@ -1056,9 +1038,7 @@ TEST_CASE("An output host that was replaced tells the destinations nothing", "[a
 
 TEST_CASE("A destination's sound device is set as its kind has one", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     auto& destinations = *facade.library_show().destinations();
@@ -1085,9 +1065,7 @@ TEST_CASE("A destination's sound device is set as its kind has one", "[app][dest
 
 TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     seventhslide::render::OutputWindowHost host;
