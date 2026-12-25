@@ -107,12 +107,17 @@ struct ChordRows {
     ChordLine line;
     std::vector<WrapRun> rows;
 
-    /// Whether row ``r`` starts inside a word cut at the row before.
+    /// Whether row ``r`` starts inside a word cut at the row before, a chord
+    /// alone beside a word being part of it.
     [[nodiscard]] bool continues_word(std::size_t r) const
     {
         const auto start = rows[r].start;
         return r > 0 && line.items[start - 1].kind == ChordItemKind::Cell;
     }
+
+    /// Whether the words of row ``r`` go on inside the word before them, with
+    /// no space between: chords alone beside the break are passed over.
+    [[nodiscard]] bool continues_lyric_word(std::size_t r) const;
 };
 
 /// ``line`` as the rows it takes in a box ``max_width`` wide, lyric in ``lyric``.

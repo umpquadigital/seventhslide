@@ -200,6 +200,24 @@ ChordRows wrap_chord_line(ChordLine line,
     return out;
 }
 
+bool ChordRows::continues_lyric_word(std::size_t r) const
+{
+    const auto& items = line.items;
+    const auto chord_alone = [](const ChordLineItem& item) {
+        return item.kind == ChordItemKind::Cell && item.cell.syllable.empty();
+    };
+    std::size_t before = rows[r].start;
+    while (before > 0 && chord_alone(items[before - 1])) {
+        --before;
+    }
+    std::size_t after = rows[r].start;
+    while (after < items.size() && chord_alone(items[after])) {
+        ++after;
+    }
+    return before > 0 && items[before - 1].kind == ChordItemKind::Cell && after < items.size()
+           && items[after].kind == ChordItemKind::Cell;
+}
+
 ChordLine chord_line_part(const ChordLine& line, WrapRun run)
 {
     run.end = std::min(run.end, line.items.size());
