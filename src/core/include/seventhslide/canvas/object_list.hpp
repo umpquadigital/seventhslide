@@ -44,6 +44,21 @@ namespace detail {
     return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
+/// The groups any of ``ids`` belongs to, each once.
+template <class List>
+[[nodiscard]] std::vector<std::string> groups_of(const List& list,
+                                                 const std::vector<std::string>& ids)
+{
+    std::vector<std::string> groups;
+    for (const auto& item : list) {
+        const auto& obj = object_of(item);
+        if (!obj.group_id.empty() && holds_id(ids, obj.id) && !holds_id(groups, obj.group_id)) {
+            groups.push_back(obj.group_id);
+        }
+    }
+    return groups;
+}
+
 }  // namespace detail
 
 /// Any of ``ids`` is locked.
@@ -199,14 +214,7 @@ template <class List>
     if (ids.empty()) {
         return EditResult::fail("nothing selected");
     }
-    std::vector<std::string> groups;
-    for (const auto& item : list) {
-        const auto& obj = object_of(item);
-        if (!obj.group_id.empty() && detail::holds_id(ids, obj.id)
-            && !detail::holds_id(groups, obj.group_id)) {
-            groups.push_back(obj.group_id);
-        }
-    }
+    const auto groups = detail::groups_of(list, ids);
     if (groups.empty()) {
         return EditResult::fail("selection is not grouped");
     }
@@ -400,35 +408,25 @@ template <class List>
     return out;
 }
 
-/// ``(id, group_id)`` pairs for ``canvas::expand_groups``.
-template <class List>
-[[nodiscard]] std::vector<std::pair<std::string, std::string>> list_group_members(const List& list)
-{
-    std::vector<std::pair<std::string, std::string>> out;
-    out.reserve(list.size());
-    for (const auto& item : list) {
-        const auto& obj = object_of(item);
-        out.emplace_back(obj.id, obj.group_id);
-    }
-    return out;
-}
-
 /// Apply a click / marquee to ``selection``: ``ids`` present in ``list`` are
-/// expanded to their whole groups. Not additive: they become the selection.
-/// Additive: toggled off when all are already selected, otherwise added.
+/// expanded to their whole groups, each id once, in stacking order. Not
+/// additive: they become the selection. Additive: toggled off when all are
+/// already selected, otherwise added.
 template <class List>
 void list_select(const List& list, std::vector<std::string>& selection,
                  const std::vector<std::string>& ids, bool additive)
 {
-    std::vector<std::string> valid;
-    valid.reserve(ids.size());
-    for (const auto& id : ids) {
-        if (std::any_of(list.begin(), list.end(),
-                        [&](const auto& item) { return object_of(item).id == id; })) {
-            valid.push_back(id);
+    const auto groups = detail::groups_of(list, ids);
+    std::vector<std::string> expanded;
+    for (const auto& item : list) {
+        const auto& obj = object_of(item);
+        const bool picked =
+            detail::holds_id(ids, obj.id) || detail::holds_id(groups, obj.group_id);
+        // A damaged document may hold an id twice.
+        if (picked && !detail::holds_id(expanded, obj.id)) {
+            expanded.push_back(obj.id);
         }
     }
-    auto expanded = canvas::expand_groups(list_group_members(list), valid);
     if (!additive) {
         selection = std::move(expanded);
         return;

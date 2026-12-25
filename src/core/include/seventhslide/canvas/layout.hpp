@@ -1,6 +1,6 @@
 #pragma once
 
-// Selection-set geometry: bounds, marquee, align, distribute, flip, grouping.
+// Selection-set geometry: bounds, marquee, align, distribute, flip.
 //
 // One implementation for the Freeform editor and the text-theme designer.
 // Coordinates are canvas (design) pixels. Seam: plain C++20 (no Qt).
@@ -9,7 +9,6 @@
 #include "seventhslide/geom/canvas.hpp"
 
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::canvas {
@@ -48,12 +47,6 @@ enum class FlipAxis {
 /// Ids whose AABB intersects the marquee, back-to-front order of ``objects``.
 [[nodiscard]] std::vector<std::string> hit_marquee(const Rect& marquee,
                                                    const std::vector<Rect>& objects);
-
-/// Members that share a non-empty ``group_id`` with any picked id. Picked
-/// ungrouped ids pass through. Result is unique and keeps ``members`` order.
-[[nodiscard]] std::vector<std::string> expand_groups(
-    const std::vector<std::pair<std::string, std::string>>& members,
-    const std::vector<std::string>& picked);
 
 /// Translate / scale ``start`` as a block. Resize scales around the union AABB
 /// (the dragged handle's opposite corner stays put); each of a turned

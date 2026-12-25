@@ -5,8 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <unordered_set>
-#include <utility>
 
 namespace seventhslide::canvas {
 namespace {
@@ -138,33 +136,6 @@ std::vector<std::string> hit_marquee(const Rect& marquee, const std::vector<Rect
         }
     }
     return ids;
-}
-
-std::vector<std::string> expand_groups(
-    const std::vector<std::pair<std::string, std::string>>& members,
-    const std::vector<std::string>& picked)
-{
-    std::unordered_set<std::string> want(picked.begin(), picked.end());
-    std::unordered_set<std::string> groups;
-    for (const auto& [id, group] : members) {
-        if (want.contains(id) && !group.empty()) {
-            groups.insert(group);
-        }
-    }
-    if (groups.empty() && picked.size() <= 1) {
-        return picked;
-    }
-    std::vector<std::string> out;
-    std::unordered_set<std::string> seen;
-    for (const auto& [id, group] : members) {
-        const bool take = want.contains(id) || (!group.empty() && groups.contains(group));
-        if (!take || seen.contains(id)) {
-            continue;
-        }
-        seen.insert(id);
-        out.push_back(id);
-    }
-    return out;
 }
 
 std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& start, double dx,

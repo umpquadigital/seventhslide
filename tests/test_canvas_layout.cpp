@@ -3,9 +3,10 @@
 
 #include <seventhslide/canvas/interact.hpp>
 #include <seventhslide/canvas/layout.hpp>
+#include <seventhslide/canvas/object_list.hpp>
 
 #include <cstddef>
-#include <utility>
+#include <string>
 #include <vector>
 
 using Catch::Approx;
@@ -18,7 +19,6 @@ using seventhslide::canvas::Rect;
 using seventhslide::canvas::aabb;
 using seventhslide::canvas::align_rects;
 using seventhslide::canvas::distribute_rects;
-using seventhslide::canvas::expand_groups;
 using seventhslide::canvas::flip_rects;
 using seventhslide::canvas::geometry_from_drag_many;
 using seventhslide::canvas::hit_marquee;
@@ -74,13 +74,25 @@ TEST_CASE("hit_marquee returns front-most first", "[canvas][layout]")
     REQUIRE(hit_marquee(Rect{"", 200, 200, 10, 10}, objects).empty());
 }
 
-TEST_CASE("expand_groups pulls every member of a touched group", "[canvas][layout]")
+TEST_CASE("list_select picks every member of a touched group", "[canvas][layout]")
 {
-    const std::vector<std::pair<std::string, std::string>> members{
-        {"a", "g1"}, {"b", "g1"}, {"c", ""}, {"d", "g2"}};
-    REQUIRE(expand_groups(members, {"a"}) == std::vector<std::string>{"a", "b"});
-    REQUIRE(expand_groups(members, {"c"}) == std::vector<std::string>{"c"});
-    REQUIRE(expand_groups(members, {"a", "d"}) == std::vector<std::string>{"a", "b", "d"});
+    std::vector<seventhslide::canvas::Object> list(4);
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        list[i].id = std::string(1, "abcd"[i]);
+        list[i].group_id = std::vector<std::string>{"g1", "g1", "", "g2"}[i];
+    }
+    const auto picked = [&list](const std::vector<std::string>& ids) {
+        std::vector<std::string> selection;
+        seventhslide::canvas::list_select(list, selection, ids, false);
+        return selection;
+    };
+    CHECK(picked({"a"}) == std::vector<std::string>{"a", "b"});
+    CHECK(picked({"c"}) == std::vector<std::string>{"c"});
+    CHECK(picked({"d", "a"}) == std::vector<std::string>{"a", "b", "d"});
+    CHECK(picked({"x"}).empty());
+    // An id the list holds twice is picked once.
+    list[3].id = "c";
+    CHECK(picked({"c"}) == std::vector<std::string>{"c"});
 }
 
 TEST_CASE("geometry_from_drag_many moves the set as a block", "[canvas][layout]")
