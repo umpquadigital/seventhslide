@@ -108,7 +108,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     library_models.cpp
     output_list_model.cpp
     output_preview_controller.cpp
-    display_list_model.cpp
     output_preview_item.cpp
     build_preview_item.cpp
     session_bound_item.cpp

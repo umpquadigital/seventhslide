@@ -36,7 +36,6 @@ QString outputs_not_running()
 DestinationsController::DestinationsController(const session::Session& session, QObject* parent)
     : DestinationEditor(parent)
     , session_(session)
-    , displays_(this)
 {
 }
 
@@ -51,12 +50,11 @@ void DestinationsController::set_output_host(render::OutputWindowHost* host)
     // here), and the session connects it to this controller too.
     disconnect(live_connection_);
     host_ = host;
-    if (host_ == nullptr) {
-        displays_.set_displays({});
-    } else {
+    if (host_ != nullptr) {
         live_connection_ = connect(host_, &render::OutputWindowHost::liveChanged, this,
                                    &DestinationsController::liveOnChanged);
     }
+    refreshDisplays();
     emit liveOnChanged();
 }
 
@@ -102,13 +100,9 @@ void DestinationsController::notify_changed()
     emit changed();
 }
 
-void DestinationsController::refreshDisplays()
+QVariantList DestinationsController::displays() const
 {
-    if (host_ == nullptr) {
-        displays_.set_displays({});
-        return;
-    }
-    displays_.set_displays(display_rows(*host_));
+    return host_ != nullptr ? display_rows(*host_) : QVariantList{};
 }
 
 QVariantList DestinationsController::list(const QString& output_id)
@@ -117,7 +111,6 @@ QVariantList DestinationsController::list(const QString& output_id)
     if (host_ == nullptr || oc == nullptr) {
         return {};
     }
-    refreshDisplays();
     return destination_rows(*host_, QString::fromStdString(oc->id));
 }
 

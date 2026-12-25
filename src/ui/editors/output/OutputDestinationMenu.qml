@@ -34,14 +34,14 @@ AppMenu {
 
     Repeater {
         id: displayRepeater
-        model: menu.kind === "display" && menu.dialog.editor ? menu.dialog.editor.displays : null
+        model: menu.kind === "display" && menu.dialog.editor ? menu.dialog.editor.displays : []
         delegate: MenuItemRow {
             id: displayRow
-            required property var model
+            required property var modelData
             checkable: true
-            checked: displayRow.model.key === menu.currentKey
-            label: menu.dialog.destMenuLabel(displayRow.model.label, displayRow.model.assignedOutput)
-            onTriggered: menu.take(menu.dialog.setDestinationScreen(menu.destId, displayRow.model.key))
+            checked: displayRow.modelData.key === menu.currentKey
+            label: menu.dialog.destMenuLabel(displayRow.modelData.label, displayRow.modelData.assignedOutput)
+            onTriggered: menu.take(menu.dialog.setDestinationScreen(menu.destId, displayRow.modelData.key))
         }
     }
     Repeater {

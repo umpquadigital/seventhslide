@@ -6,7 +6,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "display_list_model.hpp"
 #include "library_controller.hpp"
 #include "library_models.hpp"
 #include "line_map_model.hpp"
@@ -612,36 +611,6 @@ TEST_CASE("Service list snapshots carry every role by its QML name", "[app][serv
     CHECK(s.value(QStringLiteral("name")).toString() == QStringLiteral("Sunday"));
     CHECK(s.value(QStringLiteral("tags")).toStringList() == QStringList{QStringLiteral("Advent")});
     CHECK(s.value(QStringLiteral("isOpen")).typeId() == QMetaType::Bool);
-}
-
-TEST_CASE("DisplayListModel names a display by label, then name, then key", "[app][displays]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::app::DisplayListModel model;
-    model.set_displays({
-        QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")}},
-        QVariantMap{{QStringLiteral("key"), QStringLiteral("k2")}, {QStringLiteral("name"), QStringLiteral("Stage")}},
-        QVariantMap{{QStringLiteral("key"), QStringLiteral("k3")}, {QStringLiteral("name"), QStringLiteral("Hall")},
-                    {QStringLiteral("label"), QStringLiteral("Hall (left)")},
-                    {QStringLiteral("assignedOutput"), QStringLiteral("Main")}},
-    });
-    using M = seventhslide::app::DisplayListModel;
-    const auto at = [&model](int row, int role) { return model.data(model.index(row), role); };
-    REQUIRE(model.rowCount() == 3);
-    CHECK(at(0, M::NameRole).toString() == QStringLiteral("k1"));
-    CHECK(at(0, M::LabelRole).toString() == QStringLiteral("k1"));
-    CHECK(at(1, M::NameRole).toString() == QStringLiteral("Stage"));
-    CHECK(at(1, M::LabelRole).toString() == QStringLiteral("Stage"));
-    CHECK(at(2, M::LabelRole).toString() == QStringLiteral("Hall (left)"));
-    CHECK(at(2, M::KeyRole).toString() == QStringLiteral("k3"));
-    // Every role is text, so a delegate's required string properties always
-    // bind: a missing assigned output reads as "".
-    CHECK(at(0, M::AssignedOutputRole).toString().isEmpty());
-    for (const int role : {M::KeyRole, M::NameRole, M::LabelRole, M::AssignedOutputRole}) {
-        CHECK(at(0, role).typeId() == QMetaType::QString);
-    }
-    CHECK(at(2, M::AssignedOutputRole).toString() == QStringLiteral("Main"));
-    CHECK_FALSE(model.data(model.index(3), M::NameRole).isValid());
 }
 
 TEST_CASE("BibleListModel answers nameAt and idAt only for its rows", "[app][bibles]")

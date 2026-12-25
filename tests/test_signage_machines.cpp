@@ -7,7 +7,6 @@
 
 #include "session_facade_fixture.hpp"
 
-#include "display_list_model.hpp"
 #include "machine_destinations.hpp"
 #include "programs_controller.hpp"
 #include "signage_machines_controller.hpp"
@@ -86,10 +85,9 @@ QVariantList table_of(SignageMachinesController& machines, const QString& machin
 QStringList displays_of(SignageMachinesController& machines, const QString& machine)
 {
     machines.destinationEditor()->setMachine(machine);
-    const auto* displays = machines.destinationEditor()->displays();
     QStringList out;
-    for (int row = 0; row < displays->rowCount(); ++row) {
-        out << displays->data(displays->index(row), seventhslide::app::DisplayListModel::LabelRole).toString();
+    for (const auto& display : machines.destinationEditor()->displays()) {
+        out << display.toMap().value(QStringLiteral("label")).toString();
     }
     return out;
 }
@@ -265,6 +263,16 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
     lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
     lobby.hardware.decklink = {{"deck-0", "DeckLink Mini"}};
+    // A screen it has no label for goes by its key.
+    lobby.hardware.displays.push_back({"serial:L2", "", 1920, 1080});
+    record_lobby();
+    const auto screens = editor.displays();
+    REQUIRE(screens.size() == 2);
+    CHECK(screens[0].toMap()
+          == QVariantMap{{QStringLiteral("key"), QStringLiteral("serial:L1")},
+                         {QStringLiteral("label"), QStringLiteral("Lobby TV")}});
+    CHECK(screens[1].toMap().value(QStringLiteral("label")) == QStringLiteral("serial:L2"));
+    lobby.hardware.displays.pop_back();
     record_lobby();
     QSignalSpy changed(&editor, &MachineDestinations::changed);
 
