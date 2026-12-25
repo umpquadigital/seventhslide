@@ -147,17 +147,6 @@ constexpr double k_layout_share = 0.15;
     return taken;
 }
 
-/// A name in ``dir`` (whose names are ``taken``) for ``stem`` + ``extension``,
-/// taken from then on.
-[[nodiscard]] std::string claim_name(std::unordered_set<std::string>& taken,
-                                     std::string_view stem,
-                                     std::string_view extension)
-{
-    auto name = util::unique_file_name(stem, extension, taken);
-    taken.insert(util::to_lower(name));
-    return name;
-}
-
 /// The folder an export writes into: ``raw`` when it is one.
 [[nodiscard]] std::optional<fs::path> export_folder(const QString& raw)
 {
@@ -273,8 +262,10 @@ struct LaidOut {
     if (job.outputs.size() - job.lead_only > 1) {
         std::unordered_set<std::string> taken;
         for (std::size_t o = job.lead_only; o < job.outputs.size(); ++o) {
-            folders[o] = claim_name(taken, util::portable_file_name(job.outputs[o].name, "Output"), "")
-                         + "/";
+            const auto name =
+                util::unique_file_name(util::portable_file_name(job.outputs[o].name, "Output"), "", taken);
+            taken.insert(util::to_lower(name));
+            folders[o] = name + "/";
         }
     }
 
