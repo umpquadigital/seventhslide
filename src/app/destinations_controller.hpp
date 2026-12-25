@@ -20,7 +20,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <functional>
 #include <vector>
 
 namespace seventhslide::render {
@@ -125,13 +124,12 @@ private:
     /// label; turning a destination off changes the live state but paints
     /// nothing.
     enum class Refresh { None, LiveState, LiveStateAndRepaint };
-    /// The shared body of every set* call: refuse without a host, run
-    /// ``apply``, and on failure report the host's own message where it has
-    /// one, else ``failure``.
-    [[nodiscard]] QString apply_change(const QString& dest_id,
-                                       const std::function<bool()>& apply,
-                                       const QString& failure,
-                                       Refresh refresh);
+    /// The shared body of every set* call: refuse without a host, call its
+    /// ``method`` with ``dest_id`` and ``values``, and on failure report the
+    /// host's own message where it has one, else ``failure``.
+    template <class Method, class... Values>
+    [[nodiscard]] QString change(const QString& dest_id, const QString& failure, Refresh refresh,
+                                 Method method, const Values&... values);
 
     /// The output ``output_id``, or null.
     [[nodiscard]] const model::OutputConfig* find_output(const QString& output_id) const;
