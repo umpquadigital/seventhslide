@@ -87,12 +87,10 @@ class SideView : public QObject {
     Q_PROPERTY(bool liveSourceLost READ liveSourceLost NOTIFY liveSourceStateChanged)
 
 public:
-    SideView(session::Session& session, session::StackSide side, QObject* parent = nullptr);
-    ~SideView() override;
-
-    /// Where web pages are drawn and live sources received; set once by the
-    /// show.
-    void set_sources(WebSources& web, LiveSources& live);
+    /// ``web`` and ``live`` are where the show's web pages are drawn and its
+    /// live sources received; both outlive it.
+    SideView(session::Session& session, session::StackSide side, WebSources& web, LiveSources& live,
+             QObject* parent = nullptr);
 
     [[nodiscard]] session::StackSide side() const noexcept { return side_; }
     [[nodiscard]] bool preview() const noexcept { return side_ == session::StackSide::Preview; }
@@ -197,10 +195,9 @@ private:
 
     session::Session& session_;
     session::StackSide side_;
+    WebSources& web_sources_;
+    LiveSources& live_sources_;
     std::unique_ptr<LineMapModel> lines_;
-    /// Null until ``set_sources``.
-    WebSources* web_sources_ = nullptr;
-    LiveSources* live_sources_ = nullptr;
 };
 
 }  // namespace seventhslide::app
