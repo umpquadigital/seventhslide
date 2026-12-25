@@ -25,11 +25,12 @@ public:
  * copyright). A song with no verse order comes back with one.
  *
  * Verses are written in the order the lyrics hold them; a verse split by
- * forced breaks is written as lettered parts (``v1a``, ``v1b``), which the
- * reader joins again. Chords are ``<chord>`` elements, and formatting is
- * ``<tag>`` elements the file's ``<format>`` defines in this app's markup, so
- * other programs keep the words and what formatting they know. Theme chips
- * are left out of the verse order: the themes they name stay in the library.
+ * forced breaks is written as lettered parts (``v1a``, ``v1b``), or as parts of
+ * one name where its label names no verse type, which the reader joins again.
+ * Chords are ``<chord>`` elements, and formatting is ``<tag>`` elements the
+ * file's ``<format>`` defines in this app's markup, so other programs keep the
+ * words and what formatting they know. Theme chips are left out of the verse
+ * order: the themes they name stay in the library.
  *
  * The file passes OpenLyrics 0.8's schema, so what it cannot say is said
  * plainly: an author credited for neither words, music nor a translation

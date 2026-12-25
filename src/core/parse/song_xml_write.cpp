@@ -200,7 +200,7 @@ void keep_inline(pugi::xml_node node)
 /// The OpenLyrics name of ``verse``: its code (``v1``, ``c2``). A label that
 /// names no verse type keeps its own name, as a name token, where the reader
 /// cannot take it for one (it reads a name by its first letter); otherwise
-/// it is Other.
+/// it is Misc and a number, whose code is the verse order's ``misc``.
 [[nodiscard]] std::string verse_name(const LabelledVerse& verse, int& unnamed)
 {
     auto code = label_to_code(verse.label);
@@ -214,7 +214,7 @@ void keep_inline(pugi::xml_node node)
             return name;
         }
     }
-    return "o" + std::to_string(++unnamed);
+    return "Misc" + std::to_string(++unnamed);
 }
 
 /// The verse order as OpenLyrics names verses, without theme chips.
@@ -392,12 +392,14 @@ std::string write_song_xml(const model::Song& song, std::string_view created_in)
     for (const auto& verse : labelled_verses(song.lyrics)) {
         const auto name = verse_name(verse, unnamed);
         const auto parts = verse_parts(verse.content);
+        // The reader takes a part's letter off a type's code only. It joins
+        // parts that share a name, too.
+        const bool lettered = parts.size() > 1 && label_to_code(verse.label) != "misc";
         for (std::size_t p = 0; p < parts.size(); ++p) {
             auto node = lyrics.append_child("verse");
             // Past 26 parts the letters run out; the rest join the last.
             const auto part_name =
-                parts.size() == 1 ? name
-                                  : name + static_cast<char>('a' + std::min<std::size_t>(p, 25));
+                lettered ? name + static_cast<char>('a' + std::min<std::size_t>(p, 25)) : name;
             node.append_attribute("name") = part_name.c_str();
             auto lines = node.append_child("lines");
             for (std::size_t l = 0; l < parts[p].size(); ++l) {
