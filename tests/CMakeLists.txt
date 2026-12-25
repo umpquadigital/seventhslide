@@ -488,6 +488,7 @@ seventhslide_add_tests(ui QML
         test_color_picker.cpp
         test_convert_dialog.cpp
         test_dialog_field.cpp
+        test_download_dialog.cpp
         test_icon_provider.cpp
         test_modal_scrim.cpp
         test_reorder_js.cpp
