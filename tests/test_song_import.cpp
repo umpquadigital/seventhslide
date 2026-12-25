@@ -764,11 +764,10 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     song.ccli_song_number = "CCLI-22025";
     song.songbooks = {{{}, "45", "Slane"}};  // no songbook name
 
-    const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test", "2026-11-01T00:00:00Z");
+    const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test");
     INFO(xml);
     CHECK(xml.find("createdIn=\"SeventhSlide test\"") != std::string::npos);
     CHECK(xml.find("modifiedIn=\"SeventhSlide test\"") != std::string::npos);
-    CHECK(xml.find("modifiedDate=\"2026-11-01T00:00:00Z\"") != std::string::npos);
     CHECK(xml.find("<author type=\"words\">Ada</author>") != std::string::npos);
     CHECK(xml.find("arrangement") == std::string::npos);
     CHECK(xml.find("other") == std::string::npos);
@@ -781,7 +780,7 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     CHECK(xml.find("Slane") == std::string::npos);
     CHECK(xml.find("<verse name=\"Zed\">") != std::string::npos);
 
-    // Without a date, now (UTC).
+    // Written now (UTC), and by this app when no other is named.
     const Song plain{.title = "Now", .lyrics = "Words"};
     const auto now = seventhslide::parse::write_song_xml(plain);
     const auto at = now.find("modifiedDate=\"");
