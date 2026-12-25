@@ -288,7 +288,7 @@ void LibraryRegistry::load()
             refuse("lists a library without its id or folder");
             return;
         }
-        if (id_taken(entry->id)) {
+        if (find(entry->id) != nullptr) {
             refuse("lists the library \"" + entry->id + "\" twice");
             return;
         }
@@ -329,22 +329,6 @@ const LibraryEntry* LibraryRegistry::active() const
     return active_id_.empty() ? nullptr : find(active_id_);
 }
 
-bool LibraryRegistry::id_taken(std::string_view id) const
-{
-    return find(id) != nullptr;
-}
-
-std::string LibraryRegistry::unique_id(std::string_view base) const
-{
-    const auto slug = id_slug(base);
-    for (int n = 1;; ++n) {
-        auto candidate = nth_id(slug, n);
-        if (!id_taken(candidate)) {
-            return candidate;
-        }
-    }
-}
-
 bool LibraryRegistry::root_taken(const fs::path& root) const
 {
     const auto target = normalized(root);
@@ -364,7 +348,7 @@ void LibraryRegistry::ensure_default()
         // else in the data directory is mistaken for this library's media.
         entries_.push_back(LibraryEntry{
             std::string{k_default_library_id},
-            std::string{k_default_library_name},
+            "Default library",
             data_dir_ / std::string{k_libraries_dirname} / std::string{k_default_library_id},
         });
         changed = true;
@@ -384,7 +368,7 @@ LibraryResult LibraryRegistry::set_active(std::string_view id)
         return LibraryResult::failure("Unknown library");
     }
     if (active_id_ == id) {
-        return LibraryResult::success(std::string{id});
+        return {};
     }
     const auto previous = std::exchange(active_id_, std::string{id});
     // Held, it is this run's alone.
@@ -392,7 +376,7 @@ LibraryResult LibraryRegistry::set_active(std::string_view id)
         active_id_ = previous;
         return not_saved();
     }
-    return LibraryResult::success(active_id_);
+    return {};
 }
 
 LibraryResult LibraryRegistry::create(std::string_view name)
@@ -409,7 +393,7 @@ LibraryResult LibraryRegistry::create(std::string_view name)
     for (int n = 1;; ++n) {
         auto id = nth_id(slug, n);
         auto root = parent / id;
-        if (id_taken(id) || root_taken(root)) {
+        if (find(id) != nullptr || root_taken(root)) {
             continue;
         }
         std::error_code ec;
@@ -441,7 +425,12 @@ LibraryResult LibraryRegistry::attach(const fs::path& root, std::string_view nam
     if (clean.empty()) {
         clean = "Library";
     }
-    return add_entry(LibraryEntry{unique_id(clean), clean, normalized(root)}, "Could not use");
+    const auto slug = id_slug(clean);
+    int n = 1;
+    while (find(nth_id(slug, n)) != nullptr) {
+        ++n;
+    }
+    return add_entry(LibraryEntry{nth_id(slug, n), clean, normalized(root)}, "Could not use");
 }
 
 LibraryResult LibraryRegistry::add_entry(LibraryEntry entry, std::string_view could_not)
@@ -496,7 +485,7 @@ LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name
         return LibraryResult::failure("Unknown library");
     }
     if (it->name == clean) {
-        return LibraryResult::success(it->id);
+        return {};
     }
     const auto previous = it->name;
     it->name = clean;
@@ -504,7 +493,7 @@ LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name
         it->name = previous;
         return not_saved();
     }
-    return LibraryResult::success(it->id);
+    return {};
 }
 
 LibraryResult LibraryRegistry::remove(std::string_view id)
@@ -529,7 +518,7 @@ LibraryResult LibraryRegistry::remove(std::string_view id)
         entries_.insert(entries_.begin() + position, std::move(backup));
         return not_saved();
     }
-    return LibraryResult::success(std::string{id});
+    return {};
 }
 
 bool LibraryRegistry::owns_folder(std::string_view id) const

@@ -8,7 +8,7 @@ namespace seventhslide::library {
 
 std::filesystem::path computer_key_file(const std::filesystem::path& data_dir)
 {
-    return data_dir / std::string{k_computer_key_filename};
+    return data_dir / "computer_key.pem";
 }
 
 crypto::SigningKey load_computer_key(const std::filesystem::path& data_dir)

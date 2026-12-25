@@ -33,8 +33,6 @@ inline constexpr std::string_view k_libraries_dirname = "libraries";
 /// Id of the library every install starts with, rooted at
 /// ``<data dir>/libraries/default``.
 inline constexpr std::string_view k_default_library_id = "default";
-/// Name given to that library when the registry is first written.
-inline constexpr std::string_view k_default_library_name = "Default library";
 
 /// ``<root>/sync``: the files the computers trade to keep the library in sync
 /// (each computer's change files, the snapshots), as ``sync::FolderStore``
@@ -108,6 +106,7 @@ struct LibraryEntry {
 /// Outcome of a mutating registry call. Empty ``error`` means success.
 struct LibraryResult {
     std::string error;
+    /// The new library's, from ``create`` and ``attach``.
     std::string id;
 
     [[nodiscard]] bool ok() const noexcept { return error.empty(); }
@@ -182,9 +181,6 @@ public:
     [[nodiscard]] bool owns_folder(std::string_view id) const;
 
 private:
-    [[nodiscard]] bool id_taken(std::string_view id) const;
-    /// The first of ``base``'s ids (``slug``, ``slug-2``, ...) no entry has.
-    [[nodiscard]] std::string unique_id(std::string_view base) const;
     [[nodiscard]] bool root_taken(const std::filesystem::path& root) const;
     /// Make ``entry``'s folders and register it. A failure leaves nothing
     /// behind: the folders made just now go, never anything that was there.
