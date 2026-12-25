@@ -395,9 +395,7 @@ ParsedBible read_osis(pugi::xml_node root)
     ParsedBible out;
     const auto text = find_osis_text(root);
     read_header(text, out);
-    if (text) {
-        out.verses = VerseReader{}.read(text);
-    }
+    out.verses = VerseReader{}.read(text);
     return out;
 }
 
