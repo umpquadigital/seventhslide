@@ -320,10 +320,13 @@ try {
 
 QString OutputSettingsController::reorderOutputs(const QStringList& ordered_names)
 try {
-    if (const auto why = model::reorder_outputs(session_.outputs(), ids_from_list(ordered_names)); !why.empty()) {
+    // The session takes the new order once it is saved.
+    auto outputs = session_.outputs();
+    if (const auto why = model::reorder_outputs(outputs, ids_from_list(ordered_names)); !why.empty()) {
         return QString::fromStdString(why);
     }
-    save_outputs();
+    setup_.save_outputs(outputs);
+    session_.outputs() = std::move(outputs);
     emit outputsEdited();
     return {};
 } catch (const std::exception& ex) {
