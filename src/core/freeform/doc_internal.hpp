@@ -24,4 +24,13 @@ void pad_map(Deck& deck, int cue_count);
 /// owed to the next.
 [[nodiscard]] bool continues_line(const Deck& deck, const Cue& cue, bool& owed);
 
+/// The bold, italic and underline a line of a box takes: the box's, or for a
+/// follow cue the upcoming ones the box sets.
+struct LineFlags {
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+};
+[[nodiscard]] LineFlags line_flags(const Object& obj, bool upcoming);
+
 } // namespace seventhslide::freeform
