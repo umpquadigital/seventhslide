@@ -907,7 +907,8 @@ TEST_CASE("A clock is offered every timer by name, and follows one in one step",
     REQUIRE(objects->followTimer(QStringLiteral("service/Welcome")).isEmpty());
     CHECK(offered().size() == 5);
     CHECK(offered().contains(QStringLiteral("service/Welcome")));
-    CHECK(objects->clockText(objects->selection()) == QStringLiteral("5:00"));
+    CHECK(objects->clockText(objects->selectedIds().front()) == QStringLiteral("5:00"));
+    CHECK(objects->clockText(QStringLiteral("no-such-object")).isEmpty());
 }
 
 TEST_CASE("The slide editor's ribbon takes its effects and limits from the session",

@@ -198,20 +198,10 @@ QString SlideObjectsSession::clock_text(const canvas::Object& clock) const
         time.hour(), time.minute(), time.second(), clock.clock_24h, clock.clock_seconds));
 }
 
-QString SlideObjectsSession::clockText(const QVariantMap& clock) const
+QString SlideObjectsSession::clockText(const QString& object_id) const
 {
-    const auto text = [&](const char* key) {
-        return clock.value(QLatin1StringView(key)).toString().toStdString();
-    };
-    canvas::Object object;
-    object.type = canvas::ObjectType::Clock;
-    object.clock_mode = canvas::from_string<canvas::ClockMode>(text("clock_mode"));
-    object.clock_24h = clock.value(QStringLiteral("clock_24h")).toBool();
-    object.clock_seconds = clock.value(QStringLiteral("clock_seconds")).toBool();
-    object.clock_timer.follows = canvas::from_string<canvas::ClockFollows>(text("clock_follows"));
-    object.clock_timer.name = text("clock_timer_name");
-    object.clock_timer.at_end = canvas::from_string<canvas::ClockEnd>(text("clock_at_end"));
-    return clock_text(object);
+    const auto* clock = canvas_->find_object(object_id.toStdString());
+    return clock != nullptr ? clock_text(*clock) : QString();
 }
 
 namespace {
@@ -228,13 +218,12 @@ QString timer_choice(canvas::ClockFollows follows, const QString& name)
 
 QString SlideObjectsSession::clockTimer() const
 {
-    const auto sel = selection();
-    const auto follows = canvas::from_string<canvas::ClockFollows>(
-        sel.value(QStringLiteral("clock_follows")).toString().toStdString());
-    const auto name = sel.value(QStringLiteral("clock_timer_name")).toString();
+    const auto* selected = canvas_->selected_object();
+    const auto timer_ref = selected != nullptr ? selected->clock_timer : canvas::ClockTimer{};
+    const auto follows = timer_ref.follows;
     if (timers_ && follows != canvas::ClockFollows::ServiceStart) {
         // Spelled as the timer is, for the list to have it.
-        const auto key = db::timer_name_key(name.toStdString());
+        const auto key = db::timer_name_key(timer_ref.name);
         for (const auto& timer : timers_->timers()) {
             if (timer.service_id.has_value() == (follows == canvas::ClockFollows::Service)
                 && db::timer_name_key(timer.name) == key) {
@@ -242,7 +231,7 @@ QString SlideObjectsSession::clockTimer() const
             }
         }
     }
-    return timer_choice(follows, name);
+    return timer_choice(follows, QString::fromStdString(timer_ref.name));
 }
 
 QVariantList SlideObjectsSession::clockTimers() const
@@ -389,16 +378,8 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
 {
     QVariantList out;
     if (owner_.text_theme_mode()) {
-        std::vector<const theme::Element*> els;
         for (const auto& el : owner_.theme_editor_.current()) {
-            els.push_back(&el);
-        }
-        std::stable_sort(els.begin(), els.end(), [](const theme::Element* a,
-                                                    const theme::Element* b) {
-            return a->object.z < b->object.z;
-        });
-        for (const auto* el : els) {
-            out.push_back(element_map(*el));
+            out.push_back(element_map(el));
         }
         return out;
     }
@@ -407,13 +388,6 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
     if (!slide) {
         return out;
     }
-    std::vector<const freeform::Object*> objs;
-    objs.reserve(slide->objects.size());
-    for (const auto& obj : slide->objects) {
-        objs.push_back(&obj);
-    }
-    std::stable_sort(objs.begin(), objs.end(),
-                     [](const freeform::Object* a, const freeform::Object* b) { return a->z < b->z; });
     const auto& doc = editor.document();
     const auto sections = doc.line_control ? freeform::cue_sections(doc.cues)
                                            : freeform::CueSections{};
@@ -423,25 +397,25 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
     const std::vector<int> empty_map;
     const auto& line_to_slide = deck ? deck->line_to_slide : empty_map;
     const int cue_index = editor.cue_index();
-    for (const auto* obj : objs) {
-        QVariantMap m = object_map(*obj);
+    for (const auto& obj : slide->objects) {
+        QVariantMap m = object_map(obj);
         // The canvas shows what the object will read on screen, so an
         // indicator, a clock and a cue-linked text box resolve here; the
         // sidebar edits the stored text instead.
         std::string text;
-        if (obj->type == freeform::ObjectType::Indicator) {
+        if (obj.type == freeform::ObjectType::Indicator) {
             const auto items = scene::resolve_indicator_items(
                 {.codes = sections.codes,
                  .line_section = sections.cue_section,
                  .line_to_slide = line_to_slide},
                 cue_index, slide_index, slide_count,
-                canvas::indicator_look(*obj));
-            text = scene::format_indicator_markup(items, obj->indicator_gap);
-        } else if (obj->type == freeform::ObjectType::Clock) {
-            text = clock_text(*obj).toStdString();
-        } else if (obj->type == freeform::ObjectType::Text && obj->cue_linked && doc.line_control
+                canvas::indicator_look(obj));
+            text = scene::format_indicator_markup(items, obj.indicator_gap);
+        } else if (obj.type == freeform::ObjectType::Clock) {
+            text = clock_text(obj).toStdString();
+        } else if (obj.type == freeform::ObjectType::Text && obj.cue_linked && doc.line_control
                    && deck) {
-            auto resolved = freeform::resolved_object_text(doc, *deck, slide_index, *obj,
+            auto resolved = freeform::resolved_object_text(doc, *deck, slide_index, obj,
                                                            owner_.previews_.measurer(), cue_index);
             text = std::move(resolved.markup);
             if (std::ranges::any_of(resolved.gaps_above, [](int gap) { return gap > 0; })) {
@@ -453,7 +427,7 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
             }
             m.insert(QStringLiteral("paragraph"), to_qvariant(nlohmann::json(resolved.paragraph)));
         } else {
-            text = obj->text;
+            text = obj.text;
         }
         m.insert(QStringLiteral("text"), QString::fromStdString(text));
         out.push_back(m);

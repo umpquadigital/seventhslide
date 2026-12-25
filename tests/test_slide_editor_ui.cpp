@@ -534,7 +534,7 @@ TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "
     CHECK(w.shown("sideClockTimer").toString() == QStringLiteral("library/Doors"));
     CHECK(visible("sideClockAtEnd"));
     CHECK(visible("sideClockOverColor"));
-    CHECK(w.objects()->clockText(w.selection()) == QStringLiteral("10:00"));
+    CHECK(w.objects()->clockText(w.objects()->selectedIds().front()) == QStringLiteral("10:00"));
 }
 
 TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as the output does",
