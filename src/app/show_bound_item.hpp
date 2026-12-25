@@ -3,7 +3,8 @@
 // The items that draw a show: the live pictures in the Controller's wells and
 // the output cards' previews. Each takes the show's console as a typed
 // ``show`` property, follows what it needs of it while it holds it, and
-// draws again when it changes. The show's counterpart of SessionBoundItem.
+// draws again when it changes. The show's counterpart of
+// SessionBoundPaintedItem.
 
 #include "bound_link.hpp"
 

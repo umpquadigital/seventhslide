@@ -772,7 +772,7 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
 
     ShownThumb thumb;
     thumb.setSourceKey(QStringLiteral("ndi:STAGE (Camera 1)"));
-    QSignalSpy changed(&thumb, &seventhslide::app::SessionBoundItem::sessionChanged);
+    QSignalSpy changed(&thumb, &seventhslide::app::LiveThumbItem::sessionChanged);
     thumb.setSession(&first);
     CHECK(changed.size() == 1);
     // No still taken yet: nothing shown, and no size.
