@@ -213,42 +213,36 @@ TEST_CASE("Service browser's search takes a character beyond the basic plane int
 
 TEST_CASE("Service browser lists the services a tag's count counted", "[app][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    ServiceListModel list;
-    ServiceBrowser browser;
+    Fixture f;
     // Tags are told apart as core tells them apart: letters outside ASCII by
     // their case too.
-    list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Église"}),
-                       service(2, "Two", "2026-03-07T12:00:00", {"église"})});
-    browser.setServices(&list);
-    REQUIRE(browser.tags().size() == 2);
-    browser.setFilterTags({QStringLiteral("Église")});
-    CHECK(browser.shownIds() == QVariantList{qint64(1)});
+    f.list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Église"}),
+                         service(2, "Two", "2026-03-07T12:00:00", {"église"})});
+    REQUIRE(f.browser.tags().size() == 2);
+    f.browser.setFilterTags({QStringLiteral("Église")});
+    CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
 }
 
 TEST_CASE("Service browser narrowed to several tags lists the services with every one",
           "[app][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    ServiceListModel list;
-    ServiceBrowser browser;
-    list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Youth", "Communion"}),
-                       service(2, "Two", "2026-03-07T12:00:00", {"Youth"}),
-                       service(3, "Three", "2026-03-07T13:00:00", {"communion"})});
-    browser.setServices(&list);
-    browser.setFilterTags({QStringLiteral("youth"), QStringLiteral("Communion")});
-    CHECK(browser.shownIds() == QVariantList{qint64(1)});
+    Fixture f;
+    f.list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Youth", "Communion"}),
+                         service(2, "Two", "2026-03-07T12:00:00", {"Youth"}),
+                         service(3, "Three", "2026-03-07T13:00:00", {"communion"})});
+    f.browser.setFilterTags({QStringLiteral("youth"), QStringLiteral("Communion")});
+    CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
     // With a search as well, both narrow.
-    browser.setSearch(QStringLiteral("two"));
-    CHECK(browser.shownIds().isEmpty());
-    browser.setSearch({});
-    browser.setFilterTags({QStringLiteral("Communion")});
-    CHECK(browser.shownIds() == QVariantList{qint64(1), qint64(3)});
+    f.browser.setSearch(QStringLiteral("two"));
+    CHECK(f.browser.shownIds().isEmpty());
+    f.browser.setSearch({});
+    f.browser.setFilterTags({QStringLiteral("Communion")});
+    CHECK(f.browser.shownIds() == QVariantList{qint64(1), qint64(3)});
     // A tag no service has: none.
-    browser.setFilterTags({QStringLiteral("Easter")});
-    CHECK(browser.shownIds().isEmpty());
-    browser.setFilterTags({});
-    CHECK(browser.count() == 3);
+    f.browser.setFilterTags({QStringLiteral("Easter")});
+    CHECK(f.browser.shownIds().isEmpty());
+    f.browser.setFilterTags({});
+    CHECK(f.browser.count() == 3);
 }
 
 TEST_CASE("Service browser marks today as the current date unless told", "[app][services]")
