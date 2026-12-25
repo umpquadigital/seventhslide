@@ -491,7 +491,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     const auto selected = [&](const char* text) {
         return visible_text_under(window_item, QString::fromLatin1(text)) != nullptr;
     };
-    REQUIRE(wait_until([&] { return selected("2 of 2 selected"); }, 5000));
+    REQUIRE(wait_until([&] { return selected("2 of 3"); }, 5000));
     // The rows come once the list has laid out the files read.
     REQUIRE(seventhslide::test::wait_until(
         [&] { return visible_text_under(list, QStringLiteral("Sunday set.pro")) != nullptr; }));
@@ -501,20 +501,20 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
 
     // The unreadable row cannot be checked; a song's row can be unchecked.
     click(w, centre_of(row_of(list, 0)));
-    CHECK(selected("2 of 2 selected"));
+    CHECK(selected("2 of 3"));
     click(w, centre_of(row_of(list, 1)));
-    CHECK(selected("1 of 2 selected"));
+    CHECK(selected("1 of 3"));
 
-    // "All songs": all, then none, which Import cannot take.
+    // The box on the bar: all, then none, which Import cannot take.
     auto* all = window->findChild<QQuickItem*>(QStringLiteral("songImportAll"));
     REQUIRE(all != nullptr);
     click(w, centre_of(all));
-    CHECK(selected("2 of 2 selected"));
+    CHECK(selected("2 of 3"));
     click(w, centre_of(all));
-    CHECK(selected("0 of 2 selected"));
+    CHECK(selected("0 of 3"));
     CHECK_FALSE(window->property("acceptEnabled").toBool());
     click(w, centre_of(row_of(list, 2)));
-    CHECK(selected("1 of 2 selected"));
+    CHECK(selected("1 of 3"));
 
     // Import saves what is checked, once.
     REQUIRE(QMetaObject::invokeMethod(window, "submit"));
@@ -1572,6 +1572,122 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(QTest::qWaitFor([&] { return model->rowCount() == before + 1; }, 10000));
     CHECK_FALSE(window->property("open").toBool());
+    ui.check_no_warnings();
+}
+
+// What the Import window asks of a service's package: where it goes, and an
+// output for its items, those that no output here fits first.
+TEST_CASE("The Import window asks where a service and its items go", "[ui][library-tools]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 1));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isFreeform");
+    REQUIRE(QMetaObject::invokeMethod(browser, "freeformImportDialog"));
+    QObject* window = need_qml_object(browser, "FreeformImportDialog");
+    auto* card = qobject_cast<QQuickItem*>(window);
+    REQUIRE(card != nullptr);
+    const auto shown = [&](const char* text) {
+        return visible_text_under(card, QString::fromUtf8(text)) != nullptr;
+    };
+
+    const auto item = [](int index, const char* name, const char* refusal) {
+        return QVariantMap{{"index", index}, {"name", QString::fromLatin1(name)}, {"preview", QString()},
+                           {"refusal", QString::fromLatin1(refusal)}};
+    };
+    const QVariantList choices{QVariantMap{{"id", "a"}, {"name", "Main"}, {"size", QStringLiteral("1920×1080")}}};
+    const QVariantMap main{{"name", "Projector"}, {"shape", "16:9"}, {"choices", choices}, {"suggested", "a"}};
+    const QVariantMap wall{{"name", "Wall"}, {"shape", "32:9"}, {"choices", QVariantList{}}, {"suggested", ""}};
+    const QVariantMap service{{"name", "Easter Sunday"}, {"notes", QStringList{"No stack."}}};
+    QVariantMap summary{{"defaultFolderName", "Easter"},
+                        {"items", QVariantList{item(0, "Welcome", ""), item(1, "Notices", "It is damaged.")}},
+                        {"outputs", QVariantList{main, wall}},
+                        {"notIncluded", QStringList{}},
+                        {"service", service}};
+    const auto show = [&] {
+        REQUIRE(QMetaObject::invokeMethod(window, "show", Q_ARG(QVariant, summary)));
+        laid_out(ui.window());
+    };
+    show();
+    CHECK(shown("Easter Sunday"));
+    CHECK(shown("1 of 2"));
+    CHECK(shown("It is damaged."));
+    CHECK(shown("No 32:9 output"));
+    CHECK(shown("No stack."));
+    const auto rows = window->property("outputRows").toList();
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].toMap().value(QStringLiteral("place")).toInt() == 1);
+    CHECK(rows[1].toMap().value(QStringLiteral("place")).toInt() == 0);
+
+    // Both to begin with; the services alone need no folder.
+    CHECK(window->property("addService").toBool());
+    CHECK(window->property("addItems").toBool());
+    auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
+    REQUIRE(folder != nullptr);
+    CHECK(folder->isVisible());
+    auto* add_to = window->findChild<QObject*>(QStringLiteral("freeformImportAddTo"));
+    REQUIRE(add_to != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 0)));
+    CHECK(window->property("addService").toBool());
+    CHECK_FALSE(window->property("addItems").toBool());
+    CHECK_FALSE(folder->isVisible());
+    REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 1)));
+    CHECK_FALSE(window->property("addService").toBool());
+    CHECK(window->property("addItems").toBool());
+
+    // Items need an output; the service without them needs none.
+    CHECK(window->property("acceptEnabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(window, "choose", Q_ARG(QVariant, 0), Q_ARG(QVariant, QString())));
+    CHECK_FALSE(window->property("acceptEnabled").toBool());
+    CHECK(shown("Choose at least one output."));
+    auto* ticks = window->findChild<QObject*>(QStringLiteral("freeformImportTicks"));
+    REQUIRE(ticks != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(ticks, "setAll", Q_ARG(QVariant, false)));
+    CHECK_FALSE(window->property("acceptEnabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 2)));
+    CHECK(window->property("acceptEnabled").toBool());
+
+    // With no output here that fits, the service can come without its items.
+    const char* const without = "Untick the items to import the service without them.";
+    summary.insert(QStringLiteral("outputs"), QVariantList{wall});
+    show();
+    CHECK_FALSE(window->property("acceptEnabled").toBool());
+    CHECK(shown(without));
+    REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 1)));
+    CHECK_FALSE(shown(without));
+
+    // Items that cannot come leave only the service to add.
+    summary.insert(QStringLiteral("items"), QVariantList{item(0, "Notices", "It is damaged.")});
+    show();
+    CHECK(window->property("acceptEnabled").toBool());
+    CHECK_FALSE(folder->isVisible());
+
+    // Many outputs scroll with the rows above them; the card grows no taller.
+    QVariantList many;
+    for (int i = 0; i < 12; ++i) {
+        many.push_back(main);
+    }
+    summary.insert(QStringLiteral("items"), QVariantList{item(0, "Welcome", ""), item(1, "Notices", "")});
+    summary.insert(QStringLiteral("outputs"), many);
+    show();
+    auto* side = window->findChild<QQuickItem*>(QStringLiteral("freeformImportSide"));
+    REQUIRE(side != nullptr);
+    CHECK(side->height() < 480);
+    CHECK(side->property("contentHeight").toDouble() > side->height());
+
+    // One item alone is named, with no list to tick.
+    summary.remove(QStringLiteral("service"));
+    summary.insert(QStringLiteral("items"), QVariantList{item(0, "Welcome", "")});
+    summary.insert(QStringLiteral("outputs"), QVariantList{main});
+    show();
+    CHECK(shown("Welcome"));
+    CHECK(shown("Output"));
+    CHECK_FALSE(ticks->property("visible").toBool());
+    CHECK(window->property("acceptEnabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(window, "close"));
     ui.check_no_warnings();
 }
 

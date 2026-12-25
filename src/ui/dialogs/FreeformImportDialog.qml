@@ -1,17 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import SeventhSlide
 
 // Import a Freeform file (.ssff, .ssfb) or a service's package (.zip):
 // ``start`` asks which file, session.freeformImport reads it, and this shows
-// what it holds. Each item to bring, ticked to begin with; where each of the
-// file's outputs goes here, among the outputs of exactly its shape, or Don't
-// import; the folder the items go in; and for a file with a service, whether
-// to add the service and its items. Import brings what was chosen; Cancel
-// brings nothing.
+// what it holds: its items to tick, unless it is one item alone, and beside
+// them where they go. A service goes to the services, its items to the
+// Freeform library, or both; the items go in a folder, and each of the file's
+// outputs to one here of exactly its shape, or Don't import. Import brings
+// what was chosen; Cancel brings nothing.
 AppDialog {
     id: root
 
@@ -22,18 +23,31 @@ AppDialog {
     /// Each file output's target here, by place: an output id, or "".
     property var mapping: []
     property string folderName: ""
-    property bool addService: true
-    property bool addItems: true
+    /// Where a service and its items go: 0 the services, 1 the Freeform
+    /// library, 2 both.
+    property int addTo: 2
+    readonly property bool addService: !!root.service && root.addTo !== 1
+    readonly property bool addItems: !root.service || root.addTo !== 0
     /// The read or import this window waits for.
     property int readRequest: -1
     property int importRequest: -1
 
     readonly property var items: root.summary.items ?? []
-    readonly property alias importable: itemTicks.tickable
-    /// The ``index`` of each item ticked.
     readonly property alias chosen: itemTicks.chosen
     readonly property var fileOutputs: root.summary.outputs ?? []
     readonly property var service: root.summary.service ?? null
+    /// One item and no service: named, with nothing to tick.
+    readonly property bool single: root.items.length === 1 && !root.service
+    readonly property bool listed: root.items.length > 0 && !root.single
+    /// Its one output is a row of its own, not a list of outputs.
+    readonly property bool oneOutput: root.single && root.fileOutputs.length === 1
+    /// The file's outputs with their ``place`` in it, first those that no
+    /// output here fits.
+    readonly property var outputRows: {
+        const all = root.fileOutputs.map((o, place) => Object.assign({ place: place }, o))
+        return all.filter(o => o.choices.length === 0).concat(all.filter(o => o.choices.length > 0))
+    }
+    readonly property int fieldW: root.listed ? Style.fieldMediumW : Style.fieldLongW
     readonly property bool anyOutput: root.mapping.some(id => id.length > 0)
 
     /// What an import came to: ``importFinished``' result, when it worked.
@@ -58,12 +72,14 @@ AppDialog {
     }
 
     function show(summary) {
+        // The last file's targets go before its outputs do.
+        root.mapping = []
         root.summary = summary
         itemTicks.reset()
         root.mapping = (summary.outputs ?? []).map(o => o.suggested)
         root.folderName = summary.defaultFolderName ?? ""
-        root.addService = !!summary.service
-        root.addItems = true
+        root.addTo = 2
+        side.contentY = 0
         root.open = true
     }
 
@@ -94,27 +110,13 @@ AppDialog {
         return lines.concat(result.notes ?? []).join("\n")
     }
 
-    readonly property string addsText: {
-        const parts = []
-        if (root.summary.pictures > 0)
-            parts.push(qsTr("%n picture(s)", "", root.summary.pictures))
-        if (root.summary.videos > 0)
-            parts.push(qsTr("%n video(s)", "", root.summary.videos))
-        if (root.summary.fonts > 0)
-            parts.push(qsTr("%n font(s)", "", root.summary.fonts))
-        if (parts.length === 0)
-            return ""
-        return qsTr("Brings up to %1 (%2).").arg(parts.join(", ")).arg(root.summary.bytesText ?? "")
-    }
-
     title: root.service ? qsTr("Import service") : qsTr("Import Freeform")
-    cardWidth: Style.modalWidestW
-    maxCardHeight: Math.min(720, root.height - 80)
+    cardWidth: root.listed ? Style.modalWidestW : Style.modalWideW
+    maxCardHeight: Math.min(480, root.height - 80)
     closeOnScrim: false
     acceptLabel: qsTr("Import")
     // Items need an output to land on; a service's other rows need none.
-    acceptEnabled: (root.addItems || root.addService)
-                   && (root.chosen.length > 0 ? root.anyOutput : root.addService && !!root.service)
+    acceptEnabled: root.chosen.length > 0 ? root.anyOutput : root.addService
     onAccepted: {
         root.importRequest = root.session.freeformImport.importRead({
             items: root.chosen,
@@ -151,136 +153,193 @@ AppDialog {
         }
     }
 
-    // Items.
-    GroupHeading {
+    /// Where an output of the file goes here, or that none here has its shape.
+    component OutputRow: SettingRow {
+        id: outputRow
+        required property var modelData
+
+        label: root.oneOutput ? qsTr("Output") : outputRow.modelData.name || outputRow.modelData.shape
+
+        OptionField {
+            objectName: "freeformImportOutput" + outputRow.modelData.place
+            visible: outputRow.modelData.choices.length > 0
+            implicitWidth: root.fieldW
+            value: root.mapping[outputRow.modelData.place] ?? ""
+            options: outputRow.modelData.choices.map(c => ({
+                value: c.id,
+                label: c.name,
+                note: root.takenBy(outputRow.modelData.place, c.id).length > 0
+                      ? qsTr("for %1").arg(root.takenBy(outputRow.modelData.place, c.id)) : c.size
+            })).concat([{ value: "", label: qsTr("Don't import"), note: "" }])
+            onPicked: function (value) { root.choose(outputRow.modelData.place, value) }
+        }
+        Text {
+            visible: outputRow.modelData.choices.length === 0
+            width: root.fieldW
+            height: Style.controlH
+            verticalAlignment: Text.AlignVCenter
+            text: qsTr("No %1 output").arg(outputRow.modelData.shape)
+            color: Style.textWarning
+            font.pixelSize: Style.fontSmall
+        }
+    }
+
+    component Warning: NoteText {
+        width: parent ? parent.width : implicitWidth
+        topPadding: 10
+    }
+
+    RowLayout {
         Layout.fillWidth: true
-        visible: root.items.length > 0
-        topGap: 0
-        text: qsTr("Items")
-        note: root.importable.length > 1
-              ? qsTr("%1 of %2").arg(root.chosen.length).arg(root.importable.length) : ""
-    }
+        Layout.fillHeight: true
+        spacing: 14
 
-    TickList {
-        id: itemTicks
-        objectName: "freeformImportTicks"
-        rows: root.items.map(item => ({
-            key: item.index,
-            tickable: !item.refusal,
-            title: item.name,
-            subtitle: item.refusal || item.folder,
-            subtitleInk: item.refusal ? Style.textWarning : Style.textCaption,
-            picture: item.preview
-        }))
-        allLabel: qsTr("All items")
-        allFrom: 2
-        // Takes what the card can spare, so a short window squeezes the list.
-        minListHeight: 60
-        maxListHeight: 240
-        allName: "freeformImportAll"
-        listName: "freeformImportItems"
-    }
+        TickList {
+            id: itemTicks
+            objectName: "freeformImportTicks"
+            visible: root.listed
+            title: qsTr("Items")
+            rows: root.items.map(item => ({
+                key: item.index,
+                tickable: !item.refusal,
+                title: item.name,
+                subtitle: item.refusal,
+                subtitleInk: Style.textWarning,
+                picture: item.preview
+            }))
+            allName: "freeformImportAll"
+            listName: "freeformImportItems"
+        }
 
-    // Outputs.
-    GroupHeading {
-        Layout.fillWidth: true
-        text: qsTr("Outputs")
-        note: qsTr("Each goes to an output here of exactly its shape.")
-    }
+        // Where it goes, in one column that scrolls when the card is too short.
+        Flickable {
+            id: side
+            objectName: "freeformImportSide"
+            Layout.fillWidth: !root.listed
+            Layout.fillHeight: true
+            Layout.preferredWidth: 310 + Style.scrollGutter(side)
+            Layout.preferredHeight: sideColumn.implicitHeight
+            contentWidth: side.width - Style.scrollGutter(side)
+            contentHeight: sideColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            ScrollBar.vertical: AppScrollBar { stickyGutter: false }
 
-    Repeater {
-        model: root.fileOutputs
+            Column {
+                id: sideColumn
+                width: side.contentWidth
 
-        delegate: FormRow {
-            id: outputRow
-            required property var modelData
-            required property int index
+                GroupList {
+                    width: parent.width
 
-            Layout.fillWidth: true
-            label: qsTr("%1 · %2 · %3").arg(outputRow.modelData.name).arg(outputRow.modelData.size)
-                                        .arg(outputRow.modelData.shape)
-            hint: outputRow.modelData.choices.length === 0
-                  ? qsTr("This library has no output of its shape.") : ""
-            hintInk: Style.textWarning
+                    GroupRow {
+                        id: itemRow
+                        readonly property var item: root.single ? root.items[0] : ({})
+                        visible: root.single
 
-            OptionField {
-                objectName: "freeformImportOutput" + outputRow.index
-                implicitWidth: Style.fieldLongW
-                value: root.mapping[outputRow.index] ?? ""
-                options: outputRow.modelData.choices.map(c => ({
-                    value: c.id,
-                    label: c.label,
-                    note: root.takenBy(outputRow.index, c.id).length > 0
-                          ? qsTr("for %1").arg(root.takenBy(outputRow.index, c.id)) : ""
-                })).concat([{ value: "", label: qsTr("Don't import"), note: "" }])
-                onPicked: function (value) { root.choose(outputRow.index, value) }
+                        Image {
+                            visible: !!itemRow.item.preview
+                            Layout.preferredWidth: 64
+                            Layout.preferredHeight: 36
+                            source: itemRow.item.preview ?? ""
+                            sourceSize.height: 72
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Text {
+                                Layout.fillWidth: true
+                                text: itemRow.item.name ?? ""
+                                color: Style.textBright
+                                font.pixelSize: Style.fontBody
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: text.length > 0
+                                text: itemRow.item.refusal ?? ""
+                                color: Style.textWarning
+                                font.pixelSize: Style.fontSmall
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+                    SettingRow {
+                        visible: !!root.service
+                        label: qsTr("Service")
+                        Text {
+                            width: Math.min(implicitWidth, root.fieldW)
+                            text: root.service ? root.service.name : ""
+                            color: Style.textBright
+                            font.pixelSize: Style.fontBody
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    SettingRow {
+                        visible: !!root.service && itemTicks.tickable.length > 0
+                        label: qsTr("Add to")
+                        SegmentedControl {
+                            objectName: "freeformImportAddTo"
+                            implicitWidth: root.fieldW
+                            stretch: true
+                            options: [qsTr("Services"), qsTr("Library"), qsTr("Both")]
+                            current: root.addTo
+                            onChosen: function (index) { root.addTo = index }
+                        }
+                    }
+                    SettingRow {
+                        visible: root.addItems && itemTicks.tickable.length > 0
+                        label: qsTr("Folder")
+                        DialogField {
+                            objectName: "freeformImportFolder"
+                            implicitWidth: root.fieldW
+                            text: root.folderName
+                            placeholder: qsTr("Freeform library")
+                            onEdited: function (value) { root.folderName = value }
+                            onSubmitted: root.submit()
+                        }
+                    }
+                    Repeater {
+                        model: root.oneOutput ? root.outputRows : []
+                        delegate: OutputRow {}
+                    }
+                }
+
+                GroupHeading {
+                    visible: outputList.visible
+                    text: qsTr("Outputs")
+                }
+                GroupList {
+                    id: outputList
+                    width: parent.width
+                    visible: !root.oneOutput && root.outputRows.length > 0
+                    Repeater {
+                        model: root.oneOutput ? [] : root.outputRows
+                        delegate: OutputRow {}
+                    }
+                }
+
+                Warning {
+                    objectName: "freeformImportNeedsOutput"
+                    text: !root.needsOutput ? ""
+                        : root.outputRows.some(o => o.choices.length > 0) ? qsTr("Choose at least one output.")
+                        : root.addService ? qsTr("Untick the items to import the service without them.")
+                        : root.outputRows.length === 0 ? qsTr("The file has no outputs for its items.") : ""
+                }
+                Warning {
+                    objectName: "freeformImportNotes"
+                    text: (root.summary.notIncluded ?? []).concat(root.service ? root.service.notes : []).join("\n")
+                }
             }
         }
-    }
-
-    // Where the items go.
-    FormRow {
-        Layout.fillWidth: true
-        visible: root.addItems && root.chosen.length > 0
-        label: qsTr("Put in folder")
-        hint: qsTr("Empty: the top of the Freeform library.")
-        DialogField {
-            objectName: "freeformImportFolder"
-            implicitWidth: Style.fieldLongW
-            text: root.folderName
-            placeholder: qsTr("Freeform library")
-            onEdited: function (value) { root.folderName = value }
-            onSubmitted: root.submit()
-        }
-    }
-
-    // A package's service.
-    GroupHeading {
-        Layout.fillWidth: true
-        visible: !!root.service
-        text: qsTr("Service")
-    }
-
-    FormRow {
-        Layout.fillWidth: true
-        visible: !!root.service
-        label: root.service ? qsTr("Add the service “%1”").arg(root.service.name) : ""
-        hint: root.service ? qsTr("%n row(s). Rows whose items are unticked are left out.", "", root.service.rows) : ""
-        ToggleSwitch {
-            objectName: "freeformImportAddService"
-            checked: root.addService
-            onToggled: root.addService = !root.addService
-        }
-    }
-
-    FormRow {
-        Layout.fillWidth: true
-        visible: !!root.service && root.items.length > 0
-        label: qsTr("Also add its items to the Freeform library")
-        ToggleSwitch {
-            objectName: "freeformImportAddItems"
-            checked: root.addItems
-            onToggled: root.addItems = !root.addItems
-        }
-    }
-
-    // What it brings, and what it cannot.
-    NoteText {
-        Layout.topMargin: 10
-        text: root.addsText
-        color: Style.textCaption
-    }
-
-    NoteText {
-        objectName: "freeformImportNeedsOutput"
-        visible: root.needsOutput
-        text: qsTr("Choose where at least one of the file's outputs goes, or untick its items.")
-    }
-
-    NoteText {
-        text: (root.summary.notIncluded ?? []).concat(root.service ? root.service.notes : []).join("\n")
-        maximumLineCount: 8
-        elide: Text.ElideRight
     }
 
     FileDialog {

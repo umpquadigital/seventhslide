@@ -252,34 +252,6 @@
             <numerusform>%n fonts are being added.</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>%n picture(s)</source>
-        <translation>
-            <numerusform>%n picture</numerusform>
-            <numerusform>%n pictures</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n video(s)</source>
-        <translation>
-            <numerusform>%n video</numerusform>
-            <numerusform>%n videos</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n font(s)</source>
-        <translation>
-            <numerusform>%n font</numerusform>
-            <numerusform>%n fonts</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n row(s). Rows whose items are unticked are left out.</source>
-        <translation>
-            <numerusform>%n row. Rows whose items are unticked are left out.</numerusform>
-            <numerusform>%n rows. Rows whose items are unticked are left out.</numerusform>
-        </translation>
-    </message>
 </context>
 <context>
     <name>LiveSourcesTab</name>
@@ -497,17 +469,17 @@
 <context>
     <name>seventhslide::app::FreeformImportController</name>
     <message numerus="yes">
-        <source>%n picture(s) or video(s) were not in the library it came from.</source>
+        <source>%n picture(s) or video(s) are missing from the file.</source>
         <translation>
-            <numerusform>%n picture or video was not in the library it came from.</numerusform>
-            <numerusform>%n pictures or videos were not in the library it came from.</numerusform>
+            <numerusform>%n picture or video is missing from the file.</numerusform>
+            <numerusform>%n pictures or videos are missing from the file.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n row(s) come in without their files: they are not with this file.</source>
+        <source>%n item(s) come in without their files.</source>
         <translation>
-            <numerusform>%n row comes in without its files: they are not with this file.</numerusform>
-            <numerusform>%n rows come in without their files: they are not with this file.</numerusform>
+            <numerusform>%n item comes in without its file.</numerusform>
+            <numerusform>%n items come in without their files.</numerusform>
         </translation>
     </message>
 </context>

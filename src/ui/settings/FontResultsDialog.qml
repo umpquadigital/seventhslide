@@ -26,28 +26,44 @@ AppDialog {
     cardWidth: Style.modalWideW
     onClosed: root.results = []
 
-    GroupList {
+    ListWell {
+        id: resultWell
         Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(300, resultList.contentHeight + resultList.topMargin
+                                              + resultList.bottomMargin + 2 * resultWell.edge)
 
-        Flickable {
-            id: resultFlick
-            width: parent.width
-            height: Math.min(resultRows.implicitHeight, 300)
-            contentWidth: resultFlick.width - Style.scrollGutter(resultFlick)
-            contentHeight: resultRows.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: AppScrollBar {}
+        WellPane {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            showHeader: false
 
-            Column {
-                id: resultRows
-                width: resultFlick.contentWidth
+            WellList {
+                id: resultList
+                model: root.results
+                stickyGutter: false
 
-                Repeater {
-                    model: root.results
-                    delegate: GroupRow {
-                        id: resultRow
-                        required property var modelData
+                delegate: Rectangle {
+                    id: resultRow
+                    required property var modelData
+                    readonly property alias rowKeys: keys
+                    readonly property alias tabPasses: keys.passed
+
+                    width: resultList.width - resultList.leftMargin - resultList.rightMargin
+                    height: Math.max(Style.listRowH, resultText.implicitHeight + 12)
+                    radius: Style.radiusSmall
+                    color: Style.panelRowBg(false, false)
+
+                    RowKeys {
+                        id: keys
+                        well: resultList
+                        label: resultRow.modelData.file
+                        detail: resultRow.modelData.text
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 10
 
                         Text {
                             Layout.fillWidth: true
@@ -58,6 +74,7 @@ AppDialog {
                             elide: Text.ElideMiddle
                         }
                         Text {
+                            id: resultText
                             Layout.preferredWidth: Math.min(implicitWidth, Style.fieldLongW)
                             horizontalAlignment: Text.AlignRight
                             wrapMode: Text.WordWrap

@@ -1276,7 +1276,7 @@ Window {
                 id: ticks
                 rows: [{ key: 0, tickable: true, title: "Song 0" }, { key: 1, tickable: false, title: "Song 1" },
                        { key: 2, tickable: true, title: "Song 2" }]
-                allLabel: "All"
+                title: "Songs"
             }
             Ui.GroupDisclosureRow {
                 objectName: "more"
@@ -1319,7 +1319,7 @@ Window {
     CHECK(said(focus())->state().selected);
 
     QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(name_of(focus()) == "All");
+    CHECK(name_of(focus()) == "All Songs");
     CHECK(said(focus())->role() == QAccessible::CheckBox);
     CHECK(said(focus())->state().checked);
     QTest::keyClick(window, Qt::Key_Space);
