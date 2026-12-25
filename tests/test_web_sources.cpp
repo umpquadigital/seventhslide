@@ -6,6 +6,7 @@
 #include "session_facade_fixture.hpp"
 
 #include "fake_web_renderer.hpp"
+#include "live_web_item.hpp"
 #include "output_host_test_helpers.hpp"
 #include "output_preview_controller.hpp"
 #include "pixel_compare.hpp"
@@ -44,6 +45,13 @@ qint64 save_page(SessionFacade& facade, const QString& url, int width = 1920, in
     return saved.value(QStringLiteral("id")).toLongLong();
 }
 
+/// A well's picture of a web page, which a test can look at.
+class ShownPage : public seventhslide::app::LiveWebItem {
+public:
+    /// The middle of the picture it shows; invalid for none.
+    [[nodiscard]] QColor shown() const { return frame().isNull() ? QColor() : centre(frame()); }
+};
+
 } // namespace
 
 TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app][web]")
@@ -78,11 +86,17 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     CHECK(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().program()->webSource()).size()
           == QSize(1280, 720));
 
+    ShownPage well;
+    well.setShow(&facade.library_show());
+    well.setView(facade.library_show().program());
+    CHECK(well.shown() == QColor(Qt::red));
+
     // Reload asks the page's renderer, and its new picture shows.
-    QSignalSpy pictures(&facade.library_show(), &ShowConsole::webFrameChanged);
+    QSignalSpy pictures(facade.library_show().web_sources(), &seventhslide::app::WebSources::framesChanged);
     REQUIRE(facade.library_show().program()->reloadWeb());
     CHECK(renderers.last()->reloads_ == 1);
     CHECK(pictures.count() == 1);
+    CHECK(well.shown() == QColor(Qt::green));
     CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
           == QColor(Qt::green));
 
@@ -471,7 +485,7 @@ TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app
 
     // The operator's previews are told no more often than they were: at most
     // the first of a burst at once, and the last once their interval is over.
-    QSignalSpy pictures(&facade.library_show(), &ShowConsole::webFrameChanged);
+    QSignalSpy pictures(facade.library_show().web_sources(), &seventhslide::app::WebSources::framesChanged);
     for (const auto colour : {Qt::blue, Qt::yellow, Qt::green}) {
         renderers.last()->draw(QColor(colour));
     }

@@ -230,7 +230,7 @@ public:
 
 signals:
     /// Live content or session state changed. Every mutation emits it; the
-    /// narrower signals below also fire alone for focus, playback, frames and stacks.
+    /// narrower signals below also fire alone for focus, playback and stacks.
     void sessionChanged();
     /// The focused stack changed, or its content did. Properties describing the
     /// controller's view (mode, line cursor, gallery kind) notify on this.
@@ -247,16 +247,6 @@ signals:
     /// and after any mutation (it follows ``sessionChanged``). Kept apart from
     /// ``sessionChanged`` so playback does not re-run every binding.
     void mediaStateChanged();
-    /// A new content or background video frame was published (every video tick).
-    /// Only the frame images changed: the scene frames did not.
-    void videoFrameChanged();
-    /// A web page live drew a new picture (LiveWebItem follows it).
-    void webFrameChanged();
-    /// A live source sent a new picture (LiveSourceItem follows it).
-    void liveSourceFrameChanged();
-    /// Emitted on every present pass (mutations, clock ticks, seeks), once the
-    /// destinations - the output cards' previews among them - have the frames.
-    void framesChanged();
     /// A newer preview image is available under the same provider URLs.
     void previewRevisionChanged();
     void liveArrivalsChanged();

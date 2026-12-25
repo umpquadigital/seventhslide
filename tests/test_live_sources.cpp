@@ -8,6 +8,7 @@
 
 #include "fake_live_receiver.hpp"
 #include "live_library_controller.hpp"
+#include "live_source_item.hpp"
 #include "live_sources.hpp"
 #include "live_thumb_item.hpp"
 #include "open_library.hpp"
@@ -937,6 +938,17 @@ TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")
     CHECK(threads == 1);
 }
 
+namespace {
+
+/// A well's picture of a live source, which a test can look at.
+class ShownSource : public seventhslide::app::LiveSourceItem {
+public:
+    /// The middle of the picture it shows; invalid for none.
+    [[nodiscard]] QColor shown() const { return frame().isNull() ? QColor() : centre(frame()); }
+};
+
+} // namespace
+
 TEST_CASE("A live source plays, received once, and shows where its frame does", "[app][live]")
 {
     MemoryFacade facade;
@@ -956,13 +968,18 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     // Off the network: black, and the Controller says it is waiting.
     CHECK(shown_on_main(facade) == QColor(Qt::black));
     CHECK(facade.library_show().program()->liveSourceProblem().contains(QStringLiteral("Waiting")));
+    ShownSource well;
+    well.setShow(&facade.library_show());
+    well.setView(facade.library_show().program());
+    CHECK_FALSE(well.shown().isValid());
 
     // On: its picture, in the frame and for the Controller.
     QSignalSpy state(facade.library_show().program(), &seventhslide::app::SideView::liveSourceStateChanged);
-    QSignalSpy pictures(&facade.library_show(), &ShowConsole::liveSourceFrameChanged);
+    QSignalSpy pictures(facade.library_show().live_sources(), &seventhslide::app::LiveSources::framesChanged);
     receivers.last()->draw(QColor(Qt::blue));
     CHECK(state.count() >= 1);
     CHECK(pictures.count() == 1);
+    CHECK(well.shown() == QColor(Qt::blue));
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());

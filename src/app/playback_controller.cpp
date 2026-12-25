@@ -900,7 +900,6 @@ void PlaybackController::on_tick()
     // a repeat frame would reload every operator preview for the same pixels.
     if (frame_changed) {
         emit previewChanged();
-        emit videoFrameChanged();
     }
     // The clock moves on every tick, repeat frame or not.
     announce_clock();

@@ -76,6 +76,7 @@ using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ShowConsole;
+using seventhslide::app::ShowEngine;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;

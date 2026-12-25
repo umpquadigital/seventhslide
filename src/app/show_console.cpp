@@ -160,15 +160,8 @@ void ShowConsole::wire_controllers()
             [&playback] { playback.media_state_announced(); });
     connect(&playback, &PlaybackController::mediaStateChanged, this,
             &ShowConsole::mediaStateChanged);
-    connect(&playback, &PlaybackController::videoFrameChanged, this,
-            &ShowConsole::videoFrameChanged);
     output_previews_->set_web_sources(&engine_.web_sources());
-    connect(&engine_.web_sources(), &WebSources::framesChanged, this,
-            &ShowConsole::webFrameChanged);
     output_previews_->set_live_sources(&engine_.live_sources());
-    connect(&engine_.live_sources(), &LiveSources::framesChanged, this,
-            &ShowConsole::liveSourceFrameChanged);
-    connect(&engine_, &ShowEngine::framesChanged, this, &ShowConsole::framesChanged);
     // What is live says what of it is still on its way, as that changes.
     connect(&engine_, &ShowEngine::composed, this, &ShowConsole::follow_live_arrivals);
     connect(&media_, &MediaController::arrivalsChanged, this, &ShowConsole::follow_live_arrivals);

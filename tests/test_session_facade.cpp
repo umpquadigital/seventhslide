@@ -1545,7 +1545,7 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     QSignalSpy session_changed(&facade.library_show(), &ShowConsole::sessionChanged);
-    QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
+    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
 
     SECTION("live content changed: the models follow")
     {

@@ -754,7 +754,7 @@ TEST_CASE("A clock tick repaints the outputs without reloading previews", "[app]
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();  // the present queued by play_song
 
-    QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
+    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
     QSignalSpy revisions(&facade.library_show(), &ShowConsole::previewRevisionChanged);
     REQUIRE(frames.wait(2500));  // the next tick
     CHECK(revisions.isEmpty());
@@ -804,7 +804,7 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
     }
     QCoreApplication::processEvents();  // the present queued by nextSlide
 
-    QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
+    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
     REQUIRE(frames.wait(2500));  // the next tick
 }
 
@@ -833,17 +833,18 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
         host.hold_presenter(QStringLiteral("out-stage"));
     std::vector<std::uint64_t> main_seen;
     std::vector<std::uint64_t> stage_seen;
-    const auto conn = QObject::connect(&facade.library_show(), &ShowConsole::framesChanged, &facade, [&]() {
-        main_seen.push_back(main_presenter->revision());
-        stage_seen.push_back(stage_presenter->revision());
-    });
+    const auto conn = QObject::connect(
+        &facade.library_show().engine(), &ShowEngine::framesChanged, &facade, [&]() {
+            main_seen.push_back(main_presenter->revision());
+            stage_seen.push_back(stage_presenter->revision());
+        });
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();  // the full pass play_song queued
     REQUIRE(main_seen.size() == 1);
     REQUIRE(main_presenter->has_content());
     REQUIRE(stage_presenter->has_content());
 
-    QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
+    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
     REQUIRE(frames.wait(2500));  // the next tick
     QObject::disconnect(conn);
     REQUIRE(main_seen.size() == 2);
@@ -1447,7 +1448,7 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
     int service_updates = 0;
     QObject::connect(&facade.library_show(), &ShowConsole::sessionChanged, [&] { ++sessions; });
     QObject::connect(&facade.library_show(), &ShowConsole::focusedStackChanged, [&] { ++focus_changes; });
-    QObject::connect(&facade.library_show(), &ShowConsole::framesChanged, [&] { ++frames; });
+    QObject::connect(&facade.library_show().engine(), &ShowEngine::framesChanged, [&] { ++frames; });
     QObject::connect(&facade.library_show(), &ShowConsole::previewRevisionChanged, [&] { ++previews; });
     QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::occupiedStacksChanged, [&] { ++occupied; });
     QObject::connect(facade.library_show().outputs(), &QAbstractItemModel::modelReset, [&] { ++output_resets; });
