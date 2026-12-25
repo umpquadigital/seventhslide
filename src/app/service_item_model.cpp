@@ -69,29 +69,8 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
     }
     case SectionIdRole:
         return derived_matches_rows() ? qint64(derived_.section_ids[row]) : qint64(-1);
-    case DisplayNumberRole: {
-        if (item.item_type == model::k_item_type_divider) {
-            return 0;
-        }
-        if (derived_matches_rows()) {
-            return derived_.display_numbers[row];
-        }
-        int num = 0;
-        for (std::size_t i = 0; i <= row; ++i) {
-            if (items[i].item_type != model::k_item_type_divider) {
-                ++num;
-            }
-        }
-        return num;
-    }
-    case ImageFileRole:
-        if (item.item_type == model::k_item_type_image && item.data.is_object()) {
-            const auto file = item.data.find("filename");
-            if (file != item.data.end() && file->is_string()) {
-                return QString::fromStdString(file->get<std::string>());
-            }
-        }
-        return QString();
+    case DisplayNumberRole:
+        return derived_matches_rows() ? derived_.display_numbers[row] : 0;
     case MediaFileRole:
     case MediaKindRole: {
         const auto kind = item.item_type == model::k_item_type_image   ? std::optional(MediaKindQml::Image)
@@ -108,15 +87,9 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
     case StackIdRole:
         return QString::fromStdString(model::service_item_stack_id(item));
     case StackIconRole: {
-        const auto sid = model::service_item_stack_id(item);
-        const auto* def = sid.empty()
-            ? nullptr
-            : model::find_stack(session_.stack_defs(), sid);
-        if (def) {
-            return QString::fromStdString(def->icon);
-        }
-        const auto resolved = session_.resolve_planned_stack(item.item_type, sid);
-        def = model::find_stack(session_.stack_defs(), resolved);
+        const auto stack =
+            session_.resolve_planned_stack(item.item_type, model::service_item_stack_id(item));
+        const auto* def = model::find_stack(session_.stack_defs(), stack);
         return QString::fromStdString(def ? def->icon
                                           : std::string(model::k_default_stack_icon));
     }
@@ -138,7 +111,6 @@ QHash<int, QByteArray> ServiceItemModel::roleNames() const
         {ItemIdRole, "itemId"},
         {SelectedRole, "selected"},
         {DisplayNumberRole, "displayNumber"},
-        {ImageFileRole, "imageFile"},
         {MediaFileRole, "mediaFile"},
         {MediaKindRole, "mediaKind"},
         {StackIdRole, "stackId"},

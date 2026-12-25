@@ -32,9 +32,6 @@ public:
         SelectedRole,
         /// 1-based ordinal among non-divider items; 0 for dividers.
         DisplayNumberRole,
-        /// An ``image`` item's file in the library (empty otherwise): its
-        /// title is the image's, the file named for good on import.
-        ImageFileRole,
         /// The library file an ``image``, ``video`` or ``audio`` item plays
         /// (empty otherwise), and its kind as QML names it (``MediaKind``; -1
         /// otherwise).
