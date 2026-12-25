@@ -88,7 +88,7 @@ Item {
                 label: panel.dialog.importing ? qsTr("Importing…") : qsTr("Import…")
                 icon: "import"
                 enabled: !!panel.session && panel.session.ready && !panel.dialog.importing
-                onClicked: panel.dialog.openBibleImport()
+                onClicked: panel.dialog.importAsked()
             }
         }
 
