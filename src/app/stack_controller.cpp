@@ -517,7 +517,7 @@ try {
     // its transition.
     advance_.came_in(id);
     emit sidesSwapped(QString::fromStdString(id));
-    // The service's selected row and Also play followed what went live.
+    // The take may have moved the selected row and run the item's actions.
     emit liveChanged(true);
     return {};
 } catch (const std::exception& ex) {

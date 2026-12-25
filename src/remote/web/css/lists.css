@@ -59,7 +59,7 @@
 
 /* --- The rundown ----------------------------------------------------------- */
 
-/* A rundown row's marks after its title: a link, its stack. */
+/* A rundown row's marks after its title: its actions, its stack. */
 .svc-mark { width: 14px; height: 14px; color: var(--text-hover); }
 .list-item.playing .svc-mark { color: var(--text-strong); }
 .svc-mark-img { width: 14px; height: 14px; flex: none; }

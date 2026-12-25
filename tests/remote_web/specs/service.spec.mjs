@@ -83,23 +83,18 @@ test.describe('the rundown', () => {
     await expect(remote.serviceList.locator('.marquee-selected')).toHaveCount(1);
   });
 
-  test('an item that plays another along and the one it brings are both marked', async ({ remote, observer }) => {
+  test('an item with actions is marked', async ({ remote, observer }) => {
     const marked = remote.serviceRows.filter({ has: remote.page.locator('.svc-mark') })
       .locator('.row-title');
     await expect(remote.serviceRow('Amazing Grace')).toBeVisible();
     await expect(marked).toHaveCount(0);
 
-    // Linked, the topmost holds the list: the song brings the reading,
-    // which brings nothing.
-    const reading = await observer.itemId('John 3:16-17');
-    const grace = await observer.itemId('Amazing Grace');
-    await observer.run('rundown.link', { items: [grace, reading] });
-    const along = (s, id) => s.rundown.items.find((i) => i.id === id).alsoPlay;
-    await observer.waitFor((s) => along(s, grace).length === 1 && along(s, reading).length === 0,
-      'the song bringing the reading, and not the other way');
-    await expect(marked).toHaveText(['Amazing Grace', 'John 3:16-17']);
+    const item = await observer.itemId('Amazing Grace');
+    const play = await observer.itemId('John 3:16-17');
+    await observer.run('rundown.setActions', { item, actions: [{ play }] });
+    await expect(marked).toHaveText(['Amazing Grace']);
 
-    await observer.run('rundown.unlink', { item: grace });
+    await observer.run('rundown.setActions', { item, actions: [] });
     await expect(marked).toHaveCount(0);
   });
 });

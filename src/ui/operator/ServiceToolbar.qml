@@ -59,6 +59,7 @@ Rectangle {
             hint: qsTr("Edit")
             menuOpen: svcEditMenu.visible || svcToolbar.stackMenu.visible
             enabled: svcToolbar.panel.canEditItem || svcToolbar.panel.canSetItemStack
+                     || svcToolbar.panel.canEditActions
             onClicked: {
                 if (svcToolbar.panel.itemStacksShown)
                     svcEditMenu.toggle()
@@ -86,6 +87,15 @@ Rectangle {
                     onTriggered: {
                         svcEditMenu.close()
                         svcToolbar.panel.openStackMenu(svcEditBtn)
+                    }
+                }
+                MenuItemRow {
+                    enabled: svcToolbar.panel.canEditActions
+                    icon: "bolt"
+                    label: qsTr("Edit actions")
+                    onTriggered: {
+                        svcEditMenu.close()
+                        svcToolbar.panel.openActions()
                     }
                 }
             }
@@ -135,18 +145,6 @@ Rectangle {
                     onTriggered: {
                         svcAddMenu.close()
                         svcToolbar.panel.openDividerDialog()
-                    }
-                }
-                MenuItemRow {
-                    visible: svcToolbar.panel.stacksActive
-                    enabled: svcToolbar.panel.canLinkItems
-                    icon: "chain"
-                    label: (svcToolbar.panel.selectionLinkableCount === 1
-                            && svcToolbar.panel.selectionIsLinked)
-                           ? qsTr("Unlink") : qsTr("Play together")
-                    onTriggered: {
-                        svcAddMenu.close()
-                        svcToolbar.panel.linkSelectedItems()
                     }
                 }
                 MenuRule {}

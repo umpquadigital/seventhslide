@@ -34,9 +34,8 @@ public:
     /// A new, empty service dated now.
     [[nodiscard]] std::int64_t create_service(std::string_view name);
     /// A copy of service ``id`` called ``name``, dated now: its tags, theme
-    /// picks, audio fades and timers, and each item in order, those that go
-    /// live together linked as they are there. None when there is no such
-    /// service.
+    /// picks, audio fades and timers, and each item in order, its actions
+    /// playing the copy's own rows. None when there is no such service.
     [[nodiscard]] std::optional<std::int64_t> duplicate_service(std::int64_t id,
                                                                 std::string_view name);
     void rename_service(std::int64_t id, std::string_view name);

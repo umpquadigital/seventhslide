@@ -16,6 +16,7 @@
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/section.hpp>
@@ -405,7 +406,11 @@ namespace {
     rundown.audio_fades = job.service.audio_fades;
     rundown.timers = job.timers;
     std::map<std::int64_t, std::size_t> place_of;  // row id -> place in the rundown
-    std::vector<std::vector<std::int64_t>> also_of;
+    std::vector<std::vector<model::Action>> actions_of;  // by place in the rundown
+    const auto stack_name = [&job](const std::string& id) {
+        const auto it = job.stack_names.find(id);
+        return it != job.stack_names.end() ? it->second : std::string();
+    };
     for (std::size_t r = 0; r < job.rows.size(); ++r) {
         if (progress.stopped()) {
             return {};
@@ -419,20 +424,23 @@ namespace {
         }
         if (const auto stack = model::service_item_stack_id(item); !stack.empty()) {
             row.stack_id = stack;
-            const auto it = job.stack_names.find(stack);
-            row.stack_name = it != job.stack_names.end() ? it->second : std::string();
+            row.stack_name = stack_name(stack);
         }
         if (item.item_id) {
             place_of[*item.item_id] = rundown.rows.size();
         }
-        also_of.push_back(model::service_item_also_play(item));
+        actions_of.push_back(model::actions_of(item));
         rundown.rows.push_back(std::move(row));
         progress.report(share * static_cast<double>(r + 1) / static_cast<double>(job.rows.size()));
     }
     for (std::size_t r = 0; r < rundown.rows.size(); ++r) {
-        for (const auto id : also_of[r]) {
-            if (const auto it = place_of.find(id); it != place_of.end() && it->second != r) {
-                rundown.rows[r].also_play.push_back(it->second);
+        for (const auto& action : actions_of[r]) {
+            if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+                rundown.rows[r].actions.push_back(
+                    {.stack_id = clear->stack_id, .stack_name = stack_name(clear->stack_id)});
+            } else if (const auto it = place_of.find(std::get<model::PlayAction>(action).item_id);
+                       it != place_of.end()) {
+                rundown.rows[r].actions.push_back({.play = it->second});
             }
         }
     }

@@ -58,7 +58,7 @@ void SectionController::stepped(const std::vector<session::StackAdvance>& steps)
 
 void SectionController::follow()
 {
-    if (check_queued_ || play_.playing().empty()) {
+    if (check_queued_ || play_.idle()) {
         return;
     }
     check_queued_ = true;

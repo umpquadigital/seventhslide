@@ -31,6 +31,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/media/convert.hpp>
 #include <seventhslide/session/still_frames.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -460,10 +461,12 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
             (void)timers.create(timer);
         }
     }
-    // The song goes live with the video.
+    // The song plays the video, and clears a stack each library has and one
+    // that only this one does.
     {
         auto item = *services->get_item(song_row);
-        model::set_service_item_also_play(item, {video_row});
+        model::set_actions(item, {model::PlayAction{video_row}, model::ClearAction{std::string(model::k_default_stack_id)},
+                                  model::ClearAction{"lyrics"}});
         services->replace_item_data(song_row, item.data);
     }
 
@@ -487,7 +490,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         const auto& rows = opened->rundown->rows;
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
-        CHECK(rows[0].also_play == std::vector<std::size_t>{4});
+        REQUIRE(rows[0].actions.size() == 3);
+        CHECK(rows[0].actions[0].play == 4);
+        CHECK(rows[0].actions[1].stack_id == model::k_default_stack_id);
         CHECK(rows[0].stack_id == "lyrics");
         CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
         CHECK(opened->package->find(rows[4].file) != nullptr);
@@ -546,7 +551,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK(rows[6].kind() == model::ContentKind::Image);
     // The stack this library does not have is left for the row's own.
     CHECK_FALSE(rows[0].data.contains("stack_id"));
-    CHECK(model::service_item_also_play(rows[0]) == std::vector<std::int64_t>{*rows[4].item_id});
+    CHECK(model::actions_of(rows[0])
+          == std::vector<model::Action>{model::PlayAction{*rows[4].item_id},
+                                        model::ClearAction{std::string(model::k_default_stack_id)}});
     CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
 
     // The video is the library's, in a folder named for the service.

@@ -18,6 +18,7 @@
 
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/music/key.hpp>
 
@@ -974,6 +975,49 @@ TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][sec
         CHECK(choice->property("current").toInt() == ending);
         REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
     }
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The actions dialog keeps what is chosen, once every action is finished", "[ui][actions]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto& show = facade.library_show();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(show.stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("audio")).isEmpty());
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Welcome")));
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Walk-in music")));
+    const auto& rows = show.session().service_items();
+    const auto welcome = QVariant::fromValue<qint64>(*rows[0].item_id);
+    const auto music = QString::number(*rows[1].item_id);
+
+    OperatorUi ui(facade);
+    REQUIRE(ui.find_component("ServicePanel") != nullptr);
+    QObject* dialog = ui.built_component("ActionsDialog");
+    REQUIRE(dialog != nullptr);
+    const auto open = [&] { REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, welcome))); };
+    const auto choose = [&](const char* kind, const QString& target) {
+        const QVariantMap action{{QStringLiteral("kind"), QString::fromLatin1(kind)},
+                                 {QStringLiteral("target"), target}};
+        REQUIRE(QMetaObject::invokeMethod(dialog, "change", Q_ARG(QVariant, 0),
+                                          Q_ARG(QVariant, QVariant::fromValue(action))));
+    };
+    open();
+    CHECK(dialog->property("open").toBool());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "add"));
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    choose("play", {});
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    choose("play", music);
+    CHECK(dialog->property("acceptEnabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "submit"));
+    CHECK(seventhslide::model::actions_of(rows[0])
+          == std::vector<seventhslide::model::Action>{seventhslide::model::PlayAction{*rows[1].item_id}});
+
+    open();
+    REQUIRE(QMetaObject::invokeMethod(dialog, "removePicked"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "submit"));
+    CHECK(seventhslide::model::actions_of(rows[0]).empty());
     ui.check_no_warnings();
 }
 

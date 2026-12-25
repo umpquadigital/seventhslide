@@ -182,18 +182,24 @@ json turn_keys(RecordUids& uids, const SyncReference& r, const json& object, con
     return out;
 }
 
-/// A list of local ids (or a single one) as uids, or back. An entry whose
-/// record is not here is left out; a single id becomes null.
-json turn_list(RecordUids& uids, const SyncReference& r, const json& value, const Direction& dir)
+/// A list of objects with their ``member`` a uid for a local id, or back. One
+/// whose record is not here is left out; one without the member stays.
+json turn_members(RecordUids& uids, const SyncReference& r, const std::string& member, const json& list,
+                  const Direction& dir)
 {
-    if (!value.is_array()) {
-        return turn_value(uids, r, value, dir);
+    if (!list.is_array()) {
+        return list;
     }
     json out = json::array();
-    for (const auto& entry : value) {
-        if (auto turned = turn_value(uids, r, entry, dir); !turned.is_null()) {
-            out.push_back(std::move(turned));
+    for (auto entry : list) {
+        if (entry.is_object() && entry.contains(member)) {
+            auto turned = turn_value(uids, r, entry[member], dir);
+            if (turned.is_null()) {
+                continue;
+            }
+            entry[member] = std::move(turned);
         }
+        out.push_back(std::move(entry));
     }
     return out;
 }
@@ -222,7 +228,7 @@ std::string turn_json(RecordUids& uids, std::string_view table, std::string_view
             turned = true;
             continue;
         }
-        const auto [in_column, member] = json_member(r.field);
+        const auto [in_column, path] = json_member(r.field);
         if (in_column != column) {
             continue;
         }
@@ -232,6 +238,7 @@ std::string turn_json(RecordUids& uids, std::string_view table, std::string_view
         if (!parsed->is_object()) {
             return text;
         }
+        const auto [member, inner] = json_member(path);
         const auto it = parsed->find(member);
         if (it == parsed->end()) {
             continue;
@@ -240,8 +247,8 @@ std::string turn_json(RecordUids& uids, std::string_view table, std::string_view
         case RefIn::JsonKeys:
             *it = turn_keys(uids, r, *it, dir);
             break;
-        case RefIn::JsonList:
-            *it = turn_list(uids, r, *it, dir);
+        case RefIn::JsonMembers:
+            *it = turn_members(uids, r, inner, *it, dir);
             break;
         case RefIn::Column:
         case RefIn::Setting:

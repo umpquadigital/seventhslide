@@ -90,8 +90,7 @@ TEST_CASE("to_json maps strings and string lists", "[app][qvariant_json]")
 
 TEST_CASE("to_json recurses through lists and maps", "[app][qvariant_json]")
 {
-    // AlsoPlayIdsRole and the freeform payloads nest, so the recursion is not
-    // hypothetical.
+    // The freeform payloads nest, so the recursion is not hypothetical.
     QVariantMap inner;
     inner.insert(QStringLiteral("id"), 3);
     inner.insert(QStringLiteral("label"), QStringLiteral("verse"));

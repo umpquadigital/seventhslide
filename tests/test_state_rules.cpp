@@ -84,12 +84,12 @@ json themes(const std::vector<RecordId>& songs, const std::string& theme = "t1")
     return out.dump();
 }
 
-/// A service row's data: it plays with ``rows``.
-json plays_with(const std::vector<RecordId>& rows, const std::string& text = "Welcome")
+/// A service row's data: its actions play ``rows``.
+json playing(const std::vector<RecordId>& rows, const std::string& text = "Welcome")
 {
     json out = {{"text", text}};
     for (const auto& r : rows) {
-        out["also_play"].push_back(r.key);
+        out["actions"].push_back({{"play", r.key}});
     }
     return out.dump();
 }
@@ -593,7 +593,7 @@ TEST_CASE("A song given a theme while another deletes it stays; a theme of anoth
         c.church.remove({song('1')});
         c.church.send();
         c.laptop.create(service('1'), {{"name", "Sabbath"}});
-        c.laptop.create(row('1'), {{"service_id", service('1').key}, {"data", plays_with({}, "Hope")}});
+        c.laptop.create(row('1'), {{"service_id", service('1').key}, {"data", playing({}, "Hope")}});
         c.laptop.send();
         const auto& view = c.sync();
         CHECK_FALSE(view.shows(song('1')));
@@ -1483,8 +1483,8 @@ TEST_CASE("A record that is back only as another names it brings no owner back",
 
     SECTION("named by a row moved to another service")
     {
-        c.church.create(row('2'), {{"service_id", service('1').key}, {"data", plays_with({})}});
-        c.church.create(row('1'), {{"service_id", service('1').key}, {"data", plays_with({row('2')})}});
+        c.church.create(row('2'), {{"service_id", service('1').key}, {"data", playing({})}});
+        c.church.create(row('1'), {{"service_id", service('1').key}, {"data", playing({row('2')})}});
         c.begin();
         c.church.remove({service('1')});
         c.church.send();
@@ -1500,12 +1500,12 @@ TEST_CASE("A record that is back only as another names it brings no owner back",
     }
     SECTION("named across services")
     {
-        c.church.create(row('2'), {{"service_id", service('2').key}, {"data", plays_with({})}});
-        c.church.create(row('1'), {{"service_id", service('1').key}, {"data", plays_with({row('2')})}});
+        c.church.create(row('2'), {{"service_id", service('2').key}, {"data", playing({})}});
+        c.church.create(row('1'), {{"service_id", service('1').key}, {"data", playing({row('2')})}});
         c.begin();
         c.church.remove({service('1'), service('2')});
         c.church.send();
-        c.laptop.write(row('1'), "data", plays_with({row('2')}, "Welcome all"));
+        c.laptop.write(row('1'), "data", playing({row('2')}, "Welcome all"));
         c.laptop.send();
         const auto& view = c.sync();
         CHECK(view.shows(service('1')));
@@ -1658,10 +1658,10 @@ TEST_CASE("Nothing shows of a record until its create is here", "[sync][rules]")
 {
     Church c;
     c.church.create(service('1'));
-    c.church.create(row('1'), {{"service_id", service('1').key}, {"data", plays_with({})}, {"item_type", "text"}});
+    c.church.create(row('1'), {{"service_id", service('1').key}, {"data", playing({})}, {"item_type", "text"}});
     c.church.send();
     c.laptop.take(c.church);
-    c.laptop.write(row('1'), "data", plays_with({}, "Hope"));
+    c.laptop.write(row('1'), "data", playing({}, "Hope"));
     c.laptop.send();
     c.office.take(c.laptop);
     CHECK_FALSE(alive(c.office.view(), row('1')));
@@ -1687,29 +1687,29 @@ TEST_CASE("A name of what is not here reads as none, and is read once it is", "[
     CHECK(read(c.church, profile('1'), "data") == themes({song('1')}));
 }
 
-TEST_CASE("A row plays with the rows shown of those it names", "[sync][rules]")
+TEST_CASE("A row's actions play the rows shown of those they name", "[sync][rules]")
 {
     Church c;
     c.church.create(service('1'));
     for (const char r : {'2', '3'}) {
-        c.church.create(row(r), {{"service_id", service('1').key}, {"data", plays_with({})}});
+        c.church.create(row(r), {{"service_id", service('1').key}, {"data", playing({})}});
     }
-    c.church.create(row('1'), {{"service_id", service('1').key}, {"data", plays_with({row('2'), row('3')})}});
+    c.church.create(row('1'), {{"service_id", service('1').key}, {"data", playing({row('2'), row('3')})}});
     c.begin();
     c.church.remove({row('2')});
     c.church.send();
-    c.laptop.write(row('1'), "data", plays_with({row('2'), row('3')}, "Welcome all"));
+    c.laptop.write(row('1'), "data", playing({row('2'), row('3')}, "Welcome all"));
     c.laptop.send();
     CHECK_FALSE(c.sync().shows(row('2')));
-    CHECK(read(c.church, row('1'), "data") == plays_with({row('3')}, "Welcome all"));
+    CHECK(read(c.church, row('1'), "data") == playing({row('3')}, "Welcome all"));
 
-    // With none of them left it plays with none, as one that never did.
+    // With none of them left it has no actions, as one that never did.
     c.church.remove({row('3')});
     c.church.send();
     c.sync();
-    CHECK(read(c.church, row('1'), "data") == plays_with({}, "Welcome all"));
+    CHECK(read(c.church, row('1'), "data") == playing({}, "Welcome all"));
     CHECK(c.church.state().values.at(row('1')).fields.at("data").value
-          == plays_with({row('2'), row('3')}, "Welcome all"));
+          == playing({row('2'), row('3')}, "Welcome all"));
 }
 
 TEST_CASE("References in JSON are read by how they are kept", "[sync][rules]")
@@ -1723,9 +1723,11 @@ TEST_CASE("References in JSON are read by how they are kept", "[sync][rules]")
     CHECK(sync::without_names({"app_settings", "songs_sort"}, "value", named, none) == named);
     CHECK(sync::without_names(active, "other", named, none) == named);
 
-    // A single row to play with, not a list of one.
-    CHECK(sync::without_names(row('1'), "data", json{{"also_play", row('2').key}}.dump(), none)
-          == json{{"also_play", nullptr}}.dump());
+    // An action that names no record stays.
+    const json plays{{"play", row('2').key}};
+    const json clears{{"clear", "main"}};
+    CHECK(sync::without_names(row('1'), "data", json{{"actions", json::array({plays, clears})}}.dump(), none)
+          == json{{"actions", json::array({clears})}}.dump());
     // Themes for no song are an object still.
     CHECK(sync::without_names(profile('1'), "data", themes({song('1')}), none) == themes({}));
 

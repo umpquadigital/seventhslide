@@ -384,7 +384,7 @@ QVariantMap FreeformImportController::summary() const
         int without_files = 0;
         for (const auto& row : r.rows) {
             if (!row.stack_id.empty() && said.insert("stack:" + row.stack_id).second
-                && stack_here(defs, row) == nullptr) {
+                && stack_here(defs, row.stack_id, row.stack_name) == nullptr) {
                 notes.push_back(tr("The stack “%1” is not in this library: its rows play on their own stack.")
                                     .arg(q(row.stack_name.empty() ? row.stack_id : row.stack_name)));
             }

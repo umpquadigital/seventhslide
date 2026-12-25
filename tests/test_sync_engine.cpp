@@ -1312,16 +1312,16 @@ TEST_CASE("What the window writes between two files a sync applies is read for t
 
 TEST_CASE("What a delete in one file a sync applies takes with it is read for the next", "[sync]")
 {
-    // A service item marked on the laptop, as it was shared, plays with an
-    // item of another service. The church's first file deletes its service,
-    // and the item with it; the second deletes the item it played with, which
+    // A service item marked on the laptop, as it was shared, plays an item
+    // of another service. The church's first file deletes its service,
+    // and the item with it; the second deletes the item it played, which
     // nothing names now.
     Shared s;
     s.church.db.exec("INSERT INTO service_items (service_id, order_num, item_type) VALUES (1, 9, 'divider')");
     s.church.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
     s.church.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) "
                      "SELECT (SELECT id FROM services WHERE name = 'Vespers'), 0, 'song', "
-                     "json_object('also_play', json_array(id)) FROM service_items WHERE order_num = 9");
+                     "json_object('actions', json_array(json_object('play', id))) FROM service_items WHERE order_num = 9");
     s.settle();
     s.laptop.db.exec("UPDATE service_items SET order_num = 0 "
                      "WHERE service_id = (SELECT id FROM services WHERE name = 'Vespers')");
@@ -3021,7 +3021,7 @@ void add_folders_backwards(Computer& c)
     c.db.exec("INSERT INTO service_items (id, service_id, order_num, item_type, uid) VALUES (20, 1, 5, 'song', "
               "'fffffffffffffffffffffffffffffff4')");
     c.db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES
-              (1, 6, 'image', '{"also_play":[20]}', '00000000000000000000000000000005'))");
+              (1, 6, 'image', '{"actions":[{"play":20}]}', '00000000000000000000000000000005'))");
 }
 
 /// The name of ``c``'s image folder ``uid``'s parent; empty for none.
@@ -3055,7 +3055,7 @@ TEST_CASE("A computer joining from a snapshot in parts takes a folder before the
     CHECK(office.count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
                        "WHERE f.name = 'April'")
           == 1);
-    CHECK(office.text("SELECT json_extract(data, '$.also_play[0]') FROM service_items WHERE order_num = 6")
+    CHECK(office.text("SELECT json_extract(data, '$.actions[0].play') FROM service_items WHERE order_num = 6")
           == office.text("SELECT id FROM service_items WHERE order_num = 5"));
     seventhslide::test::check_same_records(office.db, s.church.db);
     // Nothing is left to send: every record took its shared copy.
@@ -3126,7 +3126,7 @@ TEST_CASE("A computer catching up from a snapshot in parts takes a new folder be
     CHECK(parent_of(s.laptop, k_child_folder) == "Seasons");
     CHECK(parent_of(s.laptop, easter) == "April");
     CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folder_items WHERE filename = 'ab12.png'") == 2);
-    CHECK(s.laptop.text("SELECT json_extract(data, '$.also_play[0]') FROM service_items WHERE order_num = 6")
+    CHECK(s.laptop.text("SELECT json_extract(data, '$.actions[0].play') FROM service_items WHERE order_num = 6")
           == s.laptop.text("SELECT id FROM service_items WHERE order_num = 5"));
     seventhslide::test::check_same_records(s.laptop.db, s.church.db);
     CHECK(s.sync(s.laptop).changes_sent == 0);
@@ -4136,19 +4136,19 @@ TEST_CASE("A style profile naming a song too large to sync stays here with it, a
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
-TEST_CASE("A service item playing with one that waits for a service too large to sync waits too",
+TEST_CASE("A service item that plays one that waits for a service too large to sync waits too",
           "[sync][hardening]")
 {
     Shared s;
     s.church.db.exec(std::string("INSERT INTO services (uid, name) VALUES ('") + k_large_service + "', "
                      + k_too_large_name + ")");
-    // The one playing with it comes first, by its uid.
+    // The one that plays it comes first, by its uid.
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type) "
                      "SELECT 'ffffffffffffffffffffffffffffffff', id, 3, 'song' "
                      "FROM services WHERE uid = '" + k_large_service + "'");
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
                      "SELECT '00000000000000000000000000000000', (SELECT id FROM services), 4, 'audio', "
-                     "json_object('also_play', json_array(id)) FROM service_items "
+                     "json_object('actions', json_array(json_object('play', id))) FROM service_items "
                      "WHERE uid = 'ffffffffffffffffffffffffffffffff'");
     const auto items = s.laptop.count("SELECT COUNT(*) FROM service_items");
     auto result = s.sync(s.church);
@@ -4198,14 +4198,14 @@ TEST_CASE("An item naming one kept with a service too large to sync is sent, as 
           "[sync][hardening]")
 {
     Shared s;
-    // C plays with A; C comes first, by its uid.
+    // C plays A; C comes first, by its uid.
     const std::string a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const std::string c = "00000000000000000000000000000000";
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type) "
                      "VALUES ('" + a + "', (SELECT id FROM services), 5, 'song')");
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
                      "SELECT '" + c + "', (SELECT id FROM services), 6, 'audio', "
-                     "json_object('also_play', json_array(id)) FROM service_items WHERE uid = '" + a + "'");
+                     "json_object('actions', json_array(json_object('play', id))) FROM service_items WHERE uid = '" + a + "'");
     s.sync(s.church);
     s.sync(s.laptop);
     REQUIRE(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE uid IN ('" + a + "', '" + c + "')") == 2);
@@ -4289,14 +4289,14 @@ TEST_CASE("Folders naming a folder too large to sync stay with it, but not those
 TEST_CASE("A record naming one too large to sync, with nothing to send, is not kept marked", "[sync][hardening]")
 {
     Shared s;
-    // C plays with A; both shared. A goes, and is sent as gone; C still names
+    // C plays A; both shared. A goes, and is sent as gone; C still names
     // it.
     const std::string a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const std::string c = "00000000000000000000000000000000";
     s.church.db.exec("INSERT INTO service_items (id, uid, service_id, order_num, item_type) "
                      "VALUES (900, '" + a + "', (SELECT id FROM services), 5, 'song')");
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
-                     "VALUES ('" + c + "', (SELECT id FROM services), 6, 'audio', '{\"also_play\":[900]}')");
+                     "VALUES ('" + c + "', (SELECT id FROM services), 6, 'audio', '{\"actions\":[{\"play\":900}]}')");
     s.sync(s.church);
     s.church.db.exec("DELETE FROM service_items WHERE uid = '" + a + "'");
     s.sync(s.church);
@@ -5891,14 +5891,14 @@ std::vector<NamedRecord> named_records()
                      "WHERE program_id IN (SELECT id FROM signage_programs WHERE name <> 'Cafe')");
          },
          "signage_programs", "signage_routes"},
-        {"an item of another service that plays with one",
+        {"an item of another service that plays one",
          [](Computer& c) {
              c.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
              c.db.exec("INSERT INTO service_items (service_id, order_num, item_type) "
                        "SELECT id, 1, 'header' FROM services WHERE name = 'Vespers'");
              const auto item = c.text("SELECT MAX(id) FROM service_items");
              c.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) SELECT id, 7, 'header', "
-                       "'{\"also_play\":[" + item + "]}' FROM services WHERE name = 'Sabbath'");
+                       "'{\"actions\":[{\"play\":" + item + "}]}' FROM services WHERE name = 'Sabbath'");
          },
          [](Computer& c) {
              REQUIRE(seventhslide::db::ServiceRepository(c.db).delete_service(id_of(c, "services", "Vespers")));
@@ -6167,9 +6167,9 @@ TEST_CASE("A snapshot holding a record that names one deleted and one never dele
     });
     REQUIRE(item != snapshot.records.end());
     auto data = json::parse(item->document->at("data").get<std::string>());
-    REQUIRE(data.at("also_play").size() == 1);
-    REQUIRE(data.at("also_play").at(0).is_string());
-    // First as it is: only the item it plays with is gone.
+    REQUIRE(data.at("actions").size() == 1);
+    REQUIRE(data.at("actions").at(0).at("play").is_string());
+    // First as it is: only the item it plays is gone.
     {
         Computer pew{"pew"};
         seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
@@ -6177,11 +6177,11 @@ TEST_CASE("A snapshot holding a record that names one deleted and one never dele
     }
     SECTION("one never deleted")
     {
-        data["also_play"].push_back(std::string(32, 'a'));
+        data["actions"].push_back({{"play", std::string(32, 'a')}});
     }
     SECTION("no record at all")
     {
-        data["also_play"].push_back(5);
+        data["actions"].push_back({{"play", 5}});
     }
     (*item->document)["data"] = data.dump();
     Computer pew{"pew"};
@@ -6224,7 +6224,7 @@ TEST_CASE("A record in a snapshot that cannot be without one deleted is not adde
     REQUIRE(other != snapshot.records.end());
     (*other->document)["service_id"] = gone;
     auto data = json::parse(other->document->at("data").get<std::string>());
-    data["also_play"] = json::array({item->key});
+    data["actions"] = json::array({json{{"play", item->key}}});
     (*other->document)["data"] = data.dump();
     Computer tablet{"tablet"};
     seventhslide::test::write_snapshot(tablet.store, name, snapshot, identity(name.machine).key);
@@ -6248,13 +6248,13 @@ TEST_CASE("A record in a snapshot that names one deleted many times costs as one
             return r.table == "service_items" && r.document && r.document->at("order_num") == 2;
         });
         REQUIRE(namer != snapshot.records.end());
-        const std::vector<std::string> list(static_cast<std::size_t>(times), item);
-        (*namer->document)["data"] = json{{"also_play", list}}.dump();
+        const std::vector<json> list(static_cast<std::size_t>(times), json{{"play", item}});
+        (*namer->document)["data"] = json{{"actions", list}}.dump();
         Computer pew{"pew"};
         seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
         const auto before = pew.db.statements_prepared();
         pew.engine.join(snapshot.library);
-        CHECK(pew.text("SELECT data FROM service_items WHERE order_num = 2") == R"({"also_play":[]})");
+        CHECK(pew.text("SELECT data FROM service_items WHERE order_num = 2") == R"({"actions":[]})");
         return pew.db.statements_prepared() - before;
     };
     CHECK(prepared(2000) == prepared(1));

@@ -65,28 +65,20 @@ Rectangle {
                                                 && root.selectedItemType === "freeform"))
     readonly property bool stacksActive: !!(root.show && root.show.stacks.all
                                             && root.show.stacks.all.length >= 2)
-    readonly property int selectionLinkableCount: root.selectionLinkableIds().length
+    readonly property int stackableCount: root.stackableIds().length
     /// A service item's stack is set from the toolbar; a program entry's is in
     /// its Item Settings, with when it plays.
     readonly property bool itemStacksShown: root.stacksActive && !root.scheduleShown
     readonly property bool canSetItemStack: root.serviceOpen && root.itemStacksShown
-                                            && root.selectionLinkableCount > 0
+                                            && root.stackableCount > 0
+    readonly property bool canEditActions: root.serviceOpen && root.itemStacksShown
+                                           && root.itemSelectionCount === 1
     /// The rundown is a signage program's schedule.
     readonly property bool scheduleShown: !!root.show && root.show.rundown.schedule
     /// What the schedule says of each entry, by item id (ScheduleController).
     readonly property var scheduleEntries: root.show && root.show.schedule
                                            ? root.show.schedule.entries : ({})
     readonly property bool canSetEntry: root.scheduleShown && root.itemSelectionCount === 1
-    readonly property bool selectionIsLinked: {
-        const model = root.show ? root.show.rundown.items : null
-        const ids = root.selectionLinkableIds()
-        return !!model && ids.length === 1 && model.linkedIds.indexOf(Number(ids[0])) >= 0
-    }
-    readonly property bool canLinkItems: root.serviceOpen && root.stacksActive
-                                         && !root.scheduleShown
-                                         && (root.selectionLinkableCount >= 2
-                                             || (root.selectionLinkableCount === 1
-                                                 && root.selectionIsLinked))
     readonly property bool serviceOpen: !!root.show && root.show.rundown.open
     /// The library show is the one shown. Services open in it alone, so the
     /// Services window and Service Settings are offered only then.
@@ -207,21 +199,14 @@ Rectangle {
                 : ""
     }
 
-    function selectionLinkableIds() {
+    function stackableIds() {
         return root.selectedItemIds.map(Number)
                    .filter(id => id >= 0 && root.itemTypeForId(id) !== "divider")
     }
 
-    function linkSelectedItems() {
-        if (!root.show)
-            return
-        const ids = root.selectionLinkableIds()
-        if (ids.length >= 2) {
-            root.report(root.show.rundown.linkItems(ids))
-            return
-        }
-        if (ids.length === 1)
-            root.report(root.show.rundown.unlinkItem(ids[0]))
+    function openActions() {
+        if (root.canEditActions)
+            actionsDialog.openFor(Number(root.selectedItemId))
     }
 
     function selectionStackPin() {
@@ -243,7 +228,7 @@ Rectangle {
     }
 
     function openStackMenu(anchor) {
-        root.stackMenuIds = root.selectionLinkableIds()
+        root.stackMenuIds = root.stackableIds()
         if (!root.stackMenuIds.length)
             return
         root.stackMenuAnchor = anchor
@@ -679,6 +664,12 @@ Rectangle {
 
     DividerDialog {
         id: dividerDialog
+        show: root.show
+        onFailed: function (message) { root.report(message) }
+    }
+
+    ActionsDialog {
+        id: actionsDialog
         show: root.show
         onFailed: function (message) { root.report(message) }
     }

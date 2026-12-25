@@ -157,9 +157,7 @@ ListView {
             required property int mediaKind
             required property string stackId
             required property string stackIcon
-            required property var alsoPlayIds
-            required property string alsoPlayWith
-            required property int linkSet
+            required property bool hasActions
             required property var sectionId
             /// Its section is collapsed: the row is hidden.
             readonly property bool folded: !row.isDivider && itemList.isCollapsed(row.sectionId)
@@ -181,12 +179,10 @@ ListView {
                         || (itemList.dragMoveCount > 1
                             && itemList.panel.itemSelection.contains(row.itemId)))
             readonly property bool uiSelected: itemList.panel.itemSelection.contains(row.itemId)
-            readonly property bool isLinked: !!(row.alsoPlayIds && row.alsoPlayIds.length)
-                    || !!(row.alsoPlayWith && row.alsoPlayWith.length)
             readonly property bool hasStackPin: !!(row.stackId && row.stackId.length)
-            /// Where the lines end: short of the stack pin, when there is
-            /// one, or a divider's play button.
-            readonly property int endInset: row.isDivider ? Style.sectionPlayInset + 14
+            /// Where the lines end: short of the stack pin or a divider's
+            /// play button, while there is one.
+            readonly property int endInset: sectionPlay.visible ? Style.sectionPlayInset + 14
                                           : row.hasStackPin ? 10 + 14 + 6 : 10
             readonly property string iconKind: itemList.panel.typeIconKind(row.itemType)
             /// What the schedule says of the row, when it is an entry's.
@@ -347,15 +343,14 @@ ListView {
                     }
 
                     Image {
-                        visible: row.isLinked
-                        Layout.preferredWidth: 14
-                        Layout.preferredHeight: 14
-                        source: itemList.panel.iconUrl("chain", row.linkSet >= 0
-                                             ? Style.linkSetColor(row.linkSet)
-                                             : (row.selected ? Style.textStrong : Style.textHover))
-                        sourceSize: Qt.size(14, 14)
+                        objectName: "actionsMark"
+                        visible: row.hasActions
+                        Layout.preferredWidth: 13
+                        Layout.preferredHeight: 13
+                        source: Icons.url("bolt", row.selected ? Style.textStrong
+                                                : row.isDivider ? Style.textCaption : Style.textHover, 2)
+                        sourceSize: Qt.size(13, 13)
                     }
-
                 }
 
                 // Plays the section's items one after another, or stops

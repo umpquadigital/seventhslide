@@ -128,8 +128,10 @@ enum class RefIn : std::uint8_t {
     /// The member names of an object in a JSON column: "data.songs" is an
     /// object keyed by song id.
     JsonKeys,
-    /// A list of ids in a JSON column, or a single one: "data.also_play".
-    JsonList,
+    /// One member of each object of a list in a JSON column:
+    /// "data.actions.play". An object that names a record not here is left
+    /// out of the list; one without the member names none.
+    JsonMembers,
     /// The JSON value of one setting (``app_settings``): the field is the
     /// setting's key.
     Setting,
@@ -138,8 +140,8 @@ enum class RefIn : std::uint8_t {
 /// A row of ``table`` naming a row of ``target`` by its local id.
 struct SyncReference {
     std::string_view table;
-    /// The column, or for a reference inside JSON the column and the member
-    /// in it ("data.songs"), or the setting's key.
+    /// The column, or for a reference inside JSON the column and the path
+    /// in it ("data.songs", "data.actions.play"), or the setting's key.
     std::string_view field;
     std::string_view target;
     /// The row goes with the row it names, its *owner*: it is shown only where
@@ -173,8 +175,8 @@ inline constexpr std::array k_sync_references = {
     SyncReference{"signage_routes", "output_id", "signage_outputs", true},
     SyncReference{"signage_sources", "program_id", "signage_programs", true},
     // Inside JSON.
-    SyncReference{"service_items", "data.also_play", "service_items", false, RefIn::JsonList,
-                  "the rows that go live with it (model::service_item_also_play)"},
+    SyncReference{"service_items", "data.actions.play", "service_items", false, RefIn::JsonMembers,
+                  "the rows its actions play (model::actions_of)"},
     SyncReference{"style_profiles", "data.songs", "songs", false, RefIn::JsonKeys,
                   "each song's theme map, keyed by song id (style_profiles.cpp)"},
     SyncReference{"style_profiles", "data.song_verse_orders", "songs", false, RefIn::JsonKeys,

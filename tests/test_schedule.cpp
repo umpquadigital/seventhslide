@@ -164,9 +164,8 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     CHECK_FALSE(rundown.addDivider(QStringLiteral("Morning")));
     REQUIRE(refused.count() == 1);
     CHECK(t.entries().size() == entries.size());
-    // Nor do entries play together.
-    CHECK_FALSE(rundown.linkItems({QVariant::fromValue(entries[0].id), QVariant::fromValue(entries[1].id)})
-                    .isEmpty());
+    // Nor do entries have actions.
+    CHECK_FALSE(rundown.set_item_actions(entries[0].id, {}).isEmpty());
 }
 
 TEST_CASE("Of several entries added together, one refused leaves the rest in their places",

@@ -88,9 +88,9 @@ struct PreviewSession {
     return item;
 }
 
-/// Open a service of two songs and a picture, which the second song's Also
-/// play names.
-void open_also_play_service(Session& session)
+/// Open a service of two songs and a picture, which the second song's action
+/// plays.
+void open_service_with_action(Session& session)
 {
     ServiceItem picture;
     picture.item_id = 3;
@@ -98,7 +98,7 @@ void open_also_play_service(Session& session)
     picture.data = {{"filename", "loop.jpg"}};
     session.open_service(1, {},
                          {song_item(1, "Be Thou My Vision"),
-                          song_item(2, "The Church's One Foundation", {{"also_play", {3}}}),
+                          song_item(2, "The Church's One Foundation", {{"actions", json::array({json{{"play", 3}}})}}),
                           picture});
 }
 
@@ -450,8 +450,8 @@ TEST_CASE("Where videos wait for Play, one sent live stands at its start until i
     session.play_media(video("intro.mp4"), t.main_id, Land::Live);
     CHECK(waits(t.program()));
 
-    // From the rundown, and as what plays with another item. The rows keep
-    // their own autoplay.
+    // From the rundown, and played by another item's action, the second time
+    // too. The rows keep their own autoplay.
     ServiceItem clip;
     clip.item_id = 1;
     clip.item_type = "video";
@@ -459,11 +459,13 @@ TEST_CASE("Where videos wait for Play, one sent live stands at its start until i
     ServiceItem picture;
     picture.item_id = 2;
     picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}, {"also_play", {1}}};
+    picture.data = {{"filename", "loop.jpg"}, {"actions", json::array({json{{"play", 1}}})}};
     session.open_service(1, {}, {clip, picture});
     REQUIRE(session.select_service_item(0, true, Land::Live));
     CHECK(waits(t.program()));
     REQUIRE(session.clear_stack(t.main_id));
+    REQUIRE(session.select_service_item(1, true, Land::Live));
+    CHECK(waits(t.program()));
     REQUIRE(session.select_service_item(1, true, Land::Live));
     CHECK(waits(t.program()));
     CHECK(session.service_items().at(0).data == clip.data);
@@ -513,22 +515,22 @@ TEST_CASE("Whether videos wait for Play is asked at the take, and moves nothing 
     CHECK(t.program().playback().position_sec == 0.0);
 }
 
-TEST_CASE("The service's selected row is what is live; its Also play set goes live at the take",
+TEST_CASE("The service's selected row is what is live; its actions run at the take",
           "[session][preview][service]")
 {
     PreviewSession t;
     auto& session = t.session;
-    open_also_play_service(session);
+    open_service_with_action(session);
 
-    // Cued: no row selected, and its companion waits.
+    // Cued: no row selected, and its action waits.
     REQUIRE(session.select_service_item(1));
     CHECK(session.focused_stack_id() == t.main_id);
     CHECK(t.preview().service_item_id() == 2);
     CHECK(session.service_item_index() == -1);
     CHECK_FALSE(session.runtime({t.lobby_id})->occupied());
 
-    // Something cued on the companion's stack is left alone: the companion
-    // goes live past it.
+    // Something cued on the picture's stack is left alone: the picture goes
+    // live past it.
     REQUIRE(session.set_preview_stacks({t.main_id, t.lobby_id}));
     session.play_song(song("Cued on Lobby", 1), t.lobby_id);
     session.set_focused_stack_id(t.main_id);
@@ -714,12 +716,12 @@ TEST_CASE("Clearing either side of a stack leaves it focused while the other hol
     CHECK(session.focused_stack_id() == t.lobby_id);
 }
 
-TEST_CASE("A take leaves a member of its Also play set that is already showing as it is",
+TEST_CASE("What an action plays carries on where it already shows",
           "[session][preview][service]")
 {
     PreviewSession t;
     auto& session = t.session;
-    open_also_play_service(session);
+    open_service_with_action(session);
     REQUIRE(session.select_service_item(1));
     REQUIRE(session.transition(t.main_id));
     const auto& lobby = *session.runtime({t.lobby_id});
@@ -733,9 +735,8 @@ TEST_CASE("A take leaves a member of its Also play set that is already showing a
     CHECK(session.service_item_index() == 1);
     CHECK(lobby.build_id() == shown);
 
-    // Selected again, the row starts over, and its set with it.
     REQUIRE(session.select_service_item(1, true, Land::Live));
-    CHECK(lobby.build_id() != shown);
+    CHECK(lobby.build_id() == shown);
 }
 
 TEST_CASE("A stack's Program says when its video has played to its end",

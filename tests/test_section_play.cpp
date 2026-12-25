@@ -8,6 +8,7 @@
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/section.hpp>
@@ -25,7 +26,9 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::model::ClearAction;
 using seventhslide::model::OutputConfig;
+using seventhslide::model::PlayAction;
 using seventhslide::model::Section;
 using seventhslide::model::ServiceItem;
 using seventhslide::session::AdvanceClock;
@@ -75,6 +78,12 @@ ServiceItem media(std::int64_t id, const char* type, json extra = json::object()
     ServiceItem item{.item_id = id, .item_type = type,
                      .data = {{"filename", "file" + std::to_string(id)}}};
     item.data.update(extra);
+    return item;
+}
+
+ServiceItem with(ServiceItem item, const std::vector<seventhslide::model::Action>& actions)
+{
+    seventhslide::model::set_actions(item, actions);
     return item;
 }
 
@@ -266,14 +275,13 @@ TEST_CASE("A section's videos start though videos sent live wait for Play", "[se
 {
     Show show;
     show.session.set_autoplay_videos(false);
-    auto first = picture(2);
-    seventhslide::model::set_service_item_also_play(first, {3});
-    show.open({divider(1), first, media(3, "video"), media(4, "video"), media(5, "video", {{"autoplay", false}})});
+    show.open({divider(1), with(picture(2), {PlayAction{3}}), media(3, "video"), media(4, "video"),
+               media(5, "video", {{"autoplay", false}})});
     const auto playing = [&] {
         return show.session.find_stack(show.main)->program.playback().is_playing;
     };
 
-    // The one that plays with an item, then an item of its own.
+    // The one that an item's action plays, then an item of its own.
     REQUIRE(show.start(1));
     CHECK(show.on(show.main) == 3);
     CHECK(playing());
@@ -388,26 +396,12 @@ TEST_CASE("A next section that plays already plays on", "[session][section]")
     CHECK(show.on(show.lobby) == 5);
 }
 
-TEST_CASE("Rows that went live with an item are not played again after it", "[session][section]")
+TEST_CASE("Rows an item's action played are passed over after it", "[session][section][actions]")
 {
     Show show;
-    auto first = song(2, 1);
-    seventhslide::model::set_service_item_also_play(first, {3});
-    show.open({divider(1), first, picture(3), picture(4)});
+    show.open({divider(1), with(song(2, 1), {PlayAction{4}}), picture(3), picture(4), picture(5)});
     REQUIRE(show.start(1));
     CHECK(show.on(show.main) == 2);
-    CHECK(show.on(show.lobby) == 3);
-    show.drive(8 * k_second);
-    CHECK(show.on(show.lobby) == 4);
-}
-
-TEST_CASE("A row that went live with an earlier item is passed over", "[session][section]")
-{
-    Show show;
-    auto first = song(2, 1);
-    seventhslide::model::set_service_item_also_play(first, {4});
-    show.open({divider(1), first, picture(3), picture(4), picture(5)});
-    REQUIRE(show.start(1));
     CHECK(show.on(show.lobby) == 4);
     show.drive(8 * k_second);
     CHECK(show.on(show.lobby) == 3);
@@ -415,33 +409,176 @@ TEST_CASE("A row that went live with an earlier item is passed over", "[session]
     CHECK(show.on(show.lobby) == 5);
 }
 
-TEST_CASE("A section starts again from its first item, whatever went live with it", "[session][section]")
+TEST_CASE("A section starts again from its first item, though an action played it", "[session][section][actions]")
 {
     Show show;
-    auto first = song(2, 1);
-    seventhslide::model::set_service_item_also_play(first, {3});
-    show.open({divider(1, {.loop = true}), first, picture(3), picture(4)});
+    show.open({divider(1, {.loop = true}), picture(2), with(song(3, 1), {PlayAction{2}}), picture(4)});
     REQUIRE(show.start(1));
-    show.drive(8 * k_second);
-    CHECK(show.on(show.lobby) == 4);
     show.drive(16 * k_second);
-    CHECK(show.on(show.lobby) == 3);
-    show.drive(24 * k_second);
     CHECK(show.on(show.lobby) == 4);
+    show.drive(24 * k_second);
+    CHECK(show.on(show.lobby) == 2);
 }
 
-TEST_CASE("The next section plays whole, whatever went live in the one before", "[session][section]")
+TEST_CASE("The next section plays whole, whatever actions played in the one before", "[session][section][actions]")
 {
     Show show;
-    auto first = song(2, 1);
-    seventhslide::model::set_service_item_also_play(first, {5});
-    show.open({divider(1, {.play_next = true}), first, picture(3), divider(4), picture(5)});
+    show.open({divider(1, {.play_next = true}), with(song(2, 1), {PlayAction{5}}), picture(3), divider(4), picture(5)});
     REQUIRE(show.start(1));
     show.drive(8 * k_second);
     CHECK(show.on(show.lobby) == 3);
     show.drive(16 * k_second);
     CHECK(show.play.playing() == std::vector<std::int64_t>{4});
     CHECK(show.on(show.lobby) == 5);
+}
+
+TEST_CASE("A divider's actions run once, as its section begins, before its first item's",
+          "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1, {.loop = true}), {ClearAction{show.music}, PlayAction{5}, PlayAction{9}}),
+               with(song(2, 1), {PlayAction{6}}), song(3, 1), divider(4), media(5, "audio"),
+               media(6, "audio"), with(divider(7), {ClearAction{show.main}}), song(8, 1), picture(9)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.on(show.music) == 6);
+    CHECK(show.on(show.lobby) == 9);
+
+    // Round again, only the item's do.
+    show.session.clear_stack(show.lobby);
+    show.session.clear_stack(show.music);
+    show.drive(16 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.on(show.music) == 6);
+    CHECK_FALSE(show.on(show.lobby));
+
+    // A divider cannot clear its own first item away.
+    REQUIRE(show.start(7));
+    CHECK(show.on(show.main) == 8);
+}
+
+TEST_CASE("What a divider's action played in its own section is not played again", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1, {.loop = true}), {PlayAction{4}}), picture(2), picture(3), media(4, "audio")});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.music) == 4);
+    show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 2);
+    show.drive(32 * k_second);
+    CHECK(show.on(show.lobby) == 2);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+}
+
+TEST_CASE("An item whose action could not run plays in its turn", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1), {PlayAction{3}}), song(2, 1), song(3, 1)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.main) == 2);
+    show.drive(8 * k_second);
+    CHECK(show.on(show.main) == 3);
+}
+
+TEST_CASE("Music an action plays again plays on, from its start once it has ended", "[session][actions]")
+{
+    Show show;
+    show.open({with(song(1, 1), {PlayAction{2}}), media(2, "audio")});
+    REQUIRE(show.session.select_service_item(0));
+    show.session.attach_players();
+    auto& sound = show.players.audio_of(show.session.find_stack(show.music)->program);
+    REQUIRE(sound.load("file2", false));
+    sound.play();
+    sound.position = 30;
+
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(sound.is_playing());
+    CHECK(sound.position == 30);
+
+    sound.pause();
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(sound.is_playing());
+    CHECK(sound.position == 30);
+
+    sound.end();
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(sound.is_playing());
+    CHECK(sound.position == 0);
+}
+
+TEST_CASE("What waits for Play waits however often an action plays it", "[session][actions]")
+{
+    Show show;
+    show.open({with(song(1, 1), {PlayAction{2}}), media(2, "audio", {{"autoplay", false}})});
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(show.session.select_service_item(0));
+        CHECK(show.on(show.music) == 2);
+        CHECK_FALSE(show.session.find_stack(show.music)->program.playback().is_playing);
+    }
+}
+
+TEST_CASE("In a section, an action plays a paused video though videos sent live wait for Play",
+          "[session][section][actions]")
+{
+    Show show;
+    show.session.set_autoplay_videos(false);
+    show.open({divider(1, {.loop = true}), with(picture(2), {PlayAction{5}}), picture(3), divider(4),
+               media(5, "video")});
+    REQUIRE(show.start(1));
+    auto& program = show.session.find_stack(show.main)->program;
+    REQUIRE(program.media_pause());
+    show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 2);
+    CHECK(show.on(show.main) == 5);
+    CHECK(program.playback().is_playing);
+}
+
+TEST_CASE("A divider's action does not play a section on its first item's stack", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1), {PlayAction{3}}), song(2, 1), divider(3), song(4, 1)});
+    REQUIRE(show.start(1));
+    show.settle();
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+}
+
+TEST_CASE("A section an action plays starts after the other actions", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(song(1, 1), {PlayAction{2}, PlayAction{5}}), divider(2), picture(3), divider(4), picture(5)});
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(show.on(show.lobby) == 5);
+    show.settle();
+    CHECK(show.on(show.lobby) == 3);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{2});
+}
+
+TEST_CASE("An action plays a section, whose own actions do not run", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(song(1, 1), {PlayAction{2}}), with(divider(2), {PlayAction{6}}),
+               with(picture(3), {PlayAction{6}}), picture(4), divider(5), media(6, "audio")});
+    REQUIRE(show.session.select_service_item(0));
+    CHECK_FALSE(show.play.idle());
+    show.settle();
+    CHECK(show.play.playing() == std::vector<std::int64_t>{2});
+    CHECK(show.on(show.main) == 1);
+    CHECK(show.on(show.lobby) == 3);
+    CHECK_FALSE(show.on(show.music));
+
+    // Asked for while it plays, it plays on from where it is.
+    show.drive(8 * k_second);
+    REQUIRE(show.on(show.lobby) == 4);
+    REQUIRE(show.session.select_service_item(0));
+    show.settle();
+    CHECK(show.on(show.lobby) == 4);
+
+    // One asked for is not started in the next service opened.
+    REQUIRE(show.session.select_service_item(0));
+    show.open({divider(2), picture(3)});
+    show.settle();
+    CHECK(show.play.playing().empty());
 }
 
 TEST_CASE("A section stops when its stack's auto-advance is set by anyone else", "[session][section]")

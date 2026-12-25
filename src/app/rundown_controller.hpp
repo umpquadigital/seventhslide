@@ -10,7 +10,7 @@
 // - the service open in the library show (ServiceRows): opening, closing and
 //   following a service are that form's;
 // - a signage program's schedule (SignageEntryRows), open as long as its
-//   show is. Its rows are entries: no dividers and no Also play, and how
+//   show is. Its rows are entries: no dividers and no actions, and how
 //   each plays (its stack aside) is ScheduleController's.
 //
 // Each row carries a copy of what it plays, made by the library tab that
@@ -27,6 +27,7 @@
 #include "rundown_rows.hpp"
 #include "service_item_model.hpp"
 
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <nlohmann/json.hpp>
@@ -180,12 +181,15 @@ public:
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
-    /// Make these rows play together. A row that is already linked brings its
-    /// whole set along, so the result is one set. Empty return = ok.
-    Q_INVOKABLE QString linkItems(const QVariantList& item_ids);
-    /// Take this one row out of its Also-play set, whichever row holds the
-    /// link. A set left with a single row is dissolved. Empty return = ok.
-    Q_INVOKABLE QString unlinkItem(qint64 item_id);
+    /// Row ``item_id``'s ``actions`` (``[{kind: "play" | "clear", target}]``,
+    /// the target a row's or stack's id as text) and what they can name:
+    /// ``rows`` (``[{id, number, title, itemType}]``) and ``stacks``
+    /// (``[{id, name, icon}]``). Empty when there is no such row.
+    Q_INVOKABLE [[nodiscard]] QVariantMap itemActions(qint64 item_id) const;
+    /// Give row ``item_id`` ``actions``, as ``itemActions`` lists them.
+    /// Empty return = ok.
+    Q_INVOKABLE QString setItemActions(qint64 item_id, const QVariantList& actions);
+    QString set_item_actions(std::int64_t item_id, const std::vector<model::Action>& actions);
 
 signals:
     void nameChanged();
@@ -200,8 +204,6 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    /// Why the rundown open takes no Also play; empty when it does.
-    [[nodiscard]] QString why_no_also_play() const;
     /// The rows of each item ``payload`` names, in order, an item's rows
     /// together. An item that cannot be read is said and left out.
     void payload_rows(const QVariantMap& payload, std::vector<std::vector<RundownRow>>& adds);
@@ -213,10 +215,6 @@ private:
                                      int at_index);
     /// Keep each row's new data and patch it in the session.
     QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
-    /// Keep ``rows``' Also-play lists, all or none: the topmost row of
-    /// ``group``, in rundown order, holds the rest of it, and no other has one.
-    QString write_also_play(const std::vector<std::int64_t>& rows,
-                            const std::vector<std::int64_t>& group);
     void set_name(QString name);
 
     session::Session& session_;

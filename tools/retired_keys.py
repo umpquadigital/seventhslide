@@ -26,6 +26,7 @@ RETIRED = {
     "songbook_name": "a song's songbooks",
     "songbook_entry": "a song's songbooks",
     "user_modified": "nothing: a service's copy is its own",
+    "also_play": "a row's actions",
     "page_id": "nothing: a web page row is a copy of its own",
 }
 

@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/machine_settings.hpp>
@@ -254,25 +255,36 @@ TEST_CASE("StyleProfile starts with outputs and songs", "[model][content]")
     REQUIRE(data.at("songs").empty());
 }
 
-TEST_CASE("service item also_play helpers round-trip ids", "[model][content]")
+TEST_CASE("A row's actions read back as they were set", "[model][actions]")
 {
-    using seventhslide::model::service_item_also_play;
-    using seventhslide::model::set_service_item_also_play;
+    using seventhslide::model::Action;
+    using seventhslide::model::actions_of;
+    using seventhslide::model::ClearAction;
+    using seventhslide::model::PlayAction;
 
     ServiceItem item{.item_type = "song", .data = {{"title", "Hymn"}}};
-    REQUIRE(service_item_also_play(item).empty());
-    REQUIRE(item.title() == "Hymn");
+    CHECK(actions_of(item).empty());
+    const std::vector<Action> actions{PlayAction{12}, ClearAction{"main"}, PlayAction{15}};
+    seventhslide::model::set_actions(item, actions);
+    CHECK(actions_of(item) == actions);
+    CHECK(item.title() == "Hymn");
 
-    set_service_item_also_play(item, {12, 12, -1, 15});
-    REQUIRE(service_item_also_play(item) == std::vector<std::int64_t>{12, 15});
+    // 12 is 21 now, and 15 is gone.
+    const auto row_for = [](std::int64_t id) {
+        return id == 12 ? std::optional<std::int64_t>(21) : std::nullopt;
+    };
+    CHECK(seventhslide::model::repoint_plays(item, row_for));
+    CHECK(actions_of(item) == std::vector<Action>{PlayAction{21}, ClearAction{"main"}});
+    CHECK_FALSE(seventhslide::model::repoint_plays(item, [](std::int64_t id) { return std::optional(id); }));
 
-    set_service_item_also_play(item, {});
-    REQUIRE(service_item_also_play(item).empty());
-    REQUIRE_FALSE(item.data.contains("also_play"));
+    seventhslide::model::set_actions(item, {});
+    CHECK_FALSE(item.data.contains("actions"));
 
-    // Only a list names companions.
-    item.data["also_play"] = 7;
-    REQUIRE(service_item_also_play(item).empty());
+    // What is no action is passed over.
+    item.data["actions"] = nlohmann::json::parse(R"([7, {}, {"play": "x"}, {"clear": ""}, {"clear": "main"}])");
+    CHECK(actions_of(item) == std::vector<Action>{ClearAction{"main"}});
+    item.data["actions"] = 7;
+    CHECK(actions_of(item).empty());
 }
 
 TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")

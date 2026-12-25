@@ -3,25 +3,27 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A dropdown over ``options`` (``[{value, label, note}]``), showing the one
-// whose value is ``value``; each option's note sits at its right in the
-// menu. ``picked`` asks for another; the caller sets ``value``.
+// A dropdown over ``options`` (``[{value, label, note, icon}]``), showing the
+// one whose value is ``value``, or ``emptyText`` for none; each option's note
+// sits at its right in the menu. ``picked`` asks for another; the caller sets
+// ``value``. With no options, no menu opens.
 DropdownField {
     id: field
     property var options: []
     property var value
+    property string emptyText: ""
+    readonly property var _chosen: field.options.find(o => o.value === field.value)
     signal picked(var value)
 
     implicitWidth: Style.fieldMediumW
-    text: {
-        for (const o of field.options) {
-            if (o.value === field.value)
-                return o.label
-        }
-        return ""
-    }
+    text: field._chosen?.label ?? field.emptyText
+    icon: field._chosen?.icon ?? ""
+    placeholder: !field._chosen
     open: menu.visible
-    onClicked: menu.toggle()
+    onClicked: {
+        if (field.options.length)
+            menu.toggle()
+    }
 
     AppMenu {
         id: menu
@@ -33,6 +35,7 @@ DropdownField {
                 required property var modelData
                 checkable: true
                 checked: modelData.value === field.value
+                icon: modelData.icon || ""
                 label: modelData.label
                 shortcut: modelData.note || ""
                 onTriggered: {

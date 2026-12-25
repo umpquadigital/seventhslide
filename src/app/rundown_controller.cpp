@@ -15,6 +15,7 @@
 #include "web_library_controller.hpp"
 
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/parse/song_sections.hpp>
@@ -661,106 +662,98 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-QString RundownController::why_no_also_play() const
+QVariantMap RundownController::itemActions(qint64 item_id) const
 {
+    const int own_row = session_.service_row_of(item_id);
+    if (own_row < 0) {
+        return {};
+    }
+    const auto& items = session_.service_items();
+    const auto& own = items[static_cast<std::size_t>(own_row)];
+    QVariantList rows;
+    int number = 0;
+    for (const auto& item : items) {
+        const bool divider = item.item_type == model::k_item_type_divider;
+        number += divider ? 0 : 1;
+        if (!item.item_id || !session_.takes_action(own, model::PlayAction{*item.item_id})) {
+            continue;
+        }
+        rows.push_back(QVariantMap{{QStringLiteral("id"), QString::number(*item.item_id)},
+                                   {QStringLiteral("number"), divider ? 0 : number},
+                                   {QStringLiteral("title"), QString::fromStdString(item.title())},
+                                   {QStringLiteral("itemType"), QString::fromStdString(item.item_type)}});
+    }
+    QVariantList stacks;
+    for (const auto& stack : session_.stack_defs()) {
+        if (session_.takes_action(own, model::ClearAction{stack.id})) {
+            stacks.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(stack.id)},
+                                         {QStringLiteral("name"), QString::fromStdString(stack.name)},
+                                         {QStringLiteral("icon"), QString::fromStdString(stack.icon)}});
+        }
+    }
+    QVariantList actions;
+    for (const auto& action : model::actions_of(own)) {
+        // What it names may have gone, or moved to the row's own stack.
+        if (!session_.takes_action(own, action)) {
+            continue;
+        }
+        const auto* play = std::get_if<model::PlayAction>(&action);
+        const auto* clear = std::get_if<model::ClearAction>(&action);
+        actions.push_back(QVariantMap{
+            {QStringLiteral("kind"), play != nullptr ? QStringLiteral("play") : QStringLiteral("clear")},
+            {QStringLiteral("target"), play != nullptr ? QString::number(play->item_id)
+                                                       : QString::fromStdString(clear->stack_id)}});
+    }
+    return {{QStringLiteral("actions"), actions},
+            {QStringLiteral("rows"), rows},
+            {QStringLiteral("stacks"), stacks}};
+}
+
+QString RundownController::setItemActions(qint64 item_id, const QVariantList& actions)
+{
+    std::vector<model::Action> kept;
+    for (const auto& value : actions) {
+        const auto action = value.toMap();
+        const auto target = action.value(QStringLiteral("target")).toString();
+        if (action.value(QStringLiteral("kind")).toString() == QLatin1String("play")) {
+            kept.emplace_back(model::PlayAction{target.toLongLong()});
+        } else {
+            kept.emplace_back(model::ClearAction{target.toStdString()});
+        }
+    }
+    return set_item_actions(item_id, kept);
+}
+
+QString RundownController::set_item_actions(std::int64_t item_id,
+                                            const std::vector<model::Action>& actions)
+try {
     if (!rows_) {
         return refusal::no_service_open();
     }
     if (schedule_) {
-        return tr("A schedule's entries each play in their own time, not together.");
+        return tr("A schedule's entries have no actions.");
     }
-    return {};
-}
-
-QString RundownController::linkItems(const QVariantList& item_ids)
-try {
-    if (const auto why = why_no_also_play(); !why.isEmpty()) {
-        return why;
-    }
-    const auto ids = parse_id_list(item_ids);
-    if (!ids) {
-        return refusal::items_gone();
-    }
-    std::vector<std::int64_t> members;
-    for (const auto id : *ids) {
-        auto set = session_.also_play_set(id);
-        if (set.empty()) {
-            set.push_back(id);
-        }
-        for (const auto m : set) {
-            if (std::find(members.begin(), members.end(), m) == members.end()) {
-                members.push_back(m);
-            }
-        }
-    }
-    const auto ordered = in_rundown_order(session_, members);
-    if (ordered.size() != members.size()) {
-        return refusal::items_gone();
-    }
-    if (ordered.size() < 2) {
-        return tr("Select at least two items to play together.");
-    }
-    // The topmost row holds the list for the whole set. Validating it checks
-    // that every member plays on a stack of its own.
-    const auto holder = ordered.front();
-    const std::vector<std::int64_t> rest(ordered.begin() + 1, ordered.end());
-    const auto err = session_.also_play_list_error(holder, rest);
-    if (!err.empty()) {
-        return QString::fromStdString(err);
-    }
-    return write_also_play(ordered, ordered);
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
-QString RundownController::unlinkItem(qint64 item_id)
-try {
-    if (!rows_) {
-        return refusal::no_service_open();
-    }
-    if (item_id < 0) {
+    auto item = rows_->get(item_id);
+    if (!item) {
         return refusal::service_item_gone();
     }
-    const std::int64_t id = item_id;
-    const auto set = session_.also_play_set(id);
-    if (set.empty()) {
-        return {};
+    if (actions.size() > model::k_max_actions) {
+        return tr("An item can have up to %n action(s).", "", static_cast<int>(model::k_max_actions));
     }
-    // The rows that stay are rewritten too, so it does not matter which row
-    // held the list.
-    auto rest = set;
-    std::erase(rest, id);
-    return write_also_play(set, rest);
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
-QString RundownController::write_also_play(const std::vector<std::int64_t>& rows,
-                                           const std::vector<std::int64_t>& group)
-{
-    // One row cannot play together with itself, so a group of one has no list.
-    std::vector<std::int64_t> tail;
-    if (group.size() >= 2) {
-        tail.assign(group.begin() + 1, group.end());
-    }
-    std::vector<std::pair<std::int64_t, nlohmann::json>> changed;
-    for (const auto id : rows) {
-        const auto list = !tail.empty() && id == group.front() ? tail : std::vector<std::int64_t>{};
-        auto item = rows_->get(id);
-        if (!item) {
+    for (const auto& action : actions) {
+        const auto* play = std::get_if<model::PlayAction>(&action);
+        if (play != nullptr && session_.service_row_of(play->item_id) < 0) {
             return refusal::items_gone();
         }
-        if (model::service_item_also_play(*item) == list) {
-            continue;
+        if (!session_.takes_action(*item, action)) {
+            return tr("An item cannot play itself or another item on its stack, or clear that stack.");
         }
-        item->data = object_of(item->data);
-        model::set_service_item_also_play(*item, list);
-        changed.emplace_back(id, std::move(item->data));
     }
-    if (changed.empty()) {
-        return {};
-    }
-    return persist_item_data(std::move(changed));
+    item->data = object_of(item->data);
+    model::set_actions(*item, actions);
+    return persist_item_data({{item_id, std::move(item->data)}});
+} catch (const std::exception& ex) {
+    return app::report_entry_error(__func__, ex);
 }
 
 }  // namespace seventhslide::app

@@ -13,6 +13,7 @@
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/music/key.hpp>
@@ -1511,88 +1512,69 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
     CHECK(facade.library_show().session().focused_stack().program.playback().filename == "77c1.mp4");
 }
 
-TEST_CASE("SessionFacade rejects an also-play list without touching the rundown", "[app][services][alsoplay]")
-{
-    // A set is checked before anything is written: one refused leaves the
-    // rows, and the live rundown, as they were.
-    MemoryFacade facade;
-    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-
-    const auto id_a = insert_song(facade, "First", "v1\nOne", "");
-    const auto id_b = insert_song(facade, "Second", "v1\nTwo", "");
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
-
-    auto* model = facade.library_show().rundown()->items();
-    REQUIRE(model->rowCount() == 2);
-    const auto first_id =
-        model->data(model->index(0), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
-    const auto second_id =
-        model->data(model->index(1), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
-
-    // Two songs resolve to the same stack, so this pairing is not allowed.
-    const auto err = facade.library_show().rundown()->linkItems(QVariantList{first_id, second_id});
-    REQUIRE_FALSE(err.isEmpty());
-
-    const auto& items = facade.library_show().session().service_items();
-    REQUIRE(seventhslide::model::service_item_also_play(items.front()).empty());
-    REQUIRE(model->data(model->index(0), seventhslide::app::ServiceItemModel::AlsoPlayIdsRole)
-                .toList()
-                .isEmpty());
-}
-
-TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "[app][services][alsoplay]")
+TEST_CASE("A row's actions are listed with what they can name, set and kept", "[app][services][actions]")
 {
     MemoryFacade facade;
+    auto& show = facade.library_show();
+    auto& rundown = *show.rundown();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("text")).isEmpty());
-    std::vector<QString> stack_ids;
-    for (const auto& row : facade.library_show().stacks()->stacks()) {
-        stack_ids.push_back(row.toMap().value(QStringLiteral("id")).toString());
-    }
-    REQUIRE(stack_ids.size() == 3);
-
+    REQUIRE(show.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    const auto stacks = show.stacks()->stacks();
+    const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = stacks.back().toMap().value(QStringLiteral("id")).toString();
+    REQUIRE(rundown.addDivider(QStringLiteral("Walk in")));
+    const auto add = [&](const char* title) {
+        return add_song(rundown, static_cast<qint64>(insert_song(facade, title, "v1\nLine", "")));
+    };
+    REQUIRE(add("First"));
+    REQUIRE(add("Second"));
+    REQUIRE(rundown.addDivider(QStringLiteral("Foyer")));
+    REQUIRE(add("Notice"));
     std::vector<qint64> ids;
-    for (int i = 0; i < 3; ++i) {
-        const auto song_id = insert_song(facade, "Song " + std::to_string(i), "v1\nLine", "");
-        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
+    for (const auto& item : show.session().service_items()) {
+        ids.push_back(*item.item_id);
     }
-    auto* model = facade.library_show().rundown()->items();
-    REQUIRE(model->rowCount() == 3);
-    for (int row = 0; row < 3; ++row) {
-        ids.push_back(model->data(model->index(row), seventhslide::app::ServiceItemModel::ItemIdRole)
-                          .toLongLong());
-        REQUIRE(facade.library_show()
-                    .rundown()
-                    ->setItemsStack({ids.back()}, stack_ids[static_cast<std::size_t>(row)])
-                    .isEmpty());
-    }
-    const auto& session = facade.library_show().session();
-    const auto set_of = [&](qint64 id) { return session.also_play_set(id); };
-    const std::vector<std::int64_t> all{ids[0], ids[1], ids[2]};
+    REQUIRE(rundown.setItemsStack({ids[1], ids[2]}, main).isEmpty());
+    REQUIRE(rundown.setItemsStack({ids[4]}, lobby).isEmpty());
 
-    // Linking a row to one that is already linked joins the existing set.
-    REQUIRE(facade.library_show().rundown()->linkItems(QVariantList{ids[1], ids[2]}).isEmpty());
-    REQUIRE(facade.library_show().rundown()->linkItems(QVariantList{ids[0], ids[1]}).isEmpty());
-    REQUIRE(set_of(ids[0]) == all);
-    REQUIRE(set_of(ids[2]) == all);
+    const auto column = [](const QVariantMap& found, const char* list, const char* key) {
+        QStringList out;
+        for (const auto& entry : found.value(QString::fromLatin1(list)).toList()) {
+            out << entry.toMap().value(QString::fromLatin1(key)).toString();
+        }
+        return out;
+    };
+    const auto action = [](const char* kind, const QString& target) {
+        return QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kind)},
+                           {QStringLiteral("target"), target}};
+    };
 
-    // Unlinking the row that holds the list leaves the other two together.
-    REQUIRE(facade.library_show().rundown()->unlinkItem(ids[0]).isEmpty());
-    REQUIRE(set_of(ids[0]).empty());
-    REQUIRE(set_of(ids[1]) == std::vector<std::int64_t>{ids[1], ids[2]});
+    // A song's: neither itself nor an item or section on its stack, by the
+    // numbers the rundown shows.
+    const auto offered = rundown.itemActions(ids[1]);
+    CHECK(column(offered, "rows", "title") == QStringList{QStringLiteral("Foyer"), QStringLiteral("Notice")});
+    CHECK(column(offered, "rows", "number") == QStringList{QStringLiteral("0"), QStringLiteral("3")});
+    CHECK(column(offered, "stacks", "id") == QStringList{lobby});
+    CHECK(offered.value(QStringLiteral("actions")).toList().isEmpty());
+    // A divider's: anything else.
+    CHECK(column(rundown.itemActions(ids[0]), "rows", "title").size() == 4);
+    CHECK(column(rundown.itemActions(ids[0]), "stacks", "id").size() == 2);
+    CHECK(rundown.itemActions(-1).isEmpty());
 
-    // Unlinking either row of a pair takes the pair apart.
-    REQUIRE(facade.library_show().rundown()->unlinkItem(ids[2]).isEmpty());
-    REQUIRE(set_of(ids[1]).empty());
-    REQUIRE(set_of(ids[2]).empty());
-    for (const auto& item : session.service_items()) {
-        REQUIRE(seventhslide::model::service_item_also_play(item).empty());
-        const auto stored = facade.service_repo()->get_item(*item.item_id);
-        REQUIRE(stored);
-        REQUIRE(seventhslide::model::service_item_also_play(*stored).empty());
-    }
+    const QVariantList actions{action("clear", lobby), action("play", QString::number(ids[4]))};
+    REQUIRE(rundown.setItemActions(ids[1], actions).isEmpty());
+    CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
+    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 2);
+
+    // One that cannot be had is refused, and the rest with it.
+    CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("play", QString::number(ids[2]))}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("clear", lobby))).isEmpty());
+    CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
+
+    // Moved to the Lobby, the song can do neither any more.
+    REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());
+    CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList().isEmpty());
 }
 
 TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][services]")

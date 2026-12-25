@@ -88,6 +88,7 @@ add_library(seventhslide_core STATIC
     update/update_hours.cpp
     update/update_settings.cpp
 
+    model/action.cpp
     model/app_settings.cpp
     model/audio_fades.cpp
     model/author.cpp
