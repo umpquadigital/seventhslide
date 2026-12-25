@@ -4,7 +4,7 @@ import "../js/InSight.js" as InSight
 
 // A number with a + and - at its right (``stepper``), and a quiet label
 // before it: the slide editor's ribbon and sidebar, and a form's (an audio
-// fade's length, FadeField). Enter or leaving the field commits; the
+// fade's length, FadeRows). Enter or leaving the field commits; the
 // value is clamped to ``minValue`` / ``maxValue``. ``unit`` follows the number
 // ("px", "%"). With ``displayScale`` the field shows ``value * displayScale``
 // to ``decimals`` places (milliseconds as seconds) and commits in the value's
