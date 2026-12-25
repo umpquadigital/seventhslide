@@ -57,7 +57,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Bibles")
             text: qsTr("The Bible versions you can show on screen, imported from Zefania, "
                        + "OSIS or OpenSong files.")

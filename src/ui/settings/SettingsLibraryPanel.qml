@@ -23,7 +23,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Libraries & Profiles")
             text: qsTr("A library is where your songs, services, pictures and themes are saved. "
                        + "Profiles let one library keep more than one setup, so a main event "

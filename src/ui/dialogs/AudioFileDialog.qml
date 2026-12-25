@@ -46,8 +46,6 @@ AppDialog {
     onAccepted: root.saved(root.stem.trim(), Fades.stored(root.fades))
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Name")
             RowLayout {

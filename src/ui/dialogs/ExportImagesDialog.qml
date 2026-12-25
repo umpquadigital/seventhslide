@@ -51,8 +51,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
-
         // What is exported.
         GroupRow {
             HandleTile {

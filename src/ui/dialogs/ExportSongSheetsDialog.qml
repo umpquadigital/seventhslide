@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Dialogs
-import QtQuick.Layouts
 import SeventhSlide
 
 // Export songs as sheets to print, from the Songs tab: whether the chords are
@@ -94,8 +93,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Chords")
             ToggleSwitch {

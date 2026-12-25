@@ -175,7 +175,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Timers")
             text: table.blurb
         }

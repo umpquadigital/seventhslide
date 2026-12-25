@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 import "../js/Fades.js" as Fades
 
@@ -39,8 +38,6 @@ AppDialog {
     onAccepted: root.fades.setFades(root.outputId, root.typed)
 
     GroupList {
-        Layout.fillWidth: true
-
         FadeRows {
             typed: root.typed
             placeholder: qsTr("Output")

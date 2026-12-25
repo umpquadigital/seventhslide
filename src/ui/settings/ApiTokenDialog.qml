@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // New token, from the Remote & API page (``SettingsRemoteState.newTokenAsked``):
@@ -65,8 +64,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Name")
             DialogField {

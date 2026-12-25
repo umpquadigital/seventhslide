@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // A stream for the Live tab, new or edited: its address (SRT, RTMP, RTSP,
@@ -44,8 +43,6 @@ AppDialog {
     onAccepted: root.saved(root.session.liveLibrary.saveStream(root.oldUrl, root.name, root.url))
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Address")
             DialogField {

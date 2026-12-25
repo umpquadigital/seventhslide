@@ -98,7 +98,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
         visible: root.plan.destinations.length > 0
 
         Repeater {
@@ -138,7 +137,6 @@ AppDialog {
         text: qsTr("Device-specific live")
     }
     GroupList {
-        Layout.fillWidth: true
         visible: root.plan.sources.length > 0
 
         Repeater {

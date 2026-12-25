@@ -31,7 +31,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Outputs")
             text: qsTr("Outputs are the screens and streams that SeventhSlide shows slides on. An "
                        + "output that is turned off keeps its settings until you turn it back on.")

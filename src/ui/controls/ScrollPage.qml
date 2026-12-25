@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import SeventhSlide
 
-// A window page that scrolls: what is declared inside, in one column. Filling
-// a WindowShell's page area (anchors.fill), it runs on into the room round
+// A window page that scrolls: what is declared inside, in one column. It fills
+// what it stands in, a WindowShell's page area, and runs on into the room round
 // it on the right (to the scroll gap short of the window's edge), above and
 // below, so it scrolls under the whole page and its scrollbar sits at the
 // window's edge, as far in as a well's from the well's; the column keeps to
@@ -24,6 +24,7 @@ Flickable {
     readonly property int bleedTop: Style.windowPagePadTop
     readonly property int bleedBottom: Style.windowPagePadBottom
 
+    anchors.fill: parent
     anchors.rightMargin: -page.bleedRight
     anchors.topMargin: -page.bleedTop
     anchors.bottomMargin: -page.bleedBottom

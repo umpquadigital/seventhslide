@@ -43,7 +43,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Fonts")
             text: qsTr("These are the fonts this library uses, and every computer it syncs to "
                        + "gets a copy. Only add fonts you have the right to share.")

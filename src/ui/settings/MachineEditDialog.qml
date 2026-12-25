@@ -95,7 +95,6 @@ ModalWindow {
             spacing: 14
 
             PageHeader {
-                Layout.fillWidth: true
                 title: qsTr("Destinations")
                 text: card.machine && !card.machine.found
                       ? qsTr("Its screens and other destinations, set up once whatever it plays. It is not "
@@ -116,7 +115,6 @@ ModalWindow {
 
         MachineUpdatesPage {
             objectName: "machineUpdatesPage"
-            anchors.fill: parent
             visible: card.page === "updates"
             dialog: updates
         }

@@ -129,18 +129,15 @@ ModalWindow {
             }
             SongDetailsPanel {
                 id: detailsPanel
-                anchors.fill: parent
                 visible: songEditState.tab === "authors" && songEditState.libraryMode
                 dialog: songEditState
             }
             SongTopicsPanel {
                 id: topicsPanel
-                anchors.fill: parent
                 visible: songEditState.tab === "topics" && songEditState.libraryMode
                 dialog: songEditState
             }
             SongPlayPanel {
-                anchors.fill: parent
                 visible: songEditState.tab === "play" && !songEditState.libraryMode
                 dialog: songEditState
             }

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import SeventhSlide
 
 // A grouped list in a window: rows (GroupRows) stacked in one rounded block
@@ -10,6 +11,8 @@ Rectangle {
     /// Spacing is fixed: rows draw their own dividers.
     readonly property alias column: column
 
+    // As wide as the layout it stands in; in a Column give it a width.
+    Layout.fillWidth: true
     implicitWidth: column.implicitWidth + 2
     implicitHeight: column.implicitHeight + 2
     radius: Style.radiusLarge

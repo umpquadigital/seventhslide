@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // A new device specific live source for the Live tab of a signage program:
@@ -35,8 +34,6 @@ AppDialog {
     onAccepted: root.saved(root.session.liveLibrary.addDeviceSpecific(root.name))
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Name")
             DialogField {

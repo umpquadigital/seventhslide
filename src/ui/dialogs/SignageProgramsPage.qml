@@ -148,7 +148,6 @@ ColumnLayout {
     }
 
     PageHeader {
-        Layout.fillWidth: true
         title: qsTr("Signage Programs")
         text: qsTr("Programs play on their own outputs from a schedule, on signage machines. "
                    + "Open one to set up its outputs, stacks and themes while the library keeps "
