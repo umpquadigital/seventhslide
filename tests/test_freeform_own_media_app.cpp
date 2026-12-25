@@ -4,6 +4,7 @@
 
 #include "session_facade_fixture.hpp"
 
+#include "fixture_files.hpp"
 #include "freeform_library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
@@ -28,6 +29,7 @@
 #include <seventhslide/model/library.hpp>
 
 #include <QImage>
+#include <QSignalSpy>
 
 #include <filesystem>
 #include <string>
@@ -153,6 +155,22 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
     REQUIRE(saved);
     CHECK(saved->decks[0].slides[0].background.image == url);
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+}
+
+TEST_CASE("A Freeform's own video gets its picture the first time it is shown", "[app][freeform][own-media]")
+{
+    // As it is when the video came from another computer: no import warmed it.
+    MediaFacade facade;
+    const ff::OwnMedia own{ff::new_own_media_owner(), ff::new_own_media_name("Clip", ".mp4")};
+    seventhslide::test::copy_video("solid_3366cc_64x36.mp4",
+                                   ff::own_media_path(facade.media_root(), own));
+    const auto url = QString::fromStdString(ff::own_media_url(own));
+    const auto thumb = [&] { return facade.media()->mediaThumbUrl(MediaKindQml::Video, url); };
+
+    QSignalSpy arrived(facade.media(), &seventhslide::app::MediaController::filesArrived);
+    CHECK(thumb().isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return arrived.count() > 0; }));
+    CHECK(thumb().startsWith(QStringLiteral("image://mediathumb/videos/")));
 }
 
 TEST_CASE("A picture brought in and not kept goes when the editor closes", "[app][freeform][own-media]")
