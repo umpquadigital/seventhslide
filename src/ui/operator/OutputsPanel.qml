@@ -28,6 +28,8 @@ Rectangle {
     signal interacted()
     /// Output ``name``'s gear: open its settings.
     signal outputSettingsRequested(string name)
+    /// The new order was not saved: why.
+    signal failed(string message)
 
     function outputNameAt(i) {
         const m = root.show ? root.show.outputsOn : null
@@ -56,7 +58,9 @@ Rectangle {
             const name = all.data(all.index(i, 0), OutputListModel.NameRole)
             names.push(shown.indexOf(name) >= 0 ? moved[next++] : name)
         }
-        root.show.outputSettings.reorderOutputs(names)
+        const err = root.show.outputSettings.reorderOutputs(names)
+        if (err.length)
+            root.failed(err)
     }
 
     ColumnLayout {
