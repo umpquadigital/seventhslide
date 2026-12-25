@@ -23,7 +23,7 @@ namespace seventhslide::render {
 /**
  * Map a safe ``/static/rel`` URL to ``static_root / rel``.
  *
- * Requires ``resolved`` to stay within ``static_root`` (symlink-aware via
+ * Requires the result to stay within ``static_root`` (symlink-aware via
  * ``weakly_canonical`` when possible). Empty root or unsafe URL -> nullopt.
  */
 [[nodiscard]] std::optional<std::filesystem::path> resolve_static_asset(
