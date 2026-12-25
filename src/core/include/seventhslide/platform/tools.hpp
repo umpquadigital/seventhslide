@@ -3,12 +3,12 @@
 // Finding the programs the app runs beside itself: ffmpeg and ffprobe (for
 // converting media) and yt-dlp (for downloading it).
 //
-// Each is looked for in a fixed order: a path the user chose for it, the
-// app's own tools folder in its data dir (the copies the app manages), beside
-// the app's executable (a bundled build), each directory on PATH, then the
-// places a GUI app's PATH tends to miss (``default_extra_dirs``). The first
-// executable file wins. ``ToolSearch::from`` fills a search from the app's
-// paths; tests fill one by hand.
+// Each is looked for in a fixed order: the app's own tools folder in its data
+// dir (the copies the app manages), beside the app's executable (a bundled
+// build), each directory on PATH, then the places a GUI app's PATH tends to
+// miss (``default_extra_dirs``). The first executable file wins.
+// ``ToolSearch::from`` fills a search from the app's paths; tests fill one by
+// hand.
 //
 // Seam: plain C++20 + std::filesystem only - no Qt.
 
@@ -33,8 +33,6 @@ inline constexpr std::array<std::string_view, 3> k_tool_names = {
 
 /// Where a tool was found, in the order looked.
 enum class ToolSource {
-    /// A path the user chose in Settings.
-    Chosen,
     /// The app's own tools folder: a copy the app put there.
     Managed,
     /// Beside the app's executable: shipped with it.
@@ -42,8 +40,6 @@ enum class ToolSource {
     /// On PATH, or in one of the usual places beside it.
     System,
 };
-
-[[nodiscard]] std::string_view to_string(ToolSource source) noexcept;
 
 struct ToolLocation {
     std::filesystem::path path;
@@ -70,10 +66,7 @@ struct ToolSearch {
 };
 
 /// The first executable ``name`` in the search's order, with where it was.
-/// ``chosen``, when not empty, is looked first and wins if it is executable.
-[[nodiscard]] std::optional<ToolLocation> find_tool(std::string_view name,
-                                                    const ToolSearch& search,
-                                                    const std::filesystem::path& chosen = {});
+[[nodiscard]] std::optional<ToolLocation> find_tool(std::string_view name, const ToolSearch& search);
 
 /// ``name`` as a file: ``name.exe`` on Windows, ``name`` elsewhere.
 [[nodiscard]] std::string tool_file_name(std::string_view name, std::string_view platform_id);

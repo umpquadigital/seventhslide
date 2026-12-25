@@ -85,9 +85,6 @@ QVariantList ToolsController::tools() const
             {QStringLiteral("found"), tool.location.has_value()},
             {QStringLiteral("path"),
              tool.location ? QString::fromStdString(tool.location->path.string()) : QString{}},
-            {QStringLiteral("source"),
-             tool.location ? QString::fromUtf8(platform::to_string(tool.location->source))
-                           : QString{}},
             {QStringLiteral("version"), QString::fromStdString(tool.version)},
             {QStringLiteral("probing"), tool.probing},
             {QStringLiteral("error"), QString::fromStdString(tool.error)},
