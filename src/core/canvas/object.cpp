@@ -525,7 +525,8 @@ void to_json(nlohmann::json& j, const Object& v)
 
 void from_json(const nlohmann::json& j, Object& v)
 {
-    v = {};
+    // Not {}: GCC 15 warns that a braced temporary's strings are uninitialized.
+    v = Object();
     if (!j.is_object()) {
         return;
     }
