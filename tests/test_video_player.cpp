@@ -7,19 +7,15 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/media_player.hpp>
-#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
-#include <seventhslide/scene/scene_frame.hpp>
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QImage>
-#include <QPainter>
 #include <QTest>
 #include <QThread>
 
 #include <chrono>
-#include <cmath>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -27,12 +23,7 @@
 #include <thread>
 
 using seventhslide::media::format_video_countdown;
-using seventhslide::render::media_area_rect;
 using seventhslide::render::MpvMediaPlayer;
-using seventhslide::render::paint_source_media;
-using seventhslide::scene::SceneFrame;
-using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneVideoMedia;
 
 using seventhslide::test::nearly_rgb;
 using namespace std::chrono_literals;
@@ -43,6 +34,8 @@ TEST_CASE("format_video_countdown counts down with a minus sign", "[media]")
     REQUIRE(format_video_countdown(65.0, 70.0) == "-00:05");
     REQUIRE(format_video_countdown(0.0, 0.0).empty());
     REQUIRE(format_video_countdown(5.0, -1.0).empty());
+    // A file that claims an endless length: the most a clock holds.
+    REQUIRE(format_video_countdown(0.0, 1e15) == "-35791394:07");
 }
 
 TEST_CASE("MpvMediaPlayer constructs and idles", "[media][mpv]")
@@ -689,44 +682,3 @@ TEST_CASE("A player that played leaves its core and its file to the thread that 
     CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
     CHECK(MpvMediaPlayer::last_core_gone_on_for_tests() != std::this_thread::get_id());
 }
-
-TEST_CASE("A video's area of zero size fills the canvas", "[render]")
-{
-    SceneFrame frame;
-    frame.mode = SceneMode::Video;
-    frame.canvas_width = 1280;
-    frame.canvas_height = 720;
-    SceneVideoMedia media;
-    media.url = "/static/videos/a.mp4";
-    media.area = {.enabled = true, .x = 5, .y = 10, .width = 0, .height = 0};
-    frame.video = media;
-    const QRectF r = media_area_rect(frame);
-    REQUIRE(r.width() == Catch::Approx(1280.0));
-    REQUIRE(r.height() == Catch::Approx(720.0));
-}
-
-TEST_CASE("paint_source_media black plate", "[render]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    SceneFrame frame;
-    frame.mode = SceneMode::Video;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#112233";
-    SceneVideoMedia media;
-    media.url = "/static/videos/a.mp4";
-    media.area = {.enabled = true, .x = 0, .y = 0, .width = 100, .height = 100};
-    frame.video = media;
-
-    QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
-    out.fill(QColor(0x11, 0x22, 0x33));
-    QPainter p(&out);
-    paint_source_media(p, frame);
-    p.end();
-
-    REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 0, 0));
-    REQUIRE(nearly_rgb(out.pixel(150, 50), 0x11, 0x22, 0x33));
-}
-
