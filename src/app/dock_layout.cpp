@@ -39,7 +39,7 @@ Node leaf(std::string_view id, double weight = 1.0)
 }
 
 /// The Timers panel until it is asked for: hidden.
-Node timers_leaf(double weight = 1.0)
+Node timers_leaf(double weight)
 {
     Node n = leaf("timers", weight);
     n.shown = false;
@@ -537,15 +537,8 @@ DockState DockState::from_json(const nlohmann::json& j)
     s.root = std::move(*root);
     // Every panel is in the tree, so setShown and setCollapsed always find it:
     // one the saved tree lacks, whatever the reason, goes along the right edge.
-    // The Timers, which layouts saved before there were any lack, go where a
-    // new layout has them.
     for (const auto id : k_panels) {
-        if (seen.contains(std::string(id))) {
-            continue;
-        }
-        if (id == "timers") {
-            insert(s.root, timers_leaf(), "mixer", Edge::Bottom);
-        } else {
+        if (!seen.contains(std::string(id))) {
             insert(s.root, leaf(id), "", Edge::Right);
         }
     }
