@@ -590,7 +590,7 @@ Item {
 
     // A library toolbar button. Pressing one ends a search-field edit.
     // Drawn as the Service toolbar's buttons beside it are.
-    component LibToolBtn: IconToolButton {
+    component LibToolBtn: AppButton {
         size: "control"
         strokeWidth: 2
         onPressed: root.clearFieldFocus()

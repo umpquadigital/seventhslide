@@ -540,7 +540,7 @@ Window {
     Item {
         x: 20; y: 20; width: 40; height: 30
         clip: true
-        Ui.IconToolButton { id: button; icon: "trash"; hint: "Delete slide" }
+        Ui.AppButton { id: button; icon: "trash"; hint: "Delete slide" }
     }
     Ui.AppButton { id: labelled; x: 20; y: 120; label: "Save"; hint: "Save the song" }
 }

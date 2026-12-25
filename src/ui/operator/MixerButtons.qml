@@ -11,14 +11,14 @@ Grid {
     columns: 2
     spacing: 4
 
-    IconToolButton {
+    AppButton {
         hint: buttons.channel.muted ? qsTr("Unmute") : qsTr("Mute")
         size: "compact"
         icon: buttons.channel.muted ? "speakerMuted" : "audio"
         danger: buttons.channel.muted
         onClicked: buttons.channel.toggleMuted()
     }
-    IconToolButton {
+    AppButton {
         hint: qsTr("Listen")
         size: "compact"
         icon: "headphones"

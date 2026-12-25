@@ -6,12 +6,11 @@ import SeventhSlide
 // the split caret that opens a menu (``menuClicked``).
 AppButton {
     id: button
-    property string icon: ""
     property bool on: false
     property bool menu: false
 
     size: "ribbon"
-    iconSource: button.icon.length ? Icons.url(button.icon, button.ink, 2) : ""
+    strokeWidth: 2
     toggled: button.on
     toggledKind: "on"
     splitMenu: button.menu

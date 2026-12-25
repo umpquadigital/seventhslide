@@ -139,8 +139,8 @@ inline QQuickItem* control_on_row(QQuickItem* panel, const char* label, const ch
     return visible_qml_items_of(row, type).front();
 }
 
-/// Whether ``object``'s QML type is ``type`` or one built on it (an
-/// IconToolButton is an AppButton).
+/// Whether ``object``'s QML type is ``type`` or one built on it (a
+/// RibbonButton is an AppButton).
 inline bool is_qml_type(const QObject* object, const char* type)
 {
     const QByteArray prefix = QByteArray(type) + "_QMLTYPE_";

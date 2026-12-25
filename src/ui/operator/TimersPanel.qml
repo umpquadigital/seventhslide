@@ -59,7 +59,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 8
             spacing: 5
-            IconToolButton {
+            AppButton {
                 objectName: "timerReset"
                 size: "control"
                 strokeWidth: 2
@@ -68,7 +68,7 @@ Rectangle {
                 enabled: !!root.picked && root.picked.started
                 onClicked: root.timers.resetTimer(root.picked.uid)
             }
-            IconToolButton {
+            AppButton {
                 objectName: "timerSettings"
                 size: "control"
                 strokeWidth: 2

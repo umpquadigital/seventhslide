@@ -116,7 +116,7 @@ ScrollPage {
                     placeholder: qsTr("Height")
                     onEdited: function (v) { panel.dialog.canvasH = v }
                 }
-                IconToolButton {
+                AppButton {
                     objectName: "canvasSwapSides"
                     hint: qsTr("Swap width and height")
                     size: "control"

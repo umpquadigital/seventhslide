@@ -142,7 +142,7 @@ ScrollPage {
                         }
                     }
                 }
-                IconToolButton {
+                AppButton {
                     hint: qsTr("Copy the address")
                     size: "control"
                     icon: "copy"

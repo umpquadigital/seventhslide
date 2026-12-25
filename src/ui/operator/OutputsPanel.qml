@@ -396,7 +396,6 @@ Rectangle {
 
     // Shared square control - web Feather SVGs, tinted by active state.
     component PreviewCtrlBtn: AppButton {
-        property string icon: ""
         property bool active: false
         size: "compact"
         implicitWidth: 24
@@ -405,7 +404,6 @@ Rectangle {
         height: 22
         toggled: active
         toggledKind: icon === "blank" || icon === "freeze" ? icon : ""
-        iconSource: Icons.url(icon, ink)
         onPressed: root.interacted()
     }
 
