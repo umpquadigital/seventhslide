@@ -104,6 +104,23 @@ void read_stacks(const QVariant& stacks_text,
     return e;
 }
 
+/// A machine from its machine_id, name, hardware and reported_at.
+[[nodiscard]] model::SignageMachine machine_from_row(const QSqlQuery& q)
+{
+    return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
+            model::MachineHardware::from_json(
+                parse_json_text(q.value(2).toString(), nlohmann::json::object())),
+            q.value(3).toString().toStdString()};
+}
+
+/// A Send from its uid, machine_id, sent_at, sender, send and edition.
+[[nodiscard]] SignageSendRow send_from_row(const QSqlQuery& q)
+{
+    return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
+            q.value(2).toString().toStdString(), q.value(3).toString().toStdString(),
+            q.value(4).toString().toStdString(), q.value(5).toString().toStdString()};
+}
+
 /// What a program output's row keeps: everything but its id, which is the
 /// row's uid.
 [[nodiscard]] nlohmann::json output_data(const model::OutputConfig& oc)
@@ -197,14 +214,11 @@ std::optional<model::SignageProgram> SignageRepository::get_program(std::int64_t
 
 std::optional<model::SignageProgram> SignageRepository::program_settings(std::int64_t id)
 {
-    auto q = exec(db_,
-                  QStringLiteral("SELECT ") + k_program_columns
-                      + QStringLiteral(" FROM signage_programs WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "read a program");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return program_from_row(q);
+    return first_row(exec(db_,
+                          QStringLiteral("SELECT ") + k_program_columns
+                              + QStringLiteral(" FROM signage_programs WHERE id = ?"),
+                          {static_cast<qint64>(id)}, "read a program"),
+                     program_from_row);
 }
 
 bool SignageRepository::delete_program(std::int64_t id)
@@ -393,14 +407,12 @@ std::vector<model::OutputConfig> SignageRepository::load_outputs(std::int64_t pr
                   QStringLiteral("SELECT uid, data FROM signage_outputs WHERE program_id = ? "
                                  "ORDER BY order_num ASC, uid ASC"),
                   {static_cast<qint64>(program_id)}, "load a program's outputs");
-    std::vector<model::OutputConfig> out;
-    while (q.next()) {
+    return rows_of(q, [](const QSqlQuery& row) {
         auto oc = model::OutputConfig::from_dict(
-            parse_json_text(q.value(1).toString(), nlohmann::json::object()));
-        oc.id = q.value(0).toString().toStdString();
-        out.push_back(std::move(oc));
-    }
-    return out;
+            parse_json_text(row.value(1).toString(), nlohmann::json::object()));
+        oc.id = row.value(0).toString().toStdString();
+        return oc;
+    });
 }
 
 model::SignageEntry SignageRepository::add_entry(std::int64_t program_id,
@@ -474,14 +486,12 @@ void SignageRepository::set_entry_speed(std::int64_t entry_id, std::int64_t spee
 
 std::optional<model::SignageEntry> SignageRepository::get_entry(std::int64_t program_id, std::int64_t entry_id)
 {
-    auto q = exec(db_,
-                  QStringLiteral("SELECT ") + k_entry_columns
-                      + QStringLiteral(" FROM signage_entries WHERE id = ? AND program_id = ?"),
-                  {static_cast<qint64>(entry_id), static_cast<qint64>(program_id)}, "read an entry");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return entry_from_row(q);
+    return first_row(exec(db_,
+                          QStringLiteral("SELECT ") + k_entry_columns
+                              + QStringLiteral(" FROM signage_entries WHERE id = ? AND program_id = ?"),
+                          {static_cast<qint64>(entry_id), static_cast<qint64>(program_id)},
+                          "read an entry"),
+                     entry_from_row);
 }
 
 std::vector<model::SignageEntry> SignageRepository::list_entries(std::int64_t program_id)
@@ -500,28 +510,17 @@ std::vector<model::SignageMachine> SignageRepository::list_machines()
                   QStringLiteral("SELECT machine_id, name, hardware, reported_at FROM signage_machines "
                                  "ORDER BY machine_id"),
                   {}, "list the signage machines");
-    return rows_of(q, [](const QSqlQuery& row) {
-        return model::SignageMachine{
-            row.value(0).toString().toStdString(), row.value(1).toString().toStdString(),
-            model::MachineHardware::from_json(
-                parse_json_text(row.value(2).toString(), nlohmann::json::object())),
-            row.value(3).toString().toStdString()};
-    });
+    return rows_of(q, machine_from_row);
 }
 
 std::optional<model::SignageMachine> SignageRepository::machine(std::string_view machine_id)
 {
-    auto q = exec(db_,
-                  QStringLiteral("SELECT machine_id, name, hardware, reported_at FROM signage_machines "
-                                 "WHERE machine_id = ?"),
-                  {sql_text(machine_id)}, "read a signage machine");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return model::SignageMachine{q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-                                 model::MachineHardware::from_json(
-                                     parse_json_text(q.value(2).toString(), nlohmann::json::object())),
-                                 q.value(3).toString().toStdString()};
+    return first_row(
+        exec(db_,
+             QStringLiteral("SELECT machine_id, name, hardware, reported_at FROM signage_machines "
+                            "WHERE machine_id = ?"),
+             {sql_text(machine_id)}, "read a signage machine"),
+        machine_from_row);
 }
 
 bool SignageRepository::record_machine(const model::SignageMachine& machine)
@@ -585,34 +584,26 @@ void SignageRepository::remove_send(std::string_view uid)
 
 std::optional<SignageSendRow> SignageRepository::newest_send(std::string_view machine_id, bool with_edition)
 {
-    auto q = exec(db_,
-                  QStringLiteral("SELECT uid, machine_id, sent_at, sender, send, %1 FROM signage_sends "
-                                 "WHERE machine_id = ? ORDER BY sent_at DESC, sender DESC, uid DESC LIMIT 1")
-                      .arg(with_edition ? QStringLiteral("edition") : QStringLiteral("''")),
-                  {sql_text(machine_id)}, "read a machine's newest Send");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return SignageSendRow{q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-                          q.value(2).toString().toStdString(), q.value(3).toString().toStdString(),
-                          q.value(4).toString().toStdString(), q.value(5).toString().toStdString()};
+    return first_row(
+        exec(db_,
+             QStringLiteral("SELECT uid, machine_id, sent_at, sender, send, %1 FROM signage_sends "
+                            "WHERE machine_id = ? ORDER BY sent_at DESC, sender DESC, uid DESC LIMIT 1")
+                 .arg(with_edition ? QStringLiteral("edition") : QStringLiteral("''")),
+             {sql_text(machine_id)}, "read a machine's newest Send"),
+        send_from_row);
 }
 
 std::map<std::string, SignageSendRow> SignageRepository::newest_sends()
 {
     auto q = exec(db_,
-                  QStringLiteral("SELECT uid, machine_id, sent_at, sender, send FROM signage_sends "
+                  QStringLiteral("SELECT uid, machine_id, sent_at, sender, send, '' FROM signage_sends "
                                  "ORDER BY machine_id, sent_at DESC, sender DESC, uid DESC"),
                   {}, "read the newest Sends");
     std::map<std::string, SignageSendRow> out;
     while (q.next()) {
-        auto machine = q.value(1).toString().toStdString();
-        if (out.contains(machine)) {
-            continue;  // an older one
-        }
-        out.emplace(machine, SignageSendRow{q.value(0).toString().toStdString(), machine,
-                                            q.value(2).toString().toStdString(), q.value(3).toString().toStdString(),
-                                            q.value(4).toString().toStdString(), {}});
+        // A machine's newest comes first, and is the one kept.
+        const auto row = send_from_row(q);
+        out.emplace(row.machine_id, row);
     }
     return out;
 }

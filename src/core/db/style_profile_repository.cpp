@@ -8,6 +8,30 @@
 #include <QVariant>
 
 namespace seventhslide::db {
+namespace {
+
+/// A profile's id, name and sort_order, the first columns of its row.
+[[nodiscard]] model::StyleProfile summary_from_row(const QSqlQuery& q)
+{
+    model::StyleProfile p;
+    p.id = q.value(0).toLongLong();
+    p.name = q.value(1).toString().toStdString();
+    p.sort_order = q.value(2).toLongLong();
+    return p;
+}
+
+/// The same row with ``data`` as its fourth column.
+[[nodiscard]] model::StyleProfile profile_from_row(const QSqlQuery& q)
+{
+    auto p = summary_from_row(q);
+    p.data = parse_json_text(q.value(3).toString(), model::StyleProfile::empty_data());
+    if (!p.data.is_object()) {
+        p.data = model::StyleProfile::empty_data();
+    }
+    return p;
+}
+
+}  // namespace
 
 std::int64_t StyleProfileRepository::create(std::string_view name, const nlohmann::json& data)
 {
@@ -41,19 +65,7 @@ std::optional<model::StyleProfile> StyleProfileRepository::get(std::int64_t id)
 {
     const auto sql = QStringLiteral(
         "SELECT id, name, sort_order, data FROM style_profiles WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get style profile");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    model::StyleProfile p;
-    p.id = q.value(0).toLongLong();
-    p.name = q.value(1).toString().toStdString();
-    p.sort_order = q.value(2).toLongLong();
-    p.data = parse_json_text(q.value(3).toString(), model::StyleProfile::empty_data());
-    if (!p.data.is_object()) {
-        p.data = model::StyleProfile::empty_data();
-    }
-    return p;
+    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get style profile"), profile_from_row);
 }
 
 std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
@@ -62,15 +74,7 @@ std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
         "SELECT id, name, sort_order FROM style_profiles "
         "ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {}, "list style profiles");
-    std::vector<model::StyleProfile> out;
-    while (q.next()) {
-        model::StyleProfile p;
-        p.id = q.value(0).toLongLong();
-        p.name = q.value(1).toString().toStdString();
-        p.sort_order = q.value(2).toLongLong();
-        out.push_back(std::move(p));
-    }
-    return out;
+    return rows_of(q, summary_from_row);
 }
 
 bool StyleProfileRepository::remove(std::int64_t id)

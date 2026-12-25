@@ -65,12 +65,9 @@ bool WebPageRepository::update_item(const model::WebPage& page)
 
 std::optional<model::WebPage> WebPageRepository::get_item(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("SELECT %1 FROM web_pages WHERE id = ?").arg(k_columns),
-                  {static_cast<qint64>(id)}, "get web page");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return page_from_row(q);
+    return first_row(exec(db_, QStringLiteral("SELECT %1 FROM web_pages WHERE id = ?").arg(k_columns),
+                          {static_cast<qint64>(id)}, "get web page"),
+                     page_from_row);
 }
 
 std::vector<model::WebPage> WebPageRepository::list_items_in_folder(

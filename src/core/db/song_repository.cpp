@@ -190,11 +190,7 @@ std::optional<model::Song> SongRepository::get(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + select_columns(Reads::All)
                         + QStringLiteral(" FROM songs WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get song");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return song_from_query(q);
+    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get song"), song_from_query);
 }
 
 std::vector<model::Song> SongRepository::list_summaries()

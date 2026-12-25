@@ -189,11 +189,7 @@ std::optional<model::Service> ServiceRepository::get_service(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_service_columns
                         + QStringLiteral(" FROM services WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get service");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return service_from_row(q);
+    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get service"), service_from_row);
 }
 
 std::vector<model::Service> ServiceRepository::list_services()
@@ -284,11 +280,7 @@ std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_
 {
     const auto sql = QStringLiteral(
         "SELECT id, order_num, item_type, data FROM service_items WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(item_id)}, "get item");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return item_from_row(q);
+    return first_row(exec(db_, sql, {static_cast<qint64>(item_id)}, "get item"), item_from_row);
 }
 
 std::vector<model::ServiceItem> ServiceRepository::list_items(std::int64_t service_id)
