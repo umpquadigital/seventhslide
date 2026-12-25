@@ -6,9 +6,8 @@ import SeventhSlide
 
 // Export page of Service Settings: one group that asks what the service is
 // exported as (a package for another library, or its slides as images) with
-// that kind's settings under it, and one Export button. ServiceExportState
-// runs the export, which the bottom bar shows; this page asks where the file
-// goes.
+// that kind's settings under it, then Export. ServiceExportState runs the
+// export, which the bottom bar shows; this page asks where the file goes.
 ScrollPage {
     id: page
 
@@ -51,25 +50,18 @@ ScrollPage {
                 onPicked: function (value) { page.dialog.outputId = value }
             }
         }
-    }
-
-    // The one action, at the group's right edge under its controls.
-    Item {
-        width: page.columnWidth
-        implicitHeight: exportButton.height + 12
-
-        AppButton {
-            id: exportButton
-            objectName: "serviceExportButton"
-            anchors.right: parent.right
-            y: 12
-            size: "control"
-            primary: true
-            label: qsTr("Export…")
-            iconSource: Icons.url("export", exportButton.ink)
-            onClicked: {
-                saveDialog.selectedFile = page.dialog.suggestedFile()
-                saveDialog.open()
+        SettingRow {
+            label: qsTr("Save to a ZIP file")
+            AppButton {
+                id: exportButton
+                objectName: "serviceExportButton"
+                size: "control"
+                label: qsTr("Export…")
+                iconSource: Icons.url("export", exportButton.ink)
+                onClicked: {
+                    saveDialog.selectedFile = page.dialog.suggestedFile()
+                    saveDialog.open()
+                }
             }
         }
     }
