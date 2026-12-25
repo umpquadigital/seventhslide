@@ -269,6 +269,14 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     // Nothing is left beside it.
     CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 1);
     CHECK_FALSE(exporter.exporting());
+
+    // What follows a name's last dot is an extension only when it is ours.
+    const QVariantList ids{QVariant::fromValue<qint64>(id)};
+    export_ok(exporter, exporter.exportSongImages(ids, {}, url_of(tmp.path / "John 3.16")));
+    CHECK(fs::exists(tmp.path / "John 3.16.zip"));
+    export_ok(exporter, exporter.exportSongImages(ids, {}, url_of(tmp.path / "Loud.ZIP")));
+    CHECK(fs::exists(tmp.path / "Loud.ZIP"));
+    CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 3);
 }
 
 TEST_CASE("Export a service as images: a folder per output, media left out", "[export][app]")
@@ -525,6 +533,8 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
         pages += pdf.compare(at, 12, "/Type /Pages") != 0 ? 1 : 0;
     }
     CHECK(pages == 2);
+    export_ok(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Service 12.24")));
+    CHECK(fs::exists(tmp.path / "Service 12.24.pdf"));
 
     auto separate = options;
     separate.insert(QStringLiteral("separate"), true);
