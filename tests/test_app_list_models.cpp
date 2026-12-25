@@ -2,8 +2,6 @@
 // The web remote sends what LineMapModel and ServiceItemModel answer, so a
 // wrong role is wrong in two places.
 
-#include "test_qt_app.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "library_controller.hpp"
@@ -39,7 +37,7 @@
 using seventhslide::app::LineMapModel;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::test::facade::demo_song;
-using seventhslide::test::facade::make_main;
+using seventhslide::test::facade::MainFacade;
 using seventhslide::test::memory_rows;
 using seventhslide::test::new_stack;
 
@@ -80,9 +78,7 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
 {
     // The remote and the operator's line list both react to dataChanged, so a
     // step must not push every row of a long song.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     std::string lyrics = "[V1]\n";
     for (int i = 0; i < 60; ++i) {
@@ -134,9 +130,7 @@ TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is",
 
 TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
@@ -174,9 +168,7 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
 
 TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
@@ -214,9 +206,7 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
 
 TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     // The chorus sung twice running is two sections, though its lines and
     // label are the same both times.
@@ -235,9 +225,7 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
 
 TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     // Far too long for one slide: its parts are rows of their own, labelled
     // apart ("v1 (1/3)"), but they are still verse 1.
@@ -269,9 +257,7 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
 
 TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     const Song song{.title = "Rock & Roll",
                     .lyrics = "---[Verse:1]---\n<b>I</b> <3 you\nsay &lt;b> & a < b",
@@ -340,9 +326,7 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
 
 TEST_CASE("LineMapModel: an out-of-range row yields nothing", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
@@ -359,9 +343,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
 {
     // A reset rebuilds every QML delegate and can jump the operator's scroll
     // position, so it is reserved for a rundown whose rows actually changed.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     auto* model = open_rows(facade, {make_song_item("First"), make_song_item("Second")});
     REQUIRE(model->rowCount() == 2);
@@ -386,9 +368,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
 TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an edit only its row",
           "[app][service_items]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
     const auto rundown = [](const char* second) {
         std::vector<ServiceItem> items;
         for (const char* title : {"First", second, "Third"}) {
@@ -469,9 +449,7 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
 TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][service_items]")
 {
     // First step of the fallback, and the one an operator sets by hand.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     const QString lower = new_stack(facade, "Lower Third", "titles");
 
@@ -496,9 +474,7 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
     // Third step: the row names a stack that no longer exists. Returning its id
     // is fine, but the icon must resolve to something drawable rather than an
     // empty string that renders as a blank tab.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     ServiceItem orphan = make_song_item("Orphan");
     orphan.data["stack_id"] = "deleted-stack-id";
@@ -534,9 +510,7 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
 
 TEST_CASE("ServiceItemModel: a row with actions says so", "[app][service_items]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     ServiceItem hymn = make_song_item("Hymn");
     hymn.item_id = 1;
@@ -558,9 +532,7 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
 {
     // Dividers are section headers, so they take no number and must not
     // consume one - the rundown's visible numbering has to stay 1..n.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
+    MainFacade facade;
 
     auto* model = open_rows(facade, {make_divider("Welcome"), make_song_item("One"), make_song_item("Two"),
                                      make_divider("Message"), make_song_item("Three")});
