@@ -197,41 +197,15 @@ TEST_CASE("EditHistory begin_gesture is re-entrant", "[canvas]")
     REQUIRE(h.push(doc));
 }
 
-TEST_CASE("EditHistory rollback keeps a gesture's snapshot", "[canvas]")
-{
-    // An edit inside a gesture that fails must not take the gesture's
-    // snapshot with it, or the edits already made inside the gesture stop
-    // being undoable.
-    History h;
-    Doc doc{"start"};
-    h.reset(doc);
-
-    h.begin_gesture();
-    const bool first = h.push(doc);
-    REQUIRE(first);
-    doc.text = "moved";
-
-    const bool second = h.push(doc);  // same gesture: no snapshot taken
-    REQUIRE_FALSE(second);
-    h.rollback(second, doc);          // the failed edit cleans up
-    CHECK(doc.text == "moved");
-
-    REQUIRE(h.can_undo());
-    h.end_gesture();
-    h.refresh_dirty(doc);
-    REQUIRE(h.undo(doc));
-    REQUIRE(doc.text == "start");
-}
-
 TEST_CASE("EditHistory rollback restores the document too", "[canvas]")
 {
     History h;
     Doc doc{"start"};
     h.reset(doc);
 
-    const bool pushed = h.push(doc);
+    REQUIRE(h.push(doc));
     doc.text = "half written";  // a mutation that wrote, then failed
-    h.rollback(pushed, doc);
+    h.rollback(doc);
     REQUIRE(doc.text == "start");
     REQUIRE_FALSE(h.can_undo());
 }
@@ -271,11 +245,11 @@ TEST_CASE("EditHistory: a step taken back leaves redo and the oldest step", "[ca
     const auto refuse_both = [&] {
         REQUIRE(h.push(doc));
         doc.text = "half written";
-        h.rollback(true, doc);
+        h.rollback(doc);
         auto part = page_of(doc, 0);
         REQUIRE(h.push(part, doc));
         doc.pages[0] = "half written";
-        h.rollback(true, doc);
+        h.rollback(doc);
     };
     refuse_both();
     CHECK(doc == full);
@@ -327,10 +301,9 @@ TEST_CASE("EditHistory undoes and redoes a step of one page", "[canvas]")
 
     // A failed edit of the page puts it back and leaves no step.
     auto part = page_of(doc, 0);
-    const bool pushed = h.push(part, doc);
-    REQUIRE(pushed);
+    REQUIRE(h.push(part, doc));
     doc.pages[0] = "half written";
-    h.rollback(pushed, doc);
+    h.rollback(doc);
     CHECK(doc.pages[0] == "one");
     REQUIRE(h.undo(doc));
     CHECK(doc.pages[1] == "two");

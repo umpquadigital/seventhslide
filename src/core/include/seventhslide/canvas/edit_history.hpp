@@ -91,9 +91,9 @@ public:
      *
      * Inside a gesture only the first call adds a step, so a drag is one undo
      * step. A later call instead makes that step the whole document, where
-     * it held one place alone. Returns whether this call added a step, which
-     * is what ``rollback`` needs: a failed edit must not take the gesture's
-     * step, which holds the edits already made inside it.
+     * it held one place alone. Returns whether this call added a step:
+     * ``rollback`` is for a step of the edit's own, never the gesture's,
+     * which holds the edits already made inside it.
      */
     [[nodiscard]] bool push(const Doc& doc)
     {
@@ -132,14 +132,11 @@ public:
         redo_.clear();
     }
 
-    /// Take back the step a failed edit pushed, putting what it holds back into
-    /// ``doc``: the edit may have written before giving up. ``pushed`` must be
-    /// what that ``push`` returned.
-    void rollback(bool pushed, Doc& doc)
+    /// Take back the step the last ``push`` added, putting what it holds back
+    /// into ``doc``: a failed edit may have written before giving up. Only
+    /// after a ``push`` that returned true.
+    void rollback(Doc& doc)
     {
-        if (!pushed || undo_.empty()) {
-            return;
-        }
         trade(undo_.back(), doc);
         undo_.pop_back();
         if (grouping_) {
