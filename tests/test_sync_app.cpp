@@ -1,5 +1,5 @@
 // Sync in the app (sync_controller.hpp): two computers, each a session with
-// its own data folder and its controller, on this computer's addresses.
+// its own data folder and its controller, on this computer (127.0.0.1).
 // Putting a library online, joining it by an invite (through a restart, with
 // the inviting computer off at first), an edit reaching the other window, the
 // pause while something is live, a viewer's read-only library, stopping, and
@@ -117,6 +117,7 @@ struct AppComputer {
         SyncController::Options o;
         o.data_dir = dir.path;
         o.announce = false;  // this computer's network hears nothing of the tests
+        o.listen = QHostAddress::LocalHost;  // and needs none: an invite names this address
         o.port = port;
         o.box_params = seventhslide::crypto::k_box_params_quick;
         o.leave_wait_ms = 3000;
@@ -1280,7 +1281,7 @@ TEST_CASE("A port chosen takes effect at the next start, and one taken is said",
     quint16 free_port = 0;
     {
         QTcpServer probe;
-        REQUIRE(probe.listen(QHostAddress::Any));
+        REQUIRE(probe.listen(QHostAddress::LocalHost));
         free_port = probe.serverPort();
     }
     REQUIRE(computer.sync->setChosenPort(QString::number(free_port)).isEmpty());
@@ -1292,7 +1293,7 @@ TEST_CASE("A port chosen takes effect at the next start, and one taken is said",
     CHECK(computer.sync->portProblem().isEmpty());
 
     QTcpServer taken;
-    REQUIRE(taken.listen(QHostAddress::Any));
+    REQUIRE(taken.listen(QHostAddress::LocalHost));
     REQUIRE(computer.sync->setChosenPort(QString::number(taken.serverPort())).isEmpty());
     computer.start();
     // It takes another, so the church network still finds it, and says so.

@@ -67,6 +67,12 @@ bool another_computers(const sync::Members& list, const std::string& machine, co
     return member != nullptr && member->key != key;
 }
 
+/// Whether ``listen`` stands for all of the computer's addresses, not one.
+bool on_every_network(const QHostAddress& listen)
+{
+    return listen == QHostAddress::Any || listen == QHostAddress::AnyIPv4 || listen == QHostAddress::AnyIPv6;
+}
+
 /// ``me``, going by its name as a computer may (``sync::fit_computer_name``).
 sync::Identity named_fit(sync::Identity me)
 {
@@ -344,7 +350,12 @@ std::vector<std::string> SyncNode::addresses() const
         }
     }
     // Found only when none were given: never in place of what was typed.
-    if (options_.addresses.empty() && listening()) {
+    if (options_.addresses.empty() && listening() && !on_every_network(options_.listen)) {
+        // At that one address, and at no other it has.
+        if (auto only = address_with_port(options_.listen.toString().toStdString(), this->port()); !only.empty()) {
+            out.push_back(std::move(only));
+        }
+    } else if (options_.addresses.empty() && listening()) {
         // On the church network, at least.
         for (const auto& address : QNetworkInterface::allAddresses()) {
             if (address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback()

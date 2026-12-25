@@ -46,6 +46,7 @@
 
 #include <QtQml/qqmlregistration.h>
 #include <QDateTime>
+#include <QHostAddress>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -164,6 +165,9 @@ public:
         bool announce = true;
         /// How, as it does.
         link::Discovery::Options discovery;
+        /// The address to take connections at: every one this computer has, or
+        /// one of them (tests, which then need no network).
+        QHostAddress listen = QHostAddress::Any;
         /// Where to listen unless a port was chosen (``SyncSettings::port``);
         /// another free one when it is taken.
         quint16 port = 8766;
