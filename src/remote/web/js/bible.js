@@ -53,7 +53,7 @@ export function renderBibleVerses(list) {
     list.appendChild(makeRow({
       cls: 'verse-item',
       thumb: el('span', 'verse-num', String(v.verse)),
-      title: v.text || '',
+      title: v.text,
       key: `verse:${id}:${book}:${chapter}:${v.verse}`,
       activate: () => send('bible.play', {
         bible: id, book, chapter, verseStart: v.verse, verseEnd: v.verse,
