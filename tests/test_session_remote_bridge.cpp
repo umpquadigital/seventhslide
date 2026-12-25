@@ -150,6 +150,20 @@ public:
     {
         return bridge_.thumb(r);
     }
+    /// The picture of ``slide`` of ``stack`` on the output Main, made.
+    [[nodiscard]] std::string slide_png(const std::string& stack, const std::string& side = {},
+                                        int slide = 0) const
+    {
+        const auto pending = thumb({.kind = "output",
+                                    .name = "out-Main",
+                                    .stack = stack,
+                                    .side = side,
+                                    .slide_index = slide});
+        REQUIRE(pending.encode);
+        const auto result = pending.encode();
+        REQUIRE(result.ok);
+        return result.bytes;
+    }
     /// A page of a list there is.
     [[nodiscard]] nlohmann::json library_page(const seventhslide::remote::LibraryQuery& q) const
     {
@@ -1333,8 +1347,7 @@ TEST_CASE("Bridge: a preview thumb renders PNG at the output's aspect", "[app][r
 
 // The remote's Freeform slide grid asks for "slide N" of a deck. Its URL
 // names the deck (stack) and its build, so the picture changes exactly when
-// the slides do; before, it named neither and the server kept serving the
-// first deck's slides for every later one.
+// the slides do.
 TEST_CASE("Bridge: the lines section names the deck its rows are and its build",
           "[app][remote][bridge]")
 {
@@ -1367,19 +1380,11 @@ TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridg
     REQUIRE(facade.library_show().session().focused_stack_id() == lobby.toStdString());
     Remote bridge{facade};
 
-    const auto slide_of = [&](const std::string& stack) {
-        const auto pending = bridge.thumb(
-            {.kind = "output", .name = "out-Main", .stack = stack, .slide_index = 0});
-        REQUIRE(pending.encode);
-        const auto result = pending.encode();
-        REQUIRE(result.ok);
-        return result.bytes;
-    };
-    const auto console = slide_of({});
-    CHECK(slide_of(lobby.toStdString()) == console);
-    CHECK(slide_of(main) != console);
+    const auto console = bridge.slide_png({});
+    CHECK(bridge.slide_png(lobby.toStdString()) == console);
+    CHECK(bridge.slide_png(main) != console);
     // A stack that does not exist is the console's, as one not named is.
-    CHECK(slide_of("no-such-stack") == console);
+    CHECK(bridge.slide_png("no-such-stack") == console);
 }
 
 TEST_CASE("Bridge: a preview thumb for an unknown output still answers", "[app][remote][bridge]")
@@ -3555,24 +3560,13 @@ TEST_CASE("Bridge: a Preview's slide thumb is of the Preview", "[app][remote][br
     fx.facade.library_show().live()->play_song(cued);
     REQUIRE(fx.preview().player().outputs().front().line_to_slide.at(1) == 0);
 
-    const auto slide_of = [&](const std::string& side, int slide) {
-        const auto pending = bridge.thumb({.kind = "output",
-                                           .name = "out-Main",
-                                           .stack = fx.main,
-                                           .side = side,
-                                           .slide_index = slide});
-        REQUIRE(pending.encode);
-        const auto result = pending.encode();
-        REQUIRE(result.ok);
-        return result.bytes;
-    };
-    CHECK(slide_of("preview", 0) != slide_of("", 0));
+    CHECK(bridge.slide_png(fx.main, "preview") != bridge.slide_png(fx.main));
     // Without a slide, the one its current line is on.
     REQUIRE(bridge.invoke(Command::SlideGoTo, {{"line", 1}, {"side", "preview"}}).ok);
-    CHECK(slide_of("preview", -1) == slide_of("preview", 0));
+    CHECK(bridge.slide_png(fx.main, "preview", -1) == bridge.slide_png(fx.main, "preview", 0));
     REQUIRE(bridge.invoke(Command::SlideGoTo, {{"line", 2}, {"side", "preview"}}).ok);
-    CHECK(slide_of("preview", -1) == slide_of("preview", 1));
-    CHECK(slide_of("preview", -1) != slide_of("preview", 0));
+    CHECK(bridge.slide_png(fx.main, "preview", -1) == bridge.slide_png(fx.main, "preview", 1));
+    CHECK(bridge.slide_png(fx.main, "preview", -1) != bridge.slide_png(fx.main, "preview", 0));
 }
 
 TEST_CASE("Bridge: each book offered for a reference comes with the reference it makes",
