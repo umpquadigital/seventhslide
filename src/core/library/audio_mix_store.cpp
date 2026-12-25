@@ -11,7 +11,6 @@
 namespace seventhslide::library {
 namespace {
 
-constexpr int k_store_version = 1;
 constexpr std::string_view k_silence = "-inf";
 
 using Strips = std::map<std::string, ChannelMix, std::less<>>;
@@ -46,17 +45,6 @@ ChannelMix strip_or_default(const Strips& strips, std::string_view id)
 {
     const auto it = strips.find(id);
     return it == strips.end() ? ChannelMix{} : it->second;
-}
-
-/// ``library_id``'s mixer in the file's ``doc``; none when it holds none.
-std::optional<LibraryMix> mix_in(const nlohmann::json& doc, std::string_view library_id)
-{
-    const auto* libraries = json::find(doc, "libraries");
-    const auto* lib = libraries != nullptr ? json::member(*libraries, library_id) : nullptr;
-    if (lib == nullptr || !lib->is_object()) {
-        return std::nullopt;
-    }
-    return LibraryMix::from_json(*lib);
 }
 
 }  // namespace
@@ -116,38 +104,18 @@ LibraryMix LibraryMix::first_use(const std::vector<std::string>& output_ids)
 }
 
 AudioMixStore::AudioMixStore(const std::filesystem::path& data_dir)
-    : file_(data_dir / std::string{k_audio_mix_filename})
+    : PerLibraryStore(data_dir / "audio_mixer.json")
 {
-}
-
-std::filesystem::path AudioMixStore::file() const
-{
-    return file_.path();
-}
-
-std::optional<nlohmann::json> AudioMixStore::read() const
-{
-    auto got = file_.read();
-    if (!got.usable()) {
-        return std::nullopt;
-    }
-    return std::move(got.doc);
-}
-
-bool AudioMixStore::write(const nlohmann::json& doc) const
-{
-    nlohmann::json out = doc;
-    out["version"] = k_store_version;
-    if (!out.contains("libraries") || !out["libraries"].is_object()) {
-        out["libraries"] = nlohmann::json::object();
-    }
-    return file_.write(out);
 }
 
 std::optional<LibraryMix> AudioMixStore::load(std::string_view library_id) const
 {
     const auto doc = read();
-    return doc ? mix_in(*doc, library_id) : std::nullopt;
+    const auto* lib = doc ? json::member(doc->at("libraries"), library_id) : nullptr;
+    if (lib == nullptr || !lib->is_object()) {
+        return std::nullopt;
+    }
+    return LibraryMix::from_json(*lib);
 }
 
 bool AudioMixStore::save(std::string_view library_id, const LibraryMix& mix) const
@@ -156,24 +124,7 @@ bool AudioMixStore::save(std::string_view library_id, const LibraryMix& mix) con
     if (!doc) {
         return false;
     }
-    if (!doc->contains("libraries") || !(*doc)["libraries"].is_object()) {
-        (*doc)["libraries"] = nlohmann::json::object();
-    }
-    (*doc)["libraries"][library_id] = mix.to_json();
-    return write(*doc);
-}
-
-bool AudioMixStore::remove_library(std::string_view library_id) const
-{
-    auto doc = read();
-    if (!doc) {
-        return false;
-    }
-    const auto libraries = doc->find("libraries");
-    if (libraries == doc->end() || !libraries->is_object()
-        || libraries->erase(library_id) == 0) {
-        return true;
-    }
+    doc->at("libraries")[library_id] = mix.to_json();
     return write(*doc);
 }
 

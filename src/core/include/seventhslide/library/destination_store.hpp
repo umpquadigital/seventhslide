@@ -11,37 +11,30 @@
 // survives a rename. What a record holds is the output host's business; this
 // only files them.
 //
-// The file is a ``JsonStoreFile``: one there that cannot be read or is damaged
-// reads as nothing kept, and every change is refused (false) rather than
-// written over it.
+// The file is ``destinations.json`` (``PerLibraryStore``), with two maps:
+// ``libraries`` (library id -> output id -> records) and ``outputs_off``
+// (library id -> output ids).
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
-#include "seventhslide/library/store_file.hpp"
+#include "seventhslide/library/per_library_store.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 
 namespace seventhslide::library {
 
-/// ``destinations.json`` inside the app data dir.
-inline constexpr std::string_view k_destinations_filename = "destinations.json";
-
 /// One library's destination records: output id -> array of records.
 using OutputDestinations = std::map<std::string, nlohmann::json>;
 
-class DestinationStore {
+class DestinationStore : public PerLibraryStore {
 public:
     explicit DestinationStore(const std::filesystem::path& data_dir);
-
-    [[nodiscard]] std::filesystem::path file() const;
-    [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// ``library_id``'s records. A missing, unreadable or damaged file reads
     /// as none.
@@ -61,19 +54,6 @@ public:
     /// Switch ``library_id``'s output ``output_id`` on or off here. False as
     /// ``save``.
     bool set_output_on(std::string_view library_id, std::string_view output_id, bool on) const;
-
-    /// Forget a library removed from the registry, so a later library given the
-    /// same id starts clean. False as ``save``.
-    bool remove_library(std::string_view library_id) const;
-
-private:
-    /// The file: ``libraries`` (library id -> output id -> records) and
-    /// ``outputs_off`` (library id -> output ids), each an object; none when
-    /// it is refused.
-    [[nodiscard]] std::optional<nlohmann::json> read() const;
-    [[nodiscard]] bool write(const nlohmann::json& doc) const;
-
-    JsonStoreFile file_;
 };
 
 }  // namespace seventhslide::library

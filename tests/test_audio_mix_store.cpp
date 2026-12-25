@@ -130,6 +130,10 @@ TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
     REQUIRE_FALSE(store.load("kids").has_value());
     REQUIRE(store.load("default").has_value());
     REQUIRE(store.remove_library("never-existed"));
+
+    // The last one gone, the file keeps no empty map.
+    REQUIRE(store.remove_library("default"));
+    CHECK(json::parse(file_bytes(store.file())) == json{{"version", 1}});
 }
 
 TEST_CASE("AudioMixStore writes its version", "[library][audio]")

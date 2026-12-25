@@ -7,14 +7,6 @@
 namespace seventhslide::library {
 namespace {
 
-constexpr int k_store_version = 1;
-
-/// The file's two maps, each an object, empty while nothing is kept.
-[[nodiscard]] nlohmann::json empty_doc()
-{
-    return {{"libraries", nlohmann::json::object()}, {"outputs_off", nlohmann::json::object()}};
-}
-
 /// ``library_id``'s ids of outputs switched off, in ``doc``.
 [[nodiscard]] std::set<std::string, std::less<>> off_in(const nlohmann::json& doc,
                                                         std::string_view library_id)
@@ -36,44 +28,18 @@ constexpr int k_store_version = 1;
 }  // namespace
 
 DestinationStore::DestinationStore(const std::filesystem::path& data_dir)
-    : file_(data_dir / std::string{k_destinations_filename})
+    : PerLibraryStore(data_dir / "destinations.json", {"libraries", "outputs_off"})
 {
-}
-
-std::filesystem::path DestinationStore::file() const
-{
-    return file_.path();
-}
-
-std::optional<nlohmann::json> DestinationStore::read() const
-{
-    const auto got = file_.read();
-    if (!got.usable()) {
-        return std::nullopt;
-    }
-    auto out = empty_doc();
-    for (const char* key : {"libraries", "outputs_off"}) {
-        out[key] = json::object_or_empty(got.doc, key);
-    }
-    return out;
-}
-
-bool DestinationStore::write(const nlohmann::json& doc) const
-{
-    nlohmann::json out{{"version", k_store_version}};
-    for (const char* key : {"libraries", "outputs_off"}) {
-        if (!doc.at(key).empty()) {
-            out[key] = doc.at(key);
-        }
-    }
-    return file_.write(out);
 }
 
 OutputDestinations DestinationStore::load(std::string_view library_id) const
 {
     OutputDestinations out;
-    const auto doc = read().value_or(empty_doc());
-    const auto& libraries = doc.at("libraries");
+    const auto doc = read();
+    if (!doc) {
+        return out;
+    }
+    const auto& libraries = doc->at("libraries");
     const auto lib = libraries.find(library_id);
     if (lib == libraries.end() || !lib->is_object()) {
         return out;
@@ -119,7 +85,8 @@ bool DestinationStore::remove_output(std::string_view library_id,
 
 std::set<std::string, std::less<>> DestinationStore::outputs_off(std::string_view library_id) const
 {
-    return off_in(read().value_or(empty_doc()), library_id);
+    const auto doc = read();
+    return doc ? off_in(*doc, library_id) : std::set<std::string, std::less<>>{};
 }
 
 bool DestinationStore::set_output_on(std::string_view library_id,
@@ -141,20 +108,6 @@ bool DestinationStore::set_output_on(std::string_view library_id,
         off.erase(library_id);
     } else {
         off[library_id] = ids;
-    }
-    return write(*doc);
-}
-
-bool DestinationStore::remove_library(std::string_view library_id) const
-{
-    auto doc = read();
-    if (!doc) {
-        return false;
-    }
-    const auto removed = doc->at("libraries").erase(library_id)
-                       + doc->at("outputs_off").erase(library_id);
-    if (removed == 0) {
-        return true;
     }
     return write(*doc);
 }

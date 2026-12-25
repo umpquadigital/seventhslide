@@ -13,28 +13,21 @@
 //
 // Not thread-safe: one thread at a time uses a store.
 //
-// The file is a ``JsonStoreFile``: one there that cannot be read or is damaged
-// reads as nothing kept, and every change is refused (false) rather than
-// written over it.
+// The file is ``timers.json`` (``PerLibraryStore``):
+// library id -> timer uid -> run.
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
-#include "seventhslide/library/store_file.hpp"
-
-#include <nlohmann/json.hpp>
+#include "seventhslide/library/per_library_store.hpp"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 
 namespace seventhslide::library {
-
-/// ``timers.json`` inside the app data dir.
-inline constexpr std::string_view k_timer_runs_filename = "timers.json";
 
 /// One timer's run, as it was when last worked.
 struct TimerRun {
@@ -52,12 +45,9 @@ struct TimerRun {
 /// Each timer's run, by the timer's uid. One never started has none.
 using TimerRuns = std::map<std::string, TimerRun, std::less<>>;
 
-class TimerRunStore {
+class TimerRunStore : public PerLibraryStore {
 public:
     explicit TimerRunStore(const std::filesystem::path& data_dir);
-
-    [[nodiscard]] std::filesystem::path file() const;
-    [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// ``library_id``'s runs here. A missing, unreadable or damaged file reads
     /// as none, and a run that makes no sense is left out.
@@ -65,17 +55,6 @@ public:
     /// Replace ``library_id``'s runs. Other libraries keep theirs. False on
     /// I/O failure, and while the file is refused.
     bool save(std::string_view library_id, const TimerRuns& runs) const;
-    /// Forget a library removed from the registry, so a later library given the
-    /// same id starts clean. False as ``save``.
-    bool remove_library(std::string_view library_id) const;
-
-private:
-    /// The file's ``libraries``: library id -> timer uid -> run; none when the
-    /// file is refused.
-    [[nodiscard]] std::optional<nlohmann::json> read() const;
-    [[nodiscard]] bool write(nlohmann::json libraries) const;
-
-    JsonStoreFile file_;
 };
 
 }  // namespace seventhslide::library

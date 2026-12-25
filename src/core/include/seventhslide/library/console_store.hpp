@@ -9,36 +9,28 @@
 // data dir, is never synced, and a library folder copied to another computer
 // does not bring it along. Stacks are keyed by id, which survives a rename.
 //
-// The file is a ``JsonStoreFile``: one there that cannot be read or is damaged
-// reads as nothing kept, and every change is refused (false) rather than
-// written over it.
+// The file is ``console.json`` (``PerLibraryStore``):
+// library id -> ``{"preview_stacks": [ids]}``.
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
-#include "seventhslide/library/store_file.hpp"
+#include "seventhslide/library/per_library_store.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <functional>
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 
 namespace seventhslide::library {
 
-/// ``console.json`` inside the app data dir.
-inline constexpr std::string_view k_console_filename = "console.json";
-
 using StackIds = std::set<std::string, std::less<>>;
 
-class ConsoleStore {
+class ConsoleStore : public PerLibraryStore {
 public:
     explicit ConsoleStore(const std::filesystem::path& data_dir);
-
-    [[nodiscard]] std::filesystem::path file() const;
-    [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// The ids of ``library_id``'s stacks with a Preview here. A missing,
     /// unreadable or damaged file reads as none.
@@ -52,22 +44,12 @@ public:
     /// only when something goes. False as ``set_stack_preview``.
     bool keep_only_stacks(std::string_view library_id, const StackIds& stacks) const;
 
-    /// Forget a library removed from the registry, so a later library given the
-    /// same id starts clean. False as ``set_stack_preview``.
-    bool remove_library(std::string_view library_id) const;
-
 private:
-    /// The file's ``libraries``: library id -> ``{"preview_stacks": [ids]}``;
-    /// none when the file is refused.
-    [[nodiscard]] std::optional<nlohmann::json> read() const;
-    [[nodiscard]] bool write(nlohmann::json libraries) const;
-    /// Write ``libraries`` (as read) with ``library_id``'s Preview stacks
-    /// replaced by ``ids``. False on I/O failure.
-    [[nodiscard]] bool save_preview_stacks(nlohmann::json libraries,
+    /// Write ``doc`` (as read) with ``library_id``'s Preview stacks replaced
+    /// by ``ids``. False on I/O failure.
+    [[nodiscard]] bool save_preview_stacks(nlohmann::json doc,
                                            std::string_view library_id,
                                            const StackIds& ids) const;
-
-    JsonStoreFile file_;
 };
 
 }  // namespace seventhslide::library

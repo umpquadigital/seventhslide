@@ -78,6 +78,7 @@ add_library(seventhslide_core STATIC
     library/destination_store.cpp
     library/library.cpp
     library/machine_store.cpp
+    library/per_library_store.cpp
     library/store_file.cpp
     library/timer_run_store.cpp
 
