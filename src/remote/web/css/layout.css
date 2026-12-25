@@ -134,7 +134,6 @@
   position: relative;
   z-index: 3;
   flex: 0 0 0;
-  height: 0;
   cursor: row-resize;
   touch-action: none;
 }

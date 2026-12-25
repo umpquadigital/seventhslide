@@ -8,7 +8,6 @@
   overflow-y: auto;
   padding: var(--remote-list-pad);
   background: var(--well-bg);
-  -webkit-overflow-scrolling: touch;
 }
 .scroll-list:focus-visible { outline-offset: -2px; }
 
@@ -81,7 +80,7 @@
   letter-spacing: 0.8px;
   user-select: none;
 }
-.service-divider .divider-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.service-divider .divider-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .service-divider::after {
   content: '';
   flex: 1 0 12px;
@@ -91,7 +90,6 @@
 
 /* --- The library's tab strip (PanelTabStrip) ------------------------------- */
 .tab-strip {
-  position: relative;
   flex: none;
   height: 26px;
   /* Clipped, never scrolled: focusing a tab must not slide the page. */
@@ -189,7 +187,7 @@
   border-radius: 2px;
   background: var(--thumb-well);
 }
-.lib-thumb-box img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.lib-thumb-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lib-thumb-box img.is-loading { opacity: 0; }
 .lib-thumb-box .ic { width: 16px; height: 16px; color: var(--icon-idle); stroke-width: 2; }
 .lib-thumb-box .ic-folder-fill { --ic-fill: currentColor; --ic-stroke: none; }

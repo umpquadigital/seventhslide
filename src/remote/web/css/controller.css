@@ -41,7 +41,6 @@
    Tabs that do not fit go behind "+N more"; the fit reads width and stack
    order only, so focusing a tab restyles it without moving anything. */
 .stack-strip {
-  position: relative;
   flex: 1 1 0;
   min-width: 0;
   align-self: stretch;
@@ -79,7 +78,7 @@
 }
 .stack-tab.is-blank { opacity: 0.55; }
 .stack-tab.is-frozen { box-shadow: inset 0 -2px 0 var(--btn-freeze-on-top); }
-.stack-tab img { display: block; width: 13px; height: 13px; }
+.stack-tab img { width: 13px; height: 13px; }
 /* The label reserves its semibold width, so focus never widens a tab. */
 .stack-tab .tab-name {
   display: inline-grid;
@@ -183,7 +182,6 @@
   border-bottom-left-radius: 0;
 }
 .take-menu { top: calc(100% + 4px); right: 0; min-width: 220px; }
-.take-menu .menu-item > .menu-unit { margin-left: auto; }
 /* The Fade's length: typed, or a tenth of a second at a time. */
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper .btn { width: 28px; padding: 0; font-size: var(--font-ui); }
@@ -261,7 +259,6 @@
   padding: 0 2px;
   overflow: hidden;
   border-right: 1px solid var(--line-rule-idle);
-  color: inherit;
   font-size: var(--font-caption);
   font-weight: 700;
   letter-spacing: 0.3px;
@@ -342,7 +339,6 @@
 }
 .media-fit {
   position: relative;
-  display: inline-block;
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
