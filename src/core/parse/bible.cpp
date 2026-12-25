@@ -65,24 +65,20 @@ namespace {
     // reading order, under that number rather than dropping one.
     std::map<std::tuple<std::string, int, int>, std::size_t> seen;
     int place = 0;
-    for (pugi::xml_node b_node = root.first_child(); b_node;
-         b_node = b_node.next_sibling()) {
-        if (b_node.type() != pugi::node_element
-            || xml_local_name(b_node.name()) != book_tag) {
+    // As Bibles are loaded, only elements have a name: processing instructions
+    // are not kept.
+    for (const auto b_node : root.children()) {
+        if (xml_local_name(b_node.name()) != book_tag) {
             continue;
         }
         const std::string b_name = book_name(b_node, book_attr, book_number_attr, ++place);
-        for (pugi::xml_node c_node = b_node.first_child(); c_node;
-             c_node = c_node.next_sibling()) {
-            if (c_node.type() != pugi::node_element
-                || xml_local_name(c_node.name()) != chap_tag) {
+        for (const auto c_node : b_node.children()) {
+            if (xml_local_name(c_node.name()) != chap_tag) {
                 continue;
             }
             const int c_num = attr_int(c_node, chap_attr);
-            for (pugi::xml_node v_node = c_node.first_child(); v_node;
-                 v_node = v_node.next_sibling()) {
-                if (v_node.type() != pugi::node_element
-                    || xml_local_name(v_node.name()) != verse_tag) {
+            for (const auto v_node : c_node.children()) {
+                if (xml_local_name(v_node.name()) != verse_tag) {
                     continue;
                 }
                 const int v_num = attr_int(v_node, verse_attr);
@@ -97,26 +93,19 @@ namespace {
                     verses[it->second].text += text;
                     continue;
                 }
-                model::BibleVerse row;
-                row.book = b_name;
-                row.chapter = c_num;
-                row.verse_num = v_num;
-                row.text = std::move(text);
-                verses.push_back(std::move(row));
+                verses.push_back({.book = b_name,
+                                  .chapter = c_num,
+                                  .verse_num = v_num,
+                                  .text = std::move(text)});
             }
         }
     }
     return verses;
 }
 
-[[nodiscard]] bool is_osis_root(pugi::xml_node root)
-{
-    return xml_local_name(root.name()) == "osis";
-}
-
 [[nodiscard]] ParsedBible parse_document(pugi::xml_node root)
 {
-    if (is_osis_root(root)) {
+    if (xml_local_name(root.name()) == "osis") {
         return read_osis(root);
     }
 
@@ -335,11 +324,10 @@ using Fold = std::string (*)(std::string_view);
     return fold(s);
 }
 
-// Trailing chapter:verse[-verse] (en-dash normalized to '-' before match).
-const std::regex k_ref_cv_re(
-    R"((\d+)\s*[:.]\s*(\d+)(?:\s*-\s*(\d+))?\s*$)",
+// Trailing chapter[:verse[-verse]] (en-dash normalized to '-' before match).
+const std::regex k_ref_re(
+    R"((\d+)(?:\s*[:.]\s*(\d+)(?:\s*-\s*(\d+))?)?\s*$)",
     std::regex::ECMAScript);
-const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
 
 [[nodiscard]] std::string normalize_ref_dashes(std::string s)
 {
@@ -402,15 +390,11 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
         return hit;
     };
 
-    const std::vector<std::string_view> targets =
-        alias ? std::vector<std::string_view>{t, *alias}
-              : std::vector<std::string_view>{t};
-    for (auto target : targets) {
-        if (auto hit = unique_prefix(target)) {
-            return hit;
-        }
+    auto hit = unique_prefix(t);
+    if (!hit && alias) {
+        hit = unique_prefix(*alias);
     }
-    return std::nullopt;
+    return hit;
 }
 
 /// The books whose names, as ``fold`` keeps them, or aliases start with
@@ -428,26 +412,13 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
     std::unordered_set<std::string> seen;
     for (const auto& book : books) {
         const auto n = normalize_book(book, fold);
-        if (n.empty() || seen.count(n)) {
-            continue;
+        const bool match =
+            n.starts_with(t) || std::ranges::any_of(k_book_aliases, [&](const auto& entry) {
+                return entry.second == n && entry.first.starts_with(t);
+            });
+        if (match && seen.insert(n).second) {
+            out.push_back(book);
         }
-        bool match = n.starts_with(t);
-        if (!match) {
-            for (const auto& [alias, target] : k_book_aliases) {
-                if (target != n) {
-                    continue;
-                }
-                if (alias.starts_with(t)) {
-                    match = true;
-                    break;
-                }
-            }
-        }
-        if (!match) {
-            continue;
-        }
-        seen.insert(n);
-        out.push_back(book);
     }
     return out;
 }
@@ -491,55 +462,35 @@ std::optional<model::BibleRef> parse_bible_reference(
     std::string_view reference,
     const std::vector<std::string>& books)
 {
-    const std::string ref = normalize_ref_dashes(util::trim(reference));
-    if (ref.empty()) {
+    const std::string typed = normalize_ref_dashes(util::trim(reference));
+    std::smatch m;
+    if (!std::regex_search(typed, m, k_ref_re)) {
         return std::nullopt;
     }
-
-    std::optional<int> verse_start;
-    std::optional<int> verse_end;
-    int chapter = 0;
-    std::string book_part;
-
     // The groups are digit runs of any length; a number too large for an int
     // cannot name a chapter or verse, so the reference simply does not resolve.
-    std::smatch m;
-    if (std::regex_search(ref, m, k_ref_cv_re)) {
-        const auto c = util::parse_leading_int(m[1].str());
-        const auto vs = util::parse_leading_int(m[2].str());
-        const auto ve = m[3].matched ? util::parse_leading_int(m[3].str()) : vs;
-        if (!c || !vs || !ve) {
-            return std::nullopt;
-        }
-        chapter = *c;
-        verse_start = *vs;
-        verse_end = *ve;
-        book_part = ref.substr(0, static_cast<std::size_t>(m.position()));
-    } else if (std::regex_search(ref, m, k_ref_c_re)) {
-        const auto c = util::parse_leading_int(m[1].str());
-        if (!c) {
-            return std::nullopt;
-        }
-        chapter = *c;
-        book_part = ref.substr(0, static_cast<std::size_t>(m.position()));
-    } else {
+    const auto number = [&](std::size_t group) { return util::parse_leading_int(m[group].str()); };
+    model::BibleRef ref;
+    ref.chapter = number(1).value_or(0);
+    if (ref.chapter < 1) {
         return std::nullopt;
     }
-
-    auto book = resolve_bible_book(books, book_part);
-    if (!book || chapter < 1) {
+    if (m[2].matched) {
+        ref.verse_start = number(2);
+        ref.verse_end = m[3].matched ? number(3) : ref.verse_start;
+        if (!ref.verse_start || !ref.verse_end) {
+            return std::nullopt;
+        }
+        if (*ref.verse_end < *ref.verse_start) {
+            std::swap(ref.verse_start, ref.verse_end);
+        }
+    }
+    auto book = resolve_bible_book(books, m.prefix().str());
+    if (!book) {
         return std::nullopt;
     }
-    if (verse_start && verse_end && *verse_end < *verse_start) {
-        std::swap(*verse_start, *verse_end);
-    }
-
-    model::BibleRef out;
-    out.book = std::move(*book);
-    out.chapter = chapter;
-    out.verse_start = verse_start;
-    out.verse_end = verse_end;
-    return out;
+    ref.book = std::move(*book);
+    return ref;
 }
 
 ParsedBible parse_bible_file(const std::filesystem::path& path)

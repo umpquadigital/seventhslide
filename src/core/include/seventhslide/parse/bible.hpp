@@ -22,11 +22,9 @@ namespace seventhslide::parse {
 /// the log; the operator is told the file is not one SeventhSlide reads.
 class BibleXmlError : public util::InternalError {
 public:
-    explicit BibleXmlError(const std::string& what)
-        : util::InternalError(what, "This file is not a Bible SeventhSlide can read.")
-    {
-    }
-    BibleXmlError(const std::string& what, std::string for_people)
+    explicit BibleXmlError(
+        const std::string& what,
+        std::string for_people = "This file is not a Bible SeventhSlide can read.")
         : util::InternalError(what, std::move(for_people))
     {
     }
