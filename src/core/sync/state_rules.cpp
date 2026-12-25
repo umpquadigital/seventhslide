@@ -722,6 +722,36 @@ std::set<NameInPlace> names_in_json(const RecordId& id, std::string_view field, 
     return out;
 }
 
+bool names_are_keys(const RecordId& id, std::string_view field, const json& value, const NamePredicate& is_key)
+{
+    auto references = references_in(id, field);
+    const auto held = references.empty() ? std::nullopt : parsed(value);
+    if (!held) {
+        return true;
+    }
+    return std::ranges::all_of(references, [&](const db::SyncReference& ref) {
+        const auto good = [&](const json& key) {
+            const auto named = named_by(ref, key);
+            return named && is_key(*named);
+        };
+        if (ref.in == db::RefIn::Setting) {
+            return held->is_null() || good(*held);
+        }
+        const auto it = held->is_object() ? held->find(member_of(ref)) : held->end();
+        if (it == held->end()) {
+            return true;
+        }
+        if (ref.in == db::RefIn::JsonKeys) {
+            return !it->is_object()
+                   || std::ranges::all_of(it->items(), [&](const auto& entry) { return good(entry.key()); });
+        }
+        const std::string member(ref.field.substr(ref.field.rfind('.') + 1));
+        return !it->is_array() || std::ranges::all_of(*it, [&](const json& entry) {
+            return !entry.is_object() || !entry.contains(member) || good(entry.at(member));
+        });
+    });
+}
+
 std::optional<json> read_field(const ReplicatedState& state, const StateView& view, const RecordId& id,
                                const std::string& field)
 {

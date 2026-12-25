@@ -201,6 +201,7 @@ add_library(seventhslide_core STATIC
     db/style_profile_repository.cpp
     db/style_profiles.cpp
     db/sync_bookkeeping.cpp
+    db/sync_columns.cpp
     db/sync_outbox.cpp
     db/sync_records.cpp
     db/timer_names.cpp
@@ -229,6 +230,7 @@ add_library(seventhslide_core STATIC
     sync/member_list.cpp
     sync/projection.cpp
     sync/projection_writer.cpp
+    sync/record_json.cpp
     sync/replicated_state.cpp
     sync/rows.cpp
     sync/shared_log.cpp

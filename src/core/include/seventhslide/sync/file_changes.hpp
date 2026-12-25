@@ -35,6 +35,8 @@ struct FieldChange {
     /// changed another folder of the circle. No work on this one: it is not
     /// touched by it.
     bool cut = false;
+
+    friend bool operator==(const FieldChange&, const FieldChange&) = default;
 };
 
 struct WordChanges {
@@ -44,6 +46,8 @@ struct WordChanges {
     std::map<std::string, FileCounts> removed;
     /// The whole list, when what it holds or its order changed.
     std::optional<std::vector<std::string>> order;
+
+    friend bool operator==(const WordChanges&, const WordChanges&) = default;
 };
 
 struct RecordChanges {
@@ -53,6 +57,8 @@ struct RecordChanges {
     bool touched = false;
     std::map<std::string, FieldChange> fields;
     std::map<std::string, WordChanges> words;
+
+    friend bool operator==(const RecordChanges&, const RecordChanges&) = default;
 };
 
 /// The part of a delete a file holds.

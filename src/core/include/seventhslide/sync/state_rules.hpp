@@ -139,6 +139,13 @@ using NameInPlace = std::pair<std::string_view, RecordId>;
 [[nodiscard]] std::set<NameInPlace> names_in_json(const RecordId& id, std::string_view field,
                                                   const nlohmann::json& value);
 
+/// Whether each reference in the JSON of ``value``, field ``field`` of record
+/// ``id``, is the key of a record, here or not (``is_key``); a setting may
+/// also be null, naming none. Any other value there has no row to be written
+/// to. True for a value that does not parse, of which none is read.
+[[nodiscard]] bool names_are_keys(const RecordId& id, std::string_view field, const nlohmann::json& value,
+                                  const NamePredicate& is_key);
+
 /// What ``field`` of record ``id`` holds, as the record's document would: its
 /// last write, less the names of what ``view`` does not show; for a list of
 /// words, the list as JSON text; for an owner, the owner read. For a table's
