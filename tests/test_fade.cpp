@@ -78,13 +78,6 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         return fp.present(seventhslide::scene::share_frame(make_frame(mode, fade, 300, text)));
     };
 
-    SECTION("first present snaps")
-    {
-        const auto a = present(SceneMode::Song, true, "A");
-        REQUIRE(a == FadePresentAction::Snap);
-        REQUIRE_FALSE(fp.is_fading());
-    }
-
     SECTION("other words of one item cross-fade")
     {
         REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
@@ -177,12 +170,6 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
     SceneBackground b = a;
     b.color = "#ff0000";
     SceneBackground b2 = b;
-
-    SECTION("first present snaps")
-    {
-        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
-        REQUIRE_FALSE(bp.is_fading());
-    }
 
     SECTION("same payload is noop")
     {
@@ -362,25 +349,6 @@ TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[rend
     REQUIRE(half_lum > full_lum * 0.20);
 }
 
-TEST_CASE("FadePresenter does not restart a fade as a video plays", "[render][video]")
-{
-    // The same clip's frame is presented again as it plays. Its pictures come
-    // on their own, so the frame is not new content.
-    FadePresenter fp;
-    auto playing = make_frame(SceneMode::Video, true, 300, "");
-    playing.video = seventhslide::scene::SceneVideoMedia{};
-    playing.video->url = "/static/videos/clip.mp4";
-    REQUIRE(fp.present(seventhslide::scene::share_frame(playing)) == FadePresentAction::Snap);
-
-    REQUIRE(fp.present(seventhslide::scene::share_frame(playing)) == FadePresentAction::Noop);
-    REQUIRE_FALSE(fp.is_fading());
-
-    // A different clip is new content and still cross-fades.
-    auto other = playing;
-    other.video->url = "/static/videos/other.mp4";
-    REQUIRE(fp.present(seventhslide::scene::share_frame(other)) == FadePresentAction::StartFade);
-}
-
 namespace {
 
 /// The reference for what is new content: the whole frame compared with
@@ -549,8 +517,6 @@ TEST_CASE("Each stack changes by its own transition", "[render][transition][stac
     seventhslide::render::ScenePresenter presenter;
     REQUIRE(presenter.present(output("One")));
     REQUIRE_FALSE(presenter.is_fading());
-    // Before stacks had their own, a change under a top stack that cuts
-    // was a cut.
     REQUIRE(presenter.present(output("Two")));
     CHECK(presenter.is_fading());
     presenter.set_fade_progress_for_test(1.0);

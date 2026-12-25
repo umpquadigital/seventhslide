@@ -174,13 +174,11 @@ TEST_CASE("a countdown in a change counts down its own side's video", "[render][
     const auto settled = [&](const SceneFrame& frame) {
         return composite(seventhslide::render::ScenePresentation::still(frame));
     };
-    const auto changing = [&](double progress) {
-        auto pres = seventhslide::render::ScenePresentation::still(coming);
-        pres.outgoing = &going;
-        pres.content_progress = progress;
-        return composite(pres);
-    };
-    // Come in: the coming side's own time, not the sample.
-    CHECK(changing(1.0) == settled(coming));
-    CHECK(changing(1.0) != settled(countdown_frame("content 3")));
+    // The coming slide all the way in: its own time, not the sample.
+    auto pres = seventhslide::render::ScenePresentation::still(coming);
+    pres.outgoing = &going;
+    pres.content_progress = 1.0;
+    const QImage done = composite(pres);
+    CHECK(done == settled(coming));
+    CHECK(done != settled(countdown_frame("content 3")));
 }

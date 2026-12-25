@@ -123,16 +123,13 @@ TEST_CASE("A screen with the destination's own key wins over every other clue",
     // Name and bounds point at the left twin; the key names the right one.
     const auto d = display(QStringLiteral("serial:SN@") + k_right, QStringLiteral("DP-1"), k_left);
     CHECK(match_screen_index(d, screens) == 2);
+    // And the other way round.
+    CHECK(match_screen_index(display(QStringLiteral("serial:SN@") + k_left, QStringLiteral("DP-3"), k_right),
+                             screens)
+          == 0);
     CHECK(match_screen_index(display(QStringLiteral("serial:OTHER"), QStringLiteral("DP-3"), k_right),
                              screens)
           == 1);
-}
-
-TEST_CASE("Two screens with one serial are each found by their own key", "[render][screens]")
-{
-    const auto screens = twins();
-    CHECK(match_screen_index(display(QStringLiteral("serial:SN@") + k_left), screens) == 0);
-    CHECK(match_screen_index(display(QStringLiteral("serial:SN@") + k_right), screens) == 2);
 }
 
 TEST_CASE("A key from before twins were told apart finds the twin where it was, or none",

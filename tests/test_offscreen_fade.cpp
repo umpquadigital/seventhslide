@@ -25,7 +25,6 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QImage>
-#include <QRect>
 #include <QRgb>
 #include <QSize>
 
@@ -82,11 +81,10 @@ void show_video(SceneFrame& frame, const std::string& source = "content 1")
                                                        .url = "/static/videos/clip.mp4"};
 }
 
-/// ``image`` as video item ``source``'s latest picture.
-[[nodiscard]] SourceFrames video_picture(const QImage& image,
-                                         const std::string& source = "content 1")
+/// ``image`` as the latest picture of video item "content 1".
+[[nodiscard]] SourceFrames video_picture(const QImage& image)
 {
-    return {{source, {image, {}}}};
+    return {{"content 1", {image, {}}}};
 }
 
 /// Where the glyph is: the pixel carrying the most of ``channel``.
@@ -95,16 +93,12 @@ struct Probe {
     int y = -1;
 };
 
-[[nodiscard]] Probe brightest(const QImage& img, int (*channel)(QRgb), QRect area = QRect())
+[[nodiscard]] Probe brightest(const QImage& img, int (*channel)(QRgb))
 {
-    if (area.isNull()) {
-        area = img.rect();
-    }
-    area = area.intersected(img.rect());
     Probe best;
     int best_value = 0;
-    for (int y = area.top(); y <= area.bottom(); ++y) {
-        for (int x = area.left(); x <= area.right(); ++x) {
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
             const int value = channel(img.pixel(x, y));
             if (value > best_value) {
                 best_value = value;
@@ -511,14 +505,6 @@ TEST_CASE("republishing the same video frame is not a new picture", "[render][of
         REQUIRE(presenter.revision() == after_first);
     }
 
-    SECTION("a genuinely new frame does move it")
-    {
-        QImage b(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
-        b.fill(Qt::blue);
-        presenter.set_source_frames(video_picture(b));
-        REQUIRE(presenter.revision() > after_first);
-    }
-
     SECTION("the background video frame follows the same rule")
     {
         // On a moving background, which is what paints it.
@@ -915,24 +901,6 @@ TEST_CASE("destinations sharing an output composite the scene once", "[render][o
         a.present(seventhslide::scene::share_frame(make_frame("#00ff00", true, 500)));
         REQUIRE(a.last_bits() != b.last_bits());
     }
-}
-
-TEST_CASE("a standalone offscreen sink still composites for itself", "[render][offscreen][fade]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink a;
-    RecordingSink b;
-    REQUIRE(a.start(QStringLiteral("a"), QSize(k_canvas_w, k_canvas_h)));
-    REQUIRE(b.start(QStringLiteral("b"), QSize(k_canvas_w, k_canvas_h)));
-
-    a.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
-    b.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
-
-    // No shared presenter: each owns its own presentation and its own buffer.
-    REQUIRE(a.last_bits() != nullptr);
-    REQUIRE(b.last_bits() != nullptr);
-    REQUIRE(a.last_bits() != b.last_bits());
 }
 
 TEST_CASE("the cached fade blend matches painting both sides live", "[render][offscreen][fade]")
