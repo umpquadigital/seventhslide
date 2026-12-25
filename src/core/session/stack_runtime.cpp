@@ -343,9 +343,6 @@ void StackRuntime::play_song(model::Song song, const StackBuildContext& ctx)
     reset_live_blobs();
     kind_ = model::ContentKind::Song;
     song_ = std::move(song);
-    if (!song_.theme_map.is_object()) {
-        song_.theme_map = nlohmann::json::object();
-    }
     rebuild(ctx);
 }
 
@@ -354,9 +351,6 @@ void StackRuntime::play_bible(model::BiblePassage bible, const StackBuildContext
     reset_live_blobs();
     kind_ = model::ContentKind::Bible;
     bible_ = std::move(bible);
-    if (!bible_.theme_map.is_object()) {
-        bible_.theme_map = nlohmann::json::object();
-    }
     rebuild(ctx);
 }
 
@@ -402,9 +396,6 @@ void StackRuntime::apply_live_from_service_item(const model::ServiceItem& item,
 bool StackRuntime::refresh_from_service_item(const model::ServiceItem& item,
                                              const StackBuildContext& ctx)
 {
-    if (!item.item_id || service_item_id() != item.item_id) {
-        return false;
-    }
     if (item.kind() != kind_) {
         apply_live_from_service_item(item, ctx);
         return true;

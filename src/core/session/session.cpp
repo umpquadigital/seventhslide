@@ -546,9 +546,6 @@ bool Session::refresh_service_item(std::int64_t item_id)
 
 bool Session::refresh_freeform(const LiveFreeformContent& content)
 {
-    if (!content.library_id) {
-        return false;
-    }
     const auto ctx = build_context();
     bool any = false;
     for_every_side([&](StackRuntime& st) { any = st.refresh_freeform(content, ctx) || any; });
@@ -1025,8 +1022,7 @@ void Session::sync_output_holds()
 {
     // An output switched off shows nothing, so holds nothing.
     std::erase_if(output_holds_, [this](const auto& hold) {
-        const auto* oc = find_output(hold.first);
-        return oc == nullptr || !output_is_on(oc->id) || !output_is_frozen(oc->id);
+        return !output_is_on(hold.first) || !output_is_frozen(hold.first);
     });
     const auto& on = outputs_on();
     const bool any_new = std::any_of(on.begin(), on.end(), [this](const auto& oc) {
@@ -1045,11 +1041,8 @@ void Session::sync_output_holds()
 
 void Session::prune_display_state()
 {
-    const auto output_gone = [this](const auto& entry) {
-        return find_output(entry.first) == nullptr;
-    };
-    std::erase_if(output_toggles_, output_gone);
-    std::erase_if(output_holds_, output_gone);
+    std::erase_if(output_toggles_,
+                  [this](const auto& entry) { return find_output(entry.first) == nullptr; });
     std::erase_if(off_output_ids_,
                   [this](const std::string& id) { return find_output(id) == nullptr; });
     std::erase_if(stack_display_,

@@ -185,11 +185,11 @@ public:
     void play_media(LiveMediaContent media, const StackBuildContext& ctx);
     void apply_live_from_service_item(const model::ServiceItem& item,
                                       const StackBuildContext& ctx);
-    /// Re-read the content of the rundown item this stack is already showing
-    /// (after an edit) without restarting it: the line cursor, image index and
-    /// video or audio playback carry over. A row made another kind of item
-    /// loads anew instead, as it would be sent: true then. No-op unless
-    /// ``service_item_id()`` matches.
+    /// Re-read ``item``, the rundown item this stack is already showing (the
+    /// one ``service_item_id()`` names), after an edit, without restarting it:
+    /// the line cursor, image index and video or audio playback carry over. A
+    /// row made another kind of item loads anew instead, as it would be sent:
+    /// true then.
     bool refresh_from_service_item(const model::ServiceItem& item,
                                    const StackBuildContext& ctx);
     /// Rundown item this stack is showing, or nullopt for library / ad-hoc content.

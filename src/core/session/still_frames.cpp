@@ -88,9 +88,6 @@ std::optional<scene::SceneFrame> first_still_frame(const StillSource& source,
     if (!stack.has_build() || still_count(stack, output_id) == 0) {
         return std::nullopt;
     }
-    if (stack.image_mode_active() && !stack.set_image_index(0)) {
-        return std::nullopt;
-    }
     return stack.scene_frame_at(ctx, output_id, 0);
 }
 
