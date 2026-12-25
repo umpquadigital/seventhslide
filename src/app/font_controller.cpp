@@ -212,9 +212,6 @@ std::vector<std::string> FontController::files_not_here(const std::string& famil
 
 QString FontController::arrivingRemoveNote(const QString& family, const QStringList& filenames) const
 {
-    if (!on_its_way_) {
-        return {};
-    }
     auto coming = files_not_here(family.toStdString());
     if (!filenames.isEmpty()) {
         std::set<std::string> picked;
