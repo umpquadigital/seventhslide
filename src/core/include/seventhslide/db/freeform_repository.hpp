@@ -3,7 +3,6 @@
 // Freeform library folders and items.
 
 #include "seventhslide/db/database.hpp"
-#include "seventhslide/db/folder_tree.hpp"
 #include "seventhslide/db/foldered_rows.hpp"
 #include "seventhslide/model/library.hpp"
 
@@ -12,8 +11,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::db {

@@ -4,13 +4,11 @@
 // Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
-#include "seventhslide/db/folder_tree.hpp"
 #include "seventhslide/db/foldered_rows.hpp"
 #include "seventhslide/model/web_page.hpp"
 
 #include <cstdint>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace seventhslide::db {

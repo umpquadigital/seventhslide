@@ -13,7 +13,6 @@
 #include "seventhslide/json/read.hpp"
 
 #include <stdexcept>
-#include <unordered_set>
 
 #include <QSqlQuery>
 #include <QVariant>
