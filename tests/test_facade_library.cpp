@@ -964,7 +964,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
     MemoryFacade facade;
     const auto main_id = facade.library_show().session().outputs().front().id;
     const auto chips = [&](const char* theme) {
-        return song_theme_json_with_chip({{main_id, {{"song", {{"theme", theme}}}}}});
+        return chip_pack("TH1 V1", {{"TH1", {{"theme", theme}}}}, main_id);
     };
 
     Song lib{.title = "Kept", .lyrics = "[V1]\nOne\n\n[C1]\nTwo", .verse_order = "TH1 V1 C1",
@@ -1001,7 +1001,7 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
     MemoryFacade facade;
 
     Song lib{.title = "Library Theme", .lyrics = "[V1]\nOne\nTwo", .verse_order = "v1",
-             .theme_map = song_theme_json_with_chip({{"Main", {{"song", {{"theme", "lib-text"}}}}}})};
+             .theme_map = chip_pack("TH1 V1", {{"TH1", {{"theme", "lib-text"}}}}, "Main")};
     const auto song_id = facade.song_repo()->insert(lib);
 
     const auto item_id = in_new_service(facade, song_id);
@@ -1336,10 +1336,8 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     auto& show = facade.library_show();
     auto& rundown = *show.rundown();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(show.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto stacks = show.stacks()->stacks();
-    const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
-    const auto lobby = stacks.back().toMap().value(QStringLiteral("id")).toString();
+    const auto main = QStringLiteral("main");
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(rundown.addDivider(QStringLiteral("Walk in")));
     const auto add = [&](const char* title) {
         return add_song(rundown, static_cast<qint64>(insert_song(facade, title, "v1\nLine", "")));

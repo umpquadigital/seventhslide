@@ -147,16 +147,9 @@ TEST_CASE("Session plays a rundown song's theme chips over the service's themes"
         {"title", "Chips"},
         {"lyrics", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Verse:3]---\nThree\n"},
         {"verse_order", "TH1 v1 TH2 v2 TH3 v3"},
-        {"theme_map",
-         {{"active", "a1"},
-          {"arrangements",
-           json::array({{{"id", "a1"},
-                         {"name", "Default"},
-                         {"order", "TH1 v1 TH2 v2 TH3 v3"},
-                         {"chips",
-                          {{"TH1", {{"out-main", {{"song", {{"bg", "dusk"}}}}}}},
-                           {"TH2", {{"out-main", {{"song", {{"theme", "t2"}}}}}}},
-                           {"TH3", {{"out-main", {{"song", {{"bg", "@above"}}}}}}}}}}})}}},
+        {"theme_map", seventhslide::test::chip_pack(
+                          "TH1 v1 TH2 v2 TH3 v3",
+                          {{"TH1", {{"bg", "dusk"}}}, {"TH2", {{"theme", "t2"}}}, {"TH3", {{"bg", "@above"}}}})},
     };
     session.open_service(1,
                          seventhslide::theme::service_themes_from_json(

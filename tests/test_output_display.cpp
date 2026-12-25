@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "session_stacks.hpp"
+
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -27,6 +29,7 @@ using seventhslide::model::Song;
 using seventhslide::scene::SceneFrame;
 using seventhslide::session::LiveMediaContent;
 using seventhslide::session::Session;
+using seventhslide::test::add_stack;
 
 namespace {
 
@@ -47,11 +50,7 @@ struct Show {
         OutputConfig stage{.id = k_stage, .name = "Stage"};
         session.set_outputs({projector, stage});
 
-        auto stacks = session.stack_defs();
-        const auto added = seventhslide::model::add_stack(stacks, "Top", "info");
-        REQUIRE(added.ok);
-        top = added.id;
-        session.set_stacks(stacks, session.type_defaults());
+        top = add_stack(session, "Top", "info");
 
         const Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
                         .verse_order = "v1"};
@@ -202,11 +201,7 @@ TEST_CASE("Blank and freeze hold on a stack added during the service", "[session
     REQUIRE(show.session.toggle_output_blank(k_projector));
     REQUIRE(show.session.toggle_output_freeze(k_stage));
 
-    auto stacks = show.session.stack_defs();
-    const auto added = seventhslide::model::add_stack(stacks, "Lower thirds", "text");
-    REQUIRE(added.ok);
-    show.session.set_stacks(stacks, show.session.type_defaults());
-    show.show_image_on(added.id);
+    show.show_image_on(add_stack(show.session, "Lower thirds", "text"));
 
     CHECK(fully_blank(show.frame(k_projector)));
     const auto stage = show.frame(k_stage);
@@ -500,11 +495,7 @@ struct BackgroundShow {
         session.set_outputs({projector, stage});
         session.set_blank_backgrounds(asked == Asked::Library);
 
-        auto stacks = session.stack_defs();
-        const auto added = seventhslide::model::add_stack(stacks, "Top", "info");
-        REQUIRE(added.ok);
-        top = added.id;
-        session.set_stacks(stacks, session.type_defaults());
+        top = add_stack(session, "Top", "info");
         play_song_over("red", k_main);
     }
 

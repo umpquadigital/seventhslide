@@ -14,6 +14,7 @@
 #include "facade_all.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
+#include "theme_test_helpers.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/theme/song_theme_pack.hpp>
@@ -45,6 +46,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
+using seventhslide::test::chip_pack;
 using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::insert_song;
@@ -80,17 +82,6 @@ QQuickItem* chip_repeater(const QQuickItem& chips)
         }
     }
     return repeater;
-}
-
-/// One arrangement playing ``order``, whose TH1 is theme t-a on out-x.
-nlohmann::json one_chip_theme_map(const std::string& order)
-{
-    return {{"active", "a1"},
-            {"arrangements",
-             nlohmann::json::array({{{"id", "a1"},
-                                     {"name", "Default"},
-                                     {"order", order},
-                                     {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
 }
 
 }  // namespace
@@ -379,15 +370,8 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
         .title = "Changes",
         .lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus",
         .verse_order = play_order,
-        .theme_map = {
-            {"active", "a1"},
-            {"arrangements",
-             nlohmann::json::array({{{"id", "a1"},
-                                     {"name", "Default"},
-                                     {"order", play_order},
-                                     {"chips",
-                                      {{"TH1", song_pick({{"theme", "t-a"}, {"bg", "b-a"}})},
-                                       {"TH2", song_pick({{"theme", "t-b"}})}}}}})}}};
+        .theme_map = chip_pack(
+            play_order, {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}}, {"TH2", {{"theme", "t-b"}}}}, "out-x")};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -546,7 +530,8 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     seventhslide::model::Song song{
         .title = "Drops",
         .lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus",
-        .verse_order = play_order, .theme_map = one_chip_theme_map(play_order)};
+        .verse_order = play_order,
+        .theme_map = chip_pack(play_order, {{"TH1", {{"theme", "t-a"}}}}, "out-x")};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -726,7 +711,8 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
     const std::string play_order = "v1 TH1 c1 TH1";
     seventhslide::model::Song song{.title = "Moves",
                                    .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
-                                   .verse_order = play_order, .theme_map = one_chip_theme_map(play_order)};
+                                   .verse_order = play_order,
+                                   .theme_map = chip_pack(play_order, {{"TH1", {{"theme", "t-a"}}}}, "out-x")};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);

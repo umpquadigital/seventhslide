@@ -59,6 +59,7 @@ using seventhslide::test::dialog_titled;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
@@ -1501,8 +1502,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 
     // Another stack's tab, far into a song of its own: shown on its line at
     // once, not scrolled down to it from the top, each time it is shown.
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().stacks()->armSendTo(lobby);
     facade.library_show().live()->play_song(long_song("Lobby", "Sing"), seventhslide::session::Land::Live);
     facade.library_show().stacks()->setFocusedStackId(lobby);
@@ -1548,8 +1548,7 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
     REQUIRE(facade.library_show().program()->jumpToLine(20));
     auto* stacks = facade.library_show().stacks();
     const auto main = stacks->focusedStackId();
-    REQUIRE(stacks->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    stacks->setFocusedStackId(stacks->stacks().back().toMap().value(QStringLiteral("id")).toString());
+    stacks->setFocusedStackId(new_stack(facade, "Lobby", "info"));
     REQUIRE(stacks->focusedStackId() != main);
     stacks->setFocusedStackId(main);
     const qreal row = well->property("lineRowHeight").toReal() + lines->property("spacing").toReal();
