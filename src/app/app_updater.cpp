@@ -338,9 +338,6 @@ void AppUpdater::fetch_releases()
 void AppUpdater::on_releases(QNetworkReply* reply)
 {
     reply->deleteLater();
-    if (reply != reply_) {
-        return;
-    }
     reply_ = nullptr;
     if (reply->error() != QNetworkReply::NoError) {
         if (github_limited(*reply)) {

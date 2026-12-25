@@ -105,10 +105,10 @@ struct Release {
 [[nodiscard]] std::string release_page_url(const Repository& repo, const Version& version);
 
 /// The releases in GitHub's reply to ``/repos/<owner>/<repo>/releases``,
-/// newest version first. Left out: drafts, a release whose tag is not a
-/// version, and one whose page is not under ``repo``'s releases. A file
-/// whose link is not under them, or whose upload did not finish, is left
-/// out of its release. Nullopt when the reply is not a list of releases.
+/// in its order. Left out: drafts, a release whose tag is not a version, and
+/// one whose page is not under ``repo``'s releases. A file whose link is not
+/// under them, or whose upload did not finish, is left out of its release.
+/// Nullopt when the reply is not a list of releases.
 [[nodiscard]] std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
                                                                  const Repository& repo);
 

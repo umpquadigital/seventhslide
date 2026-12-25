@@ -91,9 +91,6 @@ std::optional<UpdateRequest> staged_request(const std::filesystem::path& folder)
 std::optional<StagedPackage> check_staged(const std::filesystem::path& folder, const Version& version,
                                           const std::string& package_file, const crypto::MinisignKey& key)
 {
-    if (package_file.empty()) {
-        return std::nullopt;
-    }
     const auto own = folder / version.text();
     const auto sums = read_plain_file(own / k_sums_file, k_max_text);
     const auto signature = read_plain_file(own / k_sums_signature_file, k_max_text);
