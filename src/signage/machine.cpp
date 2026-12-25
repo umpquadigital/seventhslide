@@ -22,6 +22,7 @@
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/version.hpp"
+#include "utf8_text.hpp"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -37,6 +38,7 @@ namespace seventhslide::machine {
 namespace {
 
 namespace fs = std::filesystem;
+using app::q;
 using nlohmann::json;
 
 Q_LOGGING_CATEGORY(lc_machine, "seventhslide.signage", QtInfoMsg)
@@ -47,11 +49,6 @@ constexpr std::string_view k_editions_dirname = "editions";
 constexpr std::string_view k_pin_filename = "pin.json";
 constexpr std::string_view k_updates_filename = "updates.json";
 constexpr int k_registry_format = 2;
-
-[[nodiscard]] QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 [[nodiscard]] json read_json_file(const fs::path& path)
 {

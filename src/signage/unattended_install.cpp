@@ -2,6 +2,8 @@
 
 #include "seventhslide/machine/unattended_install.hpp"
 
+#include "utf8_text.hpp"
+
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
@@ -27,16 +29,12 @@ namespace seventhslide::machine {
 namespace {
 
 namespace fs = std::filesystem;
+using app::q;
 
 /// Far more than any of the small files kept beside a package holds.
 constexpr std::size_t k_max_text = 4096;
 /// More than any package: a file without end is not one.
 constexpr std::int64_t k_max_package_bytes = 4LL * 1024 * 1024 * 1024;
-
-[[nodiscard]] QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 /// The kind of package ``name`` is, as the helper is told it; empty for none.
 [[nodiscard]] std::string kind_of(const std::string& name)
