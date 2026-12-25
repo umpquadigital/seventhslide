@@ -219,7 +219,15 @@ void VirtualCameraSink::on_resize(QSize size)
 {
     // The writer packs and sends in the old format until it has ended.
     frames_.end(writer_);
-    (void)configure_format(size);
+    if (!configure_format(size)) {
+#if defined(__linux__)
+        // It goes on in the format it has. Its stream, off since another was
+        // asked for, goes on again: with it off, v4l2loopback refuses every
+        // picture written to a camera that has shown one.
+        int type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+        ioctl(fd_, VIDIOC_STREAMON, &type);
+#endif
+    }
     mark_dirty();
     writer_ = std::thread([this] { writer_loop(); });
 }
