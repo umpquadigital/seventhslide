@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 
 namespace seventhslide::theme {
 namespace {
@@ -406,10 +407,7 @@ ThemeMutationResult create_theme(model::OutputConfig& oc,
     theme.created_at = now_iso_local();
 
     theme_list(oc, kind).push_back(theme);
-    ThemeMutationResult r;
-    r.ok = true;
-    r.theme = theme_list(oc, kind).back();
-    return r;
+    return ThemeMutationResult::success(std::move(theme));
 }
 
 ThemeMutationResult update_theme(model::OutputConfig& oc,
@@ -430,10 +428,7 @@ ThemeMutationResult update_theme(model::OutputConfig& oc,
     theme->style = filter_theme_style(kind, style_in);
     set_elements_canvas(theme->style, model::output_canvas(oc));
     theme->tags = normalize_theme_tags(tags_in);
-    ThemeMutationResult r;
-    r.ok = true;
-    r.theme = *theme;
-    return r;
+    return ThemeMutationResult::success(*theme);
 }
 
 ThemeMutationResult delete_theme(model::OutputConfig& oc,
@@ -465,9 +460,7 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
     }
     oc.category_defaults = defaults.to_json();
 
-    ThemeMutationResult r;
-    r.ok = true;
-    return r;
+    return ThemeMutationResult::success();
 }
 
 ThemeMutationResult set_category_default(model::OutputConfig& oc,
@@ -496,9 +489,7 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
         return ThemeMutationResult::fail("This category has no background");
     }
     oc.category_defaults = defaults.to_json();
-    ThemeMutationResult r;
-    r.ok = true;
-    return r;
+    return ThemeMutationResult::success();
 }
 
 void delete_theme_owned_files(std::string_view theme_id, const std::filesystem::path& media_dir)
@@ -560,10 +551,7 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     theme.style[std::string(info->url_key)] = theme_bg_url(filename);
     theme.style[std::string(info->type_key)] = info->is_video ? "video" : "image";
 
-    ThemeMutationResult r;
-    r.ok = true;
-    r.theme = theme;
-    return r;
+    return ThemeMutationResult::success();
 }
 
 void prune_unused_theme_assets(const model::ThemeEntry& theme,
