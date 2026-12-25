@@ -140,7 +140,7 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
 
 /// A cue's ``more`` lines added to ``lines``, running on from the last of them:
 /// a space between, if ``spaced``, in the style of the words either side of it or
-/// else plain. Whether there was one.
+/// else the box's own. Whether there was one.
 bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLine> more,
                   bool spaced, const Object& obj, bool upcoming)
 {
@@ -156,6 +156,7 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
         const auto flags = line_flags(obj, upcoming);
         gap.front().style.bold = flags.bold;
         gap.front().style.italic = flags.italic;
+        gap.front().style.underline = flags.underline;
         if (upcoming) {
             apply_upcoming_style(gap, obj);
         }
