@@ -1,7 +1,10 @@
 #include "seventhslide/sync/rows.hpp"
 
+#include "seventhslide/db/query.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -87,9 +90,44 @@ std::set<RecordId> every_record(db::Database& db, const StateView& view)
     return with_owned(rows, std::move(out), view);
 }
 
-RowsRead read_rows(db::RecordRows& rows, const StateView& view, const std::set<RecordId>& records)
+PlacedRows read_placed(db::Database& db)
+{
+    PlacedRows out;
+    auto q = db::exec(db, QStringLiteral("SELECT record_table, record_key, owners FROM sync_placed"), {},
+                      "read the rows placed");
+    while (q.next()) {
+        auto& owners = out[{q.value(0).toString().toStdString(), q.value(1).toString().toStdString()}];
+        const auto held = nlohmann::json::parse(q.value(2).toString().toStdString());
+        for (const auto& [field, owner] : held.items()) {
+            owners[field] = owner.is_null() ? std::nullopt : std::optional(owner.get<std::string>());
+        }
+    }
+    return out;
+}
+
+void save_placed(db::Database& db, const PlacedRows& placed)
+{
+    db::Transaction transaction(db);
+    db::exec(db, QStringLiteral("DELETE FROM sync_placed"), {}, "clear the rows placed");
+    auto q = db::prepare(db,
+                         QStringLiteral("INSERT INTO sync_placed (record_table, record_key, owners) "
+                                        "VALUES (?, ?, ?)"),
+                         "keep a row placed");
+    for (const auto& [id, owners] : placed) {
+        auto held = nlohmann::json::object();
+        for (const auto& [field, owner] : owners) {
+            held[field] = owner ? nlohmann::json(*owner) : nlohmann::json(nullptr);
+        }
+        db::exec(q, {db::sql_text(id.table), db::sql_text(id.key), db::sql_text(held.dump())}, "keep a row placed");
+    }
+    transaction.commit();
+}
+
+RowsRead read_rows(db::Database& db, const StateView& view, const std::set<RecordId>& records)
 {
     RowsRead out;
+    out.placed = read_placed(db);
+    db::RecordRows rows(db);
     for (const auto& id : records) {
         auto row = rows.read(id.table, id.key);
         if (row && !view.shows(id)) {

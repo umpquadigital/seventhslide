@@ -344,6 +344,24 @@ std::string json_id(const SyncTable& t, const QString& text)
 
 }  // namespace
 
+json with_own_id(std::string_view table, std::string_view key, std::string_view field, json value)
+{
+    const auto& t = record_table(table);
+    if (t.as != SyncAs::JsonId) {
+        return value;
+    }
+    const auto [column, member] = json_member(t.key);
+    if (field != column || json_id(t, sql_text(value.is_string() ? value.get<std::string>() : "")) == key) {
+        return value;
+    }
+    auto held = json_in(value.is_string() ? value.get_ref<const std::string&>() : "");
+    if (!held.is_object()) {
+        held = json::object();
+    }
+    held[member] = key;
+    return held.dump();
+}
+
 QSqlQuery& RecordRows::statement(const QString& sql, std::string_view context)
 {
     if (const auto it = statements_.find(sql); it != statements_.end()) {
@@ -479,6 +497,8 @@ const json& RecordRows::defaults(std::string_view table)
         if (!c.default_sql.empty()) {
             auto q = exec(uids_.db(), QStringLiteral("SELECT ") + sql_text(c.default_sql), {}, "read a default");
             value = q.next() ? to_json(q.value(0)) : json(nullptr);
+        } else if (c.not_null && column_reference(table, c.name) == nullptr) {
+            value = c.type == "TEXT" ? json("") : json(0);
         }
     }
     return defaults_.emplace(std::string(table), std::move(out)).first->second;

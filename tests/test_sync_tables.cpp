@@ -305,7 +305,13 @@ TEST_CASE("A row refers in a column of its own only to what it goes with", "[db]
 {
     Database db = current_library();
     std::map<std::string, std::string> on_delete;
+    std::set<std::string> not_null;
     for (const auto& table : tables(db)) {
+        for (const auto& c : db.table_columns(table)) {
+            if (c.not_null) {
+                not_null.insert(table + "." + c.name);
+            }
+        }
         QSqlQuery q(db.handle());
         REQUIRE(q.exec(QStringLiteral("SELECT \"from\", on_delete FROM pragma_foreign_key_list('%1')")
                            .arg(QString::fromStdString(table))));
@@ -322,6 +328,7 @@ TEST_CASE("A row refers in a column of its own only to what it goes with", "[db]
         const bool column = r.in == seventhslide::db::RefIn::Column;
         CHECK(r.owner == column);
         if (column) {
+            CHECK(r.required == not_null.contains(field));
             CHECK(on_delete.at(field) == (cleared.contains(field) ? "SET NULL" : "CASCADE"));
         }
     }

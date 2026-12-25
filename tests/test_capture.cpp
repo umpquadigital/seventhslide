@@ -651,14 +651,20 @@ TEST_CASE("A row kept for a record left in it is written, not made", "[db][sync]
 
     // Nothing of the folder's is said for being here, or for being at the top
     // as what it was in is not.
-    const std::set<RecordId> kept{folder('1'), document('1')};
-    CHECK_FALSE(library.captured("zoe", kept, kept));
+    CHECK_FALSE(library.captured("zoe", {folder('1')}));
 
     library.write(folder('1'), {{"name", "Folder 2"}});
-    const auto changes = library.captured("zoe", kept, kept);
+    const auto changes = library.captured("zoe", {folder('1')});
     REQUIRE(changes);
     CHECK_FALSE(changes->records.at(folder('1')).created);
     CHECK(fields_in(*changes, folder('1')) == std::set<std::string>{"name"});
+
+    // Work in it is work in the folder, which is at the top here.
+    library.write(document('1'), {{"name", "Here 2"}});
+    const auto inside = library.captured("zoe", {document('1')}, {document('1')});
+    REQUIRE(inside);
+    CHECK(fields_in(*inside, document('1')) == std::set<std::string>{"name"});
+    CHECK(touched_in(*inside) == std::set{folder('1')});
 }
 
 TEST_CASE("A row kept that its user moves to the top is moved", "[db][sync][capture]")
@@ -674,12 +680,156 @@ TEST_CASE("A row kept that its user moves to the top is moved", "[db][sync][capt
     library.take(ada.sent().back(), {{document('1'), {"name"}}});
     REQUIRE(library.row(folder('2'))->at("parent_id") == uid('1'));
 
+    // It is, whether or not the folder it was in goes too, or the rows were
+    // written since with the move left in them.
     library.write(folder('2'), {{"parent_id", nullptr}});
-    const auto changes = library.captured("zoe", {folder('2')}, {folder('1'), folder('2'), document('1')});
+    SECTION("moved") {}
+    SECTION("and what it was in deleted")
+    {
+        library.remove(folder('1'));
+    }
+    SECTION("and the rows written since")
+    {
+        library.remove(folder('1'));
+        library.take({}, {{document('1'), {"name"}}, {folder('2'), {"parent_id"}}, {folder('1'), {}}});
+        CHECK(sync::read_placed(library.db) == sync::PlacedRows{{folder('2'), {}}});
+    }
+    const auto changes = library.captured("zoe", {folder('1'), folder('2')});
     REQUIRE(changes);
+    CHECK_FALSE(changes->deleted);
     CHECK(records_in(*changes) == std::set{folder('2')});
     CHECK(changes->records.at(folder('2')).fields.at("parent_id").value.is_null());
     CHECK_FALSE(changes->records.at(folder('2')).created);
+}
+
+TEST_CASE("A folder deleted elsewhere, kept for a record since moved out, stays deleted though renamed and back",
+          "[db][sync][capture]")
+{
+    Computer ada("ada");
+    ada.create(folder('1'), {{"name", "Kept"}});
+    ada.create(folder('2'), {{"name", "Other"}});
+    ada.create(document('1'), {{"name", "Here"}, {"folder_id", uid('1')}});
+    ada.send();
+    Library library(ada);
+    library.write(document('1'), {{"name", "Too large to send"}});
+    ada.remove({folder('1')});
+    ada.send();
+    library.take(ada.sent().back(), {{document('1'), {"name"}}});
+    REQUIRE(library.row(folder('1')));
+
+    library.write(document('1'), {{"folder_id", uid('2')}});
+    library.write(folder('1'), {{"name", "Renamed"}});
+    library.write(folder('1'), {{"name", "Kept"}});
+    CHECK_FALSE(library.captured("zoe", {folder('1')}));
+
+    library.take({}, {{document('1'), {"name", "folder_id"}}});
+    CHECK_FALSE(library.row(folder('1')));
+    CHECK(library.row(document('1'))->at("folder_id") == uid('2'));
+    CHECK(sync::read_placed(library.db).empty());
+}
+
+TEST_CASE("A row kept and worked on is written, not made, though nothing it was kept for is in it",
+          "[db][sync][capture]")
+{
+    Computer ada("ada");
+    ada.create(folder('1'), {{"name", "Kept"}});
+    ada.create(folder('2'), {{"name", "Other"}});
+    ada.create(document('1'), {{"name", "Here"}, {"folder_id", uid('1')}});
+    ada.create(document('2'), {{"name", "Deleted with it"}, {"folder_id", uid('1')}});
+    ada.send();
+    Library library(ada);
+    ada.remove({folder('1')});
+    ada.send();
+    library.take(ada.sent().back(), {{document('1'), {"name"}}});
+
+    library.write(folder('1'), {{"name", "Renamed"}});
+    library.write(document('1'), {{"folder_id", uid('2')}});
+    library.take({}, {{folder('1'), {"name"}}, {document('1'), {"name", "folder_id"}}});
+    CHECK(sync::read_placed(library.db) == sync::PlacedRows{{folder('1'), {{"parent_id", std::nullopt}}}});
+    const auto changes = library.captured("zoe", {folder('1'), document('1')});
+    REQUIRE(changes);
+    CHECK_FALSE(changes->records.at(folder('1')).created);
+    CHECK(fields_in(*changes, folder('1')) == std::set<std::string>{"name"});
+
+    // The edit brings back all that was deleted with it.
+    library.fold({*changes});
+    library.check_shown();
+    CHECK(library.row(document('2')));
+}
+
+TEST_CASE("A folder cut as a record left here would close a circle is where the state has it once that is sent",
+          "[db][sync][capture]")
+{
+    // Elsewhere 1 went from 2 into 3, then 2 into 1. Here 3 is deleted, so 1
+    // stays in 2.
+    Computer ada("ada");
+    for (const char letter : {'2', '3'}) {
+        ada.create(folder(letter), {{"name", "Folder"}});
+    }
+    ada.create(folder('1'), {{"name", "Folder"}, {"parent_id", uid('2')}});
+    ada.send();
+    Library library(ada);
+    ada.write(folder('1'), "parent_id", uid('3'));
+    ada.send();
+    ada.write(folder('2'), "parent_id", uid('1'));
+    ada.send();
+    library.remove(folder('3'));
+    library.take({ada.sent()[1].front(), ada.sent()[2].front()}, {{folder('3'), {}}});
+    REQUIRE(library.row(folder('1'))->at("parent_id") == uid('2'));
+    REQUIRE(library.row(folder('2'))->at("parent_id").is_null());
+    REQUIRE(sync::read_placed(library.db) == sync::PlacedRows{{folder('2'), {{"parent_id", std::nullopt}}}});
+
+    std::optional<FileChanges> changes;
+    SECTION("nothing done since")
+    {
+        changes = library.work();
+        REQUIRE(changes);
+        CHECK(changes->records.at(folder('1')).fields.at("parent_id").value == uid('2'));
+        CHECK(changes->records.at(folder('2')).fields.empty());
+        library.fold({*changes});
+        // The state now has the two in each other, and cuts the other one.
+        CHECK(library.row(folder('1'))->at("parent_id").is_null());
+        CHECK(library.row(folder('2'))->at("parent_id") == uid('1'));
+    }
+    SECTION("the one cut renamed")
+    {
+        library.write(folder('2'), {{"name", "Renamed"}});
+        changes = library.work();
+        REQUIRE(changes);
+        CHECK(fields_in(*changes, folder('2')) == std::set<std::string>{"name"});
+        library.fold({*changes});
+    }
+    SECTION("the one cut moved")
+    {
+        library.write({"freeform_folders", uid('4')}, {{"name", "New"}});
+        library.write(folder('2'), {{"parent_id", uid('4')}});
+        changes = library.work();
+        REQUIRE(changes);
+        CHECK(changes->records.at(folder('2')).fields.at("parent_id").value == uid('4'));
+        library.fold({*changes});
+        CHECK(library.row(folder('1'))->at("parent_id") == uid('2'));
+    }
+    SECTION("the other moved out of it")
+    {
+        library.write(folder('1'), {{"parent_id", nullptr}});
+        changes = library.work();
+        REQUIRE(changes);
+        CHECK(changes->records.at(folder('2')).fields.at("parent_id").cut);
+        library.fold({*changes});
+        CHECK(library.row(folder('2'))->at("parent_id").is_null());
+    }
+    SECTION("the other deleted")
+    {
+        library.remove(folder('1'));
+        changes = library.work();
+        REQUIRE(changes);
+        CHECK(deleted_in(*changes) == std::set{folder('1'), folder('3')});
+        library.fold({*changes});
+        CHECK(library.row(folder('2'))->at("parent_id").is_null());
+    }
+    library.check_shown();
+    CHECK(sync::read_placed(library.db).empty());
+    CHECK_FALSE(library.work(true));
 }
 
 TEST_CASE("A row that was hidden as it was edited is written, not made", "[db][sync][capture]")

@@ -419,7 +419,7 @@ private:
         }
         for (const auto& ref : db::owner_references(id.table)) {
             const auto& owner = it->second.owners.at(std::string(ref.field));
-            if (owner && !shown(view, {std::string(ref.target), *owner})) {
+            if (owner ? !shown(view, {std::string(ref.target), *owner}) : ref.required) {
                 return false;
             }
         }
@@ -1171,6 +1171,19 @@ TEST_CASE("A signage route is shown with both its program and its output", "[syn
     const auto& view = c.sync();
     CHECK(view.shows(program));
     CHECK_FALSE(alive(view, route));
+}
+
+TEST_CASE("A record that cannot be without an owner waits for it to be written", "[sync][rules]")
+{
+    Church c;
+    c.church.create(service('1'));
+    c.church.create(row('1'), {{"data", playing({})}});
+    c.begin();
+    CHECK(alive(c.church.view(), row('1')));
+    CHECK_FALSE(c.church.shows(row('1')));
+    c.church.write(row('1'), "service_id", service('1').key);
+    c.church.send();
+    CHECK(c.sync().shows(row('1')));
 }
 
 // ---- What comes back by work done in it ------------------------------------------------

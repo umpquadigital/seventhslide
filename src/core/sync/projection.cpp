@@ -1,10 +1,12 @@
 #include "seventhslide/sync/projection.hpp"
 
+#include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 namespace seventhslide::sync {
 
@@ -31,6 +33,19 @@ json projected(const ReplicatedState& state, const StateView& view, const Record
     for (const auto& [field, otherwise] : defaults.items()) {
         if (auto value = read_field(state, view, id, field)) {
             out[field] = std::move(*value);
+        }
+        out[field] = db::with_own_id(id.table, id.key, field, std::move(out[field]));
+    }
+    return out;
+}
+
+json written_as(const ReplicatedState& state, const StateView& view, const PlacedRows& placed, const RecordId& id,
+                const json& defaults)
+{
+    auto out = projected(state, view, id, defaults);
+    if (const auto it = placed.find(id); it != placed.end()) {
+        for (const auto& [field, owner] : it->second) {
+            out[field] = owner ? json(*owner) : json(nullptr);
         }
     }
     return out;
