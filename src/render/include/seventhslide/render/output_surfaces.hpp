@@ -77,8 +77,7 @@ public:
     bool close_window(const QString& dest_id);
     /// Stop and delete ``dest_id``'s sink. False when it had none.
     bool close_sink(const QString& dest_id);
-    /// Close every window and sink, and drop every presentation no preview
-    /// holds.
+    /// Close every window and sink.
     void close_all();
 
     /// How often web pages' pictures are wanted: ``source_period_for`` the
@@ -117,8 +116,7 @@ public:
     /// Each window above everything, or an ordinary one, by whether it shares
     /// the operator's screen (OutputWindow::apply_stacking).
     void restack();
-    /// Drop the last frame and the presentation of a deleted output (a held
-    /// one goes with its last release).
+    /// Drop the last frame of a deleted output, whose destinations are closed.
     void forget_output(const QString& output_id);
 
     /// The presentation of ``output_id`` for an in-app preview of it, kept

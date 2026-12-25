@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 
 #include "output_host_test_helpers.hpp"
+#include "recording_sink.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -13,6 +14,7 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
+#include <seventhslide/render/output_surfaces.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -56,6 +58,12 @@ namespace {
     frame.background.color = std::move(color);
     return frame;
 }
+
+/// A sink whose transport will not open.
+class RefusingSink final : public seventhslide::test::RecordingSink {
+protected:
+    bool on_start(QSize /*size*/) override { return false; }
+};
 
 /// A host that plays output out-main's sound on the null backend, and a
 /// device of that backend.
@@ -271,6 +279,35 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
     host.forget_missing_pictures({"/static/images/late.png"});
     CHECK(held->revision() == after);
     host.release_presenter(QStringLiteral("out-main"));
+}
+
+TEST_CASE("A destination that will not start leaves nothing drawing its output",
+          "[render][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::render::OutputSurfaces surfaces;
+    const QString main = QStringLiteral("out-main");
+    const auto frame = seventhslide::scene::share_frame(color_frame("#204060"));
+    surfaces.present(main, frame);
+    const auto held = frame.use_count();
+
+    seventhslide::render::Destination dest;
+    dest.id = QStringLiteral("refused");
+    dest.output_id = main;
+    dest.kind = seventhslide::render::DestinationKind::Ndi;
+    QString error;
+    CHECK_FALSE(surfaces.start_sink(dest, new RefusingSink, QSize(160, 90), error));
+    CHECK_FALSE(surfaces.is_open(main));
+    CHECK(frame.use_count() == held);
+
+    // Beside one that runs, that one draws on.
+    auto* sink = new seventhslide::test::RecordingSink;
+    dest.id = QStringLiteral("runs");
+    REQUIRE(surfaces.start_sink(dest, sink, QSize(160, 90), error));
+    dest.id = QStringLiteral("refused");
+    CHECK_FALSE(surfaces.start_sink(dest, new RefusingSink, QSize(160, 90), error));
+    surfaces.present(main, seventhslide::scene::share_frame(color_frame("#e04040")));
+    CHECK(sink->presenter().current_frame()->background.color == "#e04040");
 }
 
 TEST_CASE("OutputWindowHost shutdown keeps assignment intent", "[render]")
