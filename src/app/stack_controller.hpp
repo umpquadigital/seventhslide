@@ -102,7 +102,7 @@ public:
     Q_INVOKABLE [[nodiscard]] QString removeStack(const QString& stack_id);
     Q_INVOKABLE [[nodiscard]] QString renameStack(const QString& stack_id, const QString& name);
     Q_INVOKABLE [[nodiscard]] QString setStackIcon(const QString& stack_id, const QString& icon);
-    Q_INVOKABLE [[nodiscard]] QString reorderStacks(const QVariantList& ordered_ids);
+    Q_INVOKABLE [[nodiscard]] QString reorderStacks(const QStringList& ordered_ids);
     /// Give stack ``stack_id`` a Preview on this computer, or take it away
     /// with whatever is cued there. Kept in the console store, not the
     /// library, so it is neither synced nor read-only with it.
