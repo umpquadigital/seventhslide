@@ -879,8 +879,8 @@ TEST_CASE("Stack settings list every content type a stack can default for", "[ui
 
     // The rows the panel draws are exactly the types core keeps a default for.
     QStringList shown;
-    for (const auto& row : stacks->property("stackTypeItems").toList()) {
-        shown.push_back(row.toMap().value(QStringLiteral("key")).toString());
+    for (const auto& row : call(stacks, "receivesModel", QString()).toList()) {
+        shown.push_back(row.toMap().value(QStringLiteral("id")).toString());
     }
     QStringList kept = facade.library_show().stacks()->stackTypeDefaults().keys();
     shown.sort();
