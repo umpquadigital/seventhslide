@@ -320,15 +320,10 @@ void ServiceBrowser::rebuild(Rebuild what)
         }
     }
 
-    // The same services in the same order: change them where they are.
-    const bool same = next.size() == rows_.size()
-                      && std::ranges::equal(next, rows_, {}, &Row::id, &Row::id);
-    if (same) {
-        rows_ = std::move(next);
-        if (!rows_.empty()) {
-            emit dataChanged(index(0), index(rowCount() - 1));
-        }
-    } else if (what == Rebuild::SameView) {
+    // The same services in the same order change where they are, in a new
+    // view too.
+    const bool same = std::ranges::equal(next, rows_, {}, &Row::id, &Row::id);
+    if (same || what == Rebuild::SameView) {
         RowSteps::replace(*this, rows_, std::move(next), [](const Row& row) { return row.id; });
     } else {
         beginResetModel();
