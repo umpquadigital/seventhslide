@@ -188,9 +188,6 @@ try {
     if (!repo_) {
         return refusal::no_library();
     }
-    if (id < 0) {
-        return refusal::freeform_gone();
-    }
     auto item = repo_->get_item(id);
     if (!item) {
         return refusal::freeform_gone();
@@ -529,9 +526,6 @@ std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 
 
 PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, const QSize& size)
 {
-    if (freeform_id < 0) {
-        return {};
-    }
     const auto root = library_.media_root();
     const auto from_disk = [root, freeform_id, size](const QImage&) {
         return load_freeform_thumb_fitted(root, freeform_id, size);
