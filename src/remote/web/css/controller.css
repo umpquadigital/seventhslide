@@ -272,18 +272,19 @@
   overflow-wrap: anywhere;
 }
 .line-content.is-empty { opacity: 0.5; }
+/* The current line is never also shown or next (well.js lineClass). */
 .lyric-line.current { background: var(--line-live); color: var(--text-strong); }
 .lyric-line.current .line-content { font-weight: 600; }
 .lyric-line.current .line-label { border-right-color: var(--line-rule-live); }
-.lyric-line.visible:not(.current) { background: var(--line-shown); color: var(--line-ink-lit); }
-.lyric-line.visible:not(.current) .line-label { border-right-color: var(--list-accent-hover); }
-.lyric-line.next-line:not(.current) { background: var(--line-next); color: var(--line-ink-lit); }
-.lyric-line.next-line:not(.current) .line-label { border-right-color: var(--line-rule-next); }
+.lyric-line.visible { background: var(--line-shown); color: var(--line-ink-lit); }
+.lyric-line.visible .line-label { border-right-color: var(--list-accent-hover); }
+.lyric-line.next-line { background: var(--line-next); color: var(--line-ink-lit); }
+.lyric-line.next-line .line-label { border-right-color: var(--line-rule-next); }
 @media (hover: hover) {
   .lyric-line:hover { background: var(--line-idle-hover); color: var(--line-ink-hover); }
   .lyric-line.current:hover { background: var(--line-live-hover); color: var(--text-strong); }
-  .lyric-line.visible:not(.current):hover { background: var(--line-shown-hover); color: var(--line-ink-lit-hover); }
-  .lyric-line.next-line:not(.current):hover { background: var(--line-next-hover); color: var(--line-ink-lit-hover); }
+  .lyric-line.visible:hover { background: var(--line-shown-hover); color: var(--line-ink-lit-hover); }
+  .lyric-line.next-line:hover { background: var(--line-next-hover); color: var(--line-ink-lit-hover); }
 }
 
 /* A gallery: slides or pictures, the live one outlined. */
