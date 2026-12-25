@@ -28,6 +28,11 @@
 namespace seventhslide::theme {
 namespace {
 
+/// What a media URL starts with; the rest is the file's path under the media
+/// folder.
+constexpr std::string_view k_static_prefix = "/static/";
+static_assert(k_theme_bg_url_prefix.starts_with(k_static_prefix));
+
 struct AssetSlot {
     std::string_view name;
     std::string_view url_key;
@@ -89,13 +94,22 @@ bool url_owned_by(std::string_view url, std::string_view theme_id, std::string_v
     return url.substr(k_theme_bg_url_prefix.size()).starts_with(owned_prefix(theme_id, slot));
 }
 
-/// A background another theme owns (a duplicated theme, say): take a copy so
-/// deleting either theme cannot break the other.
-bool needs_theme_asset_adopt(std::string_view url,
-                             std::string_view theme_id,
-                             std::string_view slot)
+/// The file of a background another theme owns (a duplicated theme, say):
+/// ``theme_id`` takes a copy, so deleting either theme cannot break the other.
+/// nullopt for any other URL. Whether it is there is the caller's to ask.
+std::optional<std::filesystem::path> shared_source(std::string_view url,
+                                                   std::string_view theme_id,
+                                                   std::string_view slot,
+                                                   const std::filesystem::path& media_dir)
 {
-    return url.starts_with(k_theme_bg_url_prefix) && !url_owned_by(url, theme_id, slot);
+    if (!url.starts_with(k_theme_bg_url_prefix) || url_owned_by(url, theme_id, slot)) {
+        return std::nullopt;
+    }
+    auto path = (media_dir / std::string(url.substr(k_static_prefix.size()))).lexically_normal();
+    if (!platform::Paths::path_is_within(path, media_dir)) {
+        return std::nullopt;
+    }
+    return path;
 }
 
 /// A file of its own for ``theme_id``/``slot`` with the bytes of ``src``, an
@@ -142,21 +156,6 @@ void prune_theme_owned_files(std::string_view theme_id,
             std::filesystem::remove(entry.path(), entry_ec);
         }
     }
-}
-
-std::optional<std::filesystem::path> static_url_media_path(std::string_view url,
-                                                            const std::filesystem::path& media_dir)
-{
-    constexpr std::string_view k_static = "/static/";
-    if (url.size() < k_static.size() || url.substr(0, k_static.size()) != k_static) {
-        return std::nullopt;
-    }
-    const auto rel = url.substr(k_static.size());
-    auto p = (media_dir / std::string(rel)).lexically_normal();
-    if (!platform::Paths::path_is_within(p, media_dir)) {
-        return std::nullopt;
-    }
-    return p;
 }
 
 std::string default_theme_name(std::string_view name)
@@ -565,12 +564,11 @@ AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
             out.changed = true;
         }
 
-        if (!url.empty() && needs_theme_asset_adopt(url, theme.id, slot.name)) {
+        if (const auto src = shared_source(url, theme.id, slot.name, media_dir)) {
             std::error_code ec;
-            const auto src = static_url_media_path(url, media_dir);
             // A source that is not there leaves the URL as it was, still
             // pointing at the other theme's file.
-            if (src && std::filesystem::is_regular_file(*src, ec)) {
+            if (std::filesystem::is_regular_file(*src, ec)) {
                 if (const auto filename = link_to_owned(*src, theme.id, slot.name, media_dir)) {
                     url = theme_bg_url(*filename);
                     theme.style[slot.url_key] = url;
@@ -591,16 +589,12 @@ std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
     if (theme.id.empty() || media_dir.empty() || !theme.style.is_object()) {
         return out;
     }
-    constexpr std::string_view k_static = "/static/";
     for (const auto& slot : k_slots) {
         const auto url = util::trim(slot_url(theme.style, slot));
-        if (url.empty() || !needs_theme_asset_adopt(url, theme.id, slot.name)) {
-            continue;
-        }
         std::error_code ec;
-        const auto src = static_url_media_path(url, media_dir);
+        const auto src = shared_source(url, theme.id, slot.name, media_dir);
         if (src && !std::filesystem::is_regular_file(*src, ec)) {
-            out.push_back(url.substr(k_static.size()));
+            out.push_back(url.substr(k_static_prefix.size()));
         }
     }
     return out;
