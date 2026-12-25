@@ -3,6 +3,8 @@
 #include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/model/static_media.hpp"
+#include "seventhslide/platform/paths.hpp"
+#include "seventhslide/util/leaf_filename.hpp"
 #include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -185,6 +187,31 @@ fs::path own_media_dir(const fs::path& media_root, std::string_view owner)
 fs::path own_media_path(const fs::path& media_root, const OwnMedia& file)
 {
     return own_media_dir(media_root, file.owner) / file.name;
+}
+
+fs::path media_file(const fs::path& root, const fs::path& resolved_root, std::string_view subdir,
+                    std::string_view filename)
+{
+    // No resolved root: the folder does not exist, so nothing is under it.
+    if (resolved_root.empty() || subdir.empty()) {
+        return {};
+    }
+    fs::path candidate;
+    if (const auto own = own_media_of(filename)) {
+        candidate = own_media_path(root, *own);
+    } else {
+        const auto leaf = util::leaf_filename(filename);
+        if (leaf.empty()) {
+            return {};
+        }
+        candidate = root / std::string(subdir) / leaf;
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(candidate, ec)
+        || !platform::Paths::path_is_within_resolved(candidate, resolved_root)) {
+        return {};
+    }
+    return candidate;
 }
 
 namespace {

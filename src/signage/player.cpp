@@ -16,11 +16,9 @@
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/live_source.hpp"
 #include "seventhslide/model/static_media.hpp"
-#include "seventhslide/platform/paths.hpp"
 #include "seventhslide/render/output_window_host.hpp"
 #include "seventhslide/session/timer_board.hpp"
 #include "seventhslide/signage/needs.hpp"
-#include "seventhslide/util/leaf_filename.hpp"
 
 #include <QTimeZone>
 
@@ -91,24 +89,7 @@ public:
     [[nodiscard]] fs::path media_root() const override { return media_; }
     [[nodiscard]] fs::path resolve_media_path(std::string_view subdir, std::string_view filename) const override
     {
-        if (subdir.empty() || resolved_.empty()) {
-            return {};
-        }
-        fs::path candidate;
-        if (const auto own = freeform::own_media_of(filename)) {
-            candidate = freeform::own_media_path(media_, *own);
-        } else {
-            const auto leaf = util::leaf_filename(filename);
-            if (leaf.empty()) {
-                return {};
-            }
-            candidate = media_ / std::string(subdir) / leaf;
-        }
-        std::error_code ec;
-        if (!fs::is_regular_file(candidate, ec) || !platform::Paths::path_is_within_resolved(candidate, resolved_)) {
-            return {};
-        }
-        return candidate;
+        return freeform::media_file(media_, resolved_, subdir, filename);
     }
     [[nodiscard]] app::WebRendererFactory web_renderer_factory() const override { return factories_.web; }
     [[nodiscard]] app::LiveReceiverFactory live_receiver_factory() const override { return factories_.live; }
