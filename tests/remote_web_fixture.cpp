@@ -19,6 +19,7 @@
 // copied or moved: build another.
 
 #include "rundown_adds.hpp"
+#include "fixture_files.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
@@ -87,11 +88,9 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         REQUIRE(facade.song_repo()->insert(song) > 0);
     }
 
-    // Media the app can actually play: the sample's videos and audio are
-    // empty files.
+    // Media to play: the sample's cannot be read, but for one short video.
     const fs::path root = facade.media_root();
-    fs::copy_file(fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "video" / "solid_3366cc_64x36_20s.mp4",
-                  root / "videos" / "clip.mp4");
+    seventhslide::test::copy_video("solid_3366cc_64x36_20s.mp4", root / "videos" / "clip.mp4");
     seventhslide::test::write_tone_wav(root / "audio" / "Tone.wav", 4.0);
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Video, "clip.mp4", "clip.mp4");
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "Tone.wav", "Tone.wav");
