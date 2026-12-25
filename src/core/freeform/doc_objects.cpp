@@ -100,8 +100,6 @@ Object make_text_object(Document& doc, geom::CanvasSize canvas)
     place_centered(obj, 0.84, 0.28);
     obj.y = geom::k_reference_canvas.height * 0.18;
     obj.font_size = 64;
-    obj.text_align = "center";
-    obj.vertical_align = "middle";
     return on_canvas(std::move(obj), canvas);
 }
 
@@ -109,7 +107,6 @@ Object make_image_object(Document& doc, std::string filename, geom::CanvasSize c
 {
     Object obj = new_object(doc, ObjectType::Image);
     obj.filename = std::move(filename);
-    obj.object_fit = "contain";
     place_centered(obj, 0.42, 0.42);
     return on_canvas(std::move(obj), canvas);
 }
@@ -118,7 +115,6 @@ Object make_video_object(Document& doc, std::string filename, geom::CanvasSize c
 {
     Object obj = new_object(doc, ObjectType::Video);
     obj.filename = std::move(filename);
-    obj.object_fit = "contain";
     // Half the reference canvas each way: 16:9, as most videos are.
     place_centered(obj, 0.5, 0.5);
     return on_canvas(std::move(obj), canvas);
@@ -131,12 +127,9 @@ Object make_table_object(Document& doc, int rows, int columns, geom::CanvasSize 
     obj.table.columns = std::clamp(columns, 1, canvas::k_max_table_side);
     obj.table.cells.resize(static_cast<std::size_t>(obj.table.rows) * static_cast<std::size_t>(obj.table.columns));
     obj.table.header = true;
-    obj.table.border_color = "#ffffff";
     obj.table.border_width = 2;
     obj.font_size = 32;
-    obj.font_color = "#ffffff";
     obj.text_align = "left";
-    obj.vertical_align = "middle";
     // 60% of the canvas wide; 12% of its height for each row, the whole table
     // at most 90% of it.
     place_centered(obj, 0.6, std::min(0.9, 0.12 * obj.table.rows));
@@ -254,18 +247,13 @@ Object make_shape_object(Document& doc, geom::ShapeKind kind, geom::CanvasSize c
 Object make_indicator_object(Document& doc, geom::CanvasSize canvas)
 {
     // Along the bottom.
-    Object obj = make_chrome_object(doc, ObjectType::Indicator, 1000);
-    obj.indicator_fallback = IndicatorFallback::Slide;
-    return on_canvas(std::move(obj), canvas);
+    return on_canvas(make_chrome_object(doc, ObjectType::Indicator, 1000), canvas);
 }
 
 Object make_clock_object(Document& doc, geom::CanvasSize canvas)
 {
     // Along the top.
-    Object obj = make_chrome_object(doc, ObjectType::Clock, 10);
-    obj.clock_24h = false;
-    obj.clock_seconds = false;
-    return on_canvas(std::move(obj), canvas);
+    return on_canvas(make_chrome_object(doc, ObjectType::Clock, 10), canvas);
 }
 
 void map_object(Object& obj, const geom::CanvasMapping& mapping)

@@ -766,13 +766,12 @@ void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
         .values = token_values(doc),
         .line_control = doc.line_control,
         .cues = doc.cues,
-        .output_id = deck.output_id,
         .line_to_slide = deck.line_to_slide,
         .cue_flow = deck.cue_flow,
         .hide_verse_refs = deck.hide_verse_refs,
         .slide_count = deck.slide_count(),
     };
-    if (now.values != context_.values || now.output_id != context_.output_id) {
+    if (now.values != context_.values) {
         entries_.clear();
     } else if (now != context_) {
         std::erase_if(entries_, [](const auto& entry) { return entry.second.uses_cues; });
