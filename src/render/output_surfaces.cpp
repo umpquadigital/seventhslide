@@ -127,8 +127,7 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
     if (picture) {
         sink->presentation_changed();
     }
-    connect(sink, &OffscreenSink::statusChanged, this,
-            [this, id = dest.id] { emit sinkStatusChanged(id); });
+    connect(sink, &OffscreenSink::statusChanged, this, &OutputSurfaces::sinkStatusChanged);
     sinks_.insert(dest.id, {sink, dest.output_id, picture});
     update_presenting();
     return true;
