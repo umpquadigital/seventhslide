@@ -150,6 +150,15 @@ TEST_CASE("ensure_data_dir creates override directory", "[paths]")
     REQUIRE(fs::is_directory(out));
 }
 
+TEST_CASE("ensure_data_dir says no to a folder that cannot be looked at", "[paths]")
+{
+    const seventhslide::test::TempDir tmp;
+    // Longer than a file's name can be: even asking whether it is there fails.
+    const auto target = tmp.path / std::string(300, 'a');
+    const Paths paths{make_env({{std::string{k_data_dir_env}, target.string()}}, "/home/test", "linux")};
+    CHECK_FALSE(paths.ensure_data_dir());
+}
+
 TEST_CASE("system Paths resolves a real data dir path", "[paths][system]")
 {
     Paths paths;
