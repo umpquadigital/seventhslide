@@ -30,7 +30,6 @@ jobs:
       actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      numbers: ${{ steps.version.outputs.numbers }}
       label: ${{ steps.version.outputs.label }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
@@ -329,7 +328,6 @@ jobs:
     env:
       LABEL: ${{ needs.version.outputs.label }}
       VERSION: ${{ needs.version.outputs.version }}
-      NUMBERS: ${{ needs.version.outputs.numbers }}
     defaults:
       run:
         shell: msys2 {0}
@@ -367,8 +365,7 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc "/DAppVersion=$env:VERSION" "/DAppNumbers=$env:NUMBERS" `
-            "/DSourceDir=$PWD\build-package\deploy\SeventhSlide" `
+          & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\build-package\deploy\SeventhSlide" `
             "/DOutputDir=$PWD\build-package\deploy" packaging\windows\seventhslide.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC: exit $LASTEXITCODE" }
 

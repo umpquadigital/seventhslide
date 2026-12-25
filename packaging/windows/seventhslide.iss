@@ -1,11 +1,10 @@
 ; The Windows installer: SeventhSlide-Windows-x64-Setup.exe, from the folder
 ; packaging/windows/deploy.sh gathers. Inno Setup 6.3 or later:
 ;
-;   iscc /DAppVersion=1.3.0-beta.2 /DAppNumbers=1.3.0 /DSourceDir=<deploy.sh's folder>
+;   iscc /DAppVersion=1.3.0-beta.2 /DSourceDir=<deploy.sh's folder>
 ;        /DOutputDir=<where the installer goes> packaging\windows\seventhslide.iss
 ;
-; AppVersion is what the app calls itself (seventhslide::version_string),
-; AppNumbers the project version alone, as the file's version must be.
+; AppVersion is what the app calls itself (seventhslide::version_string).
 ;
 ; Installing a newer one over an older one replaces it in place: the AppId
 ; below is the same in every release, and must never change. A SeventhSlide
@@ -17,9 +16,9 @@
 #ifndef AppVersion
   #error Give the version: /DAppVersion=1.3.0
 #endif
-#ifndef AppNumbers
-  #define AppNumbers AppVersion
-#endif
+; AppVersion without its label (1.3.0 of 1.3.0-beta.2): a file's version is
+; numbers alone.
+#define AppNumbers Copy(AppVersion + "-", 1, Pos("-", AppVersion + "-") - 1)
 #ifndef SourceDir
   #error Give deploy.sh's folder: /DSourceDir=...
 #endif
