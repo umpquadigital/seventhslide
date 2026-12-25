@@ -67,34 +67,14 @@ QString select_columns(Reads reads)
     return out;
 }
 
-/// The columns' names, comma separated (an insert's list).
-QString column_names()
+/// The columns' names.
+QStringList column_names()
 {
     QStringList names;
     for (const auto& column : k_song_columns) {
         names.push_back(QString(column.name));
     }
-    return names.join(QStringLiteral(", "));
-}
-
-/// ``?`` once per column, comma separated (an insert's values).
-QString column_marks()
-{
-    QStringList marks;
-    for (std::size_t i = 0; i < k_song_columns.size(); ++i) {
-        marks.push_back(QStringLiteral("?"));
-    }
-    return marks.join(QStringLiteral(", "));
-}
-
-/// ``column=?`` for every column (an update's SET).
-QString column_assignments()
-{
-    QStringList sets;
-    for (const auto& column : k_song_columns) {
-        sets.push_back(QString(column.name) + QStringLiteral("=?"));
-    }
-    return sets.join(QStringLiteral(", "));
+    return names;
 }
 
 model::Song song_from_query(QSqlQuery& q)
@@ -163,8 +143,10 @@ std::vector<model::Song> list_songs(Database& db, Reads reads, std::string_view 
 
 std::int64_t SongRepository::insert(model::Song& song)
 {
-    const QString sql = QStringLiteral("INSERT INTO songs (") + column_names()
-                        + QStringLiteral(") VALUES (") + column_marks() + QStringLiteral(")");
+    const auto names = column_names();
+    const QStringList marks(names.size(), QStringLiteral("?"));
+    const QString sql = QStringLiteral("INSERT INTO songs (") + names.join(QStringLiteral(", "))
+                        + QStringLiteral(") VALUES (") + marks.join(QStringLiteral(", ")) + QStringLiteral(")");
     auto q = prepare(db_, sql, "insert song");
     bind_song_columns(q, song);
     exec(q, {}, "insert song");
@@ -178,8 +160,9 @@ void SongRepository::update(const model::Song& song)
     if (!song.id) {
         throw std::invalid_argument("SongRepository::update requires song.id");
     }
-    const QString sql = QStringLiteral("UPDATE songs SET ") + column_assignments()
-                        + QStringLiteral(" WHERE id=?");
+    // ``column=?`` for every column.
+    const QString sql = QStringLiteral("UPDATE songs SET ") + column_names().join(QStringLiteral("=?, "))
+                        + QStringLiteral("=? WHERE id=?");
     auto q = prepare(db_, sql, "update song");
     bind_song_columns(q, song);
     q.addBindValue(static_cast<qint64>(*song.id));
