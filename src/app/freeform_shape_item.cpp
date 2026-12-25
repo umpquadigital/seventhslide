@@ -21,8 +21,6 @@ FreeformShapeItem::FreeformShapeItem(QQuickItem* parent)
     : SessionBoundPaintedItem(parent)
 {
     setAntialiasing(true);
-    // Shapes are decoration; clicks belong to the canvas' hit-testing layer.
-    setAcceptedMouseButtons(Qt::NoButton);
     connect(this, &FreeformShapeItem::shapeChanged, this, [this] { update(); });
 }
 

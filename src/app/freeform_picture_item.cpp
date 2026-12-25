@@ -21,7 +21,6 @@ FreeformPictureItem::FreeformPictureItem(QQuickItem* parent)
     : SessionBoundPaintedItem(parent)
 {
     setAntialiasing(true);
-    setAcceptedMouseButtons(Qt::NoButton);
     connect(this, &FreeformPictureItem::pictureChanged, this, [this] { update(); });
 }
 
