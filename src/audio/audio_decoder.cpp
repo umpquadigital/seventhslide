@@ -215,9 +215,6 @@ void AudioDecoder::flush_resampler(std::vector<float>& out)
 
 AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
 {
-    if (codec_ == nullptr) {
-        return Status::Failed;
-    }
     const std::size_t had = out.size();
     for (;;) {
         const int received = avcodec_receive_frame(codec_.get(), frame_.get());
