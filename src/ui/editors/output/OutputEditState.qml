@@ -222,7 +222,7 @@ QtObject {
             return
         const result = state.show.outputSettings.updateOutputSettings(state.outputName,
                                                                       state.generalForm())
-        if (result && result.error) {
+        if (result.error) {
             state.error.report(result.error)
             return
         }
@@ -244,8 +244,8 @@ QtObject {
     function reloadThemes() {
         if (!state.show || !state.outputName)
             return
-        state.themes = state.show.themes.list(state.outputName, state.kind) || []
-        state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
+        state.themes = state.show.themes.list(state.outputName, state.kind)
+        state.defaults = state.show.themes.categoryDefaults(state.outputName)
         if (!state.themes.some(t => t.id === state.selectedId))
             state.selectedId = ""
     }
@@ -257,7 +257,7 @@ QtObject {
 
     function createNew() {
         const created = state.show.themes.create(state.outputName, state.kind, qsTr("Untitled"))
-        if (created && created.error) {
+        if (created.error) {
             state.error.report(created.error)
             return
         }
@@ -272,7 +272,7 @@ QtObject {
             return
         const created = state.show.themes.create(
                     state.outputName, state.kind, "", {}, "", state.selectedId)
-        if (created && created.error) {
+        if (created.error) {
             state.error.report(created.error)
             return
         }
@@ -303,7 +303,7 @@ QtObject {
         if (!state.error.report(state.show.themes.setDefault(state.outputName, cat, field,
                                                              state.selectedId)))
             return
-        state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
+        state.defaults = state.show.themes.categoryDefaults(state.outputName)
         state.galleryMenusCloseRequested()
     }
 
