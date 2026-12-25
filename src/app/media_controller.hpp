@@ -22,7 +22,6 @@
 #include "media_thumb_warmer.hpp"
 #include "off_gui.hpp"
 #include "open_library.hpp"
-#include "qml_ids.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/freeform/own_media.hpp>
@@ -45,7 +44,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -264,7 +262,6 @@ public:
     void cancel_thumb_warmers();
     /// Whether thumbnails are still being made in a library that has closed.
     [[nodiscard]] bool thumbs_ending() const { return warmer_.ending(); }
-
 
 signals:
     /// The media lists, folders or search moved.
