@@ -49,14 +49,8 @@ namespace {
 
 }  // namespace
 
-OutputWindowHost::OutputWindowHost(QObject* parent)
-    : OutputWindowHost(Kind::Audience, parent)
-{
-}
-
-OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
-    : QObject(parent)
-    , kind_(kind)
+OutputWindowHost::OutputWindowHost(Kind kind)
+    : kind_(kind)
 {
     // One with no windows has no screens to follow and none to close.
     auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance());
