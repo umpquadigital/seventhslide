@@ -82,7 +82,7 @@ AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::option
         return {{}, refusal::program_gone().toStdString()};
     }
     const auto outputs = repo_.load_outputs(id);
-    const auto library = library_outputs_ ? library_outputs_() : std::vector<model::OutputConfig>{};
+    const auto library = library_outputs_();
     AddedRows added;
     auto insert_at = at_index;
     for (const auto& row : rows) {

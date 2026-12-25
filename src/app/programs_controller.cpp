@@ -137,7 +137,7 @@ try {
     const auto media_dir = library_.media_root();
     auto copy = signage::duplicate_program(
         *from, tr("%1 copy").arg(QString::fromStdString(from->name)).toStdString(), media_dir,
-        still_coming_ ? still_coming_ : signage::StillComing([](const std::string&) { return false; }));
+        still_coming_);
     if (!copy.program) {
         return {{QStringLiteral("error"), QString::fromStdString(copy.refusal)}};
     }
