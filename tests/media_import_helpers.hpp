@@ -16,6 +16,7 @@
 
 #include <QMetaMethod>
 #include <QObject>
+#include <QStringList>
 #include <QVariantMap>
 
 #include <filesystem>
@@ -50,6 +51,16 @@ inline QVariantMap wait_for_import(app::MediaController& media, qint64 id)
 [[nodiscard]] inline QVariantMap wait_for_export(app::ExportController& exporter, qint64 id)
 {
     return wait_for_reply<QVariantMap>(exporter, &app::ExportController::exportFinished, id, 60000);
+}
+
+/// What export ``id`` reported, once it is done. The test fails, saying why,
+/// when it did not go through.
+inline QVariantMap export_ok(app::ExportController& exporter, qint64 id)
+{
+    const auto result = wait_for_export(exporter, id);
+    INFO(result.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    return result;
 }
 
 /// Whether anything in ``kind``'s media folder has a staging name.
