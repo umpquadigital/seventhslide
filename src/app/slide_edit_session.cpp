@@ -362,10 +362,8 @@ try {
         return {};
     }
     if (theme_mode()) {
-        // The controller folds the elements in (apply_elements) before it
-        // saves, as it does for the draft.
         const QString error = themes_->update_theme(
-            theme_output_, theme_kind_, theme_id_, name(), theme_editor_.design().style,
+            theme_output_, theme_kind_, theme_id_, name(), style_with_elements(),
             theme_->tags().join(QStringLiteral(", ")), true);
         if (!error.isEmpty()) {
             return error;
@@ -506,15 +504,13 @@ QStringList SlideEditSession::contexts() const
     return {};
 }
 
-void SlideEditSession::apply_elements(const session::Session& show, nlohmann::json& style) const
+nlohmann::json SlideEditSession::style_with_elements() const
 {
-    if (&show != session_ || !text_theme_mode() || !theme_editor_.active()) {
-        return;
+    auto style = theme_editor_.design().style;
+    if (text_theme_mode()) {
+        style[std::string(theme::k_elements_key)] = theme_editor_.set().to_json();
     }
-    if (!style.is_object()) {
-        style = nlohmann::json::object();
-    }
-    style[std::string(theme::k_elements_key)] = theme_editor_.set().to_json();
+    return style;
 }
 
 void SlideEditSession::on_theme_library_changed()
