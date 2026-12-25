@@ -62,8 +62,7 @@ AppDialog {
             subtitleInk: Style.textWarning,
             note: row.format
         }))
-        allLabel: qsTr("All songs")
-        countText: qsTr("%1 of %2 selected").arg(songTicks.chosen.length).arg(songTicks.tickable.length)
+        title: qsTr("Songs")
         allName: "songImportAll"
         listName: "songImportList"
     }

@@ -5,9 +5,9 @@
 //
 //   1. ``readFile`` opens and checks the file whole on a worker thread, and
 //      reports what it holds on ``fileRead``: its items, its outputs with the
-//      outputs here each may go to and a first choice for each, its files
-//      and fonts, and its service when it has a rundown. What was read is
-//      kept until it is imported or let go of (``discardRead``).
+//      outputs here each may go to and a first choice for each, what it came
+//      without, and its service when it has a rundown. What was read is kept
+//      until it is imported or let go of (``discardRead``).
 //   2. ``importRead`` takes what the window chose. Each item's decks go to
 //      the outputs chosen and are fitted to them (exchange::adapt_document).
 //      On the worker, the files the items still name and the service's own

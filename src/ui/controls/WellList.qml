@@ -27,6 +27,9 @@ ListView {
     property string emptyHint: ""
     /// A short well: its emptyTitle sits closer to the top.
     property bool shortWell: false
+    /// Off for a well as tall as its rows, which gives the bar's room back
+    /// once they fit (AppScrollBar).
+    property bool stickyGutter: true
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -43,7 +46,7 @@ ListView {
     // Rows are made whole as they come into sight: one made ahead is made a
     // piece at a time, and until it is finished it is in the Tab order.
     cacheBuffer: 0
-    ScrollBar.vertical: AppScrollBar {}
+    ScrollBar.vertical: AppScrollBar { stickyGutter: list.stickyGutter }
 
     /// The row the keys are in, or in a control of; null while they are not.
     readonly property Item keyRow: list._rowOf(list.Window.activeFocusItem)

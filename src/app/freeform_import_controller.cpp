@@ -19,7 +19,6 @@
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
-#include <seventhslide/media/convert.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
@@ -67,22 +66,6 @@ constexpr auto k_progress_interval = std::chrono::milliseconds(100);
 [[nodiscard]] QString size_text(geom::CanvasSize size)
 {
     return QStringLiteral("%1×%2").arg(size.width).arg(size.height);
-}
-
-/// A file's folders, by key.
-using FoldersByKey = std::map<std::string_view, const exchange::BundleFolder*>;
-
-/// "Easter / Sunday": where the file's folder ``key`` is. Every folder named is
-/// there and none is in itself: ``read_manifest`` refuses a file otherwise.
-[[nodiscard]] QString folder_path(const FoldersByKey& folders, std::string_view key)
-{
-    QStringList parts;
-    while (!key.empty()) {
-        const auto& folder = *folders.at(key);
-        parts.prepend(q(folder.name));
-        key = folder.parent;
-    }
-    return parts.join(QStringLiteral(" / "));
 }
 
 /// A loose file's title: its name without the row's number before it.
@@ -288,11 +271,9 @@ qint64 FreeformImportController::readFile(const QString& url)
     return id;
 }
 
-/// ``{defaultFolderName, items: [{index, name, folder, preview, refusal}],
-/// outputs: [{name, size, shape, choices: [{id, label}], suggested}],
-/// pictures, videos, bytesText (their size as people read one: "4.8 MB"),
-/// fonts, notIncluded, service: {name, rows, notes}}``; ``service`` only for
-/// a rundown.
+/// ``{defaultFolderName, items: [{index, name, preview, refusal}],
+/// outputs: [{name, shape, choices: [{id, name, size}], suggested}],
+/// notIncluded, service: {name, notes}}``; ``service`` only for a rundown.
 QVariantMap FreeformImportController::summary() const
 {
     QVariantMap out;
@@ -304,17 +285,12 @@ QVariantMap FreeformImportController::summary() const
     out.insert(QStringLiteral("defaultFolderName"),
                m.items.size() == 1 && !read_->rundown ? QString() : q(read_name_));
 
-    FoldersByKey folders;
-    for (const auto& folder : m.folders) {
-        folders.emplace(folder.key, &folder);
-    }
     QVariantList items;
     for (std::size_t i = 0; i < m.items.size(); ++i) {
         const auto at = static_cast<qsizetype>(i);
         items.push_back(QVariantMap{
             {QStringLiteral("index"), static_cast<int>(i)},
             {QStringLiteral("name"), q(m.items[i].name)},
-            {QStringLiteral("folder"), folder_path(folders, m.items[i].folder)},
             {QStringLiteral("preview"), at < read_previews_.size() ? read_previews_[at] : QString()},
             {QStringLiteral("refusal"), q(read_->items[i].refusal)},
         });
@@ -331,12 +307,12 @@ QVariantMap FreeformImportController::summary() const
             const auto& lib = outputs[at];
             choices.push_back(QVariantMap{
                 {QStringLiteral("id"), q(lib.id)},
-                {QStringLiteral("label"), tr("%1 · %2").arg(q(lib.name), size_text(lib.canvas))},
+                {QStringLiteral("name"), q(lib.name)},
+                {QStringLiteral("size"), size_text(lib.canvas)},
             });
         }
         rows.push_back(QVariantMap{
             {QStringLiteral("name"), q(o.name)},
-            {QStringLiteral("size"), size_text(o.canvas)},
             {QStringLiteral("shape"), q(geom::canvas_aspect_label(o.canvas))},
             {QStringLiteral("choices"), choices},
             {QStringLiteral("suggested"), q(suggested[i])},
@@ -344,28 +320,18 @@ QVariantMap FreeformImportController::summary() const
     }
     out.insert(QStringLiteral("outputs"), rows);
 
-    int pictures = 0;
-    int videos = 0;
-    qint64 bytes = 0;
-    for (const auto& f : m.media) {
-        (f.kind == canvas::MediaRefKind::Video ? videos : pictures) += 1;
-        bytes += static_cast<qint64>(f.size);
-    }
-    out.insert(QStringLiteral("pictures"), pictures);
-    out.insert(QStringLiteral("videos"), videos);
-    out.insert(QStringLiteral("fonts"), static_cast<int>(m.fonts.size()));
     QStringList missing;
     if (m.media_not_included.size() > 3) {
-        missing.push_back(tr("%n picture(s) or video(s) were not in the library it came from.", "",
+        missing.push_back(tr("%n picture(s) or video(s) are missing from the file.", "",
                              static_cast<int>(m.media_not_included.size())));
     } else {
         for (const auto& t : m.media_not_included) {
-            missing.push_back(t.empty() ? tr("A picture or video was not in the library it came from.")
-                                        : tr("“%1” was not in the library it came from.").arg(q(t)));
+            missing.push_back(t.empty() ? tr("A picture or video is missing from the file.")
+                                        : tr("“%1” is missing from the file.").arg(q(t)));
         }
     }
     for (const auto& f : m.fonts_not_included) {
-        missing.push_back(tr("The font “%1” was not in the library it came from.").arg(q(f)));
+        missing.push_back(tr("The font “%1” is missing from the file.").arg(q(f)));
     }
     out.insert(QStringLiteral("notIncluded"), missing);
 
@@ -378,37 +344,29 @@ QVariantMap FreeformImportController::summary() const
         for (const auto& row : r.rows) {
             if (!row.stack_id.empty() && said.insert("stack:" + row.stack_id).second
                 && stack_here(defs, row.stack_id, row.stack_name) == nullptr) {
-                notes.push_back(tr("The stack “%1” is not in this library: its rows play on their own stack.")
+                notes.push_back(tr("No “%1” stack here: its items use their own.")
                                     .arg(q(row.stack_name.empty() ? row.stack_id : row.stack_name)));
             }
             if (row.kind == model::ContentKind::Live) {
                 const auto source = model::live_source_from_item_data(row.data);
                 if (!source.empty() && source.kind != model::k_live_kind_stream) {
-                    notes.push_back(tr("“%1” is a source of the computer it came from: it plays here "
-                                       "if this computer can see it.")
+                    notes.push_back(tr("The live source “%1” may not be on this computer.")
                                         .arg(q(source.name)));
                 }
             }
-            if (kind_of(row.kind)) {
-                const auto* e = read_->package ? read_->package->find(row.file) : nullptr;
-                if (e == nullptr) {
-                    ++without_files;
-                } else if (said.insert("size:" + row.file).second) {
-                    bytes += static_cast<qint64>(e->size);
-                }
+            if (kind_of(row.kind) && (!read_->package || read_->package->find(row.file) == nullptr)) {
+                ++without_files;
             }
         }
         if (without_files > 0) {
-            notes.push_back(tr("%n row(s) come in without their files: they are not with this file.", "",
+            notes.push_back(tr("%n item(s) come in without their files.", "",
                                without_files));
         }
         out.insert(QStringLiteral("service"), QVariantMap{
                                                   {QStringLiteral("name"), q(r.name)},
-                                                  {QStringLiteral("rows"), static_cast<int>(r.rows.size())},
                                                   {QStringLiteral("notes"), notes},
                                               });
     }
-    out.insert(QStringLiteral("bytesText"), QString::fromStdString(media::format_file_size(bytes)));
     return out;
 }
 

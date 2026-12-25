@@ -75,6 +75,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QBuffer>
+#include <QByteArray>
+#include <QColor>
 #include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
@@ -96,6 +99,7 @@
 #include <QVariant>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -3580,6 +3584,68 @@ std::vector<Scene> dialog_scenes()
                      QObject* swatch = shown_component(component(ui, "SlideEditorWindow"), "RibbonSwatch");
                      call(seventhslide::test::qml_object(swatch, "ColorPicker"), "openDialog");
                  }});
+    // A service's package read: ``items`` in it, for ``outputs`` outputs here
+    // and, ``unfit``, one more that none here fits.
+    const auto import_service = [](int items, int outputs, bool unfit) {
+        return [items, outputs, unfit](F&, OperatorUi& ui, const L&) {
+            const std::array names{"Welcome slides", "Amazing Grace", "Easter announcements",
+                                   "Psalm 23", "Kids check-in", "Closing"};
+            const std::array places{"Main", "Lobby wall", "Stage", "Stream", "Lower thirds",
+                                    "Overflow room", "Nursery", "Youth hall", "Cafe"};
+            QImage picture(192, 108, QImage::Format_RGB32);
+            picture.fill(QColor(0x2d, 0x55, 0x70));
+            QByteArray png;
+            QBuffer buffer(&png);
+            REQUIRE(picture.save(&buffer, "PNG"));
+            const auto preview = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
+            QVariantList rows;
+            for (int i = 0; i < items; ++i) {
+                rows.push_back(QVariantMap{
+                    {"index", i},
+                    {"name", QString::fromLatin1(names.at(static_cast<std::size_t>(i) % names.size()))},
+                    {"preview", preview},
+                    {"refusal", unfit && i == 4 ? QStringLiteral("It is damaged.") : QString()}});
+            }
+            QVariantList choices;
+            for (int i = 0; i < outputs; ++i) {
+                choices.push_back(QVariantMap{{"id", QString::number(i)},
+                                              {"name", QString::fromLatin1(places.at(static_cast<std::size_t>(i)))},
+                                              {"size", QStringLiteral("1920\u00d71080")}});
+            }
+            QVariantList file_outputs;
+            for (const auto& c : choices) {
+                file_outputs.push_back(QVariantMap{{"name", c.toMap().value("name")},
+                                                   {"shape", QStringLiteral("16:9")},
+                                                   {"choices", choices},
+                                                   {"suggested", c.toMap().value("id")}});
+            }
+            QStringList notes;
+            if (unfit) {
+                file_outputs.push_back(QVariantMap{{"name", QStringLiteral("Foyer")},
+                                                   {"shape", QStringLiteral("32:9")},
+                                                   {"choices", QVariantList{}},
+                                                   {"suggested", QString()}});
+                notes.push_back(QStringLiteral("No \u201cOverflow\u201d stack here: its items use their own."));
+            }
+            QVariantMap summary{{"defaultFolderName", items > 1 ? QStringLiteral("Easter 2026") : QString()},
+                                {"items", rows},
+                                {"outputs", file_outputs},
+                                {"notIncluded", QStringList{}}};
+            if (items > 1) {
+                summary.insert(QStringLiteral("service"),
+                               QVariantMap{{"name", QStringLiteral("Easter Sunday")}, {"notes", notes}});
+            }
+            set(component(ui, "LibraryPanel"), "tabIndex", 1);
+            seventhslide::test::laid_out(ui.window());
+            QObject* browser = seventhslide::test::browser_of(ui.window(), "isFreeform");
+            call(browser, "freeformImportDialog");
+            call(seventhslide::test::qml_object(browser, "FreeformImportDialog"), "show", summary);
+        };
+    };
+    s.push_back({"import_service", import_service(6, 2, false)});
+    s.push_back({"import_service_unfit", import_service(6, 2, true)});
+    s.push_back({"import_service_many", import_service(24, 9, false)});
+    s.push_back({"import_freeform", import_service(1, 1, false)});
     s.push_back({"song_import_dialog", [](F&, OperatorUi& ui, const L&) {
                      const auto row = [](int at, const char* title, const char* format,
                                          const char* note, bool importable = true) {
