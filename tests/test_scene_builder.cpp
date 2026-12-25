@@ -291,12 +291,8 @@ TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][
 TEST_CASE("A song slide fills the tokens a title slide does", "[scene][overlay]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1");
     in.song.title = "Amazing Grace";
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
     in.song.show_copyright = true;
     in.song.songbooks = {{"Hymnal", "108", "New Britain"}};
     auto oc = make_song_oc();
@@ -442,13 +438,8 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
         design.titles = {element(ObjectType::Text, "te_kept", true),
                          element(ObjectType::Text, "te_goes", false)};
         th::use_design(oc, design);
-        SlideBuildInput in;
-        in.kind = BuildKind::Song;
-        in.selection.kind = ContentKind::Song;
+        auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
         in.song.title = "Hymn";
-        in.song.lyrics = "---[Verse:1]---\nOne\n";
-        in.song.verse_order = "t1 v1";
-        in.outputs = {oc};
         const auto built = build_slides(in, measurer);
         auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
         CHECK_FALSE(frame.text.has_value());
@@ -471,11 +462,7 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
             countdown.ignore_blank = ignores;
             design.video.push_back(countdown);
             th::use_design(oc, design);
-            SlideBuildInput in;
-            in.kind = BuildKind::Empty;
-            in.selection.kind = ContentKind::Video;
-            in.outputs = {oc};
-            const auto built = build_slides(in, measurer);
+            const auto built = build_slides(input_for(ContentKind::Video, {oc}), measurer);
             seventhslide::scene::SceneExtras extras;
             extras.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                                 .url = "/static/videos/clip.mp4"};
@@ -1153,11 +1140,7 @@ namespace {
 TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][message]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "v1";
+    auto in = song_input("---[Verse:1]---\nOne\n", "v1");
     const auto frame_of = [&](const std::string& message, bool ignores_blank = false) {
         auto oc = make_song_oc();
         auto design = th::design_of(oc);
@@ -1201,12 +1184,8 @@ TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][me
 TEST_CASE("A stage message on a title slide is not title text", "[scene][message][title]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1");
     in.song.title = "A Mighty Fortress";
-    in.song.lyrics = "---[Verse:1]---\nOne\n";
-    in.song.verse_order = "t1 v1";
     using Texts = std::vector<std::string>;
     struct Shown {
         Texts boxes;
@@ -1308,11 +1287,8 @@ TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "
     auto box = seventhslide::freeform::make_text_object(doc, {1920, 1080});
     box.cue_linked = true;
     REQUIRE(th::add_object(doc, "out-main", 0, std::move(box)));
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {make_song_oc()});
     in.freeform = doc;
-    in.outputs = {make_song_oc()};
     const auto built = build_slides(in, measurer);
     const seventhslide::scene::SceneFrameRequest req{
         built.outputs.at(0), SceneMode::Freeform, 1920, 1080, 0, {}, &measurer};
@@ -1342,11 +1318,8 @@ TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[
     add(table);
 
     const auto shown = [&](const std::string& message) {
-        SlideBuildInput in;
-        in.kind = BuildKind::Freeform;
-        in.selection.kind = ContentKind::Freeform;
+        auto in = input_for(ContentKind::Freeform, {make_song_oc()});
         in.freeform = doc;
-        in.outputs = {make_song_oc()};
         const auto built = build_slides(in, measurer);
         const auto frame = frame_with_message(
             {built.outputs.at(0), SceneMode::Freeform, 1920, 1080, 0, {}, &measurer}, message);
