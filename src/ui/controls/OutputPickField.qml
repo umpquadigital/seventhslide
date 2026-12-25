@@ -13,9 +13,6 @@ OptionField {
     property OutputListModel outputs: null
 
     value: ""
-    options: field._options
-
-    property var _options: []
 
     function _rebuild() {
         const options = [{ value: "", label: qsTr("All outputs") }]
@@ -25,7 +22,7 @@ OptionField {
             options.push({ value: String(model.data(ix, OutputListModel.IdRole)),
                            label: String(model.data(ix, OutputListModel.NameRole)) })
         }
-        field._options = options
+        field.options = options
         if (!options.some(o => o.value === field.value))
             field.picked("")
     }

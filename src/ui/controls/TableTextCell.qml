@@ -24,7 +24,7 @@ Item {
     property bool tabMoves: false
     property color ink: Style.text
     property int leftInset: 10
-    property int maxLength: 32767
+    property alias maxLength: input.maximumLength
     /// The TableRow it sits in is selected (and not live, whose blue has its
     /// own inks): the words take Style.selectedInk.
     readonly property bool rowSelected: {
@@ -90,7 +90,6 @@ Item {
             font.pixelSize: Style.fontBody
             selectByMouse: true
             selectionColor: Style.accent
-            maximumLength: cell.maxLength
             Keys.onReturnPressed: function (event) {
                 event.accepted = true
                 cell.committed(input.text)

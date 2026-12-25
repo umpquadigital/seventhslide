@@ -6,8 +6,8 @@ import SeventhSlide
 // button's right edge. ``icons`` are glyph ids.
 AppButton {
     id: button
-    property var icons: []
-    property string current: ""
+    property alias icons: grid.icons
+    property alias current: grid.current
     signal picked(string id)
 
     hint: qsTr("Icon")
@@ -21,8 +21,6 @@ AppButton {
     IconGridMenu {
         id: grid
         anchorItem: button
-        icons: button.icons
-        current: button.current
         onPicked: function (id) { button.picked(id) }
     }
 }
