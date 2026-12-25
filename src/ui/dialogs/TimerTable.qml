@@ -192,7 +192,7 @@ Item {
                 hint: qsTr("Move up")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("up", ink)
+                icon: "up"
                 enabled: table.shownIndex > 0
                 onClicked: table.moveShown(-1)
             }
@@ -201,7 +201,7 @@ Item {
                 hint: qsTr("Move down")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("down", ink)
+                icon: "down"
                 enabled: table.shownIndex >= 0 && table.shownIndex < table.rows.length - 1
                 onClicked: table.moveShown(1)
             }
@@ -211,7 +211,7 @@ Item {
                 hint: qsTr("Delete")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: table.shownIndex >= 0
                 onClicked: table.askDelete()
             }
@@ -221,7 +221,7 @@ Item {
                 takesFocus: true
                 primary: true
                 label: qsTr("New")
-                iconSource: Icons.url("plus", ink)
+                icon: "plus"
                 onClicked: table.add()
             }
         }

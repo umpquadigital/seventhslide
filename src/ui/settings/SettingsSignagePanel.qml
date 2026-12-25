@@ -49,7 +49,7 @@ Item {
                 objectName: "machineStopButton"
                 size: "control"
                 hint: qsTr("Stop program")
-                iconSource: Icons.url("displayOff", ink)
+                icon: "displayOff"
                 enabled: panel.dialog.canStop
                 onClicked: panel.dialog.stop()
             }
@@ -57,7 +57,7 @@ Item {
                 objectName: "machineEditButton"
                 size: "control"
                 hint: qsTr("Edit")
-                iconSource: Icons.url("edit", ink)
+                icon: "edit"
                 enabled: panel.dialog.editable && panel.dialog.machine !== null
                 onClicked: panel.dialog.edit()
             }

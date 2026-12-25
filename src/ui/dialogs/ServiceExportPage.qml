@@ -53,11 +53,10 @@ ScrollPage {
         SettingRow {
             label: qsTr("Save to a ZIP file")
             AppButton {
-                id: exportButton
                 objectName: "serviceExportButton"
                 size: "control"
                 label: qsTr("Export…")
-                iconSource: Icons.url("export", exportButton.ink)
+                icon: "export"
                 onClicked: {
                     saveDialog.selectedFile = page.dialog.suggestedFile()
                     saveDialog.open()

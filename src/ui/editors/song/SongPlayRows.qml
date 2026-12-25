@@ -35,7 +35,7 @@ Repeater {
                     objectName: "playDown"
                     hint: qsTr("Key down")
                     size: "control"
-                    iconSource: Icons.url("down", ink)
+                    icon: "down"
                     onClicked: rows.dialog.stepTranspose(-1)
                 }
                 Text {
@@ -57,7 +57,7 @@ Repeater {
                     objectName: "playUp"
                     hint: qsTr("Key up")
                     size: "control"
-                    iconSource: Icons.url("up", ink)
+                    icon: "up"
                     onClicked: rows.dialog.stepTranspose(1)
                 }
             }

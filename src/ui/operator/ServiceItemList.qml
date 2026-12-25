@@ -369,7 +369,8 @@ ListView {
                     size: "compact"
                     bare: true
                     // As heavy as the chevron at the other end.
-                    iconSource: Icons.url(row.sectionPlaying ? "stop" : "play", sectionPlay.ink, 2.5)
+                    strokeWidth: 2.5
+                    icon: row.sectionPlaying ? "stop" : "play"
                     onClicked: itemList.panel.report(itemList.panel.show.sections.play(row.itemId))
                 }
 

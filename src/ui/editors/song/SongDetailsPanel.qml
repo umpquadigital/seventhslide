@@ -194,7 +194,7 @@ ScrollPage {
                 hint: qsTr("Move up")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("up", ink)
+                icon: "up"
                 enabled: panel.dialog.canMoveAuthor(-1)
                 onClicked: panel.dialog.moveAuthor(-1)
             },
@@ -203,7 +203,7 @@ ScrollPage {
                 hint: qsTr("Move down")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("down", ink)
+                icon: "down"
                 enabled: panel.dialog.canMoveAuthor(1)
                 onClicked: panel.dialog.moveAuthor(1)
             },
@@ -212,7 +212,7 @@ ScrollPage {
                 hint: qsTr("Remove author")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: panel.dialog.hasAuthorSelection
                 onClicked: panel.dialog.removeAuthor(panel.dialog.selectedAuthorIndex)
             },
@@ -222,7 +222,7 @@ ScrollPage {
                 takesFocus: true
                 primary: true
                 label: qsTr("Add")
-                iconSource: Icons.url("plus", ink)
+                icon: "plus"
                 onClicked: panel.dialog.addAuthor()
             }
         ]
@@ -437,7 +437,7 @@ ScrollPage {
                 hint: qsTr("Remove songbook")
                 size: "control"
                 takesFocus: true
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: panel.dialog.hasSongbookSelection
                 onClicked: panel.dialog.removeSongbook(panel.dialog.selectedSongbookIndex)
             },
@@ -447,7 +447,7 @@ ScrollPage {
                 takesFocus: true
                 primary: true
                 label: qsTr("Add")
-                iconSource: Icons.url("plus", ink)
+                icon: "plus"
                 onClicked: panel.dialog.addSongbook()
             }
         ]

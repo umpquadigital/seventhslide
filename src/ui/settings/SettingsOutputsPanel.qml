@@ -47,7 +47,7 @@ Item {
                 objectName: "outputMoveUp"
                 hint: qsTr("Move up")
                 size: "control"
-                iconSource: Icons.url("up", ink)
+                icon: "up"
                 enabled: panel.dialog.canMoveShown(-1)
                 onClicked: panel.moveShown(-1)
             }
@@ -55,7 +55,7 @@ Item {
                 objectName: "outputMoveDown"
                 hint: qsTr("Move down")
                 size: "control"
-                iconSource: Icons.url("down", ink)
+                icon: "down"
                 enabled: panel.dialog.canMoveShown(1)
                 onClicked: panel.moveShown(1)
             }
@@ -63,14 +63,14 @@ Item {
             AppButton {
                 hint: qsTr("Edit")
                 size: "control"
-                iconSource: Icons.url("edit", ink)
+                icon: "edit"
                 enabled: panel.dialog.shownId.length > 0
                 onClicked: panel.dialog.openShown()
             }
             AppButton {
                 hint: qsTr("Delete")
                 size: "control"
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: panel.dialog.shownId.length > 0
                 onClicked: panel.dialog.beginDeleteOutput()
             }
@@ -78,7 +78,7 @@ Item {
                 size: "control"
                 primary: true
                 label: qsTr("New")
-                iconSource: Icons.url("plus", ink)
+                icon: "plus"
                 enabled: !!panel.dialog.session && panel.dialog.session.ready
                 onClicked: panel.dialog.addOutput()
             }

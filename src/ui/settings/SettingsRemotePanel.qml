@@ -216,7 +216,7 @@ ScrollPage {
                 visible: panel.dialog.remoteAvailable
                 hint: qsTr("Revoke")
                 size: "control"
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: panel.dialog.canRevokeSelected
                 onClicked: panel.dialog.revokeSelected()
             },
@@ -225,7 +225,7 @@ ScrollPage {
                 size: "control"
                 primary: true
                 label: qsTr("New token")
-                iconSource: Icons.url("plus", ink)
+                icon: "plus"
                 enabled: !panel.dialog.tokensHeld.length
                 onClicked: panel.dialog.newTokenAsked()
             }

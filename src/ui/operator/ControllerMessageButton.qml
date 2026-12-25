@@ -13,7 +13,7 @@ AppButton {
 
     size: "compact"
     hint: qsTr("Message")
-    iconSource: Icons.url("message", ink)
+    icon: "message"
     toggled: menu.visible || root.up.length > 0
     enabled: !!root.show
     onClicked: menu.toggle()

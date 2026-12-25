@@ -75,7 +75,7 @@ RowLayout {
     AppButton {
         hint: qsTr("Slide break")
         size: "control"
-        iconSource: Icons.url("break", ink)
+        icon: "break"
         enabled: verseTools.dialog.hasVerseSelection
         onClicked: verseTools.panel.insertForcedBreak()
     }

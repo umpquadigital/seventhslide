@@ -86,7 +86,7 @@ Rectangle {
                 primary: true
                 enabled: !!root.picked && root.picked.worked
                 label: root.picked && root.picked.running ? qsTr("Pause") : qsTr("Start")
-                iconSource: Icons.url(root.picked && root.picked.running ? "pause" : "play", ink)
+                icon: root.picked && root.picked.running ? "pause" : "play"
                 onClicked: root.timers.startOrPause(root.picked.uid)
             }
         }
