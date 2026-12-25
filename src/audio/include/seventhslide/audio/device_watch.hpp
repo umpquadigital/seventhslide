@@ -33,9 +33,6 @@ public:
     /// Stops the thread, waiting out a listing in progress.
     ~DeviceWatch();
 
-    DeviceWatch(const DeviceWatch&) = delete;
-    DeviceWatch& operator=(const DeviceWatch&) = delete;
-
     /// The devices the last listing found; none before the first, or when it
     /// failed.
     [[nodiscard]] std::vector<DeviceInfo> devices() const;

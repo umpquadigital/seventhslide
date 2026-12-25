@@ -338,8 +338,6 @@ public:
         presenter_ = host_.hold_presenter(id_);
     }
     ~Output() { host_.release_presenter(id_); }
-    Output(const Output&) = delete;
-    Output& operator=(const Output&) = delete;
 
     /// What its clock reads now; "nothing" when it shows nothing.
     [[nodiscard]] std::string clock() const

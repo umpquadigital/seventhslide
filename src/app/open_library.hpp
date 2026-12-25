@@ -45,8 +45,6 @@ namespace seventhslide::app {
 class OpenLibrary {
 public:
     OpenLibrary() = default;
-    OpenLibrary(const OpenLibrary&) = delete;
-    OpenLibrary& operator=(const OpenLibrary&) = delete;
     ~OpenLibrary();
 
     // --- the registry (for the whole run) ---------------------------------

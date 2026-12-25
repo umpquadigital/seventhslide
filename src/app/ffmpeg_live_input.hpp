@@ -192,8 +192,6 @@ public:
     /// let go of does not touch it again.
     FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource& sound);
     ~FfmpegLiveInput();
-    FfmpegLiveInput(const FfmpegLiveInput&) = delete;
-    FfmpegLiveInput& operator=(const FfmpegLiveInput&) = delete;
 
     /// The latest picture (RGB32); null before one.
     [[nodiscard]] QImage frame() const;

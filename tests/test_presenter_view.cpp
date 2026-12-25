@@ -79,8 +79,6 @@ struct Shown {
         window.show();
     }
     ~Shown() { view->set_presenter(nullptr); }
-    Shown(const Shown&) = delete;
-    Shown& operator=(const Shown&) = delete;
 
     void resize(int w, int h)
     {

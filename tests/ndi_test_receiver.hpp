@@ -54,8 +54,6 @@ struct ToneEngine {
         engine.stop();
         engine.mixer().remove_source(&tone);
     }
-    ToneEngine(const ToneEngine&) = delete;
-    ToneEngine& operator=(const ToneEngine&) = delete;
 
     audio::AudioEngine engine{audio::AudioEngine::Backend::Null};
     StereoTone tone;

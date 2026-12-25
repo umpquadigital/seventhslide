@@ -67,9 +67,6 @@ public:
              {QStringLiteral("sync"), QVariant::fromValue(sync)}}));
     }
 
-    OperatorUi(const OperatorUi&) = delete;
-    OperatorUi& operator=(const OperatorUi&) = delete;
-
     [[nodiscard]] QQuickWindow* window() const { return window_; }
 
     [[nodiscard]] const std::string& warnings() const { return warnings_; }

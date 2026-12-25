@@ -131,8 +131,6 @@ struct Mixer {
         engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
         engine.start_timer();
     }
-    Mixer(const Mixer&) = delete;
-    Mixer& operator=(const Mixer&) = delete;
     ~Mixer() { engine.stop(); }
 };
 

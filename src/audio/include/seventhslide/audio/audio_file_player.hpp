@@ -39,9 +39,6 @@ public:
     AudioFilePlayer();
     ~AudioFilePlayer() override;
 
-    AudioFilePlayer(const AudioFilePlayer&) = delete;
-    AudioFilePlayer& operator=(const AudioFilePlayer&) = delete;
-
     void play() override;
     void pause() override;
     void seek(double position_sec) override;

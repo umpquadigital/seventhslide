@@ -71,8 +71,6 @@ public:
     SrtStreamer() : SrtStreamer(Options{}) {}
     explicit SrtStreamer(Options options);
     ~SrtStreamer();
-    SrtStreamer(const SrtStreamer&) = delete;
-    SrtStreamer& operator=(const SrtStreamer&) = delete;
 
     /// Set before ``start``; it is called until ``stop`` returns.
     void set_status_listener(StatusListener listener);

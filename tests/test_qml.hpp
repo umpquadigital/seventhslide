@@ -34,8 +34,6 @@ public:
     {
         engine_->addImageProvider(QStringLiteral("ssicon"), new app::IconImageProvider());
     }
-    QmlScene(const QmlScene&) = delete;
-    QmlScene& operator=(const QmlScene&) = delete;
 
     ~QmlScene()
     {

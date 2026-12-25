@@ -21,8 +21,6 @@ public:
         QCoreApplication::instance()->installEventFilter(this);
     }
     ~WakeCount() override { QCoreApplication::instance()->removeEventFilter(this); }
-    WakeCount(const WakeCount&) = delete;
-    WakeCount& operator=(const WakeCount&) = delete;
 
     int wakes = 0;
 

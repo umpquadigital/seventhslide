@@ -74,9 +74,6 @@ struct NdiSink::AudioPath {
         thread.join();
     }
 
-    AudioPath(const AudioPath&) = delete;
-    AudioPath& operator=(const AudioPath&) = delete;
-
     void run()
     {
         using Clock = std::chrono::steady_clock;
