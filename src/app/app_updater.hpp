@@ -56,6 +56,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QString>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantList>
@@ -179,7 +180,7 @@ public:
     [[nodiscard]] QString installNote() const;
     [[nodiscard]] bool busy() const noexcept
     {
-        return check_.has_value() || reply_ != nullptr || download_ != nullptr
+        return check_.has_value() || reply_ != nullptr || download_ != nullptr || hashing_
                || installer_ != nullptr;
     }
     [[nodiscard]] QString status() const { return status_; }
@@ -253,6 +254,9 @@ private:
     void fail_check(const QString& message);
     void on_download_done(const Target& target, VerifiedDownload::Outcome outcome,
                           const QString& detail);
+    /// The file at ``target`` has been read again: installed when it is still
+    /// the ``same`` as was checked, else removed, and ``status`` says so.
+    void on_hashed(const Target& target, bool same);
     void on_installer_done(int exit_code, QProcess::ExitStatus how);
     void on_installer_error(QProcess::ProcessError error);
     /// The offer from the releases last read, for ``channel`` now, and its
@@ -289,6 +293,9 @@ private:
     QPointer<SignedReleaseFetch> verifying_;
     /// The download under way.
     QPointer<VerifiedDownload> download_;
+    /// The install under way: its file is being read again, then its program
+    /// runs.
+    bool hashing_ = false;
     QPointer<QProcess> installer_;
 
     /// The releases the last check found signed.
@@ -305,6 +312,8 @@ private:
     int percent_ = -1;
     QString status_;
     bool failed_ = false;
+    /// Reads the downloaded file. Last, so it is waited for before the rest goes.
+    QThreadPool pool_;
 };
 
 } // namespace seventhslide::app
