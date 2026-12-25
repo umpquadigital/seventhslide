@@ -334,7 +334,7 @@ QtObject {
         // can be compiled away, and the time would stand still.
         if (state.clockTick < 0)
             return ""
-        return state.edit.objects.clockText(obj)
+        return state.edit.objects.clockText(obj.id)
     }
 
     /// What a box shows on the stage: its text styled, a clock's time.

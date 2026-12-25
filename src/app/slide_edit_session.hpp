@@ -185,9 +185,9 @@ public:
     Q_INVOKABLE QString applyTextAttrs(const QVariantMap& attrs);
     /// ``type``: cut | fade | fade_through_black.
     Q_INVOKABLE QString setTransition(const QString& type, int duration_ms);
-    /// What the clock object ``clock`` (one of ``canvasObjects``) reads now;
-    /// a sample when the timer it follows shows nothing.
-    Q_INVOKABLE QString clockText(const QVariantMap& clock) const;
+    /// What the clock object ``object_id`` reads now, a sample when the timer it
+    /// follows shows nothing; empty when no such object is on the stage.
+    Q_INVOKABLE QString clockText(const QString& object_id) const;
     /// Have the selected clock follow ``timer``, one of ``clockTimers``'
     /// values. One step to undo.
     Q_INVOKABLE QString followTimer(const QString& timer);
