@@ -37,7 +37,7 @@
   <div id="app" hidden>
     <div id="offline" class="offline" hidden role="status">Reconnecting&hellip;</div>
 
-    <div class="mobile-nav" id="mobileNav">
+    <div class="mobile-nav">
       <button type="button" class="btn mobile-nav-btn" id="btnDrawer"
               aria-label="Open the service and library" aria-expanded="false">
         <svg class="ic"><use href="#ic-list"></use></svg><span>Library</span>
@@ -65,23 +65,21 @@
           <div class="dock-title" id="libHeader">Library</div>
           <div class="panel-body">
             <nav class="tab-strip" id="libTabs" aria-label="Library"></nav>
-            <div class="lib-toolbar" id="libToolbar">
-              <div class="lib-toolbar-row">
-                <div class="field" id="libSearchField">
-                  <svg class="ic"><use href="#ic-search"></use></svg>
-                  <input id="libSearch" type="search" placeholder="Search songs…"
-                         autocomplete="off" enterkeyhint="search" aria-label="Search library">
-                  <button type="button" class="field-clear" id="libSearchClear"
-                          aria-label="Clear search">×</button>
-                </div>
-                <div class="bible-select-wrap" id="bibleSelectWrap" hidden>
-                  <button type="button" class="field field-select" id="bibleSelectBtn"
-                          aria-haspopup="menu" aria-expanded="false">
-                    <span id="bibleSelectLabel">Select bible…</span>
-                    <svg class="ic"><use href="#ic-chevronDown"></use></svg>
-                  </button>
-                  <div class="menu bible-menu" id="bibleMenu" role="menu"></div>
-                </div>
+            <div class="lib-toolbar">
+              <div class="field" id="libSearchField">
+                <svg class="ic"><use href="#ic-search"></use></svg>
+                <input id="libSearch" type="search" placeholder="Search songs…"
+                       autocomplete="off" enterkeyhint="search" aria-label="Search library">
+                <button type="button" class="field-clear" id="libSearchClear"
+                        aria-label="Clear search">×</button>
+              </div>
+              <div class="bible-select-wrap" id="bibleSelectWrap" hidden>
+                <button type="button" class="field field-select" id="bibleSelectBtn"
+                        aria-haspopup="menu" aria-expanded="false">
+                  <span id="bibleSelectLabel">Select bible…</span>
+                  <svg class="ic"><use href="#ic-chevronDown"></use></svg>
+                </button>
+                <div class="menu bible-menu" id="bibleMenu" role="menu"></div>
               </div>
               <div class="field" id="bibleSearchField" hidden>
                 <svg class="ic"><use href="#ic-search"></use></svg>
@@ -170,7 +168,7 @@
               <span id="previewClock" class="clock" aria-label="Position and length">0:00 / 0:00</span>
             </div>
             <!-- What is cued: blanked, it goes live blanked. -->
-            <div class="transport is-pair" id="previewControls">
+            <div class="transport is-pair">
               <button type="button" class="btn btn-command" id="btnPreviewBlank"
                       aria-label="Blank Preview"><span>Blank</span></button>
               <button type="button" class="btn btn-command" id="btnPreviewClear"
@@ -212,7 +210,7 @@
             </div>
             <div class="take-held" id="takeHeld" hidden></div>
           </div>
-          <section class="well-col" id="programCol" aria-label="Program">
+          <section class="well-col" aria-label="Program">
             <div id="u_lines" class="lyrics-map"></div>
             <div id="videoBar" class="video-bar" hidden>
               <span id="videoPos" class="clock">0:00</span>

@@ -21,7 +21,7 @@ body {
 }
 
 /* Buttons and fields start bare: every one says what it is with a class. */
-button, input, select {
+button, input {
   font: inherit;
   color: inherit;
   background: none;

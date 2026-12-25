@@ -160,16 +160,12 @@
   border-bottom: 1px solid var(--well-edge);
   background: var(--panel-bg);
 }
-.lib-toolbar-row { display: flex; align-items: center; gap: 6px; }
-/* The search field fills its row; the Bible tab's reference field is a row
-   of its own, at the field's height. */
-.lib-toolbar-row .field { flex: 1; }
 @media (pointer: coarse) {
   .lib-toolbar .field { height: 36px; }
   .lib-toolbar .field input { font-size: var(--font-ui); }
 }
 
-.bible-select-wrap { position: relative; flex: 1; min-width: 0; }
+.bible-select-wrap { position: relative; }
 .bible-menu, .bible-suggest { left: 0; right: 0; top: calc(100% + 2px); min-width: 0; }
 
 /* --- Library rows ----------------------------------------------------------
