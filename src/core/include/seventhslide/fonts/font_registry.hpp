@@ -19,14 +19,14 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::fonts {
 
 /// One face of a family.
 struct FontFaceEntry {
-    std::string subfamily;
+    bool bold = false;
+    bool italic = false;
     std::filesystem::path path;
     /// The file holds other weights or styles along an axis.
     bool variable = false;
@@ -37,10 +37,8 @@ struct FontFaceEntry {
 /// A set of fonts, by lower-case family.
 using FontIndex = std::unordered_map<std::string, std::vector<FontFaceEntry>>;
 
-/// Classify a face subfamily string -> (is_bold, is_italic).
-[[nodiscard]] std::pair<bool, bool> classify_subfamily(std::string_view sub);
-
-/// The face of ``family`` nearest the request (or null).
+/// The face of ``family`` nearest the request, the first of several as near
+/// (or null).
 [[nodiscard]] const FontFaceEntry* index_match(const FontIndex& index,
                                                std::string_view family,
                                                bool want_bold,
@@ -96,7 +94,7 @@ public:
     [[nodiscard]] std::optional<FontMatch> find(std::string_view family, bool bold, bool italic) const;
 
     /// What text in ``families`` is drawn with: each one's faces in the
-    /// library (subfamily, file name, and whether its file is here and has
+    /// library (bold, italic, file name, and whether its file is here and has
     /// not been found unusable since the fonts were set), or, for a family
     /// the library has none of, the stand-in's. Case aside; reads no files.
     [[nodiscard]] FontsDrawn drawn_with(const std::set<std::string>& families) const;

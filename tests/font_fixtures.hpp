@@ -47,7 +47,10 @@ inline void use_shipped_fonts(fonts::FontRegistry& fonts)
         for (const auto& face : std::filesystem::directory_iterator(family.path())) {
             if (face.path().extension() == ".ttf" || face.path().extension() == ".otf") {
                 const auto stem = face.path().stem().string();
-                faces.push_back({.subfamily = stem.substr(stem.rfind('-') + 1), .path = face.path()});
+                const auto style = stem.substr(stem.rfind('-') + 1);
+                faces.push_back({.bold = style.starts_with("Bold"),
+                                 .italic = style.ends_with("Italic"),
+                                 .path = face.path()});
             }
         }
     }
@@ -71,14 +74,14 @@ inline void use_fixture_fonts(fonts::FontRegistry& fonts)
 {
     fonts::FontIndex index;
     index["ssfixture sans"] = {
-        {.subfamily = "Regular", .path = fixture_font("SSFixtureSans-Regular.ttf")},
-        {.subfamily = "Bold", .path = fixture_font("SSFixtureSans-Bold.ttf")},
+        {.path = fixture_font("SSFixtureSans-Regular.ttf")},
+        {.bold = true, .path = fixture_font("SSFixtureSans-Bold.ttf")},
     };
     index["ssfixture sans semibold"] = {
-        {.subfamily = "Regular", .path = fixture_font("SSFixtureSansSemibold-Regular.ttf")},
+        {.path = fixture_font("SSFixtureSansSemibold-Regular.ttf")},
     };
     index["ssfixture plain"] = {
-        {.subfamily = "Regular", .path = fixture_font("SSFixturePlain-Regular.ttf")},
+        {.path = fixture_font("SSFixturePlain-Regular.ttf")},
     };
     fonts.set_library_fonts(std::move(index));
 }

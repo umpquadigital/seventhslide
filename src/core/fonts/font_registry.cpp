@@ -5,17 +5,9 @@
 
 #include <algorithm>
 #include <system_error>
+#include <utility>
 
 namespace seventhslide::fonts {
-
-std::pair<bool, bool> classify_subfamily(std::string_view sub)
-{
-    const bool is_bold = util::contains_ci(sub, "bold") || util::contains_ci(sub, "black")
-        || util::contains_ci(sub, "heavy");
-    const bool is_italic =
-        util::contains_ci(sub, "italic") || util::contains_ci(sub, "oblique");
-    return {is_bold, is_italic};
-}
 
 const FontFaceEntry* index_match(const FontIndex& index,
                                  std::string_view family,
@@ -26,33 +18,9 @@ const FontFaceEntry* index_match(const FontIndex& index,
     if (it == index.end() || it->second.empty()) {
         return nullptr;
     }
-    const FontFaceEntry* best = nullptr;
-    int best_score = -1;
-    for (const auto& face : it->second) {
-        const auto [is_bold, is_italic] = classify_subfamily(face.subfamily);
-        int score = (is_bold == want_bold ? 2 : 0) + (is_italic == want_italic ? 2 : 0);
-        auto s = util::to_lower(face.subfamily);
-        std::erase(s, ' ');
-        bool canonical = false;
-        if (!want_bold && !want_italic) {
-            canonical = s == "regular" || s == "book" || s == "roman" || s == "normal"
-                || s.empty();
-        } else if (want_bold && !want_italic) {
-            canonical = s == "bold";
-        } else if (!want_bold && want_italic) {
-            canonical = s == "italic" || s == "oblique";
-        } else {
-            canonical = s == "bolditalic" || s == "boldoblique";
-        }
-        if (canonical) {
-            score += 1;
-        }
-        if (score > best_score) {
-            best_score = score;
-            best = &face;
-        }
-    }
-    return best;
+    return &*std::ranges::max_element(it->second, {}, [&](const FontFaceEntry& face) {
+        return int{face.bold == want_bold} + int{face.italic == want_italic};
+    });
 }
 
 void FontRegistry::set_library_fonts(FontIndex fonts)
@@ -112,9 +80,9 @@ FontsDrawn FontRegistry::drawn_with(const std::set<std::string>& families) const
             const bool here = !absent_.contains(face->path) && !failed_.contains(face->path);
             out.files_here = out.files_here && here;
             text += '\t';
-            text += face->subfamily;
-            text += '\t';
             text += face->path.filename().string();
+            text += face->bold ? "\tbold" : "";
+            text += face->italic ? "\titalic" : "";
             text += face->variable ? "\tvariable" : "";
             text += here ? "\n" : "\tabsent\n";
         }

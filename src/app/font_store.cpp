@@ -264,10 +264,10 @@ fonts::FontIndex FontStore::index_of(const std::vector<db::LibraryFont>& faces,
 {
     fonts::FontIndex index;
     for (const auto& face : faces) {
-        const auto style = face.bold ? (face.italic ? "Bold Italic" : "Bold")
-                                     : (face.italic ? "Italic" : "Regular");
-        index[util::to_lower(face.family)].push_back(
-            fonts::FontFaceEntry{style, folder / face.filename, face.variable});
+        index[util::to_lower(face.family)].push_back({.bold = face.bold,
+                                                      .italic = face.italic,
+                                                      .path = folder / face.filename,
+                                                      .variable = face.variable});
     }
     return index;
 }
@@ -306,8 +306,9 @@ fonts::FontIndex FontStore::shipped_index()
              dir.entryList({QStringLiteral("*.ttf"), QStringLiteral("*.otf")}, QDir::Files)) {
             // "OpenSans-BoldItalic.ttf": fetch_bundled_fonts.py names them so.
             const auto style = name.mid(name.lastIndexOf(QLatin1Char('-')) + 1).chopped(4);
-            faces.push_back(fonts::FontFaceEntry{style.toStdString(),
-                                                 dir.filePath(name).toStdString()});
+            faces.push_back({.bold = style.startsWith(QLatin1String("Bold")),
+                             .italic = style.endsWith(QLatin1String("Italic")),
+                             .path = dir.filePath(name).toStdString()});
         }
     }
     return index;

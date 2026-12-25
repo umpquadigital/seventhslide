@@ -11,10 +11,8 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
-using seventhslide::fonts::classify_subfamily;
 using seventhslide::fonts::FontIndex;
 using seventhslide::fonts::FontRegistry;
 using seventhslide::fonts::FontSource;
@@ -25,29 +23,30 @@ namespace {
 FontIndex index_of(const std::string& family, const std::string& where)
 {
     FontIndex index;
-    index[family] = {{.subfamily = "Regular", .path = where + "-regular.ttf"},
-                     {.subfamily = "Bold", .path = where + "-bold.ttf"},
-                     {.subfamily = "Italic", .path = where + "-italic.ttf"},
-                     {.subfamily = "Bold Italic", .path = where + "-bolditalic.ttf"}};
+    index[family] = {{.path = where + "-regular.ttf"},
+                     {.bold = true, .path = where + "-bold.ttf"},
+                     {.italic = true, .path = where + "-italic.ttf"},
+                     {.bold = true, .italic = true, .path = where + "-bolditalic.ttf"}};
     return index;
 }
 
 }  // namespace
 
-TEST_CASE("A face's subfamily says bold and italic, and a slot takes the nearest", "[fonts]")
+TEST_CASE("A slot takes the nearest face of its family", "[fonts]")
 {
-    CHECK(classify_subfamily("Regular") == std::pair{false, false});
-    CHECK(classify_subfamily("Bold Italic") == std::pair{true, true});
-    CHECK(classify_subfamily("BoldItalic") == std::pair{true, true});
-    CHECK(classify_subfamily("Oblique") == std::pair{false, true});
-
     const auto index = index_of("lato", "lato");
     CHECK(index_match(index, "LATO", true, false)->path == "lato-bold.ttf");
     CHECK(index_match(index, "Lato", true, true)->path == "lato-bolditalic.ttf");
     CHECK(index_match(index, "Other", false, false) == nullptr);
     FontIndex plain;
-    plain["plain"] = {{.subfamily = "Regular", .path = "plain.ttf"}};
+    plain["plain"] = {{.path = "plain.ttf"}};
     CHECK(index_match(plain, "plain", true, true)->path == "plain.ttf");
+    // Bold and Italic are as near to bold italic: the first listed is taken.
+    FontIndex apart;
+    apart["apart"] = {{.path = "regular.ttf"},
+                      {.bold = true, .path = "bold.ttf"},
+                      {.italic = true, .path = "italic.ttf"}};
+    CHECK(index_match(apart, "apart", true, true)->path == "bold.ttf");
 }
 
 TEST_CASE("A family shipped but not in the library is missing from it", "[fonts]")
