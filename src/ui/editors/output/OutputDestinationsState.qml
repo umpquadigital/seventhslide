@@ -146,19 +146,9 @@ QtObject {
         return !!dest && (dest.type === "display" || dest.type === "window" || dest.type === "audio")
     }
 
-    function setDestinationAudioDevice(id, key) {
-        return state.tryChange(id, () => state.editor.setAudioDevice(id, key))
-    }
-
+    /// A device picked from the sound menu, for any destination with one.
     function setDestinationSoundDevice(id, key) {
         return state.tryChange(id, () => state.editor.setSoundDevice(id, key))
-    }
-
-    /// A device picked from the sound menu, for any destination with one.
-    function pickSoundDevice(id, key) {
-        const dest = state.destinationById(id)
-        return dest && dest.type === "audio" ? state.setDestinationSoundDevice(id, key)
-                                             : state.setDestinationAudioDevice(id, key)
     }
 
     /// Change ``id``'s channels, mono or delay (its row's ``sound`` names).

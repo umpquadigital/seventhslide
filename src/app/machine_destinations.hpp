@@ -118,9 +118,7 @@ public:
     [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
     /// Each usual height, in the shape of whichever output drives it.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
-    /// One of the machine's sound outputs, or "".
-    QString setAudioDevice(const QString& dest_id, const QString& device_id) override;
-    /// One of the machine's sound outputs.
+    /// One of the machine's sound outputs; "" for a screen only.
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
     /// The machine's sound outputs, those named like its screen first.

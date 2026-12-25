@@ -118,11 +118,10 @@ public:
     /// drawn at, largest first ({w, h}). ``w`` 0: in its output's shape,
     /// whatever output that is.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList sizeOptions(int width, int height) const = 0;
-    /// A display's sound: the device it plays on ("" for none). It takes
-    /// the device from whatever plays on it.
-    Q_INVOKABLE virtual QString setAudioDevice(const QString& dest_id, const QString& device_id) = 0;
-    /// A sound device destination: the device it plays on. Switched on, it
-    /// takes the device from whatever plays on it.
+    /// The device ``dest_id``'s sound plays on, one of ``soundDevices``: a
+    /// display's or window's ("" for none), or the one a sound device
+    /// destination is. It takes the device from whatever plays on it; a sound
+    /// device destination that is off, once it is switched on.
     Q_INVOKABLE virtual QString setSoundDevice(const QString& dest_id, const QString& device_id) = 0;
     /// A sound device's, display's or window's sound: what changed of where
     /// it lands on its device and how late, by a row's ``sound`` names.
