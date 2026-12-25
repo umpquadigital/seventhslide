@@ -114,6 +114,17 @@ template <class Read>
     return out;
 }
 
+/// The first row of ``exec``'s result, handed straight in, as ``read(q)`` reads
+/// it; nullopt when there is none.
+template <class Read>
+[[nodiscard]] auto first_row(QSqlQuery q, Read read) -> std::optional<decltype(read(q))>
+{
+    if (!q.next()) {
+        return std::nullopt;
+    }
+    return read(q);
+}
+
 /// The id a row starts with.
 [[nodiscard]] inline std::int64_t row_id(const QSqlQuery& row)
 {

@@ -121,11 +121,7 @@ std::optional<model::FreeformItem> FreeformRepository::get_item(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_item_columns
                         + QStringLiteral(" FROM freeform_items WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get freeform item");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return item_from_row(q);
+    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get freeform item"), item_from_row);
 }
 
 std::vector<model::FreeformItem> FreeformRepository::list_items_in_folder(
@@ -152,16 +148,11 @@ std::vector<FreeformBrowserRow> FreeformRepository::list_browser_rows(
         "SELECT id, name, thumb_output_id, thumb_key "
         "FROM freeform_items WHERE folder_id IS ? ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {sql_id(folder_id)}, "list freeform browser rows");
-    std::vector<FreeformBrowserRow> out;
-    while (q.next()) {
-        FreeformBrowserRow row;
-        row.id = q.value(0).toLongLong();
-        row.name = q.value(1).toString().toStdString();
-        row.thumb_output_id = q.value(2).toString().toStdString();
-        row.thumb_key = q.value(3).toString().toStdString();
-        out.push_back(std::move(row));
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return FreeformBrowserRow{row_id(row), row.value(1).toString().toStdString(),
+                                  row.value(2).toString().toStdString(),
+                                  row.value(3).toString().toStdString()};
+    });
 }
 
 }  // namespace seventhslide::db

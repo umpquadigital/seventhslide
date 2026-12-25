@@ -329,14 +329,11 @@ bool FontRepository::remove(std::string_view filename)
 
 std::optional<LibraryFont> FontRepository::get(std::string_view filename)
 {
-    auto q = exec(db_,
-                  QStringLiteral("SELECT %1 FROM font_files WHERE filename = ?")
-                      .arg(QLatin1String(k_columns)),
-                  {sql_text(filename)}, "read a font");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return font_from(q);
+    return first_row(exec(db_,
+                          QStringLiteral("SELECT %1 FROM font_files WHERE filename = ?")
+                              .arg(QLatin1String(k_columns)),
+                          {sql_text(filename)}, "read a font"),
+                     font_from);
 }
 
 std::vector<LibraryFont> FontRepository::list_all()

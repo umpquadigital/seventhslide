@@ -131,14 +131,11 @@ std::map<std::string, nlohmann::json, std::less<>> MediaRepository::audio_fades_
 
 std::optional<model::MediaFile> MediaRepository::get_file(MediaKind kind, std::string_view filename)
 {
-    auto q = exec(db_,
-                  in_files(kind, "SELECT filename, display_name, library_visible FROM %1 "
-                                 "WHERE filename = ?"),
-                  {sql_text(filename)}, "get media file");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return file_from(q);
+    return first_row(exec(db_,
+                          in_files(kind, "SELECT filename, display_name, library_visible FROM %1 "
+                                         "WHERE filename = ?"),
+                          {sql_text(filename)}, "get media file"),
+                     file_from);
 }
 
 std::vector<model::MediaFile> MediaRepository::list_files(MediaKind kind, bool visible_only)
@@ -355,16 +352,11 @@ std::vector<model::MediaFolderItem> MediaRepository::list_folder_items(MediaKind
                             "WHERE folder_id = ? ORDER BY sort_order ASC, filename ASC")
                             .arg(QLatin1String(t.items));
     auto q = exec(db_, sql, {static_cast<qint64>(folder_id)}, "list folder items");
-    std::vector<model::MediaFolderItem> out;
-    while (q.next()) {
-        model::MediaFolderItem item;
-        item.id = q.value(0).toLongLong();
-        item.folder_id = q.value(1).toLongLong();
-        item.filename = q.value(2).toString().toStdString();
-        item.sort_order = q.value(3).toLongLong();
-        out.push_back(std::move(item));
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return model::MediaFolderItem{row_id(row), row.value(1).toLongLong(),
+                                      row.value(2).toString().toStdString(),
+                                      row.value(3).toLongLong()};
+    });
 }
 
 void MediaRepository::reorder_folder_items(MediaKind kind,

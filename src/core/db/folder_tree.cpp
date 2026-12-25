@@ -73,13 +73,10 @@ void FolderTree::reorder_children(std::optional<std::int64_t> parent,
 
 std::optional<model::Folder> FolderTree::get(std::int64_t id) const
 {
-    auto q = exec(db_,
-                  in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "get folder");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return folder_from_row(q);
+    return first_row(
+        exec(db_, in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 WHERE id = ?"),
+             {static_cast<qint64>(id)}, "get folder"),
+        folder_from_row);
 }
 
 std::optional<std::string> FolderTree::uid_of(std::int64_t id) const

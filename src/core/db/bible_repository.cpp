@@ -95,11 +95,7 @@ std::optional<model::Bible> BibleRepository::get(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_bible_columns
                         + QStringLiteral(" FROM bibles WHERE id = ?");
-    auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get bible");
-    if (!q.next()) {
-        return std::nullopt;
-    }
-    return bible_from_row(q);
+    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get bible"), bible_from_row);
 }
 
 std::vector<model::Bible> BibleRepository::list_all()
@@ -193,18 +189,14 @@ std::vector<model::BibleVerse> BibleRepository::get_verse_range(std::int64_t bib
                    verse_start,
                    verse_end},
                   "verse range");
-    std::vector<model::BibleVerse> out;
-    while (q.next()) {
-        model::BibleVerse v;
-        v.id = q.value(0).toLongLong();
-        v.bible_id = q.value(1).toLongLong();
-        v.book = q.value(2).toString().toStdString();
-        v.chapter = q.value(3).toInt();
-        v.verse_num = q.value(4).toInt();
-        v.text = q.value(5).toString().toStdString();
-        out.push_back(std::move(v));
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return model::BibleVerse{row_id(row),
+                                 row.value(1).toLongLong(),
+                                 row.value(2).toString().toStdString(),
+                                 row.value(3).toInt(),
+                                 row.value(4).toInt(),
+                                 row.value(5).toString().toStdString()};
+    });
 }
 
 std::optional<model::BiblePassage> BibleRepository::passage(std::int64_t bible_id,
