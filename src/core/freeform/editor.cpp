@@ -13,9 +13,9 @@
 #include <utility>
 
 namespace seventhslide::freeform {
-geom::CanvasSize Editor::current_canvas(const Document& doc) const
+geom::CanvasSize Editor::canvas() const
 {
-    const auto* deck = find_deck(doc, output_id_);
+    const auto* deck = current_deck();
     return deck != nullptr ? deck->canvas : geom::k_reference_canvas;
 }
 
@@ -32,7 +32,7 @@ void Editor::load(Document doc, std::string output_id)
         output_id_.clear();
     }
     slide_index_ = 0;
-    cue_index_ = doc_.line_control && !doc_.cues.empty() ? 0 : -1;
+    cue_index_ = 0;
     clamp_view();
 }
 
@@ -124,14 +124,14 @@ std::vector<FieldRow> Editor::field_rows() const
 
 void Editor::set_output(std::string_view output_id)
 {
-    if (!find_deck(doc_, output_id)) {
+    const auto* deck = find_deck(doc_, output_id);
+    if (!deck) {
         return;
     }
     output_id_ = std::string(output_id);
     selected_ids_.clear();
     // The line is the document's; this deck may put it on another slide.
-    const auto* deck = current_deck();
-    if (doc_.line_control && deck && cue_index_ >= 0
+    if (doc_.line_control && cue_index_ >= 0
         && cue_index_ < static_cast<int>(deck->line_to_slide.size())) {
         slide_index_ = deck->line_to_slide[static_cast<std::size_t>(cue_index_)];
     }
@@ -199,21 +199,11 @@ void Editor::select_cue(int index)
 
 void Editor::clamp_view()
 {
-    const int n = slide_count();
-    range_anchor_ = range_first_ = range_last_ = 0;
-    if (n <= 0) {
-        slide_index_ = 0;
-        cue_index_ = -1;
-        return;
-    }
-    slide_index_ = std::clamp(slide_index_, 0, n - 1);
+    const int slides = slide_count();
+    slide_index_ = std::clamp(slide_index_, 0, std::max(0, slides - 1));
     range_anchor_ = range_first_ = range_last_ = slide_index_;
-    const int cues = static_cast<int>(doc_.cues.size());
-    if (!doc_.line_control || cues <= 0) {
-        cue_index_ = -1;
-        return;
-    }
-    cue_index_ = std::clamp(cue_index_, 0, cues - 1);
+    const int cues = doc_.line_control && slides > 0 ? static_cast<int>(doc_.cues.size()) : 0;
+    cue_index_ = cues > 0 ? std::clamp(cue_index_, 0, cues - 1) : -1;
 }
 
 std::string_view Editor::slide_deck_arg() const noexcept
