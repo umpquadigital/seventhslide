@@ -135,17 +135,17 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     auto* images = facade.media()->browser(MediaKind::Image);
 
     // Root: loose file + Pack folder (nested.png not at root).
-    REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == -1);
     const auto at_root = rows_of(images);
     REQUIRE(at_root.filter(QStringLiteral("parent:")).isEmpty());
     REQUIRE(at_root.filter(QStringLiteral("folder:")).size() == 1);
     REQUIRE(at_root.filter(QStringLiteral("file:")).size() == 1);
 
     facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(root_id));
-    REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == static_cast<qint64>(root_id));
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));
 
     facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(child_id));
-    REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == static_cast<qint64>(child_id));
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(child_id));
     // parent + Inner's file
     bool saw_file = false;
     bool saw_parent = false;
@@ -164,7 +164,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     REQUIRE(saw_file);
 
     facade.media()->library(MediaKindQml::Image)->folderUp();
-    REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == static_cast<qint64>(root_id));
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));
 
     const auto made = facade.media()->library(MediaKindQml::Image)->createFolder(QStringLiteral("Extra"));
     REQUIRE(made >= 0);
@@ -203,7 +203,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
             == QStringLiteral("Deep Dive.png"));
 
     REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {made}).isEmpty());
-    REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == -1);
 }
 
 TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")

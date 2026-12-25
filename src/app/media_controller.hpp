@@ -110,11 +110,9 @@ public:
     /// ``kind``'s browser rows.
     [[nodiscard]] MediaBrowserModel* browser(db::MediaKind kind) noexcept;
 
-    /// The folder ``kind``'s browser shows; -1 for the root.
-    [[nodiscard]] qint64 folder_id(db::MediaKind kind) const noexcept;
-
-    [[nodiscard]] qint64 videoFolderId() const noexcept { return folder_id(db::MediaKind::Video); }
-    [[nodiscard]] qint64 audioFolderId() const noexcept { return folder_id(db::MediaKind::Audio); }
+    /// The folder the Videos or Audio browser shows; -1 for the root.
+    [[nodiscard]] qint64 videoFolderId() const noexcept { return library_for(db::MediaKind::Video).folderId(); }
+    [[nodiscard]] qint64 audioFolderId() const noexcept { return library_for(db::MediaKind::Audio).folderId(); }
 
     [[nodiscard]] bool importing() const noexcept { return importer_.busy(); }
 

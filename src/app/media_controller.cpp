@@ -195,11 +195,6 @@ MediaBrowserModel* MediaController::browser(db::MediaKind kind) noexcept
     return library_for(kind).browser();
 }
 
-qint64 MediaController::folder_id(db::MediaKind kind) const noexcept
-{
-    return library_for(kind).folderId();
-}
-
 MediaController::~MediaController()
 {
     warmer_.cancel();

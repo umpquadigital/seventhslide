@@ -190,10 +190,10 @@ TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
     media->library(image)->setFolder(media_outer);
     const auto media_inner = media->library(image)->createFolder(QStringLiteral("Inner"));
     media->library(image)->setFolder(media_inner);
-    REQUIRE(media->folder_id(seventhslide::db::MediaKind::Image) == media_inner);
+    REQUIRE(media->library(image)->folderId() == media_inner);
     QSignalSpy media_changed(media, &seventhslide::app::MediaController::changed);
     REQUIRE(media->library(image)->deleteItems({}, {media_outer}).isEmpty());
-    REQUIRE(media->folder_id(seventhslide::db::MediaKind::Image) == -1);
+    REQUIRE(media->library(image)->folderId() == -1);
     REQUIRE(media_changed.count() >= 1);
 }
 
