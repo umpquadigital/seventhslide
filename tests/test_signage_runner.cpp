@@ -66,14 +66,9 @@ Planned make(std::int64_t id,
              std::optional<Instant> starts = std::nullopt,
              std::optional<Instant> ends = std::nullopt)
 {
-    Planned p;
-    p.entry.id = id;
-    p.entry.item_type = std::move(item_type);
-    p.entry.data = std::move(data);
-    p.entry.speed_ms = speed_ms;
-    p.starts = starts;
-    p.ends = ends;
-    return p;
+    return {.entry = {.id = id, .item_type = std::move(item_type), .data = std::move(data),
+                      .speed_ms = speed_ms},
+            .starts = starts, .ends = ends};
 }
 
 Planned image(std::int64_t id,
@@ -115,8 +110,7 @@ struct Show final : IStepTimer {
 
     Show()
     {
-        OutputConfig oc;
-        oc.name = "Main";
+        OutputConfig oc{.name = "Main"};
         seventhslide::test::set_look(oc, {{"width_px", 800}, {"height_px", 600}});
         session.set_outputs({oc});
         main = session.focused_stack_id();
@@ -140,11 +134,8 @@ struct Show final : IStepTimer {
         std::vector<ServiceItem> rows;
         std::vector<EntryTiming> timings;
         for (const auto& p : entries) {
-            ServiceItem row;
-            row.item_id = p.entry.id;
-            row.item_type = p.entry.item_type;
-            row.data = seventhslide::signage::play_data(p.entry);
-            rows.push_back(std::move(row));
+            rows.push_back({.item_id = p.entry.id, .item_type = p.entry.item_type,
+                            .data = seventhslide::signage::play_data(p.entry)});
             timings.push_back({p.entry.id, p.starts, p.ends, p.entry.speed_ms});
         }
         if (opened) {
@@ -531,9 +522,7 @@ TEST_CASE("What else is put on a stack ends the turn of the entry it replaced", 
 TEST_CASE("Stopping clears what the schedule plays, and leaves the rest", "[signage][runner]")
 {
     Show show;
-    seventhslide::session::AutoAdvanceState operators;
-    operators.enabled = true;
-    operators.interval_ms = 5000;
+    const seventhslide::session::AutoAdvanceState operators{.enabled = true, .interval_ms = 5000};
     show.session.set_auto_advance(show.lobby, operators);
     show.entries = {image(1, 0)};
     show.play(k_second);

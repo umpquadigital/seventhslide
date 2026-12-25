@@ -33,20 +33,14 @@ namespace {
 /// A program output named ``name``, with its Base themes.
 OutputConfig program_output(const std::string& name)
 {
-    OutputConfig oc;
-    oc.id = seventhslide::model::new_program_output_id();
-    oc.name = name;
+    OutputConfig oc{.id = seventhslide::model::new_program_output_id(), .name = name};
     seventhslide::theme::seed_default_themes(oc);
     return oc;
 }
 
 SignageEntry entry(const std::string& type, json data, std::int64_t speed_ms = 8000)
 {
-    SignageEntry e;
-    e.item_type = type;
-    e.data = std::move(data);
-    e.speed_ms = speed_ms;
-    return e;
+    return {.item_type = type, .data = std::move(data), .speed_ms = speed_ms};
 }
 
 std::vector<std::string> titles(const std::vector<SignageEntry>& entries)
@@ -273,13 +267,11 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
     const auto program = repo.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
     const auto output = program.outputs.front().id;
 
-    seventhslide::model::SignageMachine lobby;
-    lobby.machine_id = "lobby";
-    lobby.name = "Lobby screen";
-    lobby.hardware.displays = {{"serial:A1", "Screen 1 · DELL", 1920, 1080}};
-    lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
-    lobby.hardware.ndi = {"CAM (1)"};
-    lobby.reported_at = "2026-11-30T09:00:00Z";
+    const seventhslide::model::SignageMachine lobby{
+        .machine_id = "lobby", .name = "Lobby screen",
+        .hardware = {.displays = {{"serial:A1", "Screen 1 · DELL", 1920, 1080}},
+                     .sound = {{"hdmi-0", "HDMI"}}, .ndi = {"CAM (1)"}},
+        .reported_at = "2026-11-30T09:00:00Z"};
     CHECK(repo.record_machine(lobby));
     CHECK(repo.machine("lobby") == lobby);
     // The same again, said later: nothing written.
@@ -385,12 +377,11 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
 TEST_CASE("A machine's hardware reads back what it has, and leaves out what it is not", "[db][signage]")
 {
     using seventhslide::model::MachineHardware;
-    MachineHardware hardware;
-    hardware.displays = {{"serial:A1", "Screen 1", 1920, 1080}};
-    hardware.sound = {{"hdmi-0", "HDMI"}};
-    hardware.capture = {{"/dev/video0", "USB Camera"}};
-    hardware.decklink = {{"0", "DeckLink Mini Monitor"}};
-    hardware.ndi = {"CAM (1)"};
+    const MachineHardware hardware{.displays = {{"serial:A1", "Screen 1", 1920, 1080}},
+                                   .sound = {{"hdmi-0", "HDMI"}},
+                                   .capture = {{"/dev/video0", "USB Camera"}},
+                                   .decklink = {{"0", "DeckLink Mini Monitor"}},
+                                   .ndi = {"CAM (1)"}};
     CHECK(MachineHardware::from_json(hardware.to_json()) == hardware);
 
     const auto odd = json{{"displays", json::array({{{"label", "no key"}}, 7, {{"key", "k"}, {"width", -3}}})},

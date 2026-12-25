@@ -25,12 +25,8 @@ namespace {
 
 OutputConfig output(std::string id, std::string name, int width, int height)
 {
-    OutputConfig oc;
-    oc.id = std::move(id);
-    oc.name = std::move(name);
-    oc.canvas_width = width;
-    oc.canvas_height = height;
-    return oc;
+    return {.id = std::move(id), .name = std::move(name), .canvas_width = width,
+            .canvas_height = height};
 }
 
 /// The library's: Main at 16:9, Foldback at 4:3.
@@ -70,10 +66,8 @@ json with_library_fields(json data)
 
 TEST_CASE("A song's copy keeps its words and leaves the library's behind", "[signage][copy]")
 {
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nline";
-    song.verse_order = "v1";
+    const seventhslide::model::Song song{.title = "Amazing Grace", .lyrics = "[V1]\nline",
+                                         .verse_order = "v1"};
     const auto copy = copied("song", with_library_fields(song.to_json()));
     CHECK(copy.at("title") == "Amazing Grace");
     CHECK(copy.at("lyrics") == "[V1]\nline");
@@ -108,11 +102,9 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
     const auto pick = [](json song) { return json{{"song", std::move(song)}}; };
 
     const auto copy_of = [&](const json& theme_map, const std::vector<OutputConfig>& to) {
-        seventhslide::model::Song song;
-        song.title = "Chips";
-        song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
-        song.verse_order = "TH1 V1 TH2 C1 TH3 V1";
-        song.theme_map = theme_map;
+        const seventhslide::model::Song song{.title = "Chips", .lyrics = "[V1]\nOne\n\n[C1]\nTwo",
+                                             .verse_order = "TH1 V1 TH2 C1 TH3 V1",
+                                             .theme_map = theme_map};
         auto copy = copy_for_program("song", song.to_json(), library, to);
         REQUIRE(copy.data);
         CHECK(copy.data->at("verse_order") == "TH1 V1 TH2 C1 TH3 V1");
@@ -188,14 +180,10 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
 
 TEST_CASE("A passage's copy keeps its version and verses", "[signage][copy]")
 {
-    seventhslide::model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 17;
-    passage.version = "KJV";
-    passage.verses = {{16, "For God so loved"}, {17, "For God sent not"}};
-    passage.theme_map = {{"main", {{"bible", "t1"}}}};
+    const seventhslide::model::BiblePassage passage{
+        .book = "John", .chapter = 3, .verse_start = 16, .verse_end = 17, .version = "KJV",
+        .theme_map = {{"main", {{"bible", "t1"}}}},
+        .verses = {{16, "For God so loved"}, {17, "For God sent not"}}};
     const auto copy = copied("bible", with_library_fields(passage.to_json()));
     CHECK_FALSE(copy.contains("theme_map"));
     const auto read = seventhslide::model::BiblePassage::from_json(copy);
@@ -215,15 +203,12 @@ TEST_CASE("Pictures, video, web pages and live sources copy what they show",
     const auto video = copied("video", seventhslide::model::playback_item_data("cd34.mp4", "Intro", true));
     CHECK(video == json{{"filename", "cd34.mp4"}, {"title", "Intro"}});
 
-    seventhslide::model::WebPage page;
-    page.name = "Countdown";
-    page.url = "https://example.com/countdown";
+    const seventhslide::model::WebPage page{.name = "Countdown",
+                                            .url = "https://example.com/countdown"};
     const auto web = copied("web", seventhslide::model::web_item_data(page));
     CHECK(web.at("url") == "https://example.com/countdown");
 
-    seventhslide::model::LiveSource source;
-    source.kind = "ndi";
-    source.name = "Stage camera";
+    const seventhslide::model::LiveSource source{.kind = "ndi", .name = "Stage camera"};
     const auto live = copied("live", seventhslide::model::live_item_data(source));
     CHECK(live == seventhslide::model::live_item_data(source));
 }
