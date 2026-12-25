@@ -80,28 +80,15 @@
   background: var(--panel-bg);
   border-right: 1px solid var(--border);
 }
-.left-panel-top {
-  flex: var(--split-top) 1 0;
+.left-panel-top, .left-panel-bottom, .panel-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
-.left-panel-bottom {
-  flex: calc(1 - var(--split-top)) 1 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border-top: 1px solid var(--border);
-}
-.panel-body {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
+.left-panel-top { flex: var(--split-top) 1 0; }
+.left-panel-bottom { flex: calc(1 - var(--split-top)) 1 0; border-top: 1px solid var(--border); }
+.panel-body { flex: 1 1 0; }
 /* A panel folded away: its title bar alone, and the other takes the rest. */
 .col-left.collapsed-top .left-panel-top,
 .col-left.collapsed-bottom .left-panel-bottom { flex: 0 0 auto; }
