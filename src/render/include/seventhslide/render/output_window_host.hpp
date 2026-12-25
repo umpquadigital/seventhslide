@@ -106,8 +106,7 @@ public:
         Unattended,
     };
 
-    explicit OutputWindowHost(QObject* parent = nullptr);
-    explicit OutputWindowHost(Kind kind, QObject* parent = nullptr);
+    explicit OutputWindowHost(Kind kind = Kind::Audience);
     ~OutputWindowHost() override;
 
     [[nodiscard]] bool preview_only() const noexcept { return kind_ == Kind::PreviewOnly; }
@@ -470,7 +469,7 @@ private:
     };
     std::map<QString, DisplaySound> display_sounds_;
     QString last_error_;
-    const Kind kind_ = Kind::Audience;
+    const Kind kind_;
 };
 
 }  // namespace seventhslide::render
