@@ -2,8 +2,8 @@
 
 // What the SessionFacade tests share: a Main output, a demo song, song theme
 // maps with a TH1 chip, a flat background theme, a style profile, a library
-// Freeform and a document store with no database. Split by controller like
-// the app (test_facade_*.cpp).
+// Freeform, John 3 looked up, a browser's rows and a document store with no
+// database. Split by controller like the app (test_facade_*.cpp).
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -121,6 +121,33 @@ inline session::StackBuildContext build_context(layout::ITextMeasurer& measurer,
     static const std::string no_licence;
     static const theme::OutputThemeMap no_picks;
     return {measurer, outputs, no_priority, no_licence, no_picks};
+}
+
+/// Put John 3:16 and 3:17 in the library as "KJV", choose that Bible and look
+/// up the chapter: both verses are listed.
+inline void choose_john_3(SessionFacade& facade)
+{
+    const std::vector<model::BibleVerse> verses{
+        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved the world"},
+        {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent not his Son"},
+    };
+    const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
+    facade.refresh_library();
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
+}
+
+/// The rows of ``browser`` as "kind:name", in order.
+[[nodiscard]] inline QStringList rows_of(const MediaBrowserModel* browser)
+{
+    QStringList out;
+    for (int row = 0; row < browser->rowCount(); ++row) {
+        const auto idx = browser->index(row);
+        out.push_back(browser->data(idx, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
+                      + browser->data(idx, MediaBrowserModel::NameRole).toString());
+    }
+    return out;
 }
 
 /// Objects on the slide the slide editor is showing.

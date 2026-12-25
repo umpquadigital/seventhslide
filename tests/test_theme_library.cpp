@@ -207,6 +207,10 @@ TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
     REQUIRE(created.ok);
     CHECK(created.theme.style == filter_theme_style(ThemeKind::Bible, style));
     CHECK(find_theme(oc, ThemeKind::Bible, created.theme.id)->style == created.theme.style);
+
+    // A Bible theme can be made the one the output shows Bibles in.
+    REQUIRE(set_category_default(oc, "bible", "theme", created.theme.id).ok);
+    CHECK(oc.category_defaults.at("bible").at("theme") == created.theme.id);
 }
 
 TEST_CASE("theme_library create/update/delete + last-theme guard", "[theme]")

@@ -60,6 +60,20 @@ namespace {
         facade.previews().fonts());
 }
 
+/// The picture of the library's Freeform tile called ``name``; empty when
+/// there is no such tile.
+[[nodiscard]] QString freeform_tile_url(SessionFacade& facade, const QString& name)
+{
+    auto* browser = facade.freeformLibrary()->browser();
+    for (int i = 0; i < browser->rowCount(); ++i) {
+        const auto ix = browser->index(i, 0);
+        if (browser->data(ix, seventhslide::app::MediaBrowserModel::NameRole).toString() == name) {
+            return browser->data(ix, seventhslide::app::MediaBrowserModel::ThumbUrlRole).toString();
+        }
+    }
+    return {};
+}
+
 }  // namespace
 
 TEST_CASE("SessionFacade says why a Freeform item from another version will not open", "[app][freeform]")
@@ -86,15 +100,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     // open must not be one nothing can remove. (The row went in under the
     // controller, so the browser is told to look again.)
     facade.freeformLibrary()->rebuild_browser();
-    auto* browser = facade.freeformLibrary()->browser();
-    bool listed = false;
-    for (int r = 0; r < browser->rowCount(); ++r) {
-        listed = listed
-            || browser->data(browser->index(r), seventhslide::app::MediaBrowserModel::NameRole)
-                       .toString()
-                == QStringLiteral("Newer");
-    }
-    CHECK(listed);
+    CHECK(rows_of(facade.freeformLibrary()->browser()).contains(QStringLiteral("file:Newer")));
     REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(id).has_value());
 }
@@ -210,41 +216,13 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     const auto nested = facade.freeformLibrary()->createFreeform(QStringLiteral("Nested Card"));
     REQUIRE(nested >= 0);
 
-    bool found_nested = false;
-    bool found_root = false;
-    for (int i = 0; i < facade.freeformLibrary()->browser()->rowCount(); ++i) {
-        const auto ix = facade.freeformLibrary()->browser()->index(i, 0);
-        const auto kind = facade.freeformLibrary()->browser()
-                              ->data(ix, seventhslide::app::MediaBrowserModel::KindRole)
-                              .toString();
-        const auto name = facade.freeformLibrary()->browser()
-                              ->data(ix, seventhslide::app::MediaBrowserModel::NameRole)
-                              .toString();
-        if (kind == QStringLiteral("file") && name == QStringLiteral("Nested Card")) {
-            found_nested = true;
-            const auto thumb = facade.freeformLibrary()->browser()
-                                   ->data(ix, seventhslide::app::MediaBrowserModel::ThumbUrlRole)
-                                   .toString();
-            REQUIRE(thumb.contains(QStringLiteral("image://freeformthumb/")));
-        }
-        if (name == QStringLiteral("Root Card")) {
-            found_root = true;
-        }
-    }
-    REQUIRE(found_nested);
-    REQUIRE_FALSE(found_root);
+    const auto rows = [&facade] { return rows_of(facade.freeformLibrary()->browser()); };
+    REQUIRE(rows() == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Nested Card")});
+    REQUIRE(freeform_tile_url(facade, QStringLiteral("Nested Card"))
+                .contains(QStringLiteral("image://freeformthumb/")));
 
     facade.freeformLibrary()->setSearch(QStringLiteral("nope"));
-    int files = 0;
-    for (int i = 0; i < facade.freeformLibrary()->browser()->rowCount(); ++i) {
-        const auto ix = facade.freeformLibrary()->browser()->index(i, 0);
-        if (facade.freeformLibrary()->browser()->data(ix, seventhslide::app::MediaBrowserModel::KindRole)
-                .toString()
-            == QStringLiteral("file")) {
-            ++files;
-        }
-    }
-    REQUIRE(files == 0);
+    REQUIRE(rows().isEmpty());
     facade.freeformLibrary()->setSearch(QString());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
@@ -254,16 +232,7 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     REQUIRE(facade.freeformLibrary()->deleteItems({}, {folder}).isEmpty());
     REQUIRE_FALSE(facade.freeform_repo()->get_item(static_cast<std::int64_t>(nested)));
     facade.freeformLibrary()->setFolder(-1);
-    found_root = false;
-    for (int i = 0; i < facade.freeformLibrary()->browser()->rowCount(); ++i) {
-        const auto ix = facade.freeformLibrary()->browser()->index(i, 0);
-        if (facade.freeformLibrary()->browser()->data(ix, seventhslide::app::MediaBrowserModel::NameRole)
-                .toString()
-            == QStringLiteral("Root Card")) {
-            found_root = true;
-        }
-    }
-    REQUIRE(found_root);
+    REQUIRE(rows().contains(QStringLiteral("file:Root Card")));
 }
 
 TEST_CASE("A Freeform item named with blanks or tags alone is stored as Untitled", "[app][freeform]")
@@ -785,22 +754,6 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(finish_preview(slides->prepare_preview(output, QSize(64, 36), slide_id)).isNull());
 }
 
-namespace {
-
-QString freeform_tile_url(SessionFacade& facade, const QString& name)
-{
-    auto* browser = facade.freeformLibrary()->browser();
-    for (int i = 0; i < browser->rowCount(); ++i) {
-        const auto ix = browser->index(i, 0);
-        if (browser->data(ix, seventhslide::app::MediaBrowserModel::NameRole).toString() == name) {
-            return browser->data(ix, seventhslide::app::MediaBrowserModel::ThumbUrlRole).toString();
-        }
-    }
-    return {};
-}
-
-} // namespace
-
 TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in every run",
           "[app][freeform][thumbs]")
 {
@@ -1218,57 +1171,24 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    facade.set_outputs({make_main()});
     facade.fonts()->set_may_reload([] { return true; });
 
-    // Every text theme in a font whose row has come and whose file has not.
+    // The Bible theme in a font whose row has come and whose file has not.
     seventhslide::app::FontStore store(*facade.open_library().database(), facade.media_root());
     const auto added = store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
     REQUIRE(added.faces.size() == 1);
     const auto path = "fonts/" + added.faces.front().filename;
     std::filesystem::remove(facade.media_root() / path);
     facade.fonts()->library_fonts_changed();
-    const auto tid = facade.library_show().themes()
-                         ->create(QStringLiteral("Main"), QStringLiteral("bible"), QStringLiteral("Fonty"))
-                         .value(QStringLiteral("id"))
-                         .toString();
-    REQUIRE_FALSE(tid.isEmpty());
-    REQUIRE(facade.library_show().themes()
-                ->setDefault(QStringLiteral("Main"), QStringLiteral("bible"), QStringLiteral("theme"), tid)
-                .isEmpty());
-    auto outputs = facade.library_show().session().outputs();
-    REQUIRE_FALSE(outputs.empty());
-    REQUIRE_FALSE(outputs.front().bible_themes.empty());
-    for (auto& theme : outputs.front().bible_themes) {
-        std::vector<nlohmann::json*> open{&theme.style};
-        while (!open.empty()) {
-            auto* value = open.back();
-            open.pop_back();
-            if (value->is_object()) {
-                for (auto& [key, item] : value->items()) {
-                    if (key == "font_family") {
-                        item = "SSFixture Sans";
-                    } else {
-                        open.push_back(&item);
-                    }
-                }
-            } else if (value->is_array()) {
-                for (auto& item : *value) {
-                    open.push_back(&item);
-                }
-            }
-        }
+    auto design = seventhslide::theme::default_elements();
+    for (auto& element : design.bible) {
+        element.object.font_family = "SSFixture Sans";
     }
-    facade.set_outputs(outputs);
+    auto main = make_main();
+    seventhslide::test::use_design(main, design);
+    facade.set_outputs({main});
 
-    using seventhslide::model::BibleVerse;
-    std::vector<BibleVerse> verses{
-        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved the world"},
-    };
-    const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
-    facade.refresh_library();
-    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    choose_john_3(facade);
 
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 100}}});
@@ -1325,15 +1245,7 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
 
-    using seventhslide::model::BibleVerse;
-    std::vector<BibleVerse> verses{
-        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved the world"},
-        {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent not his Son"},
-    };
-    const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
-    facade.refresh_library();
-    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    choose_john_3(facade);
 
     REQUIRE(facade.saveBibleAsFreeform(16, 17, QStringLiteral("John 3:16-17 (edit)")).isEmpty());
     const auto id = newest_freeform(facade);
