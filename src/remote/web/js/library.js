@@ -503,6 +503,7 @@ function goUp() {
 
 export function wireLibrary() {
   lib.kind = savedKind();
+  syncLibToolbar();
   let searchTimer = null;
   $('libSearch').addEventListener('input', (e) => {
     lib.queries[lib.kind] = e.target.value;

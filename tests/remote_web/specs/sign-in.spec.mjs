@@ -118,12 +118,14 @@ async function droppableSockets(page) {
 
 const openCount = (sockets) => sockets.filter((s) => s.open).length;
 
+// The answer to a read whose token has ended.
+const ended = { status: 401, contentType: 'application/json',
+  body: '{"error":"unauthorized","code":"unauthorized"}' };
+
 // One read refused as though the token had ended (it has not), which asks
 // for the PIN.
 async function refuseOneRead(remote) {
-  await remote.page.route(/\/api\/v1\/library\//, (route) => route.fulfill({
-    status: 401, contentType: 'application/json', body: '{"error":"unauthorized","code":"unauthorized"}',
-  }), { times: 1 });
+  await remote.page.route(/\/api\/v1\/library\//, (route) => route.fulfill(ended), { times: 1 });
   await remote.librarySearch.fill('grace');
   await expect(remote.gate).toBeVisible();
 }
@@ -181,6 +183,36 @@ test('a reconnect answered after signing in again keeps the device signed in', a
   await expect(remote.gate).toBeHidden();
   await expect(remote.appRoot).toBeVisible();
   expect(openCount(sockets)).toBe(1);
+});
+
+test('a reference is looked up again once signing in again has connected', async ({ remotePage: remote }) => {
+  const { page } = remote;
+  let sockets = 0;
+  let open;
+  const held = new Promise((resolve) => { open = resolve; });
+  await page.routeWebSocket(/\/ws/, async (ws) => {
+    sockets += 1;
+    if (sockets === 2) await held;
+    ws.connectToServer();
+  });
+  await remote.signIn();
+  await remote.showLibrary('Bibles');
+  await remote.bibleReference.fill('John 3');
+  await expect(remote.verses).toHaveCount(3);
+  await remote.showLibrary('Songs');
+  await page.route(/\/api\/v1\/library\/bibles\?/, (route) => route.fulfill(ended), { times: 1 });
+  // The PIN page comes up at once and hides the tab.
+  await remote.libraryTab('Bibles').click();
+
+  // Signed in, and its socket slow to open.
+  await expect(remote.gate).toBeVisible();
+  await remote.pin.fill(remote.app.fixture.pin);
+  await remote.connect.click();
+  await expect(remote.appRoot).toBeVisible();
+  await remote.letPass(500);
+  expect(await remote.toasts.count()).toBe(0);
+  open();
+  await expect(remote.verses).toHaveCount(3);
 });
 
 test('a connection that goes silent shows Reconnecting and connects again', async ({ remotePage: remote }) => {
