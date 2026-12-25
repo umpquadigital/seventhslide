@@ -233,7 +233,7 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
     {
         REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
         CHECK(edit->property("dirty").toBool());
-        CHECK(edit->objects()->hasSelection());
+        CHECK_FALSE(edit->objects()->selectedIds().isEmpty());
         CHECK(edit->objects()->selectedType() == QStringLiteral("text"));
         const auto objects = edit->objects()->canvasObjects();
         REQUIRE(objects.size() == 1);

@@ -285,7 +285,7 @@ TEST_CASE("SessionFacade Freeform editor save writes document", "[app][freeform]
     REQUIRE(edit->active());
     REQUIRE(edit->setName(QStringLiteral("Welcome")).isEmpty());
     REQUIRE(add_text(facade, QStringLiteral("Hello {title}")).isEmpty());
-    REQUIRE(edit->objects()->hasSelection());
+    REQUIRE_FALSE(edit->objects()->selectedIds().isEmpty());
     REQUIRE(edit->fields()->add(QStringLiteral("title")).isEmpty());
     REQUIRE(edit->fields()->set(QStringLiteral("title"), QStringLiteral("Sunday")).isEmpty());
     REQUIRE(edit->slides()->list()->rowCount() == 1);
@@ -429,7 +429,7 @@ TEST_CASE("The slide editor runs on any document store", "[app][freeform]")
 
         REQUIRE(edit.objects()->insert(QStringLiteral("text")).isEmpty());
         REQUIRE(edit.dirty());
-        REQUIRE(edit.objects()->hasSelection());
+        REQUIRE_FALSE(edit.objects()->selectedIds().isEmpty());
 
         REQUIRE(edit.save().isEmpty());
         // The store was handed the edited document, and the session closed.

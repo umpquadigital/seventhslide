@@ -333,11 +333,6 @@ QVariantMap SlideObjectsSession::ranges() const
     return to_qvariant(freeform::object_property_ranges(obj ? *obj : freeform::Object{})).toMap();
 }
 
-bool SlideObjectsSession::hasSelection() const
-{
-    return !selectedIds().isEmpty();
-}
-
 QString SlideObjectsSession::selectedType() const
 {
     const auto* obj = owner_.canvas_open() ? canvas_->selected_object() : nullptr;

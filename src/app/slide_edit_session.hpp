@@ -95,7 +95,6 @@ class SlideObjectsSession final : public QObject {
     /// The first selected object's values, or a new object's with nothing
     /// selected: what the ribbon and the sidebar show.
     Q_PROPERTY(QVariantMap selection READ selection NOTIFY selectionChanged)
-    Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedType READ selectedType NOTIFY selectionChanged)
     /// Which controls change how the selected object paints, by
     /// theme::ObjectControls' names (runs, weight, font, color, align, fit,
@@ -199,7 +198,6 @@ public:
     [[nodiscard]] bool selectionLocked() const;
     [[nodiscard]] bool canPaste() const;
     [[nodiscard]] QVariantMap selection() const;
-    [[nodiscard]] bool hasSelection() const;
     [[nodiscard]] QString selectedType() const;
     [[nodiscard]] QVariantMap supports() const;
     [[nodiscard]] QVariantMap ranges() const;
@@ -564,8 +562,7 @@ class SlideThemeSession final : public QObject {
     /// The span each number in ``settings`` is held to, by its key: {min,
     /// max} (theme::theme_behavior_ranges).
     Q_PROPERTY(QVariantMap settingRanges READ settingRanges CONSTANT)
-    /// What Insert offers for the context: {id, label, icon, type, binding,
-    /// menu}, ``menu`` naming a palette the entry picks from.
+    /// What Insert offers for the context: {id, type, binding}.
     Q_PROPERTY(QVariantList insertKinds READ insertKinds NOTIFY changed)
 
 public:

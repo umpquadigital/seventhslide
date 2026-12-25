@@ -156,7 +156,7 @@ QtObject {
 
     // ---- the selection ---------------------------------------------------
     readonly property var sel: state.edit ? state.edit.objects.selection : ({})
-    readonly property bool hasSel: !!(state.edit && state.edit.objects.hasSelection)
+    readonly property bool hasSel: state.selCount > 0
     readonly property int selCount: state.edit ? state.edit.objects.selectedIds.length : 0
     readonly property bool hasSingleSel: state.selCount === 1
     readonly property string selType: state.edit ? state.edit.objects.selectedType : ""

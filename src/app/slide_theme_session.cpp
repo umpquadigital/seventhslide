@@ -22,21 +22,13 @@ namespace seventhslide::app {
 
 namespace {
 
-[[nodiscard]] QVariantMap insert_kind(const char* id, const QString& label, const char* icon,
-                                      const char* type, const char* binding,
-                                      const char* menu = nullptr)
+[[nodiscard]] QVariantMap insert_kind(const char* id, const char* type, const char* binding)
 {
-    QVariantMap m{
+    return {
         {QStringLiteral("id"), QString::fromUtf8(id)},
-        {QStringLiteral("label"), label},
-        {QStringLiteral("icon"), QString::fromUtf8(icon)},
         {QStringLiteral("type"), QString::fromUtf8(type)},
         {QStringLiteral("binding"), QString::fromUtf8(binding)},
     };
-    if (menu != nullptr) {
-        m.insert(QStringLiteral("menu"), QString::fromUtf8(menu));
-    }
-    return m;
 }
 
 }  // namespace
@@ -261,34 +253,34 @@ QVariantList SlideThemeSession::insertKinds() const
             return el.binding == binding;
         });
     };
-    out.push_back(insert_kind("text", tr("Text box"), "textBox", "text", "static"));
+    out.push_back(insert_kind("text", "text", "static"));
     if (ctx == theme::ElementContext::Song && !has(theme::ElementBinding::Lyrics)) {
-        out.push_back(insert_kind("lyrics", tr("Lyrics box"), "song", "text", "lyrics"));
+        out.push_back(insert_kind("lyrics", "text", "lyrics"));
     }
     if (theme::binding_fits_context(*ctx, theme::ElementBinding::Upcoming)) {
-        out.push_back(insert_kind("upcoming", tr("Upcoming lines"), "advance", "text", "upcoming"));
+        out.push_back(insert_kind("upcoming", "text", "upcoming"));
     }
     if (ctx == theme::ElementContext::Bible && !has(theme::ElementBinding::BibleText)) {
-        out.push_back(insert_kind("bible_text", tr("Bible box"), "bible", "text", "bible_text"));
+        out.push_back(insert_kind("bible_text", "text", "bible_text"));
     }
-    out.push_back(insert_kind("image", tr("Picture"), "image", "image", "static"));
-    out.push_back(insert_kind("shape", tr("Shape"), "shape", "shape", "static", "shape"));
+    out.push_back(insert_kind("image", "image", "static"));
+    out.push_back(insert_kind("shape", "shape", "static"));
     if (theme::binding_fits_context(*ctx, theme::ElementBinding::Indicator)) {
-        out.push_back(insert_kind("indicator", tr("Indicator"), "indicator", "indicator", "indicator"));
+        out.push_back(insert_kind("indicator", "indicator", "indicator"));
     }
-    out.push_back(insert_kind("clock", tr("Clock"), "clock", "clock", "static"));
+    out.push_back(insert_kind("clock", "clock", "static"));
     if (ctx == theme::ElementContext::Video) {
-        out.push_back(insert_kind("countdown", tr("Video countdown"), "clock", "clock", "countdown"));
+        out.push_back(insert_kind("countdown", "clock", "countdown"));
     }
     if ((ctx == theme::ElementContext::Video || ctx == theme::ElementContext::Live)
         && !has(theme::ElementBinding::VideoArea)) {
-        out.push_back(insert_kind("video_area", tr("Video area"), "video", "image", "video_area"));
+        out.push_back(insert_kind("video_area", "image", "video_area"));
     }
     if (ctx == theme::ElementContext::Image && !has(theme::ElementBinding::ImageArea)) {
-        out.push_back(insert_kind("image_area", tr("Image area"), "image", "image", "image_area"));
+        out.push_back(insert_kind("image_area", "image", "image_area"));
     }
     if (ctx == theme::ElementContext::Web && !has(theme::ElementBinding::WebArea)) {
-        out.push_back(insert_kind("web_area", tr("Web area"), "globe", "image", "web_area"));
+        out.push_back(insert_kind("web_area", "image", "web_area"));
     }
     return out;
 }
