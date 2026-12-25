@@ -82,14 +82,17 @@ void StreamMix::push(std::int64_t stream, const float* frames, std::size_t count
                 s.last_push = frames_read_;
             }
         }
-        if (source == nullptr) {
-            if (streams_.size() >= k_max_streams) {
-                return;
-            }
-            // Made here, on the sender's side, never on the audio thread.
-            streams_.push_back({stream, std::make_unique<StreamSource>(), frames_read_});
-            source = streams_.back().source.get();
+        if (source == nullptr && streams_.size() >= k_max_streams) {
+            return;
         }
+    }
+    if (source == nullptr) {
+        // Made before the lock is taken: the audio thread waits for that lock.
+        // Only the sender adds streams, so it is still missing.
+        auto made = std::make_unique<StreamSource>();
+        source = made.get();
+        std::lock_guard lock(mu_);
+        streams_.push_back({stream, std::move(made), frames_read_});
     }
     // Only the sender removes streams, so ``source`` outlives the lock.
     source->push(frames, count, rate);
