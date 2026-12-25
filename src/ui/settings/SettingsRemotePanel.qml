@@ -296,13 +296,9 @@ ScrollPage {
         }
     }
     // Why none can be made or revoked now.
-    Text {
-        visible: panel.dialog.tokensHeld.length > 0
+    NoteText {
         width: panel.columnWidth
         topPadding: 12
-        wrapMode: Text.WordWrap
         text: panel.dialog.tokensHeld
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
     }
 }

@@ -49,14 +49,9 @@ Item {
                        + "gets a copy. Only add fonts you have the right to share.")
         }
 
-        Text {
-            Layout.fillWidth: true
+        NoteText {
             Layout.topMargin: -8
-            visible: panel.held.length > 0
             text: panel.held
-            wrapMode: Text.WordWrap
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
         }
 
         // The search, the trash and Add fonts, over the well.

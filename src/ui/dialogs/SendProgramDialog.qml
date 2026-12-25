@@ -125,14 +125,10 @@ AppDialog {
             }
         }
     }
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         visible: root.plan.destinations.length === 0
-        wrapMode: Text.WordWrap
         text: qsTr("The machine has no destinations yet. Add its screens and other destinations "
                    + "in Settings › Signage, with Edit.")
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
     }
 
     // The live sources the machine shows with a device of its own.

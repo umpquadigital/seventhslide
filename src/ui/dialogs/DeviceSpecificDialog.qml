@@ -50,12 +50,9 @@ AppDialog {
         }
     }
 
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         visible: root.taken
         text: qsTr("One by that name is saved already.")
         color: Style.textDanger
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }

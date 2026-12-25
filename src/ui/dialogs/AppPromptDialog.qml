@@ -62,13 +62,9 @@ AppDialog {
     // Nothing typed is nothing to accept, by the button or by Enter.
     acceptEnabled: root.trimmedValue.length > 0
 
-    Text {
-        Layout.fillWidth: true
-        visible: root.label.length > 0
+    NoteText {
         text: root.label
         color: Style.textMuted
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.WordWrap
     }
 
     DialogField {

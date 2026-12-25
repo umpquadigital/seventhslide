@@ -158,15 +158,10 @@ ColumnLayout {
     }
 
     // Why the address typed was not gone to, until it is typed again.
-    Text {
+    NoteText {
         objectName: "webAddressProblem"
-        Layout.fillWidth: true
         Layout.bottomMargin: 3
-        visible: addressRow.problem.length > 0
         text: addressRow.problem
-        textFormat: Text.PlainText
         color: Style.textDanger
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }

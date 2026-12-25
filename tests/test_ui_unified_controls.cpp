@@ -141,6 +141,7 @@ Window {
         Ui.FormRow { width: 500; label: "<b>row"; hint: "<b>row hint" }
         Ui.IconToggleRow { width: 500; icon: "check"; label: "<b>toggle" }
         Ui.MenuItemRow { width: 200; label: "<b>entry"; shortcut: "<b>beside" }
+        Ui.NoteText { width: 500; text: "<b>note" }
         Ui.PageHeader { width: 500; title: "<b>page" }
         Ui.PickTile { width: 200; name: "<b>tile" }
         Ui.SearchFilterField { width: 300; filtering: true; filterLabel: "<b>filter" }
@@ -158,7 +159,7 @@ Window {
     QStringList shown = seventhslide::test::marks_as_written(window->contentItem());
     shown.replaceInStrings(QStringLiteral("<b>"), QString());
     CHECK(shown.join(QLatin1Char(',')).toStdString()
-          == "badge,picked,hint,row,row hint,toggle,entry,beside,page,tile,filter,section,"
+          == "badge,picked,hint,row,row hint,toggle,entry,beside,note,page,tile,filter,section,"
              "stack,cell,tag,pane,error,dialog,dragged");
 }
 
