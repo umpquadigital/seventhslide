@@ -172,15 +172,12 @@ std::optional<Playing> Playing::from_json(const json& j)
     if (!j.is_object()) {
         return std::nullopt;
     }
-    const auto text = [&](const char* key) {
-        const auto it = j.find(key);
-        return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
-    };
-    Playing out{text("library"),     text("edition"), text("program"), text("name"), text("from"),
-                text("from_name"),   text("received_at"), text("send"), text("sent_at")};
+    using seventhslide::json::str_or;
+    Playing out{str_or(j, "library"),     str_or(j, "edition"), str_or(j, "program"),
+                str_or(j, "name"),        str_or(j, "from"),    str_or(j, "from_name"),
+                str_or(j, "received_at"), str_or(j, "send"),    str_or(j, "sent_at")};
     // The edition names a folder here: 64 lower-case hex digits, nothing else.
-    const bool hex = out.edition.size() == 64 && std::ranges::all_of(out.edition, util::is_lower_hex_digit);
-    if (!sync::is_library_uid(out.library) || !hex) {
+    if (!sync::is_library_uid(out.library) || !sync::is_part_name(out.edition)) {
         return std::nullopt;
     }
     return out;
