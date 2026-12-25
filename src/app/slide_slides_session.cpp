@@ -266,8 +266,8 @@ void SlideSlidesSession::ensure_preview_build() const
     preview_build_dirty_ = false;
 }
 
-PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_index,
-                                               const QSize& size, const QString& slide_id) const
+PreviewJob SlideSlidesSession::prepare_preview(const QString& output, const QSize& size,
+                                               const QString& slide_id) const
 {
     if (!owner_.freeform_mode()) {
         return {};
@@ -278,20 +278,15 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_
     if (deck == nullptr) {
         deck = editor.current_deck();
     }
-    int resolved = slide_index;
-    if (!slide_id.isEmpty() && deck != nullptr) {
-        const auto want = slide_id.toStdString();
-        resolved = -1;
-        for (int i = 0; i < deck->slide_count(); ++i) {
-            if (deck->slides[static_cast<std::size_t>(i)].id == want) {
-                resolved = i;
-                break;
-            }
-        }
-    }
-    if (resolved < 0) {
+    if (deck == nullptr) {
         return {};
     }
+    const auto slide =
+        std::ranges::find(deck->slides, slide_id.toStdString(), &freeform::Slide::id);
+    if (slide == deck->slides.end()) {
+        return {};
+    }
+    const auto slide_index = static_cast<int>(slide - deck->slides.begin());
     const auto& outputs = owner_.session_->outputs();
     const auto oc = std::find_if(outputs.begin(), outputs.end(),
                                  [&](const model::OutputConfig& o) { return o.id == output_id; });
@@ -317,7 +312,7 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_
     if (max_edge > 512) {
         want = want.scaled(512, 512, Qt::KeepAspectRatio);
     }
-    return {.lay_out = [shared, output_id, canvas, resolved, want,
+    return {.lay_out = [shared, output_id, canvas, slide_index, want,
                         &previews = owner_.previews_]() -> std::optional<render::StillPaint> {
         std::call_once(shared->once, [&] {
             shared->result = build_freeform_slides(*shared->document, {shared->output},
@@ -325,7 +320,7 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_
         });
         for (const auto& rt : shared->result.outputs) {
             if (rt.output_id == output_id) {
-                return freeform_slide_still(rt, canvas, resolved, want, previews);
+                return freeform_slide_still(rt, canvas, slide_index, want, previews);
             }
         }
         return std::nullopt;

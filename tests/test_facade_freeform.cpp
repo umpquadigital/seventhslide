@@ -707,11 +707,13 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(url.contains(QStringLiteral("id=")));
     REQUIRE(url.contains(QStringLiteral("v=")));
     REQUIRE_FALSE(url.contains(QStringLiteral("slide=")));
-    const QImage img = finish_preview(slides->prepare_preview(
-        QString::fromStdString(edit->freeform_editor().output_id()), 0, QSize(160, 90)));
+    const auto output = QString::fromStdString(edit->freeform_editor().output_id());
+    const auto slide_id = slides->currentId();
+    const QImage img = finish_preview(slides->prepare_preview(output, QSize(160, 90), slide_id));
     REQUIRE_FALSE(img.isNull());
     REQUIRE(img.width() == 160);
     REQUIRE(img.height() == 90);
+    CHECK(finish_preview(slides->prepare_preview(output, QSize(160, 90), QStringLiteral("gone"))).isNull());
 
     const auto object_id = objects->selection().value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(object_id.isEmpty());
@@ -755,7 +757,7 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(thumb(-1).isEmpty());
     edit->cancel();
     REQUIRE(thumb(0).isEmpty());
-    REQUIRE(finish_preview(slides->prepare_preview(QStringLiteral("Main"), 0, QSize(64, 36))).isNull());
+    REQUIRE(finish_preview(slides->prepare_preview(output, QSize(64, 36), slide_id)).isNull());
 }
 
 namespace {

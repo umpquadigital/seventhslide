@@ -337,9 +337,9 @@ public:
     /// An editor-draft thumbnail (not the live session), prepared here and
     /// painted by whoever finishes it (see preview_job.hpp); empty if nothing
     /// is open. ``output`` is an output id picking the deck (empty = the one
-    /// being edited); ``slide_id`` selects by stable id when set.
-    [[nodiscard]] PreviewJob prepare_preview(const QString& output, int slide_index,
-                                             const QSize& size, const QString& slide_id = {}) const;
+    /// being edited); ``slide_id`` names the slide.
+    [[nodiscard]] PreviewJob prepare_preview(const QString& output, const QSize& size,
+                                             const QString& slide_id) const;
 
 signals:
     void changed();
