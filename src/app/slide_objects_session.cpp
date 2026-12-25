@@ -18,10 +18,12 @@
 #include <seventhslide/freeform/paint.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/layout/chords.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <QTime>
 
@@ -688,6 +690,34 @@ bool SlideObjectsSession::canUngroup() const
 bool SlideObjectsSession::selectionLocked() const
 {
     return canvas_->selection_locked();
+}
+
+bool SlideObjectsSession::selectionSuperscript() const
+{
+    const auto* obj = owner_.canvas_open() ? canvas_->selected_object() : nullptr;
+    if (obj == nullptr || obj->type != canvas::ObjectType::Text) {
+        return false;
+    }
+    std::string markup = obj->text;
+    const auto& editor = owner_.freeform_;
+    if (const auto* box = editor.selected_item(); box != nullptr && box->cue_linked) {
+        markup = freeform::linked_snapshot_markup(editor.document(), *editor.current_deck(),
+                                                  editor.slide_index(), *box);
+    }
+    bool words = false;
+    for (const auto& line : model::parse_markup_lines(markup)) {
+        for (const auto& run : line) {
+            // The space between two cues on one line has no style.
+            if (util::trim(run.text).empty()) {
+                continue;
+            }
+            if (run.style.baseline_rise_pct <= 0) {
+                return false;
+            }
+            words = true;
+        }
+    }
+    return words;
 }
 
 bool SlideObjectsSession::canPaste() const
