@@ -180,7 +180,7 @@ public:
     /// Throws ``std::runtime_error``, in words for the person at the machine,
     /// when another machine runs with the same data folder, or the folder,
     /// the key or a port cannot be had.
-    explicit Machine(MachineOptions options, QObject* parent = nullptr);
+    explicit Machine(MachineOptions options);
     ~Machine() override;
 
     [[nodiscard]] const sync::Identity& identity() const noexcept { return node_->identity(); }

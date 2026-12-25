@@ -13,9 +13,8 @@
 
 namespace seventhslide::app {
 
-MediaThumbWarmer::MediaThumbWarmer(const OpenLibrary& library, QObject* parent)
-    : QObject(parent)
-    , library_(library)
+MediaThumbWarmer::MediaThumbWarmer(const OpenLibrary& library)
+    : library_(library)
 {
     // Two cores are left for what is live, where there are more than two, and
     // four large pictures at once are memory enough.

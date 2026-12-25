@@ -9,7 +9,7 @@
 
 namespace seventhslide::machine {
 
-MachineController::MachineController(Machine& machine, QObject* parent) : QObject(parent), machine_(machine)
+MachineController::MachineController(Machine& machine) : machine_(machine)
 {
     connect(&machine_, &Machine::changed, this, &MachineController::changed);
     relock_.setSingleShot(true);

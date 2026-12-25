@@ -27,10 +27,8 @@ namespace {
 SourceRouting::SourceRouting(const session::Session& session,
                              audio::Mixer* mixer,
                              std::string provider,
-                             std::string sound_type,
-                             QObject* parent)
-    : QObject(parent)
-    , session_(session)
+                             std::string sound_type)
+    : session_(session)
     , mixer_(mixer)
     , provider_(std::move(provider))
     , sound_type_(std::move(sound_type))

@@ -13,7 +13,7 @@ constexpr int k_soon_ms = 300;
 
 }  // namespace
 
-EditionComparer::EditionComparer(EditionMaker& maker, QObject* parent) : QObject(parent), maker_(maker)
+EditionComparer::EditionComparer(EditionMaker& maker) : maker_(maker)
 {
     soon_.setSingleShot(true);
     soon_.setInterval(k_soon_ms);

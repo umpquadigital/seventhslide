@@ -181,8 +181,8 @@ std::optional<Playing> Playing::from_json(const json& j)
     return out;
 }
 
-Machine::Machine(MachineOptions options, QObject* parent)
-    : QObject(parent), options_(std::move(options)), held_file_(options_.data / k_held_filename), pin_file_(options_.data / k_pin_filename)
+Machine::Machine(MachineOptions options)
+    : options_(std::move(options)), held_file_(options_.data / k_held_filename), pin_file_(options_.data / k_pin_filename)
 {
     const auto shown = options_.data.string();
     std::error_code ec;

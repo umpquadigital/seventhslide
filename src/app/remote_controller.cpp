@@ -60,9 +60,8 @@ QVariantMap failed(const QString& error)
 
 }  // namespace
 
-RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
-    : QObject(parent)
-    , facade_(facade)
+RemoteController::RemoteController(SessionFacade& facade)
+    : facade_(facade)
     , bridge_(facade)
     , server_(bridge_, this)
     , events_(facade,

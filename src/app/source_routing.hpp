@@ -55,8 +55,7 @@ public:
     SourceRouting(const session::Session& session,
                   audio::Mixer* mixer,
                   std::string provider,
-                  std::string sound_type,
-                  QObject* parent = nullptr);
+                  std::string sound_type);
     /// Takes every sound off the mixer: the sources must outlive this.
     ~SourceRouting() override;
 

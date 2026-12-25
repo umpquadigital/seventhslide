@@ -34,7 +34,7 @@ public:
     };
 
     /// Compares with what ``maker``, which outlives it, makes.
-    explicit EditionComparer(EditionMaker& maker, QObject* parent = nullptr);
+    explicit EditionComparer(EditionMaker& maker);
 
     /// What each machine was sent, by machine: those of programs the library
     /// has.

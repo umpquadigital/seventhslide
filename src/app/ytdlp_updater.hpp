@@ -100,7 +100,7 @@ public:
     /// Far more than any build of yt-dlp.
     static constexpr qint64 k_max_build_bytes = 200LL * 1024 * 1024;
 
-    YtdlpUpdater(ToolsController& tools, QObject* parent = nullptr);
+    explicit YtdlpUpdater(ToolsController& tools);
     ~YtdlpUpdater() override;
 
     /// Fetch releases from ``base`` (a folder URL, ending in /) instead (tests).

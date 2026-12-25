@@ -55,7 +55,7 @@ class RemoteController : public QObject {
     Q_PROPERTY(QString tokensHeld READ tokensHeld NOTIFY tokensChanged)
 
 public:
-    explicit RemoteController(SessionFacade& facade, QObject* parent = nullptr);
+    explicit RemoteController(SessionFacade& facade);
 
     [[nodiscard]] bool running() const { return server_.running(); }
     [[nodiscard]] QString lastError() const { return server_.last_error(); }

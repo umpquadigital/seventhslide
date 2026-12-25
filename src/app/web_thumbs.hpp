@@ -43,7 +43,7 @@ public:
     /// The longest edge a thumbnail is kept at.
     static constexpr int k_max_edge = 512;
 
-    explicit WebThumbs(ThumbsDir dir, QObject* parent = nullptr);
+    explicit WebThumbs(ThumbsDir dir);
     ~WebThumbs() override;
 
     /// How pages are drawn; without one, none get a thumbnail.

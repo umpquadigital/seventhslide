@@ -152,7 +152,7 @@ public:
         cannot,
     };
 
-    explicit MachineUpdater(Options options, QObject* parent = nullptr);
+    explicit MachineUpdater(Options options);
     ~MachineUpdater() override;
 
     /// Check now: a check already under way is the one asked for.

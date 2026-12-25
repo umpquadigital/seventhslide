@@ -42,9 +42,8 @@ QString release_tag(const QUrl& url)
 
 } // namespace
 
-YtdlpUpdater::YtdlpUpdater(ToolsController& tools, QObject* parent)
-    : QObject(parent)
-    , tools_(tools)
+YtdlpUpdater::YtdlpUpdater(ToolsController& tools)
+    : tools_(tools)
     , network_(new QNetworkAccessManager(this))
     , base_(QString::fromLatin1(k_release_base))
 {
