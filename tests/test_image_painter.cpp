@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -24,6 +25,7 @@
 #include <cstdlib>
 #include <filesystem>
 
+using seventhslide::canvas::ObjectType;
 using seventhslide::model::static_media_url;
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::media_area_rect;
@@ -36,6 +38,7 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneObject;
 
 using seventhslide::test::nearly_rgb;
+using seventhslide::test::placed;
 
 namespace {
 
@@ -49,12 +52,7 @@ seventhslide::render::SceneResources with_cache(BackgroundImageCache& cache)
 
 seventhslide::canvas::Object shape_box(double x, double y, double w, double h, const char* fill)
 {
-    seventhslide::canvas::Object sh;
-    sh.type = seventhslide::canvas::ObjectType::Shape;
-    sh.x = x;
-    sh.y = y;
-    sh.w = w;
-    sh.h = h;
+    auto sh = placed(ObjectType::Shape, x, y, w, h);
     sh.fill.color = fill;
     return sh;
 }
@@ -64,12 +62,7 @@ seventhslide::canvas::Object shape_box(double x, double y, double w, double h, c
 seventhslide::canvas::Object image_box(double x, double y, double w, double h, const char* file,
                                        const char* url, const char* fit)
 {
-    seventhslide::canvas::Object img;
-    img.type = seventhslide::canvas::ObjectType::Image;
-    img.x = x;
-    img.y = y;
-    img.w = w;
-    img.h = h;
+    auto img = placed(ObjectType::Image, x, y, w, h);
     img.filename = file;
     img.object_fit = fit;
     REQUIRE(seventhslide::canvas::object_media_url(img) == std::string(url));
@@ -275,12 +268,7 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
 
     // A text object with a frame: the scene carries the object for the frame
     // and the laid-out box for the words.
-    seventhslide::canvas::Object text;
-    text.type = seventhslide::canvas::ObjectType::Text;
-    text.x = 20;
-    text.y = 20;
-    text.w = 160;
-    text.h = 60;
+    auto text = placed(ObjectType::Text, 20, 20, 160, 60);
     text.fill.color = "#0000ff";
     text.line.color = "#ff0000";
     text.line.width = 4;
