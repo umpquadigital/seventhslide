@@ -132,21 +132,21 @@ public:
     /// The tag rule (theme::normalize_theme_tags) for QML, so the chips show
     /// exactly what is stored. ``raw`` is a comma-separated string or a list.
     Q_INVOKABLE QStringList normalizeTags(const QVariant& raw) const;
-    /// What each theme change of a song plays with on output ``outputName``,
-    /// in play order: one ``{themeId, bgId, url}`` per theme chip in
-    /// ``order`` (the play order's tokens, as the song editor holds them).
+    /// The picture (``image://themepreview/look/...``) of what each theme
+    /// change of a song plays with on output ``outputName``, in play order:
+    /// one per theme chip in ``order`` (the play order's tokens, as the song
+    /// editor holds them).
     /// The chip's picks in ``chips`` (``{TH1: {<output id>: picks}}``) are
     /// settled as the outputs settle them (``theme::theme_runs`` and
     /// ``theme::resolve_theme_ids``): Previous from the change before, then the
     /// theme priority, with the open service's picks (which a song plays
-    /// with whether it is played from the service or the library). An id is
-    /// "" where nothing is picked at all, which
-    /// the output paints as the stock design and default fill. ``url`` is the
-    /// pair's picture (``image://themepreview/look/...``). Nothing for an
-    /// output that is not there.
-    Q_INVOKABLE QVariantList songChangeLooks(const QString& outputName,
-                                             const QVariantMap& chips,
-                                             const QStringList& order) const;
+    /// with whether it is played from the service or the library). The
+    /// address's ``theme`` or ``bg`` is empty where nothing is picked at all,
+    /// which the output paints as the stock design and default fill. Nothing
+    /// for an output that is not there.
+    Q_INVOKABLE QStringList songChangeLooks(const QString& outputName,
+                                            const QVariantMap& chips,
+                                            const QStringList& order) const;
     /// The picture of theme ``themeId`` of ``kind`` on output ``outputName``,
     /// as a gallery or a theme slot shows it
     /// (``image://themepreview/theme/...``); "" when any of them is "".
