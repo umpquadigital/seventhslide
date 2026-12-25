@@ -145,9 +145,8 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
 
 TEST_CASE("bible verse fits a theme that leaves the verse font on inherit", "[layout][bible][fit]")
 {
-    // A text theme stores 0 / "" for every field its author never touched. Those
-    // sentinels used to survive the cascade, so the fit pass measured the verse at
-    // 0 px (one slide, always) while paint drew it at ``font_size``.
+    // A text theme stores 0 / "" for every field its author never touched: the
+    // fit pass measures the verse at ``font_size`` then, as paint draws it.
     OutputConfig oc;
     oc.name = "Main";
     oc.bible_themes = {ThemeEntry{"t1", "Verse",

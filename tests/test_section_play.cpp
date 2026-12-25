@@ -52,7 +52,6 @@ ServiceItem divider(std::int64_t id, Section section = {})
     return item;
 }
 
-/// A song of ``slides`` slides.
 ServiceItem song(std::int64_t id, int slides)
 {
     std::string lyrics = "---[Verse:1]---\n";

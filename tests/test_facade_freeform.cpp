@@ -367,9 +367,8 @@ TEST_CASE("Freeform editor clipboard is reachable from the editor's shortcuts", 
     REQUIRE(edit->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(edited_object_count(facade) == 1);
 
-    // The editor's Ctrl+V handler reads this as a property. A plain C++
-    // member function is invisible to the meta-object system, so QML saw
-    // `undefined`, the guard was always false, and paste silently did nothing.
+    // The editor's Ctrl+V handler reads this as a property: QML sees no plain
+    // C++ member function.
     REQUIRE(edit->metaObject()->indexOfProperty("canPaste") >= 0);
     REQUIRE_FALSE(edit->property("canPaste").toBool());
 

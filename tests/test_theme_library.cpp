@@ -147,16 +147,15 @@ TEST_CASE("theme_library keeps the title-slide switch on a song theme", "[theme]
 
 TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
 {
-    // A whole design and every setting, as the designer's draft of a theme
-    // used to carry them.
+    // A whole design and every setting.
     nlohmann::json all = seventhslide::theme::default_elements().to_json();
     nlohmann::json transitions = nlohmann::json::object();
     for (const auto ctx : seventhslide::theme::k_content_contexts) {
         transitions[std::string(seventhslide::theme::to_string(ctx))] =
             seventhslide::model::Transition{};
     }
-    // What a Media theme held for audio before its fades were each output's:
-    // its settings, an elements list and a transition. The gate drops them.
+    // A Media theme holds nothing for audio: the gate drops its settings, an
+    // elements list and a transition.
     all["audio"] = nlohmann::json::array();
     transitions["audio"] = seventhslide::model::Transition{};
     const nlohmann::json style = {{"elements", all},

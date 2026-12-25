@@ -211,7 +211,6 @@ struct LiveFixture {
     }
 };
 
-/// The keys of ``obj``.
 std::set<std::string> keys_of(const nlohmann::json& obj)
 {
     std::set<std::string> keys;
@@ -547,11 +546,9 @@ TEST_CASE("Bridge: stack blank and freeze name their stack; clearBlankFreeze lif
 TEST_CASE("Bridge: the stacks section lists every stack, its icon one URL per strip state",
           "[app][remote][bridge]")
 {
-    // The client draws stack tabs without a second round trip. It tints each
-    // glyph by focus the way the desktop strip does, and a data: URI cannot be
-    // recoloured once it is in an <img>: so each state has to arrive as its
-    // own URL, and the two must actually differ - a bug that collapsed them
-    // would leave the focused tab indistinguishable.
+    // The client tints each glyph by focus as the desktop strip does, and a
+    // data: URI cannot be recolored once it is in an <img>: so each state
+    // arrives as its own URL.
     LiveFixture fx;
     const auto& session = fx.facade.library_show().session();
     const nlohmann::json list = fx.bridge.section(Section::Stacks)["list"];
@@ -1186,7 +1183,6 @@ nlohmann::json service_tags(const Remote& bridge, std::string query = {})
     return bridge.library_page({.kind = "service-tags", .query = std::move(query)})["rows"];
 }
 
-/// The text each of ``rows`` has under ``key``.
 std::vector<std::string> texts(const nlohmann::json& rows, const char* key)
 {
     std::vector<std::string> out;

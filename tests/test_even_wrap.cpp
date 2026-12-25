@@ -270,8 +270,6 @@ TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]"
     REQUIRE(any_box);
 }
 
-// A wrapped line used to re-open only <b>/<i>/<u> on its next row, and
-// cut "<font=Open Sans>" at the space into literal text.
 TEST_CASE("Wrapped lines keep every inline style", "[layout][wrap]")
 {
     seventhslide::layout::ApproxTextMeasurer m;
@@ -296,8 +294,6 @@ TEST_CASE("Wrapped lines keep every inline style", "[layout][wrap]")
     }
 }
 
-// Words were measured in the box font whatever their own size, so a
-// larger word could run past the box edge.
 TEST_CASE("Styled words are measured in their own font", "[layout][wrap]")
 {
     seventhslide::layout::ApproxTextMeasurer m;  // 0.5 x size px per character
@@ -314,7 +310,6 @@ TEST_CASE("Styled words are measured in their own font", "[layout][wrap]")
     REQUIRE(rows == std::vector<std::string>{"aa", "<size=200>bb</size>"});
 }
 
-// The overflow split measured tags as glyphs and could cut inside one.
 TEST_CASE("A line split to fit keeps its markup whole", "[layout][wrap]")
 {
     seventhslide::layout::ApproxTextMeasurer m;

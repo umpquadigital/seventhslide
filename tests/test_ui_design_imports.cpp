@@ -183,9 +183,9 @@ TEST_CASE("The slide editor's output picker lists the item's outputs that are on
 TEST_CASE("Reopening the slide editor lays out its slide list without a binding loop", "[ui][scrollbar]")
 {
     // Closing the editor collapses the slide list to nothing; reopening grows
-    // it back. Its scrollbar used to reserve the gutter from inside its own
-    // "overflowing" change, which resized the 16:9 rows, which changed the
-    // content height "overflowing" reads: a binding loop.
+    // it back. Its scrollbar must not reserve the gutter from inside its own
+    // "overflowing" change: that resizes the 16:9 rows, and with them the
+    // content height "overflowing" reads.
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Card");

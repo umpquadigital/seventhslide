@@ -3066,7 +3066,6 @@ TEST_CASE("An audio take comes in and goes back as its output's fades say",
 
 namespace {
 
-/// Output ``name``'s id.
 std::string output_id(SessionFacade& facade, const QString& name)
 {
     const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(),

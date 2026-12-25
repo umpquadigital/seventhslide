@@ -550,7 +550,7 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
     REQUIRE(plain_ink > 0);
     REQUIRE(bold_ink > plain_ink);
 
-    // Ghosting was a second draw shifted by ~4% em. Extra ink from a real
+    // Ghosting is a second draw shifted by ~4% em. Extra ink from a real
     // weight change is a thicker stem, not a copy of the regular glyph.
     const int offset = std::max(1, static_cast<int>(std::lround(110.0 * 0.04)));
     int extra = 0;
@@ -665,10 +665,11 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
 {
     // The operator preview paints the same 1920px stage at ~1/6 scale, so bold
     // text there must weigh what the audience screen weighs after downscaling.
-    // Two ways it drifted: Qt's FreeType engine emboldens a "bold" request the
-    // font file does not flag as bold (a variable font's Bold named instance)
-    // only on the cached-glyph path - preview sizes - and our own faux-bold
-    // thicken used to be dropped as too thin to draw at preview scale.
+    // Two things would pull them apart: Qt's FreeType engine emboldening a
+    // "bold" request the font file does not flag as bold (a variable font's Bold
+    // named instance) only on the cached-glyph path - preview sizes - and our
+    // own faux-bold thicken, a tenth of a device pixel there, dropped as too
+    // thin to draw.
     seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
@@ -718,11 +719,10 @@ TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
 
 TEST_CASE("preview weight matches the downscaled output for plain text", "[render][preview]")
 {
-    // The regression this guards: a 20px copyright line lands on ~3 device
-    // pixels in the operator preview, and a glyph raster that small is
-    // grid-fit and darkened by the font engine. A CFF face like Nimbus Sans
-    // came out over twice the ink the audience screen shows, so plain copyright
-    // text read as bold in the preview.
+    // A 20px copyright line lands on ~3 device pixels in the operator preview,
+    // and a glyph raster that small is grid-fit and darkened by the font
+    // engine: a CFF face like Nimbus Sans drawn so has over twice the ink of
+    // the audience screen, and reads as bold.
     seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
