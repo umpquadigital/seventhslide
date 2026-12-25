@@ -10,6 +10,7 @@
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/file_changes.hpp"
 #include "seventhslide/sync/projection.hpp"
+#include "seventhslide/sync/rows.hpp"
 #include "seventhslide/sync/state_rules.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -215,10 +216,45 @@ TEST_CASE("A field no file wrote holds the schema's default", "[db][sync][projec
     db::RecordRows rows(db);
     const auto doc = projected(state, view_of(state), song, rows.defaults("songs"));
     CHECK(doc.at("title") == "Hope");
+    CHECK(doc.at("lyrics") == "");
     CHECK(doc.at("capo") == 0);
     CHECK(doc.at("songbooks") == "[]");
     CHECK(doc.at("theme_map").is_null());
     CHECK_FALSE(doc.contains("uid"));
+}
+
+TEST_CASE("A record that lacks fields is written, once it has the owner it cannot be without", "[db][sync][projection]")
+{
+    const RecordId service{"services", uid('1')};
+    const RecordId row{"service_items", uid('1')};
+    const RecordId sent{"signage_sends", uid('1')};
+    const RecordId page{"web_pages", uid('1')};
+    const RecordId output{"outputs", "left"};
+    const RecordId misnamed{"outputs", "right"};
+    Computer ada("ada");
+    // The default of a time is another each second.
+    ada.create(service, {{"created_at", "2026-01-03T10:00:00"}, {"service_at", "2026-01-03T10:00:00"}});
+    ada.create(row, {{"item_type", "text"}});
+    ada.create(sent);
+    ada.create(page);
+    ada.create(output);
+    ada.create(misnamed, {{"data", R"({"id":"other","name":"Stage"})"}});
+    ada.send();
+    Library library;
+    library.fold(ada.sent().back());
+    library.check_shown();
+    CHECK_FALSE(library.row(row));
+    CHECK(library.row(service)->at("name") == "");
+    CHECK(library.row(sent)->at("send") == "");
+    CHECK(library.row(page)->at("folder_id").is_null());
+    CHECK(library.row(output)->at("data") == R"({"id":"left"})");
+    CHECK(library.row(misnamed)->at("data") == R"({"id":"right","name":"Stage"})");
+
+    ada.write(row, "service_id", service.key);
+    ada.send();
+    library.fold(ada.sent().back());
+    library.check_shown();
+    CHECK(library.row(row)->at("order_num") == 0);
 }
 
 TEST_CASE("A Bible's verses are written in their order, and again when that changes", "[db][sync][projection]")
@@ -338,12 +374,23 @@ TEST_CASE("The rows a record left is in stay with it, and nothing else of theirs
         CHECK(library.row(folder('2'))->at("parent_id") == uid('1'));
         CHECK(library.row(folder('1')));
         CHECK_FALSE(library.row(sibling));
+        CHECK(sync::read_placed(library.db)
+              == sync::PlacedRows{{folder('1'), {{"parent_id", std::nullopt}}},
+                                  {folder('2'), {{"parent_id", uid('1')}}}});
         CHECK(db::marked_records(library.db) == std::vector<db::MarkedRecord>{document});
 
         // No longer left, all of it goes.
-        library.take({}, {}, {document, folder('1'), folder('2')});
+        library.take({}, {}, {document});
         library.check_shown();
+        CHECK(sync::read_placed(library.db).empty());
         CHECK(db::marked_records(library.db).empty());
+    }
+    SECTION("the folder deleted since")
+    {
+        library.take({ben.sent().back().front(), ada.sent()[1].front(), ada.sent()[2].front()}, {{document, {"name"}}});
+        REQUIRE(db::delete_record(library.db, "freeform_folders", uid('1')));
+        library.take({}, {{document, {"name"}}});
+        CHECK(sync::read_placed(library.db).empty());
     }
     SECTION("the folder it is in too")
     {
@@ -351,6 +398,7 @@ TEST_CASE("The rows a record left is in stay with it, and nothing else of theirs
         library.take({ben.sent().back().front(), ada.sent()[1].front(), ada.sent()[2].front()},
                      {{document, {"name"}}, {folder('2'), {"name"}}});
         CHECK(library.row(folder('2'))->at("name") == "Mine");
+        CHECK(library.row(folder('2'))->at("parent_id") == uid('1'));
         CHECK(library.row(folder('1')));
     }
 }
@@ -376,6 +424,60 @@ TEST_CASE("A row kept for a record left in it is at the top when what it moved i
     CHECK(library.row(document)->at("folder_id") == uid('1'));
     CHECK(library.row(folder('1'))->at("parent_id").is_null());
     CHECK_FALSE(library.row(folder('2')));
+    CHECK(sync::read_placed(library.db) == sync::PlacedRows{{folder('1'), {{"parent_id", std::nullopt}}}});
+
+    // Work in it that the delete knew nothing of brings all of that back.
+    Computer ben("ben");
+    ben.take(ada, 2);
+    ben.write(folder('2'), "name", "New 2");
+    ben.send();
+    library.take(ben.sent().back());
+    CHECK(library.row(folder('1'))->at("parent_id") == uid('2'));
+    CHECK(sync::read_placed(library.db).empty());
+}
+
+TEST_CASE("Deleted folders that go round are cut above a record left in one", "[db][sync][projection]")
+{
+    const RecordId document{"freeform_items", uid('1')};
+    const char in = GENERATE('1', '2');
+    CAPTURE(in);
+    Computer ada("ada");
+    Computer ben("ben");
+    ada.create(folder('1'), {{"name", "A"}});
+    ada.create(folder('2'), {{"name", "B"}});
+    ada.create(document, {{"name", "Here"}, {"folder_id", uid(in)}});
+    ada.send();
+    ben.take(ada);
+    ada.write(folder('1'), "parent_id", uid('2'));
+    ada.send();
+    ben.write(folder('2'), "parent_id", uid('1'));
+    ben.send();
+    ada.take(ben);
+    Library library;
+    library.take(ada.sent()[0]);
+    library.take(ada.sent()[1]);
+    library.take(ben.sent().back());
+    ada.remove({folder('1'), folder('2')});
+    ada.send();
+    library.take(ada.sent().back(), {{document, {"name"}}});
+
+    REQUIRE_FALSE(library.view.shows(folder('1')));
+    CHECK(library.row(document)->at("folder_id") == uid(in));
+    CHECK(library.row(folder('1'))->at("parent_id").is_null());
+    sync::PlacedRows placed{{folder('1'), {{"parent_id", std::nullopt}}}};
+    if (in == '2') {
+        placed[folder('2')] = {{"parent_id", uid('1')}};
+    }
+    CHECK(sync::read_placed(library.db) == placed);
+    CHECK_FALSE(library.captured("zoe", {folder('1'), folder('2')}));
+    // The other one stays only where it is above the document.
+    const auto other = library.row(folder('2'));
+    CHECK(other.has_value() == (in == '2'));
+    CHECK((!other || other->at("parent_id") == uid('1')));
+    CHECK(library.take({}, {{document, {"name"}}}).empty());
+
+    library.take({}, {}, {document});
+    library.check_shown();
 }
 
 TEST_CASE("What keeps a row is where its user has it, whatever kind of record that is", "[db][sync][projection]")
@@ -401,6 +503,45 @@ TEST_CASE("What keeps a row is where its user has it, whatever kind of record th
     CHECK(library.row(chosen));
     CHECK(library.row(route)->at("output_id") == chosen.key);
     CHECK_FALSE(library.row(left_out));
+    CHECK(sync::read_placed(library.db)
+          == sync::PlacedRows{{chosen, {{"program_id", program.key}}}, {program, {}}});
+    CHECK_FALSE(library.captured("zoe", {program, chosen}));
+}
+
+TEST_CASE("Each circle that rows left here would close is cut, at a folder just added too", "[db][sync][projection]")
+{
+    // Of each three, the first moves into one deleted here, so it stays in the
+    // third; and the third goes into a new one in the first.
+    const std::vector<std::string> circles{"123", "678"};
+    Computer ada("ada");
+    ada.create(folder('5'), {{"name", "Deleted here"}});
+    for (const auto& in : circles) {
+        ada.create(folder(in[2]), {{"name", "Third"}});
+        ada.create(folder(in[0]), {{"name", "First"}, {"parent_id", uid(in[2])}});
+    }
+    ada.send();
+    Library library;
+    library.take(ada.sent().back());
+    REQUIRE(db::delete_record(library.db, "freeform_folders", uid('5')));
+    for (const auto& in : circles) {
+        ada.write(folder(in[0]), "parent_id", uid('5'));
+        ada.create(folder(in[1]), {{"name", "Second"}, {"parent_id", uid(in[0])}});
+    }
+    ada.send();
+    for (const auto& in : circles) {
+        ada.write(folder(in[2]), "parent_id", uid(in[1]));
+    }
+    ada.send();
+    library.take({ada.sent()[1].front(), ada.sent()[2].front()}, {{folder('5'), {}}});
+
+    for (const auto& in : circles) {
+        CHECK(library.row(folder(in[0]))->at("parent_id") == uid(in[2]));
+        CHECK(library.row(folder(in[1]))->at("parent_id").is_null());
+        CHECK(library.row(folder(in[2]))->at("parent_id") == uid(in[1]));
+    }
+    CHECK(sync::read_placed(library.db)
+          == sync::PlacedRows{{folder('2'), {{"parent_id", std::nullopt}}},
+                              {folder('7'), {{"parent_id", std::nullopt}}}});
 }
 
 TEST_CASE("A record stays where it was when what it moved into is gone here", "[db][sync][projection]")

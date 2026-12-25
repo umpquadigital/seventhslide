@@ -16,6 +16,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +29,18 @@ namespace seventhslide::sync {
 /// ``std::logic_error`` when the record's values were not read.
 [[nodiscard]] nlohmann::json projected(const ReplicatedState& state, const StateView& view, const RecordId& id,
                                        const nlohmann::json& defaults);
+
+/// The rows the projection was written to otherwise than the state shows them,
+/// as work left in the rows needs it (``sync/projection_writer.hpp``): one of a
+/// record that is not shown, kept for a record left in it, and a folder put at
+/// the top that would close a circle. With each, the owner written in each
+/// column that names one; nullopt for none.
+using PlacedRows = std::map<RecordId, std::map<std::string, std::optional<std::string>>>;
+
+/// ``projected``, with the owners ``placed`` has of ``id``: its row, as it was
+/// written.
+[[nodiscard]] nlohmann::json written_as(const ReplicatedState& state, const StateView& view, const PlacedRows& placed,
+                                        const RecordId& id, const nlohmann::json& defaults);
 
 /// Whether ``a`` and ``b`` say the same in ``field`` of record ``id``: JSON
 /// however it is written, a list of references that is empty as one that is

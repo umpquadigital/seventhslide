@@ -11,7 +11,9 @@
 // SQLite or the app cleared with it says nothing. A row the state does not show
 // is a create, with every field; in one it shows, each field that differs is
 // written. A reference in a JSON column that is hidden, its record not being
-// shown, is put back into what is written: its user never took it out.
+// shown, is put back into what is written: its user never took it out. A row
+// that was written otherwise than the state shows it (``PlacedRows``) is
+// compared with what was written.
 //
 // Only the difference is seen, never the acts: a thing done and undone between
 // two syncs is not sent.
@@ -19,6 +21,7 @@
 // Seam: nlohmann/json; what refers to what is db's (``db/sync_tables.hpp``).
 
 #include "seventhslide/sync/file_changes.hpp"
+#include "seventhslide/sync/projection.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/state_rules.hpp"
 
@@ -43,11 +46,13 @@ struct RowsRead {
     std::map<RecordId, std::optional<nlohmann::json>> records;
     /// By table, what a new record of it holds (``db::RecordRows::defaults``).
     std::map<std::string, nlohmann::json> defaults;
-    /// Records the state does not show whose rows their user did not make:
-    /// kept for a record left in them, or hidden by this computer's own
-    /// changes and edited since (``LeftRecords``). What differs in one is
-    /// written, and it is never created.
-    std::set<RecordId> not_made;
+    /// The rows written otherwise than the state shows them. The owners in it
+    /// are what a row is compared with, and what differs in one is written: it
+    /// is never created, though the state may not show it.
+    PlacedRows placed;
+    /// Records not shown because of this computer's own changes, worked on in
+    /// their rows since those were sent: written too, never created.
+    std::set<RecordId> hidden_by_own;
 };
 
 /// Reads into a state the contexts the rules ask for of some records

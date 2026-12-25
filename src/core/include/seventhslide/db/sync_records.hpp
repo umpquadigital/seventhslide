@@ -76,6 +76,12 @@ inline constexpr std::size_t k_record_allowance = 1024 * 1024;
 [[nodiscard]] std::optional<nlohmann::json> read_record(Database& db, std::string_view table,
                                                          std::string_view key);
 
+/// ``value``, field ``field`` of ``table``'s record ``key``. Of the column that
+/// holds the record's own id (``SyncAs::JsonId``), one that holds none, or
+/// another's, is given that id: no row can hold it otherwise.
+[[nodiscard]] nlohmann::json with_own_id(std::string_view table, std::string_view key, std::string_view field,
+                                         nlohmann::json value);
+
 struct RecordWrite {
     /// False when a reference the record cannot be without (its service, its
     /// folder) names a record that is not here; nothing was written.
@@ -136,7 +142,9 @@ public:
     [[nodiscard]] nlohmann::json read_part(const SyncPart& part, std::string_view owner);
 
     /// What ``read`` would give of a new record of ``table`` nothing was said
-    /// of: each field with the schema's default.
+    /// of: each field with the schema's default, or for a column that has none
+    /// and may not be null its type's empty value ("" or 0). An owner it cannot
+    /// be without (``SyncReference::required``) is null.
     [[nodiscard]] const nlohmann::json& defaults(std::string_view table);
 
     /// ``write_record``.

@@ -148,6 +148,8 @@ struct SyncReference {
     /// its owner is, and deleting the owner takes it too. Every reference in a
     /// column of its own is one; a reference inside JSON only names.
     bool owner = false;
+    /// The column may not be null: the row is never without that owner.
+    bool required = false;
     /// Anywhere but a column of its own: no foreign key guards it, and only
     /// the rows the note names hold it.
     RefIn in = RefIn::Column;
@@ -156,32 +158,32 @@ struct SyncReference {
 
 inline constexpr std::array k_sync_references = {
     // Foreign keys.
-    SyncReference{"service_items", "service_id", "services", true},
+    SyncReference{"service_items", "service_id", "services", true, true},
     SyncReference{"timers", "service_id", "services", true},
     SyncReference{"freeform_folders", "parent_id", "freeform_folders", true},
     SyncReference{"freeform_items", "folder_id", "freeform_folders", true},
     SyncReference{"web_folders", "parent_id", "web_folders", true},
     SyncReference{"web_pages", "folder_id", "web_folders", true},
     SyncReference{"image_folders", "parent_id", "image_folders", true},
-    SyncReference{"image_folder_items", "folder_id", "image_folders", true},
+    SyncReference{"image_folder_items", "folder_id", "image_folders", true, true},
     SyncReference{"video_folders", "parent_id", "video_folders", true},
-    SyncReference{"video_folder_items", "folder_id", "video_folders", true},
+    SyncReference{"video_folder_items", "folder_id", "video_folders", true, true},
     SyncReference{"audio_folders", "parent_id", "audio_folders", true},
-    SyncReference{"audio_folder_items", "folder_id", "audio_folders", true},
-    SyncReference{"verses", "bible_id", "bibles", true},
-    SyncReference{"signage_outputs", "program_id", "signage_programs", true},
-    SyncReference{"signage_entries", "program_id", "signage_programs", true},
-    SyncReference{"signage_routes", "program_id", "signage_programs", true},
-    SyncReference{"signage_routes", "output_id", "signage_outputs", true},
-    SyncReference{"signage_sources", "program_id", "signage_programs", true},
+    SyncReference{"audio_folder_items", "folder_id", "audio_folders", true, true},
+    SyncReference{"verses", "bible_id", "bibles", true, true},
+    SyncReference{"signage_outputs", "program_id", "signage_programs", true, true},
+    SyncReference{"signage_entries", "program_id", "signage_programs", true, true},
+    SyncReference{"signage_routes", "program_id", "signage_programs", true, true},
+    SyncReference{"signage_routes", "output_id", "signage_outputs", true, true},
+    SyncReference{"signage_sources", "program_id", "signage_programs", true, true},
     // Inside JSON.
-    SyncReference{"service_items", "data.actions.play", "service_items", false, RefIn::JsonMembers,
+    SyncReference{"service_items", "data.actions.play", "service_items", false, false, RefIn::JsonMembers,
                   "the rows its actions play (model::actions_of)"},
-    SyncReference{"style_profiles", "data.songs", "songs", false, RefIn::JsonKeys,
+    SyncReference{"style_profiles", "data.songs", "songs", false, false, RefIn::JsonKeys,
                   "each song's theme map, keyed by song id (style_profiles.cpp)"},
-    SyncReference{"style_profiles", "data.song_verse_orders", "songs", false, RefIn::JsonKeys,
+    SyncReference{"style_profiles", "data.song_verse_orders", "songs", false, false, RefIn::JsonKeys,
                   "each song's verse order, keyed by song id (style_profiles.cpp)"},
-    SyncReference{"app_settings", "active_profile_id", "style_profiles", false, RefIn::Setting,
+    SyncReference{"app_settings", "active_profile_id", "style_profiles", false, false, RefIn::Setting,
                   "the value of that setting (k_active_profile_setting)"},
 };
 
@@ -426,6 +428,18 @@ inline constexpr std::array k_sync_latest_wins = {
 {
     return k_sync_references
            | std::views::filter([table](const SyncReference& r) { return r.owner && r.table == table; });
+}
+
+/// The reference by which a record of ``table`` is in another of it (a folder's
+/// parent); null for a table with none.
+[[nodiscard]] constexpr const SyncReference* parent_reference(std::string_view table)
+{
+    for (const auto& r : k_sync_references) {
+        if (r.owner && r.table == table && r.target == table) {
+            return &r;
+        }
+    }
+    return nullptr;
 }
 
 /// The table whose records ``table``'s rows belong to: a part's owner, or

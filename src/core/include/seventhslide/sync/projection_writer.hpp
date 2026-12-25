@@ -12,7 +12,15 @@
 //
 // Work in the rows that the state does not hold is *left*: a record the size
 // limit keeps here, or an edit made after a commit that failed. The rows of
-// the owners it is under stay with it.
+// the owners it is under stay with it, up to the top, also where the state
+// shows them no more. What is left and what is written could then close a
+// circle of folders, which the app never makes and would walk for ever: one is
+// cut, as the rules cut those of the state.
+//
+// The rows written otherwise than the state shows them for that are kept in a
+// list of their own (``PlacedRows``), for ``capture`` to tell them from a user's
+// work. Each is looked at again whenever the rows are written, and written as
+// the state shows it once nothing needs it otherwise.
 //
 // Seam: Qt SQL via Database.
 
@@ -41,9 +49,9 @@ struct ProjectionChange {
     const StateView& after;
     /// What came to the state between the two.
     const ReplicatedState& folded;
-    /// Records to write though nothing of theirs changed: one whose row was
-    /// kept for a record left under it that is left no more; every record,
-    /// to write over work that is discarded.
+    /// Records to write though nothing of theirs changed: one that is not shown
+    /// and is left no more, or every record, to write over work that is
+    /// discarded.
     std::set<RecordId> also;
     LeftRecords left;
 };
@@ -54,6 +62,8 @@ struct ProjectionChange {
 ///
 /// A row that is not shown stays while one that is left, or stays where it is,
 /// is under it, and reads as the state has it, less an owner that has no row.
+/// A circle of folders is cut at the one with the smallest uid among those
+/// whose parent is written, not left.
 /// The marks (``db/sync_outbox.hpp``) of the records looked at are cleared, but
 /// for those of such records. Throws ``std::logic_error`` for a reference to a
 /// record that has no row where the state shows one.

@@ -104,6 +104,14 @@ CREATE TABLE state_contents (
     content TEXT NOT NULL
 )
 )SQL");
+    db.exec(R"SQL(
+CREATE TABLE sync_placed (
+    record_table TEXT NOT NULL,
+    record_key TEXT NOT NULL,
+    owners TEXT NOT NULL,
+    PRIMARY KEY (record_table, record_key)
+) WITHOUT ROWID
+)SQL");
 }
 
 /// A new library in memory, with those.
@@ -149,25 +157,30 @@ public:
         db::RecordRows rows(db);
         for (auto& file : files) {
             for (auto& [id, change] : file.records) {
-                if (change.created) {
-                    add_fields(change, id.table, rows.defaults(id.table));
+                if (!change.created) {
+                    continue;
+                }
+                for (const auto& [field, value] : rows.defaults(id.table).items()) {
+                    if (!db::is_word_list(id.table, field)) {
+                        change.fields.try_emplace(field, sync::FieldChange{value});
+                    }
                 }
             }
         }
         return fold(files, std::move(left), std::move(also));
     }
 
-    /// What a capture on ``machine`` says of ``compared``; ``not_made`` as
+    /// What a capture on ``machine`` says of ``compared``; ``hidden_by_own`` as
     /// ``RowsRead`` has it.
     [[nodiscard]] std::optional<sync::FileChanges> captured(const std::string& machine,
                                                             const std::set<sync::RecordId>& compared,
-                                                            std::set<sync::RecordId> not_made = {})
+                                                            std::set<sync::RecordId> hidden_by_own = {})
     {
-        db::RecordRows rows(db);
         storage.load_values(state, compared);
-        auto read = read_rows(rows, view, compared);
-        read.not_made = std::move(not_made);
-        return capture(state, view, read, {machine, sync::count_of(state.absorbed, machine) + 1}, state.greatest_counter + 1,
+        auto read = read_rows(db, view, compared);
+        read.hidden_by_own = std::move(hidden_by_own);
+        return capture(state, view, read, {machine, sync::count_of(state.absorbed, machine) + 1},
+                       state.greatest_counter + 1,
                        [this](sync::ReplicatedState& after, const std::set<sync::RecordId>& records) {
                            storage.load_contexts(after, records);
                        });
@@ -215,23 +228,6 @@ public:
     sync::StateStorage storage{db};
     sync::ReplicatedState state = storage.load();
     sync::StateView view;
-
-private:
-    /// What ``change`` leaves out: the defaults, and "" for a column that has
-    /// none and may not be null.
-    void add_fields(sync::RecordChanges& change, const std::string& table, nlohmann::json fields)
-    {
-        for (const auto& column : db.table_columns(table)) {
-            if (column.not_null && column.default_sql.empty() && fields.contains(column.name)) {
-                fields[column.name] = "";
-            }
-        }
-        for (const auto& [field, value] : fields.items()) {
-            if (!db::is_word_list(table, field)) {
-                change.fields.try_emplace(field, sync::FieldChange{value});
-            }
-        }
-    }
 };
 
 }  // namespace seventhslide::test

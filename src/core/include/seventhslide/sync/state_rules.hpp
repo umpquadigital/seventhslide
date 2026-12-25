@@ -31,9 +31,10 @@
 // Only work brings an owner back. What is back by 2, 3 or 4 does not.
 //
 // A record is *shown* when it is alive, every owner it reads is shown, and,
-// for an entry, so is the file its key names. A record it names otherwise reads
-// as none while that is not shown, and the state keeps the name. A media file's
-// name (a song's background) always reads as written.
+// for an entry, so is the file its key names. One that cannot be without an
+// owner (``db::SyncReference::required``) and names none is not. A record it
+// names otherwise reads as none while that is not shown, and the state keeps the
+// name. A media file's name (a song's background) always reads as written.
 //
 // Seam: nlohmann/json; what refers to what is db's (``db/sync_tables.hpp``).
 

@@ -45,6 +45,8 @@ struct TableColumn {
     bool primary = false;
     /// The SQL of what a new row holds when it is not said; empty for null.
     std::string default_sql;
+    /// The type it was declared with ("TEXT", "INTEGER").
+    std::string type;
 };
 
 /**

@@ -4,6 +4,7 @@
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/projection.hpp"
+#include "seventhslide/sync/rows.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -45,9 +46,10 @@ public:
     {
         gather();
         add_new();
+        settle_owners();
         write_changed();
-        keep_owners_of_left();
         remove_hidden();
+        save_owners_placed();
         clear_marks();
         return std::move(written_);
     }
@@ -61,14 +63,19 @@ private:
     void gather();
     void look_at(const std::set<RecordId>& records);
     void add_new();
+    void settle_owners();
+    void cut_circle_above(const RecordId& id);
     void write_changed();
-    void keep_owners_of_left();
     void remove_hidden();
+    void save_owners_placed();
     void clear_marks();
 
+    [[nodiscard]] bool in_state(const RecordId& id) const { return state_.records.contains(id); }
+    [[nodiscard]] bool leaves(const RecordId& id, const std::string& field, bool kept) const;
+    [[nodiscard]] bool stays_in(const RecordId& id, const db::SyncReference& ref, bool kept) const;
     [[nodiscard]] std::vector<RecordId> owners_shown(const RecordId& id) const;
     [[nodiscard]] std::vector<RecordId> owners_first(std::vector<RecordId> records) const;
-    [[nodiscard]] std::set<RecordId> owners_here(const RecordId& id);
+    [[nodiscard]] std::optional<RecordId> owner_to_be(const RecordId& id, const db::SyncReference& ref, bool kept);
     [[nodiscard]] json document(const RecordId& id);
     [[nodiscard]] std::optional<json> part_rows(const RecordId& id, const db::SyncPart& part);
     void write_over(const RecordId& id, const json& document);
@@ -87,13 +94,21 @@ private:
     std::set<RecordId> gone_;
     /// Records shown in one of those, whose rows stay where they were.
     std::set<RecordId> held_back_;
-    /// Records whose rows stay for one left under them.
+    /// Records not shown whose rows stay for one left, or held back, in them.
     std::set<RecordId> kept_;
+    /// Folders written at the top, as where they belong would close a circle.
+    std::set<RecordId> cut_;
+    PlacedRows placed_before_;
 };
 
 void Writer::gather()
 {
     auto records = change_.also;
+    // Why one was placed may be gone, though nothing of it changed.
+    placed_before_ = read_placed(db_);
+    for (const auto& [id, owners] : placed_before_) {
+        records.insert(id);
+    }
     for (const auto& [id, record] : change_.folded.records) {
         records.insert(id);
     }
@@ -176,9 +191,17 @@ std::vector<RecordId> Writer::owners_first(std::vector<RecordId> records) const
     return out;
 }
 
+/// What ``id``'s row is written as, where it is not left.
 json Writer::document(const RecordId& id)
 {
-    return projected(state_, change_.after, id, rows_.defaults(id.table));
+    auto out = projected(state_, change_.after, id, rows_.defaults(id.table));
+    for (const auto& ref : db::owner_references(id.table)) {
+        if (const auto it = out.find(ref.field); it != out.end()) {
+            const auto owner = owner_to_be(id, ref, kept_.contains(id));
+            *it = owner ? json(owner->key) : json(nullptr);
+        }
+    }
+    return out;
 }
 
 /// The rows of ``id``'s ``part`` as the state has them; nullopt when nothing
@@ -224,7 +247,7 @@ void Writer::add_new()
                 gone_.insert(id);
                 continue;
             }
-            auto doc = document(id);
+            auto doc = projected(state_, change_.after, id, rows_.defaults(table));
             for (const auto& p : db::parts_of(table)) {
                 if (auto rows = part_rows(id, p)) {
                     doc[std::string(p.table)] = std::move(*rows);
@@ -244,37 +267,138 @@ void Writer::add_new()
     written_ = std::move(added);
     // The rest of what they name is here now.
     for (const auto& id : incomplete) {
-        write_over(id, document(id));
+        write_over(id, projected(state_, change_.after, id, rows_.defaults(id.table)));
     }
 }
 
-/// Writes the fields of ``id``'s row that are not as ``document`` has them,
-/// but for those left, and an owner whose row stays gone.
+/// Whether ``field`` of ``id``'s row stays as it is; ``kept`` when that row stays
+/// for one in it.
+bool Writer::leaves(const RecordId& id, const std::string& field, bool kept) const
+{
+    if (!in_state(id)) {
+        return true;
+    }
+    const auto it = change_.left.find(id);
+    return it != change_.left.end() && ((!shows(id) && !kept) || it->second.contains(field));
+}
+
+/// Whether ``id``'s row stays in what it is in by ``ref``: that is left, or what
+/// the state has it in is gone here.
+bool Writer::stays_in(const RecordId& id, const db::SyncReference& ref, bool kept) const
+{
+    const std::string field(ref.field);
+    if (leaves(id, field, kept)) {
+        return true;
+    }
+    const auto& owner = change_.after.records.at(id).owners.at(field);
+    return shows(id) && owner && gone_.contains({std::string(ref.target), *owner});
+}
+
+/// The record ``id``'s row is to be in by ``ref``; nullopt for none.
+std::optional<RecordId> Writer::owner_to_be(const RecordId& id, const db::SyncReference& ref, bool kept)
+{
+    const auto named = [&ref](std::string_view key) { return RecordId{std::string(ref.target), std::string(key)}; };
+    if (const auto key = db::key_column_value(id.table, id.key, ref.field); !key.empty()) {
+        return named(key);
+    }
+    const std::string field(ref.field);
+    if (stays_in(id, ref, kept)) {
+        const auto here = row_of(id).at(field);
+        return here.is_string() ? std::optional(named(here.get_ref<const std::string&>())) : std::nullopt;
+    }
+    const auto& owner = change_.after.records.at(id).owners.at(field);
+    if (!owner || (cut_.contains(id) && ref.table == ref.target) || (!shows(id) && !has_row(named(*owner)))) {
+        return std::nullopt;
+    }
+    return named(*owner);
+}
+
+/// Finds the records whose rows stay for one left in them, or held back, up to
+/// the top, and the folders cut for that.
+void Writer::settle_owners()
+{
+    if (!gone_.empty()) {
+        for (const auto& id : records_) {
+            if (shows(id) && std::ranges::any_of(owners_shown(id), [this](const auto& o) { return gone_.contains(o); })
+                && has_row(id)) {
+                held_back_.insert(id);
+            }
+        }
+    }
+    // The last is looked at first. A row that is left whole is where its user has
+    // it, until it is found to stay for another and is written: those shown come
+    // before it. What a row not shown keeps before it is found so itself stays one
+    // write longer.
+    std::vector<RecordId> under;
+    for (const bool shown : {false, true}) {
+        for (const auto& [id, fields] : change_.left) {
+            if (shows(id) == shown && has_row(id)) {
+                under.push_back(id);
+            }
+        }
+    }
+    under.insert(under.end(), held_back_.begin(), held_back_.end());
+    while (!under.empty()) {
+        const auto id = std::move(under.back());
+        under.pop_back();
+        cut_circle_above(id);
+        for (const auto& ref : db::owner_references(id.table)) {
+            auto owner = owner_to_be(id, ref, kept_.contains(id));
+            if (owner && !shows(*owner) && kept_.insert(*owner).second) {
+                under.push_back(std::move(*owner));
+            }
+        }
+    }
+    auto settled = kept_;
+    settled.insert(cut_.begin(), cut_.end());
+    // One the state has nothing of is its user's own.
+    std::erase_if(settled, [this](const RecordId& id) { return !in_state(id); });
+    storage_.load_values(state_, settled);
+    records_.merge(settled);
+}
+
+/// Cuts the circle that the folders above ``id``, one itself, would be in: at
+/// the one with the smallest uid whose parent is written. There always is one,
+/// as the parents that stay are those of rows with no circle.
+void Writer::cut_circle_above(const RecordId& id)
+{
+    const auto* parent = db::parent_reference(id.table);
+    if (parent == nullptr) {
+        return;
+    }
+    const auto kept = [&](const RecordId& folder) { return folder != id || kept_.contains(id); };
+    std::vector<RecordId> way;
+    for (std::optional<RecordId> at = id; at; at = owner_to_be(*at, *parent, kept(*at))) {
+        if (const auto first = std::ranges::find(way, *at); first != way.end()) {
+            way.erase(way.begin(), first);
+            std::erase_if(way, [&](const RecordId& folder) { return stays_in(folder, *parent, kept(folder)); });
+            if (way.empty()) {
+                throw std::logic_error("The rows hold a circle of folders: " + id.table + " " + id.key);
+            }
+            cut_.insert(std::ranges::min(way));
+            return;
+        }
+        way.push_back(*at);
+    }
+}
+
+/// Writes the fields of ``id``'s row that are not as ``document`` has them, but
+/// for those left.
 void Writer::write_over(const RecordId& id, const json& document)
 {
     const auto here = row_of(id);
-    const auto left_fields = change_.left.find(id);
-    const auto stays = [&](const std::string& field, const json& value) {
-        const auto* ref = db::column_reference(id.table, field);
-        return (left_fields != change_.left.end() && left_fields->second.contains(field))
-               || (ref != nullptr && value.is_string()
-                   && gone_.contains({std::string(ref->target), value.get<std::string>()}));
-    };
+    const bool kept = kept_.contains(id);
     json changes = json::object();
     for (const auto& [field, value] : document.items()) {
-        if (same_value(id, field, here.at(field), value)) {
-            continue;
-        }
-        if (stays(field, value)) {
-            held_back_.insert(id);
-        } else {
+        if (!leaves(id, field, kept) && !same_value(id, field, here.at(field), value)) {
             changes[field] = value;
         }
     }
     const auto folded = change_.folded.values.find(id);
     for (const auto& p : db::parts_of(id.table)) {
         const std::string field(p.table);
-        if (folded == change_.folded.values.end() || !folded->second.fields.contains(field) || stays(field, {})) {
+        if (folded == change_.folded.values.end() || !folded->second.fields.contains(field)
+            || leaves(id, field, kept)) {
             continue;
         }
         if (auto rows = part_rows(id, p); rows && *rows != rows_.read_part(p, id.key)) {
@@ -289,57 +413,9 @@ void Writer::write_over(const RecordId& id, const json& document)
 void Writer::write_changed()
 {
     for (const auto& id : records_) {
-        if (shows(id) && !written_.contains(id) && has_row(id)) {
+        const bool stays = shows(id) ? has_row(id) : kept_.contains(id) && in_state(id);
+        if (stays && (!written_.contains(id) || cut_.contains(id))) {
             write_over(id, document(id));
-        }
-    }
-}
-
-/// The records ``id``'s row is in, as the rows have it.
-std::set<RecordId> Writer::owners_here(const RecordId& id)
-{
-    std::set<RecordId> out;
-    const auto here = row_of(id);
-    for (const auto& ref : db::owner_references(id.table)) {
-        if (const auto key = db::key_column_value(id.table, id.key, ref.field); !key.empty()) {
-            out.insert({std::string(ref.target), std::string(key)});
-        } else if (const auto& owner = here.at(ref.field); owner.is_string()) {
-            out.insert({std::string(ref.target), owner.get<std::string>()});
-        }
-    }
-    return out;
-}
-
-void Writer::keep_owners_of_left()
-{
-    std::vector<RecordId> under(held_back_.begin(), held_back_.end());
-    for (const auto& [id, fields] : change_.left) {
-        if (has_row(id)) {
-            under.push_back(id);
-        }
-    }
-    while (!under.empty()) {
-        const auto id = std::move(under.back());
-        under.pop_back();
-        for (const auto& owner : owners_here(id)) {
-            if (shows(owner) || !kept_.insert(owner).second) {
-                continue;
-            }
-            // One the state has nothing of is itself left whole.
-            if (state_.records.contains(owner)) {
-                storage_.load_values(state_, {owner});
-                auto doc = document(owner);
-                for (const auto& ref : db::owner_references(owner.table)) {
-                    const auto above = doc.find(ref.field);
-                    if (above != doc.end() && above->is_string()
-                        && !has_row({std::string(ref.target), above->get<std::string>()})) {
-                        *above = nullptr;
-                    }
-                }
-                write_over(owner, doc);
-                records_.insert(owner);
-            }
-            under.push_back(owner);
         }
     }
 }
@@ -358,6 +434,38 @@ void Writer::remove_hidden()
             rows_.remove(id.table, id.key);
             written_.insert(std::move(id));
         }
+    }
+}
+
+/// Keeps which rows were written otherwise than the state shows them.
+void Writer::save_owners_placed()
+{
+    PlacedRows placed;
+    auto records = kept_;
+    records.insert(cut_.begin(), cut_.end());
+    for (const auto& id : records) {
+        if (!in_state(id)) {
+            continue;  // its user's own
+        }
+        auto& owners = placed[id];
+        const bool kept = kept_.contains(id);
+        for (const auto& ref : db::owner_references(id.table)) {
+            const std::string field(ref.field);
+            if (db::key_column_value(id.table, id.key, ref.field).empty() && !leaves(id, field, kept)) {
+                const auto owner = owner_to_be(id, ref, kept);
+                owners[field] = owner ? std::optional(owner->key) : std::nullopt;
+            }
+        }
+    }
+    // Nothing is left in it, but its user's work in the row itself is.
+    for (const auto& [id, owners] : placed_before_) {
+        if (left(id) && !shows(id) && !kept_.contains(id) && has_row(id)) {
+            placed[id] = owners;
+            std::erase_if(placed[id], [&](const auto& owner) { return change_.left.at(id).contains(owner.first); });
+        }
+    }
+    if (placed != placed_before_) {
+        save_placed(db_, placed);
     }
 }
 

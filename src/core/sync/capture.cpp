@@ -57,8 +57,8 @@ public:
 
 private:
     [[nodiscard]] const json* row_of(const RecordId& id) const;
-    [[nodiscard]] bool has_row(const RecordId& id) const;
-    [[nodiscard]] std::vector<RecordId> owners_of(const StateView& view, const RecordId& id) const;
+    [[nodiscard]] std::vector<RecordId> owners_of(const RecordId& id) const;
+    [[nodiscard]] std::vector<RecordId> owners_written(const RecordId& id) const;
     [[nodiscard]] std::vector<RecordId> owners_now(const RecordId& id) const;
 
     void find_deleted();
@@ -81,6 +81,8 @@ private:
     void touch_owners_of_deleted();
 
     void write_cuts();
+    [[nodiscard]] bool at_top_for_a_cut(const RecordId& id, const RecordView& record) const;
+    [[nodiscard]] bool goes_round(const RecordId& folder, const RecordId& parent) const;
     [[nodiscard]] StateView view_after() const;
     void forget_touches_said();
 
@@ -104,22 +106,36 @@ const json* Capture::row_of(const RecordId& id) const
     return it != rows_.records.end() && it->second ? &*it->second : nullptr;
 }
 
-/// One that was not read has the row it was left with, shown or not.
-bool Capture::has_row(const RecordId& id) const
-{
-    return rows_.records.contains(id) ? row_of(id) != nullptr : before_.shows(id) || rows_.not_made.contains(id);
-}
-
-/// The records ``id`` is in, as ``view`` reads it.
-std::vector<RecordId> Capture::owners_of(const StateView& view, const RecordId& id) const
+/// The records ``id`` is in, as the state has it.
+std::vector<RecordId> Capture::owners_of(const RecordId& id) const
 {
     std::vector<RecordId> out;
-    const auto record = view.records.find(id);
+    const auto record = before_.records.find(id);
     for (const auto& ref : db::owner_references(id.table)) {
-        if (record == view.records.end()) {
+        if (record == before_.records.end()) {
             break;
         }
         if (const auto& owner = record->second.owners.at(std::string(ref.field))) {
+            out.push_back({std::string(ref.target), *owner});
+        }
+    }
+    return out;
+}
+
+/// The records ``id``'s row was written in.
+std::vector<RecordId> Capture::owners_written(const RecordId& id) const
+{
+    const auto placed = rows_.placed.find(id);
+    if (placed == rows_.placed.end()) {
+        return owners_of(id);
+    }
+    std::vector<RecordId> out;
+    for (const auto& ref : db::owner_references(id.table)) {
+        const auto written = placed->second.find(std::string(ref.field));
+        const auto& owner = written != placed->second.end()
+                                ? written->second
+                                : before_.records.at(id).owners.at(std::string(ref.field));
+        if (owner) {
             out.push_back({std::string(ref.target), *owner});
         }
     }
@@ -131,7 +147,7 @@ std::vector<RecordId> Capture::owners_now(const RecordId& id) const
 {
     const auto* row = row_of(id);
     if (row == nullptr) {
-        return owners_of(view_, id);
+        return owners_written(id);
     }
     std::vector<RecordId> out;
     for (const auto& ref : db::owner_references(id.table)) {
@@ -157,7 +173,7 @@ void Capture::find_deleted()
         if (before_.shows(id)) {
             found.push_back(id);
         }
-        for (auto& owner : owners_of(before_, id)) {
+        for (auto& owner : owners_of(id)) {
             held[std::move(owner)].push_back(id);
         }
     }
@@ -208,21 +224,14 @@ Ties Capture::ties_of(const RecordId& id) const
 
 void Capture::compare(const RecordId& id, const json& row)
 {
-    const bool written_only = rows_.not_made.contains(id);
-    if (!view_.shows(id) && !written_only) {
+    if (!view_.shows(id) && !rows_.placed.contains(id) && !rows_.hidden_by_own.contains(id)) {
         create(id, row);
         return;
     }
-    const auto shown = projected(state_, view_, id, rows_.defaults.at(id.table));
-    for (const auto& [field, was] : shown.items()) {
+    const auto written = written_as(state_, view_, rows_.placed, id, rows_.defaults.at(id.table));
+    for (const auto& [field, was] : written.items()) {
         const auto& now = row.at(field);
         if (same_value(id, field, now, was)) {
-            continue;
-        }
-        // A row that is not shown is written less an owner that has none.
-        if (const auto* ref = db::column_reference(id.table, field);
-            written_only && ref != nullptr && now.is_null()
-            && !has_row({std::string(ref->target), was.get<std::string>()})) {
             continue;
         }
         write(id, field, now, was);
@@ -396,7 +405,7 @@ void Capture::touch_owners_of_deleted()
     }
     std::vector<RecordId> above;
     const auto add_owners = [&](const RecordId& id) {
-        std::ranges::move(owners_of(before_, id), std::back_inserter(above));
+        std::ranges::move(owners_written(id), std::back_inserter(above));
     };
     for (const auto& id : deleted_) {
         const auto file = file_of(id);
@@ -417,16 +426,38 @@ void Capture::touch_owners_of_deleted()
     }
 }
 
-/// The field a record of ``table`` names one of its own table by, that it is
-/// in: a folder's parent.
-std::string parent_field(std::string_view table)
+/// Whether ``folder``, whose parent the state has as ``parent``, would be in a
+/// circle there as its user has the rows.
+bool Capture::goes_round(const RecordId& folder, const RecordId& parent) const
 {
-    for (const auto& ref : db::owner_references(table)) {
-        if (ref.target == table) {
-            return std::string(ref.field);
+    std::set<RecordId> above;
+    for (std::optional<RecordId> at = parent; at && above.insert(*at).second;) {
+        if (*at == folder) {
+            return true;
         }
+        const auto owners = owners_now(*at);
+        const auto next = std::ranges::find(owners, folder.table, &RecordId::table);
+        at = next != owners.end() ? std::optional(*next) : std::nullopt;
     }
-    return {};
+    return false;
+}
+
+/// Whether ``id``, a folder shown, is at the top, where its user left it, only
+/// because a circle was cut there: one of the state's, or one that the rows as
+/// they were written would have had, and that its user opened since.
+bool Capture::at_top_for_a_cut(const RecordId& id, const RecordView& record) const
+{
+    const std::string field(db::parent_reference(id.table)->field);
+    if (const auto* row = row_of(id); row != nullptr && !row->at(field).is_null()) {
+        return false;
+    }
+    if (record.cut_from) {
+        return true;
+    }
+    const auto placed = rows_.placed.find(id);
+    const auto& parent = record.owners.at(field);
+    return placed != rows_.placed.end() && placed->second.contains(field) && !placed->second.at(field) && parent
+           && !goes_round(id, {id.table, *parent});
 }
 
 /// A folder at the top only because a circle was cut there stays there when
@@ -439,8 +470,7 @@ void Capture::write_cuts()
     }
     std::vector<RecordId> cut;
     for (const auto& [id, record] : view_.records) {
-        const auto* row = row_of(id);
-        if (record.shown && record.cut_from && (row == nullptr || row->at(parent_field(id.table)).is_null())) {
+        if (record.shown && (record.cut_from || rows_.placed.contains(id)) && at_top_for_a_cut(id, record)) {
             cut.push_back(id);
         }
     }
@@ -448,7 +478,7 @@ void Capture::write_cuts()
         wrote = false;
         const auto after = view_after();
         std::erase_if(cut, [&](const RecordId& id) {
-            const auto field = parent_field(id.table);
+            const std::string field(db::parent_reference(id.table)->field);
             if (after.shows(id) && !after.records.at(id).owners.at(field)) {
                 return false;
             }

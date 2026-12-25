@@ -378,6 +378,8 @@ void Judge::show()
         for (const auto& ref : db::owner_references(row.id->table)) {
             if (const auto& owner = row.view.owners.at(std::string(ref.field))) {
                 needs({std::string(ref.target), *owner});
+            } else if (ref.required) {
+                ++waits_for[i];  // for a write of it
             }
         }
         for (const auto& named : named_in_key(*row.id)) {
