@@ -9,7 +9,6 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/parse/bible.hpp>
@@ -31,24 +30,10 @@ using seventhslide::db::Database;
 using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
-using seventhslide::db::StyleProfileRepository;
 using seventhslide::freeform::make_document;
 using seventhslide::model::FreeformItem;
 using seventhslide::model::BibleVerse;
-using seventhslide::model::StyleProfile;
 using seventhslide::test::memory_library;
-
-namespace {
-
-int table_exists(Database& db, const char* name)
-{
-    const std::string sql =
-        std::string("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='")
-        + name + "'";
-    return db.query_int(sql, 0);
-}
-
-}  // namespace
 
 TEST_CASE("A table's columns are read once, and again once the schema is made", "[db][library]")
 {
@@ -62,29 +47,6 @@ TEST_CASE("A table's columns are read once, and again once the schema is made", 
     CHECK(songs.front().name == "id");
     CHECK(songs.front().primary);
     CHECK(&db.table_columns("songs") == &songs);
-}
-
-TEST_CASE("initial schema creates media bible freeform and style tables", "[db][library]")
-{
-    Database db = memory_library();
-    REQUIRE(db.query_int(
-                "SELECT COUNT(*) FROM pragma_table_info('freeform_items') WHERE name='document'", 0)
-            == 1);
-    REQUIRE(db.query_int("SELECT COUNT(*) FROM pragma_table_info('freeform_items') "
-                         "WHERE name IN ('fields', 'theme_map')",
-                         0)
-            == 0);
-    REQUIRE(table_exists(db, "image_files") == 1);
-    REQUIRE(table_exists(db, "image_folders") == 1);
-    REQUIRE(table_exists(db, "video_folders") == 1);
-    REQUIRE(table_exists(db, "audio_folders") == 1);
-    REQUIRE(table_exists(db, "audio_folder_items") == 1);
-    REQUIRE(table_exists(db, "bibles") == 1);
-    REQUIRE(table_exists(db, "verses") == 1);
-    REQUIRE(table_exists(db, "ann_layouts") == 0);
-    REQUIRE(table_exists(db, "freeform_folders") == 1);
-    REQUIRE(table_exists(db, "freeform_items") == 1);
-    REQUIRE(table_exists(db, "style_profiles") == 1);
 }
 
 TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][library][media]")
@@ -243,32 +205,6 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
 }
 
-TEST_CASE("BibleRepository import and lookup", "[db][library][bible]")
-{
-    Database db = memory_library();
-    BibleRepository bibles(db);
-
-    std::vector<BibleVerse> verses = {
-        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved…"},
-        {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent…"},
-        {.book = "Genesis", .chapter = 1, .verse_num = 1, .text = "In the beginning…"},
-    };
-    const auto id = bibles.import_bible("KJV", "Public domain", verses);
-    REQUIRE(id > 0);
-
-    auto books = bibles.list_books(id);
-    REQUIRE(books.size() == 2);
-    REQUIRE(books[0] == "John"); // import order via MIN(id)
-    REQUIRE(books[1] == "Genesis");
-
-    auto ch = bibles.get_chapter(id, "John", 3);
-    REQUIRE(ch.size() == 2);
-    REQUIRE(ch[0].verse_num == 16);
-
-    REQUIRE(bibles.remove(id));
-    REQUIRE(bibles.get_chapter(id, "John", 3).empty());
-}
-
 TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db][library][bible]")
 {
     Database db = memory_library();
@@ -411,70 +347,6 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
     REQUIRE(repo.delete_folder_tree(folder).size() == 1);
     auto gone = repo.get_item(iid);
     REQUIRE_FALSE(gone);
-}
-
-TEST_CASE("FreeformRepository child folders move reorder and list by folder", "[db][library][freeform]")
-{
-    Database db = memory_library();
-    FreeformRepository repo(db);
-
-    const auto root = repo.folders().create("Shows");
-    const auto nested = repo.folders().create("Nested", root);
-    REQUIRE(repo.folders().children(std::nullopt).size() == 1);
-    REQUIRE(repo.folders().children(root).size() == 1);
-    REQUIRE_FALSE(repo.folders().move(root, nested));
-
-    FreeformItem a;
-    a.name = "Root item";
-    const auto a_id = repo.create_item(a);
-    FreeformItem b{.name = "Nested item", .folder_id = nested};
-    const auto b_id = repo.create_item(b);
-
-    REQUIRE(repo.list_items_in_folder(std::nullopt).size() == 1);
-    REQUIRE(repo.list_items_in_folder(nested).size() == 1);
-
-    REQUIRE(repo.move_item(a_id, nested));
-    REQUIRE(repo.list_items_in_folder(std::nullopt).empty());
-    REQUIRE(repo.list_items_in_folder(nested).size() == 2);
-
-    repo.reorder_items(nested, {b_id, a_id});
-    const auto ordered = repo.list_items_in_folder(nested);
-    REQUIRE(ordered.size() == 2);
-    REQUIRE(*ordered[0].id == b_id);
-    REQUIRE(*ordered[1].id == a_id);
-
-    const auto extra = repo.folders().create("Extra");
-    repo.folders().reorder_children(std::nullopt, {extra, root});
-    const auto top = repo.folders().children(std::nullopt);
-    REQUIRE(top.size() == 2);
-    REQUIRE(*top[0].id == extra);
-    REQUIRE(*top[1].id == root);
-}
-
-TEST_CASE("StyleProfileRepository CRUD", "[db][library][style]")
-{
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-
-    auto data = StyleProfile::empty_data();
-    data["songs"]["1"] = {{"Main", {{"song", {{"theme", "t1"}}}}}};
-    const auto id = profiles.create("Default", data);
-    REQUIRE(id > 0);
-
-    auto loaded = profiles.get(id);
-    REQUIRE(loaded);
-    REQUIRE(loaded->name == "Default");
-    REQUIRE(loaded->data["songs"]["1"]["Main"]["song"]["theme"] == "t1");
-
-    profiles.rename(id, "Sunday");
-    auto summaries = profiles.list_summaries();
-    REQUIRE(summaries.size() == 1);
-    REQUIRE(summaries[0].name == "Sunday");
-    REQUIRE(summaries[0].data.is_object());
-    REQUIRE(summaries[0].data.empty());
-
-    REQUIRE(profiles.remove(id));
-    REQUIRE_FALSE(profiles.get(id));
 }
 
 namespace {

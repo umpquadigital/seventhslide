@@ -167,6 +167,8 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     REQUIRE(svc.remove(*dup_id));
     REQUIRE_FALSE(svc.remove(*default_id));  // last profile
     REQUIRE(profiles.list_summaries().size() == 1);
+    // The list names the profiles; what each holds is read by itself.
+    CHECK(profiles.list_summaries().front().data == nlohmann::json::object());
 }
 
 TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[theme][db]")
