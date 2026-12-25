@@ -845,6 +845,18 @@ TEST_CASE("substitute_fields leaves illegal braces literal", "[freeform][tokens]
     REQUIRE(substitute_fields("keep\n{-note}\ntail", blank) == "keep\ntail");
 }
 
+TEST_CASE("substitute_fields drops a line for a blank hide token alone", "[freeform][tokens]")
+{
+    const std::map<std::string, std::string> values{{"title", " Sunday "}, {"note", " "}};
+    CHECK(substitute_fields("{-note}\n{title}", values) == "Sunday");
+    // Whatever else is on the line, before the token or after it.
+    CHECK(substitute_fields("{title}: {-note}\nend", values) == "end");
+    CHECK(substitute_fields("{-note} {title}\nend\n", values) == "end\n");
+    // Blank without the hide form, and a name with no value: the line stays.
+    CHECK(substitute_fields("a {note}\nb", values) == "a \nb");
+    CHECK(substitute_fields("{-other} {title}!", values) == "{-other} Sunday!");
+}
+
 TEST_CASE("count_field_usage counts every occurrence", "[freeform][tokens]")
 {
     auto doc = doc_with_text("{name} and {name}\n{-name}\n{other}");
@@ -890,6 +902,11 @@ TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][
     // spacing is the operator's, so it stays exactly as they typed it.
     REQUIRE(rewrite_field_token(doc, "guest", {}) == 3);
     REQUIRE(doc.decks[0].slides[0].objects[0].text == "Hi ,  and . Not {Name} or {other}.");
+
+    // A text that is only the token is left empty.
+    auto alone = doc_with_text("{name}{-name}");
+    REQUIRE(rewrite_field_token(alone, "name", {}) == 2);
+    REQUIRE(alone.decks[0].slides[0].objects[0].text.empty());
 
     // Illegal names on either side are a no-op, not a partial rewrite.
     const auto before = doc;

@@ -68,13 +68,6 @@ void for_each_document_text(Doc& doc, auto&& fn)
     }
 }
 
-struct LineHit {
-    std::size_t start = 0;
-    std::size_t end = 0;
-    std::string name;
-    bool hide = false;
-};
-
 } // namespace
 
 bool is_valid_field_name(std::string_view name) noexcept
@@ -136,49 +129,30 @@ std::string substitute_fields(std::string_view text,
                               const std::map<std::string, std::string>& values)
 {
     std::string result;
-    std::size_t emitted = 0;
-    std::vector<LineHit> hits;
+    bool first = true;
     for (const auto line : util::split(text, "\n")) {
-        hits.clear();
-        for_each_token(line, [&](std::size_t b, std::size_t e, std::string_view name, bool hide) {
-            hits.push_back(LineHit{b, e, std::string(name), hide});
-        });
-
+        std::string filled;
+        std::size_t pos = 0;
         // A ``{-token}`` whose value is set but blank takes its whole line away.
         bool drop = false;
-        for (const auto& hit : hits) {
-            if (!hit.hide) {
-                continue;
+        for_each_token(line, [&](std::size_t b, std::size_t e, std::string_view name, bool hide) {
+            const auto it = values.find(std::string(name));
+            if (it == values.end()) {
+                return;  // No value declared for this name: the token stays.
             }
-            const auto it = values.find(hit.name);
-            if (it != values.end() && util::trim_view(it->second).empty()) {
-                drop = true;
-                break;
-            }
+            const auto value = util::trim_view(it->second);
+            drop = drop || (hide && value.empty());
+            filled.append(line.substr(pos, b - pos)).append(value);
+            pos = e;
+        });
+        if (drop) {
+            continue;
         }
-
-        if (!drop) {
-            std::string out_line;
-            std::size_t pos = 0;
-            for (const auto& hit : hits) {
-                out_line.append(line.substr(pos, hit.start - pos));
-                const auto it = values.find(hit.name);
-                if (it != values.end()) {
-                    out_line.append(util::trim_view(it->second));
-                } else {
-                    // No value declared for this name: leave the token alone.
-                    out_line.append(line.substr(hit.start, hit.end - hit.start));
-                }
-                pos = hit.end;
-            }
-            out_line.append(line.substr(pos));
-
-            if (emitted > 0) {
-                result.push_back('\n');
-            }
-            result += out_line;
-            ++emitted;
+        if (!first) {
+            result.push_back('\n');
         }
+        first = false;
+        result.append(filled).append(line.substr(pos));
     }
     return result;
 }
@@ -249,27 +223,30 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
     if (!is_valid_field_name(old_name)) {
         return 0;
     }
-    const bool erase = new_name.empty();
-    if (!erase && !is_valid_field_name(new_name)) {
+    if (!new_name.empty() && !is_valid_field_name(new_name)) {
         return 0;
     }
     // The cues as they were, so each linked box's styling of one can follow
     // its new text.
     const std::vector<Cue> before = doc.line_control ? doc.cues : std::vector<Cue>{};
     int changed = 0;
-    std::vector<LineHit> hits;
     for_each_document_text(doc, [&](std::string& text) {
-        hits.clear();
+        std::string next;
+        std::size_t pos = 0;
         for_each_token(text, [&](std::size_t b, std::size_t e, std::string_view hit, bool hide) {
-            if (hit == old_name) {
-                hits.push_back(LineHit{b, e, std::string(hit), hide});
+            if (hit != old_name) {
+                return;
             }
-        });
-        // Back to front, so the offsets ahead of each edit stay valid.
-        for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
-            text.replace(it->start, it->end - it->start,
-                         erase ? std::string{} : field_token(new_name, it->hide));
+            next.append(text, pos, b - pos);
+            if (!new_name.empty()) {
+                next += field_token(new_name, hide);
+            }
+            pos = e;
             ++changed;
+        });
+        if (pos > 0) {
+            next.append(text, pos);
+            text = std::move(next);
         }
     });
     for (std::size_t i = 0; i < before.size(); ++i) {
