@@ -7,6 +7,7 @@
 
 #include <QDateTime>
 #include <QFileInfo>
+#include <QImage>
 #include <QUrl>
 
 #include <system_error>
@@ -24,7 +25,11 @@ WebThumbs::WebThumbs(ThumbsDir dir, QObject* parent)
     connect(&give_up_, &QTimer::timeout, this, [this] { finish(false); });
 }
 
-WebThumbs::~WebThumbs() = default;
+WebThumbs::~WebThumbs()
+{
+    // The renderer goes while the timers its signals start still exist.
+    stop();
+}
 
 void WebThumbs::set_factory(WebRendererFactory factory)
 {
@@ -39,7 +44,7 @@ std::string WebThumbs::key_of(const model::WebPage& page)
 
 std::filesystem::path WebThumbs::path_of(const model::WebPage& page) const
 {
-    const auto dir = dir_ ? dir_() : std::filesystem::path();
+    const auto dir = dir_();
     return dir.empty() ? dir : dir / (key_of(page) + ".jpg");
 }
 
@@ -80,20 +85,9 @@ void WebThumbs::want(const std::vector<model::WebPage>& pages)
     next();
 }
 
-void WebThumbs::store(const model::WebPage& page, const QImage& picture)
-{
-    const auto path = path_of(page);
-    if (path.empty() || picture.isNull()) {
-        return;
-    }
-    if (write_thumb_jpeg(picture, k_max_edge, path)) {
-        emit made();
-    }
-}
-
 void WebThumbs::prune(const std::vector<model::WebPage>& pages)
 {
-    const auto dir = dir_ ? dir_() : std::filesystem::path();
+    const auto dir = dir_();
     std::error_code ec;
     if (dir.empty() || !std::filesystem::is_directory(dir, ec)) {
         return;
@@ -155,10 +149,11 @@ void WebThumbs::finish(bool keep)
     const QImage picture = keep ? renderer_->picture_now() : QImage();
     const auto key = key_of(current_);
     asked_.erase(key);
-    if (keep && !picture.isNull()) {
-        store(current_, picture);
-    } else {
+    if (picture.isNull()) {
         failed_.insert_or_assign(key, QDeadlineTimer(retry_ms_));
+    } else if (const auto path = path_of(current_);
+               !path.empty() && write_thumb_jpeg(picture, k_max_edge, path)) {
+        emit made();
     }
     // Let go of the renderer once its signal has returned.
     renderer_.release()->deleteLater();

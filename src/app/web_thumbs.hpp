@@ -11,7 +11,6 @@
 #include <seventhslide/model/web_page.hpp>
 
 #include <QDeadlineTimer>
-#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -67,8 +66,6 @@ public:
     /// another. Pages already waiting are not asked again, nor any given up on
     /// less than ``k_retry_ms`` ago.
     void want(const std::vector<model::WebPage>& pages);
-    /// Keep ``picture`` as ``page``'s thumbnail.
-    void store(const model::WebPage& page, const QImage& picture);
     /// Delete the thumbnails none of ``pages`` has.
     void prune(const std::vector<model::WebPage>& pages);
     /// Forget everything waiting or given up on, and stop drawing (the library
