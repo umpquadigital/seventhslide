@@ -1559,6 +1559,44 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
     ui.check_no_warnings();
 }
 
+TEST_CASE("The line list stays where it is after a program was open", "[ui][scroll][signage]")
+{
+    MemoryFacade facade;
+    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
+    auto live = long_song("Live", "Shine");
+    const auto song = facade.song_repo()->insert(live);
+    auto& show = facade.library_show();
+    REQUIRE(add_song(*show.rundown(), song));
+    const auto made = facade.programs()->createProgram(QStringLiteral("Lobby"));
+    const auto lobby = made.value(QStringLiteral("id")).toLongLong();
+
+    OperatorUi ui(facade);
+    auto* well = seventhslide::test::program_well(ui.window());
+    REQUIRE(well != nullptr);
+    auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
+    REQUIRE(lines != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
+    REQUIRE(ui.find_component("ControllerColumn")->setProperty("autoScroll", false));
+    REQUIRE(show.live()->selectServiceItem(0, true));
+    REQUIRE(show.program()->totalLines() == 40);
+    REQUIRE(show.program()->jumpToLine(20));
+
+    // The program is worked while it is open, so the well follows its side.
+    REQUIRE(facade.openProgram(lobby).isEmpty());
+    REQUIRE(add_song(*facade.shown_show().rundown(), song));
+    facade.closeProgram();
+
+    // Closed, the list is on the live line again, and then stays where it is put.
+    const qreal row = well->property("lineRowHeight").toReal() + lines->property("spacing").toReal();
+    const qreal live_top = 20 * row - settled_y(lines);
+    CHECK(live_top >= 0);
+    CHECK(live_top + row <= lines->height());
+    REQUIRE(lines->setProperty("contentY", 100));
+    REQUIRE(show.program()->jumpToLine(30));
+    stays_at(lines, 100);
+    ui.check_no_warnings();
+}
+
 TEST_CASE("A take puts each well's thumbnails where the other well's stood",
           "[ui][preview][scroll]")
 {
