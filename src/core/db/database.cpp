@@ -54,13 +54,9 @@ std::string said_plainly(int code)
 }  // namespace
 
 DatabaseError::DatabaseError(const QSqlError& error, std::string_view context)
-    : DatabaseError(error, context, primary_code(error))
-{
-}
-
-DatabaseError::DatabaseError(const QSqlError& error, std::string_view context, int code)
-    : util::InternalError(std::string(context) + ": " + error.text().toStdString(), said_plainly(code))
-    , code_(code)
+    : util::InternalError(std::string(context) + ": " + error.text().toStdString(),
+                          said_plainly(primary_code(error)))
+    , code_(primary_code(error))
 {
 }
 
