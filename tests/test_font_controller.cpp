@@ -722,6 +722,12 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
         (8, 0, 'song', '{"title":"Amazing Grace","lyrics":"<font=Gotham>Amazing</font>"}'),
         (8, 1, 'image', '{"filename":"a.png","title":"Plain"}'),
         (8, 2, 'freeform', '{"name":"Notices","document":{"objects":[{"font_family":"Futura"}]}}'))");
+    // Another's, listed after it.
+    db.exec("INSERT INTO signage_programs (id, name, sort_order) VALUES (3, 'Foyer', 1)");
+    db.exec(R"(INSERT INTO signage_outputs (program_id, order_num, data) VALUES
+        (3, 0, '{"name":"Door","category_defaults":{"font_family":"Gotham"}}'))");
+    db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data) VALUES
+        (3, 0, 'song', '{"title":"Doxology","lyrics":"<font=Gotham>Praise</font>"}'))");
 
     using Kind = seventhslide::db::FontUse::Kind;
     const std::vector<seventhslide::db::FontUse> expected{
@@ -737,6 +743,8 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
         {Kind::Program, "Welcome words", "Lobby", "8", "theme"},
         {Kind::Program, "Window", "Lobby", "8", "output"},
         {Kind::Program, "Amazing Grace", "Lobby", "8", "song"},
+        {Kind::Program, "Door", "Foyer", "3", "output"},
+        {Kind::Program, "Doxology", "Foyer", "3", "song"},
     };
     // Case aside, each once, a damaged document passed over.
     CHECK(FontRepository(db).uses_of("Gotham") == expected);
