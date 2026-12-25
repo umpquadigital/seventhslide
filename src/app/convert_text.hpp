@@ -34,6 +34,9 @@ class ConvertText : public QObject {
     Q_PROPERTY(QList<int> frameRates READ frameRates CONSTANT)
     /// The bit rates (kbit/s) offered a lossy sound.
     Q_PROPERTY(QList<int> audioBitrates READ audioBitrates CONSTANT)
+    /// The least and the largest exact height, in pixels.
+    Q_PROPERTY(int minHeight READ minHeight CONSTANT)
+    Q_PROPERTY(int maxHeight READ maxHeight CONSTANT)
 
 public:
     using QObject::QObject;
@@ -41,6 +44,8 @@ public:
     [[nodiscard]] static QList<int> heights();
     [[nodiscard]] static QList<int> frameRates();
     [[nodiscard]] static QList<int> audioBitrates();
+    [[nodiscard]] static int minHeight();
+    [[nodiscard]] static int maxHeight();
 
     // ``missing`` is what the ffmpeg found lacks, as
     // ConvertController::missingEncoders gives it: empty, everything is

@@ -108,10 +108,21 @@ AppDialog {
             return ""
         if (root.encodersError.length)
             return root.encodersError
-        if (!root.probeError.length && !root.formatOptions().length)
+        if (root.probeError.length)
+            return qsTr("“%1” could not be read: %2").arg(root.first.title).arg(root.probeError)
+        if (!root.formatOptions().length)
             return qsTr("The ffmpeg on this computer has no encoder for any format this can be made into.")
         return ""
     }
+    /// An exact size is asked for, and there is a picture to make in it.
+    readonly property bool exactSize: root.customSize && !root.makesAudio && !root.keepsPicture
+    /// Why the exact size cannot be made; empty when it can.
+    readonly property string sizeRefusal:
+        root.exactSize && (root.customHeight < ConvertText.minHeight
+                           || root.customHeight > ConvertText.maxHeight)
+        ? qsTr("The height can be from %1 to %2.").arg(ConvertText.minHeight)
+                                                  .arg(ConvertText.maxHeight)
+        : ""
     /// What Automatic stands for, where it is not the format's usual codec.
     readonly property string automaticNote: {
         const notes = []
@@ -319,7 +330,7 @@ AppDialog {
     acceptEnabled: root.settled && !root.probeError.length && !root.refusal.length
                    && root.isOffered() && root.extension.length > 0
                    && (!root.single || root.shownName.trim().length > 0)
-                   && (!root.customSize || root.customHeight >= 16)
+                   && !root.sizeRefusal.length
     onAccepted: root.convertRequested(root.choice, root.replaceOriginal && root.sameKind,
                                       root.single && root.nameEdited ? root.name.trim() : "",
                                       root.outKind)
@@ -544,8 +555,10 @@ AppDialog {
         // The exact size: one side typed in, the other following the
         // picture's shape. Several files keep their own shapes: height only.
         SettingRow {
-            visible: !root.makesAudio && root.customSize && !root.keepsPicture
+            visible: root.exactSize
             label: root.single ? qsTr("Width & height") : qsTr("Height")
+            hint: root.sizeRefusal
+            hintInk: Style.textWarning
             RowLayout {
                 spacing: 6
                 DialogField {

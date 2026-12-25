@@ -128,6 +128,10 @@ struct ImageConvert {
 
 using ConvertChoice = std::variant<VideoConvert, AudioConvert, ImageConvert>;
 
+/// The least and the largest height, in pixels, a choice can ask for.
+inline constexpr int k_min_convert_height = 16;
+inline constexpr int k_max_convert_height = 8640;
+
 /// The choice a dialog sends, as JSON, for a source of ``kind`` (``video``,
 /// ``audio`` or ``image``): ``format`` by its extension without the dot
 /// ("webm", "mp3", "jpg"; "jpeg" too), and the other fields of what it
