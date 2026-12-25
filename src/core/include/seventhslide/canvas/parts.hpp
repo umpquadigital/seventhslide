@@ -12,12 +12,15 @@
 //
 // Seam: plain C++20 + nlohmann/json.
 
+#include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/model/transition.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -59,13 +62,24 @@ enum class FillKind {
     Picture,
 };
 
+inline constexpr util::Named<FillKind> k_fill_kinds[] = {
+    {FillKind::Solid, "solid"},
+    {FillKind::None, "none"},
+    {FillKind::Gradient, "gradient"},
+    {FillKind::Picture, "picture"},
+};
+[[nodiscard]] constexpr const auto& enum_names(FillKind) noexcept { return k_fill_kinds; }
+
 enum class GradientKind {
     Linear,
     Radial,
 };
 
-[[nodiscard]] std::string_view to_string(GradientKind kind) noexcept;
-[[nodiscard]] GradientKind gradient_kind_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<GradientKind> k_gradient_kinds[] = {
+    {GradientKind::Linear, "linear"},
+    {GradientKind::Radial, "radial"},
+};
+[[nodiscard]] constexpr const auto& enum_names(GradientKind) noexcept { return k_gradient_kinds; }
 
 struct GradientStop {
     /// 0 at the start, 1 at the end.
@@ -93,8 +107,12 @@ enum class Recolor {
     Tint,
 };
 
-[[nodiscard]] std::string_view to_string(Recolor recolor) noexcept;
-[[nodiscard]] Recolor recolor_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<Recolor> k_recolors[] = {
+    {Recolor::None, "none"},
+    {Recolor::Grayscale, "grayscale"},
+    {Recolor::Tint, "tint"},
+};
+[[nodiscard]] constexpr const auto& enum_names(Recolor) noexcept { return k_recolors; }
 
 /// The most a crop takes off one edge: the picture keeps a tenth.
 inline constexpr double k_max_crop = 0.9;
@@ -140,14 +158,26 @@ enum class LineDash {
     DashDot,
 };
 
+inline constexpr util::Named<LineDash> k_line_dashes[] = {
+    {LineDash::Solid, "solid"},
+    {LineDash::Dash, "dash"},
+    {LineDash::Dot, "dot"},
+    {LineDash::DashDot, "dash_dot"},
+};
+[[nodiscard]] constexpr const auto& enum_names(LineDash) noexcept { return k_line_dashes; }
+
 enum class LineEnd {
     None,
     Arrow,
     Dot,
 };
 
-[[nodiscard]] std::string_view to_string(FillKind kind) noexcept;
-[[nodiscard]] FillKind fill_kind_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<LineEnd> k_line_ends[] = {
+    {LineEnd::None, "none"},
+    {LineEnd::Arrow, "arrow"},
+    {LineEnd::Dot, "dot"},
+};
+[[nodiscard]] constexpr const auto& enum_names(LineEnd) noexcept { return k_line_ends; }
 
 /// Whether ``fill`` paints anything: a solid fill with a colour, a gradient
 /// with two stops or more, a picture fill with a file.
@@ -170,11 +200,6 @@ struct Line {
 
     [[nodiscard]] bool operator==(const Line&) const noexcept = default;
 };
-
-[[nodiscard]] std::string_view to_string(LineDash dash) noexcept;
-[[nodiscard]] LineDash line_dash_from_string(std::string_view s) noexcept;
-[[nodiscard]] std::string_view to_string(LineEnd end) noexcept;
-[[nodiscard]] LineEnd line_end_from_string(std::string_view s) noexcept;
 
 /// Whether ``line`` paints anything: a colour and a width.
 [[nodiscard]] bool line_paints(const Line& line) noexcept;
@@ -229,6 +254,13 @@ enum class Bullets {
     Number,
 };
 
+inline constexpr util::Named<Bullets> k_bullets[] = {
+    {Bullets::None, "none"},
+    {Bullets::Disc, "disc"},
+    {Bullets::Number, "number"},
+};
+[[nodiscard]] constexpr const auto& enum_names(Bullets) noexcept { return k_bullets; }
+
 /// The case a box's words are shown in. The words themselves are kept as
 /// typed; only their font changes (``QFont::setCapitalization``).
 enum class TextCase {
@@ -236,6 +268,14 @@ enum class TextCase {
     Upper,
     Lower,
 };
+
+inline constexpr util::Named<TextCase> k_text_cases[] = {
+    {TextCase::None, "none"},
+    {TextCase::Upper, "upper"},
+    {TextCase::Lower, "lower"},
+};
+static_assert(std::size(k_text_cases) == static_cast<std::size_t>(TextCase::Lower) + 1);
+[[nodiscard]] constexpr const auto& enum_names(TextCase) noexcept { return k_text_cases; }
 
 struct Margins {
     double left = 0;
@@ -245,11 +285,6 @@ struct Margins {
 
     [[nodiscard]] bool operator==(const Margins&) const noexcept = default;
 };
-
-[[nodiscard]] std::string_view to_string(Bullets bullets) noexcept;
-[[nodiscard]] Bullets bullets_from_string(std::string_view s) noexcept;
-[[nodiscard]] std::string_view to_string(TextCase text_case) noexcept;
-[[nodiscard]] TextCase text_case_from_string(std::string_view s) noexcept;
 
 /// How a text box sets its paragraphs. Alignment and line height are the
 /// box's type (BoxType); these are the rest. Each logical line of the box is
@@ -289,8 +324,11 @@ enum class VideoStart {
     OnClick,
 };
 
-[[nodiscard]] std::string_view to_string(VideoStart start) noexcept;
-[[nodiscard]] VideoStart video_start_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<VideoStart> k_video_starts[] = {
+    {VideoStart::OnShow, "on_show"},
+    {VideoStart::OnClick, "on_click"},
+};
+[[nodiscard]] constexpr const auto& enum_names(VideoStart) noexcept { return k_video_starts; }
 
 /// A video object; its file and fit are the object's ``filename`` and
 /// ``object_fit``.
@@ -343,6 +381,20 @@ enum class AnimationEffect {
     FloatOut,
 };
 
+inline constexpr util::Named<AnimationEffect> k_animation_effects[] = {
+    {AnimationEffect::Fade, "fade"},          {AnimationEffect::Appear, "appear"},
+    {AnimationEffect::FlyIn, "fly_in"},       {AnimationEffect::Wipe, "wipe"},
+    {AnimationEffect::Zoom, "zoom"},          {AnimationEffect::Float, "float"},
+    {AnimationEffect::Pulse, "pulse"},        {AnimationEffect::Grow, "grow"},
+    {AnimationEffect::Disappear, "disappear"}, {AnimationEffect::FadeOut, "fade_out"},
+    {AnimationEffect::FlyOut, "fly_out"},     {AnimationEffect::WipeOut, "wipe_out"},
+    {AnimationEffect::ZoomOut, "zoom_out"},   {AnimationEffect::FloatOut, "float_out"},
+};
+[[nodiscard]] constexpr const auto& enum_names(AnimationEffect) noexcept
+{
+    return k_animation_effects;
+}
+
 enum class AnimationKind {
     Entrance,
     Emphasis,
@@ -389,6 +441,16 @@ enum class AnimationTrigger {
     AfterPrevious,
 };
 
+inline constexpr util::Named<AnimationTrigger> k_animation_triggers[] = {
+    {AnimationTrigger::OnClick, "on_click"},
+    {AnimationTrigger::WithPrevious, "with_previous"},
+    {AnimationTrigger::AfterPrevious, "after_previous"},
+};
+[[nodiscard]] constexpr const auto& enum_names(AnimationTrigger) noexcept
+{
+    return k_animation_triggers;
+}
+
 /// The longest an animation plays, and the longest it waits before it
 /// starts: ``duration_ms`` and ``delay_ms`` are each 0 to this.
 inline constexpr int k_max_animation_ms = 60'000;
@@ -407,11 +469,6 @@ struct Animation {
 
     [[nodiscard]] bool operator==(const Animation&) const noexcept = default;
 };
-
-[[nodiscard]] std::string_view to_string(AnimationEffect effect) noexcept;
-[[nodiscard]] AnimationEffect animation_effect_from_string(std::string_view s) noexcept;
-[[nodiscard]] std::string_view to_string(AnimationTrigger trigger) noexcept;
-[[nodiscard]] AnimationTrigger animation_trigger_from_string(std::string_view s) noexcept;
 
 /// The type a line of a box is set in where it differs from the box's: an
 /// empty family, a size of 0, a flag left unset or an empty colour is the

@@ -6,11 +6,13 @@
 // Coordinates: geometry is in canvas (design) pixels. ``scale`` maps those onto
 // the stage; handle hits are tested in stage pixels. Seam: plain C++20 (no Qt).
 
+#include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/geom/canvas.hpp"
 
+#include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace seventhslide::canvas {
@@ -39,14 +41,20 @@ enum class Handle {
     NW,
 };
 
+/// Each handle's name; None, the first, is no name and what an unknown one reads as.
+inline constexpr util::Named<Handle> k_handle_names[] = {
+    {Handle::None, ""},  {Handle::Pending, "pending"}, {Handle::Move, "move"}, {Handle::N, "n"},
+    {Handle::NE, "ne"},  {Handle::E, "e"},             {Handle::SE, "se"},     {Handle::S, "s"},
+    {Handle::SW, "sw"},  {Handle::W, "w"},             {Handle::NW, "nw"},
+};
+static_assert(std::size(k_handle_names) == static_cast<std::size_t>(Handle::NW) + 1);
+[[nodiscard]] constexpr const auto& enum_names(Handle) noexcept { return k_handle_names; }
+
 /// Whether a drag of ``handle`` moves the box: it holds no side to resize by.
 [[nodiscard]] constexpr bool moves(Handle handle) noexcept
 {
     return handle == Handle::None || handle == Handle::Pending || handle == Handle::Move;
 }
-
-[[nodiscard]] std::string_view to_string(Handle handle) noexcept;
-[[nodiscard]] Handle handle_from_string(std::string_view s) noexcept;
 
 struct Rect {
     std::string id;

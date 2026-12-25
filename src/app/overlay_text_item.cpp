@@ -55,7 +55,7 @@ void OverlayTextItem::paint(QPainter* painter)
     box.line_height = layout::clamp_overlay_line_height(value("line_height").toDouble());
     box.line_gap = layout::clamp_overlay_line_gap(value("line_gap").toInt());
     box.letter_spacing = layout::clamp_overlay_letter_spacing(value("letter_spacing").toDouble());
-    box.text_case = canvas::text_case_from_string(text("text_case"));
+    box.text_case = canvas::from_string<canvas::TextCase>(text("text_case"));
     box.show_chords = value("show_chords").toBool();
     box.chords = layout::clamped({.size_pct = value("chord_size_pct").toInt(),
                                   .gap_pct = value("chord_gap_pct").toInt(),

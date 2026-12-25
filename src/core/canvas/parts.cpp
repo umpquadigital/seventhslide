@@ -5,7 +5,6 @@
 #include "seventhslide/json/read.hpp"
 
 #include <algorithm>
-#include <iterator>
 
 namespace seventhslide::canvas {
 namespace {
@@ -16,73 +15,7 @@ using seventhslide::json::num_or;
 using seventhslide::json::optional_bool;
 using seventhslide::json::str_or;
 
-constexpr Named<AnimationEffect> k_animation_effects[] = {
-    {AnimationEffect::Fade, "fade"},          {AnimationEffect::Appear, "appear"},
-    {AnimationEffect::FlyIn, "fly_in"},       {AnimationEffect::Wipe, "wipe"},
-    {AnimationEffect::Zoom, "zoom"},          {AnimationEffect::Float, "float"},
-    {AnimationEffect::Pulse, "pulse"},        {AnimationEffect::Grow, "grow"},
-    {AnimationEffect::Disappear, "disappear"}, {AnimationEffect::FadeOut, "fade_out"},
-    {AnimationEffect::FlyOut, "fly_out"},     {AnimationEffect::WipeOut, "wipe_out"},
-    {AnimationEffect::ZoomOut, "zoom_out"},   {AnimationEffect::FloatOut, "float_out"},
-};
-constexpr Named<AnimationTrigger> k_animation_triggers[] = {
-    {AnimationTrigger::OnClick, "on_click"},
-    {AnimationTrigger::WithPrevious, "with_previous"},
-    {AnimationTrigger::AfterPrevious, "after_previous"},
-};
-
-constexpr Named<FillKind> k_fill_kinds[] = {
-    {FillKind::Solid, "solid"},
-    {FillKind::None, "none"},
-    {FillKind::Gradient, "gradient"},
-    {FillKind::Picture, "picture"},
-};
-constexpr Named<GradientKind> k_gradient_kinds[] = {
-    {GradientKind::Linear, "linear"},
-    {GradientKind::Radial, "radial"},
-};
-constexpr Named<LineDash> k_dashes[] = {
-    {LineDash::Solid, "solid"},
-    {LineDash::Dash, "dash"},
-    {LineDash::Dot, "dot"},
-    {LineDash::DashDot, "dash_dot"},
-};
-constexpr Named<LineEnd> k_line_ends[] = {
-    {LineEnd::None, "none"},
-    {LineEnd::Arrow, "arrow"},
-    {LineEnd::Dot, "dot"},
-};
-constexpr Named<Bullets> k_bullets[] = {
-    {Bullets::None, "none"},
-    {Bullets::Disc, "disc"},
-    {Bullets::Number, "number"},
-};
-constexpr Named<TextCase> k_text_cases[] = {
-    {TextCase::None, "none"},
-    {TextCase::Upper, "upper"},
-    {TextCase::Lower, "lower"},
-};
-static_assert(std::size(k_text_cases) == static_cast<std::size_t>(TextCase::Lower) + 1);
-constexpr Named<Recolor> k_recolors[] = {
-    {Recolor::None, "none"},
-    {Recolor::Grayscale, "grayscale"},
-    {Recolor::Tint, "tint"},
-};
-constexpr Named<VideoStart> k_video_starts[] = {
-    {VideoStart::OnShow, "on_show"},
-    {VideoStart::OnClick, "on_click"},
-};
 }  // namespace
-
-std::string_view to_string(FillKind kind) noexcept
-{
-    return name_of(k_fill_kinds, kind);
-}
-
-FillKind fill_kind_from_string(std::string_view s) noexcept
-{
-    return value_of(k_fill_kinds, s);
-}
 
 bool fill_paints(const Fill& fill) noexcept
 {
@@ -97,16 +30,6 @@ bool fill_paints(const Fill& fill) noexcept
         return !fill.picture.file.empty();
     }
     return false;
-}
-
-std::string_view to_string(LineDash dash) noexcept
-{
-    return name_of(k_dashes, dash);
-}
-
-LineDash line_dash_from_string(std::string_view s) noexcept
-{
-    return value_of(k_dashes, s);
 }
 
 bool line_paints(const Line& line) noexcept
@@ -132,66 +55,6 @@ double effects_reach(const Effects& effects) noexcept
     return reach;
 }
 
-std::string_view to_string(Bullets bullets) noexcept
-{
-    return name_of(k_bullets, bullets);
-}
-
-Bullets bullets_from_string(std::string_view s) noexcept
-{
-    return value_of(k_bullets, s);
-}
-
-std::string_view to_string(TextCase text_case) noexcept
-{
-    return name_of(k_text_cases, text_case);
-}
-
-TextCase text_case_from_string(std::string_view s) noexcept
-{
-    return value_of(k_text_cases, s);
-}
-
-std::string_view to_string(GradientKind kind) noexcept
-{
-    return name_of(k_gradient_kinds, kind);
-}
-
-GradientKind gradient_kind_from_string(std::string_view s) noexcept
-{
-    return value_of(k_gradient_kinds, s);
-}
-
-std::string_view to_string(VideoStart start) noexcept
-{
-    return name_of(k_video_starts, start);
-}
-
-VideoStart video_start_from_string(std::string_view s) noexcept
-{
-    return value_of(k_video_starts, s);
-}
-
-std::string_view to_string(Recolor recolor) noexcept
-{
-    return name_of(k_recolors, recolor);
-}
-
-Recolor recolor_from_string(std::string_view s) noexcept
-{
-    return value_of(k_recolors, s);
-}
-
-std::string_view to_string(LineEnd end) noexcept
-{
-    return name_of(k_line_ends, end);
-}
-
-LineEnd line_end_from_string(std::string_view s) noexcept
-{
-    return value_of(k_line_ends, s);
-}
-
 // --- the parts' stored forms --------------------------------------------
 // In the namespace of the parts, so nlohmann::json's conversions find them.
 
@@ -211,7 +74,7 @@ void from_json(const nlohmann::json& j, Crop& v)
 
 void to_json(nlohmann::json& j, const Gradient& v)
 {
-    j = {{"kind", std::string(name_of(k_gradient_kinds, v.kind))}, {"angle", v.angle}};
+    j = {{"kind", std::string(to_string(v.kind))}, {"angle", v.angle}};
     if (v.center_x != Gradient{}.center_x || v.center_y != Gradient{}.center_y) {
         j["center_x"] = v.center_x;
         j["center_y"] = v.center_y;
@@ -226,7 +89,7 @@ void to_json(nlohmann::json& j, const Gradient& v)
 void from_json(const nlohmann::json& j, Gradient& v)
 {
     const Gradient d;
-    v.kind = enum_or(j, "kind", k_gradient_kinds, d.kind);
+    v.kind = enum_or(j, "kind", d.kind);
     v.angle = num_or(j, "angle", d.angle);
     v.center_x = k_share_range.clamp(num_or(j, "center_x", d.center_x));
     v.center_y = k_share_range.clamp(num_or(j, "center_y", d.center_y));
@@ -319,7 +182,7 @@ void to_json(nlohmann::json& j, const Paragraph& v)
     const Paragraph d;
     j = nlohmann::json::object();
     if (v.bullets != d.bullets) {
-        j["bullets"] = std::string(name_of(k_bullets, v.bullets));
+        j["bullets"] = std::string(to_string(v.bullets));
     }
     if (v.space_before != d.space_before) {
         j["space_before"] = v.space_before;
@@ -353,7 +216,7 @@ void to_json(nlohmann::json& j, const Paragraph& v)
 void from_json(const nlohmann::json& j, Paragraph& v)
 {
     const Paragraph d;
-    v.bullets = enum_or(j, "bullets", k_bullets, d.bullets);
+    v.bullets = enum_or(j, "bullets", d.bullets);
     v.space_before = within_reach(num_or(j, "space_before", d.space_before));
     v.space_after = within_reach(num_or(j, "space_after", d.space_after));
     v.indent = within_reach(num_or(j, "indent", d.indent), -k_max_reach);
@@ -378,7 +241,7 @@ void to_json(nlohmann::json& j, const Picture& v)
         j["crop"] = v.crop;
     }
     if (v.recolor != d.recolor) {
-        j["recolor"] = std::string(name_of(k_recolors, v.recolor));
+        j["recolor"] = std::string(to_string(v.recolor));
     }
     if (!v.tint.empty()) {
         j["tint"] = v.tint;
@@ -393,14 +256,14 @@ void from_json(const nlohmann::json& j, Picture& v)
     const Picture d;
     v = {};
     json::read_object(j, "crop", v.crop);
-    v.recolor = enum_or(j, "recolor", k_recolors, d.recolor);
+    v.recolor = enum_or(j, "recolor", d.recolor);
     v.tint = str_or(j, "tint");
     v.transparency = k_share_range.clamp(num_or(j, "transparency", d.transparency));
 }
 
 void to_json(nlohmann::json& j, const Video& v)
 {
-    j = {{"start", std::string(name_of(k_video_starts, v.start))},
+    j = {{"start", std::string(to_string(v.start))},
          {"loop", v.loop},
          {"mute", v.mute}};
     if (!v.poster.empty()) {
@@ -411,7 +274,7 @@ void to_json(nlohmann::json& j, const Video& v)
 void from_json(const nlohmann::json& j, Video& v)
 {
     const Video d;
-    v.start = enum_or(j, "start", k_video_starts, d.start);
+    v.start = enum_or(j, "start", d.start);
     v.loop = bool_or(j, "loop", d.loop);
     v.mute = bool_or(j, "mute", d.mute);
     v.poster = str_or(j, "poster");
@@ -487,26 +350,6 @@ void from_json(const nlohmann::json& j, LineType& v)
     v.color = str_or(j, "color");
 }
 
-std::string_view to_string(AnimationEffect effect) noexcept
-{
-    return name_of(k_animation_effects, effect);
-}
-
-AnimationEffect animation_effect_from_string(std::string_view s) noexcept
-{
-    return value_of(k_animation_effects, s);
-}
-
-std::string_view to_string(AnimationTrigger trigger) noexcept
-{
-    return name_of(k_animation_triggers, trigger);
-}
-
-AnimationTrigger animation_trigger_from_string(std::string_view s) noexcept
-{
-    return value_of(k_animation_triggers, s);
-}
-
 void to_json(nlohmann::json& j, const Animation& v)
 {
     j = nlohmann::json{{"order", v.order},
@@ -528,8 +371,8 @@ void from_json(const nlohmann::json& j, Animation& v)
         return;
     }
     v.order = int_or(j, "order", 0);
-    v.effect = enum_or(j, "effect", k_animation_effects, v.effect);
-    v.trigger = enum_or(j, "trigger", k_animation_triggers, v.trigger);
+    v.effect = enum_or(j, "effect", v.effect);
+    v.trigger = enum_or(j, "trigger", v.trigger);
     v.duration_ms = std::clamp(int_or(j, "duration_ms", v.duration_ms), 0, k_max_animation_ms);
     v.delay_ms = std::clamp(int_or(j, "delay_ms", 0), 0, k_max_animation_ms);
     v.direction = model::transition_direction_from_string(str_or(j, "direction", "left"));

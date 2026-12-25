@@ -117,7 +117,7 @@ QString SlideObjectsSession::insert(const QString& type, const QVariantMap& opti
                : owner_.freeform_mode() ? apply(owner_.freeform_.add_message())
                                         : refusal::nothing_open();
     }
-    const auto kind = freeform::object_type_from_string(type.toStdString());
+    const auto kind = canvas::from_string<canvas::ObjectType>(type.toStdString());
     const auto shape = geom::shape_kind_from_string(
         options.value(QStringLiteral("shapeKind"), QStringLiteral("rectangle"))
             .toString().toStdString());
@@ -205,12 +205,12 @@ QString SlideObjectsSession::clockText(const QVariantMap& clock) const
     };
     canvas::Object object;
     object.type = canvas::ObjectType::Clock;
-    object.clock_mode = canvas::clock_mode_from_string(text("clock_mode"));
+    object.clock_mode = canvas::from_string<canvas::ClockMode>(text("clock_mode"));
     object.clock_24h = clock.value(QStringLiteral("clock_24h")).toBool();
     object.clock_seconds = clock.value(QStringLiteral("clock_seconds")).toBool();
-    object.clock_timer.follows = canvas::clock_follows_from_string(text("clock_follows"));
+    object.clock_timer.follows = canvas::from_string<canvas::ClockFollows>(text("clock_follows"));
     object.clock_timer.name = text("clock_timer_name");
-    object.clock_timer.at_end = canvas::clock_end_from_string(text("clock_at_end"));
+    object.clock_timer.at_end = canvas::from_string<canvas::ClockEnd>(text("clock_at_end"));
     return clock_text(object);
 }
 
@@ -229,8 +229,8 @@ QString timer_choice(canvas::ClockFollows follows, const QString& name)
 QString SlideObjectsSession::clockTimer() const
 {
     const auto sel = selection();
-    const auto follows =
-        canvas::clock_follows_from_string(sel.value(QStringLiteral("clock_follows")).toString().toStdString());
+    const auto follows = canvas::from_string<canvas::ClockFollows>(
+        sel.value(QStringLiteral("clock_follows")).toString().toStdString());
     const auto name = sel.value(QStringLiteral("clock_timer_name")).toString();
     if (timers_ && follows != canvas::ClockFollows::ServiceStart) {
         // Spelled as the timer is, for the list to have it.
@@ -275,7 +275,8 @@ QVariantList SlideObjectsSession::clockTimers() const
     }
     const auto own = clockTimer();
     if (const auto slash = own.indexOf(QLatin1Char('/')); slash >= 0 && slash + 1 < own.size()) {
-        add(canvas::clock_follows_from_string(own.first(slash).toStdString()), own.sliced(slash + 1));
+        add(canvas::from_string<canvas::ClockFollows>(own.first(slash).toStdString()),
+            own.sliced(slash + 1));
     }
     return out;
 }

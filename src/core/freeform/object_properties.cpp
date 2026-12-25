@@ -306,16 +306,15 @@ template <auto... Path>
     return number_row<Path...>(name, "expected a size", k_size_range);
 }
 
-/// One of an enum's stored names, read by ``Parse``; ``message`` for any
-/// other.
-template <auto Parse, auto... Path>
+/// One of a canvas enum's stored names; ``message`` for any other.
+template <auto... Path>
 [[nodiscard]] constexpr Property enum_row(std::string_view name, std::string_view message)
 {
     return {name,
             [](const Property& row, Object& o, const json& v) {
                 auto& field = member<Path...>(o);
                 using Enum = std::remove_cvref_t<decltype(field)>;
-                const auto value = pv::named(v, Parse, [](Enum e) { return to_string(e); });
+                const auto value = pv::named(v, canvas::from_string<Enum>, canvas::to_string<Enum>);
                 if (!value) {
                     return EditResult::fail(std::string(row.message));
                 }
@@ -464,7 +463,7 @@ constexpr std::array k_properties = {
                  return EditResult::success();
              },
              read_member<&Object::letter_spacing>, k_letter_spacing_range},
-    enum_row<&canvas::text_case_from_string, &Object::text_case>("text_case", "invalid case"),
+    enum_row<&Object::text_case>("text_case", "invalid case"),
     number_row<&Object::opacity>("opacity", "expected an opacity", k_share_range),
     reading(fit_row<&Object::object_fit>("object_fit"),
             [](const Seen& s) -> json { return painted_object_fit(s.obj); }),
@@ -473,9 +472,8 @@ constexpr std::array k_properties = {
     text_row<&Object::fill, &canvas::Fill::color>("fill", "expected a color"),
     Property{"fill_kind",
              [](const Property&, Object& o, const json& v) {
-                 const auto kind = pv::named(
-                     v, [](std::string_view s) { return canvas::fill_kind_from_string(s); },
-                     [](canvas::FillKind k) { return canvas::to_string(k); });
+                 const auto kind = pv::named(v, canvas::from_string<canvas::FillKind>,
+                                             canvas::to_string<canvas::FillKind>);
                  if (!kind) {
                      return EditResult::fail("invalid fill kind");
                  }
@@ -510,7 +508,7 @@ constexpr std::array k_properties = {
              }},
     // A gradient's: its kind, its direction, and the colours at its ends
     // (the first stop and the last; any between are kept).
-    enum_row<&canvas::gradient_kind_from_string, &Object::fill, &canvas::Fill::gradient,
+    enum_row<&Object::fill, &canvas::Fill::gradient,
              &canvas::Gradient::kind>("gradient_kind", "invalid gradient"),
     angle_row<&Object::fill, &canvas::Fill::gradient, &canvas::Gradient::angle>("gradient_angle"),
     number_row<&Object::fill, &canvas::Fill::gradient, &canvas::Gradient::center_x>(
@@ -546,8 +544,7 @@ constexpr std::array k_properties = {
              read_member<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::file>},
     fit_row<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::fit>("fill_picture_fit"),
     text_row<&Object::line, &canvas::Line::color>("stroke", "expected a color"),
-    enum_row<&canvas::line_dash_from_string, &Object::line, &canvas::Line::dash>(
-        "line_dash", "invalid line dash"),
+    enum_row<&Object::line, &canvas::Line::dash>("line_dash", "invalid line dash"),
     number_row<&Object::line, &canvas::Line::width>("stroke_width", "invalid border width",
                                                     k_size_range),
     // Effects: each field by its own name, so a toggle or a field writes one.
@@ -584,20 +581,17 @@ constexpr std::array k_properties = {
         "crop_right", "expected a crop", k_crop_range),
     number_row<&Object::picture, &canvas::Picture::crop, &canvas::Crop::bottom>(
         "crop_bottom", "expected a crop", k_crop_range),
-    enum_row<&canvas::recolor_from_string, &Object::picture, &canvas::Picture::recolor>(
-        "recolor", "invalid recolor"),
+    enum_row<&Object::picture, &canvas::Picture::recolor>("recolor", "invalid recolor"),
     color_row<&Object::picture, &canvas::Picture::tint>("tint"),
     number_row<&Object::picture, &canvas::Picture::transparency>(
         "picture_transparency", "expected a transparency", k_share_range),
     // A video's.
-    enum_row<&canvas::video_start_from_string, &Object::video, &canvas::Video::start>(
-        "video_start", "invalid video start"),
+    enum_row<&Object::video, &canvas::Video::start>("video_start", "invalid video start"),
     flag_row<&Object::video, &canvas::Video::loop>("video_loop"),
     flag_row<&Object::video, &canvas::Video::mute>("video_mute"),
     text_row<&Object::video, &canvas::Video::poster>("video_poster", "expected a picture"),
     // Paragraphs.
-    enum_row<&canvas::bullets_from_string, &Object::paragraph, &canvas::Paragraph::bullets>(
-        "bullets", "invalid bullets"),
+    enum_row<&Object::paragraph, &canvas::Paragraph::bullets>("bullets", "invalid bullets"),
     paragraph_size_row<&canvas::Paragraph::space_before, &model::LineFormat::before_pct>(
         "space_before"),
     paragraph_size_row<&canvas::Paragraph::space_after, &model::LineFormat::after_pct>(
@@ -709,25 +703,30 @@ constexpr std::array k_properties = {
              },
              [](const Seen& s) -> json { return s.adjust.closed; }},
     // An open outline's ends: none, an arrow or a dot.
-    enum_row<&canvas::line_end_from_string, &Object::line, &canvas::Line::start>(
-        "line_start", "invalid line end"),
-    enum_row<&canvas::line_end_from_string, &Object::line, &canvas::Line::end>(
-        "line_end", "invalid line end"),
-    enum_row<&indicator_fallback_from_string, &Object::indicator_fallback>(
-        "indicator_fallback", "invalid indicator fallback"),
-    enum_row<&canvas::indicator_shows_from_string, &Object::indicator_shows>(
-        "indicator_shows", "invalid indicator content"),
-    enum_row<&parse::section_label_from_string, &Object::indicator_label>(
-        "indicator_label", "invalid indicator label"),
+    enum_row<&Object::line, &canvas::Line::start>("line_start", "invalid line end"),
+    enum_row<&Object::line, &canvas::Line::end>("line_end", "invalid line end"),
+    enum_row<&Object::indicator_fallback>("indicator_fallback", "invalid indicator fallback"),
+    enum_row<&Object::indicator_shows>("indicator_shows", "invalid indicator content"),
+    Property{"indicator_label",
+             [](const Property&, Object& o, const json& v) {
+                 const auto label = pv::named(
+                     v, parse::section_label_from_string,
+                     [](canvas::IndicatorLabel l) { return parse::to_string(l); });
+                 if (!label) {
+                     return EditResult::fail("invalid indicator label");
+                 }
+                 o.indicator_label = *label;
+                 return EditResult::success();
+             },
+             read_name<&Object::indicator_label>},
     number_row<&Object::indicator_gap>("indicator_gap", "expected an indicator gap",
                                        k_indicator_gap_range),
     flag_row<&Object::clock_24h>("clock_24h"),
     flag_row<&Object::clock_seconds>("clock_seconds"),
     Property{"clock_mode",
              [](const Property&, Object& o, const json& v) {
-                 const auto mode = pv::named(
-                     v, [](std::string_view s) { return canvas::clock_mode_from_string(s); },
-                     [](canvas::ClockMode m) { return canvas::to_string(m); });
+                 const auto mode = pv::named(v, canvas::from_string<canvas::ClockMode>,
+                                             canvas::to_string<canvas::ClockMode>);
                  // A video's countdown is a theme's element of its own.
                  if (!mode || (*mode == canvas::ClockMode::Countdown && o.clock_mode != *mode)) {
                      return EditResult::fail("invalid clock");
@@ -737,12 +736,10 @@ constexpr std::array k_properties = {
              },
              read_name<&Object::clock_mode>},
     // The timer a clock follows, and what it does once time runs out.
-    enum_row<&canvas::clock_follows_from_string, &Object::clock_timer, &canvas::ClockTimer::follows>(
-        "clock_follows", "invalid timer"),
+    enum_row<&Object::clock_timer, &canvas::ClockTimer::follows>("clock_follows", "invalid timer"),
     text_row<&Object::clock_timer, &canvas::ClockTimer::name>("clock_timer_name",
                                                               "expected a timer's name"),
-    enum_row<&canvas::clock_end_from_string, &Object::clock_timer, &canvas::ClockTimer::at_end>(
-        "clock_at_end", "invalid end"),
+    enum_row<&Object::clock_timer, &canvas::ClockTimer::at_end>("clock_at_end", "invalid end"),
     color_row<&Object::clock_timer, &canvas::ClockTimer::over_color>("clock_over_color"),
     reading(color_row<&Object::upcoming_color>("upcoming_color"),
             [](const Seen& s) -> json {

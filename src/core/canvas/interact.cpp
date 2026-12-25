@@ -1,12 +1,8 @@
 #include "seventhslide/canvas/interact.hpp"
 
-#include "named.hpp"
-
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <initializer_list>
-#include <iterator>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -64,25 +60,7 @@ void rotate_about(double cx, double cy, double degrees, double& x, double& y) no
     y = cy + dx * s + dy * c;
 }
 
-/// Each handle's name; None, the first, is no name and what an unknown one reads as.
-constexpr Named<Handle> k_handle_names[] = {
-    {Handle::None, ""},  {Handle::Pending, "pending"}, {Handle::Move, "move"}, {Handle::N, "n"},
-    {Handle::NE, "ne"},  {Handle::E, "e"},             {Handle::SE, "se"},     {Handle::S, "s"},
-    {Handle::SW, "sw"},  {Handle::W, "w"},             {Handle::NW, "nw"},
-};
-static_assert(std::size(k_handle_names) == static_cast<std::size_t>(Handle::NW) + 1);
-
 } // namespace
-
-std::string_view to_string(Handle handle) noexcept
-{
-    return name_of(k_handle_names, handle);
-}
-
-Handle handle_from_string(std::string_view s) noexcept
-{
-    return value_of(k_handle_names, s);
-}
 
 bool point_in_rect(double cx, double cy, const Rect& rect) noexcept
 {

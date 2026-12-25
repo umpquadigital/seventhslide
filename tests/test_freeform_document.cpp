@@ -158,7 +158,7 @@ TEST_CASE("every file field in the object table is one to_json writes", "[freefo
     // found again in the object's JSON.
     for (const auto& field : seventhslide::canvas::k_object_media_fields) {
         seventhslide::freeform::Object obj;
-        obj.type = seventhslide::freeform::object_type_from_string(field.type);
+        obj.type = seventhslide::canvas::from_string<seventhslide::canvas::ObjectType>(field.type);
         if (field.key == "fill_picture") {
             obj.fill.kind = seventhslide::canvas::FillKind::Picture;
         }

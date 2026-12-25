@@ -14,6 +14,7 @@
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/clock_timer.hpp"
+#include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
@@ -39,8 +40,13 @@ enum class ObjectType {
     Clock,
 };
 
-[[nodiscard]] std::string_view to_string(ObjectType type) noexcept;
-[[nodiscard]] ObjectType object_type_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<ObjectType> k_object_types[] = {
+    {ObjectType::Text, "text"},       {ObjectType::Image, "image"},
+    {ObjectType::Video, "video"},     {ObjectType::Shape, "shape"},
+    {ObjectType::Table, "table"},     {ObjectType::Indicator, "indicator"},
+    {ObjectType::Clock, "clock"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ObjectType) noexcept { return k_object_types; }
 
 /// When the current cue has no verse label, paint slide ``n/N`` or nothing.
 enum class IndicatorFallback {
@@ -48,8 +54,14 @@ enum class IndicatorFallback {
     Blank,
 };
 
-[[nodiscard]] std::string_view to_string(IndicatorFallback fallback) noexcept;
-[[nodiscard]] IndicatorFallback indicator_fallback_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<IndicatorFallback> k_indicator_fallbacks[] = {
+    {IndicatorFallback::Slide, "slide"},
+    {IndicatorFallback::Blank, "blank"},
+};
+[[nodiscard]] constexpr const auto& enum_names(IndicatorFallback) noexcept
+{
+    return k_indicator_fallbacks;
+}
 
 /// Which sections of the play order an indicator shows.
 enum class IndicatorShows {
@@ -61,8 +73,18 @@ enum class IndicatorShows {
     SlideNumber,  ///< no section: slide ``n/N``
 };
 
-[[nodiscard]] std::string_view to_string(IndicatorShows shows) noexcept;
-[[nodiscard]] IndicatorShows indicator_shows_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<IndicatorShows> k_indicator_shows[] = {
+    {IndicatorShows::All, "all"},
+    {IndicatorShows::Current, "current"},
+    {IndicatorShows::Next, "next"},
+    {IndicatorShows::CurrentNext, "current_next"},
+    {IndicatorShows::Remaining, "remaining"},
+    {IndicatorShows::SlideNumber, "slide_number"},
+};
+[[nodiscard]] constexpr const auto& enum_names(IndicatorShows) noexcept
+{
+    return k_indicator_shows;
+}
 
 /// How an indicator writes a section.
 using IndicatorLabel = parse::SectionLabel;
@@ -93,8 +115,13 @@ enum class ClockMode {
     Countdown,
     Timer,
 };
-[[nodiscard]] std::string_view to_string(ClockMode mode) noexcept;
-[[nodiscard]] ClockMode clock_mode_from_string(std::string_view name) noexcept;
+
+inline constexpr util::Named<ClockMode> k_clock_modes[] = {
+    {ClockMode::WallClock, "wall_clock"},
+    {ClockMode::Countdown, "countdown"},
+    {ClockMode::Timer, "timer"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ClockMode) noexcept { return k_clock_modes; }
 
 /// A vertical alignment read from stored or edited data: ``top``, ``middle``
 /// or ``bottom``, or empty for the object type's own default. Anything else

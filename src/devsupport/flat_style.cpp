@@ -80,7 +80,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
         o.line_height = layout::clamp_overlay_line_height(num_or(style, "line_height", 1.2));
         o.letter_spacing =
             layout::clamp_overlay_letter_spacing(num_or(style, "letter_spacing", 0));
-        o.text_case = canvas::text_case_from_string(str_or(style, "text_case"));
+        o.text_case = canvas::from_string<canvas::TextCase>(str_or(style, "text_case"));
         o.opacity = num_or(style, "text_opacity", 1.0);
         // The lines' types, as a design stores them.
         if (const auto* type = seventhslide::json::find(style, "active_line")) {
