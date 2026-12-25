@@ -267,10 +267,11 @@ bool SlideEditSession::openTheme(ThemeController* themes, const QString& output_
                                  const QString& kind, const QString& theme_id)
 try {
     auto* in = themes != nullptr ? themes : &library_themes_;
-    auto t = in->theme_entry(output_name, kind, theme_id);
-    if (!t) {
+    const auto* found = in->theme_entry(output_name, kind, theme_id);
+    if (found == nullptr) {
         return false;
     }
+    auto entry = *found;
     close_document();
     edit_in(*in);
     mode_ = kind == QLatin1String("bg") ? SlideEditMode::BackgroundTheme
@@ -286,8 +287,9 @@ try {
         first = theme::primary_context(text_theme_kind());
         theme_context_ = std::string(theme::to_string(*first));
     }
-    theme_editor_.load_theme(std::move(t->style), t->name,
-                             theme::normalize_theme_tags(nlohmann::json(t->tags)), canvas(), first);
+    theme_editor_.load_theme(std::move(entry.style), entry.name,
+                             theme::normalize_theme_tags(nlohmann::json(entry.tags)),
+                             canvas(), first);
     objects_->rebind(theme_editor_);
     objects_->emit_all();
     // A theme just opened has no box being typed into.

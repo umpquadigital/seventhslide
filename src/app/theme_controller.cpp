@@ -201,8 +201,8 @@ void ThemeController::library_changed()
     emit libraryChanged();
 }
 
-QVariantList ThemeController::list(const QString& output_name, const QString& kind)
-try {
+QVariantList ThemeController::list(const QString& output_name, const QString& kind) const
+{
     QVariantList out;
     const auto* oc = find_output(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
@@ -216,56 +216,34 @@ try {
         return theme.toMap().value(QStringLiteral("name")).toString();
     });
     return out;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return {};
 }
 
 QVariantMap ThemeController::themeRow(const QString& output_name,
                                       const QString& kind,
-                                      const QString& theme_id)
-try {
-    const auto* oc = find_output(output_name);
-    const auto parsed = theme::parse_theme_kind(kind.toStdString());
-    if (oc == nullptr || !parsed) {
-        return {};
-    }
-    const auto* t = theme::find_theme(*oc, *parsed, theme_id.toStdString());
+                                      const QString& theme_id) const
+{
+    const auto* t = theme_entry(output_name, kind, theme_id);
     return t != nullptr ? theme_entry_to_map(*t, WithStyle::No) : QVariantMap();
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return {};
 }
 
-std::optional<model::ThemeEntry> ThemeController::theme_entry(const QString& output_name,
-                                                              const QString& kind,
-                                                              const QString& theme_id) const
+const model::ThemeEntry* ThemeController::theme_entry(const QString& output_name,
+                                                      const QString& kind,
+                                                      const QString& theme_id) const
 {
     const auto* oc = find_output(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
-        return std::nullopt;
+        return nullptr;
     }
-    const auto* t = theme::find_theme(*oc, *parsed, theme_id.toStdString());
-    return t != nullptr ? std::optional(*t) : std::nullopt;
+    return theme::find_theme(*oc, *parsed, theme_id.toStdString());
 }
 
 QVariantMap ThemeController::theme_map(const QString& output_name,
-                                    const QString& kind,
-                                    const QString& theme_id)
-try {
-    const auto* oc = find_output(output_name);
-    const auto parsed = theme::parse_theme_kind(kind.toStdString());
-    if (oc == nullptr || !parsed) {
-        return {};
-    }
-    const auto* t = theme::find_theme(*oc, *parsed, theme_id.toStdString());
-    if (t == nullptr) {
-        return {};
-    }
-    return theme_entry_to_map(*t);
-} catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+                                       const QString& kind,
+                                       const QString& theme_id) const
+{
+    const auto* t = theme_entry(output_name, kind, theme_id);
+    return t != nullptr ? theme_entry_to_map(*t) : QVariantMap();
 }
 
 QVariantMap ThemeController::categoryDefaults(const QString& output_name)
