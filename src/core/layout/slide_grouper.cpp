@@ -31,7 +31,7 @@ void SlideGrouper::flush_buffer()
         return;
     }
     if (follow_lines_ > 0) {
-        flush_follow_mode(follow_lines_);
+        flush_follow_mode();
     } else {
         flush_paging_mode();
     }
@@ -64,14 +64,14 @@ std::pair<std::vector<int>, std::size_t> SlideGrouper::pack_from(
     return {std::move(slide_grp), k};
 }
 
-void SlideGrouper::flush_follow_mode(int step)
+void SlideGrouper::flush_follow_mode()
 {
     std::size_t curr_start = 0;
     while (curr_start < buffer_.size()) {
         const int start_verse = buffer_[curr_start].verse;
         int actual_active = 0;
         const std::size_t lim =
-            std::min(curr_start + static_cast<std::size_t>(step), buffer_.size());
+            std::min(curr_start + static_cast<std::size_t>(follow_lines_), buffer_.size());
         for (std::size_t k = curr_start; k < lim; ++k) {
             if (prevent_mixed_active_ && buffer_[k].verse != start_verse) {
                 break;
@@ -89,10 +89,7 @@ void SlideGrouper::flush_follow_mode(int step)
         if (active_only_ && slide_grp.size() > static_cast<std::size_t>(actual_active)) {
             slide_grp.resize(static_cast<std::size_t>(actual_active));
         }
-        SlideGroup g;
-        g.indices = std::move(slide_grp);
-        g.active_count = actual_active;
-        groups_.push_back(std::move(g));
+        groups_.push_back({.indices = std::move(slide_grp), .active_count = actual_active});
         curr_start += static_cast<std::size_t>(actual_active);
     }
 }
@@ -102,10 +99,8 @@ void SlideGrouper::flush_paging_mode()
     std::size_t curr_start = 0;
     while (curr_start < buffer_.size()) {
         auto [slide_grp, k] = pack_from(curr_start, 0);
-        SlideGroup g;
-        g.active_count = static_cast<int>(slide_grp.size());
-        g.indices = std::move(slide_grp);
-        groups_.push_back(std::move(g));
+        const int active = static_cast<int>(slide_grp.size());
+        groups_.push_back({.indices = std::move(slide_grp), .active_count = active});
         curr_start = k;
     }
 }

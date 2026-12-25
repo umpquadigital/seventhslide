@@ -62,7 +62,7 @@ private:
     [[nodiscard]] std::pair<std::vector<int>, std::size_t> pack_from(
         std::size_t start, int active_count) const;
 
-    void flush_follow_mode(int step);
+    void flush_follow_mode();
     void flush_paging_mode();
 };
 

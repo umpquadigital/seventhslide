@@ -241,7 +241,7 @@ void append_layout_line(SceneTextContent& content,
                         layout::ITextMeasurer* measurer,
                         bool rewrap)
 {
-    if (ln.has_chord_layout) {
+    if (!ln.chords.items.empty()) {
         append_chord_rows(content, ln.chords, role, type, margin_top_px, measurer);
         return;
     }

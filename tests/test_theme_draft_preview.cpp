@@ -610,7 +610,7 @@ TEST_CASE("a chord line is as tall in layout as it is painted", "[theme][draft_p
         const auto layout = seventhslide::build::compute_song_layout(
             theme, measurer, "---[Verse:1]---\n[G]Amazing [D]grace\n", "v1");
         REQUIRE(layout.lines.size() == 1);
-        REQUIRE(layout.lines[0].has_chord_layout);
+        REQUIRE_FALSE(layout.lines[0].chords.items.empty());
         int group = 0;
         while (layout.groups[static_cast<std::size_t>(group)].is_title) {
             ++group;

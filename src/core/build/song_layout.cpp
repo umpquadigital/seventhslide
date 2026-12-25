@@ -57,6 +57,11 @@ struct LinePart {
     return part.chord_row_text ? *part.chord_row_text : line.words.text(part.words);
 }
 
+[[nodiscard]] bool has_chord(const layout::ChordLineItem& item)
+{
+    return item.cell.chord.has_value();
+}
+
 /// The chord items a box showing chords draws ``part`` with, in a chord row:
 /// its items, when it has chords where they can be placed. Nullopt for a part
 /// with none, which is words like any other line's.
@@ -68,10 +73,7 @@ struct LinePart {
     }
     const auto items =
         std::span(line.chords.items).subspan(part.items->start, part.items->end - part.items->start);
-    const bool any = std::ranges::any_of(items, [](const layout::ChordLineItem& item) {
-        return item.kind == layout::ChordItemKind::Cell && item.cell.chord.has_value();
-    });
-    return any ? part.items : std::nullopt;
+    return std::ranges::any_of(items, has_chord) ? part.items : std::nullopt;
 }
 
 [[nodiscard]] LinePart whole_part(const LyricLine& line)
@@ -512,9 +514,7 @@ void plan_parts(SongStep& step,
     std::vector<SongStep> steps;
     for (std::size_t v = 0; v < blocks.verses.size(); ++v) {
         const auto v_idx = static_cast<int>(v);
-        const std::string_view code =
-            v < blocks.verse_codes.size() ? std::string_view(blocks.verse_codes[v]) : "";
-        if (parse::is_title_code(code)) {
+        if (parse::is_title_code(blocks.verse_codes[v])) {
             steps.push_back({.kind = SongStep::Kind::Title, .v_idx = v_idx});
             continue;
         }
@@ -555,11 +555,8 @@ void plan_parts(SongStep& step,
     auto plain_of = [](std::string_view markup) {
         return model::plain_text_lines(model::parse_markup_lines(markup));
     };
-    auto has_marker = [](const layout::ChordLineItem& item) {
-        return item.kind == layout::ChordItemKind::Cell && item.cell.chord.has_value();
-    };
     const auto taken = layout::take_chord_marks(line.chord_text);
-    if (taken.marks.size() != static_cast<std::size_t>(std::ranges::count_if(line.chords.items, has_marker))) {
+    if (taken.marks.size() != static_cast<std::size_t>(std::ranges::count_if(line.chords.items, has_chord))) {
         return out;
     }
     const std::string whole = plain_of(taken.markup);
@@ -581,7 +578,7 @@ void plan_parts(SongStep& step,
         const auto items = std::span(line.chords.items).subspan(run->start, run->end - run->start);
         std::vector<layout::ChordMark> marks;
         for (const auto& item : items) {
-            if (has_marker(item)) {
+            if (has_chord(item)) {
                 const auto& mark = taken.marks[next_mark++];
                 marks.push_back({mark.at - std::min(mark.at, at), mark.chord});
             }
@@ -608,7 +605,6 @@ void plan_parts(SongStep& step,
     ln.active_height_px =
         lay.extent(lay.active_face(), line, part, m.shows_chords).px + extra;
     if (chords) {
-        ln.has_chord_layout = true;
         ln.chords = layout::chord_line_part(line.chords, *chords);  // paint wraps it
         ln.line_height_px = lay.base.line_height + lay.base.chord_row;
         return ln;
@@ -783,40 +779,26 @@ void emit_lyric(const SongStep& step,
             title.base_height_px = lay.base.line_height;
             title.active_height_px = lay.base.line_height;
             title.line_height_px = lay.base.line_height;
-            title.evenable = false;
             title.is_title = true;
             const int idx = static_cast<int>(lines.size());
             lines.push_back(std::move(title));
             row_lines.push_back(idx);
-            layout::SlideGroup g;
-            g.indices = {idx};
-            g.active_count = 1;
-            g.is_title = true;
-            g.owner_line = idx;
-            grouper.push_group(std::move(g));
+            grouper.push_group(
+                {.indices = {idx}, .active_count = 1, .is_title = true, .owner_line = idx});
             continue;
         }
-        if (step.v_idx != prev_verse) {
-            prev_verse = step.v_idx;
-            if (!theme.behavior.fluid_slides) {
-                grouper.flush_buffer();
-            }
+        // A new verse and an author's split start a new slide, but for fluid
+        // slides, which run on across both. The split itself is never painted.
+        const bool split = step.kind == SongStep::Kind::SplitMarker;
+        if (!theme.behavior.fluid_slides && (split || step.v_idx != prev_verse)) {
+            grouper.flush_buffer();
         }
-        if (step.kind == SongStep::Kind::SplitMarker) {
-            // Paging: author split starts a new slide. Fluid: ignore like verse
-            // boundaries - the marker is never painted.
-            if (!theme.behavior.fluid_slides) {
-                grouper.flush_buffer();
-            }
+        prev_verse = step.v_idx;
+        if (split || !step.shown) {
             continue;
         }
-        if (!step.shown) {
-            continue;
-        }
-        const auto v = static_cast<std::size_t>(step.v_idx);
-        const std::string_view label =
-            v < blocks.verse_codes.size() ? std::string_view(blocks.verse_codes[v]) : "";
-        emit_lyric(step, o, lay, lead, label, grouper, lines, row_lines);
+        emit_lyric(step, o, lay, lead, blocks.verse_codes[static_cast<std::size_t>(step.v_idx)],
+                   grouper, lines, row_lines);
     }
     grouper.flush_buffer();
 
@@ -874,16 +856,8 @@ std::vector<LayoutResult> compute_song_layouts(
         }
     }
     const parse::LyricsBlocks& blocks = views.front();
-    // Only another output that breaks its own can lead.
-    const auto breaks_own = [&leads](std::size_t o) { return o >= leads.size() || leads[o] < 0; };
-    std::vector<int> lead_of(lays.size(), -1);
-    for (std::size_t o = 0; o < lays.size() && o < leads.size(); ++o) {
-        const int l = leads[o];
-        const auto lead = static_cast<std::size_t>(l);
-        if (l >= 0 && lead < lays.size() && lead != o && breaks_own(lead)) {
-            lead_of[o] = l;
-        }
-    }
+    auto lead_of = leads;
+    lead_of.resize(lays.size(), -1);
     const auto steps = read_song(views, lays, lead_of);
 
     // The outputs that break their own first: the others show their slides.
@@ -1038,7 +1012,7 @@ int painted_line_height_px(const LayoutLine& line,
     // In the type lines are measured in other than while active.
     const LineFace face(theme, LineLayoutCtx::base_type(theme), measurer);
     const double width = static_cast<double>(std::max(1, theme.song.width));
-    if (line.has_chord_layout) {
+    if (!line.chords.items.empty()) {
         const auto rows =
             layout::wrap_chord_line(line.chords, face.style, theme.song.chords, measurer, width);
         return std::max(1, static_cast<int>(rows.rows.size()))

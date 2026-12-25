@@ -1014,8 +1014,8 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
     // shows it: the band screen leaves it out.
     CHECK(built.player.total_lines == 2);
     REQUIRE(band_rt.layout.lines.size() == 2);
-    CHECK(band_rt.layout.lines[0].has_chord_layout);
-    CHECK_FALSE(main_rt.layout.lines[0].has_chord_layout);
+    CHECK_FALSE(band_rt.layout.lines[0].chords.items.empty());
+    CHECK(main_rt.layout.lines[0].chords.items.empty());
     CHECK(band_rt.line_to_slide == main_rt.line_to_slide);
     CHECK(band_rt.layout.groups.size() == main_rt.layout.groups.size());
 }
