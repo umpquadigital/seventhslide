@@ -25,11 +25,11 @@ WellPane {
     readonly property string outputName: listPane.outputs && listPane.outputs.names.length
                                          ? String(listPane.outputs.names[0]) : ""
 
-    /// Each change's look on that screen, in play order, as the song is
-    /// edited: ``[{themeId, bgId, url}]``, one per ``dialog.themeChipList``.
-    /// The theme priority and the service's picks cannot change while the
-    /// editor is open, so the chips, the order and the themes are all it
-    /// follows.
+    /// The picture of each change's look on that screen, in play order, as
+    /// the song is edited: an address for each of
+    /// ``dialog.themeChipList``. The theme priority and the service's picks
+    /// cannot change while the editor is open, so the chips, the order and
+    /// the themes are all it follows.
     readonly property var looks: {
         const themes = listPane.dialog.show ? listPane.dialog.show.themes : null
         // libraryRevision is read so an edited, renamed or deleted theme repaints.
@@ -145,8 +145,7 @@ WellPane {
                         asynchronous: true
                         sourceSize: Qt.size(Math.max(160, preview.width * 2),
                                             Math.max(90, preview.height * 2))
-                        source: cell.index < listPane.looks.length
-                                ? String(listPane.looks[cell.index].url) : ""
+                        source: listPane.looks[cell.index] ?? ""
                     }
                     Rectangle {
                         anchors.left: parent.left

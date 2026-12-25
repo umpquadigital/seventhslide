@@ -17,6 +17,8 @@
 #include <QPoint>
 #include <QRect>
 #include <QSignalSpy>
+#include <QUrl>
+#include <QUrlQuery>
 
 #include <algorithm>
 #include <cstddef>
@@ -642,21 +644,21 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     const QStringList order{QStringLiteral("V1"), QStringLiteral("TH1"), QStringLiteral("V1"),
                             QStringLiteral("TH2"), QStringLiteral("C1"), QStringLiteral("TH3"),
                             QStringLiteral("C1")};
-    const QVariantList looks = themes->songChangeLooks(main, chips, order);
+    const QStringList looks = themes->songChangeLooks(main, chips, order);
     REQUIRE(looks.size() == 3);
-    const auto ids = [&](int i) {
-        const auto look = looks.at(i).toMap();
-        return std::pair{look.value(QStringLiteral("themeId")).toString(),
-                         look.value(QStringLiteral("bgId")).toString()};
+    const auto ids = [](const QString& look) {
+        const QUrlQuery query{QUrl(look)};
+        return std::pair{query.queryItemValue(QStringLiteral("theme")),
+                         query.queryItemValue(QStringLiteral("bg"))};
     };
-    CHECK(ids(0) == std::pair{hymn, blue});
-    CHECK(ids(1) == std::pair{large, blue});
-    CHECK(ids(2) == std::pair{large, red});
+    CHECK(ids(looks.at(0)) == std::pair{hymn, blue});
+    CHECK(ids(looks.at(1)) == std::pair{large, blue});
+    CHECK(ids(looks.at(2)) == std::pair{large, red});
 
     // Painted as the output shows it: the background's fill, no checkerboard.
     const QString prefix = QStringLiteral("image://themepreview/");
     const auto corner = [&](int i) {
-        const QString url = looks.at(i).toMap().value(QStringLiteral("url")).toString();
+        const QString& url = looks.at(i);
         REQUIRE(url.startsWith(prefix + QStringLiteral("look/Main/song?")));
         const QImage img = finish_preview(
             themes->prepare_preview(url.mid(prefix.size()), QSize(160, 90)));
@@ -667,10 +669,10 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     CHECK(corner(2) == QColor(Qt::red));
 
     // A change picking nothing at all takes the stock design on the default fill.
-    const QVariantList bare = themes->songChangeLooks(
+    const QStringList bare = themes->songChangeLooks(
         main, {}, {QStringLiteral("TH1"), QStringLiteral("V1")});
     REQUIRE(bare.size() == 1);
-    CHECK(bare.at(0).toMap().value(QStringLiteral("bgId")).toString() == red);
+    CHECK(ids(bare.at(0)).second == red);
     // With no background anywhere, the output's default fill, opaque: the
     // same picture painted now and loaded from the disk cache's JPEG.
     const QImage unfilled =

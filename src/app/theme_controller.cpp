@@ -754,9 +754,9 @@ QStringList ThemeController::normalizeTags(const QVariant& raw) const
     return out;
 }
 
-QVariantList ThemeController::songChangeLooks(const QString& outputName,
-                                              const QVariantMap& chips,
-                                              const QStringList& order) const
+QStringList ThemeController::songChangeLooks(const QString& outputName,
+                                             const QVariantMap& chips,
+                                             const QStringList& order) const
 {
     const auto* oc = find_output(outputName);
     if (oc == nullptr) {
@@ -773,7 +773,7 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
     selection.theme_priority = session_.theme_priority();
     const auto runs = theme::theme_runs(theme::chip_maps_from_json(to_json(QVariant(chips))),
                                         order.join(QLatin1Char(' ')).toStdString());
-    QVariantList out;
+    QStringList out;
     for (const auto& run : runs) {
         // The run before the first change is not one.
         if (run.chip_id.empty()) {
@@ -781,22 +781,14 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
         }
         selection.content_themes = run.picks;
         const auto ids = theme::resolve_theme_ids(*oc, selection);
-        const QString theme_id = QString::fromStdString(ids.theme_id);
-        const QString bg_id = QString::fromStdString(ids.bg_id);
         QUrlQuery query;
-        query.addQueryItem(QStringLiteral("theme"), theme_id);
-        query.addQueryItem(QStringLiteral("bg"), bg_id);
+        query.addQueryItem(QStringLiteral("theme"), QString::fromStdString(ids.theme_id));
+        query.addQueryItem(QStringLiteral("bg"), QString::fromStdString(ids.bg_id));
         query.addQueryItem(QStringLiteral("r"), revision);
         query.addQueryItem(QStringLiteral("show"), show_id_);
-        const QString url = QStringLiteral("image://themepreview/look/")
-                            + QString::fromUtf8(QUrl::toPercentEncoding(outputName))
-                            + QLatin1Char('/') + text_kind + QLatin1Char('?')
-                            + query.toString(QUrl::FullyEncoded);
-        out.push_back(QVariantMap{
-            {QStringLiteral("themeId"), theme_id},
-            {QStringLiteral("bgId"), bg_id},
-            {QStringLiteral("url"), url},
-        });
+        out.push_back(QStringLiteral("image://themepreview/look/")
+                      + QString::fromUtf8(QUrl::toPercentEncoding(outputName)) + QLatin1Char('/')
+                      + text_kind + QLatin1Char('?') + query.toString(QUrl::FullyEncoded));
     }
     return out;
 }
