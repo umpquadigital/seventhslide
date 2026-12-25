@@ -211,7 +211,7 @@ private:
     /// Where the current slide is.
     [[nodiscard]] std::optional<SlidePlace> here() const;
     /// Canvas of the deck being edited.
-    [[nodiscard]] geom::CanvasSize canvas() const { return current_canvas(doc_); }
+    [[nodiscard]] geom::CanvasSize canvas() const;
     /// ``limits_refusal`` of the document: an edit never takes it past what
     /// a stored document may hold.
     [[nodiscard]] EditResult within_limits() const;
@@ -241,12 +241,12 @@ private:
         return r;
     }
 
-    /// Keep the view in the deck, and the slides picked to the current one.
+    /// Keep the view in the deck, and the slides picked to the current one. The
+    /// cue is one of the document's, and none (-1) without line control, slides
+    /// or cues.
     void clamp_view();
     /// Under line control, the current slide's first cue.
     void pick_current_cue();
-    /// Canvas of the deck being edited, in ``doc``.
-    [[nodiscard]] geom::CanvasSize current_canvas(const Document& doc) const;
     [[nodiscard]] std::string_view slide_deck_arg() const noexcept;
 
     std::string output_id_;

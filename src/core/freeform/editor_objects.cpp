@@ -12,13 +12,13 @@ namespace seventhslide::freeform {
 
 EditResult Editor::add_text()
 {
-    return add_item([&](Document& doc) { return make_text_object(doc, current_canvas(doc)); });
+    return add_item([&](Document& doc) { return make_text_object(doc, canvas()); });
 }
 
 EditResult Editor::add_message()
 {
     return add_item([&](Document& doc) {
-        auto obj = make_text_object(doc, current_canvas(doc));
+        auto obj = make_text_object(doc, canvas());
         obj.text = field_token(layout::k_message_token, false);
         obj.paragraph.shrink_to_fit = true;
         return obj;
@@ -31,7 +31,7 @@ EditResult Editor::add_image(std::string filename)
         return EditResult::fail("image filename required");
     }
     return add_item([&](Document& doc) {
-        return make_image_object(doc, std::move(filename), current_canvas(doc));
+        return make_image_object(doc, std::move(filename), canvas());
     });
 }
 
@@ -41,14 +41,14 @@ EditResult Editor::add_video(std::string filename)
         return EditResult::fail("video filename required");
     }
     return add_item([&](Document& doc) {
-        return make_video_object(doc, std::move(filename), current_canvas(doc));
+        return make_video_object(doc, std::move(filename), canvas());
     });
 }
 
 EditResult Editor::add_table(int rows, int columns)
 {
     return add_item([&](Document& doc) {
-        return make_table_object(doc, rows, columns, current_canvas(doc));
+        return make_table_object(doc, rows, columns, canvas());
     });
 }
 
@@ -63,19 +63,17 @@ EditResult Editor::add_drawn(std::vector<geom::PathPoint> points, bool closed)
 
 EditResult Editor::add_shape(geom::ShapeKind kind)
 {
-    return add_item(
-        [&](Document& doc) { return make_shape_object(doc, kind, current_canvas(doc)); });
+    return add_item([&](Document& doc) { return make_shape_object(doc, kind, canvas()); });
 }
 
 EditResult Editor::add_indicator()
 {
-    return add_item(
-        [&](Document& doc) { return make_indicator_object(doc, current_canvas(doc)); });
+    return add_item([&](Document& doc) { return make_indicator_object(doc, canvas()); });
 }
 
 EditResult Editor::add_clock()
 {
-    return add_item([&](Document& doc) { return make_clock_object(doc, current_canvas(doc)); });
+    return add_item([&](Document& doc) { return make_clock_object(doc, canvas()); });
 }
 
 EditResult Editor::copy_selected()

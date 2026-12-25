@@ -207,7 +207,7 @@ EditResult Editor::set_line_control(bool on, bool flatten)
     });
     if (r) {
         selected_ids_.clear();
-        cue_index_ = doc_.line_control && !doc_.cues.empty() ? 0 : -1;
+        cue_index_ = 0;
         clamp_view();
     }
     return r;
