@@ -1,6 +1,6 @@
 // The stack tabs above the controller, and "+N more" when they do not fit.
 
-import { $, el, glyph, picture } from './dom.js';
+import { $, el, glyph, picture, placeChildren } from './dom.js';
 import { focusedStackId, heldStacks, isAdvancing } from './state.js';
 import { send } from './connection.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
@@ -18,12 +18,8 @@ export function renderStackTabs() {
   }
   nav.hidden = false;
   const focused = focusedStackId();
-  const wanted = new Set(held.map((s) => s.id));
-  const existing = new Map(
-    [...nav.querySelectorAll('.stack-tab')].map((el) => [el.dataset.stackId, el]),
-  );
-  const next = [];
-  for (const stack of held) {
+  const existing = new Map([...nav.children].map((tab) => [tab.dataset.stackId, tab]));
+  placeChildren(nav, held.map((stack) => {
     let btn = existing.get(stack.id);
     if (!btn) {
       btn = el('button');
@@ -64,14 +60,8 @@ export function renderStackTabs() {
     }
 
     showDot(btn, 'adv-dot', isAdvancing(stack.id));
-    next.push(btn);
-  }
-  for (const [id, el] of existing) {
-    if (!wanted.has(id)) el.remove();
-  }
-  next.forEach((el, i) => {
-    if (nav.children[i] !== el) nav.insertBefore(el, nav.children[i] || null);
-  });
+    return btn;
+  }));
   // Fitted now, not on the next frame: reading offsetWidth flushes layout, so
   // the fit already sees the tabs this render just produced. A rAF would
   // strand a backgrounded phone with a stale fit until it next got a frame.

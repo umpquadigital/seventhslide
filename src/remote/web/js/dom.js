@@ -1,6 +1,6 @@
-// What every view uses: elements by id, toasts, empty-list notes, elements,
-// glyphs and pictures, a media transport's Play / Pause and clock, the row
-// chosen in a list, and what the browser tab keeps.
+// What every view uses: elements by id, toasts, empty-list notes, elements
+// and their order, glyphs and pictures, a media transport's Play / Pause and
+// clock, the row chosen in a list, and what the browser tab keeps.
 
 export const $ = (id) => document.getElementById(id);
 
@@ -44,6 +44,18 @@ export function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/* Make ``nodes`` the children of ``parent``, in their order. One already in
+   its place is left alone, so it keeps its focus. */
+export function placeChildren(parent, nodes) {
+  const keep = new Set(nodes);
+  for (const child of [...parent.children]) {
+    if (!keep.has(child)) child.remove();
+  }
+  nodes.forEach((node, i) => {
+    if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] || null);
+  });
 }
 
 /* Glyph ``name`` from the app's table (the sprite the server puts in the

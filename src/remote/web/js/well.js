@@ -4,7 +4,7 @@
 // over its side's sections (program / programLines / programImages, or
 // preview / previewLines / previewImages, which the server sends alike).
 
-import { $, el, emptyNote, glyph, retryPicture } from './dom.js';
+import { $, el, emptyNote, glyph, placeChildren, retryPicture } from './dom.js';
 import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
@@ -249,56 +249,36 @@ export function makeWell(box, side) {
   function patchThumb(btn, cell) {
     btn.className = 'img-thumb-ctrl' + (cell.active ? ' active' : '');
     const img = btn.querySelector('img');
-    if (img && img.getAttribute('src') !== cell.src) {
+    if (img.getAttribute('src') !== cell.src) {
       img.src = cell.src;
       img.alt = cell.label;
     }
     const num = btn.querySelector('.img-thumb-num');
-    if (num && num.textContent !== cell.label) num.textContent = cell.label;
+    if (num.textContent !== cell.label) num.textContent = cell.label;
     btn.onclick = cell.onClick;
   }
 
-  function makeThumb(cell) {
+  function makeThumb(key) {
     const btn = el('button');
-    btn.dataset.key = cell.key;
+    btn.dataset.key = key;
     const img = el('img');
-    img.alt = cell.label;
     img.decoding = 'async';
     img.loading = 'lazy';
     retryPicture(img);
     btn.append(img, el('span', 'img-thumb-num'));
-    patchThumb(btn, cell);
     return btn;
   }
 
-  function reconcileThumbs(grid, cells) {
-    const existing = [...grid.children];
-    const byKey = new Map(existing.map((t) => [t.dataset.key, t]));
-    const used = new Set();
-    const next = [];
-    for (const cell of cells) {
-      let thumb = byKey.get(cell.key);
-      if (!thumb) thumb = makeThumb(cell);
-      else patchThumb(thumb, cell);
-      used.add(cell.key);
-      next.push(thumb);
-    }
-    for (const thumb of existing) {
-      if (!used.has(thumb.dataset.key)) thumb.remove();
-    }
-    next.forEach((thumb, i) => {
-      if (grid.children[i] !== thumb) grid.insertBefore(thumb, grid.children[i] || null);
-    });
-  }
-
-  // The thumbnail grid, made the first time a gallery shows here.
-  function ensureThumbGrid() {
-    let grid = box.querySelector('.img-gallery-grid');
-    if (!grid) {
-      grid = el('div', 'img-gallery-grid');
-      box.replaceChildren(grid);
-    }
-    return grid;
+  /* Show a gallery (``mode``): one grid, a thumbnail for each of ``cells``. */
+  function showThumbs(mode, cells) {
+    if (setMode(mode)) box.replaceChildren(el('div', 'img-gallery-grid'));
+    const grid = box.firstChild;
+    const byKey = new Map([...grid.children].map((t) => [t.dataset.key, t]));
+    placeChildren(grid, cells.map((cell) => {
+      const thumb = byKey.get(cell.key) || makeThumb(cell.key);
+      patchThumb(thumb, cell);
+      return thumb;
+    }));
   }
 
   function renderImageGallery() {
@@ -313,8 +293,7 @@ export function makeWell(box, side) {
       if (img.getAttribute('src') !== src) img.src = src;
       return;
     }
-    setMode('images');
-    reconcileThumbs(ensureThumbGrid(), files.map((filename, i) => ({
+    showThumbs('images', files.map((filename, i) => ({
       key: filename,
       src: `/api/v1/thumbs/media/images/${encodeURIComponent(filename)}?width=320`,
       label: String(i + 1),
@@ -332,14 +311,13 @@ export function makeWell(box, side) {
       renderLineMap();
       return;
     }
-    setMode('freeform');
     // The deck, its side and its build name the slides, so a thumbnail
     // changes exactly when they do (the same slide index of another item is
     // another picture).
     const { stack, build } = lines();
     const rev = `${state.boot}-${build}`;
     const onSide = cued ? '&side=preview' : '';
-    reconcileThumbs(ensureThumbGrid(), Array.from({ length: count }, (_, i) => ({
+    showThumbs('freeform', Array.from({ length: count }, (_, i) => ({
       key: `${out}:${stack}:${side}:${rev}:${i}`,
       src: `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=320&slide=${i}`
         + `&stack=${encodeURIComponent(stack)}${onSide}&revision=${rev}`,
