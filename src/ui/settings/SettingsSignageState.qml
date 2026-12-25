@@ -35,11 +35,8 @@ QtObject {
     }
     /// The machine picked, while it is listed; null for none.
     readonly property var machine: state.machineRows.find(m => m.machine === state.selectedMachine) || null
-    /// The program the picked machine was sent last; null for none, or a
-    /// Stop.
-    readonly property var sentHere: state.machine && state.machine.sent && !state.machine.sent.stop
-                                    ? state.machine.sent : null
-    readonly property bool canStop: state.editable && state.sentHere !== null
+    /// The picked machine was sent a program last, and not a Stop.
+    readonly property bool canStop: state.editable && !!state.machine?.sent && !state.machine.sent.stop
 
     /// What ``m``, a machine listed, was sent last.
     function playsText(m) {

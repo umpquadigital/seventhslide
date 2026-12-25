@@ -145,7 +145,7 @@ Item {
                             label: qsTr("Add existing folder…")
                             onTriggered: {
                                 newLibraryMenu.close()
-                                panel.dialog.openLibraryFolder()
+                                panel.dialog.attachAsked()
                             }
                         }
                         MenuItemRow {

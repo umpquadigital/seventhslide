@@ -143,10 +143,6 @@ QtObject {
                         name => state._addLibrary(() => state.session.libraries.createLibrary(name)))
     }
 
-    function openLibraryFolder() {
-        state.attachAsked()
-    }
-
     function askJoinLibrary() {
         if (!state.canJoin)
             return
