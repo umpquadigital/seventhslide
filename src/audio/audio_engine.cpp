@@ -122,7 +122,6 @@ struct AudioEngine::Impl {
             ma_device_uninit(&device);
             return false;
         }
-        device_ok = true;
         name = device.playback.name;
         stall_ns = ma::stall_ns(device);
         // Counted as live from now, so the timer does not step in before the
@@ -137,17 +136,15 @@ struct AudioEngine::Impl {
     /// close the device.
     void close_device()
     {
-        device_live = false;
-        if (device_ok) {
+        if (device_live.exchange(false)) {
             ma_device_uninit(&device);
-            device_ok = false;
         }
         name.clear();
     }
 
     [[nodiscard]] bool device_playing() const
     {
-        return device_ok && device_live.load()
+        return device_live.load()
             && ma::now_ns() - last_device_pull_ns.load() <= stall_ns.load();
     }
 
@@ -201,11 +198,11 @@ struct AudioEngine::Impl {
     ma::Context context;
     /// Where Listen is wanted. The app's thread only, as is the device.
     ListenDevice wanted{.off = true};
-    bool device_ok = false;
     ma_device device{};
     std::string name;
     /// The gate: the device mixes while it is open, the timer while it is
-    /// shut. Set on the app's thread, read on the device's and the timer's.
+    /// shut. It opens once the device has started and shuts just before it
+    /// closes. Set on the app's thread, read on the device's and the timer's.
     std::atomic<bool> device_live{false};
     std::atomic<std::int64_t> last_device_pull_ns{0};
     std::atomic<std::int64_t> stall_ns{0};
@@ -273,7 +270,7 @@ bool AudioEngine::retry_listen_device()
 
 void AudioEngine::stop_device_for_tests()
 {
-    if (impl_->device_ok) {
+    if (impl_->device_live) {
         ma_device_stop(&impl_->device);
     }
 }

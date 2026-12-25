@@ -83,8 +83,6 @@ private:
     const std::size_t target_;
     const Backlog backlog_;
     bool primed_ = false;
-    /// Ran dry, and not yet playing again.
-    bool dry_ = false;
     /// Frames of silence the sink played since it ran dry, which a backlog
     /// may now make up; 0 once the sound has played on a while again, or a
     /// sink stall's skip has dropped what it held.

@@ -94,14 +94,14 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     const bool restarted = !primed_;
     if (!primed_) {
         if (ring_.size() < std::max(target_, 2 * count)) {
-            if (dry_) {
+            // Ran dry, not just starting.
+            if (owed_ > 0) {
                 owed_ = std::min(owed_ + count, ring_.capacity());
             }
             silence();
             return;
         }
         primed_ = true;
-        dry_ = false;
         recovering_ = owed_ > 0 ? k_recover_frames : 0;
         phase_ = 0.0;
         previous_.fill(0.0f);
@@ -154,7 +154,6 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
         ++underruns_;
         primed_ = false;
         if (backlog_ == Backlog::Drop) {
-            dry_ = true;
             owed_ = std::min(owed_ + count, ring_.capacity());
         }
         silence();
@@ -285,7 +284,6 @@ void DriftBuffer::reset()
     integral_ = 0.0;
     average_fill_ = 0.0;
     average_pull_ = 0.0;
-    dry_ = false;
     owed_ = 0;
     recovering_ = 0;
     pushed_ = 0;
