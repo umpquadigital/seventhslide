@@ -2,11 +2,11 @@
 
 // The library's Bibles.
 //
-// Owns the Bible repository over the open database and the list models QML
-// binds to: every Bible, the ones switched on, and the verses of the browse
-// selection. It imports a Bible file, and takes the library's copy of the
-// shipped Bibles. It touches no show: a show's live and rundown controllers
-// read the browse selection to play a passage or add it.
+// Owns the Bible repository over the open database and the lists QML binds to:
+// every Bible, and the verses of the browse selection. It imports a Bible file,
+// and takes the library's copy of the shipped Bibles. It touches no show: a
+// show's live and rundown controllers read the browse selection to play a
+// passage or add it.
 //
 // SessionFacade owns one and exposes it as `session.bibles`.
 
@@ -22,6 +22,7 @@
 #include <QString>
 #include <QStringList>
 #include <QThreadPool>
+#include <QVariantList>
 #include <QVariantMap>
 
 #include <cstdint>
@@ -37,10 +38,9 @@ class BibleLibraryController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// Every imported Bible, for Settings.
-    Q_PROPERTY(seventhslide::app::BibleListModel* bibles READ bibles CONSTANT)
-    /// The Bibles switched on: the ones offered where a translation is picked.
-    Q_PROPERTY(seventhslide::app::BibleListModel* enabledBibles READ enabledBibles CONSTANT)
+    /// Every Bible, by name: {id, name, abbreviation, enabled}. Those enabled
+    /// are the ones offered where a translation is picked.
+    Q_PROPERTY(QVariantList bibles READ bibles NOTIFY biblesChanged)
     Q_PROPERTY(seventhslide::app::BibleVerseListModel* bibleVerses READ bibleVerses CONSTANT)
     Q_PROPERTY(qint64 selectedBibleId READ selectedBibleId NOTIFY bibleBrowseChanged)
     Q_PROPERTY(QString selectedBibleName READ selectedBibleName NOTIFY bibleBrowseChanged)
@@ -72,7 +72,7 @@ public:
     /// removed stays removed. One the library has a Bible of that name for
     /// keeps its own. They are read and written off this thread, through a
     /// connection of the worker's own (take_shipped_bibles_into), so a
-    /// library held only in memory takes none. The lists gain each as it
+    /// library held only in memory takes none. The list gains each as it
     /// lands. Nothing if a copy is already under way.
     void take_shipped_bibles();
     /// Whether the library may still take the shipped Bibles here (it may be
@@ -85,7 +85,7 @@ public:
     /// so their own writes do not wait on them.
     void stop_taking_bibles();
 
-    /// Re-read the Bible lists and keep the browse selection on a Bible that
+    /// Re-read the Bible list and keep the browse selection on a Bible that
     /// is switched on: the one selected, else the one last used on this
     /// computer, else the first.
     void refresh_bibles();
@@ -124,8 +124,7 @@ public:
     /// tells {id} or {error}.
     Q_INVOKABLE qint64 importBible(const QString& local_path);
 
-    [[nodiscard]] BibleListModel* bibles() noexcept { return &bible_model_; }
-    [[nodiscard]] BibleListModel* enabledBibles() noexcept { return &enabled_bible_model_; }
+    [[nodiscard]] QVariantList bibles() const { return bibles_; }
     [[nodiscard]] BibleVerseListModel* bibleVerses() noexcept { return &bible_verses_model_; }
 
     [[nodiscard]] qint64 selectedBibleId() const noexcept
@@ -157,6 +156,8 @@ public:
     [[nodiscard]] bool taking_bibles() const;
 
 signals:
+    /// A Bible came or went, or its row changed.
+    void biblesChanged();
     /// The Bible browse selection moved.
     void bibleBrowseChanged();
     /// An entry point failed and has no return value to carry the reason:
@@ -166,6 +167,9 @@ signals:
     void bibleImported(qint64 requestId, const QVariantMap& result);
 
 private:
+    /// ``bibles`` lists ``all`` now. Told of only when that is a change, as
+    /// views make their rows anew then: an edit under way in Settings stays.
+    void list_bibles(const std::vector<model::Bible>& all);
     /// ``change`` a Bible of the library, and list them again. Empty when it
     /// did, else why not: no library is open, the Bible is gone (``change`` is
     /// false), or it threw, told as ``entry``'s.
@@ -181,8 +185,7 @@ private:
     db::Database* db_ = nullptr;
     std::unique_ptr<db::BibleRepository> bible_repo_;
 
-    BibleListModel bible_model_;
-    BibleListModel enabled_bible_model_;
+    QVariantList bibles_;
     BibleVerseListModel bible_verses_model_;
 
     std::optional<std::int64_t> selected_bible_id_;

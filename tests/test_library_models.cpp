@@ -20,14 +20,12 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::app::BibleListModel;
 using seventhslide::app::BibleVerseListModel;
 using seventhslide::app::MediaBrowserEntry;
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::MixerChannelModel;
 using seventhslide::app::Reordered;
 using seventhslide::app::RowSteps;
-using seventhslide::model::Bible;
 using seventhslide::test::RowSignals;
 
 namespace {
@@ -59,11 +57,6 @@ private:
     std::vector<Row> rows_;
 };
 
-Bible make_bible(std::int64_t id, std::string name)
-{
-    return {.id = id, .name = std::move(name)};
-}
-
 MediaBrowserEntry make_file(std::int64_t id, std::string filename, std::string name)
 {
     return {.kind = MediaBrowserEntry::Kind::File, .id = id, .name = std::move(name),
@@ -71,28 +64,6 @@ MediaBrowserEntry make_file(std::int64_t id, std::string filename, std::string n
 }
 
 } // namespace
-
-TEST_CASE("BibleListModel rename does not reset the model", "[app][library-models]")
-{
-    seventhslide::test::ensure_qt_application();
-    BibleListModel model;
-    RowSignals seen(model);
-
-    model.set_bibles({make_bible(10, "KJV"), make_bible(11, "ESV")});
-    REQUIRE(seen.resets == 1);
-
-    model.set_bibles({make_bible(10, "Authorized"), make_bible(11, "ESV")});
-    REQUIRE(seen.resets == 1);
-    REQUIRE(model.data(model.index(0), BibleListModel::NameRole).toString()
-            == QStringLiteral("Authorized"));
-
-    // One added is a row inserted.
-    RowSignals added(model);
-    model.set_bibles({make_bible(10, "Authorized"), make_bible(11, "ESV"),
-                      make_bible(12, "NIV")});
-    REQUIRE(seen.resets == 1);
-    REQUIRE(added.inserts == 1);
-}
 
 TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-models]")
 {

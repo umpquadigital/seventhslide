@@ -255,7 +255,7 @@ TEST_CASE("A library takes a copy of the shipped Bibles once, and its own stay",
     CHECK(taken->abbreviation == "TST");
     CHECK(taken->copyright == "Public Domain");
     // The lists follow, once the window's thread hears of it.
-    CHECK(wait_until([&library] { return library.bibles()->rowCount() == 2; }));
+    CHECK(wait_until([&library] { return library.bibles().size() == 2; }));
 
     // Removed, it stays removed: once this copy is over, the next is asked for.
     REQUIRE(wait_until([&library] { return !library.taking_bibles(); }));
@@ -330,7 +330,7 @@ TEST_CASE("The shipped Bibles are copied in while the window's thread runs", "[b
 
     REQUIRE(wait_until([&] { return bibles.bundled_taken(); }));
     CHECK(bibles.list_all().size() == 2);
-    CHECK(wait_until([&library] { return library.bibles()->rowCount() == 2; }));
+    CHECK(wait_until([&library] { return library.bibles().size() == 2; }));
 }
 
 TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "[bible][app]")

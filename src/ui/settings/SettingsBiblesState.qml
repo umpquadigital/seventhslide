@@ -19,10 +19,6 @@ QtObject {
     /// The translation picked in the list, or -1. What shows is
     /// ``shownBible``: this one while the search leaves it, else the first.
     property var selectedBibleId: -1
-    /// Bumped when the list changes. A name or abbreviation edit changes rows
-    /// in place, which the list's ``count`` does not notify, so what reads
-    /// the rows' text in a binding reads this too.
-    property int _revision: 0
     /// The request of the import under way (``importBible``), or -1: the file
     /// is read and written off the window's thread, and told of once in.
     property real importRequest: -1
@@ -44,22 +40,12 @@ QtObject {
                || SearchText.matches(String(abbreviation || ""), q)
     }
 
-    /// The translations the search leaves, sorted by ``bibleSortKey``: ``{
-    /// id, name, abbreviation, enabled }`` each. Reads the list's ``count``,
-    /// so it follows imports and deletes (a ``rowCount()`` call in a binding
-    /// would not), and ``_revision`` for edits in place.
+    /// Every translation: {id, name, abbreviation, enabled}.
+    readonly property var bibles: state.session ? state.session.bibles.bibles : []
+
+    /// The translations the search leaves, sorted by ``bibleSortKey``.
     readonly property var bibleRows: {
-        const m = state.session ? state.session.bibles.bibles : null
-        if (!m || state._revision < 0)
-            return []
-        const out = []
-        for (let i = 0; i < m.count; ++i) {
-            const name = m.nameAt(i)
-            const abbreviation = m.abbreviationAt(i)
-            if (state.bibleMatches(name, abbreviation))
-                out.push({ id: m.idAt(i), name: name, abbreviation: abbreviation,
-                           enabled: m.enabledAt(i) })
-        }
+        const out = state.bibles.filter(b => state.bibleMatches(b.name, b.abbreviation))
         const key = state.bibleSortKey === "abbreviation" ? "abbreviation" : "name"
         const sign = state.bibleSortAsc ? 1 : -1
         // Ties (no abbreviation) fall back to the name, always A to Z.
@@ -75,37 +61,12 @@ QtObject {
     readonly property var shownBible: state.bibleRows.find(row => row.id === state.selectedBibleId)
                                       ?? state.bibleRows[0] ?? null
 
-    /// The list changes in place (an edit) or whole (another library) from
-    /// elsewhere too.
-    readonly property Connections biblesWatch: Connections {
-        target: state.session ? state.session.bibles.bibles : null
-        function onDataChanged() { ++state._revision }
-        function onModelReset() { ++state._revision }
-    }
-
-    /// Report ``error`` from a change just made, and let bindings re-read.
-    function _changed(error) {
-        ++state._revision
-        state.reported(error)
-    }
-
     function bibleName(id) {
-        return state._bibleText(id, false)
+        return state.bibles.find(b => b.id === id)?.name ?? ""
     }
 
     function bibleAbbreviation(id) {
-        return state._bibleText(id, true)
-    }
-
-    function _bibleText(id, abbreviation) {
-        const m = state.session ? state.session.bibles.bibles : null
-        if (!m)
-            return ""
-        for (let i = 0; i < m.rowCount(); ++i) {
-            if (m.idAt(i) === id)
-                return abbreviation ? m.abbreviationAt(i) : m.nameAt(i)
-        }
-        return ""
+        return state.bibles.find(b => b.id === id)?.abbreviation ?? ""
     }
 
     /// Sort by column ``key``; by the same one again, the other way.
@@ -139,7 +100,7 @@ QtObject {
         const name = String(text || "").trim()
         if (!name.length || name === state.bibleName(id))
             return
-        state._changed(state.session.bibles.renameBible(id, name))
+        state.reported(state.session.bibles.renameBible(id, name))
     }
 
     /// Give translation ``id`` the abbreviation ``text`` ("" for none), when
@@ -150,14 +111,14 @@ QtObject {
         const abbreviation = String(text || "").trim()
         if (abbreviation === state.bibleAbbreviation(id))
             return
-        state._changed(state.session.bibles.setBibleAbbreviation(id, abbreviation))
+        state.reported(state.session.bibles.setBibleAbbreviation(id, abbreviation))
     }
 
     /// Offer translation ``id`` for lookup, or not.
     function setEnabled(id, on) {
         if (!state.session || id < 0)
             return
-        state._changed(state.session.bibles.setBibleEnabled(id, on))
+        state.reported(state.session.bibles.setBibleEnabled(id, on))
     }
 
     function beginDeleteBible(id) {
@@ -175,7 +136,7 @@ QtObject {
         const err = state.session.bibles.deleteBible(id)
         if (state.selectedBibleId === id)
             state.selectedBibleId = -1
-        state._changed(err)
+        state.reported(err)
     }
 
     function openBibleImport() {
@@ -199,7 +160,7 @@ QtObject {
             state.reported(result.error)
             return
         }
-        state._changed("")
+        state.reported("")
         if (result && result.id >= 0)
             state.selectedBibleId = result.id
     }

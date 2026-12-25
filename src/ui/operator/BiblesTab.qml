@@ -32,6 +32,9 @@ LibraryTab {
     exportChoices: [{ id: "images", label: qsTr("As images…"), icon: "image" }]
     canExport: tab.addItemCount > 0 && !!tab.session && tab.session.bibles.selectedBibleId >= 0
 
+    /// The Bibles switched on: the ones offered.
+    readonly property var enabledBibles: tab.session ? tab.session.bibles.bibles.filter(b => b.enabled) : []
+
     // The reference the search field resolved to.
     property int verseStart: 1
     property int verseEnd: 1
@@ -294,12 +297,12 @@ LibraryTab {
         selection: tab.verseSelection
         // Only when no Bible is on: a reference that finds nothing says so in
         // the search field.
-        emptyText: !tab.session || tab.session.bibles.enabledBibles.count === 0
-                   ? (tab.session && tab.session.bibles.bibles.count > 0
+        emptyText: tab.enabledBibles.length === 0
+                   ? (tab.session && tab.session.bibles.bibles.length > 0
                       ? qsTr("Every Bible is switched off")
                       : qsTr("No Bibles imported"))
                    : ""
-        emptyHint: tab.session && tab.session.bibles.bibles.count > 0
+        emptyHint: tab.session && tab.session.bibles.bibles.length > 0
                    ? qsTr("Turn one on in Settings › Bibles.")
                    : qsTr("Import one in Settings › Bibles.")
         model: tab.session ? tab.session.bibles.bibleVerses : null
@@ -395,18 +398,16 @@ LibraryTab {
                 maxHeight: 280
 
                 Repeater {
-                    model: menu.visible && tab.session ? tab.session.bibles.enabledBibles : null
+                    model: menu.visible ? tab.enabledBibles : []
                     delegate: MenuItemRow {
                         id: bibleOpt
-                        required property var bibleId
-                        required property string name
-                        required property string abbreviation
+                        required property var modelData
                         checkable: true
                         checked: tab.session !== null
-                                 && tab.session.bibles.selectedBibleId === bibleOpt.bibleId
-                        label: bibleOpt.name
-                        shortcut: bibleOpt.abbreviation
-                        onTriggered: tab.pickBible(bibleOpt.bibleId)
+                                 && tab.session.bibles.selectedBibleId === bibleOpt.modelData.id
+                        label: bibleOpt.modelData.name
+                        shortcut: bibleOpt.modelData.abbreviation
+                        onTriggered: tab.pickBible(bibleOpt.modelData.id)
                     }
                 }
             }
