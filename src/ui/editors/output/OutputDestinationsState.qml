@@ -162,15 +162,6 @@ QtObject {
         return state.destinations.find(d => d.id === id) || null
     }
 
-    /// What ``dest`` is called (its name, as the registry gives it), else
-    /// where it shows.
-    function destTitle(dest) {
-        if (!dest)
-            return ""
-        const n = dest.name ? String(dest.name).trim() : ""
-        return n.length ? n : state.destScreenLabel(dest)
-    }
-
     /// An unknown type is named and drawn as a display.
     function destTypeLabel(type) {
         return String(DestinationText.kind(type).label)

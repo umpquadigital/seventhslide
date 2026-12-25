@@ -123,7 +123,7 @@ Item {
                 onClicked: {
                     removeConfirm.destId = panel.dest.id
                     removeConfirm.ask(qsTr("Remove the destination “%1” and its settings?")
-                                      .arg(panel.dialog.destTitle(panel.dest)))
+                                      .arg(panel.dest.name))
                 }
             }
             AppButton {
@@ -191,7 +191,7 @@ Item {
                         required property var modelData
                         readonly property bool missing: !!destRow.modelData.missing
                                                         && !!destRow.modelData.enabled
-                        title: panel.dialog.destTitle(destRow.modelData)
+                        title: destRow.modelData.name
                         // Its type; a problem in its place.
                         subtitle: destRow.missing
                                   ? qsTr("Not connected")
@@ -269,10 +269,10 @@ Item {
                                     label: qsTr("Name")
                                     DialogField {
                                         width: panel.controlW
-                                        text: panel.dialog.destTitle(panel.dest)
+                                        text: panel.dest?.name ?? ""
                                         placeholder: qsTr("Destination name")
                                         onCommitted: function (v) {
-                                            if (panel.dest && v !== panel.dialog.destTitle(panel.dest))
+                                            if (panel.dest && v !== panel.dest.name)
                                                 panel.dialog.setDestinationName(panel.dest.id, v)
                                         }
                                     }
