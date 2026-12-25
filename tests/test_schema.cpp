@@ -5,11 +5,13 @@
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
+#include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 
 #include "db_test_helpers.hpp"
-#include "store_file_helpers.hpp"
+#include "file_test_helpers.hpp"
+#include "fixture_files.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -17,18 +19,18 @@
 #include <QString>
 #include <QtGlobal>
 
-#include <filesystem>
 #include <sstream>
 #include <string>
 #include <vector>
 
 using seventhslide::db::Database;
 using seventhslide::db::ensure_schema;
+using seventhslide::db::is_uid;
 using seventhslide::db::k_schema_version;
 using seventhslide::db::schema_version;
-using seventhslide::test::file_bytes;
 using seventhslide::test::memory_library;
-using seventhslide::test::write_file_bytes;
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -97,26 +99,20 @@ std::string schema_shape(Database& db)
     return out;
 }
 
-/// The schema every library has, checked in. Rewritten from a new library
-/// when SEVENTHSLIDE_UPDATE_SCHEMA is 1: for a change made on purpose, whose
-/// diff is then reviewed with it.
-std::filesystem::path golden_schema_file()
-{
-    return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "schema" / "library.txt";
-}
-
 }  // namespace
 
+// The schema every library has, checked in. Rewritten from a new library when
+// SEVENTHSLIDE_UPDATE_SCHEMA is 1: for a change made on purpose, whose diff is
+// then reviewed with it.
 TEST_CASE("A new library has the schema in fixtures/schema", "[db][schema]")
 {
     Database db = memory_library();
     const std::string shape = schema_shape(db);
-    const auto file = golden_schema_file();
+    const auto file = seventhslide::test::fixtures_dir("schema") / "library.txt";
     if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_SCHEMA") != 0) {
-        std::filesystem::create_directories(file.parent_path());
-        write_file_bytes(file, shape);
+        write_file(file, shape);
     }
-    const std::string golden = file_bytes(file);
+    const std::string golden = read_file(file);
     if (shape != golden) {
         // Say where they part, rather than print both whole.
         std::istringstream now(shape);
@@ -191,11 +187,6 @@ std::vector<std::string> uids(Database& db, const char* table)
         out.push_back(q.value(0).toString().toStdString());
     }
     return out;
-}
-
-bool is_uid(const std::string& s)
-{
-    return s.size() == 32 && s.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
 
 }  // namespace
