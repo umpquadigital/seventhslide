@@ -1,4 +1,4 @@
-// Configure Programs' Signage page, Program Settings, Send, the Service
+// Configure Programs' pages, Program Settings, Send, the Service
 // panel and Controller with a program open, and Settings › Signage, as the
 // operator works them.
 
@@ -893,5 +893,30 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     CHECK(kinds() == QStringList{QStringLiteral("ndi")});
     CHECK_FALSE(live.deleteDeviceSpecific(QStringLiteral("Stage camera")).isEmpty());
     facade.closeProgram();
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Services: a deleted service gives way to the one after it, and the last to the one before",
+          "[ui][services]")
+{
+    seventhslide::test::MemoryFacade facade;
+    QVariantList ids;
+    for (const char* name : {"Advent", "Baptism", "Communion", "Dedication"}) {
+        ids.push_back(facade.library()->createService(QString::fromLatin1(name)));
+    }
+    OperatorUi ui(facade);
+    QObject* window = ui.find_component("ServicePickerDialog");
+    call(window, "showPage", QStringLiteral("services"));
+    QObject* state = need_qml_object(window, "ServicesState");
+    call(state, "sortBy", QStringLiteral("name"));
+
+    call(state, "select", ids[2]);
+    call(state, "performDelete", ids[2]);
+    CHECK(state->property("selectedId").toLongLong() == ids[3].toLongLong());
+    call(state, "performDelete", ids[3]);
+    CHECK(state->property("selectedId").toLongLong() == ids[1].toLongLong());
+    // One that is not picked leaves the pick alone.
+    call(state, "performDelete", ids[0]);
+    CHECK(state->property("selectedId").toLongLong() == ids[1].toLongLong());
     ui.check_no_warnings();
 }
