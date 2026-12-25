@@ -33,6 +33,25 @@ test.describe('pictures', () => {
     await expectLoaded(remote.mediaPreview);
   });
 
+  test('a picture after another says its own name to a screen reader', async ({ remote, observer }) => {
+    await observer.run('image.play', { filename: 'city.png' });
+    await expect(remote.mediaPreview).toHaveAttribute('alt', 'city.png');
+    await observer.run('image.play', { filename: 'snow.png' });
+    await expect(remote.mediaPreview).toHaveAttribute('src', /snow\.png/);
+    await expect(remote.mediaPreview).toHaveAttribute('alt', 'snow.png');
+  });
+
+  test('a picture that did not load is asked for again', async ({ remote, observer }) => {
+    let asked = 0;
+    await remote.page.route(/\/thumbs\/media\/images\/city\.png\?width=640$/, (route) => {
+      asked += 1;
+      return asked === 1 ? route.abort() : route.fallback();
+    });
+    await observer.run('image.play', { filename: 'city.png' });
+    await expectLoaded(remote.mediaPreview);
+    expect(asked).toBe(2);
+  });
+
   test('a folder plays as a gallery', async ({ app, remote, observer }) => {
     await observer.run('imageFolder.play', { folder: app.fixture.imageFolderId });
     await expect(remote.thumbs).toHaveCount(2);

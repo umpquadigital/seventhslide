@@ -22,6 +22,7 @@ test('a deck plays as its slides, and a slide clicked goes live', async ({ remot
   await remote.libraryRow('Three slides').dblclick();
   await expect(remote.thumbs).toHaveCount(3);
   await expect(remote.thumbs.locator('.img-thumb-num')).toHaveText(['1', '2', '3']);
+  await expect(remote.thumbs.first()).toHaveAccessibleName('1');
   await expect(remote.thumbs.first()).toHaveClass(/\bactive\b/);
   for (let i = 0; i < 3; i += 1) await expectLoaded(remote.thumbs.nth(i).locator('img'));
 
