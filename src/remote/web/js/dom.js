@@ -76,7 +76,7 @@ export function setPlayButton(btn, playing) {
   const want = playing ? 'pause' : 'play';
   if (btn.dataset.shows === want) return;
   btn.dataset.shows = want;
-  btn.replaceChildren(glyph(want), el('span', '', playing ? 'Pause' : 'Play'));
+  btn.replaceChildren(playing ? glyph('pause') : glyph('play'), el('span', '', playing ? 'Pause' : 'Play'));
 }
 
 /* ``sec`` as a transport's clock reads it, as the console's does: "1:05",
