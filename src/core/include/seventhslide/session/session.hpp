@@ -542,7 +542,8 @@ private:
     /// A blank came to or went from output ``output_id``: every stack's
     /// slide there settles (PlayerController::settle).
     void settle_for_blank(std::string_view output_id);
-    /// Forget toggles and holds of outputs and stacks that no longer exist.
+    /// Forget which outputs are off, blank or frozen, and which stacks blank or
+    /// frozen, of those that no longer exist (``sync_output_holds`` drops such an output's hold).
     void prune_display_state();
     /// Keep one output on, and ``outputs_on_`` in step with ``outputs_``.
     void sync_outputs_on();
