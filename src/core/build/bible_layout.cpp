@@ -375,9 +375,6 @@ std::vector<std::string> chunk_bible_verse(
     // (fewer words wrap to no more lines), so the result fits all of them.
     std::vector<std::string> chunks{ref + ' ' + clean};
     for (const auto* theme : bible_themes) {
-        if (!theme) {
-            continue;
-        }
         const auto metrics = bible_box_metrics(*theme);
         std::vector<std::string> citations;
         if (theme->bible.show_verse_numbers) {
