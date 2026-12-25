@@ -82,14 +82,7 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::source_of(qint64 id) const
         return std::nullopt;
     }
     Source src;
-    for (auto& row : repo->list_items(id)) {
-        if (shows_still(row.kind())) {
-            src.rows.push_back(std::move(row));
-            if (static_cast<int>(src.rows.size()) == k_rows_tried) {
-                break;
-            }
-        }
-    }
+    src.rows = repo->first_items(id, k_rows_tried, shows_still);
     if (src.rows.empty()) {
         return std::nullopt;
     }

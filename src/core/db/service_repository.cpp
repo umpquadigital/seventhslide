@@ -34,6 +34,16 @@ model::ServiceItem item_from_row(QSqlQuery& q)
     return item;
 }
 
+/// Service ``service_id``'s rows as item_from_row reads them, in the
+/// service's order.
+QSqlQuery items_of(Database& db, std::int64_t service_id)
+{
+    const auto sql = QStringLiteral(
+        "SELECT id, order_num, item_type, data FROM service_items "
+        "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
+    return exec(db, sql, {static_cast<qint64>(service_id)}, "list items");
+}
+
 /// How a service's date is held.
 constexpr QLatin1StringView k_service_at{"yyyy-MM-ddTHH:mm:ss"};
 
@@ -285,11 +295,21 @@ std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_
 
 std::vector<model::ServiceItem> ServiceRepository::list_items(std::int64_t service_id)
 {
-    const auto sql = QStringLiteral(
-        "SELECT id, order_num, item_type, data FROM service_items "
-        "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
-    auto q = exec(db_, sql, {static_cast<qint64>(service_id)}, "list items");
+    auto q = items_of(db_, service_id);
     return rows_of(q, item_from_row);
+}
+
+std::vector<model::ServiceItem> ServiceRepository::first_items(
+    std::int64_t service_id, std::size_t count, const std::function<bool(model::ContentKind)>& wanted)
+{
+    std::vector<model::ServiceItem> out;
+    auto q = items_of(db_, service_id);
+    while (out.size() < count && q.next()) {
+        if (wanted(model::content_kind_from_string(q.value(2).toString().toStdString()))) {
+            out.push_back(item_from_row(q));
+        }
+    }
+    return out;
 }
 
 int ServiceRepository::item_count(std::int64_t service_id)
