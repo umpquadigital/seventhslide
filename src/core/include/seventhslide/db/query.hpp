@@ -1,8 +1,7 @@
 #pragma once
 
 // Helpers every repository needs: running a statement, binding values,
-// turning a failed QSqlQuery into an exception, and walking a self-referencing
-// folder table.
+// reading rows, and turning a failed QSqlQuery into an exception.
 //
 // Qt SQL seam.
 
@@ -11,6 +10,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 
 #include <cstdint>
@@ -120,50 +120,15 @@ template <class Read>
     return row.value(0).toLongLong();
 }
 
-/**
- * ``root`` plus every folder under it in ``folder_table``.
- *
- * The table must have ``id`` and ``parent_id`` columns. One recursive query
- * rather than a SELECT per node, which would cost a prepare + exec per folder.
- * ``UNION`` (not ``UNION ALL``) de-duplicates, so a cycle - which the move
- * guards prevent, but a hand-edited database could hold - terminates the walk
- * instead of hanging.
- *
- * ``root`` comes back whether or not it exists; the callers rely on that.
- * Order is SQLite's queue order (breadth first) and no caller depends on it.
- */
-[[nodiscard]] inline std::vector<std::int64_t> descendant_folder_ids(Database& db,
-                                                                     std::string_view folder_table,
-                                                                     std::int64_t root)
-{
-    const QString sql = QStringLiteral(
-                            "WITH RECURSIVE tree(id) AS ("
-                            "  SELECT ?"
-                            "  UNION"
-                            "  SELECT f.id FROM %1 f JOIN tree ON f.parent_id = tree.id"
-                            ") SELECT id FROM tree")
-                            .arg(sql_text(folder_table));
-    auto q = exec(db, sql, {static_cast<qint64>(root)}, "folder descendants");
-    return rows_of(q, row_id);
-}
-
-/// ``(1, 2, 3)`` for an SQL ``IN`` list. Integers straight from the database,
-/// so there is nothing to escape; an empty list yields ``(NULL)``, which
-/// matches nothing.
+/// ``(1,2,3)`` for an SQL ``IN`` list. Integers straight from the database,
+/// so there is nothing to escape.
 [[nodiscard]] inline QString id_in_list(const std::vector<std::int64_t>& ids)
 {
-    if (ids.empty()) {
-        return QStringLiteral("(NULL)");
+    QStringList parts;
+    for (const auto id : ids) {
+        parts.push_back(QString::number(static_cast<qlonglong>(id)));
     }
-    QString out = QStringLiteral("(");
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        if (i > 0) {
-            out += QLatin1Char(',');
-        }
-        out += QString::number(static_cast<qlonglong>(ids[i]));
-    }
-    out += QLatin1Char(')');
-    return out;
+    return QLatin1Char('(') + parts.join(QLatin1Char(',')) + QLatin1Char(')');
 }
 
 }  // namespace seventhslide::db
