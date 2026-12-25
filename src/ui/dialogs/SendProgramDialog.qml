@@ -88,16 +88,13 @@ AppDialog {
     acceptLabel: qsTr("Send")
     acceptEnabled: root.anyRouted
     onAccepted: {
-        const routes = {}
-        for (const d of root.plan.destinations)
-            routes[d.id] = root.routes[d.id] || ""
         const live = {}
         for (const s of root.plan.sources) {
             const v = root.live[s.key] || ""
             const at = v.indexOf("\n")
             live[s.key] = at < 0 ? { kind: "", name: "" } : { kind: v.slice(0, at), name: v.slice(at + 1) }
         }
-        root.reported(root.machines.send(root.programId, root.machineId, routes, live))
+        root.reported(root.machines.send(root.programId, root.machineId, root.routes, live))
     }
 
     GroupList {

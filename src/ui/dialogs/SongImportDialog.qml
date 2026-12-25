@@ -41,10 +41,6 @@ AppDialog {
         }
     }
 
-    function discardRead() {
-        root.session.library.discardReadSongs()
-    }
-
     title: qsTr("Import songs")
     cardWidth: Style.modalWideW
     maxCardHeight: Math.min(500, root.height - 80)
@@ -53,7 +49,7 @@ AppDialog {
     acceptEnabled: root.chosen.length > 0
     onAccepted: root.imported(root.session.library.importReadSongs(root.chosen))
     // After ``accepted``, which closing comes before.
-    onClosed: Qt.callLater(root.discardRead)
+    onClosed: Qt.callLater(() => root.session.library.discardReadSongs())
 
     TickList {
         id: songTicks
