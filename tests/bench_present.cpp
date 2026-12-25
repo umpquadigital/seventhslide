@@ -1,6 +1,6 @@
 // What presenting a frame costs the window's thread: a layered output's
-// frame, and a playing video's, presented again as the session does (a clock's
-// tick, the video's clock moving). Hidden from the default run:
+// frame, presented again as the session does (a clock's tick). Hidden from the
+// default run:
 //   ./seventhslide_tests_dev "[.bench]"
 // Prints microseconds per present; asserts nothing about speed.
 
@@ -102,15 +102,6 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
     return *frame;
 }
 
-/// ``frame`` showing a video item instead of its words.
-void show_video(SceneFrame& frame, const std::string& source)
-{
-    frame.mode = seventhslide::scene::SceneMode::Video;
-    frame.text.reset();
-    frame.video = seventhslide::scene::SceneVideoMedia{.source = source,
-                                                       .url = "/static/videos/" + source + ".mp4"};
-}
-
 }  // namespace
 
 TEST_CASE("bench: presenting a frame", "[.bench]")
@@ -171,26 +162,5 @@ TEST_CASE("bench: presenting a frame", "[.bench]")
     report_us("two stacks, the busy slide frozen and thawed in turn",
               us_per_present(make_frames(busy, k_presents / 4, [](SceneFrame& frame, int i) {
                   frame.is_frozen = i % 2 == 1;
-              })));
-
-    // A playing video's clock moves with every frame the session composes.
-    SceneFrame video = single;
-    show_video(video, "content 1");
-    report_us("one stack, a video whose clock moved",
-              us_per_present(make_frames(video, k_presents, [](SceneFrame& frame, int i) {
-                  frame.video->position_sec = i / 30.0;
-              })));
-    // A video on the back stack under the passage.
-    SceneFrame over_video = layered;
-    {
-        SceneFrame below = *over_video.stacked_below.front();
-        show_video(below, "content 1");
-        over_video.stacked_below.front() = seventhslide::scene::share_frame(std::move(below));
-    }
-    report_us("two stacks, the video's clock moved below",
-              us_per_present(make_frames(over_video, k_presents, [](SceneFrame& frame, int i) {
-                  SceneFrame below = *frame.stacked_below.front();
-                  below.video->position_sec = i / 30.0;
-                  frame.stacked_below.front() = seventhslide::scene::share_frame(std::move(below));
               })));
 }

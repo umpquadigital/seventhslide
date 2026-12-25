@@ -369,27 +369,19 @@ TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[rend
 
 TEST_CASE("FadePresenter does not restart a fade as a video plays", "[render][video]")
 {
-    // Each video tick re-presents the frame with the new playback position. The
-    // position is not painted (the frame image is), so it is not new content.
+    // The same clip's frame is presented again as it plays. Its pictures come
+    // on their own, so the frame is not new content.
     FadePresenter fp;
     auto playing = make_frame("video", SceneMode::Video, true, 300, "");
     playing.video = seventhslide::scene::SceneVideoMedia{};
     playing.video->url = "/static/videos/clip.mp4";
-    playing.video->position_sec = 1.0;
     REQUIRE(fp.present(seventhslide::scene::share_frame(playing)) == FadePresentAction::Snap);
 
-    auto later = playing;
-    later.video->position_sec = 1.033;
-    REQUIRE(fp.present(seventhslide::scene::share_frame(later)) == FadePresentAction::Noop);
-    REQUIRE_FALSE(fp.is_fading());
-
-    auto paused = later;
-    paused.video->autoplay = false;
-    REQUIRE(fp.present(seventhslide::scene::share_frame(paused)) == FadePresentAction::Noop);
+    REQUIRE(fp.present(seventhslide::scene::share_frame(playing)) == FadePresentAction::Noop);
     REQUIRE_FALSE(fp.is_fading());
 
     // A different clip is new content and still cross-fades.
-    auto other = later;
+    auto other = playing;
     other.video->url = "/static/videos/other.mp4";
     REQUIRE(fp.present(seventhslide::scene::share_frame(other)) == FadePresentAction::StartFade);
 }
@@ -397,27 +389,14 @@ TEST_CASE("FadePresenter does not restart a fade as a video plays", "[render][vi
 namespace {
 
 /// The reference for what is new content: the whole frame compared with
-/// ``==``, after a copy of one side takes the other's freeze, video clock and
-/// what does not paint: whether its background blanks, and ``unfilled``.
+/// ``==``, after a copy of one side takes the other's freeze and what does not
+/// paint: whether its background blanks, and ``unfilled``.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
-    const bool same_clock =
-        a.is_frozen == b.is_frozen && a.background_blanks == b.background_blanks
-        && a.unfilled == b.unfilled
-        && (!a.video || !b.video
-            || (a.video->position_sec == b.video->position_sec
-                && a.video->autoplay == b.video->autoplay));
-    if (same_clock) {
-        return a == b;
-    }
     SceneFrame probe = b;
     probe.is_frozen = a.is_frozen;
     probe.background_blanks = a.background_blanks;
     probe.unfilled = a.unfilled;
-    if (probe.video && a.video) {
-        probe.video->position_sec = a.video->position_sec;
-        probe.video->autoplay = a.video->autoplay;
-    }
     return a == probe;
 }
 
@@ -467,8 +446,6 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
         [](SceneFrame& f) { if (f.video) { f.video->source = "content 2"; } },
         [](SceneFrame& f) { if (f.video) { f.video->url = "/static/videos/other.mp4"; } },
         [](SceneFrame& f) { if (f.video) { f.video->loop = true; } },
-        [](SceneFrame& f) { if (f.video) { f.video->autoplay = false; } },
-        [](SceneFrame& f) { if (f.video) { f.video->position_sec = 2.5; } },
         [](SceneFrame& f) { if (f.video) { f.video->area.width = 50; } },
         [](SceneFrame& f) { f.web = seventhslide::scene::SceneWebMedia{.url = "https://a"}; },
         [](SceneFrame& f) { f.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:a"}; },
@@ -487,9 +464,8 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
     auto base = make_frame("video", SceneMode::Video, true, 300, "Words");
     base.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                       .url = "/static/videos/clip.mp4"};
-    base.video->position_sec = 1.0;
-    // One side changed in one way and the other in up to two: a freeze or a
-    // clock beside another field, or two fields at once.
+    // One side changed in one way and the other in up to two: a freeze beside
+    // another field, or two fields at once.
     int same = 0;
     int differ = 0;
     for (const auto& first : changes) {
