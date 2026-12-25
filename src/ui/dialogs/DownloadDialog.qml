@@ -149,21 +149,14 @@ AppDialog {
     }
 
     // How the lookup is going, or why it did not work.
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         visible: root.looking
         text: qsTr("Looking up…")
         color: Style.textCaption
-        font.pixelSize: Style.fontSmall
     }
-    Text {
-        Layout.fillWidth: true
-        visible: root.error.length > 0
+    NoteText {
         text: root.error
-        textFormat: Text.PlainText
         color: Style.textDanger
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
     // What the link holds, and what to get of it.
@@ -250,11 +243,8 @@ AppDialog {
         }
     }
 
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         text: qsTr("Only download media your organization has the right to use.")
         color: Style.textFaint
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }

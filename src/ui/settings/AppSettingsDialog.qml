@@ -511,24 +511,17 @@ ModalWindow {
                 onToggled: libraryState.deleteFolder = !libraryState.deleteFolder
             }
         }
-        Text {
-            Layout.fillWidth: true
+        NoteText {
             visible: !libraryState.canDeleteFolder && !!libraryState.selectedLibrary
                      && !libraryState.selectedLibrary.missing
-            wrapMode: Text.WordWrap
             text: qsTr("SeventhSlide did not make this folder, so it will not delete it. To delete "
                        + "it, use %1.").arg(Platform.showFolderText)
             color: Style.textMuted
-            font.pixelSize: Style.fontSmall
         }
-        Text {
-            Layout.fillWidth: true
+        NoteText {
             visible: libraryState.deleteFolder
-            wrapMode: Text.WordWrap
             text: qsTr("Type “%1” to confirm.").arg(libraryState.selectedLibrary?.name ?? "")
-            textFormat: Text.PlainText
             color: Style.textMuted
-            font.pixelSize: Style.fontSmall
         }
         DialogField {
             Layout.fillWidth: true
@@ -696,13 +689,8 @@ ModalWindow {
             onEdited: function (v) { againField.text = v }
             onSubmitted: newPasswordDialog.submit()
         }
-        Text {
-            Layout.fillWidth: true
-            visible: newPasswordDialog.problem.length > 0
-            wrapMode: Text.WordWrap
+        NoteText {
             text: newPasswordDialog.problem
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
         }
     }
 
@@ -811,14 +799,9 @@ ModalWindow {
             onEdited: function (v) { libraryState.inviteCode = v }
             onSubmitted: joinDialog.submit()
         }
-        Text {
-            Layout.fillWidth: true
-            visible: text.length > 0
-            wrapMode: Text.WordWrap
+        NoteText {
             text: joinDialog.info.error || joinDialog.info.text || ""
-            textFormat: Text.PlainText
             color: joinDialog.info.error ? Style.textWarning : Style.textCaption
-            font.pixelSize: Style.fontSmall
         }
     }
 

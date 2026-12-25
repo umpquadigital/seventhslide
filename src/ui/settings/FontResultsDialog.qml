@@ -71,13 +71,7 @@ AppDialog {
             }
         }
     }
-    Text {
-        Layout.fillWidth: true
-        visible: root.note.length > 0
-        wrapMode: Text.WordWrap
+    NoteText {
         text: root.note
-        textFormat: Text.PlainText
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
     }
 }

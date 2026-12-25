@@ -282,15 +282,12 @@ ScrollPage {
         }
     }
 
-    Text {
+    NoteText {
         width: panel.columnWidth
         topPadding: 10
         text: qsTr("A program that is not found can be installed, or put in %1.")
               .arg(panel.tools.toolsDir)
-        textFormat: Text.PlainText
         color: Style.textCaption
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
     GroupHeading {

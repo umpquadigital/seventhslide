@@ -265,37 +265,22 @@ AppDialog {
     }
 
     // What it brings, and what it cannot.
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         Layout.topMargin: 10
-        visible: text.length > 0
         text: root.addsText
         color: Style.textCaption
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
-    Text {
+    NoteText {
         objectName: "freeformImportNeedsOutput"
-        Layout.fillWidth: true
         visible: root.needsOutput
         text: qsTr("Choose where at least one of the file's outputs goes, or untick its items.")
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
-    Text {
-        Layout.fillWidth: true
-        readonly property var notes: (root.summary.notIncluded ?? []).concat(root.service ? root.service.notes : [])
-        visible: notes.length > 0
-        text: notes.join("\n")
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
+    NoteText {
+        text: (root.summary.notIncluded ?? []).concat(root.service ? root.service.notes : []).join("\n")
         maximumLineCount: 8
         elide: Text.ElideRight
-        textFormat: Text.PlainText
     }
 
     FileDialog {

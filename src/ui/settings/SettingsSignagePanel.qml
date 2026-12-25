@@ -130,15 +130,9 @@ Item {
         }
 
         // What is wrong with the machine picked, in full.
-        Text {
+        NoteText {
             objectName: "machineProblem"
-            Layout.fillWidth: true
-            visible: text.length > 0
             text: panel.dialog.machine ? String(panel.dialog.machine.problem) : ""
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
         }
     }
 }

@@ -95,13 +95,7 @@ AppDialog {
             }
         }
     }
-    Text {
-        Layout.fillWidth: true
-        visible: card.problem.length > 0
-        wrapMode: Text.WordWrap
+    NoteText {
         text: card.problem
-        textFormat: Text.PlainText
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
     }
 }

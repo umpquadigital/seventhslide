@@ -71,12 +71,9 @@ AppDialog {
     }
 
     // Why Add is off: an address that is not one.
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         visible: root.url.trim().length > 0 && !root.savedUrl.length
         text: qsTr("Enter a stream address: srt://, rtmp://, rtsp://, rist://, udp://, rtp://, or http(s):// for HLS.")
         color: Style.textDanger
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }

@@ -362,15 +362,8 @@ ModalWindow {
         acceptEnabled: !!addressPrompt.read && !addressPrompt.read.error
         onAccepted: card.addAddress(addressPrompt.read)
 
-        Text {
-            Layout.fillWidth: true
-            visible: !!addressPrompt.read && !!addressPrompt.read.error
-            wrapMode: Text.WordWrap
+        NoteText {
             text: addressPrompt.read && addressPrompt.read.error ? addressPrompt.read.error : ""
-            // What was typed, quoted back: never read as markup.
-            textFormat: Text.PlainText
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
         }
     }
 }

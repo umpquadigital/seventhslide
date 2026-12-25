@@ -179,23 +179,16 @@ AppDialog {
     }
 
     // A page larger than 4K is drawn, at a price.
-    Text {
+    NoteText {
         objectName: "webPageHeavy"
-        Layout.fillWidth: true
         visible: root.sizeHeavy
         text: qsTr("Pages larger than 4K (3840 × 2160) take a lot of computing power to draw, and may slow the outputs down.")
-        color: Style.textWarning
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
     // Why Add is off: an address that is not one.
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         visible: root.url.trim().length > 0 && !root.savedUrl.length
         text: qsTr("Enter a web address, such as example.com or https://example.com/page, or a file's path.")
         color: Style.textDanger
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }

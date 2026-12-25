@@ -441,8 +441,7 @@ AppDialog {
                             }
                         }
                     }
-                    Text {
-                        Layout.fillWidth: true
+                    NoteText {
                         visible: root.formatTags.length === 0
                         text: {
                             if (!root.single)
@@ -453,10 +452,7 @@ AppDialog {
                                 return qsTr("Could not be read: %1").arg(root.probeError)
                             return ""
                         }
-                        textFormat: Text.PlainText
                         color: root.probeError.length ? Style.textDanger : Style.textCaption
-                        font.pixelSize: Style.fontSmall
-                        wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
                     }
@@ -524,15 +520,10 @@ AppDialog {
     }
 
     // What ffmpeg can make: being asked, or why there is nothing to convert to.
-    Text {
-        Layout.fillWidth: true
-        visible: text.length > 0
+    NoteText {
         text: root.refusal.length ? root.refusal
               : root.readingEncoders && !root.probing ? qsTr("Checking what ffmpeg can make…") : ""
-        textFormat: Text.PlainText
         color: root.refusal.length ? Style.textDanger : Style.textCaption
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 
     GroupList {
@@ -735,14 +726,10 @@ AppDialog {
         }
     }
 
-    Text {
-        Layout.fillWidth: true
+    NoteText {
         Layout.topMargin: 2
         visible: !root.single && root.autoTitle.length > 0
         text: qsTr("Each is named for what changed, like “%1”.").arg(root.autoTitle)
-        textFormat: Text.PlainText
         color: Style.textCaption
-        font.pixelSize: Style.fontSmall
-        wrapMode: Text.Wrap
     }
 }
