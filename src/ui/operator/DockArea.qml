@@ -51,20 +51,17 @@ Item {
         area.dropTarget = null
     }
 
-    /// The edge of ``r`` that ``p`` is nearest, each side's distance taken
-    /// against the rectangle's size, so a wide panel's top and bottom reach
-    /// as far in as its sides.
-    function nearestEdge(r, p) {
-        const fx = r.width > 0 ? (p.x - r.x) / r.width : 0.5
-        const fy = r.height > 0 ? (p.y - r.y) / r.height : 0.5
-        const d = [
-            { edge: "left", d: fx },
-            { edge: "right", d: 1 - fx },
-            { edge: "top", d: fy },
-            { edge: "bottom", d: 1 - fy }
-        ]
-        d.sort((a, b) => a.d - b.d)
-        return d[0].edge
+    /// The side of a ``width`` by ``height`` rectangle that a point at ``x``,
+    /// ``y`` of it is nearest, and how far off: ``{edge, d}``.
+    function nearestEdge(x, y, width, height) {
+        let near = { edge: "left", d: x }
+        for (const side of [{ edge: "right", d: width - x },
+                            { edge: "top", d: y },
+                            { edge: "bottom", d: height - y }]) {
+            if (side.d < near.d)
+                near = side
+        }
+        return near
     }
 
     /// The line drawn along ``edge`` of ``r``: over the hairline there, a
@@ -93,18 +90,9 @@ Item {
     function updatePanelDrag(p) {
         area.dragPoint = p
         const whole = { x: 0, y: 0, width: area.width, height: area.height }
-        const edges = [
-            { edge: "left", d: p.x },
-            { edge: "right", d: area.width - p.x },
-            { edge: "top", d: p.y },
-            { edge: "bottom", d: area.height - p.y }
-        ].filter(e => e.d < area.windowEdge)
-        if (edges.length) {
-            edges.sort((a, b) => a.d - b.d)
-            area.dropTarget = {
-                target: "", edge: edges[0].edge,
-                line: area.lineOf(whole, edges[0].edge)
-            }
+        const near = area.nearestEdge(p.x, p.y, area.width, area.height)
+        if (near.d < area.windowEdge) {
+            area.dropTarget = { target: "", edge: near.edge, line: area.lineOf(whole, near.edge) }
             return
         }
         const places = area.geometry.places
@@ -116,7 +104,9 @@ Item {
                 area.dropTarget = null
                 return
             }
-            const edge = area.nearestEdge(r, p)
+            // By its size, so a wide panel's top and bottom reach as far in
+            // as its sides.
+            const edge = area.nearestEdge((p.x - r.x) / r.width, (p.y - r.y) / r.height, 1, 1).edge
             area.dropTarget = { target: id, edge: edge, line: area.lineOf(r, edge) }
             return
         }
