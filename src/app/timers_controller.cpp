@@ -155,7 +155,7 @@ try {
         // A clock that names a service's timer finds this service's.
         emit timersChanged();
     } else {
-        emit runChanged(QString::fromUtf8(model::k_service_start_timer));
+        emit runChanged();
     }
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
@@ -201,11 +201,11 @@ void TimersController::tell(const OffGui<std::optional<QString>>& saved)
     }
 }
 
-bool TimersController::worked(std::string_view uid, bool worked)
+bool TimersController::worked(bool worked)
 {
     if (worked) {
         save();
-        emit runChanged(QString::fromUtf8(uid));
+        emit runChanged();
     }
     return worked;
 }
@@ -213,18 +213,18 @@ bool TimersController::worked(std::string_view uid, bool worked)
 bool TimersController::start(std::string_view uid)
 {
     const auto at = now();
-    return worked(uid, board_.start(uid, at));
+    return worked(board_.start(uid, at));
 }
 
 bool TimersController::pause(std::string_view uid)
 {
     const auto at = now();
-    return worked(uid, board_.pause(uid, at));
+    return worked(board_.pause(uid, at));
 }
 
 bool TimersController::reset(std::string_view uid)
 {
-    return worked(uid, board_.reset(uid));
+    return worked(board_.reset(uid));
 }
 
 namespace {
