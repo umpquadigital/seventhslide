@@ -14,7 +14,6 @@
 
 #include <seventhslide/render/output_window_host.hpp>
 
-#include <initializer_list>
 #include <string>
 #include <utility>
 
@@ -49,15 +48,11 @@ void ShowConsole::set_output_host(render::OutputWindowHost* host)
 void ShowConsole::hand_out_output_host(render::OutputWindowHost* host)
 {
     host_ = host;
+    outputs_model_->set_output_host(host);
+    outputs_on_model_->set_output_host(host);
     destinations_->set_output_host(host);
     output_settings_->set_output_host(host);
     output_previews_->set_output_host(host);
-    if (host_ == nullptr) {
-        for (auto* model : {outputs_model_.get(), outputs_on_model_.get()}) {
-            model->clear_host_state();
-            model->notify_rows_changed();
-        }
-    }
 }
 
 void ShowConsole::enable_audience_outputs()
@@ -109,18 +104,8 @@ void ShowConsole::sync_output_host_state()
     engine_.push_output_names();
     // Each screen's row names the output that uses it.
     destinations_->refreshDisplays();
-    const std::initializer_list<OutputListModel*> models{outputs_model_.get(),
-                                                         outputs_on_model_.get()};
-    for (const auto& oc : engine_.session().outputs()) {
-        const QString id = QString::fromStdString(oc.id);
-        const bool open = host_ != nullptr && host_->is_open(id);
-        for (auto* model : models) {
-            model->set_open(id, open);
-        }
-    }
-    for (auto* model : models) {
-        model->notify_rows_changed();
-    }
+    outputs_model_->notify_rows_changed();
+    outputs_on_model_->notify_rows_changed();
 }
 
 void ShowConsole::load_output_destinations()
