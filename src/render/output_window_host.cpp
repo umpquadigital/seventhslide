@@ -664,7 +664,7 @@ void OutputWindowHost::retry_sounds()
 {
     for (const Destination& d : registry_.all()) {
         if (SoundDeviceSink* sink = sound_sink(d.id)) {
-            (void)sink->retry();
+            sink->retry();
         }
     }
     sync_display_sounds(true);

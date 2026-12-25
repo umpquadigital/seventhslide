@@ -185,11 +185,10 @@ void MediaRepository::set_file_visible(MediaKind kind, std::string_view filename
          {visible ? 1 : 0, sql_text(filename)}, "set media file visible");
 }
 
-bool MediaRepository::remove_file(MediaKind kind, std::string_view filename)
+void MediaRepository::remove_file(MediaKind kind, std::string_view filename)
 {
-    auto q = exec(db_, in_files(kind, "DELETE FROM %1 WHERE filename = ?"),
-                  {sql_text(filename)}, "remove media file");
-    return q.numRowsAffected() > 0;
+    exec(db_, in_files(kind, "DELETE FROM %1 WHERE filename = ?"),
+         {sql_text(filename)}, "remove media file");
 }
 
 std::vector<std::string> MediaRepository::unlist_files(

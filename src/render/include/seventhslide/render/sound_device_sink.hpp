@@ -46,8 +46,8 @@ public:
     [[nodiscard]] bool sending_audio() const override { return device_.running(); }
 
     /// Live and given a mix, but its device not playing (unplugged, or its
-    /// sound server restarted): open it again. True when it plays.
-    bool retry();
+    /// sound server restarted): open it again.
+    void retry();
     /// The device's own channel count while it is open; 0 when not.
     [[nodiscard]] int device_channels() const noexcept { return device_.device_channels(); }
     /// The layout's channels are on the device, or it is not open.
