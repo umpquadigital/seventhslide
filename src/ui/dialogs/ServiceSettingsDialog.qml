@@ -59,7 +59,6 @@ ModalWindow {
         root.errorText = ""
         root.tab = "general"
         root.open = true
-        root.forceActiveFocus()
         if (focusTitle)
             Qt.callLater(generalPage.focusTitle)
     }

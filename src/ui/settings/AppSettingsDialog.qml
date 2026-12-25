@@ -211,7 +211,6 @@ ModalWindow {
         root.tab = page
         root.load()
         root.open = true
-        root.forceActiveFocus()
     }
 
     /// A window opened over this one has closed: what it changed may change

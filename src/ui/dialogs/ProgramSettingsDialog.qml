@@ -38,7 +38,6 @@ ModalWindow {
         root.draftAutoSend = program.autoSend
         root.errorText = ""
         root.open = true
-        root.forceActiveFocus()
         if (focusName)
             Qt.callLater(nameField.focusInput)
     }

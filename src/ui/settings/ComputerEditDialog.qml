@@ -77,7 +77,6 @@ ModalWindow {
         card.selectedAddress = ""
         page.contentY = 0
         card.open = true
-        card.forceActiveFocus()
     }
 
     /// Whether closing now would lose anything Save would set. The admin key
