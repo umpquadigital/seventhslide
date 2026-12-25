@@ -1,84 +1,59 @@
 // The stack tabs above the controller, and "+N more" when they do not fit.
 
-import { $, el, glyph, picture, placeChildren } from './dom.js';
+import { $, el, picture, placeChildren } from './dom.js';
 import { focusedStackId, heldStacks, isAdvancing } from './state.js';
 import { send } from './connection.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 export function renderStackTabs() {
   const nav = $('stackTabs');
-  const held = heldStacks();
   // A tab for each stack with something live or cued, from the first, as the
   // console's strip.
-  if (!held.length) {
-    nav.hidden = true;
-    nav.replaceChildren();
-    layoutStackTabs();
-    return;
-  }
-  nav.hidden = false;
-  const focused = focusedStackId();
+  const held = heldStacks();
+  nav.hidden = !held.length;
   const existing = new Map([...nav.children].map((tab) => [tab.dataset.stackId, tab]));
-  placeChildren(nav, held.map((stack) => {
-    let btn = existing.get(stack.id);
-    if (!btn) {
-      btn = el('button');
-      btn.dataset.stackId = stack.id;
-      bindStackTab(btn);
-    }
-    const active = stack.id === focused;
+  const tabs = held.map((stack) => {
+    const btn = existing.get(stack.id) || makeStackTab(stack.id);
+    const active = stack.id === focusedStackId();
     btn.className = 'stack-tab' + (active ? ' is-active' : '')
       + (stack.blank ? ' is-blank' : '') + (stack.frozen ? ' is-frozen' : '');
 
-    let icon = btn.querySelector('img');
     // Two tints ship with every stack, so the glyph can carry focus the way
     // the desktop strip does.
+    const icon = btn.querySelector('img');
     const iconUrl = active ? stack.iconUrlActive : stack.iconUrlIdle;
-    if (iconUrl) {
-      if (!icon) {
-        icon = el('img');
-        icon.alt = '';
-        btn.prepend(icon);
-      }
-      if (icon.getAttribute('src') !== iconUrl) icon.src = iconUrl;
-    } else if (icon) {
-      icon.remove();
-    }
+    if (icon.getAttribute('src') !== iconUrl) icon.src = iconUrl;
 
     // The inner span carries the text; the outer one reserves the semibold
     // width through data-label, so focus never changes a tab's width.
-    let name = btn.querySelector('.tab-name');
-    if (!name) {
-      name = el('span', 'tab-name');
-      name.appendChild(el('span'));
-      btn.appendChild(name);
-    }
+    const name = btn.querySelector('.tab-name');
     const label = stack.name || stack.id;
     if (name.dataset.label !== label) {
       name.dataset.label = label;
       name.firstChild.textContent = label;
     }
 
-    showDot(btn, 'adv-dot', isAdvancing(stack.id));
+    showDot(btn, isAdvancing(stack.id));
     return btn;
-  }));
+  });
+  placeChildren(nav, tabs);
   // Fitted now, not on the next frame: reading offsetWidth flushes layout, so
   // the fit already sees the tabs this render just produced. A rAF would
   // strand a backgrounded phone with a stale fit until it next got a frame.
   layoutStackTabs();
 }
 
-/// A dot of ``className`` (adv-dot) on ``btn`` while ``on``.
-function showDot(btn, className, on) {
-  const dot = btn.querySelector(`.${className}`);
-  if (on && !dot) btn.appendChild(el('span', className));
+/// The advancing dot on ``btn`` while ``on``.
+function showDot(btn, on) {
+  const dot = btn.querySelector('.adv-dot');
+  if (on && !dot) btn.appendChild(el('span', 'adv-dot'));
   else if (!on && dot) dot.remove();
 }
 
 /// Gap between tabs and before "+N more". Mirrors .stack-strip / .stack-tabs.
 const STACK_TAB_GAP = 3;
-/// Stack ids behind "+N more", in stack order, from the last fit.
-let stackOverflowIds = [];
+/// The stacks behind "+N more", in stack order, from the last fit.
+let stackOverflow = [];
 
 /// Decide which stacks get a tab and which go behind "+N more". The fit reads
 /// the strip's width and stack order only, never focus, so focusing a tab
@@ -86,15 +61,8 @@ let stackOverflowIds = [];
 /// semibold names, so no focus state can change the result.
 function layoutStackTabs() {
   const strip = $('stackStrip');
-  const nav = $('stackTabs');
   const more = $('stackMore');
-  const tabs = [...nav.querySelectorAll('.stack-tab')];
-  if (nav.hidden || !tabs.length) {
-    stackOverflowIds = [];
-    more.hidden = true;
-    closeStackMoreMenu();
-    return;
-  }
+  const tabs = [...$('stackTabs').children];
   tabs.forEach((t) => { t.hidden = false; });
   more.hidden = false;
   const moreWidth = more.offsetWidth + STACK_TAB_GAP;
@@ -113,50 +81,44 @@ function layoutStackTabs() {
     }
   }
   tabs.forEach((t, i) => { t.hidden = i >= count; });
-  stackOverflowIds = tabs.slice(count).map((t) => t.dataset.stackId);
-  more.hidden = stackOverflowIds.length === 0;
-  if (!stackOverflowIds.length) {
-    closeStackMoreMenu();
+  // The tabs are these stacks, in this order: every change of them draws the tabs.
+  stackOverflow = heldStacks().slice(count);
+  more.hidden = !stackOverflow.length;
+  if (more.hidden) {
+    if (menuOpen($('stackMoreMenu'))) closeMenu();
     return;
   }
 
   const btn = $('stackMoreBtn');
-  btn.classList.toggle('is-lit', stackOverflowIds.includes(focusedStackId()));
-  $('stackMoreLabel').textContent = `+${stackOverflowIds.length} more`;
+  btn.classList.toggle('is-lit', stackOverflow.some((s) => s.id === focusedStackId()));
+  $('stackMoreLabel').textContent = `+${stackOverflow.length} more`;
 
   // What the stacks behind it say on their tabs: advancing.
-  showDot(btn, 'adv-dot', stackOverflowIds.some(isAdvancing));
+  showDot(btn, stackOverflow.some((s) => isAdvancing(s.id)));
   if (menuOpen($('stackMoreMenu'))) fillStackMoreMenu();
 }
 
 function fillStackMoreMenu() {
   const menu = $('stackMoreMenu');
   menu.textContent = '';
-  const held = heldStacks();
-  const focusedId = focusedStackId();
-  for (const id of stackOverflowIds) {
-    const stack = held.find((s) => s.id === id);
-    if (!stack) continue;
-    const chosen = id === focusedId;
+  for (const stack of stackOverflow) {
+    const chosen = stack.id === focusedStackId();
     const item = el('button', 'menu-item' + (chosen ? ' is-chosen' : ''));
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(chosen));
-    const iconUrl = chosen ? stack.iconUrlActive : stack.iconUrlIdle;
-    item.append(iconUrl ? picture(iconUrl) : glyph('layers'),
+    item.append(picture(chosen ? stack.iconUrlActive : stack.iconUrlIdle),
       el('span', 'menu-label', stack.name || stack.id));
-    if (isAdvancing(id)) item.appendChild(el('span', 'menu-tag', 'Auto'));
+    if (isAdvancing(stack.id)) item.appendChild(el('span', 'menu-tag', 'Auto'));
     if (stack.cued) item.appendChild(el('span', 'menu-tag', 'Cued'));
     if (stack.blank) item.appendChild(el('span', 'menu-tag is-blank', 'Blank'));
     if (stack.frozen) item.appendChild(el('span', 'menu-tag is-frozen', 'Frozen'));
-    item.onclick = () => send('tab.select', { stack: id });
+    item.onclick = () => send('tab.select', { stack: stack.id });
     menu.appendChild(item);
   }
 }
 
-function closeStackMoreMenu() {
-  if (menuOpen($('stackMoreMenu'))) closeMenu();
-}
-
+/// The tab of stack ``id``, its icon and name still to be set.
+///
 /// A 26px tab is too small to hold two targets, so it does one thing and the
 /// whole tab is that target. Shift or middle clears it (what is live, or with
 /// nothing live what is cued), everything else focuses; the strip looks
@@ -164,8 +126,14 @@ function closeStackMoreMenu() {
 /// screen while the room is watching. Touch has no modifier, so there the
 /// menu's Clear stack and the Preview's Clear are the only routes - which is
 /// the safer default for a phone held mid-service anyway.
-function bindStackTab(btn) {
-  const id = btn.dataset.stackId;
+function makeStackTab(id) {
+  const btn = el('button');
+  btn.dataset.stackId = id;
+  const icon = el('img');
+  icon.alt = '';
+  const name = el('span', 'tab-name');
+  name.appendChild(el('span'));
+  btn.append(icon, name);
   btn.onclick = (e) => {
     if (e.shiftKey) send('stack.clear', { stack: id, side: 'either' });
     else send('tab.select', { stack: id });
@@ -175,6 +143,7 @@ function bindStackTab(btn) {
     e.preventDefault();
     send('stack.clear', { stack: id, side: 'either' });
   };
+  return btn;
 }
 
 export function wireStacks() {
