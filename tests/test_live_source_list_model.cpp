@@ -93,6 +93,13 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
         model.set_rows({});
         CHECK(model.rowCount() == 0);
     }
+    SECTION("a list with none of its rows is another list")
+    {
+        RowSignals seen(model);
+        model.set_rows({source(QStringLiteral("C"))});
+        CHECK(names(model) == QStringList{QStringLiteral("C")});
+        CHECK(seen.resets == 1);
+    }
     SECTION("the same list again changes nothing")
     {
         RowSignals seen(model);
@@ -102,7 +109,7 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
     }
 }
 
-// Two capture dongles of one make are both "device:USB Video".
+// Should a system list two sources under one name, both are "device:USB Video".
 TEST_CASE("The Live tab's rows: two sources with one key each have a row", "[app][live_rows]")
 {
     seventhslide::test::ensure_qt_application();
@@ -116,7 +123,10 @@ TEST_CASE("The Live tab's rows: two sources with one key each have a row", "[app
 
     SECTION("one unplugged leaves one row")
     {
+        RowSignals seen(model);
         model.set_rows({usb, source(QStringLiteral("B"))});
+        CHECK(seen.removes == 1);
+        CHECK(seen.resets == 0);
         CHECK(names(model) == QStringList{QStringLiteral("USB Video"), QStringLiteral("B")});
     }
     SECTION("one unplugged, with nothing after it, leaves one row")
@@ -128,5 +138,12 @@ TEST_CASE("The Live tab's rows: two sources with one key each have a row", "[app
     {
         model.set_rows({source(QStringLiteral("B"))});
         CHECK(names(model) == QStringList{QStringLiteral("B")});
+    }
+    SECTION("the same list again changes nothing")
+    {
+        RowSignals seen(model);
+        model.set_rows({usb, usb, source(QStringLiteral("B"))});
+        CHECK(seen.rows_untouched());
+        CHECK(seen.changes == 0);
     }
 }
