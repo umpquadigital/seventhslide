@@ -1259,6 +1259,18 @@ try {
     if (next_machine.remote_pin != was.remote_pin && !model::remote_pin_allowed(next_machine.remote_pin)) {
         return tr("The web remote's PIN needs six digits or more.");
     }
+
+    auto& settings = open_library_.settings();
+    const auto kept = settings.to_json();
+    auto merged = kept;
+    apply_qml_fields(merged, fields, k_app_setting_fields);
+    const bool library_changed = merged != kept;
+    // Refused before this computer's settings are saved, so that none of what
+    // was sent is kept.
+    if (library_changed && open_library_.read_only()) {
+        return refusal::view_only();
+    }
+
     const bool listen_changed = next_machine.listen_device != was.listen_device
                                 || next_machine.listen_off != was.listen_off;
     // The device's name kept with its id, to show while it is unplugged.
@@ -1280,18 +1292,16 @@ try {
         emit listenDevicesChanged();
     }
 
-    auto& settings = open_library_.settings();
-    auto merged = settings.to_json();
-    apply_qml_fields(merged, fields, k_app_setting_fields);
-    auto next = model::AppSettings::from_json(merged);
+    if (library_changed) {
+        auto next = model::AppSettings::from_json(merged);
+        config->save_settings(next.to_json());
 
-    config->save_settings(next.to_json());
-
-    const bool ccli_changed = next.ccli_licence_number != settings.ccli_licence_number;
-    const bool priority_changed = next.theme_priority != settings.theme_priority;
-    const bool blank_changed = next.blank_backgrounds != settings.blank_backgrounds;
-    settings = std::move(next);
-    apply_app_settings_live(ccli_changed || priority_changed || blank_changed);
+        const bool ccli_changed = next.ccli_licence_number != settings.ccli_licence_number;
+        const bool priority_changed = next.theme_priority != settings.theme_priority;
+        const bool blank_changed = next.blank_backgrounds != settings.blank_backgrounds;
+        settings = std::move(next);
+        apply_app_settings_live(ccli_changed || priority_changed || blank_changed);
+    }
     emit appSettingsChanged();
     return {};
 } catch (const std::exception& ex) {
