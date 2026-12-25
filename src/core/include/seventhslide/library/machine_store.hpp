@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -25,14 +26,12 @@
 
 namespace seventhslide::library {
 
-/// ``machine.json`` inside the app data dir.
-inline constexpr std::string_view k_machine_filename = "machine.json";
-
 /// A machine id never given before: 32 lower-case hex digits, at random.
 [[nodiscard]] std::string new_machine_id();
 
 class MachineStore {
 public:
+    /// Its file is ``machine.json`` in ``data_dir``.
     explicit MachineStore(const std::filesystem::path& data_dir);
 
     [[nodiscard]] std::filesystem::path file() const;
@@ -44,9 +43,10 @@ public:
     /// and nothing writes over the file that says who. The settings in it are
     /// read all the same when they can be.
     void load();
-    /// After ``load``: for this run, another running program has the file. It
-    /// is not written, and this computer has no id here, for ``why``
-    /// (``load_error``, for the operator); the settings read stand.
+    /// Until the next ``load``, this computer has no id here, for ``why``
+    /// (``load_error``, for the operator), and the file is not written; the
+    /// settings read stand. For a run while another running program has the
+    /// file.
     void hold(std::string why);
     /// Why there is no id since the last ``load``, for the operator; empty when
     /// there is one.
@@ -93,24 +93,24 @@ public:
     bool save_settings(nlohmann::json settings);
 
 private:
+    /// Machine ids by library uid.
+    using Ids = std::map<std::string, std::string, std::less<>>;
+
     /// The ids ``doc`` holds, taken; or what is wrong with it, for the
     /// operator, when one of them is not an id.
     [[nodiscard]] std::string read_ids(const nlohmann::json& doc);
     [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings,
-                             const std::map<std::string, std::string, std::less<>>& machine_ids,
-                             const std::map<std::string, std::string, std::less<>>& moving) const;
+                             const Ids& machine_ids, const Ids& moving) const;
     /// Write these, and keep them once written.
-    [[nodiscard]] bool keep(std::map<std::string, std::string, std::less<>> machine_ids,
-                            std::map<std::string, std::string, std::less<>> moving);
+    [[nodiscard]] bool keep(Ids machine_ids, Ids moving);
 
     JsonStoreFile file_;
     std::string load_error_;
     std::string machine_id_;
     std::optional<nlohmann::json> settings_;
-    /// By library uid.
-    std::map<std::string, std::string, std::less<>> machine_ids_;
-    /// The id each move under way is from, by library uid.
-    std::map<std::string, std::string, std::less<>> moving_;
+    Ids machine_ids_;
+    /// The id each move under way is from.
+    Ids moving_;
 };
 
 }  // namespace seventhslide::library
