@@ -4,6 +4,7 @@
 // out of its panel shows its ghost over the panels it crosses.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
@@ -105,8 +106,11 @@ QPoint top_of(QQuickItem* row)
 
 }  // namespace
 
-TEST_CASE("A media browser row dragged far from where it was still drops", "[ui][drag]")
+TEST_CASE("A media browser entry dragged far from where it was still drops", "[ui][drag]")
 {
+    const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
+    CAPTURE(mode.toStdString());
+    const bool icons = mode == QStringLiteral("icons");
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     const auto images = dir.path / "media" / "images";
@@ -124,7 +128,7 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
                             .create("Backgrounds");
     REQUIRE(folder > 0);
     facade.refresh_library();
-    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel->setProperty("tabIndex", 4));
@@ -132,13 +136,23 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
-    REQUIRE(list->inherits("QQuickListView"));
+    REQUIRE(list->inherits(icons ? "QQuickGridView" : "QQuickListView"));
     // The folder, then the files.
     REQUIRE(list->property("count").toInt() == count + 1);
+    laid_out(ui.window());
+    if (icons) {
+        // The icon view makes the tiles it shows, not one per file.
+        const auto tiles = seventhslide::test::visible_qml_items_of(list, "MediaBrowserTile").size();
+        CAPTURE(tiles);
+        CHECK(tiles > 0);
+        CHECK(tiles < count / 3);
+    }
 
     // The last file, dragged from the end of the list onto the folder at the
     // top, goes into it.
     REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    laid_out(ui.window());
+    REQUIRE(list->property("contentY").toReal() > list->height() + 400);
     const QPoint from = centre_of(row_of(list, count));
     lift(list, from);
     REQUIRE(browser->property("dragging").toBool());
@@ -149,6 +163,17 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
         seventhslide::db::MediaKind::Image, folder);
     CHECK(moved == std::vector<std::string>{"img299.png"});
     CHECK(list->property("currentIndex").toInt() == -1);
+
+    if (icons) {
+        // Back from the list view, no tile is held.
+        facade.media()->setMediaViewMode(QStringLiteral("list"));
+        laid_out(ui.window());
+        facade.media()->setMediaViewMode(mode);
+        laid_out(ui.window());
+        // The folder, and the files but the one moved into it.
+        REQUIRE(list->property("count").toInt() == count);
+        CHECK(list->property("currentIndex").toInt() == -1);
+    }
     ui.check_no_warnings();
 }
 
