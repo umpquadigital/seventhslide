@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/freeform/compile.hpp>
@@ -283,6 +284,31 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
         const auto doc = saved_from(in, measurer);
         CHECK(linked_box(doc.decks.front().slides.back()).text == "Hallelujah amen");
     }
+}
+
+TEST_CASE("Save as Freeform keeps the space beside a chord alone at a row's edge",
+          "[freeform][chords][convert]")
+{
+    // 40 px characters are 20 px wide: five to a row of a 100 px box, less
+    // where a chord reaches past them.
+    const auto [lyrics, words] = GENERATE(table<std::string, std::string>({
+        {"Jesus[G] came", "Jesus came"},
+        {"the [G][D]heart", "the heart"},
+        {"word [G][D]heart", "word heart"},
+        {"Halle[G][D]lujah", "Hallelujah"},
+    }));
+    CAPTURE(lyrics);
+    ApproxTextMeasurer measurer;
+    seventhslide::model::OutputConfig out{.id = "out", .name = "Out"};
+    seventhslide::test::set_look(out, {{"show_chords", true},
+                                       {"font_family", "X"},
+                                       {"font_size", 40},
+                                       {"width_px", 100},
+                                       {"height_px", 1000}});
+    auto in = seventhslide::test::song_input("---[Verse:1]---\n" + lyrics, "t1 v1", {out});
+    in.song.title = "Song";
+    const auto doc = saved_from(in, measurer);
+    CHECK(linked_box(doc.decks.front().slides.back()).text == words);
 }
 
 TEST_CASE("Save as Freeform keeps the active line's size with no line following it",
