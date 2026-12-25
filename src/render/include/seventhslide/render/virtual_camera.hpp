@@ -82,14 +82,16 @@ protected:
     [[nodiscard]] QSize negotiate_size(QSize want) const override;
 
 private:
+    /// Give the open device ``size``, or else a usual one, over black;
+    /// false when it takes none. Only while no writer runs.
     bool configure_format(QSize size);
-    void ensure_writer();
     void writer_loop();
     void fill_black_yuyv();
     /// Offer the microphone when the camera is ``live`` and everything the
     /// sound needs is there; else not.
     void sync_microphone(bool live);
 
+    /// Open for as long as the writer runs.
     int fd_ = -1;
     /// The picture as last sent: the writer's while it runs.
     QByteArray yuyv_;
