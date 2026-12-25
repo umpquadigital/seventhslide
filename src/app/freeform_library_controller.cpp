@@ -10,7 +10,6 @@
 #include "refusals.hpp"
 
 
-#include "qvariant_json.hpp"
 #include "freeform_slide_render.hpp"
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"

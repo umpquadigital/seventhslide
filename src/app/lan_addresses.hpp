@@ -25,7 +25,7 @@ struct LocalAddress {
 /// physical interface, then those in 192.168/16 or 10/8 before 172.16/12
 /// and 100.64/10, which containers and VPNs take. In the order given
 /// otherwise.
-[[nodiscard]] QStringList lan_addresses(const std::vector<LocalAddress>& addresses);
+[[nodiscard]] QStringList lan_addresses(std::vector<LocalAddress> addresses);
 /// This computer's.
 [[nodiscard]] QStringList lan_addresses();
 

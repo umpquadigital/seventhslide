@@ -34,7 +34,6 @@
 #include <atomic>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace seventhslide::session {
 class Session;

@@ -42,21 +42,17 @@ int range_rank(const QHostAddress& address)
 
 }  // namespace
 
-QStringList lan_addresses(const std::vector<LocalAddress>& addresses)
+QStringList lan_addresses(std::vector<LocalAddress> addresses)
 {
-    std::vector<LocalAddress> kept;
-    for (const LocalAddress& a : addresses) {
-        if (a.address.isLoopback() || a.address.isLinkLocal()
-            || a.address.protocol() != QAbstractSocket::IPv4Protocol) {
-            continue;
-        }
-        kept.push_back(a);
-    }
-    std::ranges::stable_sort(kept, {}, [](const LocalAddress& a) {
+    std::erase_if(addresses, [](const LocalAddress& a) {
+        return a.address.isLoopback() || a.address.isLinkLocal()
+            || a.address.protocol() != QAbstractSocket::IPv4Protocol;
+    });
+    std::ranges::stable_sort(addresses, {}, [](const LocalAddress& a) {
         return std::pair{a.physical ? 0 : 1, range_rank(a.address)};
     });
     QStringList out;
-    for (const LocalAddress& a : kept) {
+    for (const LocalAddress& a : addresses) {
         out.push_back(a.address.toString());
     }
     out.removeDuplicates();
