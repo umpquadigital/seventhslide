@@ -16,10 +16,7 @@ namespace {
 template <class Fits>
 [[nodiscard]] double bisect_min_width(double lo, double hi, Fits fits)
 {
-    for (int iter = 0; iter < 32; ++iter) {
-        if (hi - lo <= 0.5) {
-            break;
-        }
+    while (hi - lo > 0.5) {
         const double mid = (lo + hi) / 2.0;
         if (fits(mid)) {
             hi = mid;
@@ -34,7 +31,7 @@ template <class Fits>
 
 double min_even_width(const layout::StyledWords& words, const layout::RunMeasurer& measure, double box_w)
 {
-    const int n = words.empty() ? 1 : rows_at(words, measure, box_w);
+    const int n = rows_at(words, measure, box_w);
     if (n <= 1) {
         return box_w;
     }
@@ -48,9 +45,6 @@ double min_even_width(const layout::StyledWords& words, const layout::RunMeasure
 
 double topheavy_even_width(const layout::StyledWords& words, const layout::RunMeasurer& measure, double box_w)
 {
-    if (words.size() < 2) {
-        return box_w;
-    }
     const int n = rows_at(words, measure, box_w);
     if (n <= 1) {
         return box_w;
@@ -64,17 +58,10 @@ double topheavy_even_width(const layout::StyledWords& words, const layout::RunMe
         if (static_cast<int>(runs.size()) != n) {
             continue;
         }
-        bool topheavy = true;
-        double previous = words.width(runs.front().start, runs.front().end, measure);
-        for (std::size_t j = 1; j < runs.size(); ++j) {
-            const double next = words.width(runs[j].start, runs[j].end, measure);
-            if (!(previous + 0.5 >= next)) {
-                topheavy = false;
-                break;
-            }
-            previous = next;
-        }
-        if (topheavy) {
+        const auto wider_below = std::ranges::adjacent_find(
+            runs, [](double above, double below) { return below > above + 0.5; },
+            [&](const layout::WrapRun& run) { return words.width(run.start, run.end, measure); });
+        if (wider_below == runs.end()) {
             return target;
         }
     }
@@ -91,12 +78,6 @@ double search_even_target(
         return ideal;
     }
     return bisect_min_width(ideal, box_w, [&](double width) { return slide_height(width) <= cap; });
-}
-
-double balance_strength_from_percent(int percent) noexcept
-{
-    const double raw = static_cast<double>(percent) / 100.0;
-    return std::max(0.0, std::min(1.0, raw));
 }
 
 void even_one_slide(
@@ -152,7 +133,7 @@ void even_one_slide(
                 total += static_cast<double>(entry.line->base_height_px);
                 continue;
             }
-            const int n = entry.words.empty() ? 1 : rows_at(entry.words, measure, target);
+            const int n = rows_at(entry.words, measure, target);
             total += static_cast<double>(n) * static_cast<double>(entry.line->line_height_px)
                 + static_cast<double>(entry.line->extra_px);
         }
@@ -182,18 +163,6 @@ void even_one_slide(
     }
 }
 
-void even_slide_lines(
-    LayoutResult& result,
-    const layout::RunMeasurer& measure,
-    double box_w,
-    double cap,
-    double strength)
-{
-    for (const auto& grp : result.groups) {
-        even_one_slide(grp.indices, result.lines, measure, box_w, cap, strength);
-    }
-}
-
 void apply_even_wrap_if_enabled(
     LayoutResult& result,
     const theme::ResolvedTheme& theme,
@@ -201,12 +170,14 @@ void apply_even_wrap_if_enabled(
     double box_w,
     double cap)
 {
-    const double strength = balance_strength_from_percent(theme.behavior.balance_wrapped_strength);
+    const double strength = theme.behavior.balance_wrapped_strength / 100.0;
     if (!theme.behavior.balance_wrapped_lines || strength <= 0.0
         || theme.behavior.follow_lines > 0) {
         return;
     }
-    even_slide_lines(result, measure, box_w, cap, strength);
+    for (const auto& group : result.groups) {
+        even_one_slide(group.indices, result.lines, measure, box_w, cap, strength);
+    }
 }
 
 }  // namespace seventhslide::build

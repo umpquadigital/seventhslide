@@ -960,9 +960,12 @@ TEST_CASE("A theme's behaviour numbers read within the ranges the designer is gi
     CHECK(b.follow_lines == ranges.at("follow_lines").at("max").get<int>());
     CHECK(b.verse_gap == ranges.at("verse_gap").at("min").get<int>());
     CHECK(b.balance_wrapped_strength == ranges.at("balance_wrapped_strength").at("max").get<int>());
+    CHECK(b.balance_wrapped_strength == 100);
     style = {{"follow_lines", 3}, {"verse_gap", 24}, {"balance_wrapped_strength", 40}};
     b = seventhslide::theme::read_theme_behavior(style);
     CHECK(b.follow_lines == 3);
     CHECK(b.verse_gap == 24);
     CHECK(b.balance_wrapped_strength == 40);
+    style["balance_wrapped_strength"] = -10;
+    CHECK(seventhslide::theme::read_theme_behavior(style).balance_wrapped_strength == 0);
 }
