@@ -6,13 +6,13 @@ import { api, send } from './connection.js';
 import { clearChosen, makeRow, renderBibles, syncLibToolbar } from './library.js';
 import { wireMenu } from './menus.js';
 
-// The Bible and chapter shown, the Bibles there are, the chapter's verses,
-// the reference they answer (null none), the book names suggested, and if a
-// reference found nothing, the server's reason. The reference typed is the
-// field's (typedReference).
+// The Bible and chapter shown, the Bibles there are (null until read), the
+// chapter's verses, the reference they answer (null none), the book names
+// suggested, and if a reference found nothing, the server's reason. The
+// reference typed is the field's (typedReference).
 const bible = {
   current: { id: '', name: '', book: '', chapter: 0 },
-  list: [],
+  list: null,
   verses: [],
   resolvedFor: null,
   // Each {name, reference}: the reference picking it makes of suggestedFor.
@@ -27,21 +27,20 @@ function typedReference() {
 }
 
 export async function ensureBibles() {
-  const body = await api('/api/v1/library/bibles?q=&offset=0&limit=50');
-  bible.list = (body.rows || []).filter((b) => b.id);
+  const body = await api('/api/v1/library/bibles?limit=200');
+  bible.list = body.rows;
   // A Bible the list no longer has (another library was opened) is no
-  // choice: the first one is chosen instead.
-  const known = bible.list.some((b) => b.id === bible.current.id);
-  if (!known && bible.list[0]) {
-    bible.current = {
-      id: bible.list[0].id, name: bible.list[0].name, book: '', chapter: 0,
-    };
+  // choice: the first one is chosen instead, if there is one.
+  if (!bible.list.some((b) => b.id === bible.current.id)) {
+    const { id = '', name = '' } = bible.list[0] ?? {};
+    bible.current = { id, name, book: '', chapter: 0 };
   }
 }
 
 export function renderBibleVerses(list) {
+  if (!bible.list) return;
   if (!bible.list.length) {
-    list.appendChild(emptyNote('No Bibles imported'));
+    list.appendChild(emptyNote('No Bibles turned on'));
     return;
   }
   if (!bible.verses.length && bible.reason) {
@@ -172,7 +171,7 @@ function fillBibleMenu() {
   closeBibleSuggest();
   const menu = $('bibleMenu');
   menu.textContent = '';
-  for (const b of bible.list) {
+  for (const b of bible.list ?? []) {
     const btn = el('button', 'menu-item' + (b.id === bible.current.id ? ' is-chosen' : ''), b.name);
     btn.setAttribute('role', 'menuitemradio');
     btn.setAttribute('aria-checked', String(b.id === bible.current.id));
