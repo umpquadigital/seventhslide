@@ -24,8 +24,8 @@ Rectangle {
     required property SessionFacade session
     /// The show it works.
     required property ShowConsole show
-    /// Whose stack tabs a dragged row can be dropped on; null for none.
-    property ControllerColumn controllerColumn: null
+    /// Whose stack tabs a dragged row can be dropped on.
+    required property ControllerColumn controllerColumn
 
     /// The rundown has the keys (ServiceItemList's Return and F2).
     readonly property bool hasListKeys: itemList.activeFocus
@@ -241,8 +241,7 @@ Rectangle {
     readonly property string stackDropName:
         Stacks.findById(root.show.stacks.occupied, root.stackDropId)?.name ?? ""
     /// Some stack has a tab a row could be dropped on.
-    readonly property bool stackTabsShown: !!(root.controllerColumn
-                                              && root.show.stacks.occupied.length > 0)
+    readonly property bool stackTabsShown: root.show.stacks.occupied.length > 0
 
     /// Whether a Library drag of ``payload`` can land somewhere: the open
     /// rundown, or a stack's tab when it is one item a stack can take.
@@ -320,8 +319,7 @@ Rectangle {
     /// tab; "" for none.
     function setStackDrop(stackId) {
         root.stackDropId = stackId
-        if (root.controllerColumn)
-            root.controllerColumn.lightStackTab(stackId)
+        root.controllerColumn.lightStackTab(stackId)
     }
 
     function endStackDrop() {
