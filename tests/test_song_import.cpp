@@ -83,6 +83,9 @@ TEST_CASE("decode_text reads byte order marks, UTF-8 and Windows-1252", "[util][
     using seventhslide::util::decode_text;
     CHECK(decode_text("plain") == "plain");
     CHECK(decode_text("\xEF\xBB\xBFwith BOM") == "with BOM");
+    // Not UTF-8 after all; and what follows its mark is no mark.
+    CHECK(decode_text("\xEF\xBB\xBF" "caf\xE9") == "caf\xC3\xA9");
+    CHECK(decode_text("\xEF\xBB\xBF\xFF\xFE") == "\xC3\xBF\xC3\xBE");
     CHECK(decode_text("caf\xC3\xA9") == "caf\xC3\xA9");
     CHECK(decode_text(std::string_view("\xFF\xFEH\0i\0", 6)) == "Hi");
     CHECK(decode_text(std::string_view("\xFE\xFF\0H\0i", 6)) == "Hi");

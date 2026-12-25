@@ -28,7 +28,8 @@ inline constexpr std::size_t k_portable_name_max_bytes = 160;
  * and spaces and dots are trimmed from the ends. A name Windows keeps for a
  * device (``CON``, ``NUL``, ``COM1``...) gets a ``_`` after it, and a name
  * longer than ``k_portable_name_max_bytes`` is cut on a character boundary.
- * ``fallback`` (itself made portable) when nothing is left.
+ * ``fallback``, itself a portable name and never typed text, when nothing is
+ * left.
  */
 [[nodiscard]] std::string portable_file_name(std::string_view title,
                                              std::string_view fallback);

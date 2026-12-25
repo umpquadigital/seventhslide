@@ -1,8 +1,7 @@
 #pragma once
 
 // Trying a Windows file call again while another program holds the file a
-// moment. Windows only: atomic_file.cpp's moves and removes, and
-// read_file.cpp's reads.
+// moment. Windows only.
 
 #if defined(_WIN32)
 

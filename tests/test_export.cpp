@@ -163,7 +163,6 @@ TEST_CASE("portable_file_name keeps a title readable and safe", "[export][file_n
     CHECK(portable_file_name("nul.txt", "x") == "nul.txt_");
     CHECK(portable_file_name("Console", "x") == "Console");
     CHECK(portable_file_name("???", "Song") == "Song");
-    CHECK(portable_file_name("", "") == "Untitled");
 
     // Cut on a character boundary, never inside one.
     std::string long_title;
