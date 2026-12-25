@@ -33,7 +33,6 @@ using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::BuildKind;
-using seventhslide::build::SlideBuildInput;
 using seventhslide::devsupport::bg_override_present_flags;
 using seventhslide::build::build_slides;
 using seventhslide::devsupport::overlay_nonempty_flags;
@@ -421,14 +420,17 @@ TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
     REQUIRE_FALSE(bible.outputs[0].slide_texts.empty());
     REQUIRE(bible.player.all_line_labels[0] == "3:16");
 
-    SlideBuildInput empty_in;
-    empty_in.kind = BuildKind::Empty;
-    empty_in.outputs = {oc};
-    const auto empty = build_slides(empty_in, measurer);
-    REQUIRE(empty.player.total_lines() == 0);
-    REQUIRE(empty.outputs[0].slide_count() == 0);
-    // An empty build still resolves each output.
-    REQUIRE(empty.outputs[0].name == oc.name);
+    for (const auto kind : {ContentKind::Empty, ContentKind::Image, ContentKind::Video,
+                            ContentKind::Audio, ContentKind::Web, ContentKind::Live,
+                            ContentKind::Divider}) {
+        INFO(seventhslide::model::to_string(kind));
+        const auto empty = build_slides(input_for(kind, {oc}), measurer);
+        REQUIRE(empty.kind == kind);
+        REQUIRE(empty.player.total_lines() == 0);
+        REQUIRE(empty.outputs[0].slide_count() == 0);
+        // A build without slides still resolves each output.
+        REQUIRE(empty.outputs[0].name == oc.name);
+    }
 }
 
 TEST_CASE("A song on no output has no lines to walk", "[session]")

@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/content.hpp>
@@ -253,8 +252,6 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     using seventhslide::model::to_string;
     using seventhslide::scene::SceneMode;
     using seventhslide::scene::scene_mode_for;
-    using seventhslide::build::BuildKind;
-    using seventhslide::build::build_kind_for;
 
     for (const auto kind : {ContentKind::Song, ContentKind::Bible, ContentKind::Freeform,
                             ContentKind::Image, ContentKind::Video,
@@ -269,9 +266,6 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     REQUIRE(scene_mode_for(ContentKind::Image) == SceneMode::Image);
     REQUIRE(scene_mode_for(ContentKind::Divider) == SceneMode::Empty);
     REQUIRE(scene_mode_for(ContentKind::Video) == SceneMode::Video);
-    REQUIRE(build_kind_for(ContentKind::Freeform) == BuildKind::Freeform);
-    REQUIRE(build_kind_for(ContentKind::Image) == BuildKind::Empty);
-    REQUIRE(build_kind_for(ContentKind::Video) == BuildKind::Empty);
 
     ServiceItem item;
     item.item_type = "image";

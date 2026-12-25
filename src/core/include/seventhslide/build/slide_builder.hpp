@@ -20,34 +20,8 @@
 
 namespace seventhslide::build {
 
-enum class BuildKind {
-    Song,
-    Bible,
-    Freeform,
-    Empty,  // video / image / web page / divider / no content
-};
-
 /// Which payload ``build_slides`` fills. Media and dividers build no slides.
-[[nodiscard]] constexpr BuildKind build_kind_for(model::ContentKind kind) noexcept
-{
-    switch (kind) {
-    case model::ContentKind::Song:
-        return BuildKind::Song;
-    case model::ContentKind::Bible:
-        return BuildKind::Bible;
-    case model::ContentKind::Freeform:
-        return BuildKind::Freeform;
-    case model::ContentKind::Image:
-    case model::ContentKind::Video:
-    case model::ContentKind::Audio:
-    case model::ContentKind::Web:
-    case model::ContentKind::Live:
-    case model::ContentKind::Divider:
-    case model::ContentKind::Empty:
-        return BuildKind::Empty;
-    }
-    return BuildKind::Empty;
-}
+using BuildKind = model::ContentKind;
 
 struct BibleBuildInput {
     int chapter = 0;

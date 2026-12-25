@@ -1,8 +1,8 @@
 #pragma once
 
 // The one vocabulary for "what kind of content is this".
-// Persisted item_type strings, scene mode, build kind, theme category and
-// stack-type keys are views of ContentKind, not separate enums to keep in sync.
+// Persisted item_type strings, scene mode, theme category and stack-type keys
+// are views of ContentKind, not separate enums to keep in sync.
 
 #include "seventhslide/util/enum_names.hpp"
 
