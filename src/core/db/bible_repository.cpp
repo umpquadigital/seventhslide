@@ -21,7 +21,7 @@ constexpr std::size_t k_megabyte = 1000 * 1000;
 
 // The columns bible_from_row reads, in its order.
 constexpr QLatin1StringView k_bible_columns{
-    "id, name, copyright, created_at, abbreviation, enabled, uid"};
+    "id, name, copyright, abbreviation, enabled, uid"};
 
 model::Bible bible_from_row(QSqlQuery& q)
 {
@@ -29,10 +29,9 @@ model::Bible bible_from_row(QSqlQuery& q)
     b.id = row_id(q);
     b.name = row_text(q, 1);
     b.copyright = row_text(q, 2);
-    b.created_at = row_text(q, 3);
-    b.abbreviation = row_text(q, 4);
-    b.enabled = q.value(5).toInt() != 0;
-    b.uid = row_text(q, 6);
+    b.abbreviation = row_text(q, 3);
+    b.enabled = q.value(4).toInt() != 0;
+    b.uid = row_text(q, 5);
     return b;
 }
 

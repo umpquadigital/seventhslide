@@ -23,10 +23,7 @@ namespace {
 [[nodiscard]] model::StyleProfile profile_from_row(const QSqlQuery& q)
 {
     auto p = summary_from_row(q);
-    p.data = parse_json_text(q.value(2).toString(), model::StyleProfile::empty_data());
-    if (!p.data.is_object()) {
-        p.data = model::StyleProfile::empty_data();
-    }
+    p.data = parse_json_object(q.value(2).toString());
     return p;
 }
 
@@ -38,11 +35,7 @@ std::int64_t StyleProfileRepository::create(std::string_view name, const nlohman
         db_.query_int("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM style_profiles", 0);
     const auto sql = QStringLiteral(
         "INSERT INTO style_profiles (name, sort_order, data) VALUES (?, ?, ?)");
-    exec(db_, sql,
-         {sql_text(name),
-          sort_order,
-          json_to_qstring(data.is_object() ? data : model::StyleProfile::empty_data())},
-         "create style profile");
+    exec(db_, sql, {sql_text(name), sort_order, json_to_qstring(data)}, "create style profile");
     return db_.last_insert_id();
 }
 
@@ -55,9 +48,7 @@ void StyleProfileRepository::rename(std::int64_t id, std::string_view name)
 void StyleProfileRepository::save_data(std::int64_t id, const nlohmann::json& data)
 {
     exec(db_, QStringLiteral("UPDATE style_profiles SET data = ? WHERE id = ?"),
-         {json_to_qstring(data.is_object() ? data : nlohmann::json::object()),
-          sql_id(id)},
-         "save style profile data");
+         {json_to_qstring(data), sql_id(id)}, "save style profile data");
 }
 
 std::optional<model::StyleProfile> StyleProfileRepository::get(std::int64_t id)
