@@ -41,7 +41,7 @@ QHash<int, QByteArray> SongbookListModel::roleNames() const
 
 void SongbookListModel::load(const QVariantList& songbooks)
 {
-    reset_pick();
+    setPicked(-1);
     beginResetModel();
     rows_.clear();
     for (const auto& raw : songbooks) {
@@ -53,7 +53,6 @@ void SongbookListModel::load(const QVariantList& songbooks)
         }
     }
     endResetModel();
-    emit countChanged();
 }
 
 void SongbookListModel::append()
@@ -61,7 +60,6 @@ void SongbookListModel::append()
     beginInsertRows({}, count(), count());
     rows_.push_back(Row{});
     endInsertRows();
-    emit countChanged();
 }
 
 void SongbookListModel::remove(int row)
@@ -72,8 +70,7 @@ void SongbookListModel::remove(int row)
     beginRemoveRows({}, row, row);
     rows_.erase(rows_.begin() + row);
     endRemoveRows();
-    emit countChanged();
-    removed(row);
+    follow_pick();
 }
 
 void SongbookListModel::setField(int row, const QString& field, const QString& value)

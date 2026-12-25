@@ -69,11 +69,6 @@ private:
         }
     };
 
-    [[nodiscard]] bool has_row(int row) const noexcept
-    {
-        return row >= 0 && row < static_cast<int>(rows_.size());
-    }
-
     std::vector<Row> rows_;
 };
 

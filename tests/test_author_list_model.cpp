@@ -241,3 +241,21 @@ TEST_CASE("AuthorListModel's revision goes up with every change to its rows", "[
     CHECK_FALSE(went_up());
     CHECK(revised.count() == 6);
 }
+
+TEST_CASE("AuthorListModel tells of the pick after the rows it follows", "[app][authors]")
+{
+    AuthorListModel model;
+    model.load({author(QStringLiteral("A")), author(QStringLiteral("B")), author(QStringLiteral("C"))});
+    model.setPicked(2);
+    // A view scrolls to the pick at once, so it has to know the rows by then.
+    QStringList told;
+    QObject::connect(&model, &AuthorListModel::rowsMoved, [&] { told.push_back(QStringLiteral("moved")); });
+    QObject::connect(&model, &AuthorListModel::rowsRemoved, [&] { told.push_back(QStringLiteral("removed")); });
+    QObject::connect(&model, &AuthorListModel::pickedChanged,
+                     [&] { told.push_back(QStringLiteral("picked %1").arg(model.picked())); });
+
+    model.move(0, 2);
+    model.remove(0);
+    CHECK(told == QStringList{QStringLiteral("moved"), QStringLiteral("picked 1"), QStringLiteral("removed"),
+                              QStringLiteral("picked 0")});
+}

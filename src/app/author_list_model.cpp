@@ -46,7 +46,7 @@ QHash<int, QByteArray> AuthorListModel::roleNames() const
 
 void AuthorListModel::load(const QVariantList& authors)
 {
-    reset_pick();
+    setPicked(-1);
     beginResetModel();
     rows_.clear();
     for (const auto& entry : authors) {
@@ -65,7 +65,6 @@ void AuthorListModel::load(const QVariantList& authors)
         rows_.push_back(std::move(row));
     }
     endResetModel();
-    emit countChanged();
 }
 
 void AuthorListModel::append(const QString& name)
@@ -73,7 +72,6 @@ void AuthorListModel::append(const QString& name)
     beginInsertRows({}, count(), count());
     rows_.push_back(Row{name, {}});
     endInsertRows();
-    emit countChanged();
 }
 
 void AuthorListModel::remove(int row)
@@ -84,8 +82,7 @@ void AuthorListModel::remove(int row)
     beginRemoveRows({}, row, row);
     rows_.erase(rows_.begin() + row);
     endRemoveRows();
-    emit countChanged();
-    removed(row);
+    follow_pick();
 }
 
 void AuthorListModel::move(int from, int to)
@@ -96,7 +93,7 @@ void AuthorListModel::move(int from, int to)
     beginMoveRows({}, from, from, {}, move_destination(from, to));
     move_element(rows_, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
     endMoveRows();
-    moved(from, to);
+    follow_pick();
 }
 
 bool AuthorListModel::empty_at(int row) const

@@ -66,10 +66,6 @@ private:
         QVariantList credits;
     };
 
-    [[nodiscard]] bool has_row(int row) const noexcept
-    {
-        return row >= 0 && row < static_cast<int>(rows_.size());
-    }
     void set_credits(int row, QVariantList credits);
 
     std::vector<Row> rows_;
