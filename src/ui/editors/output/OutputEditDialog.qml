@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import SeventhSlide
 
 // Output editor: its pages in a WindowShell. A theme opened from its gallery
@@ -110,10 +111,24 @@ ModalWindow {
             }
 
             // ========== BROWSE: Destinations ==========
-            OutputDestinationsPanel {
+            ColumnLayout {
                 anchors.fill: parent
                 visible: outputEditState.tab === "destinations"
-                dialog: outputEditState.destState
+                spacing: 14
+
+                PageHeader {
+                    Layout.fillWidth: true
+                    title: qsTr("Destinations")
+                    text: qsTr("Where this output’s picture goes: a monitor or projector, a window on "
+                               + "the desktop, an NDI® source on the network, an SRT stream, a Blackmagic "
+                               + "card or a virtual camera.")
+                }
+
+                DestinationsTable {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    dialog: outputEditState.destState
+                }
             }
 
             // ========== BROWSE: Theme gallery (each theme library) ==========

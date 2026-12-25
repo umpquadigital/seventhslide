@@ -274,7 +274,6 @@ qt_add_qml_module(seventhslide_ui
         controls/WindowShell.qml
         dialogs/ThemeGalleryView.qml
         editors/output/OutputThemeGallery.qml
-        editors/output/OutputDestinationsPanel.qml
         editors/output/OutputStreamSettings.qml
         editors/output/DestinationSoundRows.qml
         settings/AddMachineDialog.qml

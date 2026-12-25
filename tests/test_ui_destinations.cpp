@@ -96,7 +96,7 @@ struct DestinationsTab {
         QObject* state = need_qml_object(dialog, "OutputEditState");
         dests = state->property("destState").value<QObject*>();
         REQUIRE(dests != nullptr);
-        panel = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputDestinationsPanel"));
+        panel = qobject_cast<QQuickItem*>(qml_object(dialog, "DestinationsTable"));
         REQUIRE(panel != nullptr);
         REQUIRE(dests->setProperty("shown", false));
         QTest::qWait(20);
@@ -370,10 +370,8 @@ TEST_CASE("The New menu and a destination's picker are worked by the mouse and f
     const auto* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
     REQUIRE(menu != nullptr);
     // New takes the keys from the field being typed in, to the table.
-    auto* table = qobject_cast<QQuickItem*>(need_qml_object(tab.panel, "DestinationsTable"));
-    REQUIRE(table != nullptr);
     works_its_menu(ui.window(), visible_button_under(tab.panel, QStringLiteral("destinationsNewButton")),
-                   [&] { return menu->property("visible").toBool(); }, table);
+                   [&] { return menu->property("visible").toBool(); }, tab.panel);
 
     QQuickItem* picker = tab.picker("display");
     works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
@@ -1381,8 +1379,7 @@ TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
     if (call(tab.dests, "destTypeAvailable", QStringLiteral("bmd")).toBool()) {
         SKIP("this machine has a usable Desktop Video");
     }
-    QObject* table = need_qml_object(tab.panel, "DestinationsTable");
-    const auto reason = [&] { return call(table, "unavailableReason", QStringLiteral("bmd")).toString(); };
+    const auto reason = [&] { return call(tab.panel, "unavailableReason", QStringLiteral("bmd")).toString(); };
 
     REQUIRE(tab.dests->setProperty(
         "bmdRuntime", QVariantMap{{QStringLiteral("installed"), false},
