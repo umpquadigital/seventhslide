@@ -2,9 +2,9 @@
 
 // How an audio item's sound comes and goes on an output. Three tiers say so,
 // field by field, in the library's theme priority (Settings > General): its
-// "content" tier is the item's own (a service or schedule row's copy of its
-// file's, ``audio_fades`` in its data; played from the library, the file's
-// ``audio_files.audio_fades``, the Library's Edit), "service" the open
+// "content" tier is the item's own (a service or schedule row's,
+// ``audio_fades`` in its data, copied from its file as it was added; played
+// from the library, the file's ``audio_files.audio_fades``), "service" the open
 // service's on that output (``services.audio_fades``, Service settings'
 // Themes page), and "global" the output's own (OutputConfig::audio_fades, the
 // output's General page). A file or a service sets only the fields it sets;

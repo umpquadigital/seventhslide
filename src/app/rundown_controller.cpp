@@ -14,6 +14,7 @@
 
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/action.hpp>
+#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/parse/song_sections.hpp>
@@ -601,6 +602,55 @@ try {
         apply_song_play(data, play.toMap());
     }
     // The library's song stays as it is.
+    rows_->replace_data({{item_id, std::move(data)}});
+    (void)reload(item_id);
+    return {};
+} catch (const std::exception& ex) {
+    return app::report_entry_error(__func__, ex);
+}
+
+QVariantMap RundownController::audioItem(qint64 item_id)
+try {
+    const auto item = rows_ ? rows_->get(item_id) : std::nullopt;
+    if (!item || item->item_type != model::k_item_type_audio) {
+        return {};
+    }
+    const auto filename = json::str_or(item->data, "filename");
+    const auto title = split_media_title(item->title(), filename);
+    const auto* fades = json::member(item->data, model::k_audio_fades_key);
+    return {{QStringLiteral("uid"), QString::fromStdString(rows_->uid_of(item_id))},
+            {QStringLiteral("filename"), QString::fromStdString(filename)},
+            {QStringLiteral("stem"), title.stem},
+            {QStringLiteral("extension"), title.extension},
+            {QStringLiteral("fades"),
+             fades != nullptr ? to_qvariant(model::set_audio_fades(*fades)).toMap() : QVariantMap{}}};
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return {};
+}
+
+QString RundownController::setAudioItem(qint64 item_id, const QString& stem, const QVariantMap& fades)
+try {
+    if (!rows_) {
+        return refusal::no_service_open();
+    }
+    const auto item = rows_->get(item_id);
+    if (!item) {
+        return refusal::service_item_gone();
+    }
+    if (item->item_type != model::k_item_type_audio) {
+        return refusal::not_audio();
+    }
+    auto data = json::as_object(item->data);
+    auto title = renamed_media_title(item->title(), json::str_or(data, "filename"), stem);
+    if (!title) {
+        return refusal::name_required();
+    }
+    data["title"] = std::move(*title);
+    data.erase(std::string(model::k_audio_fades_key));
+    if (auto own = model::set_audio_fades(to_json(QVariant(fades))); !own.empty()) {
+        data[std::string(model::k_audio_fades_key)] = std::move(own);
+    }
     rows_->replace_data({{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};

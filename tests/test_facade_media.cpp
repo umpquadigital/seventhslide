@@ -274,6 +274,9 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
                            QStringLiteral("file:Alpha.mp3"), QStringLiteral("file:Beta.wav")});
     REQUIRE(media.mediaFileDisplayName(kind, QStringLiteral("a.mp3"))
             == QStringLiteral("Alpha.mp3"));
+    REQUIRE(media.mediaFileTitleParts(kind, QStringLiteral("a.mp3"))
+            == QVariantMap{{QStringLiteral("stem"), QStringLiteral("Alpha")},
+                           {QStringLiteral("extension"), QStringLiteral(".mp3")}});
     REQUIRE(media.renameMediaFile(kind, QStringLiteral("missing.mp3"), QStringLiteral("x"))
                 .value(QStringLiteral("error"))
                 .toString()
@@ -907,4 +910,19 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
 
     facade.library_show().stacks()->clearAllStacks();
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().isEmpty(); }, 2000));
+}
+
+TEST_CASE("A media title renamed keeps its extension, and is left alone when its name is not changed",
+          "[app][media]")
+{
+    using seventhslide::app::renamed_media_title;
+    const auto renamed = [](const char* title, const char* to) {
+        return renamed_media_title(title, "9f3c.wav", QString::fromUtf8(to)).value_or("none");
+    };
+    CHECK(renamed("Prelude.wav", "Walk in") == "Walk in.wav");
+    CHECK(renamed("Prelude.wav", "Walk/in\\.mp3") == "Walkin.wav");
+    CHECK(renamed("Prelude", "Walk in") == "Walk in.wav");
+    CHECK(renamed("Prelude.wav", " / ") == "none");
+    CHECK(renamed("Prelude", "Prelude") == "Prelude");
+    CHECK(renamed("hymn.mp3.wav", "hymn.mp3") == "hymn.mp3.wav");
 }

@@ -50,6 +50,22 @@
 
 namespace seventhslide::app {
 
+/// A media file's title in the two parts a rename sees: the name typed, and
+/// the extension kept.
+struct MediaTitle {
+    QString stem;
+    /// With its dot: the title's own, else the file's; "" for neither.
+    QString extension;
+};
+[[nodiscard]] MediaTitle split_media_title(const std::string& title, const std::string& filename);
+
+/// ``title``, of file ``filename``, with ``new_stem`` for its name: without
+/// slashes, or a media extension typed after it. The same stem leaves the
+/// title as it is. None when no name is left.
+[[nodiscard]] std::optional<std::string> renamed_media_title(const std::string& title,
+                                                             const std::string& filename,
+                                                             const QString& new_stem);
+
 class MediaController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -201,6 +217,10 @@ public:
 
     /// Library display title for a media file (its display name, else the filename).
     Q_INVOKABLE QString mediaFileDisplayName(seventhslide::app::MediaKindQml::Kind kind, const QString& filename);
+
+    /// ``mediaFileDisplayName`` as a rename shows it: ``{stem, extension}``
+    /// (``split_media_title``).
+    Q_INVOKABLE QVariantMap mediaFileTitleParts(seventhslide::app::MediaKindQml::Kind kind, const QString& filename);
 
     /// How files come into the library (and into a Freeform's own folder).
     [[nodiscard]] MediaImporter& importer() noexcept { return importer_; }

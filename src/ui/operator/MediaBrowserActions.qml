@@ -110,7 +110,7 @@ MediaBrowserEntries {
         let name = ""
         if (files.length + folders.length === 1)
             name = folders.length ? root.entryName("folder", folders[0])
-                                  : root.splitNameExt(root.displayNameForFile(files[0])).stem
+                                  : root.session.media.mediaFileTitleParts(root.kind, files[0]).stem
         root.saveAsFreeformRequested(files, folders,
                                      name.length ? name + qsTr(" (edit)") : qsTr("Untitled"))
     }
@@ -302,47 +302,27 @@ MediaBrowserEntries {
         folderNameDialog.ask(root.entryName("folder", root.selectedFolderId) || qsTr("Folder"))
     }
 
-    function displayNameForFile(filename) {
-        if (!filename || !filename.length)
-            return ""
-        return root.session.media.mediaFileDisplayName(root.kind, filename) || filename
-    }
-
-    function splitNameExt(name) {
-        const s = String(name || "")
-        const dot = s.lastIndexOf(".")
-        if (dot <= 0)
-            return { stem: s, ext: "" }
-        return { stem: s.substring(0, dot), ext: s.substring(dot) }
-    }
-
     function promptRenameFile() {
         if (!root.selectedFilename.length)
             return
-        const display = root.displayNameForFile(root.selectedFilename)
-        const parts = root.splitNameExt(display)
-        // Prefer on-disk extension when display has none (rare).
-        const diskParts = root.splitNameExt(root.selectedFilename)
-        root.renameLockedExt = parts.ext.length ? parts.ext : diskParts.ext
+        const title = root.session.media.mediaFileTitleParts(root.kind, root.selectedFilename)
+        root.renameLockedExt = title.extension
         if (root.isAudio) {
             // An audio file's name, and the fades it sets for itself.
-            root.audioFileDialog().openFor(root.selectedFilename, parts.stem, root.renameLockedExt,
+            root.audioFileDialog().openFor(root.selectedFilename, title.stem, root.renameLockedExt,
                                            root.session.media.audioFileFades(root.selectedFilename))
             return
         }
         folderNameMode = "renameFile"
-        folderNameDialog.ask(parts.stem)
+        folderNameDialog.ask(title.stem)
     }
 
-    /// Keep what the audio file dialog says of ``filename``: its title, if it
-    /// changed, and its fades.
+    /// Keep what the audio file dialog says of ``filename``: its title and its
+    /// fades.
     function saveAudioFile(filename, stem, fades) {
-        const parts = root.splitNameExt(root.displayNameForFile(filename))
-        if (stem !== parts.stem) {
-            const result = root.session.media.renameMediaFile(root.kind, filename, stem)
-            if (root.reportActionError(qsTr("Could not rename"), result ? result.error : ""))
-                return
-        }
+        const result = root.session.media.renameMediaFile(root.kind, filename, stem)
+        if (root.reportActionError(qsTr("Could not rename"), result ? result.error : ""))
+            return
         root.reportActionError(qsTr("Could not save the fades"),
                                root.session.media.setAudioFileFades(filename, fades))
     }

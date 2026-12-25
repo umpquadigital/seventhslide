@@ -299,9 +299,9 @@ public:
     /// How the audio item ``stack_id`` plays comes and goes on each output,
     /// by output id: the output's own fades, the open service's on it and the audio
     /// file's, in the theme priority's order (``model::resolve_audio_fades``).
-    /// The file's are those its row copied (``audio_fades``) for an item
-    /// played from a row, else, for a file played from the library, the
-    /// library's now (``set_audio_file_fades``).
+    /// The file's are the row's own (``audio_fades``) for an item played from
+    /// a row, else, for a file played from the library, the library's now
+    /// (``set_audio_file_fades``).
     /// Every output is named; each hears the item fade by its own.
     [[nodiscard]] ByOutput<model::AudioFades> audio_fades_on(std::string_view stack_id) const;
     /// The fades the open service sets, by output (``model::set_service_audio_fades``:

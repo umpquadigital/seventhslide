@@ -16,6 +16,7 @@
 #include "ui_test_helpers.hpp"
 #include "web_library_controller.hpp"
 
+#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
@@ -201,6 +202,32 @@ TEST_CASE_METHOD(LibraryOpen, "The song editor saves to its song or rundown row 
         REQUIRE(saved.has_value());
         CHECK(saved->title() == "Amazing Grace!");
     }
+    ui.check_no_warnings();
+}
+
+TEST_CASE_METHOD(LibraryOpen, "An audio item's window saves to its row when it comes back", "[ui][audio][sync]")
+{
+    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "bed.wav", "bed.wav");
+    const auto service = facade.library()->createService(QStringLiteral("Sunday"));
+    REQUIRE(service > 0);
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("bed.wav")));
+    const auto row = facade.service_repo()->list_items(service).front().item_id;
+    REQUIRE(row.has_value());
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("ServicePanel");
+    call(panel->property("itemSelection").value<QObject*>(), "selectOnly", QVariant::fromValue<qint64>(*row));
+    call(panel, "toolEditItem");
+    QObject* dialog = OperatorUi::component_under(panel, "AudioFileDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(dialog->property("open").toBool());
+    REQUIRE(dialog->setProperty("stem", QStringLiteral("Walk in")));
+
+    bring_back(db(), take_records(db(), {{"service_items", *row}}));
+    after_sync(facade, {"service_items"});
+    call(dialog, "submit");
+    const auto saved = facade.service_repo()->get_item(*row + k_returned_by);
+    REQUIRE(saved.has_value());
+    CHECK(saved->title() == "Walk in.wav");
     ui.check_no_warnings();
 }
 
