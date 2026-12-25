@@ -7,7 +7,6 @@
 #include "library_registry_controller.hpp"
 #include "plurals.hpp"
 #include "pointer_confinement.hpp"
-#include "profile_controller.hpp"
 #include "qml_memory.hpp"
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
@@ -48,7 +47,6 @@
 #include <QIcon>
 #include <QTimer>
 #include <QVariant>
-#include <QVariantMap>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QQuickWindow>
@@ -299,6 +297,10 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &remote_controller,
                      &seventhslide::app::RemoteController::save_last_used);
 
+    // What the engine says until a window has loaded, to show when none does.
+    // Declared before the engine, which may still add to it while it is
+    // destroyed.
+    QStringList load_errors;
     QQmlApplicationEngine engine;
     seventhslide::app::add_image_providers(engine, session);
     // Main.qml's required properties: the operator window gets its inputs
@@ -320,26 +322,19 @@ int main(int argc, char* argv[])
     // fails the whole load while printing nothing but "Failed to load module",
     // which is close to undebuggable.
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app,
-                     [](const QList<QQmlError>& errors) {
+                     [&engine, &load_errors](const QList<QQmlError>& errors) {
                          for (const QQmlError& e : errors) {
                              std::cerr << "QML: " << e.toString().toStdString() << '\n';
+                             if (engine.rootObjects().isEmpty()) {
+                                 load_errors.append(e.toString());
+                             }
                          }
                      });
 
     if (check) {
         check->watch_engine(engine);
     }
-    // What the engine says while the window loads, for the person, should it
-    // not.
-    QStringList load_errors;
-    const auto collect = QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app,
-                                          [&load_errors](const QList<QQmlError>& errors) {
-                                              for (const QQmlError& e : errors) {
-                                                  load_errors.append(e.toString());
-                                              }
-                                          });
     engine.loadFromModule("SeventhSlide", "Main");
-    QObject::disconnect(collect);
 
     if (engine.rootObjects().isEmpty()) {
         std::cerr << "Failed to load QML module SeventhSlide/Main\n";
