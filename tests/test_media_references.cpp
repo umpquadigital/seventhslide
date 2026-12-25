@@ -218,47 +218,6 @@ TEST_CASE("list_folder_tree_filenames is read-only and covers nested folders", "
     REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 2);
 }
 
-TEST_CASE("the schema keeps folder trees and their items consistent", "[db][media][schema]")
-{
-    Database db = memory_library();
-    MediaRepository media(db);
-
-    SECTION("a file is in a folder at most once")
-    {
-        const auto folder = media.folders(MediaKind::Image).create("Slides");
-        REQUIRE(media.add_folder_item(MediaKind::Image, folder, "a.png") > 0);
-        // UNIQUE(folder_id, filename): the second add is rejected, not silently
-        // duplicated into a folder that then lists the same file twice.
-        REQUIRE_THROWS(media.add_folder_item(MediaKind::Image, folder, "a.png"));
-    }
-
-    SECTION("the same file may sit in two different folders")
-    {
-        const auto one = media.folders(MediaKind::Image).create("One");
-        const auto two = media.folders(MediaKind::Image).create("Two");
-        REQUIRE(media.add_folder_item(MediaKind::Image, one, "a.png") > 0);
-        REQUIRE(media.add_folder_item(MediaKind::Image, two, "a.png") > 0);
-    }
-
-    SECTION("deleting a folder takes its subtree and every item with it")
-    {
-        const auto root = media.folders(MediaKind::Video).create("Root");
-        const auto child = media.folders(MediaKind::Video).create("Child", root);
-        const auto grandchild = media.folders(MediaKind::Video).create("Grand", child);
-        (void)media.add_folder_item(MediaKind::Video, root, "a.mp4");
-        (void)media.add_folder_item(MediaKind::Video, child, "b.mp4");
-        (void)media.add_folder_item(MediaKind::Video, grandchild, "c.mp4");
-        REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 3);
-
-        const auto removed = media.delete_folder_tree(MediaKind::Video, root);
-        REQUIRE(removed.size() == 3);
-        // No stranded folders and no stranded items: parent_id and folder_id
-        // both cascade, so nothing is left pointing at a row that is gone.
-        REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 0);
-        REQUIRE(media.list_linked_filenames(MediaKind::Video).empty());
-    }
-}
-
 TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
 {
     Database db = memory_library();
@@ -270,6 +229,9 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
         const auto child = media.folders(kind).create("Child", root);
         REQUIRE(media.add_folder_item(kind, root, "a.file") > 0);
         REQUIRE(media.add_folder_item(kind, child, "b.file") > 0);
+        // The same file may be in two folders, but in each only once.
+        const auto grandchild = media.folders(kind).create("Grand", child);
+        REQUIRE(media.add_folder_item(kind, grandchild, "a.file") > 0);
         REQUIRE_THROWS(media.add_folder_item(kind, root, "a.file"));
         REQUIRE(media.list_folder_items(kind, root).size() == 1);
 
@@ -281,9 +243,10 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
             }
         }
 
-        REQUIRE(media.delete_folder_tree(kind, root).size() == 2);
+        REQUIRE(media.delete_folder_tree(kind, root).size() == 3);
         REQUIRE(media.folders(kind).children(std::nullopt).empty());
         REQUIRE_FALSE(media.folders(kind).get(child));
+        REQUIRE_FALSE(media.folders(kind).get(grandchild));
         REQUIRE(media.list_linked_filenames(kind).empty());
     }
 }

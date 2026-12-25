@@ -3,6 +3,8 @@
 // subtly wrong.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 #include "db_test_helpers.hpp"
 
@@ -76,30 +78,33 @@ TEST_CASE("extension predicates accept the pipeline's formats, any case", "[medi
     REQUIRE_FALSE(seventhslide::db::is_any_media_filename("notes.txt"));
 }
 
-TEST_CASE("images: the root lists only unfiled files", "[media][listing]")
+TEST_CASE("every kind: the root lists only unfiled files", "[media][listing]")
 {
+    const auto kind = GENERATE(from_range(seventhslide::db::k_media_kinds));
+    CAPTURE(kind);
     Database db = memory_library();
     MediaRepository repo(db);
 
-    const auto folder = repo.folders(MediaKind::Image).create("Backgrounds");
+    const auto folder = repo.folders(kind).create("Backgrounds");
     for (const auto* fn : {"filed.png", "loose.png", "hidden.png"}) {
-        repo.upsert_file(seventhslide::db::MediaKind::Image, fn, fn);
+        repo.upsert_file(kind, fn, fn);
     }
-    (void)repo.add_folder_item(MediaKind::Image, folder, "filed.png");
+    (void)repo.add_folder_item(kind, folder, "filed.png");
 
-    auto root = list_media(repo, MediaKind::Image, std::nullopt, "");
+    auto root = list_media(repo, kind, std::nullopt, "");
     REQUIRE(folder_names(root) == std::vector<std::string>{"Backgrounds"});
     // filed.png lives in the folder, so the root does not repeat it.
     auto names = filenames(root);
     std::sort(names.begin(), names.end());
     REQUIRE(names == std::vector<std::string>{"hidden.png", "loose.png"});
 
-    // An image hidden from the library disappears from both views.
-    repo.set_file_visible(seventhslide::db::MediaKind::Image, "hidden.png", false);
-    names = filenames(list_media(repo, MediaKind::Image, std::nullopt, ""));
+    // A file hidden from the library disappears from both views.
+    repo.set_file_visible(kind, "hidden.png", false);
+    names = filenames(list_media(repo, kind, std::nullopt, ""));
     REQUIRE(names == std::vector<std::string>{"loose.png"});
+    REQUIRE(list_media(repo, kind, std::nullopt, "nomatch").files.empty());
 
-    const auto inside = list_media(repo, MediaKind::Image, folder, "");
+    const auto inside = list_media(repo, kind, folder, "");
     REQUIRE(filenames(inside) == std::vector<std::string>{"filed.png"});
     REQUIRE(inside.folders.empty());
     REQUIRE(inside.files.front().item_id > 0);
@@ -176,25 +181,6 @@ TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
     // Each kind has its own registry and folders.
     REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "").folders.empty());
     REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "").files.empty());
-}
-
-TEST_CASE("videos: the root lists only unfiled, visible files", "[media][listing]")
-{
-    Database db = memory_library();
-    MediaRepository repo(db);
-
-    const auto folder = repo.folders(MediaKind::Video).create("Bumpers");
-    for (const auto* fn : {"filed.mp4", "loose.mp4", "hidden.mp4"}) {
-        repo.upsert_file(MediaKind::Video, fn, fn);
-    }
-    (void)repo.add_folder_item(MediaKind::Video, folder, "filed.mp4");
-    repo.set_file_visible(MediaKind::Video, "hidden.mp4", false);
-
-    REQUIRE(filenames(list_media(repo, MediaKind::Video, folder, ""))
-            == std::vector<std::string>{"filed.mp4"});
-    REQUIRE(filenames(list_media(repo, MediaKind::Video, std::nullopt, ""))
-            == std::vector<std::string>{"loose.mp4"});
-    REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "nomatch").files.empty());
 }
 
 TEST_CASE("folders are filtered by the same search", "[media][listing]")
