@@ -895,6 +895,20 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
     }
 }
 
+TEST_CASE("RemoteServer: with no PIN set, any sign-in is let in, and given no cookie", "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    for (const char* body : {R"({"pin":""})", R"({"pin":"0000"})"}) {
+        INFO(body);
+        const Answer answer = post(fx.base() + "/api/v1/sign-in", body);
+        CHECK(answer.status == 200);
+        CHECK(answer.json() == nlohmann::json{{"ok", true}});
+        CHECK_FALSE(answer.headers.contains("set-cookie"));
+    }
+}
+
 TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and costs no wait",
           "[remote]")
 {

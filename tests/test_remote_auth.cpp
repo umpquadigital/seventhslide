@@ -39,9 +39,6 @@ TEST_CASE("Auth: an empty PIN means open access", "[remote]")
 {
     Auth auth;
     REQUIRE(auth.open_access());
-    // The settings dialog promises "leave blank for no authentication".
-    REQUIRE(auth.check_pin(QString{}));
-    REQUIRE(auth.check_pin(QStringLiteral("anything")));
 }
 
 TEST_CASE("Auth: a set PIN admits only itself", "[remote]")
