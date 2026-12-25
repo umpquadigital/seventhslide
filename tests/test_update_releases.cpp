@@ -10,7 +10,6 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
-#include <seventhslide/update/release_key.hpp>
 #include <seventhslide/update/releases.hpp>
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/util/read_file.hpp>
@@ -503,14 +502,9 @@ TEST_CASE("A release's checksums are taken only with the release key's signature
                                  release_key.key(), version));
 }
 
-TEST_CASE("The release key, once set, is a minisign public key", "[update]")
+TEST_CASE("The release key is a minisign public key", "[update]")
 {
-    // Empty until the owner makes it: a build without one does not check.
-    if (k_release_key.empty()) {
-        CHECK_FALSE(release_key());
-    } else {
-        CHECK(release_key());
-    }
+    CHECK(release_key());
 }
 
 TEST_CASE("Checksums signed by tools/sign_release.py are taken with its key", "[update]")
