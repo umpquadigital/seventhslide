@@ -516,7 +516,6 @@ MediaBrowserEntries {
         objectName: "PowerPointFileDialog"
         sourceComponent: FileDialog {
             title: qsTr("Import a PowerPoint presentation")
-            fileMode: FileDialog.OpenFile
             nameFilters: root.session ? root.session.powerPoint.nameFilters : []
             onAccepted: {
                 const id = root.session.powerPoint.importSlides(selectedFile.toString(), root.currentFolderId)
