@@ -29,7 +29,7 @@ CALL = re.compile(r"\b(?:prepare|prepare_forward_only|next_order)\s*\(|\bexec\s*
 # "<file>: <what>" for each call allowed in a loop, and why.
 ALLOWED = {
     'src/core/db/list_order.cpp: "list orders"':
-        "insert_orders reads the list again once, after spacing it out",
+        "insert_order reads the list again once, after spacing it out",
     'src/core/db/signage_repository.cpp: "forget a signage machine"':
         "one statement for each of the machine's tables",
     'src/core/db/signage_repository.cpp: "remove a machine\'s destination"':

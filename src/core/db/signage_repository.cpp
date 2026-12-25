@@ -137,18 +137,12 @@ void read_stacks(const QVariant& stacks_text,
     return {"signage_entries", "order_num", "program_id", program_id};
 }
 
-[[nodiscard]] const OrderedList& programs_list()
-{
-    static const OrderedList list{"signage_programs", "sort_order", {}, std::nullopt};
-    return list;
-}
-
 }  // namespace
 
 model::SignageProgram SignageRepository::create_program(model::SignageProgram program)
 {
     Transaction tx(db_);
-    const auto sort_order = next_order(db_, programs_list());
+    const auto sort_order = next_order(db_, {"signage_programs", "sort_order", {}, std::nullopt});
     if (program.created_at.empty()) {
         program.created_at =
             QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
@@ -169,10 +163,9 @@ model::SignageProgram SignageRepository::create_program(model::SignageProgram pr
          "create a program");
     program.id = db_.last_insert_id();
     save_outputs(program.id, program.outputs);
-    const auto orders = insert_orders(db_, entries_of(program.id), std::nullopt,
-                                      static_cast<int>(program.entries.size()));
     for (std::size_t i = 0; i < program.entries.size(); ++i) {
-        program.entries[i] = insert_entry(program.id, std::move(program.entries[i]), orders[i]);
+        program.entries[i] = insert_entry(program.id, std::move(program.entries[i]),
+                                          static_cast<std::int64_t>(i) * k_order_gap);
     }
     program.uid = RecordUids(db_).uid_of("signage_programs", program.id).value_or("");
     tx.commit();
@@ -337,40 +330,13 @@ void SignageRepository::save_outputs(std::int64_t program_id,
     }
 
     // The outputs it had keep as many of their numbers as their new order
-    // lets them; each new one takes a number between its neighbours'.
-    std::vector<std::int64_t> kept_now;
+    // lets them; every other one takes a number between its neighbors'.
+    std::vector<std::optional<std::int64_t>> now;
     for (const auto& oc : outputs) {
-        if (const auto it = had.find(oc.id); it != had.end()) {
-            kept_now.push_back(it->second.order);
-        }
+        const auto it = had.find(oc.id);
+        now.push_back(it != had.end() ? std::optional(it->second.order) : std::nullopt);
     }
-    const auto kept_wanted = reordered(kept_now);
-    std::vector<std::optional<std::int64_t>> numbers;
-    for (std::size_t i = 0, k = 0; i < outputs.size(); ++i) {
-        numbers.push_back(had.contains(outputs[i].id) ? std::optional(kept_wanted[k++]) : std::nullopt);
-    }
-    for (std::size_t i = 0; i < numbers.size(); ++i) {
-        if (numbers[i]) {
-            continue;
-        }
-        std::optional<std::int64_t> low;
-        for (auto j = i; j > 0 && !low; --j) {
-            low = numbers[j - 1];
-        }
-        std::optional<std::int64_t> high;
-        for (auto j = i + 1; j < numbers.size() && !high; ++j) {
-            high = numbers[j];
-        }
-        const auto between = orders_between(low, high, 1);
-        if (!between) {
-            // No room: every output a gap apart, in the order wanted.
-            for (std::size_t j = 0; j < numbers.size(); ++j) {
-                numbers[j] = static_cast<std::int64_t>(j) * k_order_gap;
-            }
-            break;
-        }
-        numbers[i] = between->front();
-    }
+    const auto numbers = reordered(now);
 
     auto update = prepare(db_,
                           QStringLiteral("UPDATE signage_outputs SET order_num = ?, data = ? "
@@ -383,7 +349,7 @@ void SignageRepository::save_outputs(std::int64_t program_id,
     for (std::size_t i = 0; i < outputs.size(); ++i) {
         const auto& oc = outputs[i];
         const auto data = json_to_qstring(output_data(oc));
-        const auto order = static_cast<qint64>(*numbers[i]);
+        const auto order = static_cast<qint64>(numbers[i]);
         if (const auto it = had.find(oc.id); it != had.end()) {
             // Written only when it changed: a write marks it to sync.
             if (it->second.order != order || it->second.data != data) {
@@ -417,8 +383,8 @@ model::SignageEntry SignageRepository::add_entry(std::int64_t program_id,
                                                  std::optional<int> at_index)
 {
     Transaction tx(db_);
-    const auto orders = insert_orders(db_, entries_of(program_id), at_index, 1);
-    auto stored = insert_entry(program_id, std::move(entry), orders.front());
+    const auto order = insert_order(db_, entries_of(program_id), at_index);
+    auto stored = insert_entry(program_id, std::move(entry), order);
     tx.commit();
     return stored;
 }

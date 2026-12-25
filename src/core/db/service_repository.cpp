@@ -208,14 +208,13 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
                                          std::optional<int> at_index)
 {
     Transaction tx(db_);
-    const auto orders = insert_orders(db_, {"service_items", "order_num", "service_id", service_id},
-                                      at_index, 1);
+    const auto order = insert_order(db_, {"service_items", "order_num", "service_id", service_id}, at_index);
     const auto sql = QStringLiteral(
         "INSERT INTO service_items (service_id, order_num, item_type, data) "
         "VALUES (?, ?, ?, ?)");
     exec(db_, sql,
          {static_cast<qint64>(service_id),
-          static_cast<qint64>(orders.front()),
+          static_cast<qint64>(order),
           sql_text(item_type),
           json_to_qstring(data)},
          "add item");

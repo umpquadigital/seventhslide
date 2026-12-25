@@ -12,16 +12,20 @@
 namespace seventhslide::db {
 namespace {
 
-/// The positions in ``values`` of a longest run, in order, of rising values.
-std::vector<bool> longest_rising(const std::vector<std::int64_t>& values)
+/// The positions in ``values`` of a longest run, in order, of rising values;
+/// never that of an absent one.
+std::vector<bool> longest_rising(const std::vector<std::optional<std::int64_t>>& values)
 {
     const auto n = values.size();
     std::vector<std::size_t> length(n, 1);
     std::vector<std::size_t> before(n, n);
     std::size_t best = n;
     for (std::size_t i = 0; i < n; ++i) {
+        if (!values[i]) {
+            continue;
+        }
         for (std::size_t j = 0; j < i; ++j) {
-            if (values[j] < values[i] && length[j] + 1 > length[i]) {
+            if (values[j] && values[j] < values[i] && length[j] + 1 > length[i]) {
                 length[i] = length[j] + 1;
                 before[i] = j;
             }
@@ -37,17 +41,8 @@ std::vector<bool> longest_rising(const std::vector<std::int64_t>& values)
     return keep;
 }
 
-/// The condition that picks ``list``'s rows, taking ``sql_id(list.parent)``
-/// as its one value: the rows naming that list, or, for a list that is the
-/// whole table, every row (its value is then always NULL).
-QString in_list(const OrderedList& list)
-{
-    return list.parent_column.empty() ? QStringLiteral("? IS NULL")
-                                      : sql_text(list.parent_column) + QStringLiteral(" IS ?");
-}
-
-}  // namespace
-
+/// ``count`` numbers, rising, strictly between ``low`` and ``high`` (either
+/// absent: no neighbor on that side); nullopt when there is no room.
 std::optional<std::vector<std::int64_t>> orders_between(std::optional<std::int64_t> low,
                                                         std::optional<std::int64_t> high,
                                                         int count)
@@ -71,12 +66,24 @@ std::optional<std::vector<std::int64_t>> orders_between(std::optional<std::int64
     return out;
 }
 
-std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now)
+/// The condition that picks ``list``'s rows, taking ``sql_id(list.parent)``
+/// as its one value: the rows naming that list, or, for a list that is the
+/// whole table, every row (its value is then always NULL).
+QString in_list(const OrderedList& list)
+{
+    return list.parent_column.empty() ? QStringLiteral("? IS NULL")
+                                      : sql_text(list.parent_column) + QStringLiteral(" IS ?");
+}
+
+}  // namespace
+
+std::vector<std::int64_t> reordered(const std::vector<std::optional<std::int64_t>>& now)
 {
     const auto keep = longest_rising(now);
-    std::vector<std::int64_t> wanted = now;
+    std::vector<std::int64_t> wanted(now.size());
     for (std::size_t i = 0; i < now.size();) {
-        if (keep[i]) {
+        if (const auto& number = now[i]; number && keep[i]) {
+            wanted[i] = *number;
             ++i;
             continue;
         }
@@ -90,7 +97,7 @@ std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now)
             low = wanted[i - 1];
         }
         if (end < now.size()) {
-            high = wanted[end];
+            high = now[end];
         }
         const auto between = orders_between(low, high, static_cast<int>(end - i));
         if (!between) {
@@ -149,7 +156,7 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
         }
     }
     std::vector<std::int64_t> rows;
-    std::vector<std::int64_t> now;
+    std::vector<std::optional<std::int64_t>> now;
     for (const auto id : ids) {
         if (const auto it = numbers.find(id); it != numbers.end()) {
             rows.push_back(id);
@@ -195,23 +202,15 @@ void space_out(Database& db, const OrderedList& list)
 
 }  // namespace
 
-std::vector<std::int64_t> insert_orders(Database& db,
-                                        const OrderedList& list,
-                                        std::optional<int> at_index,
-                                        int count)
+std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index)
 {
-    if (count <= 0) {
-        return {};
-    }
     for (int attempt = 0;; ++attempt) {
         auto rows = exec(db,
                          QStringLiteral("SELECT %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
                              .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
                          {sql_id(list.parent)}, "list orders");
-        std::vector<std::int64_t> orders;
-        while (rows.next()) {
-            orders.push_back(rows.value(0).toLongLong());
-        }
+        const auto orders = rows_of(
+            rows, [](const QSqlQuery& row) -> std::int64_t { return row.value(0).toLongLong(); });
         std::optional<std::int64_t> low;
         std::optional<std::int64_t> high;
         if (!at_index || *at_index >= static_cast<int>(orders.size())) {
@@ -225,8 +224,8 @@ std::vector<std::int64_t> insert_orders(Database& db,
             }
             high = orders[index];
         }
-        if (auto out = orders_between(low, high, count)) {
-            return std::move(*out);
+        if (const auto between = orders_between(low, high, 1)) {
+            return between->front();
         }
         if (attempt > 0) {
             throw std::runtime_error("No room in the list's order");
