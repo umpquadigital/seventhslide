@@ -4,6 +4,8 @@
 #include "dock_layout.hpp"
 #include "test_qt_app.hpp"
 
+#include <seventhslide/util/find.hpp>
+
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStringList>
@@ -30,9 +32,15 @@ void forget_layout()
     QSettings().remove(QString::fromLatin1(DockLayout::k_settings_key.data()));
 }
 
+/// Where panel ``id`` lands; null when it takes no room.
+const DockState::Geometry::Place* find_place(const DockState::Geometry& g, std::string_view id)
+{
+    return seventhslide::util::find_by(g.places, id, &DockState::Geometry::Place::id);
+}
+
 Rect place(const DockState::Geometry& g, std::string_view id)
 {
-    const auto* p = g.find(id);
+    const auto* p = find_place(g, id);
     REQUIRE(p != nullptr);
     return p->rect;
 }
@@ -152,7 +160,7 @@ TEST_CASE("Hidden panels keep their place and take no room", "[app][dock]")
     CHECK_FALSE(s.set_shown("service", false));
     CHECK_FALSE(s.set_shown("controller", false));
     auto g = s.layout(1400, 800, {});
-    CHECK(g.find("service") == nullptr);
+    CHECK(find_place(g, "service") == nullptr);
     CHECK(place(g, "library") == Rect{0, 0, 360, 800});
     REQUIRE(s.set_shown("service", true));
     CHECK(s.describe() == k_default);
@@ -227,7 +235,7 @@ TEST_CASE("A collapsed panel is its title bar: a bar in a column, a strip in a r
           == "row(column(service:collapsed,library),controller,column(outputs,mixer,timers:hidden))");
     auto g = s.layout(1400, 800, {});
     CHECK(place(g, "service") == Rect{0, 0, 360, 36});
-    CHECK_FALSE(g.find("service")->strip);
+    CHECK_FALSE(find_place(g, "service")->strip);
     CHECK(place(g, "library") == Rect{0, 37, 360, 800 - 37});
     // The line between a collapsed panel and the next one resizes nothing.
     const auto under = std::ranges::find(g.lines, std::string("0"),
@@ -241,7 +249,7 @@ TEST_CASE("A collapsed panel is its title bar: a bar in a column, a strip in a r
     CHECK(s.find("service")->collapsed);
     g = s.layout(1400, 800, {});
     CHECK(place(g, "service") == Rect{361, 0, 36, 800});
-    CHECK(g.find("service")->strip);
+    CHECK(find_place(g, "service")->strip);
     REQUIRE(s.set_collapsed("service", false));
     g = s.layout(1400, 800, {});
     CHECK(place(g, "service").width == 300);
