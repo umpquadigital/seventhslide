@@ -31,9 +31,7 @@ Window {
 std::string reselect(QObject* picker, const QString& value, bool alpha)
 {
     REQUIRE(picker->setProperty("value", value));
-    if (alpha || picker->property("alpha").isValid()) {
-        REQUIRE(picker->setProperty("alpha", alpha));
-    }
+    REQUIRE(picker->setProperty("alpha", alpha));
     QSignalSpy edited(picker, SIGNAL(edited(QString)));
     REQUIRE(QMetaObject::invokeMethod(picker, "openDialog"));
     QTest::qWait(10);

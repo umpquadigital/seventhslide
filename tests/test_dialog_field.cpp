@@ -2,12 +2,16 @@
 
 #include "test_qml.hpp"
 #include "test_wait.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <QImage>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
 #include <QUrl>
+
+using seventhslide::test::call;
+using seventhslide::test::type_text;
 
 namespace {
 
@@ -94,7 +98,7 @@ import SeventhSlide as Ui
 Window {
     id: win
     width: 480; height: 320; visible: true
-    property alias prompt: prompt
+    property alias field: prompt
 
     Ui.AppPromptDialog {
         id: prompt
@@ -111,7 +115,7 @@ import SeventhSlide as Ui
 Window {
     id: win
     width: 900; height: 320; visible: true
-    property alias prompt: prompt
+    property alias field: prompt
 
     Ui.AppPromptDialog {
         id: prompt
@@ -120,13 +124,6 @@ Window {
     }
 }
 )QML";
-
-void type(QQuickWindow& window, const char* text)
-{
-    for (const char* c = text; *c != '\0'; ++c) {
-        QTest::keyClick(&window, *c);
-    }
-}
 
 QObject* text_input(QObject& window)
 {
@@ -170,7 +167,7 @@ TEST_CASE("A dialog field keeps what is typed while the caller rewrites it", "[u
 {
     FieldWindow w;
     w.focus();
-    type(*w.window, "ab");
+    type_text(w.window, "ab");
     CHECK(w.window->property("value").toString() == QStringLiteral("AB"));
     // The caller's answer to each keystroke does not replace the typing.
     CHECK(typed_text(*w.window) == QStringLiteral("ab"));
@@ -186,7 +183,7 @@ TEST_CASE("A dialog field shows a change made elsewhere, even mid-edit", "[ui][d
     CHECK(typed_text(*w.window) == QStringLiteral("FIRST"));
 
     w.focus();
-    type(*w.window, "x");
+    type_text(w.window, "x");
     // An arrangement chip, a reload: not an answer to the typing.
     w.window->setProperty("value", QStringLiteral("CHIP"));
     CHECK(typed_text(*w.window) == QStringLiteral("CHIP"));
@@ -211,7 +208,7 @@ TEST_CASE("A dialog field shows what was saved once editing ends, not what was r
 {
     FieldWindow w(k_saved_field_qml);
     w.focus();
-    type(*w.window, "x");
+    type_text(w.window, "x");
     SECTION("leaving the field")
     {
         w.end_edit();
@@ -232,7 +229,7 @@ TEST_CASE("A dialog field saves what was typed when editing ends", "[ui][dialog-
 {
     FieldWindow w(k_saved_field_qml);
     w.focus();
-    type(*w.window, "1");
+    type_text(w.window, "1");
     w.end_edit();
     CHECK(w.window->property("value").toString() == QStringLiteral("87661"));
     CHECK(typed_text(*w.window) == QStringLiteral("87661"));
@@ -250,7 +247,7 @@ TEST_CASE("A number field steps on from the number typed", "[ui][number-field]")
     };
     const auto type_over = [&](const char* text) {
         REQUIRE(QMetaObject::invokeMethod(text_input(*w.window), "selectAll"));
-        type(*w.window, text);
+        type_text(w.window, text);
     };
     w.focus();
 
@@ -311,7 +308,7 @@ TEST_CASE("A number field shows a change made elsewhere, even mid-edit", "[ui][n
 {
     FieldWindow w(k_number_field_qml);
     w.focus();
-    type(*w.window, "5");
+    type_text(w.window, "5");
     // An undo.
     w.window->setProperty("value", 30);
     CHECK(typed_text(*w.window) == QStringLiteral("30"));
@@ -324,20 +321,13 @@ TEST_CASE("A number field shows a change made elsewhere, even mid-edit", "[ui][n
 // typed: the dots must show then, not only once editing ends.
 TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog-field]")
 {
-    seventhslide::test::QmlScene scene;
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(
-        k_password_prompt_qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-    REQUIRE(window != nullptr);
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
-    QObject* prompt = window->property("prompt").value<QObject*>();
-    REQUIRE(prompt != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(prompt, "ask", Q_ARG(QVariant, QString())));
-    QObject* input = text_input(*window);
+    FieldWindow w(k_password_prompt_qml);
+    call(w.field, "ask", QString());
+    QObject* input = text_input(*w.window);
     REQUIRE(seventhslide::test::wait_until([&] { return input->property("activeFocus").toBool(); }));
 
-    type(*window, "secret");
-    CHECK(prompt->property("value").toString() == QStringLiteral("secret"));
+    type_text(w.window, "secret");
+    CHECK(w.field->property("value").toString() == QStringLiteral("secret"));
     CHECK(input->property("activeFocus").toBool());
     CHECK(input->property("displayText").toString() != QStringLiteral("secret"));
 }
@@ -345,15 +335,10 @@ TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog
 TEST_CASE("A rename shows the file's extension in the field and keeps the prompt's width",
           "[ui][dialog-field]")
 {
-    seventhslide::test::QmlScene scene;
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(
-        k_rename_prompt_qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-    REQUIRE(window != nullptr);
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
-    QObject* prompt = window->property("prompt").value<QObject*>();
-    REQUIRE(prompt != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(prompt, "ask", Q_ARG(QVariant, QStringLiteral("a"))));
+    FieldWindow w(k_rename_prompt_qml);
+    QQuickWindow* window = w.window;
+    QObject* prompt = w.field;
+    call(prompt, "ask", QStringLiteral("a"));
     auto* input = qobject_cast<QQuickItem*>(text_input(*window));
     REQUIRE(input != nullptr);
     QQuickItem* field = input->parentItem();
@@ -388,8 +373,8 @@ TEST_CASE("A rename shows the file's extension in the field and keeps the prompt
     CHECK(input->property("cursorPosition").toInt() == 200);
 
     // The extension is not part of the answer.
-    REQUIRE(QMetaObject::invokeMethod(prompt, "ask", Q_ARG(QVariant, QString())));
+    call(prompt, "ask", QString());
     input->forceActiveFocus();
-    type(*window, "opener");
+    type_text(window, "opener");
     CHECK(prompt->property("value").toString() == QStringLiteral("opener"));
 }
