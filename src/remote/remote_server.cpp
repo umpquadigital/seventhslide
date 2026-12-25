@@ -55,6 +55,30 @@ void send_json(QWebSocket* socket, const nlohmann::json& msg)
     socket->sendTextMessage(QString::fromStdString(msg.dump()));
 }
 
+/// Mark what ``spec``, which has run, may have changed: every section, of
+/// which the hashes tell those that did. A read changes nothing but the
+/// connection's tab, and no section holds the library.
+void mark_changed(RemoteServer& server, const protocol::CommandSpec& spec)
+{
+    switch (spec.command) {
+    // Sent many times a second while a finger drags, so not every section is
+    // built for each. The app marks the mixer for a level.
+    case Command::StackSetGain:
+    case Command::OutputSetGain:
+        return;
+    case Command::PlaybackSeek:
+        server.mark_dirty(Section::Program);
+        server.mark_dirty(Section::Preview);
+        return;
+    default:
+        break;
+    }
+    if (spec.command == Command::TabSelect
+        || (spec.scope != protocol::Scope::Read && spec.scope != protocol::Scope::Library)) {
+        server.mark_all_dirty();
+    }
+}
+
 /// Run a slot body that reads the bridge. Slots are called from the event
 /// loop, where an escaping exception terminates the process, so a failure is
 /// logged and that one delivery is skipped instead.
@@ -721,7 +745,8 @@ CommandResult RemoteServer::run(const Access& access,
                                 const nlohmann::json& args,
                                 View& view)
 {
-    if (const protocol::CommandSpec* spec = protocol::find_command(name)) {
+    const protocol::CommandSpec* spec = protocol::find_command(name);
+    if (spec != nullptr) {
         if (std::string why = command_refusal(access, *spec, args); !why.empty()) {
             return CommandResult::fail(std::move(why), ErrorCode::Forbidden);
         }
@@ -731,11 +756,11 @@ CommandResult RemoteServer::run(const Access& access,
                                                  QString::fromUtf8(spec->name));
         }
     }
-    protocol::Dispatch outcome = protocol::dispatch(bridge_, name, args, view);
-    for (const Section s : outcome.dirty) {
-        mark_dirty(s);
+    CommandResult result = protocol::dispatch(bridge_, name, args, view);
+    if (result.ok && spec != nullptr) {
+        mark_changed(*this, *spec);
     }
-    return std::move(outcome.result);
+    return result;
 }
 
 } // namespace seventhslide::remote

@@ -182,9 +182,9 @@ private:
         /// Hash of each section as this client last got it, so a
         /// marked-but-unchanged section costs nothing on the wire. The
         /// facade has no fine-grained change signals, so a desktop-side
-        /// edit marks everything dirty; this is what keeps the patch small
-        /// anyway. Per client: two devices on different tabs see different
-        /// sections.
+        /// edit marks everything dirty, as most commands do; this is what keeps
+        /// the patch small anyway. Per client: two devices on different tabs
+        /// see different sections.
         std::map<Section, std::size_t> last_hash;
     };
 
@@ -301,7 +301,7 @@ private:
     /// Run command ``name`` for a client that keeps no connection.
     [[nodiscard]] QHttpServerResponse answer_command(const QHttpServerRequest& request,
                                                      const std::string& name);
-    /// Run a command for ``access`` as ``view``, and mark what it changed.
+    /// Run a command for ``access`` as ``view``, and have what it changed sent.
     [[nodiscard]] CommandResult run(const Access& access,
                                     std::string_view name,
                                     const nlohmann::json& args,

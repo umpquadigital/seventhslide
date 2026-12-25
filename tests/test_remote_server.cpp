@@ -514,6 +514,43 @@ TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "
     REQUIRE(wait_until([&client] { return !client.first("patch").is_null(); }));
 }
 
+TEST_CASE("RemoteServer: a refused command, a read, a library change and a level bring no patch",
+          "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({"control", "library"})))));
+
+    // Every section reads otherwise now, so any mark would send a patch.
+    ++fx.bridge.tick;
+    fx.bridge.refuses = true;
+    CHECK(program.run("slide.next").at("ok") == false);
+    fx.bridge.refuses = false;
+    const nlohmann::json resolve{{"bible", "0b1e"}, {"reference", "John 3:16"}};
+    CHECK(program.run("bible.resolve", resolve).at("ok") == true);
+    CHECK(program.run("song.delete", {{"song", "0b1e"}}).at("ok") == true);
+    CHECK(program.run("stack.setGain", {{"stack", "main"}, {"gainDb", -6}}).at("ok") == true);
+    CHECK(program.run("output.setGain", {{"output", "main"}, {"gainDb", -6}}).at("ok") == true);
+    fx.server.flush_now();
+    // Answered after whatever the flush sent.
+    CHECK(program.run("bible.resolve", resolve).at("ok") == true);
+    CHECK(program.count("patch") == 0);
+
+    // A seek shows in the program and the preview alone.
+    CHECK(program.run("playback.seek", {{"positionSec", 5}}).at("ok") == true);
+    REQUIRE(wait_until([&program] { return program.count("patch") == 1; }));
+    const nlohmann::json sought = program.first("patch").at("sections");
+    CHECK(sought.size() == 2);
+    CHECK(sought.contains("program"));
+    CHECK(sought.contains("preview"));
+
+    // A tab is another view of the show, though choosing one is a read.
+    CHECK(program.run("tab.select", {{"stack", "lobby"}}).at("ok") == true);
+    REQUIRE(wait_until([&program] { return program.count("patch") == 2; }));
+}
+
 TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's patch", "[remote]")
 {
     seventhslide::test::ensure_qt_application();

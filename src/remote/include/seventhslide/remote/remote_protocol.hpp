@@ -67,8 +67,6 @@ struct CommandSpec {
     Scope scope;
     /// For the reference (docs/API.md).
     std::string_view description;
-    /// Sections a successful call invalidates.
-    std::vector<Section> dirty;
 };
 
 /// The whitelist: one entry per Command, in Command order.
@@ -79,12 +77,6 @@ struct CommandSpec {
 
 /// Empty when ``args`` satisfies the spec, otherwise a client-facing reason.
 [[nodiscard]] std::string validate_args(const CommandSpec& spec, const nlohmann::json& args);
-
-struct Dispatch {
-    CommandResult result;
-    /// Sections to mark dirty; empty when the command failed.
-    std::vector<Section> dirty;
-};
 
 /// What a field of a section holds. A nullable one may also be null.
 enum class FieldType {
@@ -140,10 +132,10 @@ struct EventSpec {
 /// command_refusal). A name the table lacks is ``unknown_command``, arguments
 /// the command does not take ``invalid_args``. Never throws: a bridge that
 /// throws is reported as a failed command.
-[[nodiscard]] Dispatch dispatch(IRemoteBridge& bridge,
-                                std::string_view name,
-                                const nlohmann::json& args,
-                                View& view);
+[[nodiscard]] CommandResult dispatch(IRemoteBridge& bridge,
+                                     std::string_view name,
+                                     const nlohmann::json& args,
+                                     View& view);
 
 // --- client -> server frames ---
 

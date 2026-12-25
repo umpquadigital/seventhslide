@@ -72,10 +72,10 @@ inline constexpr std::size_t k_event_count = static_cast<std::size_t>(Event::Run
 [[nodiscard]] std::optional<Event> event_named(std::string_view name) noexcept;
 
 /// Everything a client may ask the session to do. remote_protocol's table
-/// gives each its wire name, its arguments and the sections it invalidates;
-/// the bridge implementation answers each one. Each is named as its wire name
-/// is, in Pascal case (slide.goTo is SlideGoTo): tests/remote_web/commands.mjs
-/// goes from one to the other.
+/// gives each its wire name and its arguments; the bridge implementation
+/// answers each one. Each is named as its wire name is, in Pascal case
+/// (slide.goTo is SlideGoTo): tests/remote_web/commands.mjs goes from one to
+/// the other.
 enum class Command {
     // Moving through what is showing
     SlideNext,
