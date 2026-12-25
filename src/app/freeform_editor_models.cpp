@@ -133,37 +133,31 @@ void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
         for (const auto& item : list) {
             Row row;
             row.index = item.slide_index;
-            if (item.slide_index >= 0 && item.slide_index < deck->slide_count()) {
-                const auto& slide = deck->slides[static_cast<std::size_t>(item.slide_index)];
-                row.slide_id = QString::fromStdString(slide.id);
-                row.preview_key = QString::fromStdString(
-                    preview_keys[static_cast<std::size_t>(item.slide_index)]);
-            }
+            const auto at = static_cast<std::size_t>(item.slide_index);
+            row.slide_id = QString::fromStdString(deck->slides[at].id);
+            row.preview_key = QString::fromStdString(preview_keys[at]);
             row.selected = item.slide_index >= editor.slide_range_first()
                         && item.slide_index <= editor.slide_range_last();
             if (item.kind == freeform::ListRowKind::Cue) {
                 row.kind = QStringLiteral("cue");
                 row.cue_index = item.cue_index;
-                if (item.cue_index >= 0
-                    && item.cue_index < static_cast<int>(editor.document().cues.size())) {
-                    const auto& cue = editor.document().cues[static_cast<std::size_t>(item.cue_index)];
-                    row.cue_id = QString::fromStdString(cue.id);
-                    // The row reads the cue's words; its chords are drawn over them.
-                    const auto taken = layout::take_chord_marks(cue.text);
-                    row.cue_text = QString::fromStdString(taken.markup);
-                    const QByteArray plain = QByteArray::fromStdString(model::plain_text_lines(
-                        model::parse_markup_lines(taken.markup)));
-                    row.cue_plain = QString::fromUtf8(plain);
-                    for (const auto& mark : taken.marks) {
-                        row.cue_chords.push_back(QVariantMap{
-                            {QStringLiteral("at"), utf16_offset(plain, mark.at)},
-                            {QStringLiteral("label"), QString::fromStdString(
-                                                          music::chord_label(mark.chord))},
-                        });
-                    }
-                    row.cue_indicator = QString::fromStdString(
-                        parse::verse_indicator_text(cue.verse_type, cue.verse_number));
+                const auto& cue = editor.document().cues[static_cast<std::size_t>(item.cue_index)];
+                row.cue_id = QString::fromStdString(cue.id);
+                // The row reads the cue's words; its chords are drawn over them.
+                const auto taken = layout::take_chord_marks(cue.text);
+                row.cue_text = QString::fromStdString(taken.markup);
+                const QByteArray plain = QByteArray::fromStdString(model::plain_text_lines(
+                    model::parse_markup_lines(taken.markup)));
+                row.cue_plain = QString::fromUtf8(plain);
+                for (const auto& mark : taken.marks) {
+                    row.cue_chords.push_back(QVariantMap{
+                        {QStringLiteral("at"), utf16_offset(plain, mark.at)},
+                        {QStringLiteral("label"), QString::fromStdString(
+                                                      music::chord_label(mark.chord))},
+                    });
                 }
+                row.cue_indicator = QString::fromStdString(
+                    parse::verse_indicator_text(cue.verse_type, cue.verse_number));
                 row.cue_selected = item.cue_index == editor.cue_index();
             } else {
                 row.kind = QStringLiteral("slide");
