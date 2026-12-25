@@ -85,12 +85,9 @@ StackController::StackController(session::Session& session,
     connect(&advance_, &AdvanceTimer::errorOccurred, this, &StackController::errorOccurred);
 }
 
-QString StackController::commit(const model::StackMutationResult& result, const ShowStacks& stacks)
+QString StackController::commit(const std::string& why, const ShowStacks& stacks)
 {
-    if (!result.ok) {
-        return QString::fromStdString(result.message);
-    }
-    return persist(stacks);
+    return why.empty() ? persist(stacks) : QString::fromStdString(why);
 }
 
 QString StackController::persist(const ShowStacks& stacks)
@@ -331,7 +328,7 @@ try {
         // schedule.
         stacks.loops.insert_or_assign(result.id, true);
     }
-    return commit(result, stacks);
+    return commit(result.message, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -342,12 +339,11 @@ try {
     if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    const auto result =
-        model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
+    const auto why = model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
     if (const auto it = stacks.loops.find(stack_id.toStdString()); it != stacks.loops.end()) {
         stacks.loops.erase(it);
     }
-    return commit(result, stacks);
+    return commit(why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -387,8 +383,8 @@ try {
             return refusal::stack_gone();
         }
     }
-    const auto result = model::reorder_stacks(stacks.defs, ids);
-    return commit(result, stacks);
+    const auto why = model::reorder_stacks(stacks.defs, ids);
+    return commit(why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -476,13 +472,10 @@ QString StackController::fallbackStackId() const
 QString StackController::releaseStackTypeDefault(const QString& type_key, const QString& stack_id)
 try {
     auto stacks = setup_.stacks();
-    const auto r = model::release_type_default(stacks.type_defaults, stacks.defs,
-                                               type_key.trimmed().toStdString(),
-                                               stack_id.trimmed().toStdString());
-    if (!r.ok) {
-        return QString::fromStdString(r.message);
-    }
-    return persist(stacks);
+    const auto why = model::release_type_default(stacks.type_defaults, stacks.defs,
+                                                 type_key.trimmed().toStdString(),
+                                                 stack_id.trimmed().toStdString());
+    return commit(why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }

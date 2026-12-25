@@ -35,7 +35,7 @@ TEST_CASE("Each canvas preset is its own size and can be an output's canvas",
         auto edited = outs.front();
         edited.canvas_width = preset.size.width;
         edited.canvas_height = preset.size.height;
-        CHECK(seventhslide::model::update_output_settings(outs, 0, edited).ok);
+        CHECK(seventhslide::model::update_output_settings(outs, 0, edited).empty());
     }
 }
 
@@ -96,7 +96,7 @@ TEST_CASE("A canvas size says why it cannot be saved, and saving refuses it with
     auto edited = outs.front();
     edited.canvas_width = 9000;
     const auto refused = seventhslide::model::update_output_settings(outs, 0, edited);
-    CHECK_FALSE(refused.ok);
-    CHECK(refused.message == canvas_size_problem({9000, edited.canvas_height}));
+    CHECK_FALSE(refused.empty());
+    CHECK(refused == canvas_size_problem({9000, edited.canvas_height}));
     CHECK(outs.front().canvas_width == 1920);
 }

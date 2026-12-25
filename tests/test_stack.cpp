@@ -41,8 +41,7 @@ TEST_CASE("cannot delete the last stack", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});
     StackTypeDefaults defaults;
-    auto r = remove_stack(stacks, k_default_stack_id, defaults);
-    REQUIRE_FALSE(r.ok);
+    REQUIRE(remove_stack(stacks, k_default_stack_id, defaults) == "Cannot delete the last stack");
     REQUIRE(stacks.size() == 1);
 }
 
@@ -58,12 +57,11 @@ TEST_CASE("add/reorder/remove stacks remaps type defaults", "[model][stacks]")
     defaults = normalize_type_defaults(defaults, stacks);
     REQUIRE(defaults.for_type("freeform") == added.id);
 
-    REQUIRE(reorder_stacks(stacks, {added.id, std::string(k_default_stack_id)}).ok);
+    REQUIRE(reorder_stacks(stacks, {added.id, std::string(k_default_stack_id)}).empty());
     REQUIRE(stacks[0].id == added.id);
     REQUIRE(stacks.back().id == k_default_stack_id);
 
-    auto gone = remove_stack(stacks, added.id, defaults);
-    REQUIRE(gone.ok);
+    REQUIRE(remove_stack(stacks, added.id, defaults).empty());
     REQUIRE(stacks.size() == 1);
     REQUIRE(defaults.for_type("freeform") == k_default_stack_id);
 }
@@ -317,21 +315,15 @@ TEST_CASE("a rejected stack reorder leaves the list untouched", "[model][stacks]
 
     SECTION("an unknown id after a known one")
     {
-        const auto r = reorder_stacks(stacks, {lobby.id, "nope", main_id});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Unknown stack");
+        REQUIRE(reorder_stacks(stacks, {lobby.id, "nope", main_id}) == "Unknown stack");
     }
     SECTION("a repeated id")
     {
-        const auto r = reorder_stacks(stacks, {lobby.id, lobby.id, main_id});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Duplicate stack id");
+        REQUIRE(reorder_stacks(stacks, {lobby.id, lobby.id, main_id}) == "Duplicate stack id");
     }
     SECTION("too few ids")
     {
-        const auto r = reorder_stacks(stacks, {lower.id, main_id});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Id list must include every stack");
+        REQUIRE(reorder_stacks(stacks, {lower.id, main_id}) == "Id list must include every stack");
     }
 
     REQUIRE(stacks == before);
@@ -347,7 +339,7 @@ TEST_CASE("fallback_stack_id is Main while it exists, else the front-most stack"
     REQUIRE(fallback_stack_id(stacks) == k_default_stack_id);
 
     StackTypeDefaults defaults;
-    REQUIRE(remove_stack(stacks, k_default_stack_id, defaults).ok);
+    REQUIRE(remove_stack(stacks, k_default_stack_id, defaults).empty());
     REQUIRE(fallback_stack_id(stacks) == added.id);
     // Every type that was on Main went to the new fallback.
     REQUIRE(defaults.for_type("song") == added.id);
@@ -361,14 +353,15 @@ TEST_CASE("release_type_default sends a type back to the fallback stack", "[mode
     StackTypeDefaults defaults;
     defaults.for_type("bible") = added.id;
 
-    auto r = release_type_default(defaults, stacks, "bible", added.id);
-    REQUIRE(r.ok);
+    REQUIRE(release_type_default(defaults, stacks, "bible", added.id).empty());
     REQUIRE(defaults.for_type("bible") == k_default_stack_id);
 
     // Main has nowhere to send it, and a type not on the stack is refused.
-    REQUIRE_FALSE(release_type_default(defaults, stacks, "bible", k_default_stack_id).ok);
-    REQUIRE_FALSE(release_type_default(defaults, stacks, "song", added.id).ok);
-    REQUIRE_FALSE(release_type_default(defaults, stacks, "bogus", added.id).ok);
+    REQUIRE(release_type_default(defaults, stacks, "bible", k_default_stack_id)
+            == "Everything not sent to another stack plays here");
+    REQUIRE(release_type_default(defaults, stacks, "song", added.id)
+            == "That content type does not play on this stack");
+    REQUIRE(release_type_default(defaults, stacks, "bogus", added.id) == "Unknown content type");
     REQUIRE(defaults.for_type("song") == k_default_stack_id);
 }
 

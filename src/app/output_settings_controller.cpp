@@ -124,9 +124,8 @@ try {
     }
     // What the session holds until the change is saved: a failure puts it back.
     auto before = outputs;
-    const auto result = model::update_output_settings(outputs, index, std::move(edited));
-    if (!result.ok) {
-        out.insert(QStringLiteral("error"), QString::fromStdString(result.message));
+    if (const auto why = model::update_output_settings(outputs, index, std::move(edited)); !why.empty()) {
+        out.insert(QStringLiteral("error"), QString::fromStdString(why));
         return out;
     }
     QString fitted;
@@ -142,8 +141,8 @@ try {
         outputs = std::move(before);
         throw;
     }
+    out.insert(QStringLiteral("name"), QString::fromStdString(outputs[index].name));
     emit outputsEdited();
-    out.insert(QStringLiteral("name"), QString::fromStdString(result.name));
     if (!fitted.isEmpty()) {
         out.insert(QStringLiteral("fitted"), fitted);
         emit canvasFitted(fitted);
@@ -321,9 +320,8 @@ try {
 
 QString OutputSettingsController::reorderOutputs(const QVariantList& ordered_names)
 try {
-    const auto result = model::reorder_outputs(session_.outputs(), ids_from_list(ordered_names));
-    if (!result.ok) {
-        return QString::fromStdString(result.message);
+    if (const auto why = model::reorder_outputs(session_.outputs(), ids_from_list(ordered_names)); !why.empty()) {
+        return QString::fromStdString(why);
     }
     save_outputs();
     emit outputsEdited();
