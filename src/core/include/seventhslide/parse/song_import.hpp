@@ -52,7 +52,8 @@ struct SongFile {
 };
 
 /// What ``text`` (a whole file, decoded to UTF-8) is, going by its content
-/// first and its file ``name`` only where content leaves it open.
+/// first and its file ``name`` only where content leaves it open. This app's
+/// own files are OpenLyrics here; reading one says it is ``SeventhSlide``.
 [[nodiscard]] SongFormat detect_song_format(std::string_view name, std::string_view text);
 
 /// The songs in a file named ``name`` holding ``bytes``, whatever the
