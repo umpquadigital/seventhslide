@@ -56,6 +56,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -299,17 +300,19 @@ struct LaidOut {
     return out;
 }
 
-/// Where an image export is saved: ``raw``, a ``.zip`` when it names no
-/// extension, in a folder that exists. Nullopt with ``why`` otherwise.
-[[nodiscard]] std::optional<fs::path> archive_path(const QString& raw, QString& why,
-                                                  std::string_view extension = ".zip")
+/// Where an export is saved: ``raw`` with ``extension`` added, unless it ends
+/// in one of ``allowed`` ("John 3.16" does not), in a folder that exists.
+/// Nullopt with ``why`` otherwise.
+[[nodiscard]] std::optional<fs::path> archive_path(const QString& raw, std::string_view extension,
+                                                   std::initializer_list<std::string_view> allowed, QString& why)
 {
     auto file = local_path_from_qml(raw);
     if (file.empty() || file.filename().empty()) {
         why = ExportController::tr("Choose where to save the export.");
         return std::nullopt;
     }
-    if (!file.has_extension()) {
+    const auto own = file.extension().string();
+    if (std::ranges::none_of(allowed, [&own](std::string_view a) { return util::iequals(own, a); })) {
         file += std::string(extension);
     }
     std::error_code ec;
@@ -358,7 +361,7 @@ struct LaidOut {
     job.theme_priority = session.theme_priority();
     job.ccli_licence_number = session.ccli_licence_number();
     QString why;
-    const auto path = archive_path(file, why);
+    const auto path = archive_path(file, ".zip", {".zip"}, why);
     if (!path) {
         return why;
     }
@@ -983,7 +986,7 @@ try {
         job->target = *dir;
     } else {
         QString why;
-        const auto file = archive_path(target, why, ".pdf");
+        const auto file = archive_path(target, ".pdf", {".pdf"}, why);
         if (!file) {
             return refuse(why);
         }
@@ -1128,23 +1131,6 @@ namespace {
     return index;
 }
 
-/// Where a Freeform file or package goes: ``raw``, ending in ``extension``
-/// (one of ``allowed``; anything else has ``extension`` added), in a folder
-/// that exists. Nullopt with ``why`` otherwise.
-[[nodiscard]] std::optional<fs::path> exchange_path(const QString& raw, std::string_view extension,
-                                                    std::initializer_list<std::string_view> allowed, QString& why)
-{
-    auto file = archive_path(raw, why, extension);
-    if (!file) {
-        return std::nullopt;
-    }
-    const auto ext = file->extension().string();
-    if (std::none_of(allowed.begin(), allowed.end(), [&](std::string_view a) { return util::iequals(ext, a); })) {
-        *file += std::string(extension);
-    }
-    return file;
-}
-
 /// The library's files on their way from another computer among
 /// ``sync_paths`` (``images/<name>``) and ``fonts``' own.
 [[nodiscard]] QString still_coming(MediaController& media, const std::vector<std::string>& sync_paths,
@@ -1203,7 +1189,7 @@ try {
     }
     QString why;
     const auto extension = exchange::bundle_extension_for(items->size(), !folders->empty());
-    const auto path = exchange_path(file, extension, {exchange::k_single_extension, exchange::k_bundle_extension}, why);
+    const auto path = archive_path(file, extension, {exchange::k_single_extension, exchange::k_bundle_extension}, why);
     if (!path) {
         return refuse(why);
     }
@@ -1336,7 +1322,7 @@ try {
         return refuse(refusal::service_gone());
     }
     QString why;
-    const auto path = exchange_path(file, exchange::k_package_extension, {exchange::k_package_extension}, why);
+    const auto path = archive_path(file, exchange::k_package_extension, {exchange::k_package_extension}, why);
     if (!path) {
         return refuse(why);
     }
