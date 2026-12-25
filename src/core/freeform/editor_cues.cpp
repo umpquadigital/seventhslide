@@ -18,14 +18,14 @@ constexpr std::string_view k_live_token_taken = "SeventhSlide fills that name it
 
 }  // namespace
 
-template <class Fn>
-EditResult Editor::edit_cue(Fn&& fn)
+template <class Fn, class... Args>
+EditResult Editor::edit_cue(Fn&& fn, Args&&... args)
 {
     if (cue_index_ < 0) {
         return EditResult::fail("no cue selected");
     }
     const int index = cue_index_;
-    return commit([&](Document& doc) { return fn(doc, index); });
+    return commit([&](Document& doc) { return fn(doc, index, std::forward<Args>(args)...); });
 }
 
 EditResult Editor::set_linked_edit(std::string markup, int upcoming,
@@ -155,19 +155,10 @@ EditResult Editor::set_field(std::string name, std::string value)
 
 EditResult Editor::add_field(std::string name)
 {
-    if (!is_valid_field_name(name)) {
-        return EditResult::fail("invalid field name");
-    }
     if (doc_.fields.contains(name)) {
         return EditResult::fail("field already exists");
     }
-    if (is_live_token(doc_, name)) {
-        return EditResult::fail(std::string(k_live_token_taken));
-    }
-    return commit([&](Document& doc) {
-        doc.fields[std::move(name)] = std::string{};
-        return EditResult::success();
-    });
+    return set_field(std::move(name), {});
 }
 
 EditResult Editor::rename_field(std::string from, std::string to)
@@ -247,7 +238,7 @@ EditResult Editor::split_cue(std::string_view text)
 {
     const int index = cue_index_;
     const auto cues = doc_.cues.size();
-    const auto r = edit_cue([&](Document& doc, int at) { return freeform::split_cue(doc, at, text); });
+    const auto r = edit_cue(freeform::split_cue, text);
     if (r) {
         select_cue(index + static_cast<int>(doc_.cues.size() - cues));
     }
@@ -267,36 +258,27 @@ EditResult Editor::delete_cue()
 
 bool Editor::can_delete_cue() const noexcept
 {
-    if (!active_ || cue_index_ < 0) {
-        return false;
-    }
     return freeform::can_delete_cue(doc_, cue_index_);
 }
 
 EditResult Editor::rename_cue(std::string text)
 {
-    return edit_cue([&](Document& doc, int index) {
-        return freeform::rename_cue(doc, index, std::move(text));
-    });
+    return edit_cue(freeform::rename_cue, std::move(text));
 }
 
 EditResult Editor::reword_cue(std::string_view words)
 {
-    return edit_cue([&](Document& doc, int index) { return freeform::reword_cue(doc, index, words); });
+    return edit_cue(freeform::reword_cue, words);
 }
 
 EditResult Editor::set_cue_verse(std::string type, int number)
 {
-    return edit_cue([&](Document& doc, int index) {
-        return freeform::set_cue_verse(doc, index, std::move(type), number);
-    });
+    return edit_cue(freeform::set_cue_verse, std::move(type), number);
 }
 
 EditResult Editor::set_cue_scripture(int chapter, int verse)
 {
-    return edit_cue([&](Document& doc, int index) {
-        return freeform::set_cue_scripture(doc, index, chapter, verse);
-    });
+    return edit_cue(freeform::set_cue_scripture, chapter, verse);
 }
 
 EditResult Editor::set_cue_ref_shown(bool shown)
@@ -313,20 +295,14 @@ EditResult Editor::set_cue_ref_shown(bool shown)
 
 EditResult Editor::set_cue_section_start(bool on)
 {
-    return edit_cue([&](Document& doc, int index) {
-        return freeform::set_cue_section_start(doc, index, on);
-    });
+    return edit_cue(freeform::set_cue_section_start, on);
 }
 
 EditResult Editor::place_slide_thumb(int slide_index, int last_cue)
 {
-    const auto r = commit([&](Document& doc) {
+    return commit_and_pick(slide_index, [&](Document& doc) {
         return freeform::place_slide_thumb(doc, output_id_, slide_index, last_cue);
     });
-    if (r) {
-        select_slide(slide_index);
-    }
-    return r;
 }
 
 void Editor::prune_on_save()

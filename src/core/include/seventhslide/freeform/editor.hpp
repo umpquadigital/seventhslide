@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::freeform {
@@ -224,9 +225,20 @@ private:
     /// ``commit_here`` with ``fn(slide)`` on the current slide; refused with none.
     template <class Fn>
     [[nodiscard]] EditResult edit_slide(Fn&& fn);
-    /// ``commit`` with ``fn(doc, index)`` on the selected cue; refused with none.
+    /// ``commit`` with ``fn(doc, index, args...)`` on the selected cue; refused
+    /// with none.
+    template <class Fn, class... Args>
+    [[nodiscard]] EditResult edit_cue(Fn&& fn, Args&&... args);
+    /// ``commit``, and slide ``index`` picked when it went through.
     template <class Fn>
-    [[nodiscard]] EditResult edit_cue(Fn&& fn);
+    [[nodiscard]] EditResult commit_and_pick(int index, Fn&& fn)
+    {
+        const auto r = commit(std::forward<Fn>(fn));
+        if (r) {
+            select_slide(index);
+        }
+        return r;
+    }
 
     /// Keep the view in the deck, and the slides picked to the current one.
     void clamp_view();
