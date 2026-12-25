@@ -233,6 +233,43 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     ui.check_no_warnings();
 }
 
+TEST_CASE("Several media rows dragged over the service say how many they are", "[ui][drag]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isImage");
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(list != nullptr);
+    QObject* service = ui.find_component("ServicePanel");
+    auto* rundown = facade.library_show().rundown();
+    QQuickItem* rows = list_view_of(service, rundown->items());
+    REQUIRE(rows != nullptr);
+
+    QQuickWindow* w = ui.window();
+    seventhslide::test::click(w, centre_of(row_of(list, 1)));
+    seventhslide::test::click(w, centre_of(row_of(list, 2)), k_ctrl);
+    const QPoint from = centre_of(row_of(list, 2));
+    lift(list, from);
+    REQUIRE(browser->property("dragging").toBool());
+    const QPoint at = from - QPoint(0, 40);
+    const QPoint to = centre_of(row_of(rows, 1));
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, at + (to - at) * i / 8);
+    }
+    REQUIRE(service->property("libAddDragActive").toBool());
+    CHECK(service->property("libAddLabel").toString() == QStringLiteral("2 items"));
+
+    const int before = rundown->items()->rowCount();
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    CHECK(rundown->items()->rowCount() == before + 2);
+    ui.check_no_warnings();
+}
+
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
 {
     const seventhslide::test::TempDir dir;

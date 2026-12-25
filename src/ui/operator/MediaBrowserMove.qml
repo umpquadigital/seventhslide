@@ -105,7 +105,7 @@ MediaBrowserActions {
     /// only while the pointer is over the service list (or collapsed header)
     /// or a stack's tab. Clicks and in-library reorders must not flash a
     /// service ghost.
-    function hoverServiceAddFrom(mapItem, mx, my, label) {
+    function hoverServiceAddFrom(mapItem, mx, my) {
         if (!root.serviceHost || !root.show)
             return false
         // Where first, then what.
@@ -118,16 +118,13 @@ MediaBrowserActions {
                 root.serviceHost.cancelLibAddDrag()
             return false
         }
-        const text = (label && String(label).length) ? label
-                   : (root.dragGhostLabel.length ? root.dragGhostLabel
-                      : root.serviceAddLabel(payload))
         // Over a tab, a collapsed Service panel stays shut: opening it
         // would move the tabs from under the pointer.
         if (!root.serviceHost.libAddDragActive)
-            root.serviceHost.beginLibAddDrag(payload, text, 16, 16, !overStack)
+            root.serviceHost.beginLibAddDrag(payload, root.dragGhostLabel, 16, 16, !overStack)
         else {
             root.serviceHost.libAddPayload = payload
-            root.serviceHost.libAddLabel = text
+            root.serviceHost.libAddLabel = root.dragGhostLabel
             if (!overStack)
                 root.serviceHost.requestServiceDrop()
         }
@@ -200,7 +197,7 @@ MediaBrowserActions {
         const my = root.dragPointerRootY
         root.placeGhost(mx, my)
 
-        if (root.hoverServiceAddFrom(root, mx, my, root.dragGhostLabel)) {
+        if (root.hoverServiceAddFrom(root, mx, my)) {
             root.setDrop(null, "")
             dragGhost.hide()
             root.dragScrollDir = 0
@@ -267,7 +264,7 @@ MediaBrowserActions {
         root.dragPointerRootY = g.y
         root.placeGhost(g.x, g.y)
 
-        if (root.hoverServiceAddFrom(mapItem, mx, my, label)) {
+        if (root.hoverServiceAddFrom(mapItem, mx, my)) {
             root.setDrop(null, "")
             root.dragScrollDir = 0
             // Hide local ghost while the service host ghost tracks the cursor.

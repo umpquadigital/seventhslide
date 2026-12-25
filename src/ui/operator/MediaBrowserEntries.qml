@@ -319,18 +319,4 @@ LibraryTab {
             return { kind: "batch", items: items }
         return null
     }
-
-    function serviceAddLabel(payload) {
-        const n = root.selectionCount
-        if (n > 1)
-            return qsTr("%n item(s)", "", n)
-        if (payload && payload.filenames && payload.filenames.length)
-            return payload.filenames[0]
-        if (payload && payload.kind === "freeform")
-            return qsTr("Freeform")
-        if (payload && payload.folderIds)
-            return qsTr("Folder")
-        // The panel words it for its rundown: a service or a schedule.
-        return ""
-    }
 }
