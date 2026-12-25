@@ -26,6 +26,12 @@ namespace {
     return in_table(media_tables(kind).files, sql);
 }
 
+/// ``sql`` with the table of ``kind``'s folder links for ``%1``.
+[[nodiscard]] QString in_items(MediaKind kind, const char* sql)
+{
+    return in_table(media_tables(kind).items, sql);
+}
+
 [[nodiscard]] model::MediaFile file_from(const QSqlQuery& q)
 {
     model::MediaFile f;
@@ -198,9 +204,7 @@ std::vector<std::string> MediaRepository::unlist_files(
         return removed;
     }
     Transaction tx(db_);
-    auto unlink_links = prepare(db_,
-                                QStringLiteral("DELETE FROM %1 WHERE filename = ?")
-                                    .arg(QLatin1String(media_tables(kind).items)),
+    auto unlink_links = prepare(db_, in_items(kind, "DELETE FROM %1 WHERE filename = ?"),
                                 "unlink filename");
     // One not registered yet is added hidden, under its filename.
     auto hide = prepare(db_,
@@ -281,10 +285,10 @@ FolderTree MediaRepository::folders(MediaKind kind) const
 std::vector<std::string> MediaRepository::list_folder_tree_filenames(MediaKind kind,
                                                                      std::int64_t id)
 {
-    const QString sql = QStringLiteral("SELECT filename FROM %1 WHERE folder_id IN %2")
-                            .arg(QLatin1String(media_tables(kind).items),
-                                 id_in_list(folders(kind).subtree_ids(id)));
-    auto q = exec(db_, sql, {}, "list folder files");
+    auto q = exec(db_,
+                  in_items(kind, "SELECT filename FROM %1 WHERE folder_id IN %2")
+                      .arg(id_in_list(folders(kind).subtree_ids(id))),
+                  {}, "list folder files");
     return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
 }
 
@@ -299,10 +303,8 @@ std::vector<std::string> MediaRepository::delete_folder_tree(MediaKind kind, std
 
 std::unordered_set<std::string> MediaRepository::list_linked_filenames(MediaKind kind)
 {
-    const auto t = media_tables(kind);
-    const QString sql =
-        QStringLiteral("SELECT DISTINCT filename FROM %1").arg(QLatin1String(t.items));
-    auto q = exec(db_, sql, {}, "list linked filenames");
+    auto q = exec(db_, in_items(kind, "SELECT DISTINCT filename FROM %1"), {},
+                  "list linked filenames");
     std::unordered_set<std::string> out;
     while (q.next()) {
         out.insert(q.value(0).toString().toStdString());
@@ -314,26 +316,22 @@ std::int64_t MediaRepository::add_folder_item(MediaKind kind,
                                               std::int64_t folder_id,
                                               std::string_view filename)
 {
-    const auto t = media_tables(kind);
-    const auto sort_order = next_order(db_, {t.items, "sort_order", "folder_id", folder_id});
-
-    const QString sql = QStringLiteral(
-                            "INSERT INTO %1 (folder_id, filename, sort_order) VALUES (?, ?, ?)")
-                            .arg(QLatin1String(t.items));
-    exec(db_, sql,
-         {static_cast<qint64>(folder_id), sql_text(filename), static_cast<qint64>(sort_order)}, "add folder item");
+    const auto sort_order =
+        next_order(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id});
+    exec(db_,
+         in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) VALUES (?, ?, ?)"),
+         {static_cast<qint64>(folder_id), sql_text(filename), static_cast<qint64>(sort_order)},
+         "add folder item");
     return db_.last_insert_id();
 }
 
 std::vector<std::string> MediaRepository::list_folder_filenames(MediaKind kind,
                                                                 std::int64_t folder_id)
 {
-    const auto t = media_tables(kind);
-    const QString sql = QStringLiteral(
-                            "SELECT filename FROM %1 "
-                            "WHERE folder_id = ? ORDER BY sort_order ASC, filename ASC")
-                            .arg(QLatin1String(t.items));
-    auto q = exec(db_, sql, {static_cast<qint64>(folder_id)}, "list folder items");
+    auto q = exec(db_,
+                  in_items(kind, "SELECT filename FROM %1 "
+                                 "WHERE folder_id = ? ORDER BY sort_order ASC, filename ASC"),
+                  {static_cast<qint64>(folder_id)}, "list folder items");
     return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
 }
 
@@ -347,10 +345,8 @@ void MediaRepository::reorder_folder_items(MediaKind kind,
 
 void MediaRepository::unlink_filename_from_folders(MediaKind kind, std::string_view filename)
 {
-    const auto t = media_tables(kind);
-    const QString sql =
-        QStringLiteral("DELETE FROM %1 WHERE filename = ?").arg(QLatin1String(t.items));
-    exec(db_, sql, {sql_text(filename)}, "unlink filename");
+    exec(db_, in_items(kind, "DELETE FROM %1 WHERE filename = ?"), {sql_text(filename)},
+         "unlink filename");
 }
 
 void MediaRepository::move_filename_to_folder(MediaKind kind,
@@ -364,11 +360,9 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
                                                const std::vector<std::string>& filenames,
                                                std::optional<std::int64_t> folder_id)
 {
-    const auto t = media_tables(kind);
     Transaction tx(db_);
-    auto unlink_links = prepare(
-        db_, QStringLiteral("DELETE FROM %1 WHERE filename = ?").arg(QLatin1String(t.items)),
-        "unlink filename");
+    auto unlink_links = prepare(db_, in_items(kind, "DELETE FROM %1 WHERE filename = ?"),
+                                "unlink filename");
     // A hidden one that is moved is wanted in the library again.
     auto show = prepare(db_,
                         in_files(kind, "UPDATE %1 SET library_visible = 1 "
@@ -384,11 +378,10 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     if (folder_id) {
         adding.emplace(Adding{
             static_cast<qint64>(*folder_id),
-            NextOrder(db_, {t.items, "sort_order", "folder_id", folder_id}),
+            NextOrder(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id}),
             prepare(db_,
-                    QStringLiteral("INSERT INTO %1 (folder_id, filename, sort_order) "
-                                   "VALUES (?, ?, ?)")
-                        .arg(QLatin1String(t.items)),
+                    in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) "
+                                   "VALUES (?, ?, ?)"),
                     "add folder item")});
     }
     for (const auto& filename : filenames) {
@@ -409,7 +402,6 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
 {
     Transaction tx(db_);
     std::size_t changed = 0;
-    const auto t = media_tables(kind);
     if (kind == MediaKind::Audio) {
         // A file's own fades go with it to what replaces it.
         auto fades = exec(db_,
@@ -420,9 +412,7 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
                           "carry audio file fades");
         changed += static_cast<std::size_t>(std::max(0, fades.numRowsAffected()));
     }
-    auto links = exec(db_,
-                      QStringLiteral("UPDATE %1 SET filename = ? WHERE filename = ?")
-                          .arg(QLatin1String(t.items)),
+    auto links = exec(db_, in_items(kind, "UPDATE %1 SET filename = ? WHERE filename = ?"),
                       {sql_text(new_name), sql_text(old_name)}, "retarget folder links");
     changed += static_cast<std::size_t>(std::max(0, links.numRowsAffected()));
 

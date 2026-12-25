@@ -21,8 +21,7 @@ bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> 
 {
     const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});
     auto q = exec(db_,
-                  QStringLiteral("UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?")
-                      .arg(sql_text(table_)),
+                  in_table(table_, "UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?"),
                   {sql_id(folder_id), static_cast<qint64>(sort_order), static_cast<qint64>(id)},
                   "move " + noun_);
     return q.numRowsAffected() > 0;
@@ -34,8 +33,8 @@ int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
     Transaction tx(db_);
     NextOrder next(db_, {table_, "sort_order", "folder_id", folder_id});
     auto update = prepare(db_,
-                          QStringLiteral("UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?")
-                              .arg(sql_text(table_)),
+                          in_table(table_,
+                                   "UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?"),
                           "move " + noun_);
     int moved = 0;
     for (const auto id : ids) {
@@ -55,7 +54,7 @@ void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
 
 bool FolderedRepository::remove_item(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM %1 WHERE id = ?").arg(sql_text(table_)),
+    auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"),
                   {static_cast<qint64>(id)}, "remove " + noun_);
     return q.numRowsAffected() > 0;
 }
@@ -68,15 +67,14 @@ std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id
     std::vector<std::int64_t> ids;
     {
         auto q = exec(db_,
-                      QStringLiteral("SELECT id FROM %1 WHERE folder_id IN %2")
-                          .arg(sql_text(table_), within),
+                      in_table(table_, "SELECT id FROM %1 WHERE folder_id IN %2").arg(within),
                       {}, "list the " + noun_ + "s of a folder");
         ids = rows_of(q, row_id);
     }
     // Rows before folders: ``folder_id`` is ON DELETE SET NULL, so dropping
     // the folders first would strand their rows at the root.
-    exec(db_, QStringLiteral("DELETE FROM %1 WHERE folder_id IN %2").arg(sql_text(table_), within),
-         {}, "delete the " + noun_ + "s of a folder");
+    exec(db_, in_table(table_, "DELETE FROM %1 WHERE folder_id IN %2").arg(within), {},
+         "delete the " + noun_ + "s of a folder");
     (void)tree.remove(id);
     tx.commit();
     return ids;

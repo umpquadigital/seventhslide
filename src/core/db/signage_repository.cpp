@@ -483,8 +483,8 @@ void SignageRepository::forget_machine(std::string_view machine_id)
 {
     Transaction tx(db_);
     for (const auto* table : {"signage_destinations", "signage_sends", "signage_machines"}) {
-        exec(db_, QStringLiteral("DELETE FROM %1 WHERE machine_id = ?").arg(QLatin1StringView(table)),
-             {sql_text(machine_id)}, "forget a signage machine");
+        exec(db_, in_table(table, "DELETE FROM %1 WHERE machine_id = ?"), {sql_text(machine_id)},
+             "forget a signage machine");
     }
     tx.commit();
 }
@@ -575,8 +575,7 @@ void SignageRepository::remove_machine_destination(std::string_view machine_id, 
 {
     Transaction tx(db_);
     for (const auto* table : {"signage_routes", "signage_destinations"}) {
-        exec(db_,
-             QStringLiteral("DELETE FROM %1 WHERE machine_id = ? AND destination = ?").arg(QLatin1StringView(table)),
+        exec(db_, in_table(table, "DELETE FROM %1 WHERE machine_id = ? AND destination = ?"),
              {sql_text(machine_id), sql_text(destination)}, "remove a machine's destination");
     }
     tx.commit();
