@@ -7,7 +7,7 @@ using seventhslide::scene::to_string;
 
 TEST_CASE("scene mode names", "[scene][scene_frame]")
 {
-    // Window titles and default transition keys are built from these.
+    // Window titles and the kinds switched off for an output go by these.
     REQUIRE(to_string(SceneMode::Song) == "song");
     REQUIRE(to_string(SceneMode::Bible) == "bible");
     REQUIRE(to_string(SceneMode::Freeform) == "freeform");

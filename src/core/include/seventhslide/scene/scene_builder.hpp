@@ -21,9 +21,8 @@
 
 namespace seventhslide::scene {
 
-/// Token values / media / transition carried beside the rebuild result.
+/// Token values, media and the stage message carried beside the rebuild result.
 struct SceneExtras {
-    std::string transition_key;
     /// What the item playing has for its theme's tokens
     /// (``layout::song_template_vars``, ``bible_ref_token_values``). Empty for
     /// an item with none.

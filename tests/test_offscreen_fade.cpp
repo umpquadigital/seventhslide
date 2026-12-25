@@ -61,15 +61,13 @@ struct StartedSink : private seventhslide::test::QtBootstrap, public RecordingSi
 /// A frame whose only content is one big word in ``color``. Two frames that
 /// differ just in colour paint the same glyphs in the same place, so a single
 /// pixel tells us cleanly what is on screen.
-[[nodiscard]] SceneFrame make_frame(const std::string& key,
-                                    const std::string& color,
+[[nodiscard]] SceneFrame make_frame(const std::string& color,
                                     bool enable_fade,
                                     int duration_ms,
                                     const std::string& background = "#000000")
 {
     SceneFrame frame;
     frame.mode = SceneMode::Song;
-    frame.transition_key = key;
     frame.canvas_width = k_canvas_w;
     frame.canvas_height = k_canvas_h;
     if (background == "transparent") {
@@ -146,12 +144,12 @@ int blue_of(QRgb px) { return qBlue(px); }
 /// fade takes its whole time.
 [[nodiscard]] int pictures_mid_fade(RecordingSink& sink)
 {
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", false, 300)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", false, 300)));
     REQUIRE_FALSE(sink.is_fading());
     const int before = sink.changed_deliveries();
     QElapsedTimer fading_for;
     fading_for.start();
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 300)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 300)));
     REQUIRE(sink.is_fading());
     REQUIRE(seventhslide::test::wait_until([&] { return !sink.is_fading(); },
                                            seventhslide::test::scaled(5000)));
@@ -165,11 +163,11 @@ TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render]
 {
     StartedSink sink;
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
     REQUIRE_FALSE(sink.is_fading());  // first present has nothing to fade from
     const QImage settled_red = sink.last();
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500)));
     REQUIRE(sink.is_fading());
 
     const Probe glyph = brightest(settled_red, red_of);
@@ -195,11 +193,11 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
 {
     StartedSink sink;
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
     const Probe glyph = brightest(sink.last(), red_of);
     REQUIRE(glyph.x >= 0);
 
-    auto blank = make_frame("song", "#ff0000", true, 500);
+    auto blank = make_frame("#ff0000", true, 500);
     seventhslide::scene::apply_scene_blank(blank);
     sink.present(seventhslide::scene::share_frame(blank));
     REQUIRE(sink.is_fading());
@@ -209,7 +207,7 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
     sink.set_fade_progress_for_test(1.0);
     REQUIRE(qRed(sink.last().pixel(glyph.x, glyph.y)) < 30);
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
     REQUIRE(sink.is_fading());
 }
 
@@ -222,7 +220,7 @@ TEST_CASE("a background a blank takes goes and comes back with the content",
     RecordingSink sink;
     sink.keyed = true;
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
-    const auto shown = make_frame("song", "#ffffff", true, 500, "#ff0000");
+    const auto shown = make_frame("#ffffff", true, 500, "#ff0000");
     // A corner, away from the glyph in the middle.
     const auto corner = [&sink] { return sink.last().pixel(2, 2); };
 
@@ -263,7 +261,7 @@ TEST_CASE("a background a blank is taking, asked back, has only as far to go as 
     // A fade of a minute, asked back a hundredth of the way in: there at once
     // but for that hundredth, and whole long before the minute is up.
     StartedSink sink;
-    const auto shown = make_frame("song", "#ffffff", true, 60'000, "#ff0000");
+    const auto shown = make_frame("#ffffff", true, 60'000, "#ff0000");
     auto blank = shown;
     seventhslide::scene::apply_scene_blank(blank, true);
     const auto red = [&sink] { return qRed(sink.last().pixel(2, 2)); };
@@ -281,9 +279,9 @@ TEST_CASE("a stack under a background a blank takes never shows as it goes and c
           "[render][offscreen][fade][transition]")
 {
     StartedSink sink;
-    auto covered = make_frame("below", "#00ff00", false, 0, "#00ff00");
+    auto covered = make_frame("#00ff00", false, 0, "#00ff00");
     covered.stack_id = "main";
-    auto shown = make_frame("song", "#ffffff", true, 500, "#ff0000");
+    auto shown = make_frame("#ffffff", true, 500, "#ff0000");
     shown.stack_id = "top";
     // As the session blanks an output: the covered stack is not on the frame.
     auto blank = shown;
@@ -325,7 +323,7 @@ TEST_CASE("an object a blank leaves up holds still while the slide goes and come
     for (const auto type : {TransitionType::Fade, TransitionType::Push}) {
         INFO("transition " << static_cast<int>(type));
         StartedSink sink;
-        auto shown = make_frame("song", "#ffffff", true, 500);
+        auto shown = make_frame("#ffffff", true, 500);
         shown.content_transition.type = type;
         // A green square on the left and a red one on the right, which goes.
         for (const bool stays : {true, false}) {
@@ -377,15 +375,15 @@ TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][off
 
     SECTION("fade disabled")
     {
-        sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", false, 500)));
-        sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", false, 500)));
+        sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", false, 500)));
+        sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", false, 500)));
         REQUIRE_FALSE(sink.is_fading());
     }
 
     SECTION("zero duration")
     {
-        sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 0)));
-        sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 0)));
+        sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 0)));
+        sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 0)));
         REQUIRE_FALSE(sink.is_fading());
     }
 
@@ -426,7 +424,7 @@ TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[re
 TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[render][offscreen][fade]")
 {
     StartedSink sink;
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
 
     const int settled_changed = sink.changed_deliveries();
     const int settled_deliveries = sink.deliveries();
@@ -491,10 +489,10 @@ TEST_CASE("offscreen sinks of one rate tick together, whenever each started", "[
 TEST_CASE("re-presenting an identical frame is not a new picture", "[render][offscreen][fade]")
 {
     StartedSink sink;
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
 
     const int settled_changed = sink.changed_deliveries();
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
     REQUIRE_FALSE(sink.is_fading());
     REQUIRE(sink.changed_deliveries() == settled_changed);
 }
@@ -508,7 +506,7 @@ TEST_CASE("republishing the same video frame is not a new picture", "[render][of
     // repeat counted as a new presentation, every destination would re-encode
     // pixels it has already sent.
     ScenePresenter presenter;
-    SceneFrame showing = make_frame("video", "#ff0000", false, 0);
+    SceneFrame showing = make_frame("#ff0000", false, 0);
     show_video(showing);
     presenter.present(seventhslide::scene::share_frame(showing));
     QImage a(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
@@ -560,7 +558,7 @@ TEST_CASE("a frozen output holds its video frame on every destination", "[render
     seventhslide::test::ensure_qt_application();
 
     ScenePresenter presenter;
-    SceneFrame frame = make_frame("song", "#ff0000", false, 0);
+    SceneFrame frame = make_frame("#ff0000", false, 0);
     show_video(frame);
     frame.is_frozen = true;
     presenter.present(seventhslide::scene::share_frame(frame));
@@ -587,8 +585,9 @@ TEST_CASE("the last picture of a background video that stopped is in the change 
     using seventhslide::layout::BackgroundType;
 
     ScenePresenter presenter;
-    const auto show = [&](const std::string& key, const std::string& background, bool fade) {
-        auto frame = make_frame(key, "#ffffff", false, 0, background);
+    const auto show = [&](int slide, const std::string& background, bool fade) {
+        auto frame = make_frame("#ffffff", false, 0, background);
+        frame.slide_index = slide;
         if (background.ends_with(".mp4")) {
             frame.background.type = BackgroundType::Video;
             frame.background.video = background;
@@ -603,31 +602,31 @@ TEST_CASE("the last picture of a background video that stopped is in the change 
     QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
     picture.fill(Qt::blue);
 
-    show("song", "a.mp4", false);
+    show(0, "a.mp4", false);
     presenter.set_background_video_frame(picture);
     REQUIRE(corner() == QColor(Qt::blue));
 
     // Stopped, then the frame without it: again with each frame after.
     presenter.set_background_video_frame({});
-    show("song", "#ff0000", true);
+    show(0, "#ff0000", true);
     presenter.set_fade_progress_for_test(0.0);
     CHECK(corner() == QColor(Qt::blue));
     presenter.set_background_video_frame({});
-    show("next slide", "#ff0000", true);
+    show(1, "#ff0000", true);
     presenter.set_fade_progress_for_test(0.0);
     CHECK(corner() == QColor(Qt::blue));
 
     // Over, it is gone: another video shows its color until it has a picture.
     presenter.set_fade_progress_for_test(1.0);
     CHECK(corner() == QColor(Qt::red));
-    show("song", "b.mp4", false);
+    show(0, "b.mp4", false);
     CHECK(corner() == QColor(Qt::green));
 
     // Nor is it shown as a video whose file is missing.
     presenter.set_background_video_frame(picture);
     REQUIRE(corner() == QColor(Qt::blue));
     presenter.set_background_video_frame({});
-    show("song", "missing.mp4", true);
+    show(0, "missing.mp4", true);
     presenter.set_fade_progress_for_test(0.5);
     CHECK(corner().blue() < 30);
 }
@@ -655,9 +654,9 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
     };
 
     // A video under a lower third that is frozen: the video plays on.
-    SceneFrame video = make_frame("video", "#ff0000", false, 0);
+    SceneFrame video = make_frame("#ff0000", false, 0);
     in_half(video, "content 1", 0);
-    SceneFrame third = make_frame("third", "#ff0000", false, 0, "transparent");
+    SceneFrame third = make_frame("#ff0000", false, 0, "transparent");
     third.is_frozen = true;
     third.stacked_below.push_back(seventhslide::scene::share_frame(video));
     ScenePresenter presenter;
@@ -671,9 +670,9 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
 
     // The video's own stack frozen, under one that is not: it holds the
     // picture it had when it froze, while the video over it plays on.
-    SceneFrame held = make_frame("video", "#ff0000", false, 0);
+    SceneFrame held = make_frame("#ff0000", false, 0);
     in_half(held, "content 1", 0);
-    SceneFrame over = make_frame("over", "#ff0000", false, 0, "transparent");
+    SceneFrame over = make_frame("#ff0000", false, 0, "transparent");
     in_half(over, "content 2", 100);
     over.stacked_below.push_back(seventhslide::scene::share_frame(held));
     ScenePresenter second;
@@ -699,7 +698,7 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
     using seventhslide::layout::BackgroundType;
 
     ScenePresenter presenter;
-    SceneFrame frame = make_frame("song", "#ff0000", false, 0);
+    SceneFrame frame = make_frame("#ff0000", false, 0);
     frame.background.type = BackgroundType::Color;
     presenter.present(seventhslide::scene::share_frame(frame));
 
@@ -753,7 +752,7 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
 TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render][offscreen][video]")
 {
     StartedSink sink;
-    SceneFrame showing = make_frame("video", "#ff0000", false, 0);
+    SceneFrame showing = make_frame("#ff0000", false, 0);
     show_video(showing);
     sink.present(seventhslide::scene::share_frame(showing));
 
@@ -792,7 +791,7 @@ TEST_CASE("destinations sharing an output are given a video frame once", "[rende
     // OutputWindowHost pushes per presenter, not per sink. Even if it did not,
     // the presenter must not count the second push as a new picture.
     ScenePresenter shared;
-    SceneFrame showing = make_frame("video", "#ff0000", false, 0);
+    SceneFrame showing = make_frame("#ff0000", false, 0);
     show_video(showing);
     shared.present(seventhslide::scene::share_frame(showing));
     RecordingSink a;
@@ -820,8 +819,8 @@ TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[r
     // A canvas narrower than the output leaves real letterbox bars to key.
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w * 2, k_canvas_h)));
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500, "transparent")));
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 500, "transparent")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500, "transparent")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500, "transparent")));
     REQUIRE(sink.is_fading());
     sink.set_fade_progress_for_test(0.5);
 
@@ -850,12 +849,12 @@ TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-throug
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
 
     // Words over a transparent background key over the program.
-    sink.present(seventhslide::scene::share_frame(make_frame("a", "#ffffff", false, 0, "transparent")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "transparent")));
     sink.settle();
     CHECK_FALSE(sink.solid_key());
     CHECK(changes == 0);
     // Over an opaque one, keyed, they cover all of it.
-    sink.present(seventhslide::scene::share_frame(make_frame("b", "#ffffff", false, 0, "#000000")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "#000000")));
     sink.settle();
     CHECK(sink.solid_key());
     CHECK(changes == 1);
@@ -873,7 +872,7 @@ TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-throug
     // Not keyed, an opaque picture is only a picture.
     RecordingSink plain;
     REQUIRE(plain.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
-    plain.present(seventhslide::scene::share_frame(make_frame("b", "#ffffff", false, 0, "#000000")));
+    plain.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "#000000")));
     plain.settle();
     CHECK_FALSE(plain.solid_key());
 }
@@ -887,9 +886,9 @@ TEST_CASE("an offscreen sink dissolves the background independently", "[render][
         return frame;
     };
 
-    // Same content and key, different background: only the background moves.
-    sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("song", "#ffffff", false, 0, "#ff0000"))));
-    sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("song", "#ffffff", false, 0, "#0000ff"))));
+    // Same content, different background: only the background moves.
+    sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("#ffffff", false, 0, "#ff0000"))));
+    sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("#ffffff", false, 0, "#0000ff"))));
     REQUIRE(sink.is_fading());
 
     sink.set_fade_progress_for_test(0.5);
@@ -918,8 +917,8 @@ TEST_CASE("destinations sharing an output composite the scene once", "[render][o
     REQUIRE(a.start(QStringLiteral("a"), QSize(k_canvas_w, k_canvas_h)));
     REQUIRE(b.start(QStringLiteral("b"), QSize(k_canvas_w, k_canvas_h)));
 
-    a.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
-    b.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    a.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
+    b.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
 
     // Same size, same letterbox: one composite serves both, so they are handed
     // the identical buffer rather than two renders of the same scene.
@@ -928,8 +927,8 @@ TEST_CASE("destinations sharing an output composite the scene once", "[render][o
 
     SECTION("and they stay shared through a transition")
     {
-        a.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 500)));
-        b.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 500)));
+        a.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500)));
+        b.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500)));
         REQUIRE(shared.is_fading());
         a.set_fade_progress_for_test(0.5);
         b.set_fade_progress_for_test(0.5);
@@ -941,8 +940,8 @@ TEST_CASE("destinations sharing an output composite the scene once", "[render][o
         // Keying one feed and not the other is a real configuration, and the
         // two genuinely differ in the bars, so they cannot share.
         b.keyed = true;
-        b.present(seventhslide::scene::share_frame(make_frame("song", "#00ff00", true, 500)));
-        a.present(seventhslide::scene::share_frame(make_frame("song", "#00ff00", true, 500)));
+        b.present(seventhslide::scene::share_frame(make_frame("#00ff00", true, 500)));
+        a.present(seventhslide::scene::share_frame(make_frame("#00ff00", true, 500)));
         REQUIRE(a.last_bits() != b.last_bits());
     }
 }
@@ -956,8 +955,8 @@ TEST_CASE("a standalone offscreen sink still composites for itself", "[render][o
     REQUIRE(a.start(QStringLiteral("a"), QSize(k_canvas_w, k_canvas_h)));
     REQUIRE(b.start(QStringLiteral("b"), QSize(k_canvas_w, k_canvas_h)));
 
-    a.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
-    b.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
+    a.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
+    b.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
 
     // No shared presenter: each owns its own presentation and its own buffer.
     REQUIRE(a.last_bits() != nullptr);
@@ -991,11 +990,11 @@ TEST_CASE("the cached fade blend matches painting both sides live", "[render][of
     CAPTURE(per_object);
 
     const SceneFrame outgoing = per_object
-        ? with_object(make_frame("song", "#ff0000", true, 500), "#ff0000")
-        : make_frame("song", "#ff0000", true, 500);
+        ? with_object(make_frame("#ff0000", true, 500), "#ff0000")
+        : make_frame("#ff0000", true, 500);
     const SceneFrame incoming = per_object
-        ? with_object(make_frame("song", "#0000ff", true, 500), "#0000ff")
-        : make_frame("song", "#0000ff", true, 500);
+        ? with_object(make_frame("#0000ff", true, 500), "#0000ff")
+        : make_frame("#0000ff", true, 500);
     REQUIRE(seventhslide::render::scene_objects_have_ids(incoming) == per_object);
 
     seventhslide::render::ScenePresentation pres =

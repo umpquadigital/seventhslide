@@ -368,7 +368,6 @@ struct SceneFrame {
     /// changes by its own transition, so the presenter follows a
     /// stack from one frame to the next by this.
     std::string stack_id;
-    std::string transition_key;
 
     /// Its content is gone but for the ``objects`` that ignore a blank.
     bool is_blank = false;

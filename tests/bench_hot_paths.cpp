@@ -2422,8 +2422,8 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     RegionFrameCost out;
     {
         ScenePresenter presenter;
-        presenter.present(seventhslide::test::pushed_frame("a", "#203040", canvas));
-        presenter.present(seventhslide::test::pushed_frame("b", "#a04010", canvas));
+        presenter.present(seventhslide::test::pushed_frame("#203040", canvas));
+        presenter.present(seventhslide::test::pushed_frame("#a04010", canvas));
         for (int n = 0; n < k_warm + frames; ++n) {
             presenter.set_fade_progress_for_test(progress(n));
             REQUIRE(presenter.is_fading());
@@ -2451,7 +2451,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     }
 
     ScenePresenter presenter;
-    presenter.present(seventhslide::test::pushed_frame("a", "#203040", canvas));
+    presenter.present(seventhslide::test::pushed_frame("#203040", canvas));
     std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
     for (std::size_t i = 0; i < destinations.size(); ++i) {
         seats.push_back(presenter.seat());
@@ -2469,7 +2469,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
         }
     };
     ask_all();  // each seated at the shape it asks for
-    presenter.present(seventhslide::test::pushed_frame("b", "#a04010", canvas));
+    presenter.present(seventhslide::test::pushed_frame("#a04010", canvas));
     REQUIRE(presenter.is_fading());
     for (int n = 0; n < k_warm + frames; ++n) {
         presenter.set_fade_progress_for_test(progress(n));
