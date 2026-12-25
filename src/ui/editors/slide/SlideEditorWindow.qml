@@ -106,20 +106,6 @@ Item {
         { id: "cues", label: qsTr("Cues"), shown: dialog.isFreeform }
     ].filter(tab => tab.shown)
 
-    /// The outputs the picker offers: a Freeform's decks, or every output.
-    function outputOptions() {
-        if (!root.edit)
-            return []
-        if (dialog.isFreeform)
-            return root.edit.slides.deckOutputs().map(name => ({ value: name, label: name }))
-        const out = []
-        const model = root.show.outputs
-        for (let r = 0; r < model.rowCount(); ++r) {
-            const name = model.data(model.index(r, 0), OutputListModel.NameRole)
-            out.push({ value: name, label: name })
-        }
-        return out
-    }
     /// What the open theme is, by its kind.
     readonly property string themeTitle: {
         switch (root.edit && root.edit.theme ? root.edit.theme.kind : "") {
@@ -210,20 +196,18 @@ Item {
                         font.bold: true
                     }
                     AppButton {
-                        id: undoButton
                         objectName: "slideEditorUndo"
                         hint: qsTr("Undo")
                         size: "compact"
-                        iconSource: Icons.url("undo", undoButton.ink, 2)
+                        iconSource: Icons.url("undo", ink, 2)
                         enabled: !!root.edit && root.edit.canUndo
                         onClicked: { dialog.closeEdits(); dialog.report(root.edit.undo()) }
                     }
                     AppButton {
-                        id: redoButton
                         objectName: "slideEditorRedo"
                         hint: qsTr("Redo")
                         size: "compact"
-                        iconSource: Icons.url("redo", redoButton.ink, 2)
+                        iconSource: Icons.url("redo", ink, 2)
                         enabled: !!root.edit && root.edit.canRedo
                         onClicked: { dialog.closeEdits(); dialog.report(root.edit.redo()) }
                     }
@@ -305,7 +289,8 @@ Item {
                         icon: "display"
                         fieldWidth: 184
                         // A deck added or taken away is a change to the document.
-                        options: root.edit && root.edit.revision >= 0 ? root.outputOptions() : []
+                        options: root.edit && root.edit.revision >= 0
+                                 ? root.edit.slides.deckOutputs().map(name => ({ value: name, label: name })) : []
                         value: root.edit ? root.edit.output : ""
                         onPicked: function (v) {
                             dialog.closeEdits()
@@ -345,13 +330,12 @@ Item {
                     Item { Layout.fillWidth: true }
                     // A background theme has nothing to select: no sidebar.
                     AppButton {
-                        id: sidebarToggle
                         objectName: "slideEditorSidebarToggle"
                         hint: qsTr("Sidebar")
                         visible: dialog.mode !== "bg"
                         Layout.alignment: Qt.AlignVCenter
                         size: "compact"
-                        iconSource: Icons.url("sidebar", sidebarToggle.ink, 2)
+                        iconSource: Icons.url("sidebar", ink, 2)
                         toggled: dialog.sidebarOpen
                         toggledKind: "on"
                         onClicked: dialog.sidebarOpen = !dialog.sidebarOpen
@@ -410,26 +394,13 @@ Item {
                     anchors.rightMargin: 14
                     spacing: 8
                     AppButton {
-                        id: fitButton
                         objectName: "slideEditorZoomFit"
                         hint: qsTr("Fit to window")
                         size: "compact"
-                        iconSource: Icons.url("fit", fitButton.ink, 2)
+                        iconSource: Icons.url("fit", ink, 2)
                         onClicked: dialog.zoom = 0
                     }
-                    Text {
-                        Layout.preferredWidth: 12
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "\u2212"
-                        color: Style.textCaption
-                        font.pixelSize: 14
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: dialog.zoom = dialog.clampZoom(stage.stageScale - 0.1)
-                        }
-                    }
+                    ZoomStep { text: "\u2212"; by: -0.1 }
                     Item {
                         id: zoomTrack
                         objectName: "slideEditorZoom"
@@ -466,19 +437,7 @@ Item {
                             onPositionChanged: function (mouse) { if (pressed) zoomTrack.pick(mouse.x) }
                         }
                     }
-                    Text {
-                        Layout.preferredWidth: 12
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "+"
-                        color: Style.textCaption
-                        font.pixelSize: 14
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: dialog.zoom = dialog.clampZoom(stage.stageScale + 0.1)
-                        }
-                    }
+                    ZoomStep { text: "+"; by: 0.1 }
                     Text {
                         Layout.preferredWidth: 38
                         text: Math.round(zoomTrack.shown * 100) + " %"
@@ -504,6 +463,22 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    /// The footer's minus and plus: a press zooms ``by`` from what shows.
+    component ZoomStep: Text {
+        id: zoomStep
+        required property real by
+        Layout.preferredWidth: 12
+        horizontalAlignment: Text.AlignHCenter
+        color: Style.textCaption
+        font.pixelSize: 14
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -4
+            cursorShape: Qt.PointingHandCursor
+            onClicked: dialog.zoom = dialog.clampZoom(stage.stageScale + zoomStep.by)
         }
     }
 
@@ -544,7 +519,6 @@ Item {
                 return qsTr("Choose picture")
             }
         }
-        fileMode: FileDialog.OpenFile
         nameFilters: root.mediaFilters(dialog.imports.isVideo(mediaFileDialog.forWhat))
         onAccepted: {
             dialog.importMediaFile(selectedFile.toString(), mediaFileDialog.forWhat)
@@ -559,7 +533,6 @@ Item {
         property string slot: "bg"
         /// A video for the slot, else a picture.
         property bool video: false
-        fileMode: FileDialog.OpenFile
         nameFilters: root.mediaFilters(assetDialog.video)
         onAccepted: root.edit.theme.uploadAsset(assetDialog.slot, selectedFile.toString())
     }

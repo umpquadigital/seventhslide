@@ -300,7 +300,6 @@ AppDialog {
     FileDialog {
         id: fileDialog
         title: qsTr("Import Freeform")
-        fileMode: FileDialog.OpenFile
         currentFolder: root.session ? root.session.exporter.lastFolder : ""
         nameFilters: {
             if (!root.session)

@@ -842,7 +842,6 @@ ModalWindow {
         id: pictureFileDialog
         objectName: "syncPictureDialog"
         title: qsTr("Choose a picture for this computer")
-        fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Images (%1)").arg(root.session.media.mediaFilePatterns(MediaKind.Image)),
                       qsTr("All files (*)")]
         onAccepted: syncState.setPictureFile(selectedFile.toString())
@@ -851,7 +850,6 @@ ModalWindow {
     FileDialog {
         id: bibleDialog
         title: qsTr("Import Bible")
-        fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Bible XML (*.xml)"), qsTr("All files (*)")]
         onAccepted: bibleState.importBible(selectedFile.toString())
     }

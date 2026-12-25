@@ -110,10 +110,9 @@ Item {
             visible: !root.tokensOnly
             spacing: 8
             AppButton {
-                id: fromSelection
                 objectName: "fieldsFromSelection"
                 size: "compact"
-                iconSource: Icons.url("braces", fromSelection.ink, 2)
+                iconSource: Icons.url("braces", ink, 2)
                 label: qsTr("From selection")
                 enabled: root.hasTextSelection
                 onClicked: {
@@ -136,7 +135,7 @@ Item {
                 id: verseButton
                 objectName: "fieldsVerse"
                 size: "compact"
-                iconSource: Icons.url("indicator", verseButton.ink, 2)
+                iconSource: Icons.url("indicator", ink, 2)
                 label: qsTr("Verse")
                 menuOpen: verseMenu.visible
                 enabled: root.typing
@@ -148,11 +147,10 @@ Item {
             }
             Item { Layout.fillWidth: true }
             AppButton {
-                id: deleteField
                 objectName: "fieldsDelete"
                 hint: qsTr("Delete field")
                 size: "compact"
-                iconSource: Icons.url("trash", deleteField.ink, 2)
+                iconSource: Icons.url("trash", ink, 2)
                 enabled: root.selectedName.length > 0
                 onClicked: {
                     const name = root.selectedName
@@ -161,11 +159,10 @@ Item {
                 }
             }
             AppButton {
-                id: newField
                 objectName: "fieldsNew"
                 size: "compact"
                 primary: true
-                iconSource: Icons.url("plus", newField.ink, 2)
+                iconSource: Icons.url("plus", ink, 2)
                 label: qsTr("New")
                 onClicked: {
                     const name = root.edit.fields.freshName()
@@ -311,7 +308,7 @@ Item {
                             size: "compact"
                             splitMenu: true
                             menuOpen: insertMenu.visible && insertMenu.forName === fieldRow.name
-                            iconSource: Icons.url("plus", insertButton.ink, 2)
+                            iconSource: Icons.url("plus", ink, 2)
                             enabled: root.typing
                             onClicked: root.insertToken(fieldRow.name, false)
                             onMenuClicked: {

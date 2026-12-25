@@ -25,7 +25,7 @@ ALLOWED = {
     "src/ui/editors/slide/SlideEditState.qml": 915,
     "src/ui/editors/slide/SlideStage.qml": 964,
     "src/ui/editors/song/SongEditState.qml": 1057,
-    "src/ui/settings/AppSettingsDialog.qml": 858,
+    "src/ui/settings/AppSettingsDialog.qml": 856,
 }
 
 
