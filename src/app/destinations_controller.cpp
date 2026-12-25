@@ -346,16 +346,14 @@ QVariantList DestinationsController::sizeOptions(int width, int height) const
     return destination_size_rows(QSize(width, height));
 }
 
-QString DestinationsController::setAudioDevice(const QString& dest_id, const QString& device_id)
-{
-    return change(dest_id, tr("The sound device could not be set."), Refresh::LiveState,
-                  &render::OutputWindowHost::set_destination_audio_device, device_id);
-}
-
 QString DestinationsController::setSoundDevice(const QString& dest_id, const QString& device_id)
 {
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    const bool sound_device = d != nullptr && d->kind == render::DestinationKind::Audio;
     return change(dest_id, tr("The sound device could not be set."), Refresh::LiveState,
-                  &render::OutputWindowHost::set_destination_sound_device, device_id);
+                  sound_device ? &render::OutputWindowHost::set_destination_sound_device
+                               : &render::OutputWindowHost::set_destination_audio_device,
+                  device_id);
 }
 
 QString DestinationsController::setSoundLayout(const QString& dest_id, const QVariantMap& changes)

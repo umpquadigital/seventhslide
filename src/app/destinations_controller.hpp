@@ -91,7 +91,6 @@ public:
     /// The output's size, then each usual height under it in the output's
     /// shape.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
-    QString setAudioDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
     /// The likeliest devices for its screen after None; a sound device

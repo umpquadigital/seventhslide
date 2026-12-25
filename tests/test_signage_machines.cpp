@@ -348,8 +348,9 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(editor.remove(second).isEmpty());
 
     // Its sound on a sound output the machine has; its format.
-    CHECK_FALSE(editor.setAudioDevice(screen, QStringLiteral("spdif")).isEmpty());
-    CHECK(editor.setAudioDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK_FALSE(editor.setSoundDevice(screen, QStringLiteral("spdif")).isEmpty());
+    CHECK_FALSE(editor.setSoundDevice(ndi, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK(editor.setSoundDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(row(screen).value(QStringLiteral("audioDevice")) == QStringLiteral("hdmi-0"));
     CHECK(editor.soundDevices(screen).size() == 2);
     CHECK(editor.setFormat(ndi, 720, false).isEmpty());
@@ -453,7 +454,7 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
 
     // A screen's sound on one; a sound device goes on the other, and on.
     const auto screen = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
-    REQUIRE(editor.setAudioDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    REQUIRE(editor.setSoundDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
     const auto desk = editor.add(machine, QStringLiteral("audio")).value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(desk.isEmpty());
     CHECK(row(desk).value(QStringLiteral("targetKey")) == QStringLiteral("usb-0"));
@@ -465,7 +466,7 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
     CHECK(editor.soundDevices(desk).size() == 2);
     CHECK(editor.soundDevices(screen).size() == 3);
     CHECK_FALSE(editor.setSoundDevice(desk, QStringLiteral("spdif")).isEmpty());
-    CHECK_FALSE(editor.setSoundDevice(screen, QStringLiteral("usb-0")).isEmpty());
+    CHECK_FALSE(editor.setSoundDevice(desk, {}).isEmpty());
 
     // Its layout, kept with it; one a screen's sound has too.
     CHECK(editor.setSoundLayout(desk, {{QStringLiteral("first"), 2}, {QStringLiteral("delayMs"), 80}}).isEmpty());
@@ -486,9 +487,13 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
     CHECK(editor.setSoundDevice(desk, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(row(screen).value(QStringLiteral("audioDevice")).toString().isEmpty());
     CHECK(row(desk).value(QStringLiteral("enabled")).toBool());
-    CHECK(editor.setAudioDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK(editor.setSoundDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
     CHECK_FALSE(row(desk).value(QStringLiteral("enabled")).toBool());
     CHECK(editor.setEnabled(desk, true).isEmpty());
+    CHECK(row(screen).value(QStringLiteral("audioDevice")).toString().isEmpty());
+    // A screen can play none.
+    CHECK(editor.setSoundDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK(editor.setSoundDevice(screen, {}).isEmpty());
     CHECK(row(screen).value(QStringLiteral("audioDevice")).toString().isEmpty());
 
     // A sound output it no longer says it has is not connected.

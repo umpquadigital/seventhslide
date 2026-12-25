@@ -413,7 +413,6 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         {"setDestinationBmdDevice", QStringLiteral("k"), false, true},
         {"setDestinationBmdMode", QStringLiteral("k"), false, true},
         {"setDestinationCamera", QStringLiteral("k"), false, true},
-        {"setDestinationAudioDevice", QStringLiteral("k"), false, true},
         {"setDestinationSoundDevice", QStringLiteral("k"), false, true},
         // A change of channels or delay is read back as the host took it.
         {"setDestinationSoundLayout", QVariantMap{{QStringLiteral("delayMs"), 40}}, true, false},

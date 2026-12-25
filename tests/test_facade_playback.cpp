@@ -1076,6 +1076,35 @@ TEST_CASE("Each change to a destination is told once", "[app][destinations]")
     CHECK_FALSE(open());
 }
 
+TEST_CASE("A destination's sound device is set as its kind has one", "[app][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    auto& destinations = *facade.library_show().destinations();
+    const auto add = [&destinations](const char* type) {
+        const auto id = destinations.add(QStringLiteral("out-main"), QString::fromLatin1(type))
+                            .value(QStringLiteral("id")).toString();
+        REQUIRE_FALSE(id.isEmpty());
+        return id;
+    };
+    const auto device = QStringLiteral("hdmi-0");
+    // A display's sound plays on one, or on none.
+    const auto display = add("display");
+    CHECK(destinations.setSoundDevice(display, device).isEmpty());
+    CHECK(host.registry().find(display)->audio_device == device);
+    CHECK(destinations.setSoundDevice(display, {}).isEmpty());
+    CHECK(host.registry().find(display)->audio_device.isEmpty());
+    // A sound device destination is one.
+    const auto sound = add("audio");
+    CHECK(destinations.setSoundDevice(sound, device).isEmpty());
+    CHECK(host.registry().find(sound)->target_key == device);
+    CHECK_FALSE(destinations.setSoundDevice(sound, {}).isEmpty());
+    CHECK(host.registry().find(sound)->target_key == device);
+}
+
 TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinations]")
 {
     seventhslide::test::ensure_qt_application();

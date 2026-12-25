@@ -565,35 +565,26 @@ QVariantList MachineDestinations::sizeOptions(int /*width*/, int /*height*/) con
     return out;
 }
 
-QString MachineDestinations::setAudioDevice(const QString& dest_id, const QString& device_id)
-{
-    return change(dest_id, [&](render::Destination& d) {
-        if (d.kind != DestinationKind::Display) {
-            return not_its_setting();
-        }
-        if (!device_id.isEmpty()
-            && device_label(machines_.hardware(machine_.toStdString()).sound, device_id).isEmpty()) {
-            return tr("The machine has no such sound output.");
-        }
-        take_sound_device(device_id, d.id);
-        d.audio_device = device_id;
-        return QString();
-    });
-}
-
 QString MachineDestinations::setSoundDevice(const QString& dest_id, const QString& device_id)
 {
     return change(dest_id, [&](render::Destination& d) {
-        if (d.kind != DestinationKind::Audio) {
+        const bool sound_device = d.kind == DestinationKind::Audio;
+        if (!sound_device && d.kind != DestinationKind::Display) {
             return not_its_setting();
         }
         const auto label = device_label(machines_.hardware(machine_.toStdString()).sound, device_id);
-        if (label.isEmpty()) {
+        // Only a screen can have none.
+        if (label.isEmpty() && (sound_device || !device_id.isEmpty())) {
             return tr("The machine has no such sound output.");
         }
-        d.target_key = device_id;
-        d.label = label;
-        take_target(d);
+        if (sound_device) {
+            d.target_key = device_id;
+            d.label = label;
+            take_target(d);
+        } else {
+            take_sound_device(device_id, d.id);
+            d.audio_device = device_id;
+        }
         return QString();
     });
 }

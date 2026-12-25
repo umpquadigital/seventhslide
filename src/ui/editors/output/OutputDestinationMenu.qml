@@ -94,7 +94,7 @@ AppMenu {
             checkable: true
             checked: soundRow.modelData.key === menu.currentKey
             label: soundRow.modelData.key.length ? soundRow.modelData.label : qsTr("None")
-            onTriggered: menu.take(menu.dialog.pickSoundDevice(menu.destId, soundRow.modelData.key))
+            onTriggered: menu.take(menu.dialog.setDestinationSoundDevice(menu.destId, soundRow.modelData.key))
         }
     }
     Text {
