@@ -161,8 +161,6 @@ void ShowConsole::wire_controllers()
     // ticks compare with no later a reading than the seek bar's.
     connect(this, &ShowConsole::mediaStateChanged, &playback,
             [&playback] { playback.media_state_announced(); });
-    connect(stack_ctl_.get(), &StackController::mediaStateChanged, this,
-            &ShowConsole::mediaStateChanged);
     connect(&playback, &PlaybackController::mediaStateChanged, this,
             &ShowConsole::mediaStateChanged);
     connect(&playback, &PlaybackController::videoFrameChanged, this,
@@ -189,6 +187,8 @@ void ShowConsole::wire_controllers()
         }
         rundown_->items()->notify_selection_changed();
         emit focusedStackChanged();
+        // The sides show another stack's media with it.
+        emit mediaStateChanged();
     });
 }
 
