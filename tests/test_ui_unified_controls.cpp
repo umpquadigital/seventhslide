@@ -1,5 +1,5 @@
-// The redesign's shared controls (src/ui/controls): each loads, lays out the
-// way pages rely on, and answers clicks the way its callers expect.
+// The shared controls (src/ui/controls): each loads, lays out the way pages
+// rely on, and answers clicks the way its callers expect.
 
 #include "glyphs.hpp"
 #include "test_qml.hpp"
@@ -50,7 +50,7 @@ QQuickItem* glyph_cell(QQuickWindow* window, const char* name)
     return cells.front();
 }
 
-// Every new control, as a page would declare it.
+// A page of shared controls, as the app declares them.
 constexpr const char* k_all_qml = R"QML(
 import QtQuick
 import QtQuick.Layouts
