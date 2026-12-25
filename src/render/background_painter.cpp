@@ -260,16 +260,11 @@ void paint_background(QPainter& painter,
 
 namespace {
 
+/// ``fit_canvas`` puts a canvas of the viewport's size at its origin, unscaled.
 [[nodiscard]] bool canvas_fills_viewport(const CanvasFit& fit) noexcept
 {
-    return fit.scale == 1.0 && fit.offset_x == 0.0 && fit.offset_y == 0.0
-        && fit.canvas_width == fit.viewport_width && fit.canvas_height == fit.viewport_height
+    return fit.canvas_width == fit.viewport_width && fit.canvas_height == fit.viewport_height
         && fit.canvas_width > 0 && fit.canvas_height > 0;
-}
-
-[[nodiscard]] bool has_video_frame(const QImage* video_frame) noexcept
-{
-    return video_frame != nullptr && !video_frame->isNull();
 }
 
 /// ``paint_background`` fills the destination edge to edge with opaque pixels.
@@ -282,7 +277,7 @@ namespace {
     case layout::BackgroundType::Color:
         return css_color_or(bg.color, Qt::black).alpha() == 255;
     case layout::BackgroundType::Video:
-        return has_video_frame(video_frame)
+        return (video_frame != nullptr && !video_frame->isNull())
             || (!bg.color.empty() && css_color_or(bg.color, Qt::black).alpha() == 255);
     case layout::BackgroundType::Transparent:
     case layout::BackgroundType::Image:
@@ -374,9 +369,6 @@ void paint_transparency_checkerboard(QPainter& painter, const QRectF& dest, int 
         ? cell_px
         : transparency_checkerboard_cell_px(static_cast<int>(dest.width()),
                                             static_cast<int>(dest.height()));
-    if (cell <= 0) {
-        return;
-    }
 
     const QColor light(0x48, 0x48, 0x48);
     const QColor dark(0x33, 0x33, 0x33);
