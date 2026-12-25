@@ -312,8 +312,9 @@ CI runs clang-tidy with the two checks in `.clang-tidy`:
   `permissions: contents: read` at the top (`tools/actions_pinned.py`).
 - `FetchContent` dependencies are files pinned by `URL_HASH SHA256`
   (`tools/fetch_pinned.py`).
-- Package lists appear in BUILDING.md, the CI workflows and `release.yml`.
-  Change them together (`tools/package_lists.py`).
+- Package lists appear in BUILDING.md, the CI workflows, `release.yml` and the
+  deb's Depends (`cmake/SeventhSlidePackaging.cmake`). Change them together
+  (`tools/package_lists.py`).
 - New checks in `tools/` use the helpers in `tools/_check.py` and are named in
   `linux.yml`'s list. A pattern that only one place may write is a rule in
   `tools/owned_rules.py` instead.

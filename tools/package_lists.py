@@ -2,13 +2,14 @@
 """Check that each platform's list of packages is the same wherever it is
 written.
 
-docs/BUILDING.md lists the packages a person installs to build on each
-system, and CI and the release install the same ones. The Fedora and Ubuntu
-26.04 jobs of release.yml install theirs in a container before the checkout,
-so they cannot share a file of this repository; each copy is held to the
-others here instead. This fails when a list names a package another copy of
-it lacks, apart from what LISTS lets a copy add: what a job needs beyond
-building (git for its checkout, the packaging tools).
+docs/BUILDING.md lists the packages a person installs to build on each system,
+and CI and the release install the same ones; the 26.04 deb's Depends names
+each QML module its job installs. The Fedora and Ubuntu 26.04 jobs of
+release.yml install theirs in a container before the checkout, so they cannot
+share a file of this repository; each copy is held to the others here instead.
+This fails when a list names a package another copy of it lacks, apart from
+what LISTS lets a copy add: what a job needs beyond building (git for its
+checkout, the packaging tools).
 """
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ from _check import ROOT, report
 
 BUILDING = "docs/BUILDING.md"
 RELEASE = ".github/workflows/release.yml"
+PACKAGING = "cmake/SeventhSlidePackaging.cmake"
+DEB_JOB = "deb-ubuntu-26-04"
+QML_MODULE = re.compile(r"\bqml6-module-[\w-]+")
 INSTALL = re.compile(r"\b(?:dnf|apt-get|brew) install\b")
 
 # Each platform: where its copies are, as (file, docs heading or job id,
@@ -34,7 +38,7 @@ LISTS = {
     ],
     "Ubuntu 26.04": [
         (BUILDING, "### Ubuntu 26.04", {}),
-        (RELEASE, "deb-ubuntu-26-04", {
+        (RELEASE, DEB_JOB, {
             "ca-certificates": "the checkout", "git": "the checkout",
             "file": "dpkg-shlibdeps", "dpkg-dev": "dpkg-shlibdeps"}),
     ],
@@ -100,6 +104,15 @@ def main() -> int:
             problems += [f"tools/package_lists.py: LISTS lets {label} add {e}, which it does not install; remove it"
                          for e in sorted(set(extra) - set(names))]
             found.append((label, set(names) - set(extra)))
+            if where == DEB_JOB:
+                # The app loads QML modules as it runs, so nothing else says
+                # when the deb does not depend on one it was built with.
+                built = set(filter(QML_MODULE.fullmatch, names))
+                depends = set(QML_MODULE.findall((ROOT / PACKAGING).read_text(encoding="utf-8")))
+                problems += [f"{PACKAGING}: the deb's Depends lacks {name}, which {label} installs"
+                             for name in sorted(built - depends)]
+                problems += [f"{label}: {name}, in the deb's Depends in {PACKAGING}, is missing"
+                             for name in sorted(depends - built)]
         for label, names in found[1:]:
             first, base = found[0]
             for name in sorted(names - base):
