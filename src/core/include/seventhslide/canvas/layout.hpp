@@ -68,17 +68,17 @@ struct SnapManyResult {
                                        bool enabled);
 
 /// One selected -> align to ``frame`` (the canvas). Two or more -> align to the
-/// selection's union. Locked members freeze the set.
+/// selection's union.
 [[nodiscard]] std::vector<Rect> align_rects(std::vector<Rect> rects, Align align, const Rect& frame);
 
-/// Even spacing of 3+ boxes along an axis. No-op for fewer, or if any is locked.
+/// Even spacing of 3+ boxes along an axis. No-op for fewer.
 [[nodiscard]] std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist);
 
-/// Translate by ``dx``/``dy`` and clamp. Locked members freeze the set.
+/// Translate by ``dx``/``dy`` and clamp; a move of nothing leaves the boxes be.
 [[nodiscard]] std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
                                             geom::CanvasSize canvas);
 
-/// Mirror positions around the union centre and toggle each rect's flip flag.
+/// Mirror positions around the union center and toggle each rect's flip flag.
 /// A single object's box stays put; its ``flip_h`` / ``flip_v`` still toggles.
 [[nodiscard]] std::vector<Rect> flip_rects(std::vector<Rect> rects, FlipAxis axis);
 

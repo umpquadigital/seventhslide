@@ -5,6 +5,7 @@
 #include <seventhslide/canvas/layout.hpp>
 #include <seventhslide/canvas/object_list.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -55,6 +56,16 @@ TEST_CASE("aabb of a 90-degree box is the swapped extents", "[canvas][layout]")
     REQUIRE(bounds.h == Approx(80));
     REQUIRE(bounds.x + bounds.w * 0.5 == Approx(140));
     REQUIRE(bounds.y + bounds.h * 0.5 == Approx(50));
+}
+
+TEST_CASE("aabb of a leaning box takes both sides into each extent", "[canvas][layout]")
+{
+    const auto leaning = aabb(Rect{"r", 100, 40, 80, 20, 30});
+    const double cos30 = std::sqrt(3.0) / 2.0;
+    CHECK(leaning.w == Approx(80 * cos30 + 10));
+    CHECK(leaning.h == Approx(40 + 20 * cos30));
+    CHECK(leaning.x + leaning.w * 0.5 == Approx(140));
+    CHECK(leaning.y + leaning.h * 0.5 == Approx(50));
 }
 
 TEST_CASE("union_bounds covers every member", "[canvas][layout]")
