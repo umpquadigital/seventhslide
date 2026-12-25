@@ -23,15 +23,6 @@ namespace seventhslide::build {
 /// Which payload ``build_slides`` fills. Media and dividers build no slides.
 using BuildKind = model::ContentKind;
 
-struct BibleBuildInput {
-    int chapter = 0;
-    std::vector<build::BibleVerseInput> verses;
-};
-
-struct FreeformBuildInput {
-    freeform::Document document;
-};
-
 /// Explicit rebuild request (Session fills this; no global state).
 struct SlideBuildInput {
     BuildKind kind = BuildKind::Empty;
@@ -42,8 +33,9 @@ struct SlideBuildInput {
     /// Its ``theme_map`` is where the theme chips in the play order find their
     /// picks.
     model::Song song;
-    BibleBuildInput bible;
-    FreeformBuildInput freeform;
+    /// Its verses are laid out; its themes come by ``selection``.
+    model::BiblePassage bible;
+    freeform::Document freeform;
 };
 
 /// Per-output runtime after one rebuild.

@@ -587,12 +587,12 @@ void build_freeform(SlideBuildResult& result,
     for (const auto& oc : outputs) {
         wanted.insert(oc.id);
     }
-    if (freeform::decks_fit_canvases(input.freeform.document, canvases)) {
+    if (freeform::decks_fit_canvases(input.freeform, canvases)) {
         apply_compiled_playback(result, input, outputs,
-                                freeform::compile(input.freeform.document, &measurer, &wanted));
+                                freeform::compile(input.freeform, &measurer, &wanted));
         return;
     }
-    auto fitted = input.freeform.document;
+    auto fitted = input.freeform;
     freeform::fit_decks_to_canvases(fitted, canvases);
     apply_compiled_playback(result, input, outputs, freeform::compile(fitted, &measurer, &wanted));
 }

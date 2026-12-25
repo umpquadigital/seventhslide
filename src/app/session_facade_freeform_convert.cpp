@@ -88,8 +88,7 @@ try {
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Bible;
     in.selection.kind = model::ContentKind::Bible;
-    in.bible.chapter = live->chapter;
-    in.bible.verses = live->verses;
+    in.bible = *live;
     scene::FreeformConvertOptions opts;
     opts.values = scene::bible_ref_token_values(*live);
     return save_built(std::move(in), std::move(opts), name, live->ref);
