@@ -105,13 +105,9 @@ public:
                 }
                 held.set_value();
                 std::unique_lock lock(mutex_);
-                while (!released_) {
-                    if (release_at_) {
-                        released_cv_.wait_until(lock, *release_at_);
-                        released_ = released_ || std::chrono::steady_clock::now() >= *release_at_;
-                    } else {
-                        released_cv_.wait(lock);
-                    }
+                released_cv_.wait(lock, [this] { return release_at_.has_value(); });
+                while (std::chrono::steady_clock::now() < *release_at_) {
+                    released_cv_.wait_until(lock, *release_at_);
                 }
                 tx.commit();
             } catch (...) {
@@ -135,14 +131,7 @@ public:
         thread_.join();
     }
 
-    void release()
-    {
-        {
-            const std::lock_guard lock(mutex_);
-            released_ = true;
-        }
-        released_cv_.notify_all();
-    }
+    void release() { release_after({}); }
 
     /// Let go by itself after ``ms``, from now: for while the window's
     /// thread is busy with something that waits for it.
@@ -158,7 +147,6 @@ public:
 private:
     std::mutex mutex_;
     std::condition_variable released_cv_;
-    bool released_ = false;
     std::optional<std::chrono::steady_clock::time_point> release_at_;
     std::thread thread_;
 };

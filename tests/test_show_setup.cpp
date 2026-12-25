@@ -15,6 +15,7 @@
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
@@ -27,6 +28,7 @@ using seventhslide::app::OpenLibrary;
 using seventhslide::app::OutputSettingsController;
 using seventhslide::app::StackController;
 using seventhslide::app::ThemeController;
+using seventhslide::model::StackDef;
 using seventhslide::test::MemoryShowSetup;
 
 namespace {
@@ -54,15 +56,13 @@ TEST_CASE("Stacks are kept by the show's setup, and the session plays them",
 
     REQUIRE(stacks.addStack(QStringLiteral("Lobby")).isEmpty());
     CHECK(setup.stacks_saved == 1);
-    CHECK(has_stack_named(setup.kept_stacks.defs, "Lobby"));
+    REQUIRE(has_stack_named(setup.kept_stacks.defs, "Lobby"));
     CHECK(has_stack_named(session.stack_defs(), "Lobby"));
+    const auto id = QString::fromStdString(
+        std::ranges::find(setup.kept_stacks.defs, "Lobby", &StackDef::name)->id);
 
     SECTION("a setup that refuses to keep them leaves them as they were")
     {
-        const auto lobby = std::ranges::find_if(setup.kept_stacks.defs,
-                                                [](const auto& def) { return def.name == "Lobby"; });
-        REQUIRE(lobby != setup.kept_stacks.defs.end());
-        const auto id = QString::fromStdString(lobby->id);
         setup.refuse = true;
         CHECK_FALSE(stacks.renameStack(id, QStringLiteral("Foyer")).isEmpty());
         CHECK(setup.stacks_saved == 1);
@@ -74,15 +74,10 @@ TEST_CASE("Stacks are kept by the show's setup, and the session plays them",
     SECTION("a content type's stack is the setup's too")
     {
         const auto before = setup.stacks_saved;
-        const auto lobby = std::ranges::find_if(setup.kept_stacks.defs,
-                                                [](const auto& def) { return def.name == "Lobby"; });
-        REQUIRE(stacks.setStackTypeDefault(QStringLiteral("image"),
-                                           QString::fromStdString(lobby->id))
-                    .isEmpty());
+        REQUIRE(stacks.setStackTypeDefault(QStringLiteral("image"), id).isEmpty());
         CHECK(setup.stacks_saved == before + 1);
-        CHECK(setup.kept_stacks.type_defaults.for_type("image") == lobby->id);
-        CHECK(stacks.stackTypeDefaults().value(QStringLiteral("image")).toString()
-              == QString::fromStdString(lobby->id));
+        CHECK(setup.kept_stacks.type_defaults.for_type("image") == id.toStdString());
+        CHECK(stacks.stackTypeDefaults().value(QStringLiteral("image")).toString() == id);
     }
 }
 
