@@ -26,13 +26,13 @@ constexpr QLatin1StringView k_bible_columns{
 model::Bible bible_from_row(QSqlQuery& q)
 {
     model::Bible b;
-    b.id = q.value(0).toLongLong();
-    b.name = q.value(1).toString().toStdString();
-    b.copyright = q.value(2).toString().toStdString();
-    b.created_at = q.value(3).toString().toStdString();
-    b.abbreviation = q.value(4).toString().toStdString();
+    b.id = row_id(q);
+    b.name = row_text(q, 1);
+    b.copyright = row_text(q, 2);
+    b.created_at = row_text(q, 3);
+    b.abbreviation = row_text(q, 4);
     b.enabled = q.value(5).toInt() != 0;
-    b.uid = q.value(6).toString().toStdString();
+    b.uid = row_text(q, 6);
     return b;
 }
 
@@ -66,7 +66,7 @@ std::int64_t BibleRepository::import_bible(std::string_view name,
             }
         }
         exec(iq,
-             {static_cast<qint64>(id), QString::fromStdString(v.book), v.chapter, v.verse_num,
+             {sql_id(id), QString::fromStdString(v.book), v.chapter, v.verse_num,
               QString::fromStdString(v.text)},
              "import verse");
     }
@@ -92,7 +92,7 @@ std::optional<model::Bible> BibleRepository::get(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_bible_columns
                         + QStringLiteral(" FROM bibles WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get bible"), bible_from_row);
+    return first_row(exec(db_, sql, {sql_id(id)}, "get bible"), bible_from_row);
 }
 
 std::vector<model::Bible> BibleRepository::list_all()
@@ -106,7 +106,7 @@ std::vector<model::Bible> BibleRepository::list_all()
 bool BibleRepository::remove(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM bibles WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "delete bible");
+                  {sql_id(id)}, "delete bible");
     books_.erase(id);
     return q.numRowsAffected() > 0;
 }
@@ -114,7 +114,7 @@ bool BibleRepository::remove(std::int64_t id)
 bool BibleRepository::rename(std::int64_t id, std::string_view name)
 {
     auto q = exec(db_, QStringLiteral("UPDATE bibles SET name = ? WHERE id = ?"),
-                  {sql_text(name), static_cast<qint64>(id)}, "rename bible");
+                  {sql_text(name), sql_id(id)}, "rename bible");
     return q.numRowsAffected() > 0;
 }
 
@@ -122,7 +122,7 @@ bool BibleRepository::set_abbreviation(std::int64_t id, std::string_view abbrevi
 {
     auto q = exec(db_, QStringLiteral("UPDATE bibles SET abbreviation = ? WHERE id = ?"),
                   {sql_text(model::normalize_bible_abbreviation(abbreviation)),
-                   static_cast<qint64>(id)},
+                   sql_id(id)},
                   "set bible abbreviation");
     return q.numRowsAffected() > 0;
 }
@@ -130,7 +130,7 @@ bool BibleRepository::set_abbreviation(std::int64_t id, std::string_view abbrevi
 bool BibleRepository::set_enabled(std::int64_t id, bool enabled)
 {
     auto q = exec(db_, QStringLiteral("UPDATE bibles SET enabled = ? WHERE id = ?"),
-                  {enabled ? 1 : 0, static_cast<qint64>(id)}, "set bible enabled");
+                  {enabled ? 1 : 0, sql_id(id)}, "set bible enabled");
     return q.numRowsAffected() > 0;
 }
 
@@ -146,8 +146,8 @@ std::vector<std::string> BibleRepository::list_books(std::int64_t bible_id)
     const auto sql = QStringLiteral(
         "SELECT book FROM verses WHERE bible_id = ? "
         "GROUP BY book ORDER BY MIN(id) ASC");
-    auto q = exec(db_, sql, {static_cast<qint64>(bible_id)}, "list books");
-    auto out = rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
+    auto q = exec(db_, sql, {sql_id(bible_id)}, "list books");
+    auto out = rows_of(q, [](const QSqlQuery& row) { return row_text(row, 0); });
     books_.insert_or_assign(bible_id, out);
     return out;
 }
@@ -157,7 +157,7 @@ std::vector<int> BibleRepository::list_chapters(std::int64_t bible_id, std::stri
     const auto sql = QStringLiteral(
         "SELECT DISTINCT chapter FROM verses WHERE bible_id = ? AND book = ? "
         "ORDER BY chapter ASC");
-    auto q = exec(db_, sql, {static_cast<qint64>(bible_id), sql_text(book)}, "list chapters");
+    auto q = exec(db_, sql, {sql_id(bible_id), sql_text(book)}, "list chapters");
     return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toInt(); });
 }
 
@@ -180,7 +180,7 @@ std::vector<model::BibleVerse> BibleRepository::get_verse_range(std::int64_t bib
         "AND verse_num >= ? AND verse_num <= ? "
         "ORDER BY verse_num ASC");
     auto q = exec(db_, sql,
-                  {static_cast<qint64>(bible_id),
+                  {sql_id(bible_id),
                    sql_text(book),
                    chapter,
                    verse_start,
@@ -189,10 +189,10 @@ std::vector<model::BibleVerse> BibleRepository::get_verse_range(std::int64_t bib
     return rows_of(q, [](const QSqlQuery& row) {
         return model::BibleVerse{row_id(row),
                                  row.value(1).toLongLong(),
-                                 row.value(2).toString().toStdString(),
+                                 row_text(row, 2),
                                  row.value(3).toInt(),
                                  row.value(4).toInt(),
-                                 row.value(5).toString().toStdString()};
+                                 row_text(row, 5)};
     });
 }
 

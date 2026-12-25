@@ -27,10 +27,10 @@ constexpr auto k_order = " ORDER BY family COLLATE NOCASE, bold, italic, added_a
 [[nodiscard]] LibraryFont font_from(const QSqlQuery& q)
 {
     LibraryFont f;
-    f.filename = q.value(0).toString().toStdString();
-    f.display_name = q.value(1).toString().toStdString();
-    f.family = q.value(2).toString().toStdString();
-    f.style = q.value(3).toString().toStdString();
+    f.filename = row_text(q, 0);
+    f.display_name = row_text(q, 1);
+    f.family = row_text(q, 2);
+    f.style = row_text(q, 3);
     f.bold = q.value(4).toInt() != 0;
     f.italic = q.value(5).toInt() != 0;
     f.variable = q.value(6).toInt() != 0;
@@ -150,7 +150,7 @@ void for_each_naming(Database& db,
         while (rows.next()) {
             model::ServiceItem item;
             item.data = parsed(rows.value(0));
-            item.item_type = rows.value(1).toString().toStdString();
+            item.item_type = row_text(rows, 1);
             if (!item.data.is_discarded()) {
                 give(use_of(item), font_families_named_in(item.data));
             }
@@ -179,8 +179,7 @@ void for_each_naming(Database& db,
     while (profiles.next()) {
         const auto document = parsed(profiles.value(0));
         if (!document.is_discarded()) {
-            give(FontUse{FontUse::Kind::Profile, profiles.value(1).toString().toStdString(), {},
-                         profiles.value(2).toString().toStdString(), {}},
+            give(FontUse{FontUse::Kind::Profile, row_text(profiles, 1), {}, row_text(profiles, 2), {}},
                  font_families_named_in(document));
         }
     }
@@ -191,10 +190,8 @@ void for_each_naming(Database& db,
                       {}, "read which fonts the songs name");
     while (songs.next()) {
         std::set<std::string> families;
-        note_font_tags(songs.value(0).toString().toStdString(), families);
-        give(FontUse{FontUse::Kind::Song, songs.value(1).toString().toStdString(), {},
-                     songs.value(2).toString().toStdString(), {}},
-             families);
+        note_font_tags(row_text(songs, 0), families);
+        give(FontUse{FontUse::Kind::Song, row_text(songs, 1), {}, row_text(songs, 2), {}}, families);
     }
 
     auto freeform = exec(db,
@@ -206,9 +203,8 @@ void for_each_naming(Database& db,
         const auto document = parsed(freeform.value(0));
         if (!document.is_discarded()) {
             // A Freeform item's name can carry markup, as the rundown's titles do.
-            const auto name = model::strip_markup_tags(freeform.value(1).toString().toStdString());
-            give(FontUse{FontUse::Kind::Freeform, util::trim(name), {},
-                         freeform.value(2).toString().toStdString(), {}},
+            const auto name = model::strip_markup_tags(row_text(freeform, 1));
+            give(FontUse{FontUse::Kind::Freeform, util::trim(name), {}, row_text(freeform, 2), {}},
                  font_families_named_in(document));
         }
     }
@@ -220,8 +216,8 @@ void for_each_naming(Database& db,
                                      "ORDER BY s.service_at DESC, s.id, i.order_num, i.id"),
                       {}, "read which fonts the services name");
     give_items(items, [&items](const model::ServiceItem& item) {
-        return FontUse{FontUse::Kind::ServiceItem, item.title(), items.value(2).toString().toStdString(),
-                       items.value(3).toString().toStdString(), item.item_type};
+        return FontUse{FontUse::Kind::ServiceItem, item.title(), row_text(items, 2), row_text(items, 3),
+                       item.item_type};
     });
 
     // A signage program's: its outputs' themes and outputs, then its entries,
@@ -241,9 +237,8 @@ void for_each_naming(Database& db,
                                         "ORDER BY sort_order, uid"),
                          {}, "list the programs");
     while (programs.next()) {
-        const auto use = [name = programs.value(1).toString().toStdString(),
-                          id = programs.value(0).toString().toStdString()](std::string what,
-                                                                           std::string kind) {
+        const auto use = [name = row_text(programs, 1), id = row_text(programs, 0)](std::string what,
+                                                                                    std::string kind) {
             return FontUse{FontUse::Kind::Program, std::move(what), name, id, std::move(kind)};
         };
         exec(program_outputs, {programs.value(0)}, "read which fonts a program's outputs name");

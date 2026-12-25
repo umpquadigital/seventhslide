@@ -35,8 +35,8 @@ namespace {
 [[nodiscard]] model::MediaFile file_from(const QSqlQuery& q)
 {
     model::MediaFile f;
-    f.filename = q.value(0).toString().toStdString();
-    f.display_name = q.value(1).toString().toStdString();
+    f.filename = row_text(q, 0);
+    f.display_name = row_text(q, 1);
     f.library_visible = q.value(2).toInt() != 0;
     return f;
 }
@@ -126,7 +126,7 @@ std::map<std::string, nlohmann::json, std::less<>> MediaRepository::audio_fades_
     while (q.next()) {
         auto fades = model::set_audio_fades(parse_json_object(q.value(1).toString()));
         if (!fades.empty()) {
-            out.emplace(q.value(0).toString().toStdString(), std::move(fades));
+            out.emplace(row_text(q, 0), std::move(fades));
         }
     }
     return out;
@@ -164,7 +164,7 @@ std::vector<FiledMediaFile> MediaRepository::list_folder_files(MediaKind kind,
                                  "WHERE i.folder_id = ? "
                                  "ORDER BY i.sort_order ASC, i.filename ASC")
                       .arg(QLatin1String(t.items), QLatin1String(t.files)),
-                  {static_cast<qint64>(folder_id)}, "list a folder's files");
+                  {sql_id(folder_id)}, "list a folder's files");
     return rows_of(q, [](const QSqlQuery& row) {
         return FiledMediaFile{row.value(3).toLongLong(), file_from(row)};
     });
@@ -289,7 +289,7 @@ std::vector<std::string> MediaRepository::list_folder_tree_filenames(MediaKind k
                   in_items(kind, "SELECT filename FROM %1 WHERE folder_id IN %2")
                       .arg(id_in_list(folders(kind).subtree_ids(id))),
                   {}, "list folder files");
-    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
+    return rows_of(q, [](const QSqlQuery& row) { return row_text(row, 0); });
 }
 
 std::vector<std::string> MediaRepository::delete_folder_tree(MediaKind kind, std::int64_t id)
@@ -307,7 +307,7 @@ std::unordered_set<std::string> MediaRepository::list_linked_filenames(MediaKind
                   "list linked filenames");
     std::unordered_set<std::string> out;
     while (q.next()) {
-        out.insert(q.value(0).toString().toStdString());
+        out.insert(row_text(q, 0));
     }
     return out;
 }
@@ -320,7 +320,7 @@ std::int64_t MediaRepository::add_folder_item(MediaKind kind,
         next_order(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id});
     exec(db_,
          in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) VALUES (?, ?, ?)"),
-         {static_cast<qint64>(folder_id), sql_text(filename), static_cast<qint64>(sort_order)},
+         {sql_id(folder_id), sql_text(filename), static_cast<qint64>(sort_order)},
          "add folder item");
     return db_.last_insert_id();
 }
@@ -331,8 +331,8 @@ std::vector<std::string> MediaRepository::list_folder_filenames(MediaKind kind,
     auto q = exec(db_,
                   in_items(kind, "SELECT filename FROM %1 "
                                  "WHERE folder_id = ? ORDER BY sort_order ASC, filename ASC"),
-                  {static_cast<qint64>(folder_id)}, "list folder items");
-    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
+                  {sql_id(folder_id)}, "list folder items");
+    return rows_of(q, [](const QSqlQuery& row) { return row_text(row, 0); });
 }
 
 void MediaRepository::reorder_folder_items(MediaKind kind,
@@ -370,14 +370,12 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
                         "set media file visible");
     // Into a folder: each at its end in turn.
     struct Adding {
-        qint64 folder;
         NextOrder next;
         QSqlQuery add;
     };
     std::optional<Adding> adding;
     if (folder_id) {
         adding.emplace(Adding{
-            static_cast<qint64>(*folder_id),
             NextOrder(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id}),
             prepare(db_,
                     in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) "
@@ -389,7 +387,7 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
         exec(show, {sql_text(filename)}, "set media file visible");
         if (adding) {
             exec(adding->add,
-                 {adding->folder, sql_text(filename), static_cast<qint64>(adding->next())},
+                 {sql_id(folder_id), sql_text(filename), static_cast<qint64>(adding->next())},
                  "add folder item");
         }
     }

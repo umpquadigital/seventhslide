@@ -13,8 +13,8 @@ namespace {
 [[nodiscard]] model::Folder folder_from_row(const QSqlQuery& q)
 {
     model::Folder f;
-    f.id = q.value(0).toLongLong();
-    f.name = q.value(1).toString().toStdString();
+    f.id = row_id(q);
+    f.name = row_text(q, 1);
     if (!q.value(2).isNull()) {
         f.parent_id = q.value(2).toLongLong();
     }
@@ -40,7 +40,7 @@ std::int64_t FolderTree::create(std::string_view name, std::optional<std::int64_
 bool FolderTree::rename(std::int64_t id, std::string_view name)
 {
     auto q = exec(db_, in_table(table_, "UPDATE %1 SET name = ? WHERE id = ?"),
-                  {sql_text(name), static_cast<qint64>(id)}, "rename folder");
+                  {sql_text(name), sql_id(id)}, "rename folder");
     return q.numRowsAffected() > 0;
 }
 
@@ -60,7 +60,7 @@ bool FolderTree::move(std::int64_t id, std::optional<std::int64_t> parent)
     }
     const auto sort_order = next_order(db_, {table_, "sort_order", "parent_id", parent});
     auto q = exec(db_, in_table(table_, "UPDATE %1 SET parent_id = ?, sort_order = ? WHERE id = ?"),
-                  {sql_id(parent), static_cast<qint64>(sort_order), static_cast<qint64>(id)}, "move folder");
+                  {sql_id(parent), static_cast<qint64>(sort_order), sql_id(id)}, "move folder");
     return q.numRowsAffected() > 0;
 }
 
@@ -74,7 +74,7 @@ std::optional<model::Folder> FolderTree::get(std::int64_t id) const
 {
     return first_row(
         exec(db_, in_table(table_, "SELECT id, name, parent_id FROM %1 WHERE id = ?"),
-             {static_cast<qint64>(id)}, "get folder"),
+             {sql_id(id)}, "get folder"),
         folder_from_row);
 }
 
@@ -107,13 +107,13 @@ std::vector<std::int64_t> FolderTree::subtree_ids(std::int64_t id) const
                                    "  UNION"
                                    "  SELECT f.id FROM %1 f JOIN tree ON f.parent_id = tree.id"
                                    ") SELECT id FROM tree"),
-                  {static_cast<qint64>(id)}, "folder descendants");
+                  {sql_id(id)}, "folder descendants");
     return rows_of(q, row_id);
 }
 
 bool FolderTree::remove(std::int64_t id)
 {
-    auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"), {static_cast<qint64>(id)},
+    auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"), {sql_id(id)},
                   "delete folder");
     return q.numRowsAffected() > 0;
 }

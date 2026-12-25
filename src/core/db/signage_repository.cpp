@@ -50,10 +50,10 @@ void read_stacks(const QVariant& stacks_text,
 [[nodiscard]] model::SignageProgram program_from_row(const QSqlQuery& q)
 {
     model::SignageProgram p;
-    p.id = q.value(0).toLongLong();
-    p.uid = q.value(1).toString().toStdString();
-    p.name = q.value(2).toString().toStdString();
-    p.time_zone = q.value(3).toString().toStdString();
+    p.id = row_id(q);
+    p.uid = row_text(q, 1);
+    p.name = row_text(q, 2);
+    p.time_zone = row_text(q, 3);
     read_stacks(q.value(4), q.value(5), p);
     p.stack_loops = model::stack_loops_from_json(parse_json_object(q.value(6).toString()));
     p.theme_priority = model::normalize_theme_priority(
@@ -66,12 +66,12 @@ void read_stacks(const QVariant& stacks_text,
 [[nodiscard]] model::SignageEntry entry_from_row(const QSqlQuery& q)
 {
     model::SignageEntry e;
-    e.id = q.value(0).toLongLong();
-    e.uid = q.value(1).toString().toStdString();
-    e.item_type = q.value(2).toString().toStdString();
+    e.id = row_id(q);
+    e.uid = row_text(q, 1);
+    e.item_type = row_text(q, 2);
     e.data = parse_json_object(q.value(3).toString());
-    e.starts_at = q.value(4).toString().toStdString();
-    e.ends_at = q.value(5).toString().toStdString();
+    e.starts_at = row_text(q, 4);
+    e.ends_at = row_text(q, 5);
     e.speed_ms = q.value(6).toLongLong();
     return e;
 }
@@ -79,17 +79,16 @@ void read_stacks(const QVariant& stacks_text,
 /// A machine from its machine_id, name, hardware and reported_at.
 [[nodiscard]] model::SignageMachine machine_from_row(const QSqlQuery& q)
 {
-    return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
+    return {row_text(q, 0), row_text(q, 1),
             model::MachineHardware::from_json(parse_json_object(q.value(2).toString())),
-            q.value(3).toString().toStdString()};
+            row_text(q, 3)};
 }
 
 /// A Send from its uid, machine_id, sent_at, sender, send and edition.
 [[nodiscard]] SignageSendRow send_from_row(const QSqlQuery& q)
 {
-    return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-            q.value(2).toString().toStdString(), q.value(3).toString().toStdString(),
-            q.value(4).toString().toStdString(), q.value(5).toString().toStdString()};
+    return {row_text(q, 0), row_text(q, 1), row_text(q, 2),
+            row_text(q, 3), row_text(q, 4), row_text(q, 5)};
 }
 
 /// What a program output's row keeps: everything but its id, which is the
@@ -147,8 +146,7 @@ std::vector<SignageProgramRow> SignageRepository::list_programs()
                   {}, "list programs");
     return rows_of(q, [](const QSqlQuery& row) {
         return SignageProgramRow{
-            row.value(0).toLongLong(), row.value(1).toString().toStdString(),
-            row.value(2).toString().toStdString(), row.value(3).toString().toStdString(),
+            row_id(row), row_text(row, 1), row_text(row, 2), row_text(row, 3),
             row.value(4).toBool(), row.value(5).toLongLong()};
     });
 }
@@ -173,14 +171,14 @@ std::optional<model::SignageProgram> SignageRepository::program_settings(std::in
     return first_row(exec(db_,
                           QStringLiteral("SELECT ") + k_program_columns
                               + QStringLiteral(" FROM signage_programs WHERE id = ?"),
-                          {static_cast<qint64>(id)}, "read a program"),
+                          {sql_id(id)}, "read a program"),
                      program_from_row);
 }
 
 bool SignageRepository::delete_program(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM signage_programs WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "delete a program");
+                  {sql_id(id)}, "delete a program");
     return q.numRowsAffected() > 0;
 }
 
@@ -188,7 +186,7 @@ void SignageRepository::set_column(std::int64_t id, const char* column, const QV
 {
     exec(db_,
          QStringLiteral("UPDATE signage_programs SET %1 = ? WHERE id = ?").arg(QLatin1String(column)),
-         {value, static_cast<qint64>(id)}, "set a program's setting");
+         {value, sql_id(id)}, "set a program's setting");
 }
 
 void SignageRepository::rename_program(std::int64_t id, std::string_view name)
@@ -236,7 +234,7 @@ std::set<std::string> SignageRepository::auto_send_programs()
                   "list the programs whose changes are sent by themselves");
     std::set<std::string> out;
     while (q.next()) {
-        out.insert(q.value(0).toString().toStdString());
+        out.insert(row_text(q, 0));
     }
     return out;
 }
@@ -267,7 +265,7 @@ void SignageRepository::save_outputs(std::int64_t program_id,
                                             "program_id <> ?"),
                              "check a program output's id");
         for (const auto& id : ids) {
-            exec(taken, {sql_text(id), static_cast<qint64>(program_id)}, "check a program output's id");
+            exec(taken, {sql_text(id), sql_id(program_id)}, "check a program output's id");
             if (taken.next()) {
                 throw std::invalid_argument("Another program's output has this id: " + id);
             }
@@ -278,9 +276,9 @@ void SignageRepository::save_outputs(std::int64_t program_id,
         auto q = exec(db_,
                       QStringLiteral("SELECT uid, id, order_num, data FROM signage_outputs "
                                      "WHERE program_id = ?"),
-                      {static_cast<qint64>(program_id)}, "read a program's outputs");
+                      {sql_id(program_id)}, "read a program's outputs");
         while (q.next()) {
-            had.emplace(q.value(0).toString().toStdString(),
+            had.emplace(row_text(q, 0),
                         Row{q.value(1).toLongLong(), q.value(2).toLongLong(), q.value(3).toString()});
         }
     }
@@ -290,7 +288,7 @@ void SignageRepository::save_outputs(std::int64_t program_id,
             "remove a program's output");
         for (const auto& [uid, row] : had) {
             if (!ids.contains(uid)) {
-                exec(remove_output, {static_cast<qint64>(row.id)}, "remove a program's output");
+                exec(remove_output, {sql_id(row.id)}, "remove a program's output");
             }
         }
     }
@@ -319,11 +317,11 @@ void SignageRepository::save_outputs(std::int64_t program_id,
         if (const auto it = had.find(oc.id); it != had.end()) {
             // Written only when it changed: a write marks it to sync.
             if (it->second.order != order || it->second.data != data) {
-                exec(update, {order, data, static_cast<qint64>(it->second.id)},
+                exec(update, {order, data, sql_id(it->second.id)},
                      "save a program's output");
             }
         } else {
-            exec(insert, {static_cast<qint64>(program_id), order, data, sql_text(oc.id)},
+            exec(insert, {sql_id(program_id), order, data, sql_text(oc.id)},
                  "add a program's output");
         }
     }
@@ -335,10 +333,10 @@ std::vector<model::OutputConfig> SignageRepository::load_outputs(std::int64_t pr
     auto q = exec(db_,
                   QStringLiteral("SELECT uid, data FROM signage_outputs WHERE program_id = ? "
                                  "ORDER BY order_num ASC, uid ASC"),
-                  {static_cast<qint64>(program_id)}, "load a program's outputs");
+                  {sql_id(program_id)}, "load a program's outputs");
     return rows_of(q, [](const QSqlQuery& row) {
         auto oc = model::OutputConfig::from_dict(parse_json_object(row.value(1).toString()));
-        oc.id = row.value(0).toString().toStdString();
+        oc.id = row_text(row, 0);
         return oc;
     });
 }
@@ -364,7 +362,7 @@ model::SignageEntry SignageRepository::insert_entry(std::int64_t program_id,
     exec(db_,
          QStringLiteral("INSERT INTO signage_entries (program_id, order_num, item_type, data, "
                         "starts_at, ends_at, speed_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"),
-         {static_cast<qint64>(program_id), static_cast<qint64>(order), sql_text(entry.item_type),
+         {sql_id(program_id), static_cast<qint64>(order), sql_text(entry.item_type),
           json_to_qstring(entry.data), sql_text(entry.starts_at), sql_text(entry.ends_at),
           static_cast<qint64>(std::max<std::int64_t>(entry.speed_ms, 0))},
          "add an entry");
@@ -378,7 +376,7 @@ model::SignageEntry SignageRepository::insert_entry(std::int64_t program_id,
 bool SignageRepository::remove_entry(std::int64_t entry_id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM signage_entries WHERE id = ?"),
-                  {static_cast<qint64>(entry_id)}, "remove an entry");
+                  {sql_id(entry_id)}, "remove an entry");
     return q.numRowsAffected() > 0;
 }
 
@@ -401,14 +399,14 @@ void SignageRepository::set_entry_times(std::int64_t entry_id,
                                         std::string_view ends_at)
 {
     exec(db_, QStringLiteral("UPDATE signage_entries SET starts_at = ?, ends_at = ? WHERE id = ?"),
-         {sql_text(starts_at), sql_text(ends_at), static_cast<qint64>(entry_id)},
+         {sql_text(starts_at), sql_text(ends_at), sql_id(entry_id)},
          "set an entry's times");
 }
 
 void SignageRepository::set_entry_speed(std::int64_t entry_id, std::int64_t speed_ms)
 {
     exec(db_, QStringLiteral("UPDATE signage_entries SET speed_ms = ? WHERE id = ?"),
-         {static_cast<qint64>(std::max<std::int64_t>(speed_ms, 0)), static_cast<qint64>(entry_id)},
+         {static_cast<qint64>(std::max<std::int64_t>(speed_ms, 0)), sql_id(entry_id)},
          "set an entry's speed");
 }
 
@@ -417,7 +415,7 @@ std::optional<model::SignageEntry> SignageRepository::get_entry(std::int64_t pro
     return first_row(exec(db_,
                           QStringLiteral("SELECT ") + k_entry_columns
                               + QStringLiteral(" FROM signage_entries WHERE id = ? AND program_id = ?"),
-                          {static_cast<qint64>(entry_id), static_cast<qint64>(program_id)},
+                          {sql_id(entry_id), sql_id(program_id)},
                           "read an entry"),
                      entry_from_row);
 }
@@ -428,7 +426,7 @@ std::vector<model::SignageEntry> SignageRepository::list_entries(std::int64_t pr
                   QStringLiteral("SELECT ") + k_entry_columns
                       + QStringLiteral(" FROM signage_entries WHERE program_id = ? "
                                        "ORDER BY order_num ASC, uid ASC"),
-                  {static_cast<qint64>(program_id)}, "list a program's entries");
+                  {sql_id(program_id)}, "list a program's entries");
     return rows_of(q, entry_from_row);
 }
 
@@ -476,7 +474,7 @@ std::vector<std::string> SignageRepository::machines_with_rows()
                                  "UNION SELECT machine_id FROM signage_sends "
                                  "ORDER BY machine_id"),
                   {}, "list the machines with rows");
-    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
+    return rows_of(q, [](const QSqlQuery& row) { return row_text(row, 0); });
 }
 
 void SignageRepository::forget_machine(std::string_view machine_id)
@@ -547,7 +545,7 @@ std::vector<nlohmann::json> SignageRepository::load_machine_destinations(std::st
         if (!record.is_object()) {
             continue;
         }
-        record["id"] = q.value(0).toString().toStdString();
+        record["id"] = row_text(q, 0);
         out.push_back(std::move(record));
     }
     // In the order they were put in, then by label and id: alike on every
@@ -588,10 +586,10 @@ std::map<std::string, std::string> SignageRepository::load_routes(std::int64_t p
                   QStringLiteral("SELECT r.destination, o.uid FROM signage_routes r "
                                  "JOIN signage_outputs o ON o.id = r.output_id "
                                  "WHERE r.program_id = ? AND r.machine_id = ?"),
-                  {static_cast<qint64>(program_id), sql_text(machine_id)}, "load a program's routes");
+                  {sql_id(program_id), sql_text(machine_id)}, "load a program's routes");
     std::map<std::string, std::string> out;
     while (q.next()) {
-        out.emplace(q.value(0).toString().toStdString(), q.value(1).toString().toStdString());
+        out.emplace(row_text(q, 0), row_text(q, 1));
     }
     return out;
 }
@@ -600,12 +598,12 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
                                    const std::map<std::string, std::string>& routes)
 {
     // The program's outputs, by id.
-    std::map<std::string, qint64, std::less<>> outputs;
+    std::map<std::string, std::int64_t, std::less<>> outputs;
     {
         auto q = exec(db_, QStringLiteral("SELECT uid, id FROM signage_outputs WHERE program_id = ?"),
-                      {static_cast<qint64>(program_id)}, "find a program's outputs");
+                      {sql_id(program_id)}, "find a program's outputs");
         while (q.next()) {
-            outputs.emplace(q.value(0).toString().toStdString(), q.value(1).toLongLong());
+            outputs.emplace(row_text(q, 0), q.value(1).toLongLong());
         }
     }
     for (const auto& [destination, output] : routes) {
@@ -628,7 +626,7 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
                              "clear a program's route");
         for (const auto& destination : gone) {
             exec(clear,
-                 {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination)},
+                 {sql_id(program_id), sql_text(machine_id), sql_text(destination)},
                  "clear a program's route");
         }
     }
@@ -641,8 +639,8 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
                        "set a program's route");
     for (const auto& [destination, output] : routes) {
         exec(set,
-             {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination),
-              outputs.find(output)->second},
+             {sql_id(program_id), sql_text(machine_id), sql_text(destination),
+              sql_id(outputs.find(output)->second)},
              "set a program's route");
     }
     tx.commit();
@@ -673,14 +671,14 @@ std::map<std::string, nlohmann::json> SignageRepository::load_sources(std::int64
 {
     auto q = exec(db_,
                   QStringLiteral("SELECT source, data FROM signage_sources WHERE program_id = ? AND machine_id = ?"),
-                  {static_cast<qint64>(program_id), sql_text(machine_id)}, "load a machine's sources");
+                  {sql_id(program_id), sql_text(machine_id)}, "load a machine's sources");
     std::map<std::string, nlohmann::json> out;
     while (q.next()) {
         // A row of no shape (another build's, come by sync) sets nothing.
         const auto data = parse_json_object(q.value(1).toString());
         auto source = json::str_or(data, "source");
         auto shows = json::object_or_empty(data, "shows");
-        if (!shows.empty() && q.value(0).toString().toStdString() == crypto::sha256_hex(source)) {
+        if (!shows.empty() && row_text(q, 0) == crypto::sha256_hex(source)) {
             out.emplace(std::move(source), std::move(shows));
         }
     }
@@ -694,7 +692,7 @@ void SignageRepository::set_source(std::int64_t program_id, std::string_view mac
     if (!data.is_object()) {
         exec(db_,
              QStringLiteral("DELETE FROM signage_sources WHERE program_id = ? AND machine_id = ? AND source = ?"),
-             {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(key)},
+             {sql_id(program_id), sql_text(machine_id), sql_text(key)},
              "clear a machine's source");
         return;
     }
@@ -702,7 +700,7 @@ void SignageRepository::set_source(std::int64_t program_id, std::string_view mac
          QStringLiteral("INSERT INTO signage_sources (program_id, machine_id, source, data) VALUES (?, ?, ?, ?) "
                         "ON CONFLICT(program_id, machine_id, source) DO UPDATE SET data = excluded.data "
                         "WHERE data IS NOT excluded.data"),
-         {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(key),
+         {sql_id(program_id), sql_text(machine_id), sql_text(key),
           json_to_qstring(nlohmann::json{{"source", source}, {"shows", data}})},
          "set a machine's source");
 }

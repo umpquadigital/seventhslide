@@ -22,7 +22,7 @@
 
 namespace seventhslide::db {
 
-/// An optional id as a bind value: NULL when absent.
+/// An id as a bind value; NULL for an optional one that is absent.
 [[nodiscard]] inline QVariant sql_id(std::optional<std::int64_t> id)
 {
     return id ? QVariant(static_cast<qint64>(*id)) : QVariant();
@@ -128,6 +128,12 @@ template <class Read>
 [[nodiscard]] inline std::int64_t row_id(const QSqlQuery& row)
 {
     return row.value(0).toLongLong();
+}
+
+/// A column as UTF-8 text; empty for NULL.
+[[nodiscard]] inline std::string row_text(const QSqlQuery& row, int column)
+{
+    return row.value(column).toString().toStdString();
 }
 
 /// ``(1,2,3)`` for an SQL ``IN`` list. Integers straight from the database,

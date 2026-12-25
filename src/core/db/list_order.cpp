@@ -152,7 +152,7 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
                           .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
                       {sql_id(list.parent)}, "reorder");
         while (q.next()) {
-            numbers.emplace(q.value(0).toLongLong(), q.value(1).toLongLong());
+            numbers.emplace(row_id(q), q.value(1).toLongLong());
         }
     }
     std::vector<std::int64_t> rows;
@@ -170,7 +170,7 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
                        "reorder");
     for (std::size_t i = 0; i < rows.size(); ++i) {
         if (wanted[i] != now[i]) {
-            exec(set, {static_cast<qint64>(wanted[i]), static_cast<qint64>(rows[i])}, "reorder");
+            exec(set, {static_cast<qint64>(wanted[i]), sql_id(rows[i])}, "reorder");
         }
     }
     tx.commit();
@@ -194,8 +194,7 @@ void space_out(Database& db, const OrderedList& list)
                            .arg(sql_text(list.table), sql_text(list.order_column)),
                        "space out a list");
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        exec(set, {static_cast<qint64>(static_cast<std::int64_t>(i) * k_order_gap),
-                   static_cast<qint64>(ids[i])},
+        exec(set, {static_cast<qint64>(static_cast<std::int64_t>(i) * k_order_gap), sql_id(ids[i])},
              "space out a list");
     }
 }
