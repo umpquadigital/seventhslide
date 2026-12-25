@@ -4,7 +4,6 @@ set_source_files_properties(
     Style.qml
     Modals.qml
     ContentTypes.qml
-    TransitionKinds.qml
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 )
 
@@ -22,7 +21,6 @@ qt_add_qml_module(seventhslide_ui
         AlreadyRunning.qml
         Style.qml
         ContentTypes.qml
-        TransitionKinds.qml
         controls/AppButton.qml
         controls/FocusRing.qml
         controls/HintTip.qml

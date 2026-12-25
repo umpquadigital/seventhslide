@@ -28,6 +28,18 @@ Row {
         { value: "cover", label: qsTr("Cover") },
         { value: "reveal", label: qsTr("Reveal") }
     ]
+    /// Where a moving one comes from.
+    readonly property var directions: [
+        { value: "right", label: qsTr("From right") },
+        { value: "left", label: qsTr("From left") },
+        { value: "up", label: qsTr("From top") },
+        { value: "down", label: qsTr("From bottom") }
+    ]
+    /// Whether ``type`` moves, and so has a side it comes from (Zoom grows
+    /// from the middle).
+    function moves(type) {
+        return ["push", "wipe", "split", "cover", "reveal"].indexOf(String(type)) >= 0
+    }
     /// Set the slide's transition to what it is with ``changes`` ({type, ms, all, direction}).
     function setSlide(changes) {
         const t = Object.assign({ type: String(tab.bg.slide_transition_type),
@@ -68,9 +80,9 @@ Row {
             RibbonDropdown {
                 objectName: "ribbonSlideDirection"
                 label: qsTr("Direction")
-                enabled: TransitionKinds.moves(tab.bg.slide_transition_type)
+                enabled: tab.moves(tab.bg.slide_transition_type)
                 fieldWidth: 114
-                options: TransitionKinds.directions
+                options: tab.directions
                 value: String(tab.bg.slide_transition_direction)
                 onPicked: v => tab.setSlide({ direction: v })
             }
@@ -139,9 +151,9 @@ Row {
             RibbonDropdown {
                 objectName: "ribbonSlideChangeDirection"
                 label: qsTr("Direction")
-                enabled: TransitionKinds.moves(tab.dialog.contextTransition.type)
+                enabled: tab.moves(tab.dialog.contextTransition.type)
                 fieldWidth: 120
-                options: TransitionKinds.directions
+                options: tab.directions
                 value: String(tab.dialog.contextTransition.direction)
                 onPicked: v => tab.setContext({ direction: v })
             }
