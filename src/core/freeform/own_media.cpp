@@ -298,18 +298,17 @@ void note_own_media(const nlohmann::json& doc, std::set<std::string, std::less<>
     });
 }
 
-int remove_unnamed_own_media(const fs::path& media_root, std::string_view owner,
-                             const std::set<std::string, std::less<>>& named)
+void remove_unnamed_own_media(const fs::path& media_root, std::string_view owner,
+                              const std::set<std::string, std::less<>>& named)
 {
     if (media_root.empty() || !is_own_media_part(owner)) {
-        return 0;
+        return;
     }
     const auto dir = own_media_dir(media_root, owner);
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) {
-        return 0;
+        return;
     }
-    int removed = 0;
     const std::string place_prefix = std::string(owner) + "/";
     for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator();
          it.increment(ec)) {
@@ -318,13 +317,12 @@ int remove_unnamed_own_media(const fs::path& media_root, std::string_view owner,
             continue;
         }
         std::error_code remove_ec;
-        if (it->is_regular_file(remove_ec) && fs::remove(it->path(), remove_ec)) {
-            ++removed;
+        if (it->is_regular_file(remove_ec)) {
+            fs::remove(it->path(), remove_ec);
         }
     }
     // Gone once nothing is in it; a folder still holding something stays.
     fs::remove(dir, ec);
-    return removed;
 }
 
 }  // namespace seventhslide::freeform

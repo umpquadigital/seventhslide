@@ -164,12 +164,8 @@ void Editor::select_all_slides()
 
 void Editor::pick_current_cue()
 {
-    if (!doc_.line_control) {
-        cue_index_ = -1;
-        return;
-    }
     const auto* deck = current_deck();
-    if (!deck) {
+    if (!deck || !doc_.line_control) {
         return;
     }
     const int cues = static_cast<int>(doc_.cues.size());

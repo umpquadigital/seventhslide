@@ -75,8 +75,6 @@ inline constexpr CanvasSize k_max_canvas{7680, 4320};
 /// How a layout authored on one canvas lands on another.
 class CanvasMapping {
 public:
-    constexpr CanvasMapping() noexcept = default;
-
     /// Positions and extents per axis; type by the smaller axis factor. The
     /// mapping a layout gets when it paints on another output.
     [[nodiscard]] static CanvasMapping stretch(CanvasSize from, CanvasSize to) noexcept
@@ -139,9 +137,9 @@ private:
         return {static_cast<double>(t.width) / f.width, static_cast<double>(t.height) / f.height};
     }
 
-    double sx_ = 1.0;
-    double sy_ = 1.0;
-    double type_ = 1.0;
+    double sx_;
+    double sy_;
+    double type_;
 };
 
 }  // namespace seventhslide::geom

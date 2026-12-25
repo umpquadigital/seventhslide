@@ -275,6 +275,13 @@ TEST_CASE("Editor rename_field rewrites every token and carries the value", "[fr
     REQUIRE(ed.set_text(ed.selected_id(), "{title} — {title}\n{-title}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
 
+    // A name no token can have, on either side, changes nothing.
+    const auto before = ed.document();
+    CHECK_FALSE(ed.rename_field("title", "Bad"));
+    CHECK_FALSE(ed.rename_field("Title", "fine"));
+    CHECK_FALSE(ed.delete_field("Title"));
+    CHECK(ed.document() == before);
+
     REQUIRE(ed.rename_field("title", "header"));
     const auto& text = ed.document().decks[0].slides[0].objects[0].text;
     REQUIRE(text == "{header} — {header}\n{-header}");
@@ -596,7 +603,12 @@ TEST_CASE("Editor delete_cue is blocked when it would orphan a slide", "[freefor
     REQUIRE(ed.can_delete_cue());
     REQUIRE(ed.delete_cue());
     REQUIRE(ed.document().cues.size() == 2);
+    // The cue that took its place is selected, or the last one left.
+    CHECK(ed.cue_index() == 1);
     REQUIRE_FALSE(ed.can_delete_cue());
+    REQUIRE(ed.insert_cue("last"));
+    REQUIRE(ed.delete_cue());
+    CHECK(ed.cue_index() == 1);
 }
 
 TEST_CASE("Editor turns line control off only with a flatten", "[freeform][editor]")

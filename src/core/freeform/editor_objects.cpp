@@ -87,9 +87,6 @@ EditResult Editor::copy_selected()
 
 EditResult Editor::copy_slides()
 {
-    if (current_slide() == nullptr) {
-        return EditResult::fail("no slide selected");
-    }
     auto clip = freeform::copy_slides(doc_, output_id_, range_first_, range_last_);
     if (clip.entries.empty()) {
         return EditResult::fail("no slide selected");

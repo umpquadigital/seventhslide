@@ -204,18 +204,11 @@ int count_field_usage(const Document& doc, std::string_view name)
     return count;
 }
 
-int rewrite_field_token(Document& doc, std::string_view old_name, std::string_view new_name)
+void rewrite_field_token(Document& doc, std::string_view old_name, std::string_view new_name)
 {
-    if (!is_valid_field_name(old_name)) {
-        return 0;
-    }
-    if (!new_name.empty() && !is_valid_field_name(new_name)) {
-        return 0;
-    }
     // The cues as they were, so each linked box's styling of one can follow
     // its new text.
     const std::vector<Cue> before = doc.line_control ? doc.cues : std::vector<Cue>{};
-    int changed = 0;
     for_each_document_text(doc, [&](std::string& text) {
         std::string next;
         std::size_t pos = 0;
@@ -228,7 +221,6 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
                 next += field_token(new_name, hide);
             }
             pos = e;
-            ++changed;
         });
         if (pos > 0) {
             next.append(text, pos);
@@ -240,7 +232,6 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
             carry_cue_overlays(doc, before[i], doc.cues[i]);
         }
     }
-    return changed;
 }
 
 void prune_invalid_fields(Document& doc)
