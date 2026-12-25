@@ -15,8 +15,8 @@
 
 #include <QSqlQuery>
 #include <QString>
+#include <QtGlobal>
 
-#include <cstdlib>
 #include <filesystem>
 #include <sstream>
 #include <string>
@@ -98,17 +98,11 @@ std::string schema_shape(Database& db)
 }
 
 /// The schema every library has, checked in. Rewritten from a new library
-/// when SEVENTHSLIDE_UPDATE_SCHEMA is set: for a change made on purpose, whose
+/// when SEVENTHSLIDE_UPDATE_SCHEMA is 1: for a change made on purpose, whose
 /// diff is then reviewed with it.
 std::filesystem::path golden_schema_file()
 {
     return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "schema" / "library.txt";
-}
-
-[[nodiscard]] bool update_golden_schema()
-{
-    const char* v = std::getenv("SEVENTHSLIDE_UPDATE_SCHEMA");
-    return v != nullptr && v[0] != '\0' && std::string(v) != "0";
 }
 
 }  // namespace
@@ -118,7 +112,7 @@ TEST_CASE("A new library has the schema in fixtures/schema", "[db][schema]")
     Database db = memory_library();
     const std::string shape = schema_shape(db);
     const auto file = golden_schema_file();
-    if (update_golden_schema()) {
+    if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_SCHEMA") != 0) {
         std::filesystem::create_directories(file.parent_path());
         write_file_bytes(file, shape);
     }

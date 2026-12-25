@@ -6,9 +6,10 @@
 #include <seventhslide/remote/remote_access.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 
+#include <QtGlobal>
+
 #include <algorithm>
 #include <chrono>
-#include <cstdlib>
 #include <filesystem>
 #include <regex>
 #include <set>
@@ -372,14 +373,13 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
 namespace {
 
 /// ``built`` is what fixtures/remote/``name`` holds, checked in. Rewritten
-/// from the tables when SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA is set: for a change
+/// from the tables when SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA is 1: for a change
 /// made on purpose, whose diff is then reviewed with it.
 void check_golden(const char* name, const nlohmann::json& built)
 {
     const auto file = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "remote" / name;
     const std::string text = built.dump(2) + "\n";
-    const char* update = std::getenv("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA");
-    if (update != nullptr && update[0] != '\0' && std::string(update) != "0") {
+    if (qEnvironmentVariableIntValue("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA") != 0) {
         seventhslide::test::write_file(file, text);
         return;
     }
