@@ -50,16 +50,17 @@ public:
 
     /// Copy output ``output_id``'s background theme ``theme_id`` into a slide
     /// of the document whose files ``owner`` has. ``done`` runs at once when
-    /// nothing needs copying, else once the copy is in.
+    /// nothing needs copying, or the theme or its file is gone, else once the
+    /// copy is in.
     void copy(std::string_view output_id, std::string_view theme_id, std::string owner,
               Done done);
 
     /// ``doc`` with every picture or video a theme owns that its slides'
     /// backgrounds name (``/static/theme_backgrounds/...``, as a conversion
     /// names them) copied into ``owner``'s files, the slides naming the copy.
-    /// ``done(doc, errors)`` runs at once when there is none, else once all
-    /// are in; a file that would not copy leaves its slides with no
-    /// background.
+    /// ``done(doc, errors)`` runs at once when none is there to copy, else
+    /// once all are in; a file that is gone, or would not copy, leaves its
+    /// slides with no background.
     void own_theme_files(freeform::Document doc, std::string owner,
                          std::function<void(freeform::Document, QStringList)> done);
 
