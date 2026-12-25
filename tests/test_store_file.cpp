@@ -121,7 +121,8 @@ TEST_CASE("A store file whose own reader finds it damaged is never written over"
     const auto problem = file.take_problem_to_tell();
     REQUIRE(problem.has_value());
     CHECK(problem->state == State::Damaged);
-    CHECK(problem->bytes == "not a key");
+    // Its bytes are given to whoever reads it, and not kept.
+    CHECK(problem->bytes.empty());
 }
 
 TEST_CASE("A JSON store file whose owner finds it damaged is never written over",
@@ -189,7 +190,7 @@ TEST_CASE("A store file's problem is told once, and again only after it was put 
     const auto first = file.take_problem_to_tell();
     REQUIRE(first.has_value());
     CHECK(first->state == State::Damaged);
-    CHECK(first->bytes == "{");
+    CHECK_FALSE(first->error.empty());
     CHECK_FALSE(file.take_problem_to_tell().has_value());
     // Read again, still damaged: not told again.
     CHECK(file.read().state == State::Damaged);
@@ -203,5 +204,7 @@ TEST_CASE("A store file's problem is told once, and again only after it was put 
     CHECK(file.read().state == State::Damaged);
     const auto second = file.take_problem_to_tell();
     REQUIRE(second.has_value());
-    CHECK(second->bytes == "[");
+    CHECK(second->state == State::Damaged);
+    CHECK_FALSE(second->error.empty());
+    CHECK(second->error != first->error);
 }

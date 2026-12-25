@@ -43,8 +43,7 @@ struct StoreFileRead {
     };
 
     State state = State::Missing;
-    /// The file's bytes, as found, when it was read (``Read``, ``Damaged``):
-    /// a damaged file's, to keep a copy aside.
+    /// ``read``: the file's bytes, as found (``Read``, ``Damaged``).
     std::string bytes;
     /// ``JsonStoreFile``: the file's object when ``Read``; an empty object
     /// otherwise.
@@ -81,8 +80,8 @@ public:
     [[nodiscard]] const std::filesystem::path& path() const noexcept { return file_; }
 
     /// Read the file: ``Missing``, ``Unreadable`` or ``Read`` with its bytes.
-    /// What it found is kept until the next read: ``write`` and
-    /// ``refusing`` follow it.
+    /// What it found, but for the bytes, is kept until the next read:
+    /// ``write`` and ``refusing`` follow it.
     [[nodiscard]] StoreFileRead read() const;
     /// The bytes the last read found are not what the file holds: it is
     /// ``Damaged``, for ``why`` (for the log), until a later read.
@@ -107,12 +106,12 @@ public:
     /// last read found when that was unreadable or damaged, the first time
     /// it is asked for; nothing after that, nor while the file is fine or not
     /// yet read. Once a read finds the file fine, a problem found later is
-    /// told again.
+    /// told again. Its bytes are not in it.
     [[nodiscard]] std::optional<StoreFileRead> take_problem_to_tell() const;
 
 private:
     std::filesystem::path file_;
-    /// What the last read found; none before the first.
+    /// What the last read found, but for its bytes; none before the first.
     mutable std::optional<StoreFileRead> last_;
     /// Whether ``take_problem_to_tell`` gave out the problem found since the
     /// file was last found fine.
