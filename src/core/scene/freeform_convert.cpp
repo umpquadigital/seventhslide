@@ -31,22 +31,6 @@ namespace {
         && util::is_space(sp.text.front());
 }
 
-[[nodiscard]] bool span_ends_space(const model::TextSpan& sp) noexcept
-{
-    return !sp.text.empty()
-        && util::is_space(sp.text.back());
-}
-
-void strip_leading_spaces(std::string& text)
-{
-    std::size_t i = 0;
-    while (i < text.size()
-           && util::is_space(text[i])) {
-        ++i;
-    }
-    text.erase(0, i);
-}
-
 /// A verse number's margin paints instead of the space after it, which its
 /// cue's text still has (``TextStyle::margin_for_space``).
 void keep_margin_spaces(model::RichLine& rich)
@@ -58,69 +42,50 @@ void keep_margin_spaces(model::RichLine& rich)
     }
 }
 
-void merge_continue_line(model::RichLine& dest, model::RichLine src)
+void append_runs(model::RichLine& line, const model::RichLine& runs)
 {
-    if (src.empty()) {
-        return;
-    }
-    if (dest.empty()) {
-        dest = std::move(src);
-        return;
-    }
-    if (span_ends_space(dest.back()) && span_starts_space(src.front())) {
-        strip_leading_spaces(src.front().text);
-        if (src.front().text.empty()) {
-            src.erase(src.begin());
-        }
-    } else if (!span_ends_space(dest.back()) && !src.empty()
-               && !span_starts_space(src.front())) {
-        if (dest.back().style == src.front().style) {
-            dest.back().text.push_back(' ');
-        } else {
-            dest.push_back(model::TextSpan{" ", {}});
-        }
-    }
-    if (src.empty()) {
-        return;
-    }
-    if (dest.back().style == src.front().style) {
-        dest.back().text += src.front().text;
-        dest.insert(dest.end(), src.begin() + 1, src.end());
-    } else {
-        dest.insert(dest.end(), src.begin(), src.end());
+    for (const auto& run : runs) {
+        model::append_styled(line, run.text, run.style);
     }
 }
 
-/// Add one laid-out line to ``lines``, the spaces its margins stand for kept. A
-/// soft-wrap continuation joins the last line kept instead of starting one.
-void append_scene_line(std::vector<model::RichLine>& lines, model::RichLine rich,
-                       const SceneTextLine& source, const SceneTextContent& text)
+/// ``row``, the next of the rows ``line`` was wrapped into, back onto it. No row
+/// starts or ends with a space: the one between the two is in neither.
+void join_wrapped_row(model::RichLine& line, const model::RichLine& row)
 {
+    if (!line.empty() && !row.empty()) {
+        const auto style = line.back().style == row.front().style ? row.front().style : model::TextStyle{};
+        model::append_styled(line, " ", style);
+    }
+    append_runs(line, row);
+}
+
+/// Add the laid-out ``line`` to ``lines``, the spaces its margins stand for kept. A
+/// soft-wrap continuation joins the last line kept instead of starting one.
+/// ``styled``: some line of its text has a style of its own.
+void append_scene_line(std::vector<model::RichLine>& lines, const SceneTextLine& line,
+                       const SceneTextBoxStyle& box, bool styled)
+{
+    auto rich = line.runs;
     // A line with a style of its own takes nothing from its box (``styled_line``),
     // and rows joined back into a line become one: all of them carry it.
-    const bool styled = std::ranges::any_of(text.lines, [](const SceneTextLine& line) {
-        return std::ranges::any_of(line.runs,
-                                   [](const auto& run) { return run.style.has_inline_style(); });
-    });
     if (styled) {
         for (auto& run : rich) {
-            run.style.bold = run.style.bold || text.box.bold;
-            run.style.italic = run.style.italic || text.box.italic;
+            run.style.bold = run.style.bold || box.bold;
+            run.style.italic = run.style.italic || box.italic;
         }
     }
     keep_margin_spaces(rich);
-    if (source.wrap_kept && !lines.empty()) {
+    if (line.wrap_kept && !lines.empty()) {
         // A break of its own, its space kept so the text still reads as the cue.
         if (!lines.back().empty()) {
             model::append_styled(lines.back(), " ", lines.back().back().style);
         }
         lines.push_back(std::move(rich));
-    } else if (source.wrap_in_word && !lines.empty()) {
-        for (const auto& span : rich) {
-            model::append_styled(lines.back(), span.text, span.style);
-        }
-    } else if (source.wrap_continue && !lines.empty()) {
-        merge_continue_line(lines.back(), std::move(rich));
+    } else if (line.wrap_in_word && !lines.empty()) {
+        append_runs(lines.back(), rich);
+    } else if (line.wrap_continue && !lines.empty()) {
+        join_wrapped_row(lines.back(), rich);
     } else {
         lines.push_back(std::move(rich));
     }
@@ -156,6 +121,7 @@ void apply_frame(freeform::Object& obj, const canvas::Object& painted)
     obj.effects = painted.effects;
 }
 
+/// ``box``, but for the type its words are set in.
 void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
 {
     // The body box's rectangle is its words'; the element's is that plus
@@ -170,14 +136,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.line = box.line;
     obj.effects = box.effects;
     obj.opacity = box.opacity;
-    obj.font_family = box.font_family;
-    obj.font_size = box.font_size;
-    obj.font_color = box.color;
-    obj.bold = box.bold;
-    obj.italic = box.italic;
-    obj.underline = box.underline;
     obj.text_align = box.align;
-    canvas::fill_type_defaults(obj);
     obj.vertical_align = map_valign(box.valign);
     obj.line_height = box.line_height > 0 ? box.line_height : 1.2;
     obj.line_gap = 0;
@@ -199,6 +158,10 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
 {
     const bool follow_lines = std::ranges::any_of(
         text.lines, [](const SceneTextLine& line) { return line.role != SceneLineRole::Normal; });
+    const bool styled = std::ranges::any_of(text.lines, [](const SceneTextLine& line) {
+        return std::ranges::any_of(line.runs,
+                                   [](const auto& run) { return run.style.has_inline_style(); });
+    });
     std::vector<model::RichLine> lines;
     lines.reserve(text.lines.size());
     for (const auto& line : text.lines) {
@@ -207,7 +170,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
         if (follow_lines && line.role != SceneLineRole::Active) {
             continue;
         }
-        append_scene_line(lines, line.runs, line, text);
+        append_scene_line(lines, line, text.box, styled);
     }
     return model::format_markup_lines(lines);
 }
@@ -261,27 +224,11 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     return obj;
 }
 
-/// The body box fades with the slide; every other element carries its own
-/// transition on the object.
-void apply_content_transition(freeform::Object& obj, const model::Transition& spec)
+void apply_transition(freeform::Object& obj, const model::Transition& spec)
 {
     if (spec.plays()) {
         obj.transition = spec;
     }
-}
-
-/// Indicator element id -> its element's object: what it shows and its label
-/// gap, which the painted box does not carry.
-[[nodiscard]] std::map<std::string, const canvas::Object*> indicators_of(
-    const std::vector<theme::Element>& elements)
-{
-    std::map<std::string, const canvas::Object*> out;
-    for (const auto& el : elements) {
-        if (el.object.type == freeform::ObjectType::Indicator) {
-            out.emplace(el.object.id, &el.object);
-        }
-    }
-    return out;
 }
 
 /**
@@ -290,24 +237,26 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
  *
  * Theme chrome (copyright, reference, indicator and clock) is canvas objects on
  * the frame, exactly like a Freeform document's own, so snapshotting them is a
- * straight translation. Indicators are matched
- * back to their theme element (``indicators``) so they stay live in the
- * saved document instead of freezing to the labels this one slide happened to
- * show.
+ * straight translation. Indicators are matched back to their element among
+ * the theme's ``elements``, which has what the painted box does not carry, so
+ * they stay live in the saved document instead of freezing to the labels this
+ * one slide happened to show.
  */
 [[nodiscard]] std::optional<freeform::Object> object_from_scene(
-    freeform::Document& doc, const SceneObject& so,
-    const std::map<std::string, const canvas::Object*>& indicators)
+    freeform::Document& doc, const SceneObject& so, const std::vector<theme::Element>& elements)
 {
     freeform::Object obj;
     if (so.text) {
         const auto& box = *so.text;
-        if (const auto el = indicators.find(so.id); el != indicators.end()) {
+        const auto el = std::ranges::find_if(elements, [&](const theme::Element& each) {
+            return each.object.type == freeform::ObjectType::Indicator && each.object.id == so.id;
+        });
+        if (el != elements.end()) {
             obj.type = freeform::ObjectType::Indicator;
-            obj.indicator_shows = el->second->indicator_shows;
-            obj.indicator_label = el->second->indicator_label;
-            obj.indicator_fallback = el->second->indicator_fallback;
-            obj.indicator_gap = el->second->indicator_gap;
+            obj.indicator_shows = el->object.indicator_shows;
+            obj.indicator_label = el->object.indicator_label;
+            obj.indicator_fallback = el->object.indicator_fallback;
+            obj.indicator_gap = el->object.indicator_gap;
             apply_overlay_style(obj, box);
         } else {
             obj.type = freeform::ObjectType::Text;
@@ -326,9 +275,7 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
     }
     // The id is this document's.
     obj.id = freeform::alloc_id(doc, 'o');
-    if (so.transition.plays()) {
-        obj.transition = so.transition;
-    }
+    apply_transition(obj, so.transition);
     return obj;
 }
 
@@ -354,10 +301,7 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
     obj.id = freeform::alloc_id(doc, 'o');
     obj.type = freeform::ObjectType::Shape;
     obj.fill.color = "#000000";
-    obj.x = picture.x;
-    obj.y = picture.y;
-    obj.w = picture.w;
-    obj.h = picture.h;
+    static_cast<canvas::BoxRect&>(obj) = picture;
     return obj;
 }
 
@@ -466,6 +410,9 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
 {
     freeform::Document doc;
     doc.name = opts.name.empty() ? "Untitled" : opts.name;
+    if (built.outputs.empty()) {
+        return doc;
+    }
     doc.line_control = true;
 
     // A passage's cues carry their verse. Its lines name it (``3:16``) and the
@@ -497,7 +444,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                 cue.text = std::string(lead->rest);
                 cue.show_ref = show_refs;
             }
-        } else if (!built.outputs.empty()) {
+        } else {
             const auto& rt = built.outputs.front();
             if (i < rt.verse_indices.size()) {
                 const int vi = rt.verse_indices[i];
@@ -550,10 +497,8 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             req.extras.values = opts.values;
             const auto frame = build_scene_frame(req);
             const auto& theme = rt.theme_for_slide(s);
-            const auto element_ctx = built.kind == build::BuildKind::Bible
-                                         ? theme::ElementContext::Bible
-                                         : song_slide_context(rt, s);
-            const auto indicators = indicators_of(theme.elements.at(element_ctx));
+            const auto& elements = theme.elements.at(bible ? theme::ElementContext::Bible
+                                                           : song_slide_context(rt, s));
             // In the order the frame paints them, so each keeps its place in
             // the stack whatever z its theme element had.
             int z = 0;
@@ -562,25 +507,25 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                 switch (step.part) {
                 case PaintPart::Body:
                     obj = text_from_scene(doc, *frame.text);
-                    // An output that showed the song's chords keeps showing them.
-                    if (built.kind == build::BuildKind::Song) {
-                        obj->show_chords = theme.song.show_chords;
-                        obj->chords = theme.song.chords;
-                    }
-                    // How its verse numbers look, shown here or for when they are.
-                    if (built.kind == build::BuildKind::Bible) {
+                    if (bible) {
+                        // How its verse numbers look, shown here or for when they are.
                         obj->verse_ref_look = model::format_inline_markup(
                             {model::TextSpan{.text = "0",
                                              .style = build::bible_citation_look(theme)}});
+                    } else {
+                        // An output that showed the song's chords keeps showing them.
+                        obj->show_chords = theme.song.show_chords;
+                        obj->chords = theme.song.chords;
                     }
-                    apply_content_transition(*obj, frame.content_transition);
+                    // The body box fades with the slide.
+                    apply_transition(*obj, frame.content_transition);
                     break;
                 case PaintPart::TitleBox:
                     obj = text_from_overlay(doc, frame.overlay.boxes[step.index]);
-                    apply_content_transition(*obj, frame.content_transition);
+                    apply_transition(*obj, frame.content_transition);
                     break;
                 case PaintPart::Object:
-                    obj = object_from_scene(doc, frame.objects[step.index], indicators);
+                    obj = object_from_scene(doc, frame.objects[step.index], elements);
                     break;
                 case PaintPart::Media:
                     // A song or passage shows none.
@@ -654,15 +599,6 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
         doc.decks.push_back(std::move(deck));
     }
 
-    if (doc.decks.empty()) {
-        std::vector<std::string> output_ids;
-        for (const auto& oc : outputs) {
-            output_ids.push_back(oc.id);
-        }
-        doc = freeform::make_document(doc.name, output_ids);
-        return doc;
-    }
-
     if (doc.cues.empty()) {
         const int slides = doc.decks.front().slide_count();
         for (int i = 0; i < slides; ++i) {
@@ -674,12 +610,10 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
     }
     freeform::normalize(doc);
 
-    if (!built.outputs.empty()) {
-        const auto& first = built.outputs.front().theme.background;
-        const auto bg = model::transition_from_fade(first.enable_fade, first.fade_duration);
-        if (bg.plays()) {
-            doc.background_transition = bg;
-        }
+    const auto& first = built.outputs.front().theme.background;
+    const auto bg = model::transition_from_fade(first.enable_fade, first.fade_duration);
+    if (bg.plays()) {
+        doc.background_transition = bg;
     }
 
     return doc;
