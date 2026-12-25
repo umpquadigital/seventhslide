@@ -73,7 +73,7 @@ RowLayout {
         onEscaped: verseTools.panel.revertVerseChord()
     }
     AppButton {
-        hint: qsTr("Line break")
+        hint: qsTr("Slide break")
         size: "control"
         iconSource: Icons.url("break", ink)
         enabled: verseTools.dialog.hasVerseSelection
