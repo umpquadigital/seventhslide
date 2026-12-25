@@ -72,6 +72,13 @@ enum class SceneMode {
     return SceneMode::Empty;
 }
 
+/// Image, video, a web page and a live source own the canvas.
+[[nodiscard]] constexpr bool owns_canvas(SceneMode mode) noexcept
+{
+    return mode == SceneMode::Image || mode == SceneMode::Video || mode == SceneMode::Web
+           || mode == SceneMode::Live;
+}
+
 /// Background after cascade + per-slide title/bg override (paint layer).
 using SceneBackground = layout::BackgroundFill;
 
