@@ -87,7 +87,7 @@ private:
 
 /// What an export did: ``count`` files or images written, ``skipped``
 /// things with nothing to write (a video in a service exported as images),
-/// one entry in ``errors`` for each that failed, and where it wrote.
+/// and one entry in ``errors`` for each that failed.
 struct ExportOutcome {
     int count = 0;
     int skipped = 0;
@@ -95,7 +95,6 @@ struct ExportOutcome {
     /// What went otherwise than asked without failing it: a picture that was
     /// not on this computer, a row a package could not carry.
     QStringList notes;
-    QString path;
     bool stopped = false;
 };
 
@@ -125,10 +124,10 @@ public:
     ~ExportController() override;
 
     // Every export returns a request id at once; ``exportFinished`` reports
-    // it once: ``{ok, count, skipped, errors, path}``, ``ok`` when nothing
-    // failed, ``path`` the archive or folder written to. ``outputId`` names
-    // the output whose slides are exported; empty for every output. ``file``
-    // and ``folder`` are paths or file:// URLs.
+    // it once: ``{ok, count, skipped, errors, notes}`` (ExportOutcome), ``ok``
+    // when nothing failed. ``outputId`` names the output whose slides are
+    // exported; empty for every output. ``file`` and ``folder`` are paths or
+    // file:// URLs.
 
     /// The rows of service ``serviceId`` as images, under ``themeMap`` (the
     /// service's per-output themes, ``{outputId: {text?, bg?}}``: Service

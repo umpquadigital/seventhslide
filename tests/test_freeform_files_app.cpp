@@ -248,8 +248,8 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto summary = read_ok(import, file);
     // Its size as Convert says one, from the same bytes.
     CHECK(summary.value(QStringLiteral("bytesText")).toString()
-          == QString::fromStdString(seventhslide::media::format_file_size(
-              summary.value(QStringLiteral("bytes")).toLongLong())));
+          == QString::fromStdString(
+              seventhslide::media::format_file_size(static_cast<std::int64_t>(picture.size()))));
     const auto items = summary.value(QStringLiteral("items")).toList();
     REQUIRE(items.size() == 2);
     const auto outputs = summary.value(QStringLiteral("outputs")).toList();

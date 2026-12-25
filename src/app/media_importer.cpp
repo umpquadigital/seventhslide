@@ -47,7 +47,6 @@ namespace {
 {
     QVariantMap out;
     out.insert(QStringLiteral("ok"), errors.isEmpty());
-    out.insert(QStringLiteral("count"), static_cast<int>(filenames.size()));
     out.insert(QStringLiteral("errors"), errors);
     out.insert(QStringLiteral("filenames"), filenames);
     return out;

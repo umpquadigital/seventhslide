@@ -210,7 +210,6 @@ struct LaidOut {
                                          const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(job.file);
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
                                          job.ccli_licence_number, job.service_themes};
 
@@ -407,7 +406,6 @@ struct LaidOut {
                                              const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(dir);
     const std::string created_in = "SeventhSlide " + std::string(version_string());
     auto taken = names_in(dir);
     for (std::size_t i = 0; i < songs.size(); ++i) {
@@ -474,7 +472,6 @@ struct SheetsJob {
                                               const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(job.target);
     std::vector<build::SongSheet> sheets;
     sheets.reserve(job.songs.size());
     for (const auto& song : job.songs) {
@@ -657,7 +654,6 @@ private:
                                        const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(dir);
     MediaCopier copier(progress, bytes_in(root), out);
     if (!copier.copy_into(dir, root)) {
         out.stopped = true;
@@ -673,7 +669,6 @@ private:
         {QStringLiteral("skipped"), outcome.skipped},
         {QStringLiteral("errors"), outcome.errors},
         {QStringLiteral("notes"), outcome.notes},
-        {QStringLiteral("path"), outcome.path},
     };
 }
 

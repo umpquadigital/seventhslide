@@ -266,7 +266,6 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     CHECK(result.value(QStringLiteral("count")).toInt() == 2);
     // ".zip" is added to a name without an extension.
     const auto file = tmp.path / "songs.zip";
-    CHECK(result.value(QStringLiteral("path")).toString().toStdString() == file.string());
 
     const auto entries = read_zip(file);
     REQUIRE(names_of(entries)
