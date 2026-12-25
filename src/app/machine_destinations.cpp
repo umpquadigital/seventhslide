@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <functional>
 #include <utility>
 
 namespace seventhslide::app {
@@ -272,34 +273,28 @@ try {
     }
     const auto hardware = machines_.hardware(machine_.toStdString());
     auto& d = registry_.add(machine_, *kind);
-    // On what the machine has, that none of its others is on.
-    const auto free = [&](const std::string& key) {
-        return registry_.others_on_target(d.kind, q(key), d.id).isEmpty();
+    // On the first of ``targets`` that none of its others is on (a screen's
+    // sound included, for a sound output); on the first where all are taken,
+    // and on none where the machine has none.
+    const auto put_on = [&](const auto& targets, const auto& key) {
+        const auto open = std::ranges::find_if(targets, [&](const auto& target) {
+            auto there = d;
+            there.target_key = q(std::invoke(key, target));
+            return !target_taken(there);
+        });
+        const auto it = open != targets.end() ? open : targets.begin();
+        const bool any = it != targets.end();
+        d.target_key = any ? q(std::invoke(key, *it)) : QString();
+        d.label = any ? q(it->label) : QString();
     };
     if (d.kind == DestinationKind::Display) {
-        const auto& screens = hardware.displays;
-        const auto it = std::ranges::find_if(screens, [&](const auto& s) { return free(s.key); });
-        const auto* screen = it != screens.end() ? &*it : (screens.empty() ? nullptr : &screens.front());
-        d.target_key = screen != nullptr ? q(screen->key) : QString();
-        d.label = screen != nullptr ? q(screen->label) : QString();
+        // The registry gave it a screen of this computer's.
+        put_on(hardware.displays, &model::MachineHardware::Display::key);
         d.bounds.clear();
     } else if (d.kind == DestinationKind::Bmd) {
-        const auto& decks = hardware.decklink;
-        const auto it = std::ranges::find_if(decks, [&](const auto& deck) { return free(deck.id); });
-        const auto* deck = it != decks.end() ? &*it : &decks.front();
-        d.target_key = q(deck->id);
-        d.label = q(deck->label);
+        put_on(hardware.decklink, &model::MachineHardware::Device::id);
     } else if (d.kind == DestinationKind::Audio) {
-        // None of its others plays on it, a screen's sound included.
-        const auto& outs = hardware.sound;
-        const auto it = std::ranges::find_if(outs, [&](const auto& out) {
-            return free(out.id) && std::ranges::none_of(registry_.all(), [&](const render::Destination& other) {
-                       return other.audio_device == q(out.id);
-                   });
-        });
-        const auto* out = it != outs.end() ? &*it : &outs.front();
-        d.target_key = q(out->id);
-        d.label = q(out->label);
+        put_on(hardware.sound, &model::MachineHardware::Device::id);
     }
     // Nothing runs it until a program is sent: on, unless it would take
     // another's screen or device.
