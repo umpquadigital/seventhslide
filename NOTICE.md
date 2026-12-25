@@ -82,6 +82,26 @@ notices.
 | The shipped fonts (`third_party/fonts`) | SIL Open Font License 1.1 |
 | The shipped Bibles (`third_party/bibles`): King James Version, American Standard Version, Berean Standard Bible | Public domain |
 
+### Icons
+
+The treble clef that marks a song (`tile/song` in `src/app/glyphs.cpp`) is
+adapted from the `clef-treble` icon of [Lucide](https://lucide.dev), under the
+ISC License:
+
+> Copyright (c) 2026 Lucide Icons and Contributors
+>
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 ### Downloaded during the build
 
 | Component | License |

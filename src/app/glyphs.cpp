@@ -300,9 +300,10 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="{ink}" stroke-width="2"/><circle cx="8.5" cy="10" r="1.5" fill="{ink}"/><path d="M21 15l-5-5-8 8" fill="none" stroke="{ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>)svg"},
     {"tile/parent", Raw, "",
      R"svg(<path d="M12 19V5" fill="none" stroke="{ink}" stroke-width="2.5" stroke-linecap="round"/><polyline points="5 12 12 5 19 12" fill="none" stroke="{ink}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>)svg"},
-    // A treble clef.
+    // A treble clef: Lucide's clef-treble (NOTICE.md), an eighth wider, nearer
+    // the shape of the tiles around it.
     {"tile/song", Raw, "",
-     R"svg(<path d="M14.4 2.3C15.8 2.8 16.4 4 16.2 5.1C15.9 6.8 14.1 7.8 12.3 8.7C9.9 9.8 7.8 11 7.8 13.1C7.8 15.4 10.1 16.9 13.2 16.9C15.5 16.9 16.9 15.8 16.9 14.3C16.9 13.3 15.5 12.5 13.8 12.5C12.3 12.5 11.2 13.3 11.2 14.2C11.2 15 11.6 15.4 11.9 15.9C10.4 15.5 9.6 14.7 9.6 13.9C9.6 12.5 11.2 11.6 13.3 11.6C15.8 11.6 17.5 12.8 17.5 14.3C17.5 16.1 15.5 17.3 13 17.3C9 17.3 6.5 15.5 6.5 13.1C6.5 10.7 9 9.2 11.9 7.8C11.5 5.1 12.3 3.3 14.4 2.3zM14.8 3.9C13.3 4.2 12.5 5.5 12.7 7.2C14.2 6.5 15.4 5.5 15.4 4.7C15.4 4.2 15.2 3.9 14.8 3.9z" fill="{ink}" fill-rule="evenodd" stroke="{ink}" stroke-width="0.6" stroke-linejoin="round"/><path d="M12.2 7.4L14.1 18.9C14.3 20.9 13.2 21.7 11.5 21.7C10.1 21.7 9 21.3 8.5 20.5" fill="none" stroke="{ink}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.8" cy="19.7" r="1.4" fill="{ink}"/>)svg"},
+     R"svg(<path d="M10.42 21.13a2.24 1.94 0 0 0 3.78-1.74L10.92 4.61a2.24 1.94 0 1 1 3.78 1.01C12.46 7.55 6.4 8.12 6.4 12.97a5.6 4.85 0 0 0 5.6 4.85 5.6 3.88 0 0 0 5.6-3.88 3.36 2.91 0 0 0-3.36-2.91 3.36 1.94 0 0 0-3.36 1.94" fill="none" stroke="{ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>)svg"},
     {"tile/web", Raw, "",
      R"svg(<circle cx="12" cy="12" r="9" fill="none" stroke="{ink}" stroke-width="2"/><path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18M3 12h18" fill="none" stroke="{ink}" stroke-width="2"/>)svg"},
     {"tile/video", Raw, "",
