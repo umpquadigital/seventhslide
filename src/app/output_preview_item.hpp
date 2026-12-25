@@ -28,7 +28,7 @@ namespace seventhslide::app {
 class OutputPreviewItem : public ShowBoundItem {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QString outputId READ outputId WRITE setOutputId NOTIFY outputIdChanged)
+    Q_PROPERTY(QString outputId READ outputId WRITE setOutputId)
 
 public:
     explicit OutputPreviewItem(QQuickItem* parent = nullptr);
@@ -36,9 +36,6 @@ public:
 
     [[nodiscard]] QString outputId() const { return output_id_; }
     void setOutputId(const QString& id);
-
-signals:
-    void outputIdChanged();
 
 protected:
     void connect_show(ShowConsole& show) override;

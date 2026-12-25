@@ -39,7 +39,6 @@ void LiveThumbItem::setSourceKey(const QString& key)
         return;
     }
     key_ = key;
-    emit sourceKeyChanged();
     take_frame();
 }
 

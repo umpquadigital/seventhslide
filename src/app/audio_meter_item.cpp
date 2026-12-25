@@ -34,7 +34,6 @@ void AudioMeterItem::setMixer(MixerController* mixer)
         return;
     }
     mixer_ = mixer;
-    emit mixerChanged();
     follow();
     read();
 }

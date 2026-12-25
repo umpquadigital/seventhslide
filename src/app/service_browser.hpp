@@ -33,16 +33,15 @@ class ServiceBrowser : public QAbstractListModel, public QQmlParserStatus {
     Q_INTERFACES(QQmlParserStatus)
     QML_ELEMENT
 
-    Q_PROPERTY(seventhslide::app::ServiceListModel* services READ services WRITE setServices
-                   NOTIFY servicesChanged)
+    Q_PROPERTY(seventhslide::app::ServiceListModel* services READ services WRITE setServices)
     /// Only services with every one of these tags (any case); none, all.
-    Q_PROPERTY(QStringList filterTags READ filterTags WRITE setFilterTags NOTIFY filterTagsChanged)
+    Q_PROPERTY(QStringList filterTags READ filterTags WRITE setFilterTags)
     /// Services whose name or a tag contains this (any case).
-    Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+    Q_PROPERTY(QString search READ search WRITE setSearch)
     /// "date" (the default: by day, then time) or "name".
-    Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey NOTIFY sortChanged)
+    Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey)
     /// A to Z, or oldest day first; the default, false, is newest first.
-    Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending NOTIFY sortChanged)
+    Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending)
     /// ``[{name, count}]`` over every service, by name.
     Q_PROPERTY(QVariantList tags READ tags NOTIFY changed)
     /// The services shown, in the order shown.
@@ -86,10 +85,6 @@ public:
     void componentComplete() override;
 
 signals:
-    void servicesChanged();
-    void filterTagsChanged();
-    void searchChanged();
-    void sortChanged();
     void changed();
 
 private:

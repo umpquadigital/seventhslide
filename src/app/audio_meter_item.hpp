@@ -32,7 +32,7 @@ class MixerController;
 class AudioMeterItem : public QQuickPaintedItem {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(seventhslide::app::MixerController* mixer READ mixer WRITE setMixer NOTIFY mixerChanged)
+    Q_PROPERTY(seventhslide::app::MixerController* mixer READ mixer WRITE setMixer)
     /// "stack" or "output".
     Q_PROPERTY(QString kind MEMBER kind_ NOTIFY meterChanged)
     Q_PROPERTY(QString channelId MEMBER channel_id_ NOTIFY meterChanged)
@@ -61,7 +61,6 @@ public:
     [[nodiscard]] const audio::MeterReading& reading() const noexcept { return reading_; }
 
 signals:
-    void mixerChanged();
     /// Which strip it reads, or how it is drawn.
     void meterChanged();
 

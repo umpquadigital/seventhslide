@@ -88,12 +88,7 @@ model::SpanAttrs span_attrs_from_qml(const QVariantMap& m)
 
 void CanvasRichEdit::set_lines(std::vector<model::RichLine> lines)
 {
-    lines = without_marks(std::move(lines));
-    if (lines_ == lines) {
-        return;
-    }
-    lines_ = std::move(lines);
-    emit linesChanged();
+    lines_ = without_marks(std::move(lines));
 }
 
 QString CanvasRichEdit::plain() const

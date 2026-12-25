@@ -74,7 +74,6 @@ void ServiceBrowser::setServices(ServiceListModel* services)
     if (services_) {
         connect(services_, &ServiceListModel::servicesChanged, this, [this] { rebuild(Rebuild::SameView); });
     }
-    emit servicesChanged();
     rebuild();
 }
 
@@ -84,7 +83,6 @@ void ServiceBrowser::setFilterTags(const QStringList& tags)
         return;
     }
     filter_tags_ = tags;
-    emit filterTagsChanged();
     rebuild();
 }
 
@@ -94,7 +92,6 @@ void ServiceBrowser::setSearch(const QString& search)
         return;
     }
     search_ = search;
-    emit searchChanged();
     rebuild();
 }
 
@@ -105,7 +102,6 @@ void ServiceBrowser::setSortKey(const QString& key)
         return;
     }
     sort_key_ = k;
-    emit sortChanged();
     rebuild();
 }
 
@@ -115,7 +111,6 @@ void ServiceBrowser::setSortAscending(bool ascending)
         return;
     }
     sort_ascending_ = ascending;
-    emit sortChanged();
     rebuild();
 }
 

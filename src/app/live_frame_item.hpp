@@ -20,16 +20,13 @@ class LiveFrameItem : public ShowBoundItem {
     Q_OBJECT
     QML_ANONYMOUS
     /// The side whose picture it shows.
-    Q_PROPERTY(seventhslide::app::SideView* view READ view WRITE setView NOTIFY viewChanged)
+    Q_PROPERTY(seventhslide::app::SideView* view READ view WRITE setView)
 
 public:
     explicit LiveFrameItem(QQuickItem* parent = nullptr);
 
     [[nodiscard]] SideView* view() const { return view_; }
     void setView(SideView* view);
-
-signals:
-    void viewChanged();
 
 protected:
     /// Take the side's picture as it is now, if it is a new one: on another

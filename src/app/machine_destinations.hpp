@@ -53,7 +53,7 @@ class MachineDestinations final : public DestinationEditor {
     QML_ANONYMOUS
 
     /// The machine whose destinations these are, by id; "" for none.
-    Q_PROPERTY(QString machine READ machine WRITE setMachine NOTIFY machineChanged)
+    Q_PROPERTY(QString machine READ machine WRITE setMachine)
 
 public:
     /// What the library's machines are, as SignageMachinesController lists
@@ -137,7 +137,6 @@ public:
     QVariantMap refreshBmdRuntime() override;
 
 signals:
-    void machineChanged();
     void errorOccurred(const QString& message);
 
 private:

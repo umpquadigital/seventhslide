@@ -23,7 +23,6 @@ void LiveFrameItem::setView(SideView* view)
         // Another picture on the side, or another stack in focus.
         connect(view_, &SideView::focusedStackChanged, this, &LiveFrameItem::take_frame);
     }
-    emit viewChanged();
     take_frame();
 }
 

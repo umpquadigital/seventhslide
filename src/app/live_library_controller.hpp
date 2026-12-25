@@ -65,11 +65,11 @@ class LiveLibraryController : public QObject {
     /// ``sources`` that ``search`` matches (db::SearchQuery, by name), as the
     /// tab lists them.
     Q_PROPERTY(seventhslide::app::LiveSourceListModel* rows READ rows CONSTANT)
-    Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+    Q_PROPERTY(QString search READ search WRITE setSearch)
     /// Look for sources (the Live tab is showing, or a remote has read the
     /// list lately: keep_searching_for); otherwise the list rests. Written by
     /// the tab; read, it says whether sources are looked for at all.
-    Q_PROPERTY(bool searching READ searching WRITE setSearching NOTIFY searchingChanged)
+    Q_PROPERTY(bool searching READ searching WRITE setSearching)
     /// Why no sources can be found (no NDI runtime); empty when they can.
     Q_PROPERTY(QString unavailable READ unavailable CONSTANT)
     /// A signage program is open: the list is a signage machine's (see the
@@ -160,8 +160,6 @@ public:
 
 signals:
     void sourcesChanged();
-    void searchChanged();
-    void searchingChanged();
     void signageChanged();
     /// Some thumbnail has a new picture.
     void thumbnailsChanged();
