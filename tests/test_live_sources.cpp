@@ -1179,7 +1179,6 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     }, 10000);
     facade.liveLibrary()->setSearching(false);
     if (name.isEmpty()) {
-        sink.stop();
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), name));
@@ -1193,7 +1192,6 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     INFO("preview center " << seen.name().toStdString());
     REQUIRE(green_shown);
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
-    sink.stop();
 }
 
 TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waited for",

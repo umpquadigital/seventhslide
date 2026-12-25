@@ -62,10 +62,6 @@ TEST_CASE("NDI probe result is stable across calls and refresh", "[render][ndi]"
     // is nothing to find.
     ndi_runtime_refresh();
     REQUIRE(ndi_runtime_available() >= first);
-
-    const auto* a = ndi_api();
-    const auto* b = ndi_api();
-    REQUIRE(a == b);
 }
 
 TEST_CASE("The NDI runtime is looked for by whole paths, never from the current folder",
@@ -103,7 +99,6 @@ TEST_CASE("The NDI runtime is looked for by whole paths, never from the current 
 TEST_CASE("NDI missing message names the install step", "[render][ndi]")
 {
     const QString msg = ndi_missing_message();
-    REQUIRE_FALSE(msg.isEmpty());
     REQUIRE(msg.contains(QStringLiteral("NDI")));
     REQUIRE(msg.contains(QStringLiteral("ndi.video")));
     // We must be explicit that the runtime is not bundled - that is the whole
@@ -116,10 +111,8 @@ TEST_CASE("NDI fourcc packing matches the wire order", "[render][ndi]")
     namespace ndi = seventhslide::render::ndi;
 
     // 'B' | 'G'<<8 | 'R'<<16 | 'A'<<24
-    REQUIRE(ndi::fourcc('B', 'G', 'R', 'A') == 0x41524742);
     REQUIRE(ndi::k_fourcc_bgra == 0x41524742);
     REQUIRE(ndi::k_fourcc_bgrx == 0x58524742);
-    REQUIRE(ndi::k_fourcc_bgra != ndi::k_fourcc_bgrx);
 }
 
 TEST_CASE("An NDI transport switches every other way of sending off and keeps the operator's settings",

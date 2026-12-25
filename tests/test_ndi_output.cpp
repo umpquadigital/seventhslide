@@ -11,7 +11,6 @@
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <QCoreApplication>
 #include <QSize>
 #include <QString>
 
@@ -31,6 +30,15 @@ using seventhslide::test::ToneEngine;
 using seventhslide::test::run_events_for;
 
 namespace {
+
+/// Skip the test on a machine without an NDI runtime.
+void require_ndi_runtime()
+{
+    seventhslide::test::ensure_qt_application();
+    if (!ndi_runtime_available()) {
+        SKIP("no NDI runtime installed");
+    }
+}
 
 /// The largest magnitude of channel ``channel`` in interleaved stereo.
 float peak(const std::vector<float>& interleaved, int channel)
@@ -93,11 +101,7 @@ TEST_CASE("NdiSink reports the missing runtime instead of crashing", "[render][n
 
 TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
 
     NdiSink sink;
     REQUIRE(sink.start(QStringLiteral("SeventhSlide SelfTest"), QSize(640, 360)));
@@ -142,16 +146,11 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
     // Restarting the same sink must work (destination re-enable).
     REQUIRE(sink.start(QStringLiteral("SeventhSlide SelfTest"), QSize(320, 180)));
     REQUIRE(sink.is_live());
-    sink.stop();
 }
 
 TEST_CASE("NdiSink odd canvas sizes are rounded even", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
     NdiSink sink;
     REQUIRE(sink.start(QStringLiteral("SeventhSlide OddSize"), QSize(641, 361)));
     REQUIRE(sink.output_size() == QSize(640, 360));
@@ -159,16 +158,12 @@ TEST_CASE("NdiSink odd canvas sizes are rounded even", "[render][ndi]")
     seventhslide::scene::SceneFrame frame{.canvas_width = 3840, .canvas_height = 2160};
     sink.present(seventhslide::scene::share_frame(frame));
     REQUIRE(sink.output_size() == QSize(3840, 2160));
-    sink.stop();
 }
 
 TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][audio]")
 {
     namespace audio = seventhslide::audio;
-    seventhslide::test::ensure_qt_application();
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
     // The mixer on its own timer.
     ToneEngine tone;
     auto& engine = tone.engine;
@@ -222,10 +217,7 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
           "[render][ndi][live][audio]")
 {
     namespace audio = seventhslide::audio;
-    seventhslide::test::ensure_qt_application();
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
     // The mixer as a busy Listen device drives it: four blocks at once every
     // 40 ms, never one every 10 ms.
     ToneEngine tone;
@@ -291,10 +283,7 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
 TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alone",
           "[render][ndi][live][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
     ToneEngine tone;
     auto& engine = tone.engine;
     engine.start_timer();
@@ -310,11 +299,10 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     if (!receiver.connect("SeventhSlide FormatTest", std::chrono::seconds(10), true)) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
-    const auto events = [] { QCoreApplication::processEvents(); };
     // What arrives after a change has settled: what was in flight goes first.
     const auto settled = [&] {
-        (void)receiver.watch(std::chrono::milliseconds(500), events);
-        return receiver.watch(std::chrono::milliseconds(1500), events);
+        (void)receiver.watch(std::chrono::milliseconds(500));
+        return receiver.watch(std::chrono::milliseconds(1500));
     };
 
     // Its picture at its limit, its sound beside it.
@@ -360,15 +348,11 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
 
 TEST_CASE("NdiSink sends pictures only without a mixer", "[render][ndi][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    if (!ndi_runtime_available()) {
-        SKIP("no NDI runtime installed");
-    }
+    require_ndi_runtime();
     NdiSink sink;
     REQUIRE(sink.start(QStringLiteral("SeventhSlide NoAudio"), QSize(320, 180)));
     CHECK_FALSE(sink.sending_audio());
     sink.set_audio(nullptr, "out", true);
     CHECK_FALSE(sink.sending_audio());
     CHECK(sink.audio_frames_sent() == 0);
-    sink.stop();
 }
