@@ -10,7 +10,9 @@
 
 #include "destination_rows.hpp"
 #include "output_host_test_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "recording_sink.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
@@ -27,7 +29,6 @@
 #include <seventhslide/util/frame_ratio.hpp>
 
 #include <QElapsedTimer>
-#include <QImage>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTimer>
@@ -45,9 +46,11 @@ using seventhslide::render::PresenterSeat;
 using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
 using seventhslide::render::source_period_for;
-using seventhslide::scene::SceneFrame;
+using seventhslide::scene::SceneMode;
 using seventhslide::test::destination_record;
 using seventhslide::test::RecordingSink;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -57,12 +60,8 @@ constexpr QSize k_canvas(160, 90);
 /// A canvas all of ``color``, cross-fading from the last over ``fade_ms``.
 [[nodiscard]] seventhslide::scene::SharedSceneFrame plain(const std::string& color, int fade_ms = 0)
 {
-    SceneFrame frame;
+    auto frame = plain_frame(SceneMode::Empty, k_canvas.width(), k_canvas.height(), color);
     frame.output_id = "out-main";
-    frame.canvas_width = k_canvas.width();
-    frame.canvas_height = k_canvas.height();
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = color;
     frame.background_transition = seventhslide::model::transition_from_fade(fade_ms > 0, fade_ms);
     return seventhslide::scene::share_frame(frame);
 }
@@ -70,10 +69,7 @@ constexpr QSize k_canvas(160, 90);
 /// A canvas showing video item "clip".
 [[nodiscard]] seventhslide::scene::SharedSceneFrame clip()
 {
-    SceneFrame frame;
-    frame.mode = seventhslide::scene::SceneMode::Video;
-    frame.canvas_width = k_canvas.width();
-    frame.canvas_height = k_canvas.height();
+    auto frame = plain_frame(SceneMode::Video, k_canvas.width(), k_canvas.height());
     frame.video = seventhslide::scene::SceneVideoMedia{.source = "clip",
                                                        .url = "/static/videos/clip.mp4"};
     return seventhslide::scene::share_frame(frame);
@@ -82,9 +78,7 @@ constexpr QSize k_canvas(160, 90);
 /// Gives ``presenter`` a new picture of "clip" each time.
 void next_picture(ScenePresenter& presenter, int n)
 {
-    QImage image(k_canvas, QImage::Format_ARGB32_Premultiplied);
-    image.fill(QColor(n % 256, 0, 0));
-    presenter.set_source_frames({{"clip", {image, {}}}});
+    presenter.set_source_frames({{"clip", {solid_image(k_canvas, QColor(n % 256, 0, 0)), {}}}});
 }
 
 }  // namespace

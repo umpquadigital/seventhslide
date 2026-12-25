@@ -4,7 +4,9 @@
 #include <nlohmann/json.hpp>
 
 #include "output_host_test_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "recording_sink.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -45,17 +47,16 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::added_destination;
 using seventhslide::test::flush_deferred_deletes;
+using seventhslide::test::plain_frame;
+using seventhslide::test::save_picture;
 
 namespace {
 
 /// A song's frame for output out-main, with nothing on it but ``color``.
 [[nodiscard]] SceneFrame color_frame(std::string color)
 {
-    SceneFrame frame;
+    auto frame = plain_frame(SceneMode::Song, 1920, 1080, std::move(color));
     frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = std::move(color);
     return frame;
 }
 
@@ -266,11 +267,8 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
 
     OutputWindowHost host;
     host.set_static_root(root.path);
-    SceneFrame frame;
+    auto frame = plain_frame(SceneMode::Song, 160, 90);
     frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 160;
-    frame.canvas_height = 90;
     frame.background.type = seventhslide::layout::BackgroundType::Image;
     frame.background.image = "/static/images/late.png";
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
@@ -286,9 +284,7 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
     host.forget_missing_pictures({"/static/images/other.png"});
     CHECK(held->revision() == before);
 
-    QImage red(16, 9, QImage::Format_RGB32);
-    red.fill(Qt::red);
-    REQUIRE(red.save(QString::fromStdString((root.path / "images" / "late.png").string())));
+    save_picture(root.path / "images" / "late.png", {16, 9}, Qt::red);
     host.forget_missing_pictures({"/static/images/late.png"});
     CHECK(held->revision() != before);
     CHECK(centre() == QColor(Qt::red));
@@ -1796,11 +1792,8 @@ TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][w
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
 
-    SceneFrame frame;
+    auto frame = plain_frame(SceneMode::Song, 1920, 1080);
     frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
     frame.background.type = seventhslide::layout::BackgroundType::Image;  // one surface shape throughout
 
     std::set<const uchar*> buffers;

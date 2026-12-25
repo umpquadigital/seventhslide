@@ -35,9 +35,9 @@ using seventhslide::render::EdgeBlend;
 using seventhslide::render::OutputView;
 using seventhslide::render::PresenterSeat;
 using seventhslide::render::ScenePresenter;
-using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::RecordingSink;
+using seventhslide::test::plain_frame;
 using seventhslide::test::pushed_frame;
 
 namespace {
@@ -69,12 +69,7 @@ namespace {
 /// An output of ``w`` x ``h`` showing a video across all of it.
 [[nodiscard]] seventhslide::scene::SharedSceneFrame video_frame(int w, int h)
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Video;
-    frame.canvas_width = w;
-    frame.canvas_height = h;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Video, w, h, "#000000");
     frame.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                        .url = "/static/videos/clip.mp4"};
     return seventhslide::scene::share_frame(frame);

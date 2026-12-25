@@ -4,6 +4,7 @@
 
 #include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
+#include "pixel_compare.hpp"
 #include "refusals.hpp"
 #include "font_store.hpp"
 #include "library_models.hpp"
@@ -18,7 +19,6 @@
 
 #include <QColor>
 #include <QElapsedTimer>
-#include <QImage>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
@@ -46,6 +46,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::save_picture;
 using seventhslide::test::wait_for_import;
 using seventhslide::test::wait_for_reply;
 using seventhslide::test::write_filler_file;
@@ -56,9 +57,7 @@ namespace {
 
 void write_png(const fs::path& path)
 {
-    QImage img(32, 32, QImage::Format_RGB32);
-    img.fill(QColor(20, 120, 220));
-    REQUIRE(img.save(QString::fromStdString(path.string())));
+    save_picture(path, {32, 32}, QColor(20, 120, 220));
 }
 
 QString qpath(const fs::path& path)

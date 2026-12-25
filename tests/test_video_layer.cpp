@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
@@ -40,6 +41,8 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::share_frame;
 using seventhslide::test::largest_diff;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -68,11 +71,8 @@ namespace {
 /// Boxes, one see-through, over a background video.
 [[nodiscard]] SceneFrame over_background()
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
+    auto frame = plain_frame(SceneMode::Song, 320, 180);
     frame.stack_id = "top";
-    frame.canvas_width = 320;
-    frame.canvas_height = 180;
     frame.background.type = BackgroundType::Video;
     frame.background.video = "/static/videos/motion.mp4";
     frame.objects.push_back(box(40, 30, 90, 50, "#ffffff"));
@@ -83,13 +83,8 @@ namespace {
 /// A stack's own video, in an area of the canvas, a box over its corner.
 [[nodiscard]] SceneFrame own_video(const std::string& source = "content 1")
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Video;
+    auto frame = plain_frame(SceneMode::Video, 320, 180, "#205080");
     frame.stack_id = "top";
-    frame.canvas_width = 320;
-    frame.canvas_height = 180;
-    frame.background.type = BackgroundType::Color;
-    frame.background.color = "#205080";
     frame.video = seventhslide::scene::SceneVideoMedia{
         .source = source, .url = "/static/videos/clip.mp4", .area = {.x = 40, .y = 20, .width = 200, .height = 130}};
     frame.objects.push_back(box(20, 10, 60, 40, "#ffffff", 0.7));
@@ -99,8 +94,7 @@ namespace {
 /// What a window draws of ``layers``, on whole pixels.
 [[nodiscard]] QImage together(const PresentedLayers& layers)
 {
-    QImage out(layers.image.size(), QImage::Format_ARGB32_Premultiplied);
-    out.fill(Qt::black);
+    QImage out = solid_image(layers.image.size(), Qt::black);
     QPainter painter(&out);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     if (!layers.video.isNull()) {

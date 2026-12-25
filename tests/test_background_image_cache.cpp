@@ -4,6 +4,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -25,6 +27,8 @@
 #include <thread>
 
 using seventhslide::render::BackgroundImageCache;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using namespace std::chrono_literals;
 
 namespace {
@@ -42,9 +46,7 @@ public:
         } else {
             ++other_decodes;
         }
-        QImage img(4, 4, QImage::Format_ARGB32_Premultiplied);
-        img.fill(QColor(Qt::red));
-        return img;
+        return solid_image({4, 4}, Qt::red);
     }
 
     /// Blocks until a decode of slow.png has started (false after 2 s).
@@ -236,9 +238,8 @@ TEST_CASE("Background image cache does not serve one file for another that exten
         std::ofstream(root.path / "images" / name) << "x";
     }
     BackgroundImageCache cache([](const std::filesystem::path& path, int) {
-        QImage img(4, 4, QImage::Format_ARGB32_Premultiplied);
-        img.fill(path.filename() == "photo.png" ? QColor(Qt::red) : QColor(Qt::blue));
-        return img;
+        return solid_image({4, 4},
+                           path.filename() == "photo.png" ? QColor(Qt::red) : QColor(Qt::blue));
     });
     cache.set_static_root(root.path);
 
@@ -251,10 +252,7 @@ TEST_CASE("Background image cache does not serve one file for another that exten
 TEST_CASE("Presenters sharing a cache decode a picture once", "[render][image-cache]")
 {
     const auto f = std::make_shared<CacheFixture>();
-    seventhslide::scene::SceneFrame frame;
-    frame.mode = seventhslide::scene::SceneMode::Song;
-    frame.canvas_width = 160;
-    frame.canvas_height = 90;
+    auto frame = plain_frame(seventhslide::scene::SceneMode::Song, 160, 90);
     frame.background.type = seventhslide::layout::BackgroundType::Image;
     frame.background.image = k_fast;
     seventhslide::render::ScenePresenter main;

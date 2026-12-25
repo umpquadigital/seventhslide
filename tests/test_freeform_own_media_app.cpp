@@ -40,19 +40,18 @@ using namespace seventhslide::test::rundown_adds;
 using namespace seventhslide::test::facade;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
+using seventhslide::test::save_picture;
+using seventhslide::test::solid_image;
 namespace ff = seventhslide::freeform;
 namespace fs = std::filesystem;
 
 namespace {
 
 /// A picture on the disk outside the library, as an operator picks one.
-[[nodiscard]] fs::path picture_on_disk(const fs::path& dir, const std::string& name, Qt::GlobalColor colour)
+[[nodiscard]] fs::path picture_on_disk(const fs::path& dir, const std::string& name, Qt::GlobalColor color)
 {
-    fs::create_directories(dir);
-    QImage image(32, 18, QImage::Format_RGB32);
-    image.fill(colour);
     const auto path = dir / name;
-    REQUIRE(image.save(QString::fromStdString(path.string())));
+    save_picture(path, {32, 18}, color);
     return path;
 }
 
@@ -406,8 +405,7 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
     // Wide, tall and square, so each is letterboxed its own way.
     const auto picture = [&](const char* name, QSize size, Qt::GlobalColor left, Qt::GlobalColor right) {
         fs::create_directories(media_dir / "images");
-        QImage image(size, QImage::Format_RGB32);
-        image.fill(left);
+        QImage image = solid_image(size, left, QImage::Format_RGB32);
         for (int y = 0; y < size.height(); ++y) {
             for (int x = size.width() / 2; x < size.width(); ++x) {
                 image.setPixelColor(x, y, right);

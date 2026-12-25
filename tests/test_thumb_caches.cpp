@@ -61,6 +61,8 @@ using seventhslide::test::copy_video;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::nearly_rgb;
 using seventhslide::test::TempDir;
+using seventhslide::test::save_picture;
+using seventhslide::test::solid_image;
 using seventhslide::test::write_file;
 
 namespace {
@@ -70,11 +72,8 @@ namespace {
 fs::path write_source_image(const fs::path& dir, const std::string& name, int w, int h)
 {
     seventhslide::test::ensure_qt_application();
-    QImage img(w, h, QImage::Format_RGB32);
-    img.fill(QColor(20, 90, 160));
     const fs::path out = dir / name;
-    fs::create_directories(dir);
-    REQUIRE(img.save(QString::fromStdString(out.string()), "PNG"));
+    save_picture(out, {w, h}, QColor(20, 90, 160));
     return out;
 }
 
@@ -523,8 +522,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     const FontRegistry fonts;
     const auto tile = tile_fonts(fonts, {});
 
-    QImage rendered(640, 360, QImage::Format_RGB32);
-    rendered.fill(QColor(200, 40, 40));
+    QImage rendered = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
 
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
@@ -585,10 +583,8 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
     const fs::path root = tmp.path / "media";
     const FontRegistry fonts;
     const auto tile = tile_fonts(fonts, {});
-    QImage old_pic(640, 360, QImage::Format_RGB32);
-    old_pic.fill(QColor(200, 40, 40));
-    QImage new_pic(640, 360, QImage::Format_RGB32);
-    new_pic.fill(QColor(40, 40, 200));
+    QImage old_pic = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
+    QImage new_pic = solid_image({640, 360}, QColor(40, 40, 200), QImage::Format_RGB32);
 
     SECTION("nothing on disk, nothing stored since: stored")
     {
@@ -643,8 +639,7 @@ TEST_CASE("A null image is not stored as a Freeform tile", "[app][thumbs]")
     // treated as cached.
     REQUIRE_FALSE(freeform_thumb_fresh(root, 1, "k", "t0", fonts));
 
-    QImage ok(10, 10, QImage::Format_RGB32);
-    ok.fill(Qt::white);
+    QImage ok = solid_image({10, 10}, Qt::white, QImage::Format_RGB32);
     REQUIRE_FALSE(store_tile(root, -1, "k", "t0", tile, ok));
     REQUIRE_FALSE(store_tile({}, 1, "k", "t0", tile, ok));
 }
@@ -657,8 +652,7 @@ TEST_CASE("A tile drawn without its font is stale once the font comes, and not f
     const fs::path root = tmp.path / "media";
     write_file(tmp.path / "wide.ttf", "wide");
     write_file(tmp.path / "plain.ttf", "plain");
-    QImage rendered(640, 360, QImage::Format_RGB32);
-    rendered.fill(QColor(200, 40, 40));
+    QImage rendered = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
 
     // Drawn while the library has no font of the family it names: the stand-in.
     FontRegistry fonts;
@@ -689,8 +683,7 @@ TEST_CASE("A tile drawn while its font's file was not here is not kept as curren
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
-    QImage rendered(640, 360, QImage::Format_RGB32);
-    rendered.fill(QColor(200, 40, 40));
+    QImage rendered = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
 
     // The library's row came ahead of its file.
     FontRegistry fonts;
@@ -742,9 +735,7 @@ TEST_CASE("The Freeform thumb provider hands on the URL's stamp key and themes",
             got_id = id;
             got_key = key;
             got_themes = themes;
-            QImage img(size, QImage::Format_RGB32);
-            img.fill(Qt::white);
-            return img;
+            return solid_image(size, Qt::white, QImage::Format_RGB32);
         });
     QSize size;
     const QImage img =
@@ -850,8 +841,7 @@ TEST_CASE("A stored theme thumb loads at the size asked for", "[app][thumbs]")
     CHECK(path == media_thumbs_dir(tmp.path) / "themes" / "320" / "abc.jpg");
     CHECK(load_theme_thumb(path, QSize(200, 113)).isNull());
 
-    QImage img(320, 180, QImage::Format_RGB32);
-    img.fill(QColor(20, 90, 160));
+    QImage img = solid_image({320, 180}, QColor(20, 90, 160), QImage::Format_RGB32);
     REQUIRE(write_thumb_jpeg(img, 320, path));
     CHECK(load_theme_thumb(path, QSize(200, 113)).size() == QSize(200, 113));
     CHECK(load_theme_thumb(path, QSize(320, 180)).size() == QSize(320, 180));
@@ -913,9 +903,7 @@ TEST_CASE("An image provider hands its function the request read once", "[app][t
     ImageRequest got;
     FunctionImageProvider provider([&](const ImageRequest& request) {
         got = request;
-        QImage img(request.requested, QImage::Format_RGB32);
-        img.fill(Qt::white);
-        return img;
+        return solid_image(request.requested, Qt::white, QImage::Format_RGB32);
     });
     QSize size;
     const QString id = QStringLiteral("out%20main?slide=2&show=a%26b");

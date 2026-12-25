@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -40,6 +41,8 @@ using seventhslide::scene::SceneObject;
 
 using seventhslide::test::nearly_rgb;
 using seventhslide::test::placed;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -58,6 +61,31 @@ seventhslide::canvas::Object shape_box(double x, double y, double w, double h, c
     return sh;
 }
 
+/// Opaque ``left`` and ``right``, half and half.
+QImage halves(QSize size, const QColor& left, const QColor& right)
+{
+    seventhslide::test::ensure_qt_application();
+    QImage picture = solid_image(size, left);
+    QPainter p(&picture);
+    p.fillRect(size.width() / 2, 0, size.width() / 2, size.height(), right);
+    p.end();
+    return picture;
+}
+
+/// A folder holding one picture, "/static/images/``name``", and a cache of it.
+struct OnePicture : private seventhslide::test::QtBootstrap {
+    const seventhslide::test::TempDir root;
+    BackgroundImageCache cache;
+
+    OnePicture(const char* name, const QImage& picture)
+    {
+        const auto images = root.path / "images";
+        std::filesystem::create_directories(images);
+        REQUIRE(picture.save(QString::fromStdString((images / name).string())));
+        cache.set_static_root(root.path);
+    }
+};
+
 /// ``url`` is what the painter resolves ``file`` to; the test states it so a
 /// change to the static URL scheme is seen here.
 seventhslide::canvas::Object image_box(double x, double y, double w, double h, const char* file,
@@ -73,12 +101,7 @@ seventhslide::canvas::Object image_box(double x, double y, double w, double h, c
 /// A red shape and blue words on the same patch of canvas.
 SceneFrame shape_and_text(int shape_z, int text_z)
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
 
     SceneObject shape;
     shape.id = "shape";
@@ -171,25 +194,9 @@ TEST_CASE("object_fit contain / cover / fill", "[render]")
 
 TEST_CASE("paint_image_media contain into area", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    const auto images = root.path / "images";
-    std::filesystem::create_directories(images);
+    OnePicture file("red.png", solid_image({40, 20}, QColor(255, 0, 0)));
 
-    // Solid red 40x20 source
-    QImage src(40, 20, QImage::Format_ARGB32_Premultiplied);
-    src.fill(QColor(255, 0, 0));
-    REQUIRE(src.save(QString::fromStdString((images / "red.png").string())));
-
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
-
-    SceneFrame frame;
-    frame.mode = SceneMode::Image;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Image, 200, 100, "#000000");
     SceneImageMedia media;
     media.url = "/static/images/red.png";
     media.index = 0;
@@ -198,10 +205,10 @@ TEST_CASE("paint_image_media contain into area", "[render]")
     media.fit = "contain";
     frame.image = media;
 
-    QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
-    out.fill(QColor(0, 255, 0));  // green underlay must not show through letterbox
+    // Green underneath must not show through the letterbox.
+    QImage out = solid_image({200, 100}, QColor(0, 255, 0));
     QPainter p(&out);
-    paint_image_media(p, frame, {.cache = &cache});
+    paint_image_media(p, frame, {.cache = &file.cache});
     p.end();
 
     // contain into 100x100: dest is 100x50 at y=25 - center of area should be red
@@ -217,7 +224,7 @@ TEST_CASE("paint_image_media contain into area", "[render]")
         frame.image->area.enabled = false;
         out.fill(Qt::black);
         QPainter p2(&out);
-        paint_image_media(p2, frame, {.cache = &cache});
+        paint_image_media(p2, frame, {.cache = &file.cache});
         p2.end();
         REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 0, 0));
     }
@@ -225,40 +232,25 @@ TEST_CASE("paint_image_media contain into area", "[render]")
     SECTION("render_scene_frame_image includes image layer")
     {
         frame.image->area.enabled = true;
-        const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
+        const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
         REQUIRE(nearly_rgb(rendered.pixel(50, 50), 255, 0, 0));
     }
 }
 
 TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    const auto images = root.path / "images";
-    std::filesystem::create_directories(images);
+    OnePicture file("green.png", solid_image({20, 20}, QColor(0, 255, 0)));
 
-    QImage src(20, 20, QImage::Format_ARGB32_Premultiplied);
-    src.fill(QColor(0, 255, 0));
-    REQUIRE(src.save(QString::fromStdString((images / "green.png").string())));
-
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
-
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
 
     SceneObject shape{.z = 0, .object = shape_box(10, 10, 40, 40, "#ff0000")};
     SceneObject image;
     image.z = 1;
     image.object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill");
     frame.objects = {std::move(shape), std::move(image)};
-    REQUIRE_FALSE(cache.get(*seventhslide::canvas::object_media_url(*frame.objects[1].object)).isNull());
+    REQUIRE_FALSE(file.cache.get(*seventhslide::canvas::object_media_url(*frame.objects[1].object)).isNull());
 
-    const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
+    const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     REQUIRE(nearly_rgb(rendered.pixel(30, 30), 255, 0, 0));
     REQUIRE(nearly_rgb(rendered.pixel(100, 30), 0, 255, 0));
 }
@@ -283,12 +275,7 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
     words.font_color = "#ffffff";
     words.lines.push_back({seventhslide::model::TextSpan{"Hi", {}}});
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
     SceneObject so{.id = "t1", .text = words, .object = text};
     frame.objects = {so};
 
@@ -322,33 +309,16 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
 TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed",
           "[render][freeform][picture]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    // Red on the left half, green on the right.
-    QImage src(40, 20, QImage::Format_ARGB32_Premultiplied);
-    src.fill(QColor(255, 0, 0));
-    {
-        QPainter p(&src);
-        p.fillRect(20, 0, 20, 20, QColor(0, 255, 0));
-    }
-    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "halves.png").string())));
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
+    OnePicture file("halves.png", halves({40, 20}, QColor(255, 0, 0), QColor(0, 255, 0)));
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
     SceneObject picture;
     picture.id = "p";
     picture.object = image_box(20, 20, 80, 40, "halves.png", "/static/images/halves.png", "fill");
     frame.objects = {picture};
-    REQUIRE_FALSE(cache.get("/static/images/halves.png").isNull());
+    REQUIRE_FALSE(file.cache.get("/static/images/halves.png").isNull());
     const auto render = [&] {
-        return render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
+        return render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     };
 
     const QImage whole = render();
@@ -385,22 +355,10 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
 
 TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freeform][picture][fill]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    QImage src(20, 20, QImage::Format_ARGB32_Premultiplied);
-    src.fill(QColor(0, 0, 255));
-    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "blue.png").string())));
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
-    REQUIRE_FALSE(cache.get("/static/images/blue.png").isNull());
+    OnePicture file("blue.png", solid_image({20, 20}, QColor(0, 0, 255)));
+    REQUIRE_FALSE(file.cache.get("/static/images/blue.png").isNull());
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
     SceneObject ellipse;
     ellipse.id = "e";
     ellipse.object = shape_box(20, 10, 160, 80, "#ff0000");
@@ -413,7 +371,7 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     REQUIRE(seventhslide::canvas::fill_picture_url(ellipse.object->fill)
             == std::string("/static/images/blue.png"));
 
-    const QImage painted = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
+    const QImage painted = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     // The centre is the picture, not the colour; the box's corner, outside
     // the ellipse, is untouched.
     REQUIRE(nearly_rgb(painted.pixel(100, 50), 0, 0, 255));
@@ -426,7 +384,7 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     text.object->type = seventhslide::canvas::ObjectType::Text;
     frame.objects = {text};
     REQUIRE(seventhslide::canvas::paints_frame(*text.object));
-    const QImage framed = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
+    const QImage framed = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     REQUIRE(nearly_rgb(framed.pixel(24, 14), 0, 0, 255));
 }
 
@@ -490,24 +448,9 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
 TEST_CASE("A rotated or flipped object paints about its own centre, live or cached",
           "[render][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    // Blue on the left, green on the right.
-    QImage halves(20, 20, QImage::Format_ARGB32_Premultiplied);
-    halves.fill(QColor(0, 0, 255));
-    {
-        QPainter p(&halves);
-        p.fillRect(QRect(10, 0, 10, 20), QColor(0, 255, 0));
-    }
-    REQUIRE(halves.save(QString::fromStdString((root.path / "images" / "halves.png").string())));
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
+    OnePicture file("halves.png", halves({20, 20}, QColor(0, 0, 255), QColor(0, 255, 0)));
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
+    auto frame = plain_frame(SceneMode::Freeform, 200, 100);
     // An 80x20 bar turned a quarter about its centre (100, 50): 20 wide, 80 tall.
     SceneObject bar;
     bar.object = shape_box(60, 40, 80, 20, "#ff0000");
@@ -518,15 +461,14 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
     photo.object = image_box(150, 30, 40, 40, "halves.png", "/static/images/halves.png", "fill");
     photo.object->flip_h = true;
     frame.objects = {bar, photo};
-    REQUIRE_FALSE(cache.get(*seventhslide::canvas::object_media_url(*photo.object)).isNull());
+    REQUIRE_FALSE(file.cache.get(*seventhslide::canvas::object_media_url(*photo.object)).isNull());
 
     seventhslide::render::ElementRasterCache rasters;
     for (auto* r : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
         INFO((r ? "cached" : "live"));
-        QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
-        out.fill(Qt::black);
+        QImage out = solid_image({200, 100}, Qt::black);
         QPainter p(&out);
-        seventhslide::render::paint_scene_objects(p, frame, {.cache = &cache, .rasters = r});
+        seventhslide::render::paint_scene_objects(p, frame, {.cache = &file.cache, .rasters = r});
         p.end();
         CHECK(nearly_rgb(out.pixel(100, 15), 255, 0, 0));   // the turned bar's top
         CHECK(nearly_rgb(out.pixel(100, 85), 255, 0, 0));   // and bottom

@@ -1,7 +1,7 @@
 #pragma once
 
-// What tests paint: a sans family any machine has, a Push of a big word and a
-// full slide in a shipped font.
+// What tests paint: a sans family any machine has, a frame with nothing on it,
+// a line of words, a Push of a big word and a full slide in a shipped font.
 
 #include "scene_object_helpers.hpp"
 
@@ -42,30 +42,42 @@ namespace seventhslide::test {
     return family;
 }
 
+/// A ``w`` x ``h`` canvas with nothing on it, its background all of ``color``:
+/// see-through when that is empty.
+[[nodiscard]] inline scene::SceneFrame plain_frame(scene::SceneMode mode, int w, int h,
+                                                   std::string color = {})
+{
+    scene::SceneFrame frame;
+    frame.mode = mode;
+    frame.canvas_width = w;
+    frame.canvas_height = h;
+    if (!color.empty()) {
+        frame.background.type = layout::BackgroundType::Color;
+        frame.background.color = std::move(color);
+    }
+    return frame;
+}
+
+/// ``text`` on one line in ``box``.
+[[nodiscard]] inline scene::SceneTextContent make_line_box(scene::SceneTextBoxStyle box,
+                                                           const std::string& text)
+{
+    return {.box = std::move(box),
+            .lines = {scene::SceneTextLine{.runs = {model::TextSpan{text, {}}}}}};
+}
+
 /// A ``canvas`` output of a big word over ``background``, changing by a Push:
 /// the word scaled with the canvas's height.
 [[nodiscard]] inline scene::SharedSceneFrame pushed_frame(const std::string& background,
                                                           QSize canvas = QSize(1920, 1080))
 {
-    scene::SceneFrame frame;
-    frame.mode = scene::SceneMode::Song;
-    frame.canvas_width = canvas.width();
-    frame.canvas_height = canvas.height();
-    frame.background.type = layout::BackgroundType::Color;
-    frame.background.color = background;
+    auto frame = plain_frame(scene::SceneMode::Song, canvas.width(), canvas.height(), background);
     frame.content_transition = {.type = model::TransitionType::Push, .duration_ms = 1000};
-    scene::SceneTextContent text;
-    text.box.width = canvas.width();
-    text.box.height = canvas.height();
-    text.box.font_family = sans_family();
-    text.box.font_size = 400 * canvas.height() / 1080;
-    text.box.color = "#ffffff";
-    text.box.align = "center";
-    text.box.valign = "middle";
-    scene::SceneTextLine line;
-    line.runs = model::RichLine{model::TextSpan{"WM", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
+    frame.text = make_line_box({.width = canvas.width(),
+                                .height = canvas.height(),
+                                .font_family = sans_family(),
+                                .font_size = 400 * canvas.height() / 1080},
+                               "WM");
     return scene::share_frame(frame);
 }
 

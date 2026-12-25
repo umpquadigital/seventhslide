@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 
 #if SEVENTHSLIDE_RENDER_RHI
@@ -23,6 +24,7 @@
 #include <memory>
 
 using seventhslide::render::PictureTexture;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -30,9 +32,7 @@ namespace {
 [[nodiscard]] QImage picture(QSize size, int tint,
                              QImage::Format format = QImage::Format_ARGB32_Premultiplied)
 {
-    QImage image(size, format);
-    image.fill(QColor(tint, tint, tint));
-    return image;
+    return solid_image(size, QColor(tint, tint, tint), format);
 }
 
 /// Commit ``texture`` as the renderer does in a frame.

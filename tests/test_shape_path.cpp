@@ -60,9 +60,8 @@ constexpr ShapeKind k_box_kinds[] = {
 /// ``item`` painted at its own size, on black.
 [[nodiscard]] QImage painted(seventhslide::app::FreeformShapeItem& item)
 {
-    QImage img(static_cast<int>(item.width()), static_cast<int>(item.height()),
-               QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = seventhslide::test::solid_image(
+        {static_cast<int>(item.width()), static_cast<int>(item.height())}, Qt::black);
     {
         QPainter painter(&img);
         item.paint(&painter);
@@ -76,8 +75,7 @@ constexpr ShapeKind k_box_kinds[] = {
                              const seventhslide::canvas::Fill& fill,
                              const seventhslide::canvas::Line& line, int inset = 0)
 {
-    QImage img(w + 2 * inset, h + 2 * inset, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = seventhslide::test::solid_image({w + 2 * inset, h + 2 * inset}, Qt::black);
     {
         QPainter painter(&img);
         painter.translate(inset, inset);

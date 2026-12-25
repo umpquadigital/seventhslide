@@ -35,6 +35,8 @@ using seventhslide::render::ElementRasterCache;
 using seventhslide::render::SceneResources;
 using seventhslide::render::ScenePresentation;
 using seventhslide::test::largest_diff;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
 
 namespace {
@@ -70,9 +72,7 @@ sc::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& measurer)
     photo.flip_h = true;
     frame.objects[2].object->clock_seconds = true;
 
-    sc::SceneFrame below;
-    below.background.type = seventhslide::layout::BackgroundType::Color;
-    below.background.color = "#203040";
+    auto below = plain_frame(sc::SceneMode::Empty, 1920, 1080, "#203040");
     sc::SceneObject panel;
     panel.object.emplace();
     panel.object->type = seventhslide::canvas::ObjectType::Shape;
@@ -270,8 +270,7 @@ TEST_CASE("Translucent painting draws live", "[render][retained]")
 {
     Fixture f;
     ElementRasterCache rasters;
-    QImage target(400, 300, QImage::Format_ARGB32_Premultiplied);
-    target.fill(Qt::black);
+    QImage target = solid_image({400, 300}, Qt::black);
     QPainter painter(&target);
     painter.setOpacity(0.5);  // a cross-fade without fade layers
     seventhslide::render::paint_text_content(painter, *f.frame.text,
@@ -517,8 +516,7 @@ TEST_CASE("A fading picture off whole pixels, clipped or turned is drawn live",
     bg.image = "/static/images/bg.png";
     ElementRasterCache rasters;
     const auto paint = [&](const std::function<void(QPainter&)>& place) {
-        QImage target(400, 300, QImage::Format_ARGB32_Premultiplied);
-        target.fill(Qt::black);
+        QImage target = solid_image({400, 300}, Qt::black);
         QPainter painter(&target);
         place(painter);
         painter.setOpacity(0.5);
