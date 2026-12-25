@@ -1115,6 +1115,23 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     CHECK_FALSE(offered());
 }
 
+TEST_CASE("A background theme's Transitions tab has no object's fade", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    const auto shown = [&w](const char* control) {
+        return w.control(control)->property("visible").toBool();
+    };
+    w.open_theme("bg");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
+    REQUIRE(shown("ribbonBgFade"));
+    CHECK_FALSE(shown("ribbonObjectTransition"));
+
+    w.open_theme("song");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
+    CHECK(shown("ribbonObjectTransition"));
+    CHECK_FALSE(shown("ribbonBgFade"));
+}
+
 TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can open another", "[ui][slide-editor]")
 {
     EditorWindow w;
