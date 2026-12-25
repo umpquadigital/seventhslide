@@ -50,8 +50,9 @@ On the computer that runs the show, open Settings, then Remote & API. Turn
 on API, and save. With the web remote on too, the page shows the address,
 which programs use as well; with it off, use the computer's own IP address
 and the port. Under API tokens, choose New token, name it for your program,
-tick Control, and choose Make. Copy the token: it is shown only this once.
-The examples use `192.168.1.20`, the usual port 1844, and this token:
+switch on Control the show, and choose Make. Copy the token: it is shown
+only this once. The examples use `192.168.1.20`, the usual port 1844, and
+this token:
 
 ```bash
 TOKEN=ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI
@@ -164,11 +165,11 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 | Scope | In Settings | Grants |
 |---|---|---|
-| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
-| `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
-| `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
-| `library` | Library | Making, editing and deleting the library's songs and web pages. |
-| `setup` | Setup | Turning outputs, their destinations and the console's Live button on and off. |
+| `read` | Not shown | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
+| `control` | Control the show | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
+| `rundown` | Edit services | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
+| `library` | Edit library items | Making, editing and deleting the library's songs and web pages. |
+| `setup` | Turn outputs on and off | Turning outputs, their destinations and the console's Live button on and off. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
 `error` names the scope it needs ("This needs a token with the control

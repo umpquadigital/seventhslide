@@ -240,7 +240,7 @@ ModalWindow {
         const fields = Object.assign(generalState.fields(), {
             remoteEnabled: remoteState.remoteOn,
             webRemoteEnabled: remoteState.webRemoteOn,
-            remotePin: remoteState.remotePin,
+            remotePin: remoteState.pinToSave,
             remotePort: remoteState.remotePort
         })
         const changed = {}
@@ -261,7 +261,7 @@ ModalWindow {
     function save() {
         if (!root.session)
             return
-        const err = root.session.updateAppSettings(root.changedSettings())
+        const err = remoteState.problem || root.session.updateAppSettings(root.changedSettings())
         if (err.length) {
             root.errorText = err
             return
@@ -561,7 +561,7 @@ ModalWindow {
         sourceComponent: ApiTokenDialog {
             dialog: remoteState
             onMade: secret => codeDialog.show(qsTr("Copy the token"),
-                qsTr("Copy it now: it is not shown again. Give it to the program that will use the API."),
+                qsTr("Copy it now. It is not shown again."),
                 secret, false)
         }
     }

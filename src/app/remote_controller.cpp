@@ -53,9 +53,9 @@ QString access_text(const std::vector<std::string>& scopes)
         }
     };
     add(library::Scope::Control, RemoteController::tr("Control"));
-    add(library::Scope::Rundown, RemoteController::tr("Rundown"));
+    add(library::Scope::Rundown, RemoteController::tr("Services"));
     add(library::Scope::Library, RemoteController::tr("Library"));
-    add(library::Scope::Setup, RemoteController::tr("Setup"));
+    add(library::Scope::Setup, RemoteController::tr("Outputs"));
     return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 
