@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/bible_lookup.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_records.hpp"
 
@@ -75,17 +76,13 @@ std::int64_t BibleRepository::import_bible(std::string_view name,
     }
     // Measured as sync sends it: a Bible too large to sync would stay on this
     // computer alone.
-    auto uq = exec(db_, QStringLiteral("SELECT uid FROM bibles WHERE id = ?"), {static_cast<qint64>(id)},
-                   "read the bible's uid");
-    if (uq.next()) {
-        const auto record = read_record(db_, "bibles", uq.value(0).toString().toStdString());
-        const auto bytes = record ? record->dump().size() : 0;
-        if (bytes > k_largest_record) {
-            // Its size rounded up and the most rounded down: never the same.
-            throw std::runtime_error("This Bible is too large to sync ("
-                                     + std::to_string((bytes + k_megabyte - 1) / k_megabyte) + " MB; the most is "
-                                     + std::to_string(k_largest_record / k_megabyte) + " MB).");
-        }
+    const auto record = read_record(db_, "bibles", RecordUids(db_).uid_of("bibles", id).value_or(""));
+    const auto bytes = record ? record->dump().size() : 0;
+    if (bytes > k_largest_record) {
+        // Its size rounded up and the most rounded down: never the same.
+        throw std::runtime_error("This Bible is too large to sync ("
+                                 + std::to_string((bytes + k_megabyte - 1) / k_megabyte) + " MB; the most is "
+                                 + std::to_string(k_largest_record / k_megabyte) + " MB).");
     }
     tx.commit();
     return id;

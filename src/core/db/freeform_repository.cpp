@@ -4,6 +4,7 @@
 
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/freeform/compile.hpp"
@@ -89,9 +90,7 @@ std::int64_t FreeformRepository::create_item(model::FreeformItem& item, std::str
          "create freeform item");
     item.id = db_.last_insert_id();
     item.sort_order = sort_order;
-    auto stored = exec(db_, QStringLiteral("SELECT uid FROM freeform_items WHERE id = ?"),
-                       {static_cast<qint64>(*item.id)}, "read new freeform item uid");
-    item.uid = stored.next() ? stored.value(0).toString().toStdString() : std::string();
+    item.uid = RecordUids(db_).uid_of("freeform_items", *item.id).value_or("");
     return *item.id;
 }
 
