@@ -49,7 +49,6 @@ public:
     /// Root the cache at ``media_root``. Re-rooting empties it, so a library
     /// switch cannot serve the previous library's images.
     void set_media_root(const std::filesystem::path& media_root);
-    void clear_image_cache();
     /// Pictures ``urls`` arrived: those found missing are looked for again,
     /// and if a preview was drawn without one ``pictures_revision`` moves, so
     /// thumbnails are asked for again. True if it moved.

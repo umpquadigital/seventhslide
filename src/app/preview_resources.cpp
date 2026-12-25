@@ -15,11 +15,6 @@ void PreviewResources::set_media_root(const std::filesystem::path& media_root)
     image_cache_->set_static_root(media_root);
 }
 
-void PreviewResources::clear_image_cache()
-{
-    image_cache_->clear();
-}
-
 bool PreviewResources::forget_missing_pictures(const std::vector<std::string>& urls)
 {
     if (!image_cache_->forget_missing(urls)) {
