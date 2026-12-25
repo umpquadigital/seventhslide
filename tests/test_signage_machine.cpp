@@ -881,6 +881,15 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     REQUIRE(status->isVisible());
     CHECK(status->visibility() == QWindow::FullScreen);
     CHECK(status->screen() == window->screen());
+    // Names, its own and other computers', are shown as they are, not read as
+    // markup.
+    CHECK(shown.item("machineLine")->property("textFormat").toInt() == Qt::PlainText);
+    for (const char* name :
+         {"machineName", "playingText", "problemText", "libraryName", "connectedText", "confirmText"}) {
+        CAPTURE(name);
+        REQUIRE(on_status(name) != nullptr);
+        CHECK(on_status(name)->property("textFormat").toInt() == Qt::PlainText);
+    }
     // A PIN set first, then its controls.
     REQUIRE(on_status("pinField") != nullptr);
     CHECK(on_status("pinField")->isVisible());

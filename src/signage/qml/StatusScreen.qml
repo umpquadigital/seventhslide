@@ -61,9 +61,12 @@ Rectangle {
         width: Math.min(640, parent.width - 48)
         spacing: 12
 
+        // Names come from other computers too: shown as they are.
         Text {
+            objectName: "machineName"
             width: parent.width
             text: screen.machine.name
+            textFormat: Text.PlainText
             color: Style.textStrong
             font.pixelSize: 24
             font.weight: Font.DemiBold
@@ -81,6 +84,7 @@ Rectangle {
                         .arg(new Date(screen.machine.playing.receivedAt)
                                  .toLocaleString(Qt.locale(), Locale.ShortFormat))
                   : qsTr("Plays nothing")
+            textFormat: Text.PlainText
             color: Style.text
             font.pixelSize: Style.fontUi
             wrapMode: Text.Wrap
@@ -90,6 +94,7 @@ Rectangle {
             width: parent.width
             visible: text.length > 0
             text: screen.machine.problem
+            textFormat: Text.PlainText
             color: Style.textWarning
             font.pixelSize: Style.fontBody
             wrapMode: Text.Wrap
@@ -163,17 +168,20 @@ Rectangle {
                         objectName: "libraryName"
                         width: parent.width
                         text: screen.machine.library.name || screen.machine.library.uid || ""
+                        textFormat: Text.PlainText
                         color: Style.textBright
                         font.pixelSize: Style.fontUi
                         elide: Text.ElideRight
                     }
                     Text {
+                        objectName: "connectedText"
                         width: parent.width
                         text: screen.machine.library.removed
                               ? qsTr("It was removed from this library. Leave it, to be linked again.")
                               : screen.machine.library.connected && screen.machine.library.connected.length
                               ? qsTr("Connected to %1").arg(screen.machine.library.connected.join(", "))
                               : qsTr("No computer of it is connected")
+                        textFormat: Text.PlainText
                         color: Style.textCaption
                         font.pixelSize: Style.fontBody
                         elide: Text.ElideRight
@@ -243,12 +251,14 @@ Rectangle {
                 spacing: 8
                 visible: screen.confirming !== null
                 Text {
+                    objectName: "confirmText"
                     anchors.verticalCenter: parent.verticalCenter
                     width: 420
                     text: !screen.confirming ? ""
                           : screen.confirming.kind === "leave"
                             ? qsTr("Leave “%1”? It plays nothing of it from then on.").arg(screen.confirming.name)
                             : qsTr("Restart the machine? Its screens are dark for a moment.")
+                    textFormat: Text.PlainText
                     color: Style.textStrong
                     font.pixelSize: Style.fontUi
                     wrapMode: Text.Wrap
