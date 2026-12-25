@@ -464,7 +464,7 @@ std::vector<std::string> audio_args(const AudioConvert& choice)
     // No picture: not even a cover art stream.
     push(args, {"-vn"});
     push_audio_codec(args, resolved(choice.format, choice.codec), choice.bitrate_kbps);
-    if (choice.sample_rate > 0) {
+    if (choice.sample_rate > 0 && takes_sample_rate(choice.format, choice.codec)) {
         push(args, {"-ar", std::to_string(choice.sample_rate)});
     }
     if (choice.channels > 0) {
@@ -814,6 +814,12 @@ bool sound_is_lossy(VideoFormat format, AudioCodec codec)
 bool sound_is_lossy(AudioFormat format, AudioCodec codec)
 {
     return facts(resolved(format, codec)).bitrate_kbps > 0;
+}
+
+bool takes_sample_rate(AudioFormat format, AudioCodec codec)
+{
+    const AudioCodec made = resolved(format, codec);
+    return made != AudioCodec::Copy && made != AudioCodec::Opus;
 }
 
 ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)

@@ -53,6 +53,16 @@ std::optional<media::ConvertChoice> choice_of_format(const QString& format)
                                            nlohmann::json{{"format", format.toStdString()}});
 }
 
+/// ``format`` as a choice, its sound made with ``audioCodec``: a video format
+/// reads that as audioCodec, a sound one as codec.
+std::optional<media::ConvertChoice> choice_of_sound(const QString& format, const QString& audioCodec)
+{
+    return media::convert_choice_from_json(
+        "video", nlohmann::json{{"format", format.toStdString()},
+                                {"audioCodec", audioCodec.toStdString()},
+                                {"codec", audioCodec.toStdString()}});
+}
+
 template <typename Codec>
 QStringList codec_keys(const std::vector<Codec>& codecs)
 {
@@ -313,12 +323,7 @@ QString ConvertText::automaticAudioCodec(const QString& format, const QStringLis
 
 bool ConvertText::soundIsLossy(const QString& format, const QString& audioCodec)
 {
-    // A video format reads its sound's codec as audioCodec, a sound one as
-    // codec.
-    const auto choice = media::convert_choice_from_json(
-        "video", nlohmann::json{{"format", format.toStdString()},
-                                {"audioCodec", audioCodec.toStdString()},
-                                {"codec", audioCodec.toStdString()}});
+    const auto choice = choice_of_sound(format, audioCodec);
     if (!choice) {
         return false;
     }
@@ -329,6 +334,13 @@ bool ConvertText::soundIsLossy(const QString& format, const QString& audioCodec)
         return media::sound_is_lossy(audio->format, audio->codec);
     }
     return false;
+}
+
+bool ConvertText::takesSampleRate(const QString& format, const QString& audioCodec)
+{
+    const auto choice = choice_of_sound(format, audioCodec);
+    const auto* audio = choice ? std::get_if<media::AudioConvert>(&*choice) : nullptr;
+    return audio != nullptr && media::takes_sample_rate(audio->format, audio->codec);
 }
 
 QString ConvertText::codecLabel(const QString& key)

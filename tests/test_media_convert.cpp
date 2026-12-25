@@ -314,6 +314,13 @@ TEST_CASE("An audio file's and an image's ffmpeg commands follow their choices",
     args = ffmpeg_args(audio, song, "/m/in.flac", "/m/out");
     CHECK(has(args, "-c:a", "libopus"));
     CHECK(has(args, "-b:a", "128k"));
+    // Opus refuses 44.1 kHz, and plays at 48 kHz whatever it is given.
+    audio.sample_rate = 44100;
+    CHECK_FALSE(has(ffmpeg_args(audio, song, "/m/in.flac", "/m/out"), "-ar"));
+    audio.codec = AudioCodec::Vorbis;
+    CHECK(has(ffmpeg_args(audio, song, "/m/in.flac", "/m/out"), "-ar", "44100"));
+    audio.codec = AudioCodec::Auto;
+    audio.sample_rate = 0;
     audio.format = AudioFormat::Flac;
     audio.bitrate_kbps = 320;
     args = ffmpeg_args(audio, song, "/m/in.wav", "/m/out");

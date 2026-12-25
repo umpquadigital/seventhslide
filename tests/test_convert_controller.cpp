@@ -619,6 +619,15 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("webm"), QStringLiteral("aac")));
     CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("jpg"), QStringLiteral("auto")));
 
+    const auto takes_rate = [](const char* format, const char* codec) {
+        return ConvertText::takesSampleRate(QString::fromLatin1(format), QString::fromLatin1(codec));
+    };
+    CHECK(takes_rate("mp3", "auto"));
+    CHECK(takes_rate("ogg", "vorbis"));
+    CHECK_FALSE(takes_rate("ogg", "auto"));
+    CHECK_FALSE(takes_rate("m4a", "copy"));
+    CHECK_FALSE(takes_rate("mp4", "aac"));
+
     CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("WMV3"));
     const QVariantList options = ConvertText::codecOptions(
         {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("av1")},

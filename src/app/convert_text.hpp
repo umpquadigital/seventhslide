@@ -125,6 +125,10 @@ public:
     /// format or codec that does not read.
     Q_INVOKABLE [[nodiscard]] static bool soundIsLossy(const QString& format,
                                                        const QString& audioCodec);
+    /// Whether a sound of ``format`` made with ``audioCodec`` (as above) takes
+    /// a sample rate (media::takes_sample_rate). False for a video format too.
+    Q_INVOKABLE [[nodiscard]] static bool takesSampleRate(const QString& format,
+                                                          const QString& audioCodec);
     /// What a codec menu calls the codec ``key`` (codec_key): as
     /// media::codec_display_name does, or by a name that says more there
     /// (``H.265 (HEVC)``, ``PCM, uncompressed``, ``Keep as is``).

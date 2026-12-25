@@ -108,7 +108,8 @@ struct AudioConvert {
     /// Where the format has a choice (M4A: AAC or ALAC; Ogg: Opus or Vorbis),
     /// or Copy; Auto is the format's own.
     AudioCodec codec = AudioCodec::Auto;
-    /// Samples a second, or 0 to keep.
+    /// Samples a second, or 0 to keep. Ignored where the codec takes none
+    /// (``takes_sample_rate``).
     int sample_rate = 0;
     /// 1 (mono) or 2 (stereo), or 0 to keep.
     int channels = 0;
@@ -212,6 +213,10 @@ using MissingEncoders = std::vector<std::string>;
 /// source's).
 [[nodiscard]] bool sound_is_lossy(VideoFormat format, AudioCodec codec);
 [[nodiscard]] bool sound_is_lossy(AudioFormat format, AudioCodec codec);
+/// Whether the sound ``codec`` makes in ``format`` takes a sample rate: Auto
+/// as the format's own codec, Copy not (it keeps the source's), nor Opus,
+/// which always plays at 48 kHz.
+[[nodiscard]] bool takes_sample_rate(AudioFormat format, AudioCodec codec);
 /// ``choice`` with each of its codecs as ``made_codec`` says.
 [[nodiscard]] ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing);
 
