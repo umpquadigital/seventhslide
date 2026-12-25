@@ -57,7 +57,6 @@ TEST_CASE("SessionFacade video and preview notifications are their own signals",
     // session change (every QML binding, every remote section), but the video
     // properties still have to follow ordinary mutations.
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
 
     int sessions = 0;
     int video_states = 0;
@@ -479,10 +478,6 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
         facade.set_output_host(nullptr);  // a test without a host shows nothing
         REQUIRE(view->presenter() == nullptr);
     }
-
-    host.release_presenter(main);
-    host.release_presenter(main);
-    host.release_presenter(stage_id);
 }
 
 TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[app][present]")
@@ -517,7 +512,6 @@ TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[
     REQUIRE(std::filesystem::remove(images / "b.png"));
     REQUIRE(engine.session().focused_stack().program.next_slide());
     CHECK(shown() == QColor(Qt::blue));
-    host.release_presenter(main);
 }
 
 TEST_CASE("An output card's preview lets go of a host that goes first", "[app][preview]")
@@ -862,8 +856,6 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
     REQUIRE(main_seen.size() == 2);
     CHECK(main_seen[1] > main_seen[0]);  // presented again
     CHECK(stage_seen[1] == stage_seen[0]);  // left as it was
-    host.release_presenter(QStringLiteral("out-main"));
-    host.release_presenter(QStringLiteral("out-stage"));
 }
 
 TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
@@ -1360,8 +1352,6 @@ TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks]
     REQUIRE(presenter->current_frame() != nullptr);
     CHECK(presenter->current_frame()->mode == seventhslide::scene::SceneMode::Empty);
     CHECK_FALSE(presenter->current_frame()->text.has_value());
-
-    host.release_presenter(QStringLiteral("out-main"));
 }
 
 TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
@@ -1406,7 +1396,6 @@ TEST_CASE("Where videos wait for Play, one sent live shows its first picture unt
     {
         DiskFacade facade(dir.path);
         copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
-        facade.set_outputs({make_main()});
         auto& show = facade.library_show();
         play_by_themselves(facade, false);
 
@@ -1441,7 +1430,6 @@ TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
-    facade.set_outputs({make_main()});
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     auto& show = facade.library_show();
     const auto main = QStringLiteral("main");
@@ -1508,7 +1496,6 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
 
     tick->setInterval(1);
     CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
-    host.release_presenter(main_id);
 }
 
 // A playing clip moves its clock every tick (about 30 a second). Only the
@@ -1545,7 +1532,6 @@ TEST_CASE("Playback ticks move the position and leave the rest of the media stat
 TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][signals][stacks]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     const QString lobby = new_stack(facade, "Lobby", "info");
     const QString main_id = QStringLiteral("main");
 
@@ -1601,7 +1587,6 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
 TEST_CASE("SessionFacade stack list and armed target notify only on change", "[app][signals][stacks]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     const QString lobby = new_stack(facade, "Lobby", "info");
 
     int occupied = 0;
@@ -1629,7 +1614,6 @@ TEST_CASE("SessionFacade stack list and armed target notify only on change", "[a
 TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signals][stacks]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(facade.library_show().program()->lines()->rowCount() > 0);
 
@@ -1649,7 +1633,6 @@ TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signa
 TEST_CASE("SessionFacade resets the outputs model only when output rows change", "[app][signals]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
 
     int resets = 0;
     int row_updates = 0;
@@ -1854,10 +1837,6 @@ QString add_output(SessionFacade& facade, const QString& name)
     REQUIRE(made.value(QStringLiteral("error")).toString().isEmpty());
     return made.value(QStringLiteral("name")).toString();
 }
-
-}  // namespace
-
-namespace {
 
 /// Output ``output_id``'s mix, as loud as it has been since ``reset``, for as
 /// long as this lives.
@@ -2468,7 +2447,6 @@ TEST_CASE("An output keeps its background video's picture for the change from it
     output->set_fade_progress_for_test(1.0);
     CHECK(corner().red() > 150);
     CHECK(corner().blue() < 50);
-    host.release_presenter(main_id);
 }
 
 TEST_CASE("A background video's end fades into its start each time it comes round",

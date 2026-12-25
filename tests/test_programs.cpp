@@ -137,7 +137,6 @@ TEST_CASE("A program opens beside the library show as it plays, and closing it s
         CHECK(facade.openProgramName() == QStringLiteral("Foyer"));
         CHECK(facade.other_show() != nullptr);
     }
-    host.release_presenter(main_id);
 }
 
 TEST_CASE("A program's outputs, stacks and themes are its own, and the library's stay as they were",

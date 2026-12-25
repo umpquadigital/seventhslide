@@ -208,5 +208,4 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     REQUIRE(host.set_destination_stream(other, s));
     REQUIRE(host.set_destination_enabled(other, true));
     CHECK_FALSE(host.registry().find(id)->enabled);
-    host.shutdown();
 }

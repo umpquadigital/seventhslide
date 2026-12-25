@@ -269,7 +269,6 @@ TEST_CASE("keys are read the ways people write them", "[music][key]")
 
 TEST_CASE("keys are the same by sound, however each is named", "[music][key]")
 {
-    using seventhslide::music::same_sounding_key;
     CHECK(same_sounding_key(key("A#"), key("Bb")));
     CHECK(same_sounding_key(key("D#m"), key("Ebm")));
     CHECK_FALSE(same_sounding_key(key("Em"), key("G")));

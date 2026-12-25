@@ -355,5 +355,4 @@ TEST_CASE("A live NDI destination changes its format without going down",
     CHECK(live());
     REQUIRE(host.set_destination_format(ndi, 0, true));
     CHECK(live());
-    host.shutdown();
 }

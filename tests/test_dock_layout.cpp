@@ -343,7 +343,6 @@ TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]
         DockLayout after_reset;
         CHECK(after_reset.state() == DockState::defaults());
     }
-    forget_layout();
 }
 
 TEST_CASE("The Outputs and the Audio Mixer are made horizontal where they are, and kept so",
@@ -386,5 +385,4 @@ TEST_CASE("The Outputs and the Audio Mixer are made horizontal where they are, a
     CHECK(again.horizontal() == QStringList{QStringLiteral("mixer")});
     again.reset();
     CHECK(again.horizontal().isEmpty());
-    forget_layout();
 }

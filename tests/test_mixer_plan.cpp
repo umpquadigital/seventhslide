@@ -97,10 +97,6 @@ TEST_CASE("Mixer: a fade-out still to play is heard through a change made before
     require_fading(mix_block(mixer), 0.25f, 0.625f);
     REQUIRE(all_are(thirds.last, 0.25f));
     REQUIRE(all_are(mix_block(mixer), 0.25f));
-
-    mixer.remove_source(&bed);
-    mixer.remove_sink(&main);
-    mixer.remove_sink(&thirds);
 }
 
 TEST_CASE("Mixer: a strip that leaves the routing comes back quiet, its fade-out dropped",
@@ -131,7 +127,6 @@ TEST_CASE("Mixer: a strip that leaves the routing comes back quiet, its fade-out
     REQUIRE(all_are(mix_block(mixer), 0.0f));
     REQUIRE(all_are(sink.last, 0.0f));
     REQUIRE(std::isinf(mixer.meter(audio::StripKind::Stack, "a").level_db[0]));
-    mixer.remove_sink(&sink);
 }
 
 TEST_CASE("Mixer: a change made while a block plays takes effect from the next block",
@@ -371,11 +366,6 @@ TEST_CASE("Mixer: levels moved on by blocks played while a plan is made are kept
     require_ramp(o3.last, 0.5f, 0.5f, 0.25f);
     REQUIRE(mixer.source_level(&source, "o3").value() == Approx(0.25f).margin(1e-5));
     REQUIRE(mixer.source_level(&source, {}).value() == 1.0f);
-
-    mixer.remove_source(&source);
-    for (auto* sink : {&o1, &o2, &o3}) {
-        mixer.remove_sink(sink);
-    }
 }
 
 TEST_CASE("Mixer: a fade made while a block plays takes effect from the next, through a plan made meanwhile",
@@ -437,12 +427,6 @@ TEST_CASE("Mixer: a fade made while a block plays takes effect from the next, th
         REQUIRE(all_are(sink->last, 0.5f));
     }
     REQUIRE(mixer.source_level(&source, {}) == 1.0f);
-
-    mixer.remove_source(&clock);
-    mixer.remove_source(&source);
-    for (auto* sink : {&o1, &o2, &extra}) {
-        mixer.remove_sink(sink);
-    }
 }
 
 TEST_CASE("Mixer: a source removed mid-fade fades out from where blocks played meanwhile left it",
@@ -479,9 +463,6 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where blocks played m
     REQUIRE(source.reads == 3);
     REQUIRE(all_are(mix_block(mixer), 0.0f));
     REQUIRE(all_are(o1.last, 0.0f));
-
-    mixer.remove_sink(&o1);
-    mixer.remove_sink(&o2);
 }
 
 TEST_CASE("Mixer: a strip the routing leaves is quiet from its swap, though a block meters it before",
@@ -510,9 +491,6 @@ TEST_CASE("Mixer: a strip the routing leaves is quiet from its swap, though a bl
         REQUIRE(std::isinf(reading.level_db[0]));
         REQUIRE(std::isinf(reading.peak_hold_db[0]));
     }
-
-    mixer.remove_source(&source);
-    mixer.remove_sink(&o1);
 }
 
 TEST_CASE("Mixer: a fade-out its stack's leaving drops still plays from the plan in until the swap",
@@ -537,7 +515,6 @@ TEST_CASE("Mixer: a fade-out its stack's leaving drops still plays from the plan
 
     REQUIRE(all_are(mix_block(mixer), 0.0f));
     REQUIRE(all_are(o1.last, 0.0f));
-    mixer.remove_sink(&o1);
 }
 
 TEST_CASE("Mixer: a sink is pushed to by the plan in until its removal's swap, and never after",
@@ -562,9 +539,6 @@ TEST_CASE("Mixer: a sink is pushed to by the plan in until its removal's swap, a
     REQUIRE(o1.pushes == 3);
     REQUIRE(extra.pushes == 2);
     REQUIRE(extra.late_pushes == 0);
-
-    mixer.remove_source(&source);
-    mixer.remove_sink(&o1);
 }
 
 namespace {

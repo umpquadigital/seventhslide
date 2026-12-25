@@ -452,7 +452,6 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
     }
     // Then let go of.
     CHECK(QTest::qWaitFor([&] { return facade.library_show().live_sources()->output_frames().empty(); }, 3000));
-    host.release_presenter(out_id);
 }
 
 namespace {

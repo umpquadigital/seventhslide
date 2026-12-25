@@ -1110,7 +1110,6 @@ TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
 TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][freeform]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
     const auto song_id = insert_song(facade, "Library Hymn", "[V1]\nBe thou my vision\nO Lord of my heart");
@@ -1132,7 +1131,6 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    facade.set_outputs({make_main()});
     facade.fonts()->set_may_reload([] { return true; });
 
     // Its row has come from another computer; its file has not.
@@ -1245,7 +1243,6 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
 TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app][freeform]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
 
