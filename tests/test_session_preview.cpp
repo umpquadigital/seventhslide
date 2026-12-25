@@ -1,7 +1,7 @@
 // A stack's Preview: what lands there, and the take (Session::transition).
 
 #include "counting_player.hpp"
-#include "theme_test_helpers.hpp"
+#include "session_stacks.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -41,16 +41,8 @@ struct PreviewSession {
 
     PreviewSession()
     {
-        OutputConfig oc{.id = "out-main", .name = "Main"};
-        seventhslide::test::set_look(oc, {{"video_enabled", true}});
-        session.set_outputs({oc});
-        auto stacks = session.stack_defs();
-        const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-        REQUIRE(lobby.ok);
-        lobby_id = lobby.id;
-        auto defaults = session.type_defaults();
-        defaults.for_type("image") = lobby_id;
-        session.set_stacks(stacks, defaults);
+        session.set_outputs({OutputConfig{.id = "out-main", .name = "Main"}});
+        lobby_id = seventhslide::test::add_stack(session, "Lobby", "info", {"image"});
         session.set_preview_stacks({main_id});
         REQUIRE(session.preview_stack_ids().contains(main_id));
     }
@@ -605,7 +597,7 @@ TEST_CASE("A cued place survives a rebuild and an edit of its row", "[session][p
     CHECK(t.preview().song().lyrics.find("edited") != std::string::npos);
 }
 
-TEST_CASE("Blank and freeze stay with the stack across a take", "[session][preview]")
+TEST_CASE("A freeze stays with the stack across a take", "[session][preview]")
 {
     PreviewSession t;
     auto& session = t.session;

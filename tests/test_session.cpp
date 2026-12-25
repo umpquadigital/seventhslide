@@ -3,8 +3,8 @@
 
 #include "scene_test_helpers.hpp"
 #include "counting_player.hpp"
+#include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/devsupport/scene_dump.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -75,6 +75,11 @@ seventhslide::model::StackMutationResult add_stack(Session& session, const char*
     }
     session.set_stacks(std::move(stacks), session.type_defaults());
     return added;
+}
+
+[[nodiscard]] Song one_line_song()
+{
+    return {.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"};
 }
 
 [[nodiscard]] std::string first_line_text(const seventhslide::scene::SceneFrame& frame)
@@ -172,7 +177,6 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
     Session session(g_measurer);
 
     auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     oc.song_themes = {ThemeEntry{"t1", "T", seventhslide::test::flat_style({{"font_size", 56}})}};
     oc.bg_themes = {ThemeEntry{"b1", "B", {{"background_color", "#000000"}}}};
     oc.category_defaults = {{"song", {{"theme", "t1"}, {"bg", "b1"}}}};
@@ -234,8 +238,7 @@ TEST_CASE("The rundown's revision moves when another service opens, or its items
           "change; reading the same items again, or opening the open service again, leaves it",
           "[session]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
+    Session session(g_measurer);
     const ServiceItem hymn{.item_id = 1, .item_type = "song",
                            .data = {{"title", "Hymn"},
                                     {"lyrics", "---[Verse:1]---\nOne\n"},
@@ -365,11 +368,7 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
 TEST_CASE("Session image playlist + scene extras + nav", "[session]")
 {
     Session session(g_measurer);
-    auto oc = main_output();
-    oc.canvas_width = 800;
-    oc.canvas_height = 600;
-    seventhslide::test::set_look(oc, {{"image_enabled", true}, {"image_fit", "contain"}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     session.play_media(
         {ContentKind::Image,
@@ -509,13 +508,7 @@ TEST_CASE("What a lost live source shows is each output's media theme's, by the 
 TEST_CASE("Session video extras + play/pause", "[session]")
 {
     Session session(g_measurer);
-
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    auto design = seventhslide::test::design_of(oc);
-    seventhslide::test::add_element(design.video, seventhslide::test::countdown_element());
-    seventhslide::test::use_design(oc, design);
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     session.play_media(
         {ContentKind::Video,
@@ -613,11 +606,9 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
 
 TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[session][message]")
 {
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
-    auto design = seventhslide::test::design_of(oc);
+    Session session(g_measurer);
+    auto oc = main_output();
+    auto design = seventhslide::test::design_of();
     auto box = seventhslide::test::title_text_element("{alert-message}");
     box.object.id = "te_message";
     seventhslide::test::add_element(design.song, box);
@@ -816,8 +807,7 @@ TEST_CASE("Session composites two occupied stacks back to front", "[session][sta
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
-    Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    session.play_song(std::move(song), main_id);
+    session.play_song(one_line_song(), main_id);
 
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 1);
@@ -923,8 +913,7 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
     const OutputConfig foyer{.name = "Foyer", .enabled_stack_ids = {added.id}};
     session.set_outputs({sanctuary, foyer});
 
-    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    session.play_song(std::move(song), main_id);
+    session.play_song(one_line_song(), main_id);
 
     session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, added.id);
 
@@ -957,8 +946,7 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     CHECK(frames[1].mode == seventhslide::scene::SceneMode::Empty);
 
     // A song above it shows on both; only one has the video under it.
-    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    session.play_song(std::move(song), added.id);
+    session.play_song(one_line_song(), added.id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
     CHECK(frames[0].mode == seventhslide::scene::SceneMode::Song);
@@ -968,9 +956,7 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     CHECK(frames[1].stacked_below.empty());
 
     // An image is not a video.
-    LiveMediaContent image{.kind = seventhslide::model::ContentKind::Image,
-                           .data = {{"filename", "loop.jpg"}}};
-    session.play_media(std::move(image), main_id);
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, main_id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
     CHECK(frames[0].stacked_below.size() == 1);
@@ -987,8 +973,7 @@ TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[se
     REQUIRE(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
 
     // What the stack holds is what is judged, whatever it plays meanwhile.
-    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    session.play_song(std::move(song), main_id);
+    session.play_song(one_line_song(), main_id);
     session.outputs().front().disabled_content_types = {"song"};
     CHECK(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
     session.outputs().front().disabled_content_types = {"image"};
@@ -1012,8 +997,7 @@ TEST_CASE("An output with no size of its own presents every frame on the referen
     CHECK(empty.canvas_height == reference.height);
 
     // Something live: its frame, on the same canvas.
-    Song song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    session.play_song(std::move(song), main_id);
+    session.play_song(one_line_song(), main_id);
     const auto live = session.scene_frames().at(0);
     REQUIRE(live.mode != seventhslide::scene::SceneMode::Empty);
     CHECK(live.canvas_width == reference.width);
@@ -1059,16 +1043,13 @@ TEST_CASE("Session video background plays unless a content video is on top of th
     thirds.disabled_content_types = {"video"};
     session.set_outputs({sanctuary, thirds});
 
-    const auto song = [] {
-        return Song{.lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "v1"};
-    };
     const auto video = [] {
         return LiveMediaContent{ContentKind::Video, {{"filename", "clip.mp4"}}};
     };
 
     // The video on top has the output's picture to itself. The output leaving
     // it out keeps the moving background behind its song.
-    session.play_song(song(), main_id);
+    session.play_song(one_line_song(), main_id);
     session.play_media(video(), added.id);
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
@@ -1090,7 +1071,7 @@ TEST_CASE("Session video background plays unless a content video is on top of th
 
     // Under a song, the song's background is on top of it, and still plays.
     session.play_media(video(), main_id);
-    session.play_song(song(), added.id);
+    session.play_song(one_line_song(), added.id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
     CHECK(frames[0].mode == SceneMode::Song);
@@ -1144,8 +1125,7 @@ TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[se
     const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
     session.arm_send_to(added.id);
 
-    const Song library_song{.lyrics = "---[Verse:1]---\nLib\n", .verse_order = "v1"};
-    session.play_song(library_song);
+    session.play_song(one_line_song());
     REQUIRE(session.focused_stack_id() == added.id);
 
     const ServiceItem pinned{.item_id = 1, .item_type = "song",
@@ -1237,23 +1217,10 @@ struct AudioSession {
 
     AudioSession()
     {
-        auto oc = main_output();
-        seventhslide::test::set_look(oc, {{"video_enabled", true}});
-        session.set_outputs({oc});
-        auto stacks = session.stack_defs();
-        const auto added = seventhslide::model::add_stack(stacks, "Audio", "layers");
-        REQUIRE(added.ok);
-        audio_id = added.id;
-        auto defaults = session.type_defaults();
-        defaults.for_type("audio") = audio_id;
-        session.set_stacks(stacks, defaults);
+        session.set_outputs({main_output()});
+        audio_id = seventhslide::test::add_stack(session, "Audio", "layers", {"audio"});
     }
 };
-
-Song one_line_song()
-{
-    return {.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"};
-}
 
 }  // namespace
 
@@ -1261,9 +1228,7 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
           "[session][stacks][video]")
 {
     Session session(g_measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     const auto lobby = add_stack(session, "Lobby", "info");
 
@@ -1276,8 +1241,7 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
     // Stands in for the facade loading the owner's clip.
     REQUIRE(back_player.load("back.mp4", false));
 
-    const Song song{.lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"};
-    session.play_song(song, lobby.id);
+    session.play_song(one_line_song(), lobby.id);
     session.attach_players();
     REQUIRE(session.focused_stack_id() == lobby.id);
     REQUIRE(back->media_player() == &back_player);
@@ -1302,9 +1266,7 @@ TEST_CASE("Every stack's video plays on a player of its own, whatever the focus"
 TEST_CASE("Playing a second video on a stack starts it fresh", "[session][stacks][video]")
 {
     Session session(g_measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     CountingPlayer player;
     session.play_media({ContentKind::Video, {{"filename", "first.mp4"}}}, main_id);
@@ -1327,9 +1289,7 @@ TEST_CASE("Playing a second video on a stack starts it fresh", "[session][stacks
 TEST_CASE("Play on media that played to its end starts it over", "[session][stacks][video]")
 {
     Session session(g_measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     CountingPlayer player;
     session.play_media({ContentKind::Video, {{"filename", "clip.mp4"}}}, main_id);
@@ -1356,9 +1316,7 @@ TEST_CASE("Play on media that played to its end starts it over", "[session][stac
 TEST_CASE("Each stack's video transport drives its own player", "[session][stacks][video]")
 {
     Session session(g_measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
 
     const auto lobby = add_stack(session, "Lobby", "info");
 
@@ -1811,8 +1769,7 @@ TEST_CASE("An image folder's place reaches the frames at once, and a video's clo
     CountingMeasurer measurer;
     Session session(measurer);
     auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"image_enabled", true}, {"video_enabled", true}});
-    auto design = seventhslide::test::design_of(oc);
+    auto design = seventhslide::test::design_of();
     auto place = seventhslide::test::title_text_element("{media-title} {slide-num}/{slide-count}");
     place.object.id = "te_place";
     seventhslide::test::add_element(design.image, place);
@@ -1844,9 +1801,7 @@ TEST_CASE("An edit of whether a playing video loops reaches its frame", "[sessio
 {
     CountingMeasurer measurer;
     Session session(measurer);
-    auto oc = main_output();
-    seventhslide::test::set_look(oc, {{"video_enabled", true}});
-    session.set_outputs({oc});
+    session.set_outputs({main_output()});
     ServiceItem row{.item_id = 7, .item_type = "video",
                     .data = {{"filename", "clip.mp4"}, {"loop", false}}};
     session.open_service(1, {}, {row});
