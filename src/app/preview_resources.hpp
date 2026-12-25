@@ -26,8 +26,6 @@ namespace seventhslide::app {
 class PreviewResources {
 public:
     PreviewResources();
-    PreviewResources(const PreviewResources&) = delete;
-    PreviewResources& operator=(const PreviewResources&) = delete;
 
     [[nodiscard]] fonts::FontRegistry& fonts() noexcept { return fonts_; }
     [[nodiscard]] layout::QtTextMeasurer& measurer() noexcept { return measurer_; }

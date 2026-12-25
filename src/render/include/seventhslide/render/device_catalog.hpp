@@ -31,8 +31,6 @@ class DeviceCatalog {
 public:
     DeviceCatalog();
     ~DeviceCatalog();
-    DeviceCatalog(const DeviceCatalog&) = delete;
-    DeviceCatalog& operator=(const DeviceCatalog&) = delete;
 
     /// Stable-ish key for a screen: its serial (``serial:``), else (macOS) its
     /// display's UUID (``display:``), else its maker

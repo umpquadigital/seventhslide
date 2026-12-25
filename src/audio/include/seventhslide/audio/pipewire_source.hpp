@@ -30,9 +30,6 @@ public:
     PipeWireSource();
     ~PipeWireSource() override;
 
-    PipeWireSource(const PipeWireSource&) = delete;
-    PipeWireSource& operator=(const PipeWireSource&) = delete;
-
     /// Offer output ``output_id``'s mix from ``mixer`` as a microphone
     /// called ``name``. Starting again replaces it. False when PipeWire is
     /// not there.

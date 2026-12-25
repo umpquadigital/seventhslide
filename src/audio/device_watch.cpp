@@ -45,9 +45,6 @@ struct DeviceWatch::Impl {
         thread.join();
     }
 
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-
     void run()
     {
         std::unique_lock lock(mu);

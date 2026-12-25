@@ -56,9 +56,6 @@ public:
     explicit AudioEngine(Backend backend = Backend::System);
     ~AudioEngine();
 
-    AudioEngine(const AudioEngine&) = delete;
-    AudioEngine& operator=(const AudioEngine&) = delete;
-
     /// The mixer of the show that plays on this computer's outputs.
     [[nodiscard]] Mixer& mixer() noexcept { return mixer_; }
 

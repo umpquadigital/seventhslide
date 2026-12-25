@@ -36,8 +36,6 @@ class Sha256 {
 public:
     Sha256();
     ~Sha256();
-    Sha256(const Sha256&) = delete;
-    Sha256& operator=(const Sha256&) = delete;
 
     /// Take in the next ``bytes``.
     void update(std::string_view bytes);

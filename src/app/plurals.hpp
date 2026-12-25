@@ -14,10 +14,6 @@ public:
     /// Installs the forms on the application object, which must exist.
     EnglishPlurals();
     ~EnglishPlurals();
-    EnglishPlurals(const EnglishPlurals&) = delete;
-    EnglishPlurals& operator=(const EnglishPlurals&) = delete;
-    EnglishPlurals(EnglishPlurals&&) = delete;
-    EnglishPlurals& operator=(EnglishPlurals&&) = delete;
 
     /// Whether the forms were found and installed.
     [[nodiscard]] bool installed() const { return installed_; }

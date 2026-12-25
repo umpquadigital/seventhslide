@@ -122,9 +122,6 @@ public:
         }
     }
 
-    WriteLock(const WriteLock&) = delete;
-    WriteLock& operator=(const WriteLock&) = delete;
-
     ~WriteLock()
     {
         release();

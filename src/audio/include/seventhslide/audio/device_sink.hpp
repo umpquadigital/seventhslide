@@ -52,9 +52,6 @@ public:
     explicit DeviceSink(AudioEngine::Backend backend = AudioEngine::Backend::System);
     ~DeviceSink() override;
 
-    DeviceSink(const DeviceSink&) = delete;
-    DeviceSink& operator=(const DeviceSink&) = delete;
-
     /// Play output ``output_id``'s mix from ``mixer`` on device
     /// ``device_id`` (a ``playback_devices`` id), placed and delayed as
     /// ``layout`` (normalized here) says. Starting again moves it, or changes

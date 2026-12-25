@@ -126,8 +126,6 @@ class ScenePresenter {
 public:
     ScenePresenter();
     ~ScenePresenter();
-    ScenePresenter(const ScenePresenter&) = delete;
-    ScenePresenter& operator=(const ScenePresenter&) = delete;
 
     /// Show ``frame``. Starts a transition when the theme asks for one and
     /// the outgoing frame is compatible. Returns true when the picture

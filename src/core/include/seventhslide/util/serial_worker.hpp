@@ -23,8 +23,6 @@ public:
     /// Made with ``new``, and never destroyed.
     SerialWorker() = default;
     ~SerialWorker() = delete;
-    SerialWorker(const SerialWorker&) = delete;
-    SerialWorker& operator=(const SerialWorker&) = delete;
 
     /// Run ``job`` once those posted before it are done. What it holds goes
     /// on the worker's thread, once it has run.

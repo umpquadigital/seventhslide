@@ -50,8 +50,6 @@ public:
     /// across receivers.
     BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound);
     ~BmdReceiver();
-    BmdReceiver(const BmdReceiver&) = delete;
-    BmdReceiver& operator=(const BmdReceiver&) = delete;
 
     /// The input was found and is capturing.
     [[nodiscard]] bool available() const noexcept;
