@@ -228,6 +228,14 @@ std::string text_param(const QUrlQuery& query, const QString& key)
     return query.queryItemValue(key, QUrl::FullyDecoded).toStdString();
 }
 
+/// True when the request comes from a network the server serves
+/// (``http::is_private_address``), sent to this computer by a name of its own
+/// (``http::host_is_local``). Every route but a program's checks it.
+bool peer_allowed(const QHttpServerRequest& request)
+{
+    return http::host_is_local(request) && http::is_private_address(request.remoteAddress());
+}
+
 /// The thumbnail of ``name``, as its route's path has it.
 ThumbRequest thumb_request(const char* kind, const QString& name)
 {
@@ -566,11 +574,6 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
     View view;
     bridge_.settle(view);
     return answer(run(caller.access, name, args, view));
-}
-
-bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
-{
-    return http::host_is_local(request) && http::is_private_address(request.remoteAddress());
 }
 
 bool RemoteServer::signed_in(const QHttpServerRequest& request)

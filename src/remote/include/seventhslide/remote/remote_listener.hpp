@@ -6,7 +6,7 @@
 // byte of them is read. QHttpServer (Qt 6.8) has no limits of its own: it
 // reads a request of any size into memory, keeps a connection open as long
 // as the other end likes, and takes as many as arrive. The routes' own checks
-// (RemoteServer::peer_allowed) run only once a whole request has been read.
+// (peer_allowed) run only once a whole request has been read.
 
 #include <QTcpServer>
 #include <QtGlobal>

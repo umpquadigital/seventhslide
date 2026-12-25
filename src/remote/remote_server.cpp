@@ -50,6 +50,11 @@ QString peer_key(const QHostAddress& address, quint16 port)
 /// sessionChanged several times; this turns that into a single broadcast.
 constexpr int k_flush_interval_ms = 50;
 
+void send_json(QWebSocket* socket, const nlohmann::json& msg)
+{
+    socket->sendTextMessage(QString::fromStdString(msg.dump()));
+}
+
 /// Run a slot body that reads the bridge. Slots are called from the event
 /// loop, where an escaping exception terminates the process, so a failure is
 /// logged and that one delivery is skipped instead.
@@ -435,8 +440,11 @@ void RemoteServer::add_client(QWebSocket* socket, Access access, const QString& 
     connect(
         socket, &QWebSocket::disconnected, this, [this, socket]() { drop_client(socket); },
         Qt::QueuedConnection);
-    connect(socket, &QWebSocket::pong, this,
-            [this, socket](quint64, const QByteArray&) { heard(socket); });
+    connect(socket, &QWebSocket::pong, this, [this, socket] {
+        if (Client* c = find(socket)) {
+            c->unanswered = 0;
+        }
+    });
 
     // A device that reconnects names the tab it had (the client keeps it
     // across a dropped connection or a reload); a new one starts on the
@@ -563,13 +571,6 @@ void RemoteServer::beat()
     }
 }
 
-void RemoteServer::heard(QWebSocket* socket)
-{
-    if (Client* c = find(socket)) {
-        c->unanswered = 0;
-    }
-}
-
 RemoteServer::Client* RemoteServer::find(QWebSocket* socket)
 {
     return util::find_by(clients_, socket, &Client::socket);
@@ -610,11 +611,6 @@ void RemoteServer::send_snapshot(Client& c)
         }
         send_json(c.socket, frame);
     });
-}
-
-void RemoteServer::send_json(QWebSocket* socket, const nlohmann::json& msg)
-{
-    socket->sendTextMessage(QString::fromStdString(msg.dump()));
 }
 
 void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
