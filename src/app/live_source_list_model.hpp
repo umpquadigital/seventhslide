@@ -42,6 +42,9 @@ public:
         QString url;
         QString detail;
         QString signal;
+        /// Which of the rows with its key this is, from 0, should a system
+        /// list two sources under one name. ``set_rows`` says it.
+        int nth = 0;
         bool operator==(const Row&) const = default;
     };
 
@@ -52,11 +55,14 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     /// Show ``rows``, in their order: rows gone are removed, new ones
-    /// inserted, moved ones moved and changed ones refreshed. A key in
-    /// ``rows`` twice has two rows.
-    void set_rows(const std::vector<Row>& rows);
+    /// inserted, moved ones moved and changed ones refreshed. A list with
+    /// none of the rows shown is another list: a reset. A key in ``rows``
+    /// twice has two rows.
+    void set_rows(std::vector<Row> rows);
 
 private:
+    friend struct RowSteps;
+
     std::vector<Row> rows_;
 };
 

@@ -252,7 +252,7 @@ void LiveLibraryController::update_rows()
     const db::SearchQuery query(search_.trimmed());
     auto rows = source_rows();
     std::erase_if(rows, [&query](const LiveSourceListModel::Row& row) { return !query.matches(row.name); });
-    rows_.set_rows(rows);
+    rows_.set_rows(std::move(rows));
 }
 
 void LiveLibraryController::take_stills()
