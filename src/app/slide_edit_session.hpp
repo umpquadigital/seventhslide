@@ -346,25 +346,28 @@ private:
     void refresh_current_slide();
     /// The document changed: every preview is laid out again.
     void mark_preview_dirty();
-    /// All outputs laid out, on the window's thread: the animation preview.
-    void ensure_preview_build() const;
 
-    /// One output's thumbnails, laid out once, by whichever thumbnail is
-    /// finished first, on its own thread; the rest use it.
+    /// One output's slides for its thumbnails and the animation preview, laid
+    /// out once, by whichever reads them first, on its own thread; the rest
+    /// wait for it.
     struct SharedPreviewBuild {
         std::shared_ptr<const freeform::Document> document;
         model::OutputConfig output;
         std::vector<std::string> theme_priority;
         std::once_flag once;
         build::SlideBuildResult result;
+
+        /// The slides as laid out. Any thread.
+        [[nodiscard]] const build::OutputRuntime& runtime(PreviewResources& previews);
     };
+    /// Output ``output_id``'s build of the document as it is now; null when no
+    /// output has that id. The window's thread.
+    [[nodiscard]] std::shared_ptr<SharedPreviewBuild> shared_build(const std::string& output_id) const;
 
     SlideEditSession& owner_;
     FreeformSlideListModel list_;
-    mutable build::SlideBuildResult preview_build_;
-    mutable bool preview_build_dirty_ = true;
-    /// The document as the thumbnails lay it out, copied once until it
-    /// changes, and each output's build of it.
+    /// The document as the previews lay it out, copied once until it changes,
+    /// and each output's build of it.
     mutable std::shared_ptr<const freeform::Document> preview_document_;
     mutable std::map<std::string, std::shared_ptr<SharedPreviewBuild>> preview_builds_;
 };
