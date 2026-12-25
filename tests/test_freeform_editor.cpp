@@ -27,7 +27,6 @@ using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::box_cue_markup;
-using seventhslide::freeform::collect_field_names;
 using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
@@ -236,8 +235,7 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     ed.load(std::move(with_illegal), ed.output_id());
     REQUIRE(ed.document().fields.count("Nope") == 1);
     ed.prune_on_save();
-    const auto names = collect_field_names(ed.document());
-    REQUIRE(std::find(names.begin(), names.end(), "title") != names.end());
+    REQUIRE(ed.document().fields.at("title") == "Sunday");
     REQUIRE(ed.document().fields.at("speaker") == "Jane");
     REQUIRE(ed.document().fields.count("Nope") == 0);
 }

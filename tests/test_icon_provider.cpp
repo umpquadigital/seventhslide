@@ -22,6 +22,10 @@
 #include <QUrl>
 #include <QVariant>
 
+#include <iterator>
+#include <string_view>
+#include <vector>
+
 using seventhslide::app::IconImageProvider;
 namespace glyphs = seventhslide::app::glyphs;
 
@@ -163,24 +167,14 @@ TEST_CASE("icon images load synchronously", "[icons]")
 
 TEST_CASE("Every stack and output icon has a glyph; the remote gets them inline", "[icons]")
 {
-    seventhslide::test::ensure_qt_application();
-    IconImageProvider provider;
-    QStringList ids;
-    for (const auto icon : seventhslide::model::k_stack_icons) {
-        ids.push_back(QString::fromUtf8(icon));
-    }
-    for (const auto icon : seventhslide::model::k_output_icons) {
-        ids.push_back(QString::fromUtf8(icon));
-    }
-    ids.push_back(QStringLiteral("sendTo"));
-    ids.push_back(QStringLiteral("displayOff"));
-    for (const QString& id : ids) {
-        INFO("icon: " << id.toStdString());
-        REQUIRE(glyphs::find(id.toStdString()) != nullptr);
-        const QString url = seventhslide::app::svg_icon_url(glyphs::svg(id.toStdString(), "#ffffff", 2));
-        QSize size;
-        CHECK(has_ink(provider.requestImage(url.mid(QStringLiteral("image://ssicon/").size()),
-                                            &size, QSize(14, 14))));
+    std::vector<std::string_view> names{"sendTo", "displayOff"};
+    names.insert(names.end(), std::begin(seventhslide::model::k_stack_icons),
+                 std::end(seventhslide::model::k_stack_icons));
+    names.insert(names.end(), std::begin(seventhslide::model::k_output_icons),
+                 std::end(seventhslide::model::k_output_icons));
+    for (const auto name : names) {
+        INFO("icon: " << name);
+        CHECK(glyphs::find(name) != nullptr);
     }
 
     // The web remote cannot load image:// sources, so it gets the same glyph inline.

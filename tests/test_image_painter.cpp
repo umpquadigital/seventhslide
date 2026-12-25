@@ -174,22 +174,6 @@ TEST_CASE("object_fit contain / cover / fill", "[render]")
     }
 }
 
-TEST_CASE("An image's area of zero size fills the canvas", "[render]")
-{
-    SceneFrame frame;
-    frame.mode = SceneMode::Image;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    SceneImageMedia media;
-    media.area = {.enabled = true, .x = 10, .y = 20, .width = 0, .height = 0};
-    frame.image = media;
-    const QRectF r = media_area_rect(frame);
-    REQUIRE(r.x() == Catch::Approx(10.0));
-    REQUIRE(r.y() == Catch::Approx(20.0));
-    REQUIRE(r.width() == Catch::Approx(1920.0));
-    REQUIRE(r.height() == Catch::Approx(1080.0));
-}
-
 TEST_CASE("paint_image_media contain into area", "[render]")
 {
     seventhslide::test::ensure_qt_application();
@@ -501,6 +485,9 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
     image.area = {.enabled = true, .x = 10, .y = 20, .width = -5, .height = 30};
     frame.image = image;
     CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 30));
+    frame.image->area.width = 0;
+    frame.image->area.height = 0;
+    CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 720));
 
     seventhslide::scene::SceneVideoMedia video;
     video.area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1};
