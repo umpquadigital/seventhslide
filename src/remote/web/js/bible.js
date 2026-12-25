@@ -102,7 +102,8 @@ export async function liveBibleSearch({ keepPlace = false } = {}) {
   }
   const books = await bibleBooksFor(reference);
   if (gen !== bibleSearchGen) return;
-  bible.suggestions = books;
+  // For someone typing, not for a reference left in the field.
+  bible.suggestions = document.activeElement === $('bibleQuickRef') ? books : [];
   bible.suggestedFor = reference;
   bible.suggestIndex = 0;
   // Typed on since: the lookup waiting for the pause shows its own.
@@ -229,6 +230,10 @@ export function wireBible() {
       e.preventDefault();
       bible.suggestIndex = Math.max(0, bible.suggestIndex - 1);
       renderBibleSuggest();
+    } else if (e.key === 'Tab' && e.shiftKey) {
+      // Back a field, as the browser takes it.
+      bible.suggestions = [];
+      closeBibleSuggest();
     } else if (e.key === 'Tab' && bible.suggestions.length) {
       e.preventDefault();
       acceptBibleSuggestion(bible.suggestions[bible.suggestIndex]);
