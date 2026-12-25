@@ -314,8 +314,6 @@ private:
     QString delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
                          const std::vector<std::int64_t>& folder_ids);
 
-    void rebuild_media_browsers();
-
     /// Where the file ``ref`` names is: a library file of ``kind`` by its
     /// name, or a Freeform's own file by its URL. Whether it is there is the
     /// caller's to ask.

@@ -67,14 +67,10 @@ void MediaController::refresh()
         ++generation;
     }
     emit audioFileFadesChanged();
-    if (media_repo_) {
-        rebuild_media_browsers();
-    } else {
-        for (auto* lib : libraries_) {
-            lib->browser()->set_entries({});
-        }
-        emit changed();
+    for (auto* lib : libraries_) {
+        lib->rebuild_browser();
     }
+    emit changed();
 }
 
 void MediaController::refresh(db::MediaKind kind)
@@ -501,14 +497,6 @@ void MediaController::forget_file_status()
     for (auto& probing : probing_) {
         probing.clear();
     }
-}
-
-void MediaController::rebuild_media_browsers()
-{
-    for (const auto kind : db::k_media_kinds) {
-        library_for(kind).rebuild_browser();
-    }
-    emit changed();
 }
 
 FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
