@@ -163,7 +163,7 @@ void StackController::apply_previews()
     // A stack deleted here or on a computer the library syncs with is
     // forgotten. Should that fail, what is left names no stack: harmless.
     (void)store->keep_only_stacks(library_id, stacks);
-    (void)session_.set_preview_stacks(store->preview_stacks(library_id));
+    session_.set_preview_stacks(store->preview_stacks(library_id));
 }
 
 std::string StackController::console_key() const
@@ -410,7 +410,7 @@ try {
     } else {
         ids.erase(id);
     }
-    (void)session_.set_preview_stacks(ids);
+    session_.set_preview_stacks(ids);
     // The Controller's wells follow, and anything cued there went with it:
     // the application's reaction refreshes this controller's state too.
     emit liveChanged(true);

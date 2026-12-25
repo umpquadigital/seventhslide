@@ -465,7 +465,7 @@ QString FreeformLibraryController::move_items(const QVariantList& items,
     if (!ids) {
         return refusal::items_gone();
     }
-    (void)repo_->move_items(*ids, folder);
+    repo_->move_items(*ids, folder);
     return {};
 }
 

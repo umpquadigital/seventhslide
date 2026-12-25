@@ -254,7 +254,7 @@ bool RundownController::reload(std::optional<std::int64_t> edited_item_id)
     // is; the one exception is the edited item itself, re-shown in place.
     session_.replace_service_items(rows_->list());
     if (edited_item_id) {
-        (void)session_.refresh_service_item(*edited_item_id);
+        session_.refresh_service_item(*edited_item_id);
     }
     emit liveChanged(true);
     return true;

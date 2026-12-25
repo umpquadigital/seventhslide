@@ -240,15 +240,13 @@ void Session::set_stacks(std::vector<model::StackDef> defs, model::StackTypeDefa
     attach_players();
 }
 
-bool Session::set_preview_stacks(const std::set<std::string, std::less<>>& stack_ids)
+void Session::set_preview_stacks(const std::set<std::string, std::less<>>& stack_ids)
 {
-    bool changed = false;
     for (auto& stack : stacks_) {
         const bool wanted = stack_ids.contains(stack.id());
         if (wanted == stack.preview.has_value()) {
             continue;
         }
-        changed = true;
         if (wanted) {
             stack.preview.emplace();
             stack.preview->id = stack.id();
@@ -258,7 +256,6 @@ bool Session::set_preview_stacks(const std::set<std::string, std::less<>>& stack
             lift_preview_blank(stack.id());
         }
     }
-    return changed;
 }
 
 std::set<std::string, std::less<>> Session::preview_stack_ids() const
@@ -521,14 +518,13 @@ void Session::replace_service_items(std::vector<model::ServiceItem> items)
     }
 }
 
-bool Session::refresh_service_item(std::int64_t item_id)
+void Session::refresh_service_item(std::int64_t item_id)
 {
     const auto* item = find_service_item(item_id);
     if (item == nullptr) {
-        return false;
+        return;
     }
     const auto ctx = build_context();
-    bool any = false;
     for_every_side([&](StackRuntime& st, StackSide side) {
         if (st.service_item_id() != item_id) {
             return;
@@ -537,9 +533,7 @@ bool Session::refresh_service_item(std::int64_t item_id)
         if (st.refresh_from_service_item(*item, ctx)) {
             arrive(st, side, Land::Live);
         }
-        any = true;
     });
-    return any;
 }
 
 bool Session::refresh_freeform(const LiveFreeformContent& content)

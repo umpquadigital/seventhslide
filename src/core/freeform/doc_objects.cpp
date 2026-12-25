@@ -368,16 +368,13 @@ bool resize_output_deck(Document& doc, std::string_view output_id, geom::CanvasS
     return deck != nullptr && resize_deck(*deck, canvas);
 }
 
-bool fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases)
+void fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases)
 {
-    bool changed = false;
     for (auto& deck : doc.decks) {
         if (const auto canvas = pending_fit(deck, canvases)) {
             fit_deck_to_canvas(deck, *canvas);
-            changed = true;
         }
     }
-    return changed;
 }
 
 bool decks_fit_canvases(const Document& doc, const DeckCanvases& canvases)

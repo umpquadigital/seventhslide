@@ -370,8 +370,7 @@ TEST_CASE("Moving rows into a folder prepares each statement once, however many 
             ids.push_back(freeforms.create_item(item));
         }
         const auto folder = freeforms.folders().create("Kept");
-        const auto prepared =
-            statements_for(db, [&] { CHECK(freeforms.move_items(ids, folder) == rows); });
+        const auto prepared = statements_for(db, [&] { freeforms.move_items(ids, folder); });
         // Each at the folder's end in turn, as moving them one by one puts them.
         const auto listed = freeforms.list_items_in_folder(folder);
         REQUIRE(listed.size() == ids.size());
