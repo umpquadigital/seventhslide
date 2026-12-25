@@ -1,6 +1,5 @@
 #include "seventhslide/platform/tools.hpp"
 
-#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <system_error>
@@ -12,13 +11,6 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view k_windows = "windows";
-
-constexpr util::Named<ToolSource> k_tool_sources[] = {
-    {ToolSource::System, "system"},
-    {ToolSource::Chosen, "chosen"},
-    {ToolSource::Managed, "managed"},
-    {ToolSource::Bundled, "bundled"},
-};
 
 /// ``dir / file`` when the file there is executable.
 std::optional<fs::path> executable_in(const fs::path& dir,
@@ -62,11 +54,6 @@ std::string_view first_word(std::string_view s)
 
 } // namespace
 
-std::string_view to_string(ToolSource source) noexcept
-{
-    return util::name_of(k_tool_sources, source);
-}
-
 ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
 {
     ToolSearch search;
@@ -78,13 +65,8 @@ ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
     return search;
 }
 
-std::optional<ToolLocation> find_tool(std::string_view name,
-                                      const ToolSearch& search,
-                                      const fs::path& chosen)
+std::optional<ToolLocation> find_tool(std::string_view name, const ToolSearch& search)
 {
-    if (!chosen.empty() && is_executable_file(chosen, search.platform_id)) {
-        return ToolLocation{chosen, ToolSource::Chosen};
-    }
     const std::string file = tool_file_name(name, search.platform_id);
     if (auto found = executable_in(search.tools_dir, file, search.platform_id)) {
         return ToolLocation{std::move(*found), ToolSource::Managed};

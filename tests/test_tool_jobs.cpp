@@ -328,7 +328,6 @@ TEST_CASE("The tools controller finds the tools and reads their versions", "[too
     CHECK(ffmpeg.value("name").toString() == "ffmpeg");
     CHECK(ffmpeg.value("found").toBool());
     CHECK(ffmpeg.value("version").toString() == "9.9-test");
-    CHECK(ffmpeg.value("source").toString() == "system");
     CHECK(ffmpeg.value("path").toString() == QString::fromStdString(ffmpeg_path.string()));
     CHECK_FALSE(ffmpeg.value("probing").toBool());
     CHECK_FALSE(list[1].toMap().value("found").toBool());

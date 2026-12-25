@@ -34,9 +34,8 @@ class ToolsController : public QObject {
     QML_UNCREATABLE("The session owns the media tools: session.tools")
 
     /// One entry per tool, in ``k_tool_names``' order: ``name``, ``found``,
-    /// ``path``, ``source`` (chosen / managed / bundled / system), ``version``,
-    /// ``probing`` (its version is being read) and ``error`` (it is there but
-    /// would not run).
+    /// ``path``, ``version``, ``probing`` (its version is being read) and
+    /// ``error`` (it is there but would not run).
     Q_PROPERTY(QVariantList tools READ tools NOTIFY toolsChanged)
     /// A version is still being read.
     Q_PROPERTY(bool probing READ probing NOTIFY toolsChanged)

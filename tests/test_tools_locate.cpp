@@ -71,10 +71,10 @@ ToolSearch local_search(const fs::path& tmp)
 /// Check that ``search`` finds ``tool`` at ``path``, and says it is from
 /// ``source``.
 void check_found(std::string_view tool, const ToolSearch& search, const fs::path& path,
-                 ToolSource source, const fs::path& chosen = {})
+                 ToolSource source)
 {
     INFO(path.string());
-    const auto found = find_tool(tool, search, chosen);
+    const auto found = find_tool(tool, search);
     REQUIRE(found.has_value());
     CHECK(found->path == path);
     CHECK(found->source == source);
@@ -104,19 +104,6 @@ TEST_CASE("PATH is searched in order, after the app's own places", "[tools]")
 
     const auto managed = write_tool(tool_in(tmp.path / "tools", "ffmpeg"));
     check_found(k_tool_ffmpeg, search, managed, ToolSource::Managed);
-}
-
-TEST_CASE("A chosen path wins when it is executable, and is ignored when it is not", "[tools]")
-{
-    const seventhslide::test::TempDir tmp;
-    const auto search = local_search(tmp.path);
-    const auto managed = write_tool(tool_in(tmp.path / "tools", "yt-dlp"));
-
-    check_found(k_tool_ytdlp, search, managed, ToolSource::Managed,
-                tmp.path / "nowhere" / "yt-dlp");
-
-    const auto chosen = write_tool(tmp.path / "mine" / "yt-dlp-nightly");
-    check_found(k_tool_ytdlp, search, chosen, ToolSource::Chosen, chosen);
 }
 
 TEST_CASE("A file that cannot run, or a folder, is not a tool", "[tools]")
