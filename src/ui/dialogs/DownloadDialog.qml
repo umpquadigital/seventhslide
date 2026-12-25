@@ -8,8 +8,7 @@ import SeventhSlide
 // get - the best picture, a smaller one, or the sound alone. Video goes to
 // Videos and sound to Audio, each into the folder that tab is showing.
 // yt-dlp does the work (session.download); the downloads show in the bottom
-// bar. Without yt-dlp, or when a site has changed under it, it offers to
-// install or update the app's own copy and look again.
+// bar.
 AppDialog {
     id: root
 
@@ -24,11 +23,6 @@ AppDialog {
     /// The lookup's result while it is the link's (see DownloadController).
     property var info: null
     property string error: ""
-    /// No yt-dlp at all; a newer yt-dlp would likely do.
-    property bool missing: false
-    property bool updateSuggested: false
-    /// yt-dlp is being installed or updated, to look again after.
-    property bool installing: false
     /// What to get: 0 for the best picture, a height, or "audio".
     property var get: 0
     /// Advanced: a video's container, the sound's format.
@@ -40,7 +34,6 @@ AppDialog {
     readonly property var containers: root.session ? root.session.download.containers : []
     readonly property var audioFormats: root.session ? root.session.download.audioFormats : []
 
-    readonly property YtdlpUpdater updater: root.session ? root.session.tools.ytdlp : null
     readonly property bool audioOnly: root.get === "audio"
 
     /// A download started: ``requestId`` reports through
@@ -51,8 +44,6 @@ AppDialog {
     function forget() {
         root.info = null
         root.error = ""
-        root.missing = false
-        root.updateSuggested = false
     }
 
     /// Open empty, getting the sound alone when ``audio`` (from Audio).
@@ -60,7 +51,6 @@ AppDialog {
         root.url = ""
         root.forget()
         root.looking = false
-        root.installing = false
         root.lookupId = -1
         root.get = audio ? "audio" : 0
         root.advanced = false
@@ -75,13 +65,6 @@ AppDialog {
         root.forget()
         root.looking = true
         root.lookupId = root.session.download.lookupUrl(root.url)
-    }
-
-    /// Install or update yt-dlp, then look the link up again.
-    function fixYtdlp() {
-        root.error = ""
-        root.installing = true
-        root.updater.update()
     }
 
     /// Best, each smaller height, then Audio only.
@@ -109,8 +92,6 @@ AppDialog {
             root.looking = false
             if (!result.ok) {
                 root.error = result.error
-                root.missing = !!result.missing
-                root.updateSuggested = !!result.updateSuggested
                 return
             }
             root.info = result
@@ -119,24 +100,12 @@ AppDialog {
                 root.get = "audio"
         }
     }
-    Connections {
-        target: root.updater
-        function onFinished(ok, message) {
-            if (!root.installing)
-                return
-            root.installing = false
-            if (ok)
-                root.lookUp()
-            else
-                root.error = message
-        }
-    }
 
     title: qsTr("Download from the internet")
     blurb: qsTr("Paste a link to a video or song from a supported site, then look it up.")
     cardWidth: Style.modalWideW
     acceptLabel: qsTr("Download")
-    acceptEnabled: !!root.info && !root.looking && !root.installing
+    acceptEnabled: !!root.info && !root.looking
     onAccepted: {
         const id = root.session.download.downloadUrl(root.url, {
             audioOnly: root.audioOnly,
@@ -164,7 +133,7 @@ AppDialog {
         }
         AppButton {
             label: qsTr("Look up")
-            enabled: root.url.trim().length > 0 && !root.looking && !root.installing
+            enabled: root.url.trim().length > 0 && !root.looking
             onClicked: root.lookUp()
         }
     }
@@ -172,37 +141,18 @@ AppDialog {
     // How the lookup is going, or why it did not work.
     Text {
         Layout.fillWidth: true
-        visible: root.looking || root.installing
-        text: root.installing ? root.updater.status : qsTr("Looking up…")
+        visible: root.looking
+        text: qsTr("Looking up…")
         color: Style.textCaption
         font.pixelSize: Style.fontSmall
     }
     Text {
         Layout.fillWidth: true
-        visible: root.error.length > 0 && !root.installing
+        visible: root.error.length > 0
         text: root.error
         color: Style.textDanger
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        visible: (root.missing || root.updateSuggested) && !root.installing && !!root.updater
-        spacing: 8
-        Text {
-            Layout.fillWidth: true
-            text: root.missing
-                  ? qsTr("SeventhSlide can install its own copy of yt-dlp, and keep it up to date.")
-                  : qsTr("Sites change often, and a newer yt-dlp usually follows them.")
-            color: Style.textCaption
-            font.pixelSize: Style.fontSmall
-            wrapMode: Text.Wrap
-        }
-        AppButton {
-            label: root.missing ? qsTr("Install yt-dlp") : qsTr("Update and try again")
-            enabled: !!root.updater && !root.updater.busy
-            onClicked: root.fixYtdlp()
-        }
     }
 
     // What the link holds, and what to get of it.

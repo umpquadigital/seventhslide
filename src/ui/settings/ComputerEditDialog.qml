@@ -355,7 +355,6 @@ ModalWindow {
                            : qsTr("This computer tries these addresses first when it connects to %1.")
                              .arg(card.row.name)
         placeholder: qsTr("A name or address, with :port if not the usual one")
-        autoSize: false
         cardWidth: Style.modalWideW
         acceptLabel: qsTr("Add")
         acceptEnabled: !!addressPrompt.read && !addressPrompt.read.error

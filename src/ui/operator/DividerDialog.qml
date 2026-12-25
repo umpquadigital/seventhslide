@@ -82,44 +82,43 @@ AppDialog {
         nameField.selectAll()
     }
 
-    FormRow {
+    GroupList {
         Layout.fillWidth: true
-        label: qsTr("Name")
-        DialogField {
-            id: nameField
-            objectName: "dividerName"
-            implicitWidth: Style.fieldLongW
-            text: root.name
-            onEdited: function (v) { root.name = v }
-            onSubmitted: root.submit()
-        }
-    }
 
-    FormRow {
-        Layout.fillWidth: true
-        label: qsTr("Each slide shows for")
-        DurationField {
-            objectName: "dividerAdvance"
-            label: ""
-            decimals: 0
-            step: 1000
-            minValue: 1000
-            maxValue: 3600000
-            live: true
-            value: root.advanceMs
-            onCommit: function (n) { root.advanceMs = n }
-            onSubmitted: root.submit()
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                id: nameField
+                objectName: "dividerName"
+                implicitWidth: Style.fieldLongW
+                text: root.name
+                onEdited: function (v) { root.name = v }
+                onSubmitted: root.submit()
+            }
         }
-    }
-
-    FormRow {
-        Layout.fillWidth: true
-        label: qsTr("When it ends")
-        SegmentedControl {
-            objectName: "dividerEnding"
-            options: root._endings.map(ending => ending.label)
-            current: root.ending
-            onChosen: function (index) { root.ending = index }
+        SettingRow {
+            label: qsTr("Each slide shows for")
+            DurationField {
+                objectName: "dividerAdvance"
+                label: ""
+                decimals: 0
+                step: 1000
+                minValue: 1000
+                maxValue: 3600000
+                live: true
+                value: root.advanceMs
+                onCommit: function (n) { root.advanceMs = n }
+                onSubmitted: root.submit()
+            }
+        }
+        SettingRow {
+            label: qsTr("When it ends")
+            SegmentedControl {
+                objectName: "dividerEnding"
+                options: root._endings.map(ending => ending.label)
+                current: root.ending
+                onChosen: function (index) { root.ending = index }
+            }
         }
     }
 }

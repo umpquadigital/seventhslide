@@ -2316,13 +2316,11 @@ std::vector<Scene> convert_download_scenes()
                  download_scene({{QStringLiteral("url"), QStringLiteral("https://v.example/abc")},
                                  {QStringLiteral("error"),
                                   QStringLiteral("Downloading needs yt-dlp, which is not "
-                                                 "installed. See Settings \u203a Tools.")},
-                                 {QStringLiteral("missing"), true}})});
-    s.push_back({"download_update",
+                                                 "installed. See Settings \u203a Updates & Tools.")}})});
+    s.push_back({"download_error",
                  download_scene({{QStringLiteral("url"), QStringLiteral("https://v.example/abc")},
                                  {QStringLiteral("error"),
-                                  QStringLiteral("[youtube] abc123: Unable to extract uploader id")},
-                                 {QStringLiteral("updateSuggested"), true}})});
+                                  QStringLiteral("[youtube] abc123: Unable to extract uploader id")}})});
     return s;
 }
 
@@ -2402,6 +2400,24 @@ std::vector<Scene> settings_scenes()
                          QVariantMap{{QStringLiteral("file"), QStringLiteral("Damaged.ttf")},
                                      {QStringLiteral("ok"), false},
                                      {QStringLiteral("text"), QStringLiteral("This font file is damaged.")}}};
+                     REQUIRE(QMetaObject::invokeMethod(
+                         state_of(ui, "AppSettingsDialog", "SettingsFontsState"), "resultsShown",
+                         Q_ARG(QVariant, results), Q_ARG(QString, QString())));
+                 }});
+
+    s.push_back({"settings_fonts_results_many", [font_page](F& facade, OperatorUi& ui, const L&) {
+                     font_page(facade, ui);
+                     QVariantList results;
+                     for (int i = 0; i < 12; ++i) {
+                         results.push_back(QVariantMap{
+                             {QStringLiteral("file"),
+                              QStringLiteral("SourceSans3-VariableFont_wght-%1.ttf").arg(i)},
+                             {QStringLiteral("ok"), true},
+                             {QStringLiteral("text"),
+                              i == 1 ? QStringLiteral("Added Source Sans 3 (Regular, Italic, Bold, Bold "
+                                                      "Italic). It replaced 3 styles the library had.")
+                                     : QStringLiteral("Already in this library.")}});
+                     }
                      REQUIRE(QMetaObject::invokeMethod(
                          state_of(ui, "AppSettingsDialog", "SettingsFontsState"), "resultsShown",
                          Q_ARG(QVariant, results), Q_ARG(QString, QString())));

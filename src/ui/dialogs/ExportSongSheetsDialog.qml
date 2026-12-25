@@ -58,6 +58,7 @@ AppDialog {
 
     title: qsTr("Export as sheets to print")
     acceptLabel: qsTr("Export…")
+    cardWidth: Style.modalWideW
 
     /// Ask, saying what will be exported (``what``), for ``count`` songs that
     /// offer ``choices``, naming the file for ``fileTitle``.
@@ -92,39 +93,40 @@ AppDialog {
         }
     }
 
-    FormRow {
+    GroupList {
         Layout.fillWidth: true
-        label: qsTr("Chords")
-        ToggleSwitch {
-            objectName: "sheetChords"
-            checked: root.offersChords && root.chords
-            enabled: root.offersChords
-            onToggled: root.chords = !root.chords
-        }
-    }
 
-    FormRow {
-        Layout.fillWidth: true
-        label: qsTr("Verses")
-        OptionField {
-            objectName: "sheetOrder"
-            implicitWidth: Style.fieldLongW
-            enabled: root.offersOrder
-            options: root.orderOptions
-            value: root.order
-            onPicked: function (value) { root.order = value }
+        SettingRow {
+            label: qsTr("Chords")
+            ToggleSwitch {
+                objectName: "sheetChords"
+                checked: root.offersChords && root.chords
+                enabled: root.offersChords
+                onToggled: root.chords = !root.chords
+            }
         }
-    }
-
-    FormRow {
-        Layout.fillWidth: true
-        visible: root.songCount > 1
-        label: qsTr("Files")
-        SegmentedControl {
-            objectName: "sheetFiles"
-            options: [qsTr("One PDF"), qsTr("A PDF per song")]
-            current: root.separate ? 1 : 0
-            onChosen: function (index) { root.separate = index === 1 }
+        SettingRow {
+            label: qsTr("Verses")
+            OptionField {
+                objectName: "sheetOrder"
+                implicitWidth: Style.fieldLongW
+                enabled: root.offersOrder
+                options: root.orderOptions
+                value: root.order
+                onPicked: function (value) { root.order = value }
+            }
+        }
+        SettingRow {
+            visible: root.songCount > 1
+            label: qsTr("Files")
+            SegmentedControl {
+                objectName: "sheetFiles"
+                implicitWidth: Style.fieldLongW
+                stretch: true
+                options: [qsTr("One PDF"), qsTr("A PDF per song")]
+                current: root.separate ? 1 : 0
+                onChosen: function (index) { root.separate = index === 1 }
+            }
         }
     }
 

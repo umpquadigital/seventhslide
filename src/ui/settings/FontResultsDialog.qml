@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
@@ -25,33 +26,46 @@ AppDialog {
     cardWidth: Style.modalWideW
     onClosed: root.results = []
 
-    ListView {
-        id: fontResultList
+    GroupList {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(fontResultList.contentHeight, 300)
-        spacing: 8
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.results
-        delegate: Column {
-            id: fontResult
-            required property var modelData
-            width: ListView.view.width
-            spacing: 1
-            Text {
-                width: parent.width
-                text: fontResult.modelData.file
-                color: Style.text
-                font.pixelSize: Style.fontBody
-                font.weight: Font.DemiBold
-                elide: Text.ElideMiddle
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: fontResult.modelData.text
-                color: fontResult.modelData.ok ? Style.textSoft : Style.textWarning
-                font.pixelSize: Style.fontSmall
+
+        Flickable {
+            id: resultFlick
+            width: parent.width
+            height: Math.min(resultRows.implicitHeight, 300)
+            contentWidth: resultFlick.width - Style.scrollGutter(resultFlick)
+            contentHeight: resultRows.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: AppScrollBar {}
+
+            Column {
+                id: resultRows
+                width: resultFlick.contentWidth
+
+                Repeater {
+                    model: root.results
+                    delegate: GroupRow {
+                        id: resultRow
+                        required property var modelData
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: resultRow.modelData.file
+                            color: Style.text
+                            font.pixelSize: Style.fontBody
+                            elide: Text.ElideMiddle
+                        }
+                        Text {
+                            Layout.preferredWidth: Math.min(implicitWidth, Style.fieldLongW)
+                            horizontalAlignment: Text.AlignRight
+                            wrapMode: Text.WordWrap
+                            text: resultRow.modelData.text
+                            color: resultRow.modelData.ok ? Style.textCaption : Style.textWarning
+                            font.pixelSize: Style.fontSmall
+                        }
+                    }
+                }
             }
         }
     }

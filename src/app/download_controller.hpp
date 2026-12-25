@@ -60,9 +60,9 @@ public:
     ~DownloadController() override;
 
     /// What ``url`` holds. Returns a request id; ``lookupFinished`` reports
-    /// it once, from the event loop: ``{ok, error, missing (no yt-dlp),
-    /// updateSuggested, playlist, items (how many it has), title, uploader,
-    /// duration, heights (highest first), hasVideo}``.
+    /// it once, from the event loop: ``{ok, error, playlist, items (how many
+    /// it has), title, uploader, duration, heights (highest first),
+    /// hasVideo}``.
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
 
     /// Download ``url``: ``options`` are ``audioOnly``, ``maxHeight`` (0:
@@ -72,7 +72,7 @@ public:
     /// downloads calls it. Video is filed in ``videoFolderId``, sound alone
     /// in ``audioFolderId`` (-1: none). Returns a request id;
     /// ``downloadFinished`` reports it once, from the event loop: ``{ok,
-    /// count, filenames, errors, updateSuggested}``.
+    /// count, filenames, errors}``.
     Q_INVOKABLE qint64 downloadUrl(const QString& url,
                                    const QVariantMap& options,
                                    const QString& title,
@@ -111,9 +111,9 @@ private:
     void start(qint64 id);
     void on_done(qint64 id, const ToolJob& job);
     /// Take ``download`` out and report it.
-    void finish(qint64 id, QStringList filenames, QStringList errors, bool update_suggested);
+    void finish(qint64 id, QStringList filenames, QStringList errors);
     /// A lookup or download that cannot start, reported from the event loop.
-    void refuse_lookup(qint64 id, const QString& why, bool missing);
+    void refuse_lookup(qint64 id, const QString& why);
     qint64 refuse_download(const QString& why);
 
     ToolsController& tools_;

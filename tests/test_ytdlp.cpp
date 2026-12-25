@@ -209,16 +209,6 @@ TEST_CASE("A finished file's line gives its title and path", "[ytdlp]")
     CHECK_FALSE(parse_ytdlp_file("[download] 100%").has_value());
 }
 
-TEST_CASE("Errors that a newer yt-dlp usually fixes are told apart", "[ytdlp]")
-{
-    CHECK(ytdlp_error_suggests_update("ERROR: [youtube] abc: Unable to extract uploader id"));
-    CHECK(ytdlp_error_suggests_update("ERROR: nsig extraction failed: some formats may be missing"));
-    CHECK(ytdlp_error_suggests_update(
-        "please report this issue on https://github.com/yt-dlp/yt-dlp/issues"));
-    CHECK_FALSE(ytdlp_error_suggests_update("ERROR: [Errno -2] Name or service not known"));
-    CHECK_FALSE(ytdlp_error_suggests_update("ERROR: Private video. Sign in if you've been granted access"));
-}
-
 TEST_CASE("The release file is picked for the platform", "[ytdlp]")
 {
     CHECK(ytdlp_release_asset("linux", "x86_64") == "yt-dlp_linux");

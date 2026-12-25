@@ -199,20 +199,6 @@ std::optional<std::pair<std::string, fs::path>> parse_ytdlp_file(std::string_vie
     return std::pair{std::string{line.substr(0, tab)}, fs::path{std::string{path}}};
 }
 
-bool ytdlp_error_suggests_update(std::string_view error)
-{
-    const std::string e = util::to_lower(error);
-    for (const char* sign : {"unable to extract", "please report this issue",
-                             "update to the latest version", "unsupported url",
-                             "signature extraction failed", "nsig extraction failed",
-                             "requested format is not available"}) {
-        if (e.find(sign) != std::string::npos) {
-            return true;
-        }
-    }
-    return false;
-}
-
 std::string ytdlp_release_asset(std::string_view platform_id, std::string_view arch)
 {
     const bool arm = arch == "arm64" || arch == "aarch64";
