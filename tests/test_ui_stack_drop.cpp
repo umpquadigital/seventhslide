@@ -28,6 +28,7 @@
 #include <seventhslide/session/session.hpp>
 
 #include <QQuickItem>
+#include <QSignalSpy>
 #include <QString>
 #include <QStringList>
 #include <QTest>
@@ -257,6 +258,17 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     drag(w, centre_of(row_of(list, 2)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby) == "Delta");
     CHECK(order() == lib.items);
+
+    // Dropped where they are, they change nothing.
+    {
+        QSignalSpy changed(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
+        drag(w, centre_of(row_of(list, 2)), seventhslide::test::point_in(row_of(list, 1), [](QSizeF s) {
+                 return QPointF(s.width() / 2, s.height() * 0.8);
+             }));
+        CHECK(order() == lib.items);
+        CHECK(changed.isEmpty());
+        CHECK(ui.find_component("ServicePanel")->property("itemSelectionCount").toInt() == 2);
+    }
 
     // A drop back in the list still moves a row.
     click(w, centre_of(row_of(list, 0)));
