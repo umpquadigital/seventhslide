@@ -448,14 +448,13 @@ QVariantMap RundownController::divider(qint64 item_id) const
                            {QStringLiteral("loop"), s.loop},
                            {QStringLiteral("playNext"), s.play_next}};
     };
-    for (const auto& item : session_.service_items()) {
-        if (item.item_id == item_id && item.item_type == model::k_item_type_divider) {
-            auto out = section(model::section_of(item));
-            out.insert(QStringLiteral("title"), QString::fromStdString(item.title()));
-            return out;
-        }
+    const auto* item = session_.find_service_item(item_id);
+    if (item == nullptr || item->item_type != model::k_item_type_divider) {
+        return section({});
     }
-    return section({});
+    auto out = section(model::section_of(*item));
+    out.insert(QStringLiteral("title"), QString::fromStdString(item->title()));
+    return out;
 }
 
 QString RundownController::setDivider(qint64 item_id, const QString& title, const QVariantMap& section)

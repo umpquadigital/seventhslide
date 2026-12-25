@@ -212,10 +212,10 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
                          {song_item, freeform_item});
     REQUIRE(session.service_id() == 10);
     REQUIRE(session.service_items().size() == 2);
-    REQUIRE(session.current_service_item() == nullptr);
+    REQUIRE(session.service_item_index() == -1);
 
     REQUIRE(session.select_service_item(0));
-    REQUIRE(session.current_service_item()->title() == "Hi");
+    REQUIRE(session.service_item_index() == 0);
     REQUIRE(session.focused_stack().program.player().total_lines() >= 3);
     REQUIRE(session.focused_stack().program.last_build().outputs.front().theme.song.font_size == 56);
 
