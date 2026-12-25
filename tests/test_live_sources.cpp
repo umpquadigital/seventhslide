@@ -28,6 +28,8 @@
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 
+#include <nlohmann/json.hpp>
+
 #include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
@@ -1293,7 +1295,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     // Kept in the library's settings, so it syncs with it.
     const auto stored = facade.open_library().config()->get_setting("live_streams");
     REQUIRE(stored.has_value());
-    CHECK(stored->size() == 1);
+    CHECK(*stored == nlohmann::json::parse(R"([{"name": "Lobby camera", "url": "rtsp://192.168.1.50/stream1"}])"));
 
     // Played by its address, under its name; into the service with it.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));
@@ -1326,6 +1328,49 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     for (const auto& v : live->sources()) {
         CHECK_FALSE(v.toMap().value(QStringLiteral("name")).toString().contains(QStringLiteral("hunter2")));
     }
+}
+
+TEST_CASE("The sources added by hand are read as they are stored, and entries that name none are passed over",
+          "[app][live]")
+{
+    using nlohmann::json;
+    MemoryFacade facade;
+    auto* live = facade.liveLibrary();
+    live->set_finder([] { return std::vector<LiveSource>{}; });
+    live->set_signage(true);
+    const auto names = [live](const QString& kind) {
+        QStringList out;
+        for (const auto& row : live->sources()) {
+            if (row.toMap().value(QStringLiteral("kind")).toString() == kind) {
+                out << row.toMap().value(QStringLiteral("name")).toString();
+            }
+        }
+        return out;
+    };
+    auto* config = facade.open_library().config();
+    config->set_setting("live_streams", json::parse(R"([
+        {"name": "Hall", "url": "srt://hall:9000"},
+        {"url": "srt://foyer:9000"},
+        {"name": 7, "url": "srt://number:9000"},
+        {"name": "Not a stream", "url": "ftp://hall"},
+        {"name": "No address"},
+        "srt://text:9000",
+        null
+    ])"));
+    config->set_setting("live_device_specific", json::parse(R"([
+        {"name": "Stage camera"}, {"name": ""}, {"name": 7}, {}, "Text", null
+    ])"));
+    live->refresh();
+    CHECK(names(QStringLiteral("stream")) == QStringList{QStringLiteral("Hall"), QStringLiteral("srt://foyer:9000")});
+    CHECK(names(QStringLiteral("device_specific")) == QStringList{QStringLiteral("Stage camera")});
+
+    // Written with nothing beside what each is known by.
+    REQUIRE(live->addDeviceSpecific(QStringLiteral("Balcony")).contains(QStringLiteral("key")));
+    CHECK(config->get_setting("live_device_specific").value()
+          == json::parse(R"([{"name": "Stage camera"}, {"name": "Balcony"}])"));
+    REQUIRE(live->deleteStream(QStringLiteral("srt://hall:9000")).isEmpty());
+    CHECK(config->get_setting("live_streams").value()
+          == json::parse(R"([{"name": "srt://foyer:9000", "url": "srt://foyer:9000"}])"));
 }
 
 TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffmpeg][stream]")
