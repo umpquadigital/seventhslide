@@ -133,57 +133,21 @@ std::optional<std::size_t> find_output_index(const std::vector<OutputConfig>& ou
     return static_cast<std::size_t>(oc - outputs.data());
 }
 
-OutputGeneral output_general(const OutputConfig& oc)
-{
-    return {.name = oc.name,
-            .canvas_width = oc.canvas_width,
-            .canvas_height = oc.canvas_height,
-            .enabled_stack_ids = oc.enabled_stack_ids,
-            .disabled_content_types = oc.disabled_content_types,
-            .exempt_from_global_blank = oc.exempt_from_global_blank,
-            .exempt_from_global_freeze = oc.exempt_from_global_freeze,
-            .blank_backgrounds = oc.blank_backgrounds,
-            .icon = oc.icon,
-            .audio_fades = oc.audio_fades};
-}
-
-OutputMutationResult update_output_settings(OutputConfig& oc,
-                                            const std::vector<OutputConfig>& all,
+OutputMutationResult update_output_settings(std::vector<OutputConfig>& outputs,
                                             std::size_t index,
-                                            OutputGeneral general)
+                                            OutputConfig edited)
 {
     OutputMutationResult r;
-    r.message = geom::canvas_size_problem({general.canvas_width, general.canvas_height});
+    r.message = geom::canvas_size_problem({edited.canvas_width, edited.canvas_height});
     if (!r.message.empty()) {
         return r;
     }
-    oc.name = unique_output_name(general.name, all, index);
-    oc.canvas_width = general.canvas_width;
-    oc.canvas_height = general.canvas_height;
-    oc.enabled_stack_ids = std::move(general.enabled_stack_ids);
-    oc.disabled_content_types = std::move(general.disabled_content_types);
-    oc.exempt_from_global_blank = general.exempt_from_global_blank;
-    oc.exempt_from_global_freeze = general.exempt_from_global_freeze;
-    oc.blank_backgrounds = general.blank_backgrounds;
-    oc.icon = normalize_output_icon(general.icon);
-    oc.audio_fades = AudioFades::from_json(general.audio_fades.to_json());
+    edited.name = unique_output_name(edited.name, outputs, index);
+    edited.icon = normalize_output_icon(edited.icon);
+    edited.audio_fades = AudioFades::from_json(edited.audio_fades.to_json());
+    outputs[index] = std::move(edited);
     r.ok = true;
-    r.name = oc.name;
-    r.id = oc.id;
-    return r;
-}
-
-OutputMutationResult remove_output(std::vector<OutputConfig>& outputs, std::size_t index)
-{
-    OutputMutationResult r;
-    if (index >= outputs.size()) {
-        r.message = "Invalid output index";
-        return r;
-    }
     r.name = outputs[index].name;
-    r.id = outputs[index].id;
-    outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
-    r.ok = true;
     return r;
 }
 

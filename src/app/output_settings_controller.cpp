@@ -88,46 +88,44 @@ try {
         return out;
     }
     const std::size_t index = *found;
-    auto general = model::output_general(outputs[index]);
+    auto edited = outputs[index];
     const auto field = [&fields](const char* key) { return fields.value(QLatin1String(key)); };
     if (fields.contains(QStringLiteral("name"))) {
-        general.name = field("name").toString().toStdString();
+        edited.name = field("name").toString().toStdString();
     }
     if (fields.contains(QStringLiteral("canvasWidth"))) {
-        general.canvas_width = field("canvasWidth").toInt();
+        edited.canvas_width = field("canvasWidth").toInt();
     }
     if (fields.contains(QStringLiteral("canvasHeight"))) {
-        general.canvas_height = field("canvasHeight").toInt();
+        edited.canvas_height = field("canvasHeight").toInt();
     }
     if (fields.contains(QStringLiteral("enabledStackIds"))) {
-        general.enabled_stack_ids = ids_from_list(field("enabledStackIds").toList());
+        edited.enabled_stack_ids = ids_from_list(field("enabledStackIds").toList());
     }
     if (fields.contains(QStringLiteral("disabledContentTypes"))) {
-        general.disabled_content_types = ids_from_list(field("disabledContentTypes").toList());
+        edited.disabled_content_types = ids_from_list(field("disabledContentTypes").toList());
     }
     if (fields.contains(QStringLiteral("exemptFromGlobalBlank"))) {
-        general.exempt_from_global_blank = field("exemptFromGlobalBlank").toBool();
+        edited.exempt_from_global_blank = field("exemptFromGlobalBlank").toBool();
     }
     if (fields.contains(QStringLiteral("exemptFromGlobalFreeze"))) {
-        general.exempt_from_global_freeze = field("exemptFromGlobalFreeze").toBool();
+        edited.exempt_from_global_freeze = field("exemptFromGlobalFreeze").toBool();
     }
     if (fields.contains(QStringLiteral("blankBackgrounds"))) {
-        general.blank_backgrounds = field("blankBackgrounds").toBool();
+        edited.blank_backgrounds = field("blankBackgrounds").toBool();
     }
     if (fields.contains(QStringLiteral("icon"))) {
-        general.icon = field("icon").toString().toStdString();
+        edited.icon = field("icon").toString().toStdString();
     }
     if (fields.contains(QStringLiteral("audioFades"))) {
         // Each field it sets over the output's own; each clamped.
-        general.audio_fades =
-            model::override_audio_fades(general.audio_fades, to_json(field("audioFades")));
+        edited.audio_fades =
+            model::override_audio_fades(edited.audio_fades, to_json(field("audioFades")));
     }
     // What the session holds until the change is saved: a failure puts it back.
     auto before = outputs;
-    const auto result = model::update_output_settings(outputs[index], outputs, index,
-                                                      std::move(general));
+    const auto result = model::update_output_settings(outputs, index, std::move(edited));
     if (!result.ok) {
-        outputs = std::move(before);
         out.insert(QStringLiteral("error"), QString::fromStdString(result.message));
         return out;
     }
@@ -283,10 +281,7 @@ try {
         bg_theme_ids.push_back(theme.id);
     }
     auto before = outputs;
-    const auto result = model::remove_output(outputs, index);
-    if (!result.ok) {
-        return QString::fromStdString(result.message);
-    }
+    outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
     try {
         save_outputs();
     } catch (const std::exception& ex) {
