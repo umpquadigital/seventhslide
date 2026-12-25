@@ -232,7 +232,6 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
     const auto id = db_.last_insert_id();
     tx.commit();
     return id;
-
 }
 
 bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
@@ -240,30 +239,20 @@ bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
     Transaction tx(db_);
     // Drop the actions of the rows that stay that play one of these.
     const std::unordered_set<std::int64_t> going(item_ids.begin(), item_ids.end());
-    std::vector<std::pair<std::int64_t, nlohmann::json>> updates;
-    {
-        const auto sql = QStringLiteral(
-            "SELECT id, data FROM service_items WHERE id NOT IN %1 AND service_id IN "
-            "(SELECT service_id FROM service_items WHERE id IN %1)").arg(id_in_list(item_ids));
-        auto q = exec(db_, sql, {}, "find what plays the items");
-        while (q.next()) {
+    const auto select = QStringLiteral(
+        "SELECT id, data FROM service_items WHERE id NOT IN %1 AND service_id IN "
+        "(SELECT service_id FROM service_items WHERE id IN %1)").arg(id_in_list(item_ids));
+    edit_json_rows(
+        db_, select, {}, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
+        "forget the items", [&going](nlohmann::json& data) {
             model::ServiceItem row;
-            row.data = parse_json_text(q.value(1).toString(), nlohmann::json::object());
+            row.data = std::move(data);
             const bool played_one = model::repoint_plays(row, [&going](std::int64_t id) {
                 return going.contains(id) ? std::nullopt : std::optional(id);
             });
-            if (played_one) {
-                updates.emplace_back(q.value(0).toLongLong(), std::move(row.data));
-            }
-        }
-    }
-    if (!updates.empty()) {
-        auto upd = prepare(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-                           "forget the items");
-        for (const auto& [id, data] : updates) {
-            exec(upd, {json_to_qstring(data), static_cast<qint64>(id)}, "forget the items");
-        }
-    }
+            data = std::move(row.data);
+            return played_one;
+        });
 
     auto del = prepare(db_, QStringLiteral("DELETE FROM service_items WHERE id = ?"), "remove items");
     for (const auto id : item_ids) {

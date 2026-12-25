@@ -425,31 +425,6 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     tx.commit();
 }
 
-namespace {
-
-/// Point every image, video or audio row of ``table`` (``k_item_data_tables``)
-/// that names ``old_name``, a ``kind`` file, at ``new_name``; how many
-/// changed. Its Freeform copies are the walk's (edit_freeform_documents).
-std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind kind,
-                               std::string_view old_name, std::string_view new_name)
-{
-    std::vector<std::pair<qint64, nlohmann::json>> rewrites;
-    auto items = exec(db, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
-                      {item_type_of(kind)}, "read media refs to retarget");
-    while (items.next()) {
-        auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-        auto* file = json::member(data, "filename");
-        if (file != nullptr && file->is_string()
-            && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
-            rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-        }
-    }
-    write_rows(db, in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), rewrites, "retarget an item");
-    return rewrites.size();
-}
-
-}  // namespace
-
 std::size_t MediaRepository::retarget_file(MediaKind kind,
                                            std::string_view old_name,
                                            std::string_view new_name)
@@ -473,10 +448,16 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
                       {sql_text(new_name), sql_text(old_name)}, "retarget folder links");
     changed += static_cast<std::size_t>(std::max(0, links.numRowsAffected()));
 
-    // Each table's rows are read in full first, then written: no query is
-    // open over a table while it changes.
+    // The image, video or audio rows of services and programs.
     for (const auto table : k_item_data_tables) {
-        changed += retarget_item_rows(db_, table, kind, old_name, new_name);
+        changed += edit_json_rows(
+            db_, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"), {item_type_of(kind)},
+            in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), "retarget an item",
+            [&](nlohmann::json& data) {
+                auto* file = json::member(data, "filename");
+                return file != nullptr && file->is_string()
+                       && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name);
+            });
     }
 
     // A Freeform document's pictures, or its video objects' files: the
