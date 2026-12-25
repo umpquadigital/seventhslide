@@ -38,14 +38,12 @@ using seventhslide::test::load_json;
 
 TextSpan span_from_json(const json& src)
 {
-    TextSpan sp;
-    sp.text = src.value("text", "");
-    sp.style.size_pct = src.value("scale", 100);
-    sp.style.bold = src.value("bold", false);
-    sp.style.italic = src.value("italic", false);
-    sp.style.underline = src.value("underline", false);
-    sp.style.color = src.value("color", "");
-    return sp;
+    return {.text = src.value("text", ""),
+            .style = {.bold = src.value("bold", false),
+                      .italic = src.value("italic", false),
+                      .underline = src.value("underline", false),
+                      .size_pct = src.value("scale", 100),
+                      .color = src.value("color", "")}};
 }
 
 /// A template box in the fixture's JSON shape.
@@ -164,13 +162,13 @@ TEST_CASE("A stray brace does not hide a required token", "[layout][overlay]")
 
 TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
 {
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.meter = "CM";
-    song.songbooks = {{"Seventh-day Adventist Hymnal", "108", "Amazing Grace"},
+    seventhslide::model::Song song{
+        .title = "Amazing Grace",
+        .songbooks = {{"Seventh-day Adventist Hymnal", "108", "Amazing Grace"},
                       {"The United Methodist Hymnal", "378", "New Britain"},
                       {"Seventh-day Adventist Hymnal", "999", "Wrong"},
-                      {{}, {}, "Tune alone"}};
+                      {{}, {}, "Tune alone"}},
+        .meter = "CM"};
     const auto values = value_pool(song_template_vars(song));
     CHECK(values.at("songbooks")
           == "Seventh-day Adventist Hymnal #108, The United Methodist Hymnal #378, "
@@ -198,11 +196,8 @@ TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
 TEST_CASE("A song's key tokens say the key it is played in, as written and its capo",
           "[layout][overlay]")
 {
-    seventhslide::model::Song song;
-    song.title = "It Is Well";
-    song.key = "C";
-    song.transpose = 3;
-    song.capo = 1;
+    seventhslide::model::Song song{
+        .title = "It Is Well", .key = "C", .transpose = 3, .capo = 1};
     const auto values = value_pool(song_template_vars(song));
     CHECK(values.at("key") == "E♭");
     CHECK(values.at("written-key") == "C");
@@ -221,9 +216,9 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
 
 TEST_CASE("A song's words and music are credited apart", "[layout][overlay]")
 {
-    seventhslide::model::Song song;
-    song.authors = {{"Ada", {{"words", {}}}}, {"Bob", {{"music", {}}, {"words", {}}}}, "Cy"};
-    song.topics = {"Grace", "Hope"};
+    const seventhslide::model::Song song{
+        .authors = {{"Ada", {{"words", {}}}}, {"Bob", {{"music", {}}, {"words", {}}}}, "Cy"},
+        .topics = {"Grace", "Hope"}};
     const auto values = song_template_vars(song);
     CHECK(values.at("authors") == "Ada, Bob, Cy");
     CHECK(values.at("words-by") == "Ada, Bob");
@@ -398,9 +393,7 @@ TEST_CASE("A title design's scene matches the golden fixture, and a box left bla
 
 TEST_CASE("overlay scene copies underline from lines and spans", "[layout][overlay]")
 {
-    OverlayBox box;
-    box.w = 200;
-    box.h = 80;
+    OverlayBox box{{0, 0, 200, 80}};
     RichLine whole{span_from_json(json{{"text", "All"}, {"underline", true}})};
     RichLine mixed{span_from_json(json{{"text", "Hi "}}),
                    span_from_json(json{{"text", "there"}, {"underline", true}})};

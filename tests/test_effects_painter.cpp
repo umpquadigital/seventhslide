@@ -181,14 +181,7 @@ TEST_CASE("A text outline paints round the glyphs and a text shadow under them",
           "[render][effects][text]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::layout::OverlayBox box;
-    box.x = 20;
-    box.y = 20;
-    box.w = 360;
-    box.h = 160;
-    box.font_size = 100;
-    box.font_color = "#ffffff";
-    box.bold = true;
+    seventhslide::layout::OverlayBox box{{20, 20, 360, 160}, {.font_size = 100, .bold = true}};
     box.lines.push_back({seventhslide::model::TextSpan{"HI", {}}});
 
     const auto count = [&box](auto pred) {

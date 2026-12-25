@@ -364,9 +364,8 @@ TEST_CASE("Moving rows into a folder prepares each statement once, however many 
         FreeformRepository freeforms(db);
         std::vector<std::int64_t> ids;
         for (int i = 0; i < rows; ++i) {
-            FreeformItem item;
-            item.name = "Promo " + std::to_string(i);
-            item.document = make_document("Promo", {"Main"}).to_json();
+            FreeformItem item{.name = "Promo " + std::to_string(i),
+                              .document = make_document("Promo", {"Main"}).to_json()};
             ids.push_back(freeforms.create_item(item));
         }
         const auto folder = freeforms.folders().create("Kept");

@@ -25,16 +25,11 @@ namespace seventhslide::test {
 inline theme::Element title_text_element(std::string text = "{song-title}")
 {
     theme::Element el;
-    el.object.type = freeform::ObjectType::Text;
     el.object.x = 100;
     el.object.y = 200;
     el.object.w = 800;
     el.object.h = 120;
     el.object.font_family = "Helvetica";
-    el.object.font_size = 48;
-    el.object.font_color = "#ffffff";
-    el.object.text_align = "center";
-    el.object.vertical_align = "middle";
     el.object.bold = true;
     el.object.text = std::move(text);
     return el;

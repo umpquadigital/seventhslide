@@ -23,18 +23,16 @@ namespace {
 
 [[nodiscard]] Song hymn()
 {
-    Song song;
-    song.title = "Holy Holy Holy";
-    song.authors = {"John Bacchus Dykes", "Reginald Heber"};
-    song.key = "D";
-    song.ccli_song_number = "1156";
-    song.copyright = "Words: Public Domain";
-    song.lyrics = "---[Verse:1]---\n[D]Holy [Bm]holy [A7]ho - [D]ly\nLord God [D7/F#]Almighty\n"
-                  "[---][---]\nEarly in the morning\n\n"
-                  "---[Chorus:1]---\n[G]Holy holy holy\n\n"
-                  "---[Verse:2]---\nHoly holy holy [G]all the saints";
-    song.verse_order = "TH1 v1 c1 v2 c1";
-    return song;
+    return {.title = "Holy Holy Holy",
+            .lyrics = "---[Verse:1]---\n[D]Holy [Bm]holy [A7]ho - [D]ly\nLord God [D7/F#]Almighty\n"
+                      "[---][---]\nEarly in the morning\n\n"
+                      "---[Chorus:1]---\n[G]Holy holy holy\n\n"
+                      "---[Verse:2]---\nHoly holy holy [G]all the saints",
+            .verse_order = "TH1 v1 c1 v2 c1",
+            .authors = {"John Bacchus Dykes", "Reginald Heber"},
+            .copyright = "Words: Public Domain",
+            .ccli_song_number = "1156",
+            .key = "D"};
 }
 
 /// The words of every line of ``sheet``'s section ``s``.

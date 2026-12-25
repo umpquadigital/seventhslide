@@ -654,12 +654,10 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     REQUIRE(facade.openProgram(program).isEmpty());
     REQUIRE(add_song(*facade.shown_show().rundown(), static_cast<qint64>(lib.songs.front())));
     facade.closeProgram();
-    seventhslide::model::SignageMachine lobby;
-    lobby.machine_id = "lobby";
-    lobby.name = "Lobby screen";
-    lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
-    lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
-    lobby.reported_at = "2026-11-30T09:00:00Z";
+    const seventhslide::model::SignageMachine lobby{
+        .machine_id = "lobby", .name = "Lobby screen",
+        .hardware = {.displays = {{"serial:L1", "Lobby TV", 1920, 1080}}, .sound = {{"hdmi-0", "HDMI"}}},
+        .reported_at = "2026-11-30T09:00:00Z"};
     REQUIRE(repo.record_machine(lobby));
     facade.signageMachines()->refresh();
     OperatorUi ui(facade);

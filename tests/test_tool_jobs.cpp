@@ -140,10 +140,7 @@ TEST_CASE("A program that is not there reports Failed, still from the event loop
     const seventhslide::test::TempDir tmp;
     ToolJobs jobs;
     Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tmp.path / "missing";
-    jobs.start(spec, &jobs, into(report));
+    jobs.start({.tool = "fake", .program = tmp.path / "missing"}, &jobs, into(report));
     CHECK_FALSE(report.delivered);
     REQUIRE(wait_delivered(report));
     CHECK(report.job.state == ToolJobState::Failed);
@@ -367,9 +364,8 @@ TEST_CASE("A tool that is there but will not run is found, with its error", "[to
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     need_fake_tool(tmp.path / "bin", "ffprobe", "echo 'wrong architecture' >&2\nexit 126\n");
-    ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = (tmp.path / "bin").string();
+    const ToolSearch search{.path_env = (tmp.path / "bin").string(),
+                            .platform_id = seventhslide::test::tool_platform()};
 
     ToolsController tools{search};
     tools.refresh();

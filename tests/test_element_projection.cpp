@@ -19,8 +19,6 @@ namespace {
 [[nodiscard]] OutputConfig with_design(const theme::ElementSet& set)
 {
     OutputConfig oc;
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     th::use_design(oc, set);
     return oc;
 }

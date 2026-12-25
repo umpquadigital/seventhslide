@@ -56,14 +56,11 @@ std::int64_t text_tile(SessionFacade& facade, int w, int h, std::string text)
     auto doc = seventhslide::freeform::make_document(
         "Tile", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
     box.w = w;
     box.h = h;
     box.text = std::move(text);
     doc.decks[0].slides[0].objects.push_back(box);
-    seventhslide::model::FreeformItem item;
-    item.name = "Tile";
-    item.document = doc.to_json();
+    seventhslide::model::FreeformItem item{.name = "Tile", .document = doc.to_json()};
     return facade.freeform_repo()->create_item(item);
 }
 

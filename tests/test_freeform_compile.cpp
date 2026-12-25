@@ -54,7 +54,6 @@ namespace {
 Object text_object(std::string text)
 {
     Object o;
-    o.type = ObjectType::Text;
     o.text = std::move(text);
     return o;
 }
@@ -457,13 +456,11 @@ TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][co
             == seventhslide::freeform::SlideBackgroundKind::Image);
     REQUIRE(compiled.decks[0].slides[3].background.is_none());
 
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.bg_themes = {
-        ThemeEntry{"night", "Night",
-                   nlohmann::json{{"background_type", "color"}, {"background_color", "#010203"}}},
-    };
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .bg_themes = {ThemeEntry{
+            "night", "Night",
+            nlohmann::json{{"background_type", "color"}, {"background_color", "#010203"}}}}};
 
     const auto built = built_on(doc, {oc});
     REQUIRE(built.outputs[0].slide_bg_overrides.size() == 4);
@@ -1167,15 +1164,14 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
 
     // A background theme that fades does not reach it: an unset background
     // transition is a cut; a video background plays from the library.
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.bg_themes = {ThemeEntry{"night", "Night",
-                               nlohmann::json{{"background_type", "color"},
-                                              {"background_color", "#010203"},
-                                              {"bg_enable_fade", true},
-                                              {"bg_fade_duration", 900}}}};
-    oc.category_defaults = {{"song", {{"bg", "night"}}}, {"bible", {{"bg", "night"}}}};
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .bg_themes = {ThemeEntry{"night", "Night",
+                                 nlohmann::json{{"background_type", "color"},
+                                                {"background_color", "#010203"},
+                                                {"bg_enable_fade", true},
+                                                {"bg_fade_duration", 900}}}},
+        .category_defaults = {{"song", {{"bg", "night"}}}, {"bible", {{"bg", "night"}}}}};
     const auto built = built_on(doc, {oc});
     REQUIRE(built.outputs[0].slide_bg_overrides[2]->type
             == seventhslide::layout::BackgroundType::Video);

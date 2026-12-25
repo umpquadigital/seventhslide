@@ -24,12 +24,8 @@ namespace {
 
 [[nodiscard]] Song song_in(std::string key, int transpose, int capo = 0)
 {
-    Song song;
-    song.key = std::move(key);
-    song.transpose = transpose;
-    song.capo = capo;
-    song.lyrics = "---[Verse:1]---\n[E]Amazing [A]grace how [E]sweet the [B7]sound\n[E]that saved";
-    return song;
+    return {.lyrics = "---[Verse:1]---\n[E]Amazing [A]grace how [E]sweet the [B7]sound\n[E]that saved",
+            .key = std::move(key), .transpose = transpose, .capo = capo};
 }
 
 }  // namespace

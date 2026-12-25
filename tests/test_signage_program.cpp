@@ -83,24 +83,17 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
 
     // An entry whose slides and theme picks are the output's, and a strip.
     auto doc = seventhslide::freeform::make_document("Notices", {old_output});
-    seventhslide::model::SignageEntry entry;
-    entry.id = 7;
-    entry.uid = std::string(32, 'b');
-    entry.item_type = "freeform";
-    entry.data = {{"name", "Notices"},
-                  {"document", doc.to_json()},
-                  {"theme_map", {{old_output, {{"bg", bg.id}}}}}};
-    from.entries.push_back(entry);
+    from.entries.push_back({.id = 7, .uid = std::string(32, 'b'), .item_type = "freeform",
+                            .data = {{"name", "Notices"},
+                                     {"document", doc.to_json()},
+                                     {"theme_map", {{old_output, {{"bg", bg.id}}}}}}});
     // A song whose theme chip picks the output's background.
-    seventhslide::model::SignageEntry song;
-    song.id = 8;
-    song.uid = std::string(32, 'c');
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"},
-                 {"verse_order", "TH1 V1"},
-                 {"theme_map",
-                  seventhslide::test::chip_pack("TH1 V1", {{"TH1", {{"bg", bg.id}}}}, old_output)}};
-    from.entries.push_back(song);
+    from.entries.push_back(
+        {.id = 8, .uid = std::string(32, 'c'), .item_type = "song",
+         .data = {{"title", "Hymn"},
+                  {"verse_order", "TH1 V1"},
+                  {"theme_map",
+                   seventhslide::test::chip_pack("TH1 V1", {{"TH1", {{"bg", bg.id}}}}, old_output)}}});
     from.mix.outputs[old_output].gain_db = -3.0;
 
     const auto nothing_coming = [](const std::string&) { return false; };

@@ -95,13 +95,7 @@ namespace seventhslide::test {
     scene::measure_text_content(text, measurer);
     frame.text = text;
 
-    layout::OverlayBox title;
-    title.x = 160;
-    title.y = 20;
-    title.w = 1600;
-    title.h = 130;
-    title.font_family = "Liberation Sans";
-    title.font_size = 96;
+    layout::OverlayBox title{{160, 20, 1600, 130}, {.font_size = 96}};
     title.lines.push_back(model::parse_inline_markup("<b>A Mighty Fortress</b>"));
     title.layout = layout::lay_out_overlay(title, measurer);
     frame.overlay.boxes.push_back(title);

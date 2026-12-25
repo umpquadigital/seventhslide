@@ -44,10 +44,9 @@ inline constexpr const char* k_sample_song_lyrics =
 /// The output one of the oracle files describes: its name, canvas and look.
 [[nodiscard]] inline model::OutputConfig oc_from_oracle(const nlohmann::json& o)
 {
-    model::OutputConfig oc;
-    oc.name = o.at("name").get<std::string>();
-    oc.canvas_width = o.at("canvas").at("width").get<int>();
-    oc.canvas_height = o.at("canvas").at("height").get<int>();
+    model::OutputConfig oc{.name = o.at("name").get<std::string>(),
+                           .canvas_width = o.at("canvas").at("width").get<int>(),
+                           .canvas_height = o.at("canvas").at("height").get<int>()};
     devsupport::install_flat_style(oc, o.at("resolved_style"));
     return oc;
 }
@@ -146,14 +145,12 @@ void require_slide_groups(const nlohmann::json& expected, const Groups& groups)
 [[nodiscard]] inline model::ServiceItem song_item_on_stack(std::int64_t id, const std::string& title,
                                                            const std::string& stack)
 {
-    model::ServiceItem item;
-    item.item_id = id;
-    item.item_type = "song";
-    item.data = {{"title", title},
-                 {"lyrics", "[V1]\nOne\n\n[V2]\nTwo"},
-                 {"verse_order", "v1 v2"},
-                 {"stack_id", stack}};
-    return item;
+    return {.item_id = id,
+            .item_type = "song",
+            .data = {{"title", title},
+                     {"lyrics", "[V1]\nOne\n\n[V2]\nTwo"},
+                     {"verse_order", "v1 v2"},
+                     {"stack_id", stack}}};
 }
 
 }  // namespace seventhslide::test

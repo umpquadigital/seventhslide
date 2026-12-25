@@ -104,13 +104,8 @@ TEST_CASE("A table paints its cells, header and borders", "[render][table]")
     table.w = 200;
     table.h = 100;
     table.font_size = 20;
-    table.font_color = "#ffffff";
-    table.table.rows = 2;
-    table.table.columns = 2;
-    table.table.cells = {"", "", "", ""};
-    table.table.header = true;
-    table.table.border_color = "#00ff00";
-    table.table.border_width = 2;
+    table.table = {.rows = 2, .columns = 2, .cells = {"", "", "", ""},
+                   .border_color = "#00ff00", .border_width = 2, .header = true};
     QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::black);
     {
@@ -126,10 +121,7 @@ TEST_CASE("A table paints its cells, header and borders", "[render][table]")
 TEST_CASE("Words in columns fill one column, then the next", "[layout][columns]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    seventhslide::layout::OverlayBox box;
-    box.w = 400;
-    box.h = 120;
-    box.font_size = 40;
+    seventhslide::layout::OverlayBox box{{0, 0, 400, 120}, {.font_size = 40}};
     for (int i = 0; i < 4; ++i) {
         box.lines.push_back({{"Line"}});
     }
@@ -222,12 +214,8 @@ TEST_CASE("A paragraph sets its own alignment and spacing", "[layout][paragraph]
     CHECK(format_markup_lines(parse_markup_lines("<p=align:right>")) == "<p=align:right>");
 
     seventhslide::layout::ApproxTextMeasurer measurer;
-    seventhslide::layout::OverlayBox box;
-    box.w = 800;
-    box.h = 400;
-    box.font_size = 40;
-    box.text_align = "left";
-    box.line_height = 1.0;
+    seventhslide::layout::OverlayBox box{{0, 0, 800, 400},
+                                         {.font_size = 40, .text_align = "left", .line_height = 1.0}};
     const auto plain = [&](const char* t) {
         std::vector<seventhslide::model::RichLine> out;
         for (const auto& line : parse_markup_lines(t)) {
@@ -252,7 +240,6 @@ TEST_CASE("A paragraph sets its own alignment and spacing", "[layout][paragraph]
 TEST_CASE("Setting the whole box takes that setting off its paragraphs", "[freeform][properties][paragraph]")
 {
     Object obj;
-    obj.type = seventhslide::freeform::ObjectType::Text;
     obj.text = "<p=align:right,before:50>One\nTwo";
     REQUIRE(set_object_property(obj, "align", "center"));
     CHECK(obj.text == "<p=before:50>One\nTwo");

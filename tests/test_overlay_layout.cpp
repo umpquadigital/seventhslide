@@ -43,15 +43,9 @@ using seventhslide::scene::SceneTextLine;
 namespace {
 
 /// A 40 px box: the approx measurer makes every character 20 px wide.
-OverlayBox box_of(std::vector<const char*> lines, int width)
+OverlayBox box_of(std::vector<const char*> lines, double width)
 {
-    OverlayBox box;
-    box.x = 0;
-    box.y = 0;
-    box.w = width;
-    box.h = 1000;
-    box.font_family = "Sans";
-    box.font_size = 40;
+    OverlayBox box{{0, 0, width, 1000}, {.font_family = "Sans", .font_size = 40}};
     for (const char* line : lines) {
         box.lines.push_back(parse_inline_markup(line));
     }
@@ -497,10 +491,9 @@ TEST_CASE("Grow to fit takes the largest size that fits and cuts no word",
                         next.paragraph.grow_to_fit = false;
                         next.font_size = size + 1;
                         next.letter_spacing = 1.0 * next.font_size / 20;
-                        FontStyle style;
-                        style.family = next.font_family;
-                        style.size_px = next.font_size;
-                        style.letter_spacing = next.letter_spacing;
+                        const FontStyle style{.family = next.font_family,
+                                              .size_px = static_cast<double>(next.font_size),
+                                              .letter_spacing = next.letter_spacing};
                         const auto measure = bind_run_measurer(*measurer, style);
                         bool cuts = false;
                         for (const auto& line : next.lines) {
@@ -544,9 +537,7 @@ TEST_CASE("Type grown to fit keeps its descenders in the box", "[layout][overlay
                 CHECK(laid.font_scale > 5.0);
 
                 // As a box at the bottom paints it.
-                FontStyle style;
-                style.family = family;
-                style.size_px = box.font_size * laid.font_scale;
+                const FontStyle style{.family = family, .size_px = box.font_size * laid.font_scale};
                 const double top = box.h - margin - laid.height;
                 const double baseline = top + laid.rows[0].runs.at(0).baseline;
                 CHECK(top >= 0.0);
@@ -883,11 +874,7 @@ TEST_CASE("A title box wraps as its case shows its words", "[layout][overlay][ca
     REQUIRE(upper_w > typed_w + 20);
 
     // Wide enough for the line as typed, and not for it in capitals.
-    OverlayBox box;
-    box.w = (typed_w + upper_w) / 2;
-    box.h = 600;
-    box.font_family = "Liberation Sans";
-    box.font_size = 40;
+    OverlayBox box{{0, 0, (typed_w + upper_w) / 2, 600}, {.font_size = 40}};
     box.lines.push_back(parse_inline_markup(line));
     const auto typed = lay_out_overlay(box, measurer);
     CHECK(typed.rows.size() == 1);

@@ -73,11 +73,9 @@ struct Library {
     {
         const fs::path where = managed ? dir.path / "tools" : dir.path / "bin";
         seventhslide::test::need_fake_tool(where, "yt-dlp", script);
-        seventhslide::platform::ToolSearch search;
-        search.platform_id = seventhslide::test::tool_platform();
-        search.path_env = (dir.path / "bin").string();
-        search.tools_dir = dir.path / "tools";
-        facade.tools()->set_search(search);
+        facade.tools()->set_search({.tools_dir = dir.path / "tools",
+                                    .path_env = (dir.path / "bin").string(),
+                                    .platform_id = seventhslide::test::tool_platform()});
         auto& updater = *facade.tools()->ytdlp();
         updater.set_release_base(QUrl::fromLocalFile(
             QString::fromStdString((dir.path / "no-release").string()) + QStringLiteral("/")));

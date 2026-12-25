@@ -70,10 +70,8 @@ struct Fixture {
     Fixture()
         : tools([this] {
             seventhslide::test::ensure_qt_application();
-            seventhslide::platform::ToolSearch search;
-            search.platform_id = tool_platform();
-            search.tools_dir = tmp.path / "tools";
-            return search;
+            return seventhslide::platform::ToolSearch{.tools_dir = tmp.path / "tools",
+                                                      .platform_id = tool_platform()};
         }())
         , updater(*tools.ytdlp())
     {
@@ -480,9 +478,8 @@ TEST_CASE("The app's own copy is not uninstalled while anything runs it", "[ytdl
     SECTION("a download or a look-up")
     {
         bool reported = false;
-        seventhslide::app::ToolJobSpec spec;
-        spec.tool = std::string{seventhslide::platform::k_tool_ytdlp};
-        spec.program = f.updater.managed_path();
+        seventhslide::app::ToolJobSpec spec{.tool = std::string{seventhslide::platform::k_tool_ytdlp},
+                                            .program = f.updater.managed_path()};
         f.tools.jobs().start(std::move(spec), &f.updater, [&reported](const auto&) { reported = true; });
         const QString why = f.updater.uninstall();
         CHECK(why.contains(QStringLiteral("downloading")));
@@ -493,9 +490,9 @@ TEST_CASE("The app's own copy is not uninstalled while anything runs it", "[ytdl
     SECTION("reading its version")
     {
         bool reported = false;
-        seventhslide::app::ToolJobSpec spec;
-        spec.tool = ToolsController::version_lane(seventhslide::platform::k_tool_ytdlp);
-        spec.program = f.updater.managed_path();
+        seventhslide::app::ToolJobSpec spec{
+            .tool = ToolsController::version_lane(seventhslide::platform::k_tool_ytdlp),
+            .program = f.updater.managed_path()};
         f.tools.jobs().start(std::move(spec), &f.updater, [&reported](const auto&) { reported = true; });
         const QString why = f.updater.uninstall();
         CHECK(why.contains(QStringLiteral("version")));

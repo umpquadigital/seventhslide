@@ -35,13 +35,10 @@ OutputConfig main_output()
 
 ServiceItem song_item(std::int64_t id, const std::string& title)
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = "song";
-    item.data = json{{"title", title},
-                     {"lyrics", "---[Verse:1]---\nA\n[---][---]\nB\n"},
-                     {"verse_order", "v1"}};
-    return item;
+    return {.item_id = id, .item_type = "song",
+            .data = json{{"title", title},
+                         {"lyrics", "---[Verse:1]---\nA\n[---][---]\nB\n"},
+                         {"verse_order", "v1"}}};
 }
 
 Session make_session(ApproxTextMeasurer& measurer)
@@ -92,10 +89,7 @@ TEST_CASE("AutoAdvance: settings round-trip and list only while enabled", "[sess
     Session session = make_session(measurer);
     const std::string id = session.focused_stack_id();
 
-    AutoAdvanceState state;
-    state.enabled = true;
-    state.interval_ms = 3000;
-    state.loop = true;
+    AutoAdvanceState state{.enabled = true, .interval_ms = 3000, .loop = true};
     session.set_auto_advance(id, state);
 
     REQUIRE(session.auto_advance(id) == state);

@@ -29,24 +29,22 @@ namespace {
 
 [[nodiscard]] Song sample_song()
 {
-    Song s;
-    s.title = "Holy Holy";
-    s.lyrics = "---[Verse:1]---\nLine\n";
-    s.verse_order = "v1";
-    s.authors = {seventhslide::model::Author{"A", {{.type = "words"}}}, "B"};
-    s.songbooks = {{"SDA Hymnal", "1", "Nicaea"}, {"Baptist Hymnal", "2", {}}};
-    s.theme_map = {{"Main", {{"song", {{"theme", "tid"}}}}}};
-    s.copyright = "©";
-    s.ccli_song_number = "123";
-    s.show_copyright = true;
-    s.key = "G";
-    s.transpose = -3;
-    s.capo = 2;
-    s.play_spelling = seventhslide::music::Spelling::Flats;
-    s.meter = "11.12.12.10";
-    s.topics = {"Christmas", "Second Coming"};
-    s.comments = "Slow the last chorus.";
-    return s;
+    return {.title = "Holy Holy",
+            .lyrics = "---[Verse:1]---\nLine\n",
+            .verse_order = "v1",
+            .authors = {seventhslide::model::Author{"A", {{.type = "words"}}}, "B"},
+            .songbooks = {{"SDA Hymnal", "1", "Nicaea"}, {"Baptist Hymnal", "2", {}}},
+            .theme_map = {{"Main", {{"song", {{"theme", "tid"}}}}}},
+            .copyright = "©",
+            .ccli_song_number = "123",
+            .show_copyright = true,
+            .key = "G",
+            .transpose = -3,
+            .capo = 2,
+            .play_spelling = seventhslide::music::Spelling::Flats,
+            .meter = "11.12.12.10",
+            .topics = {"Christmas", "Second Coming"},
+            .comments = "Slow the last chorus."};
 }
 
 } // namespace
@@ -130,34 +128,28 @@ TEST_CASE("A song row plays exactly the song it was copied from", "[model][conte
 
 TEST_CASE("ServiceItem titles per kind", "[model][content]")
 {
-    ServiceItem bible;
-    bible.item_type = std::string{k_item_type_bible};
-    bible.data = {{"ref", "John 3:16"}, {"book", "John"},
-                  {"chapter", 3}, {"verse_start", 16}, {"verse_end", 16}};
+    const ServiceItem bible{.item_type = std::string{k_item_type_bible},
+                            .data = {{"ref", "John 3:16"}, {"book", "John"},
+                                     {"chapter", 3}, {"verse_start", 16}, {"verse_end", 16}}};
     REQUIRE(bible.title() == "John 3:16");
 
-    ServiceItem video;
-    video.item_type = std::string{k_item_type_video};
-    video.data = {{"filename", "clip.mp4"}};
+    const ServiceItem video{.item_type = std::string{k_item_type_video},
+                            .data = {{"filename", "clip.mp4"}}};
     REQUIRE(video.title() == "clip.mp4");
 
-    ServiceItem divider;
-    divider.item_type = std::string{seventhslide::model::k_item_type_divider};
+    const ServiceItem divider{.item_type = std::string{seventhslide::model::k_item_type_divider}};
     REQUIRE(divider.title() == "Section");
 
     // A song row with no title falls back to its type, never to nothing.
-    ServiceItem untitled;
-    untitled.item_type = std::string{k_item_type_song};
+    const ServiceItem untitled{.item_type = std::string{k_item_type_song}};
     REQUIRE(untitled.title() == "song");
 }
 
 TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
 {
     const auto freeform = [](nlohmann::json data) {
-        ServiceItem item;
-        item.item_type = std::string{seventhslide::model::k_item_type_freeform};
-        item.data = std::move(data);
-        return item;
+        return ServiceItem{.item_type = std::string{seventhslide::model::k_item_type_freeform},
+                           .data = std::move(data)};
     };
     REQUIRE(freeform({{"name", "<b>Welcome</b>  "}}).title() == "Welcome");
     REQUIRE(freeform({{"name", "<b></b>"}}).title() == "Untitled");

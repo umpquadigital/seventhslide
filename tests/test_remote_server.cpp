@@ -839,11 +839,7 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
     Fixture fx;
     fx.bridge.thumbs = [](const ThumbRequest&) {
         return PendingThumb{[] {
-            ThumbResult out;
-            out.ok = true;
-            out.mime = "image/jpeg";
-            out.bytes = "jpeg";
-            return out;
+            return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
         }};
     };
     REQUIRE(fx.listen());
@@ -1094,11 +1090,7 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
     Fixture fx;
     fx.bridge.thumbs = [](const ThumbRequest&) {
         return PendingThumb{[] {
-            ThumbResult out;
-            out.ok = true;
-            out.mime = "image/jpeg";
-            out.bytes = "jpeg";
-            return out;
+            return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
         }};
     };
     REQUIRE(fx.listen());
@@ -1919,11 +1911,7 @@ struct HeldEncode {
             ++runs;
             off_main_thread = QThread::currentThread() != main_thread;
             released.wait_for(std::chrono::seconds(5));
-            ThumbResult out;
-            out.ok = true;
-            out.mime = "image/png";
-            out.bytes = "encoded-pixels";
-            return out;
+            return ThumbResult{.ok = true, .mime = "image/png", .bytes = "encoded-pixels"};
         }};
     }
 };
@@ -2023,11 +2011,7 @@ TEST_CASE("RemoteServer recovers when rendering a thumbnail throws", "[remote][t
             throw std::runtime_error("render failed");
         }
         return {[] {
-            ThumbResult out;
-            out.ok = true;
-            out.mime = "image/png";
-            out.bytes = "second-try";
-            return out;
+            return ThumbResult{.ok = true, .mime = "image/png", .bytes = "second-try"};
         }};
     };
     REQUIRE(fx.listen());
@@ -2071,11 +2055,7 @@ namespace {
 PendingThumb ready_thumb(const ThumbRequest&)
 {
     return {[] {
-        ThumbResult out;
-        out.ok = true;
-        out.mime = "image/png";
-        out.bytes = "pixels";
-        return out;
+        return ThumbResult{.ok = true, .mime = "image/png", .bytes = "pixels"};
     }};
 }
 

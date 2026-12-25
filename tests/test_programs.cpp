@@ -298,10 +298,10 @@ TEST_CASE("An output a program changes canvas on fits its Freeform entries' slid
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     auto repo = programs_of(facade);
     const auto output = repo.load_outputs(id).front();
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = "freeform";
-    entry.data = {{"name", "Notices"},
-                  {"document", seventhslide::freeform::make_document("Notices", {output.id}).to_json()}};
+    const seventhslide::model::SignageEntry entry{
+        .item_type = "freeform",
+        .data = {{"name", "Notices"},
+                 {"document", seventhslide::freeform::make_document("Notices", {output.id}).to_json()}}};
     const auto stored = repo.add_entry(id, entry);
     REQUIRE(facade.openProgram(id).isEmpty());
 

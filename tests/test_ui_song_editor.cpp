@@ -712,7 +712,8 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
     seventhslide::model::Song song{.title = "Moves",
                                    .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
                                    .verse_order = play_order,
-                                   .theme_map = chip_pack(play_order, {{"TH1", {{"theme", "t-a"}}}}, "out-x")};
+                                   .theme_map = chip_pack(play_order, {{"TH1", {{"theme", "t-a"}}}},
+                                                          "out-x")};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);

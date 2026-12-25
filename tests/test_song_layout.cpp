@@ -271,7 +271,6 @@ TEST_CASE("verse_gap_px separates verses only when fluid slides ask for it", "[l
 
 namespace {
 
-using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::SlideGroup;
 using seventhslide::theme::UpcomingShows;
@@ -282,10 +281,8 @@ using seventhslide::theme::UpcomingShows;
 {
     LayoutResult out;
     for (const auto& text : texts) {
-        LayoutLine ln;
-        ln.is_title = text == "T";
-        ln.text = ln.is_title ? std::string() : text;
-        out.lines.push_back(std::move(ln));
+        const bool is_title = text == "T";
+        out.lines.push_back({.text = is_title ? std::string() : text, .is_title = is_title});
     }
     out.groups = std::move(groups);
     return out;

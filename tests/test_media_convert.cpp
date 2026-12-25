@@ -147,10 +147,7 @@ TEST_CASE("ffprobe's JSON reads as a probe", "[convert]")
 TEST_CASE("A video's ffmpeg command follows its choices", "[convert]")
 {
     const MediaProbe source = hd_video();
-    VideoConvert choice;
-    choice.height = 720;
-    choice.format = VideoFormat::Mp4;
-    choice.quality = Quality::Balanced;
+    VideoConvert choice{.height = 720, .format = VideoFormat::Mp4, .quality = Quality::Balanced};
     auto args = ffmpeg_args(choice, source, "/m/in.mov", "/m/.import-x.part");
     CHECK(args.front() == "-hide_banner");
     CHECK(args.back() == "/m/.import-x.part");
@@ -333,9 +330,7 @@ TEST_CASE("An audio file's and an image's ffmpeg commands follow their choices",
     CHECK(has(args, "-c:a", "aac"));
 
     const MediaProbe picture = *parse_probe(k_image_json);
-    ImageConvert image;
-    image.format = ImageFormat::Webp;
-    image.height = 480;
+    ImageConvert image{.format = ImageFormat::Webp, .height = 480};
     args = ffmpeg_args(image, picture, "/m/in.png", "/m/out");
     CHECK(has(args, "-vf", "scale=-1:480"));
     CHECK(has(args, "-frames:v", "1"));
@@ -385,9 +380,7 @@ TEST_CASE("ffmpeg's progress lines read as a fraction of the duration", "[conver
 TEST_CASE("The new file is titled after the source and what changed", "[convert]")
 {
     const MediaProbe source = hd_video();
-    VideoConvert video;
-    video.height = 720;
-    video.format = VideoFormat::Webm;
+    VideoConvert video{.height = 720, .format = VideoFormat::Webm};
     CHECK(converted_title("Sunrise.mp4", video, source, ".mp4") == "Sunrise (720p, WebM).webm");
     // A codec that is not the format's own says so.
     video.format = VideoFormat::Mp4;
@@ -408,9 +401,7 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
           == "Vol. 2 Highlights (60 fps).mp4");
     CHECK(converted_title("v2.0", video, source, ".mp4") == "v2.0 (60 fps).mp4");
 
-    AudioConvert audio;
-    audio.format = AudioFormat::Mp3;
-    audio.bitrate_kbps = 128;
+    AudioConvert audio{.format = AudioFormat::Mp3, .bitrate_kbps = 128};
     const MediaProbe song = *parse_probe(k_audio_json);
     CHECK(converted_title("Prelude in G.flac", audio, song, ".flac")
           == "Prelude in G (MP3, 128 kbps).mp3");
@@ -620,9 +611,7 @@ TEST_CASE("Codecs and containers read as people call them", "[convert]")
 TEST_CASE("A size is estimated only where a bit rate fixes it", "[convert]")
 {
     const MediaProbe song = *parse_probe(k_audio_json);  // 200 s
-    AudioConvert audio;
-    audio.format = AudioFormat::Mp3;
-    audio.bitrate_kbps = 128;
+    AudioConvert audio{.format = AudioFormat::Mp3, .bitrate_kbps = 128};
     CHECK(estimated_bytes(audio, song) == 3200000);
     audio.bitrate_kbps = 0;
     CHECK(estimated_bytes(audio, song) == 4800000);
@@ -927,10 +916,9 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     CHECK(probe.height == 96);
     CHECK(probe.duration_s > 0.5);
 
-    VideoConvert video;
-    video.format = VideoFormat::Mkv;
-    video.height = 120;  // above the source, typed in: used as it is
-    video.exact_height = true;
+    const VideoConvert video{.height = 120,  // above the source, typed in: used as it is
+                             .exact_height = true,
+                             .format = VideoFormat::Mkv};
     const auto converted = convert(video, probe, source, ".import-mkv.part");
     CHECK(converted.has_video);
     CHECK(converted.has_audio);

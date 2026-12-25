@@ -24,10 +24,9 @@ namespace {
 
 OutputConfig make_fixture_output(const nlohmann::json& doc)
 {
-    OutputConfig oc;
-    oc.id = doc.at("output").at("id").get<std::string>();
-    oc.name = doc.at("output").at("name").get<std::string>();
-    oc.category_defaults = doc.at("output").at("category_defaults");
+    OutputConfig oc{.id = doc.at("output").at("id").get<std::string>(),
+                    .name = doc.at("output").at("name").get<std::string>(),
+                    .category_defaults = doc.at("output").at("category_defaults")};
 
     // The same three looks in every kind's library, so a case reads the same
     // whichever category it resolves; ``t_scripture`` is a Bible theme only.
@@ -123,11 +122,10 @@ TEST_CASE("a text theme's title-slide switch wins over the output's", "[theme][t
     // The switch lives on the text theme - that is where the operator sets it -
     // so the cascade has to let the theme layer override the output's default.
     // The output value still applies to a theme that says nothing.
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.song_themes = {ThemeEntry{"t_off", "Off", {{"show_title_slides", false}}},
-                      ThemeEntry{"t_quiet", "Quiet", {{"font_size", 48}}}};
-    oc.bg_themes = {ThemeEntry{"b", "BG", {{"background_color", "#000000"}}}};
+    OutputConfig oc{.name = "Main",
+                    .song_themes = {ThemeEntry{"t_off", "Off", {{"show_title_slides", false}}},
+                                    ThemeEntry{"t_quiet", "Quiet", {{"font_size", 48}}}},
+                    .bg_themes = {ThemeEntry{"b", "BG", {{"background_color", "#000000"}}}}};
 
     ThemeSelection sel;
     sel.kind = ContentKind::Song;

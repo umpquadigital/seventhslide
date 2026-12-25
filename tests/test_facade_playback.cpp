@@ -2,6 +2,7 @@
 
 #include "fixture_files.hpp"
 #include "rundown_adds.hpp"
+#include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "memory_rundown_rows.hpp"
 #include "freeform_picture_item.hpp"
@@ -2698,16 +2699,11 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     const auto id = add_library_freeform(facade, "Clip", 1);
     auto doc = facade.freeformLibrary()->load_freeform_document(id);
     REQUIRE(doc);
-    seventhslide::freeform::Object video;
-    video.id = "vid";
-    video.type = seventhslide::freeform::ObjectType::Video;
+    // The right half of the canvas.
+    auto video = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::freeform::ObjectType::Video, 960, 0, 960, 1080, "vid");
     video.filename = "clip.mp4";
     video.object_fit = "fill";
-    // The right half of the canvas.
-    video.x = 960;
-    video.y = 0;
-    video.w = 960;
-    video.h = 1080;
     const bool on_click = GENERATE(false, true);
     video.video.start = on_click ? seventhslide::canvas::VideoStart::OnClick
                                  : seventhslide::canvas::VideoStart::OnShow;

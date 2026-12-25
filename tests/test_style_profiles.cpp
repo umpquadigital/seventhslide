@@ -37,11 +37,7 @@ namespace {
 
 OutputConfig make_oc(std::string id, std::string name, nlohmann::json defaults)
 {
-    OutputConfig oc;
-    oc.id = std::move(id);
-    oc.name = std::move(name);
-    oc.category_defaults = std::move(defaults);
-    return oc;
+    return {.id = std::move(id), .name = std::move(name), .category_defaults = std::move(defaults)};
 }
 
 /// Blob minus the keys added after the Python oracle, for golden comparison.
@@ -316,10 +312,8 @@ TEST_CASE("A profile's verse order is used only while it fits the song", "[theme
     SongRepository songs(db);
     ConfigRepository config(db);
     std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
-    Song song;
-    song.title = "Hymn";
-    song.lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n";
-    song.verse_order = "v1 v2";
+    Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n",
+              .verse_order = "v1 v2"};
     const auto sid = songs.insert(song);
 
     StyleProfileService svc(profiles, songs, config, outputs);
