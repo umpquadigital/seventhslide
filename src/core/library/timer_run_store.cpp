@@ -20,10 +20,7 @@ constexpr std::int64_t k_max_ms = 100'000'000'000'000;
     if (v == nullptr || !v->is_number_integer()) {
         return std::nullopt;
     }
-    // One past int64 reads as unsigned, and would wrap.
-    if (v->is_number_unsigned() && v->get<std::uint64_t>() > static_cast<std::uint64_t>(k_max_ms)) {
-        return std::nullopt;
-    }
+    // One past int64 reads as negative.
     const auto ms = v->get<std::int64_t>();
     return ms >= 0 && ms <= k_max_ms ? std::optional(ms) : std::nullopt;
 }
