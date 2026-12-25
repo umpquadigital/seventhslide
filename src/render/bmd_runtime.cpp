@@ -121,7 +121,7 @@ std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
         if (mode->GetName(&s) == S_OK) {
             info.name = bmd::adopt_string(s);
         }
-        info.key = bmd::display_mode_key(mode->GetDisplayMode());
+        info.key = bmd::fourcc_key(mode->GetDisplayMode());
         info.width = int(mode->GetWidth());
         info.height = int(mode->GetHeight());
         BMDTimeValue duration = 0;

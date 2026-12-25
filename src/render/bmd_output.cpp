@@ -28,19 +28,6 @@ namespace {
 
 using bmd::ComRef;
 
-/// Windows wants the DeckLink objects in an MTA; the worker thread is that
-/// apartment. A no-op everywhere else.
-struct ComScope {
-#if defined(_WIN32)
-    ComScope() { ::CoInitializeEx(nullptr, COINIT_MULTITHREADED); }
-    ~ComScope() { ::CoUninitialize(); }
-#else
-    ComScope() = default;
-#endif
-    ComScope(const ComScope&) = delete;
-    ComScope& operator=(const ComScope&) = delete;
-};
-
 /// Where ``mode`` stands among those to open an output in when none is
 /// chosen, 0 first: 1080p at each of these rates, then at any other, then the
 /// rest.
@@ -378,8 +365,8 @@ bool BmdSink::on_start(QSize size)
         return false;
     }
 
-    // Opening happens on the worker so the DeckLink objects live in the
-    // apartment that drives them, but start() is synchronous, so wait for the
+    // Opening happens on the worker so the DeckLink objects live on the
+    // thread that drives them, but start() is synchronous, so wait for the
     // verdict before reporting success. The promise is the worker's own: the
     // verdict can be read while set_value is still returning.
     std::promise<QString> opened;
@@ -424,8 +411,6 @@ void BmdSink::deliver(const QImage& image, bool changed)
 
 void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
 {
-    [[maybe_unused]] ComScope com;
-
     ComRef<IDeckLink> device;
     ComRef<IDeckLinkOutput> output;
     ComRef<IDeckLinkMutableVideoFrame> frame;
@@ -518,7 +503,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
             return QStringLiteral("This Blackmagic device has no video output.");
         }
 
-        display_mode = bmd::display_mode_from_key(mode.key);
+        display_mode = bmd::fourcc_from_key(mode.key);
 
         // BGRA first: it needs no colour conversion from what we render, and
         // it is the only way to carry alpha for the keyer. Not every output

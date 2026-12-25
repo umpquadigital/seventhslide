@@ -16,7 +16,6 @@
 
 #include <cstdint>
 #include <cstdlib>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -161,7 +160,7 @@ using SdkString = const char*;
 #endif
 }
 
-/// Four-character code as a stable, persistable key ("Hi59").
+/// A display mode's four-character code as a stable, persistable key ("Hi59").
 [[nodiscard]] inline QString fourcc_key(std::uint32_t code)
 {
     const char chars[4] = {
@@ -184,30 +183,6 @@ using SdkString = const char*;
            | (std::uint32_t(std::uint8_t(raw[1])) << 16)
            | (std::uint32_t(std::uint8_t(raw[2])) << 8)
            | std::uint32_t(std::uint8_t(raw[3]));
-}
-
-// A display mode is a four-character code. The Linux and macOS SDKs declare
-// BMDDisplayMode as a uint32_t, the Windows one (from its IDL) as an enum, so
-// the conversions live here and cast only where the type needs it.
-
-/// ``mode`` as its persistable key.
-[[nodiscard]] inline QString display_mode_key(BMDDisplayMode mode)
-{
-    const std::uint32_t code = mode;  // an unscoped enum converts implicitly too
-    return fourcc_key(code);
-}
-
-/// Inverse of ``display_mode_key``. A template so the cast an enum needs is
-/// never compiled where the mode is already an integer.
-template <typename Mode = BMDDisplayMode>
-[[nodiscard]] Mode display_mode_from_key(const QString& key)
-{
-    const std::uint32_t code = fourcc_from_key(key);
-    if constexpr (std::is_enum_v<Mode>) {
-        return static_cast<Mode>(code);
-    } else {
-        return code;
-    }
 }
 
 /// An input in ``input`` can be keyed over by an output in ``output``: the

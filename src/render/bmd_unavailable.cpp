@@ -6,7 +6,10 @@
 // Wiring a system up means its own SDK headers in third_party/decklink
 // (Windows: generated from the SDK's DeckLinkAPI.idl, the driver reached
 // through COM), building bmd_runtime/bmd_input/bmd_output.cpp there in place
-// of this file, and bmd_internal.hpp's adopt_string for its strings.
+// of this file, and bmd_internal.hpp's adopt_string for its strings. The
+// DeckLink objects want their thread in a multithreaded apartment there
+// (CoInitializeEx with COINIT_MULTITHREADED), and BMDDisplayMode is an enum:
+// a mode read from its key needs a cast.
 
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_output.hpp>
