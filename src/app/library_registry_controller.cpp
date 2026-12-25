@@ -71,10 +71,7 @@ QString LibraryRegistryController::activeLibraryName() const
 QString LibraryRegistryController::active_library_path() const
 {
     auto* registry = library_.registry();
-    if (registry == nullptr) {
-        return {};
-    }
-    const auto* entry = registry->active();
+    const auto* entry = registry ? registry->active() : nullptr;
     return entry ? QString::fromStdString(entry->root.string()) : QString();
 }
 
@@ -136,40 +133,37 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString LibraryRegistryController::createLibrary(const QString& name)
+QString LibraryRegistryController::edit(
+    const char* entry, const std::function<library::LibraryResult(library::LibraryRegistry&)>& change)
 try {
     auto* registry = library_.registry();
     if (registry == nullptr) {
         return tr("Libraries are not available");
     }
-    const auto result = registry->create(name.trimmed().toStdString());
+    const auto result = change(*registry);
     if (!result.ok()) {
         return QString::fromStdString(result.error);
     }
     emit librariesChanged();
     return {};
 } catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
+    return report_entry_error(entry, ex);
+}
+
+QString LibraryRegistryController::createLibrary(const QString& name)
+{
+    return edit(__func__,
+                [&](auto& registry) { return registry.create(name.trimmed().toStdString()); });
 }
 
 QString LibraryRegistryController::attachLibrary(const QString& folder, const QString& name)
-try {
-    auto* registry = library_.registry();
-    if (registry == nullptr) {
-        return tr("Libraries are not available");
-    }
+{
     if (folder.trimmed().isEmpty()) {
         return tr("Choose a folder for the library");
     }
-    const auto result =
-        registry->attach(local_path_from_qml(folder), name.trimmed().toStdString());
-    if (!result.ok()) {
-        return QString::fromStdString(result.error);
-    }
-    emit librariesChanged();
-    return {};
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
+    return edit(__func__, [&](auto& registry) {
+        return registry.attach(local_path_from_qml(folder), name.trimmed().toStdString());
+    });
 }
 
 QString LibraryRegistryController::cloudServiceFor(const QString& folder) const
@@ -185,19 +179,10 @@ try {
 }
 
 QString LibraryRegistryController::renameLibrary(const QString& id, const QString& name)
-try {
-    auto* registry = library_.registry();
-    if (registry == nullptr) {
-        return tr("Libraries are not available");
-    }
-    const auto result = registry->rename(id.toStdString(), name.trimmed().toStdString());
-    if (!result.ok()) {
-        return QString::fromStdString(result.error);
-    }
-    emit librariesChanged();
-    return {};
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
+{
+    return edit(__func__, [&](auto& registry) {
+        return registry.rename(id.toStdString(), name.trimmed().toStdString());
+    });
 }
 
 QString LibraryRegistryController::showFolder(const QString& id) const

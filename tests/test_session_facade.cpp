@@ -530,6 +530,28 @@ TEST_CASE("A library refuses an output past the most it may have", "[app][librar
     CHECK(facade.library_show().session().outputs().size() == seventhslide::model::k_max_outputs);
 }
 
+TEST_CASE("Each change to the set of libraries is told once, and one refused is not", "[app][library]")
+{
+    const seventhslide::test::TempDir tmp;
+    LibrariesFacade facade(tmp.path / "data");
+    auto* libraries = facade.libraries();
+    QSignalSpy changed(libraries, &seventhslide::app::LibraryRegistryController::librariesChanged);
+
+    REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
+    CHECK(changed.count() == 1);
+    const auto folder = tmp.path / "Songs";
+    std::filesystem::create_directories(folder);
+    REQUIRE(libraries->attachLibrary(QString::fromStdString(folder.string())).isEmpty());
+    CHECK(changed.count() == 2);
+    REQUIRE(libraries->renameLibrary(QStringLiteral("kids"), QStringLiteral(" Children ")).isEmpty());
+    CHECK(changed.count() == 3);
+    CHECK(facade.open_library().registry()->find("kids")->name == "Children");
+
+    CHECK_FALSE(libraries->attachLibrary(QStringLiteral(" ")).isEmpty());
+    CHECK_FALSE(libraries->renameLibrary(QStringLiteral("kids"), QStringLiteral(" ")).isEmpty());
+    CHECK(changed.count() == 3);
+}
+
 TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app][library]")
 {
     namespace fs = std::filesystem;
