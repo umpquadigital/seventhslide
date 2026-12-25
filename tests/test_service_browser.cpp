@@ -57,14 +57,13 @@ struct Fixture {
             service(6, "Prayer Meeting", "2026-03-04T19:00:00"),
         });
         list.set_open_service_id(2);
-        browser.set_today(QDate(2026, 3, 7));
         browser.setServices(&list);
     }
 };
 
 }  // namespace
 
-TEST_CASE("Service browser lists services by date, saying which day is today", "[app][services]")
+TEST_CASE("Service browser lists services by date, with each one's day and time", "[app][services]")
 {
     Fixture f;
     // Newest day first; within a day, by time; no date last.
@@ -72,31 +71,15 @@ TEST_CASE("Service browser lists services by date, saying which day is today", "
                                             "Vespers", "Prayer Meeting", "Song Service"});
     using R = ServiceBrowser;
     const auto& b = f.browser;
-    CHECK(at(b, 1, R::DayIsTodayRole).toBool());
-    CHECK_FALSE(at(b, 1, R::DayIsPastRole).toBool());
-    CHECK(at(b, 4, R::DayIsPastRole).toBool());
-    CHECK_FALSE(at(b, 0, R::DayIsPastRole).toBool());
-    CHECK_FALSE(at(b, 5, R::DayIsPastRole).toBool());
-    CHECK(at(b, 1, R::DayLabelRole).toString()
-          == QLocale().toString(QDate(2026, 3, 7), QLocale::LongFormat));
     CHECK(at(b, 1, R::DateLabelRole).toString()
           == QLocale().toString(QDate(2026, 3, 7), QStringLiteral("ddd, MMM d, yyyy")));
-    CHECK(at(b, 5, R::DateRole).toString().isEmpty());
     CHECK(at(b, 5, R::DateLabelRole).toString().isEmpty());
     CHECK(at(b, 5, R::TimeLabelRole).toString().isEmpty());
 
-    CHECK(at(b, 2, R::DateRole).toString() == QStringLiteral("2026-03-07"));
-    CHECK(at(b, 2, R::TimeRole).toString() == QStringLiteral("11:00"));
     CHECK(at(b, 2, R::TimeLabelRole).toString()
           == QLocale().toString(QTime(11, 0), QLocale::ShortFormat));
     CHECK(at(b, 2, R::IsOpenRole).toBool());
-    CHECK(b.total() == 6);
-
-    // One row by its id, as the window's picked service reads it.
-    const QVariantMap open = b.service(2);
-    CHECK(open.value(QStringLiteral("name")).toString() == QStringLiteral("Divine Worship"));
-    CHECK(open.value(QStringLiteral("isOpen")).toBool());
-    CHECK(b.service(99).isEmpty());
+    CHECK_FALSE(at(b, 1, R::IsOpenRole).toBool());
 }
 
 TEST_CASE("Service browser sorts by name or by date, either way", "[app][services]")
@@ -132,12 +115,8 @@ TEST_CASE("Service browser sorts by name or by date, either way", "[app][service
         service(4, "communion", "2026-02-07T11:00:00"),
     });
     f.browser.setSortKey(QStringLiteral("name"));
-    QStringList dates;
-    for (int row = 0; row < f.browser.rowCount(); ++row) {
-        dates.push_back(at(f.browser, row, ServiceBrowser::DateRole).toString());
-    }
     CHECK(names(f.browser) == QStringList{"communion", "Communion", "Week 2", "Week 10"});
-    CHECK(dates.front() == QStringLiteral("2026-02-07"));
+    CHECK(f.browser.shownIds().front().toLongLong() == 4);
     f.browser.setSortAscending(false);
     CHECK(names(f.browser) == QStringList{"Week 10", "Week 2", "communion", "Communion"});
 }
@@ -167,7 +146,7 @@ TEST_CASE("Service browser changes rows in place while the order holds", "[app][
     CHECK(resets.isEmpty());
     CHECK(removed.size() == 1);
     CHECK(f.browser.rowCount() == shown - 1);
-    f.browser.refresh();
+    f.browser.setSearch(QStringLiteral(" "));
     CHECK(resets.isEmpty());
 
     // How they are shown is another view: from the top.
@@ -198,7 +177,8 @@ TEST_CASE("Service browser counts tags and narrows to those picked, or to a sear
 
     // It follows the list.
     f.list.set_services({service(9, "New", "2026-03-08T10:00:00")});
-    CHECK(f.browser.total() == 1);
+    f.browser.setSearch({});
+    CHECK(f.browser.shownIds() == QVariantList{qint64(9)});
     CHECK(f.browser.tags().isEmpty());
 }
 
@@ -242,19 +222,5 @@ TEST_CASE("Service browser narrowed to several tags lists the services with ever
     f.browser.setFilterTags({QStringLiteral("Easter")});
     CHECK(f.browser.shownIds().isEmpty());
     f.browser.setFilterTags({});
-    CHECK(f.browser.count() == 3);
-}
-
-TEST_CASE("Service browser marks today as the current date unless told", "[app][services]")
-{
-    seventhslide::test::ensure_qt_application();
-    ServiceListModel list;
-    ServiceBrowser browser;
-    const QString now = QDate::currentDate().toString(Qt::ISODate) + QStringLiteral("T11:00:00");
-    list.set_services({service(1, "Now", now.toUtf8().constData())});
-    browser.setServices(&list);
-    CHECK(browser.today() == QDate::currentDate());
-    CHECK(at(browser, 0, ServiceBrowser::DayIsTodayRole).toBool());
-    browser.refresh();
-    CHECK(at(browser, 0, ServiceBrowser::DayIsTodayRole).toBool());
+    CHECK(f.browser.rowCount() == 3);
 }

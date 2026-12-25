@@ -25,16 +25,8 @@ QtObject {
     /// one the page hides gives way to the first it shows.
     property var selectedId: -1
 
-    /// The service picked as the page shows it ({name, date, timeLabel,
-    /// tags, isOpen...}: ServiceBrowser's roles), or null when none is or the
-    /// tags or search hide it.
-    readonly property var selected: {
-        state.browser.shownIds  // a change to any service reads it again
-        const row = state.browser.service(state.selectedId)
-        return row.serviceId === undefined ? null : row
-    }
-    /// Open has something to load: a selected service the page shows.
-    readonly property bool canOpen: state.selected !== null
+    /// The service picked is one the page shows: Open, Settings and Delete act on it.
+    readonly property bool canOpen: state.browser.shownIds.indexOf(state.selectedId) >= 0
 
     /// What the page lists: the services by date, and the tags in use.
     readonly property ServiceBrowser browser: ServiceBrowser {
@@ -75,12 +67,10 @@ QtObject {
     /// The selected service was loaded; the window closes.
     signal opened()
 
-    /// The page opens on every service, with the open one selected, as of
-    /// today.
+    /// The page opens on every service, with the open one selected.
     function reset() {
         state.filterTags = []
         state.search = ""
-        state.browser.refresh()
         state.selectedId = state.libraryShow ? state.libraryShow.rundown.serviceId : -1
         state.reported("")
     }

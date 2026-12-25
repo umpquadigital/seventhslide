@@ -4,10 +4,9 @@
 // within a day, a service with no date last) or by name, narrowed to the
 // tags picked and a search; and the tags in use, with counts.
 //
-// A row per service shown, with its day written out long and short, and
-// whether it is today or past. While the same services stay in the same order, a change
-// updates rows in place: a row being edited keeps its delegate, and the field
-// being typed in.
+// A row per service shown. While the same services stay in the same order, a
+// change updates rows in place: a row being edited keeps its delegate, and the
+// field being typed in.
 //
 // QML: ``ServiceBrowser { services: session.library.services; filterTags: [...];
 // search: ...; sortKey: "name" }``.
@@ -17,14 +16,12 @@
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QByteArray>
-#include <QDate>
 #include <QHash>
 #include <QPointer>
 #include <QQmlParserStatus>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <cstdint>
 #include <vector>
@@ -48,30 +45,18 @@ class ServiceBrowser : public QAbstractListModel, public QQmlParserStatus {
     Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending NOTIFY sortChanged)
     /// ``[{name, count}]`` over every service, by name.
     Q_PROPERTY(QVariantList tags READ tags NOTIFY changed)
-    /// Every service in the library.
-    Q_PROPERTY(int total READ total NOTIFY changed)
     /// The services shown, in the order shown.
     Q_PROPERTY(QVariantList shownIds READ shownIds NOTIFY changed)
-    Q_PROPERTY(int count READ count NOTIFY changed)
 
 public:
     enum Roles {
         ServiceIdRole = Qt::UserRole + 1,
         NameRole,
-        /// ``yyyy-MM-dd``; "" for no date.
-        DateRole,
-        /// ``HH:mm``; "" for no date.
-        TimeRole,
         /// The time as the locale writes it; "" for no date.
         TimeLabelRole,
-        TagsRole,
         IsOpenRole,
-        /// The day written out ("Saturday, March 7, 2026"), or "No date".
-        DayLabelRole,
         /// The day shortened ("Sat, Mar 7, 2026"); "" for no date.
         DateLabelRole,
-        DayIsTodayRole,
-        DayIsPastRole,
     };
     Q_ENUM(Roles)
 
@@ -87,28 +72,13 @@ public:
     void setFilterTags(const QStringList& tags);
     [[nodiscard]] QString search() const { return search_; }
     void setSearch(const QString& search);
-    /// The day marked today, and before which days are past: the current
-    /// date, unless set (tests set it). A list built marks the day it was
-    /// built on until the next rebuild or refresh().
-    [[nodiscard]] QDate today() const;
-    void set_today(const QDate& today);
     [[nodiscard]] QString sortKey() const { return sort_key_; }
     void setSortKey(const QString& key);
     [[nodiscard]] bool sortAscending() const noexcept { return sort_ascending_; }
     void setSortAscending(bool ascending);
 
     [[nodiscard]] QVariantList tags() const { return tags_; }
-    [[nodiscard]] int total() const noexcept { return total_; }
     [[nodiscard]] QVariantList shownIds() const;
-    [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
-
-    /// Service ``id``'s row as a map keyed by role name (``name``,
-    /// ``dateLabel``...), or an empty map when it is not shown.
-    Q_INVOKABLE QVariantMap service(qint64 id) const;
-
-    /// List again as of now: a window kept between showings may have been
-    /// built yesterday.
-    Q_INVOKABLE void refresh();
 
     // Made by QML, it reads its inputs once they are all set: a binding that
     // first reads it must not see it change while it reads.
@@ -126,15 +96,9 @@ private:
     struct Row {
         std::int64_t id = -1;
         QString name;
-        QString date;
-        QString time;
         QString time_label;
-        QStringList tags;
         bool open = false;
-        QString day_label;
         QString date_label;
-        bool today = false;
-        bool past = false;
     };
 
     /// The services changed, shown as they were; or how they are shown, which
@@ -146,12 +110,10 @@ private:
     QPointer<ServiceListModel> services_;
     QStringList filter_tags_;
     QString search_;
-    QDate today_;  // invalid: the current date
     QString sort_key_ = QStringLiteral("date");
     bool sort_ascending_ = false;
     std::vector<Row> rows_;
     QVariantList tags_;
-    int total_ = 0;
     bool complete_ = true;
 };
 

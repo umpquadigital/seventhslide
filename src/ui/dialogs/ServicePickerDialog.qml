@@ -192,15 +192,19 @@ ModalWindow {
                     hint: qsTr("Service settings")
                     size: "control"
                     iconSource: Icons.url("settings", ink)
-                    enabled: services.selected !== null
+                    enabled: services.canOpen
                     onClicked: root.settingsAsked(services.selectedId, false)
                 }
                 AppButton {
                     hint: qsTr("Delete")
                     size: "control"
                     iconSource: Icons.url("trash", ink)
-                    enabled: services.selected !== null
-                    onClicked: services.beginDelete(services.selectedId, services.selected.name)
+                    enabled: services.canOpen
+                    onClicked: {
+                        const service = root.session.library.serviceDetails(services.selectedId)
+                        if (service.name !== undefined)
+                            services.beginDelete(services.selectedId, service.name)
+                    }
                 }
                 AppButton {
                     objectName: "serviceImportButton"
