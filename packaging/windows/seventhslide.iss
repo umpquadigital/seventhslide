@@ -23,7 +23,7 @@
   #error Give deploy.sh's folder: /DSourceDir=...
 #endif
 #ifndef OutputDir
-  #define OutputDir "."
+  #error Say where the installer goes: /DOutputDir=...
 #endif
 
 [Setup]
@@ -35,22 +35,19 @@ AppPublisher=SeventhSlide
 AppPublisherURL=https://seventhslide.org
 AppSupportURL=https://seventhslide.org
 VersionInfoVersion={#AppNumbers}.0
+; Unset, the product version Windows shows would be AppVersion.
 VersionInfoProductVersion={#AppNumbers}.0
 DefaultDirName={autopf}\SeventhSlide
-DefaultGroupName=SeventhSlide
 DisableProgramGroupPage=yes
-PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.18362
-CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\seventhslide.exe
 UninstallDisplayName=SeventhSlide
 SetupIconFile=..\icons\seventhslide.ico
 WizardStyle=modern
-Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=SeventhSlide-Windows-x64-Setup
