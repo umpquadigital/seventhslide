@@ -29,7 +29,7 @@ AppDialog {
     }
 
     readonly property Connections _reads: Connections {
-        target: root.session ? root.session.library : null
+        target: root.session.library
         function onSongFilesRead(requestId, rows) {
             if (requestId !== root.readRequest)
                 return

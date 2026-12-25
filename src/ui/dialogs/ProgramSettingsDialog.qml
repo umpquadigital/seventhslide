@@ -13,7 +13,7 @@ ModalWindow {
     discardName: "programDiscardConfirm"
 
     required property SessionFacade session
-    readonly property ProgramsController programs: root.session ? root.session.programs : null
+    readonly property ProgramsController programs: root.session.programs
 
     property string errorText: ""
     property var programId: -1
@@ -26,8 +26,6 @@ ModalWindow {
     /// Program ``which``'s settings; ``focusName`` puts the cursor in its
     /// name (a program just made, to be named).
     function openFor(which, focusName) {
-        if (!root.programs)
-            return
         const program = root.programs.program(which)
         if (program.id === undefined)
             return
@@ -49,7 +47,7 @@ ModalWindow {
     }
 
     function save() {
-        if (!root.programs || root.programId < 0)
+        if (root.programId < 0)
             return
         let err = ""
         if (root.draftName.trim() !== String(root.saved.name))
@@ -107,8 +105,8 @@ ModalWindow {
                         objectName: "programTimeZoneField"
                         searchName: qsTr("Search time zones")
                         noMatchText: qsTr("No time zones match")
-                        options: (root.programs ? root.programs.timeZones : []).map(
-                                     zone => ({ value: zone, label: zone.replace(/_/g, " ") }))
+                        options: root.programs.timeZones.map(
+                            zone => ({ value: zone, label: zone.replace(/_/g, " ") }))
                         value: root.draftZone
                         onPicked: function (zone) { root.draftZone = zone }
                     }

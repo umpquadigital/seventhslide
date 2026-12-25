@@ -21,23 +21,21 @@ ColumnLayout {
     spacing: 14
 
     required property SessionFacade session
-    readonly property ProgramsController programs: page.session ? page.session.programs : null
-    readonly property SignageMachinesController machines: page.session ? page.session.signageMachines : null
+    readonly property ProgramsController programs: page.session.programs
+    readonly property SignageMachinesController machines: page.session.signageMachines
     /// Programs may be sent from here: this computer edits the library.
-    readonly property bool canSend: page.editable && !!page.machines && page.machines.all.length > 0
+    readonly property bool canSend: page.editable && page.machines.all.length > 0
 
     /// The search: the programs listed are those whose names have its words.
     property string search: ""
     readonly property bool searching: page.search.trim().length > 0
-    readonly property var shownPrograms: page.programs
-                                         ? page.programs.all.filter(p => SearchText.matches(String(p.name),
-                                                                                            page.search))
-                                         : []
+    readonly property var shownPrograms: page.programs.all
+                                         .filter(p => SearchText.matches(String(p.name), page.search))
     /// The programs a machine was last sent, by id: those it plays, or will
     /// once it hears.
     readonly property var inUseIds: {
         const ids = new Set()
-        for (const m of page.machines ? page.machines.all : []) {
+        for (const m of page.machines.all) {
             if (m.sent && !m.sent.stop && !m.sent.gone)
                 ids.add(m.sent.programId)
         }
@@ -48,7 +46,7 @@ ColumnLayout {
     /// The program picked, while the search lists it.
     readonly property var selected: page.shownPrograms.find(p => p.id === page.selectedId) || null
     readonly property bool canOpen: page.selected !== null
-    readonly property bool editable: !!page.programs && page.programs.editable
+    readonly property bool editable: page.programs.editable
     /// The Time zone and In use columns' widths.
     readonly property int zoneW: 170
     readonly property int inUseW: 64
@@ -80,15 +78,13 @@ ColumnLayout {
     function refresh() {
         if (!page.visible)
             return
-        if (page.programs)
-            page.programs.refresh()
-        if (page.machines)
-            page.machines.refresh()
+        page.programs.refresh()
+        page.machines.refresh()
     }
     /// As the window opens: every program, the open one picked.
     function reset() {
         page.search = ""
-        page.selectedId = page.session ? page.session.openProgramId : -1
+        page.selectedId = page.session.openProgramId
         page.showSelected()
     }
     /// The program picked, scrolled to.
@@ -98,8 +94,6 @@ ColumnLayout {
             Qt.callLater(programList.positionViewAtIndex, at, ListView.Contain)
     }
     function openProgram(id) {
-        if (!page.session)
-            return
         const err = page.session.openProgram(id)
         page.reported(err)
         if (err.length === 0)
@@ -167,7 +161,7 @@ ColumnLayout {
             onEdited: function (v) { page.search = v }
         }
         Text {
-            visible: !!page.programs && !page.editable && !!page.session && page.session.ready
+            visible: !page.editable && page.session.ready
             Layout.leftMargin: 6
             text: qsTr("This library is view only on this computer.")
             color: Style.textCaption
@@ -218,9 +212,8 @@ ColumnLayout {
                 minWidth: 240
 
                 Repeater {
-                    model: page.machines ? page.machines.all.filter(m => m.found)
-                                               .concat(page.machines.all.filter(m => !m.found))
-                                         : []
+                    model: page.machines.all.filter(m => m.found)
+                               .concat(page.machines.all.filter(m => !m.found))
                     delegate: MenuItemRow {
                         required property var modelData
                         icon: "display"
@@ -287,15 +280,13 @@ ColumnLayout {
                     required property var modelData
                     width: programList.width - programList.leftMargin - programList.rightMargin
                     selected: page.selectedId === row.modelData.id
-                    live: !!page.session && page.session.openProgramId === row.modelData.id
+                    live: page.session.openProgramId === row.modelData.id
                     onClicked: page.selectedId = row.modelData.id
                     onDoubleClicked: page.openProgram(row.modelData.id)
                     implicitHeight: page.thumbH + 8
 
                     TableThumbCell {
-                        url: page.session ? page.session.serviceThumbs.programThumbUrl(row.modelData.id,
-                                                                                       page.showing)
-                                          : ""
+                        url: page.session.serviceThumbs.programThumbUrl(row.modelData.id, page.showing)
                         thumbW: page.thumbW
                         thumbH: page.thumbH
                         imageName: "programThumb"

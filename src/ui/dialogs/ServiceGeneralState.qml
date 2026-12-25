@@ -8,7 +8,7 @@ QtObject {
     id: state
 
     /// Where a tag added is tidied (LibraryController.withServiceTag).
-    property SessionFacade session
+    required property SessionFacade session
     /// The service as it was opened ({name, date, time, timeLabel, tags}:
     /// LibraryController.serviceDetails).
     property var saved: ({})
@@ -64,8 +64,6 @@ QtObject {
 
     /// Add tag ``text``, tidied, unless the service has it in any case.
     function addTag(text) {
-        if (!state.session)
-            return
         state.draftTags = state.session.library.withServiceTag(state.draftTags, String(text || ""))
     }
 

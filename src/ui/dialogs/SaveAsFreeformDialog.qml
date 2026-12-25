@@ -44,8 +44,6 @@ AppPromptDialog {
     }
 
     onAccepted: {
-        if (!root.session)
-            return
         let why
         if (root.songId >= 0)
             why = root.session.saveSongAsFreeform(root.songId, root.value)

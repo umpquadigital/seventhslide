@@ -8,8 +8,8 @@ import "../js/Reorder.js" as Reorder
 QtObject {
     id: state
 
-    property SessionFacade session
-    readonly property TimersController timers: state.session ? state.session.timers : null
+    required property SessionFacade session
+    readonly property TimersController timers: state.session.timers
     /// Each timer's settings (timer_fields.hpp), in order. One added here has
     /// a uid of this window's ("new 1") until it is kept.
     property var draft: []
@@ -18,7 +18,7 @@ QtObject {
 
     /// Start again from service ``serviceId``'s.
     function load(serviceId) {
-        state.saved = state.timers ? state.timers.fieldsOfService(serviceId) : []
+        state.saved = state.timers.fieldsOfService(serviceId)
         state.draft = state.saved
     }
 

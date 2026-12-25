@@ -13,7 +13,7 @@ AppDialog {
 
     required property SessionFacade session
     /// The library show: what is exported is drawn for its outputs.
-    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
+    readonly property ShowConsole libraryShow: root.session.libraryShow
     /// What is exported, as the group's first row names it: a song's title,
     /// "3 songs", a passage.
     property string subject: ""
@@ -86,7 +86,7 @@ AppDialog {
             label: qsTr("Slides as shown on")
             OutputPickField {
                 implicitWidth: Style.fieldLongW
-                outputs: root.libraryShow ? root.libraryShow.outputs : null
+                outputs: root.libraryShow.outputs
                 value: root.outputId
                 onPicked: function (value) { root.outputId = value }
             }
