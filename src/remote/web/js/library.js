@@ -420,7 +420,7 @@ function songRow(row) {
   return makeRow({
     cls: '',
     title: row.title,
-    sub: row.matchedLine || row.authors || '',
+    sub: row.matchedLine ? `“${row.matchedLine}”` : row.authors || '',
     subCls: row.matchedLine ? 'is-lyric' : '',
     key: `song:${row.id}`,
     activate: () => send('song.play', { song: row.id }),
