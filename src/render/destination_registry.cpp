@@ -30,11 +30,6 @@ namespace {
     }
 }
 
-[[nodiscard]] QString new_dest_id()
-{
-    return QUuid::createUuid().toString(QUuid::WithoutBraces);
-}
-
 [[nodiscard]] nlohmann::json stream_record(const stream::StreamSettings& s)
 {
     return {
@@ -169,10 +164,9 @@ QString DestinationRegistry::output_label(const QString& output_id) const
 Destination& DestinationRegistry::add(const QString& output_id, DestinationKind kind)
 {
     Destination d;
-    d.id = new_dest_id();
+    d.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     d.output_id = output_id;
     d.kind = kind;
-    d.enabled = false;
     // A new window opens in its output's shape, and keeps it.
     d.keep_aspect = kind == DestinationKind::Window;
     // A sound device is its output's sound, with no picture.
@@ -189,8 +183,7 @@ void DestinationRegistry::choose_target(Destination& dest)
 {
     switch (dest.kind) {
     case DestinationKind::Display:
-        dest.target_key = unused_screen_key();
-        DeviceCatalog::apply_screen(dest, DeviceCatalog::screen_by_key(dest.target_key));
+        DeviceCatalog::apply_screen(dest, unused_screen());
         break;
     case DestinationKind::Vcam:
         dest.target_key = unused_camera_key();
@@ -211,7 +204,6 @@ void DestinationRegistry::choose_target(Destination& dest)
         // this computer can encode it. This runs on the window's thread, so
         // it does not try the encoders itself (the output editor has them
         // tried on a worker when it opens); until they are known, H.264.
-        dest.stream = stream::StreamSettings{};
         dest.stream.port = unused_srt_port();
         if (const auto h265 = stream::known_encoders(stream::VideoCodec::H265); !h265 || h265->empty()) {
             dest.stream.codec = stream::VideoCodec::H264;
@@ -324,7 +316,7 @@ QSet<QString> DestinationRegistry::claimed_targets(DestinationKind kind, bool en
     return claimed;
 }
 
-QString DestinationRegistry::unused_screen_key() const
+QScreen* DestinationRegistry::unused_screen() const
 {
     // One switched off has its screen too, for when it is on again.
     const QSet<QString> claimed = claimed_targets(DestinationKind::Display, false);
@@ -335,15 +327,11 @@ QString DestinationRegistry::unused_screen_key() const
         screens.push_back(own);
     }
     for (QScreen* s : screens) {
-        const QString key = DeviceCatalog::screen_key(s);
-        if (!claimed.contains(key)) {
-            return key;
+        if (!claimed.contains(DeviceCatalog::screen_key(s))) {
+            return s;
         }
     }
-    if (QScreen* fallback = DeviceCatalog::audience_screen()) {
-        return DeviceCatalog::screen_key(fallback);
-    }
-    return {};
+    return DeviceCatalog::audience_screen();
 }
 
 QString DestinationRegistry::unused_camera_key() const

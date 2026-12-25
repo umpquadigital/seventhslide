@@ -17,6 +17,8 @@
 
 #include <nlohmann/json.hpp>
 
+class QScreen;
+
 namespace seventhslide::render {
 
 class DestinationRegistry {
@@ -85,7 +87,9 @@ private:
     /// Every target the destinations of ``kind`` have, of the enabled ones
     /// alone with ``enabled_only``.
     [[nodiscard]] QSet<QString> claimed_targets(DestinationKind kind, bool enabled_only) const;
-    [[nodiscard]] QString unused_screen_key() const;
+    /// A screen no display destination has, one the operator is not on first;
+    /// with none, the audience's. Null when there is no screen.
+    [[nodiscard]] QScreen* unused_screen() const;
     /// Point a new destination at a target of its kind nothing else uses.
     void choose_target(Destination& dest);
 
