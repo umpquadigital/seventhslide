@@ -225,7 +225,7 @@ void VirtualCameraSink::on_stop()
 {
     // The sound first; it does not need the device, but goes with it.
     mic_.stop();
-    stop_writer();
+    frames_.end(writer_);
 #if defined(__linux__)
     if (fd_ >= 0) {
         int type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
@@ -271,7 +271,7 @@ bool VirtualCameraSink::configure_format(QSize size)
     }
     const bool running = writer_.joinable();
     if (running) {
-        stop_writer();
+        frames_.end(writer_);
     }
     int off = V4L2_BUF_TYPE_VIDEO_OUTPUT;
     ioctl(fd_, VIDIOC_STREAMOFF, &off);
@@ -333,17 +333,7 @@ void VirtualCameraSink::ensure_writer()
     if (writer_.joinable()) {
         return;
     }
-    frames_.reset();
     writer_ = std::thread([this]() { writer_loop(); });
-}
-
-void VirtualCameraSink::stop_writer()
-{
-    frames_.stop();
-    if (writer_.joinable()) {
-        writer_.join();
-    }
-    frames_.reset();
 }
 
 void VirtualCameraSink::writer_loop()

@@ -1,10 +1,10 @@
 #pragma once
 
 // The newest picture, from the window's thread to a thread of a sink's own
-// (the NDI sender, the DeckLink writer, the virtual camera's writer), which
-// converts and sends it there. A newer picture replaces one not yet taken, so
-// a slow transport shows the newest frame and never a backlog; a keepalive
-// asks for the last again and never replaces a picture still waiting.
+// (the NDI sender, the DeckLink writer, the virtual camera's writer, the SRT
+// copier), which converts and sends it there. A newer picture replaces one not
+// yet taken, so a slow transport shows the newest frame and never a backlog; a
+// keepalive asks for the last again and never replaces a picture still waiting.
 // Seam: Qt Gui only.
 
 #include <QImage>
@@ -13,6 +13,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <optional>
+#include <thread>
 #include <utility>
 
 namespace seventhslide::render {
@@ -21,7 +22,7 @@ class LatestFrame {
 public:
     /// What ``wait`` found.
     struct Next {
-        /// ``stop`` was called: the thread is to end.
+        /// ``end`` was called: the thread is to end.
         bool stopped = false;
         /// Something was handed over: a picture, or a keepalive.
         bool handed = false;
@@ -48,7 +49,7 @@ public:
         wake_.notify_one();
     }
 
-    /// Wait for something handed over, or for ``stop``, at most ``timeout``
+    /// Wait for something handed over, or for ``end``, at most ``timeout``
     /// (none: for as long as it takes), and take it.
     [[nodiscard]] Next wait(std::optional<std::chrono::nanoseconds> timeout = std::nullopt)
     {
@@ -67,20 +68,19 @@ public:
                 .keyable = std::exchange(keyable_, false)};
     }
 
-    /// Wake the thread to end. Under the lock, so a wait about to begin
-    /// cannot miss it.
-    void stop()
+    /// End ``reader``, the thread that waits here, and wait for it, if there
+    /// is one. As new after, for a thread starting again: nothing waiting.
+    void end(std::thread& reader)
     {
         {
+            // Under the lock, so a wait about to begin cannot miss it.
             const std::lock_guard lock(mu_);
             stop_ = true;
         }
         wake_.notify_all();
-    }
-
-    /// As new, for a thread starting again: nothing waiting, not stopped.
-    void reset()
-    {
+        if (reader.joinable()) {
+            reader.join();
+        }
         const std::lock_guard lock(mu_);
         image_ = QImage();
         keyable_ = false;

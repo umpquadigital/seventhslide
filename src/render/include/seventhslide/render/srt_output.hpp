@@ -63,7 +63,6 @@ private:
     bool stream_at(QSize size);
     /// The copier's thread: each picture handed over, given to the streamer.
     void copy_loop();
-    void stop_copier();
 
     stream::StreamSettings settings_;
     stream::SrtStreamer streamer_;
