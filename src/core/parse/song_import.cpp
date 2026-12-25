@@ -241,8 +241,7 @@ SongFormat detect_song_format(std::string_view name, std::string_view text)
     if (!t.empty() && t.front() == '<') {
         if (util::contains_ci(t, "openlyrics.info") || t.find("<properties") != std::string_view::npos
             || t.find("<verse") != std::string_view::npos) {
-            return t.find("createdIn=\"SeventhSlide") != std::string_view::npos ? SongFormat::SeventhSlide
-                                                                                : SongFormat::OpenLyrics;
+            return SongFormat::OpenLyrics;
         }
         return t.find("<lyrics") != std::string_view::npos ? SongFormat::OpenSong
                                                             : SongFormat::OpenLyrics;
@@ -327,12 +326,10 @@ SongFile read_song_bytes(std::string_view name, std::string_view bytes)
         }
         return out;
     }
-    for (auto& song : out.songs) {
-        if (song.format == SongFormat::OpenLyrics) {
-            take_leading_key_marker(song);
-        }
-    }
     for (auto& imported : out.songs) {
+        if (imported.format == SongFormat::OpenLyrics) {
+            take_leading_key_marker(imported);
+        }
         fill_verse_order(imported.song.lyrics, imported.song.verse_order);
     }
     // A file of several songs may hold an empty one (a stray {new_song}).
