@@ -61,14 +61,11 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
         outputs.push_back(make_oc(it.key(), it.key(), *it));
     }
 
-    std::vector<std::pair<std::int64_t, nlohmann::json>> songs;
+    std::vector<Song> songs;
     for (auto it = before.at("songs").begin(); it != before.at("songs").end(); ++it) {
-        songs.emplace_back(std::stoll(it.key()), *it);
+        songs.push_back({.id = std::stoll(it.key()), .theme_map = *it});
     }
-    seventhslide::db::LiveProfileState live_state;
-    live_state.song_theme_maps = songs;
-
-    const auto live = snapshot_live(outputs, live_state);
+    const auto live = snapshot_live(outputs, songs, {});
     // Oracle goldens predate the verse-order / theme-priority keys; compare the
     // parity subset, then assert the post-oracle keys separately.
     REQUIRE(oracle_subset(live) == doc.at("snapshot_live"));
@@ -93,11 +90,11 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
     REQUIRE(song_delta_json == doc.at("apply").at("song_deltas"));
 
     // Second apply on already-matching state -> no deltas.
-    std::vector<std::pair<std::int64_t, nlohmann::json>> songs_after;
+    std::vector<Song> songs_after;
     for (auto it = doc.at("apply").at("after").at("songs").begin();
          it != doc.at("apply").at("after").at("songs").end();
          ++it) {
-        songs_after.emplace_back(std::stoll(it.key()), *it);
+        songs_after.push_back({.id = std::stoll(it.key()), .theme_map = *it});
     }
     REQUIRE(theme_map_deltas(songs_after, profile.at("songs")).empty());
 }
@@ -332,22 +329,33 @@ TEST_CASE("A profile's verse order is used only while it fits the song", "[theme
 TEST_CASE("Profile deltas read a missing or mistyped snapshot entry as none", "[theme]")
 {
     using Orders = std::vector<std::pair<std::int64_t, std::string>>;
-    const Orders orders{{1, "V1 C1"}, {2, ""}, {3, "V1"}, {4, "C1"}, {5, "V1"}, {6, "C1"}, {7, "V1"}};
+    std::vector<Song> ordered;
+    for (const auto& [id, order] :
+         Orders{{1, "V1 C1"}, {2, ""}, {3, "V1"}, {4, "C1"}, {5, "V1"}, {6, "C1"}, {7, "V1"}}) {
+        ordered.push_back({.id = id, .verse_order = order});
+    }
+    // One with no id is passed over.
+    ordered.push_back({.verse_order = "V1"});
     // 1 matches and 2 is missing. 3 is not a string, 4 is null, 5 is empty
     // and 6 is only a theme change: none is an order, so each song keeps its
     // own. 7 changes.
     const nlohmann::json snap = {{"1", "V1 C1"}, {"3", 7},     {"4", nullptr},
-                                 {"5", ""},      {"6", "TH1"}, {"7", "C1 V1"}};
-    CHECK(verse_order_deltas(orders, snap) == Orders{{7, "C1 V1"}});
+                                 {"5", ""},      {"6", "TH1"}, {"7", "C1 V1"}, {"0", "C1 V1"}};
+    CHECK(verse_order_deltas(ordered, snap) == Orders{{7, "C1 V1"}});
     // A snapshot that is not an object holds nothing.
-    CHECK(verse_order_deltas(orders, nlohmann::json::array()).empty());
+    CHECK(verse_order_deltas(ordered, nlohmann::json::array()).empty());
 
     using Maps = std::vector<std::pair<std::int64_t, nlohmann::json>>;
-    const Maps maps{{1, {{"a", 1}}}, {2, nullptr}, {3, nlohmann::json::object()}, {4, {{"b", 2}}}};
+    std::vector<Song> themed;
+    for (const auto& [id, map] :
+         Maps{{1, {{"a", 1}}}, {2, nullptr}, {3, nlohmann::json::object()}, {4, {{"b", 2}}}}) {
+        themed.push_back({.id = id, .theme_map = map});
+    }
+    themed.push_back({.theme_map = {{"c", 3}}});
     // 1 matches; a live null is an empty map, so 2 (missing) and 3 (a
     // string, read as empty) match too; 4's null snapshot is empty.
     const nlohmann::json map_snap = {{"1", {{"a", 1}}}, {"3", "x"}, {"4", nullptr}};
-    CHECK(theme_map_deltas(maps, map_snap) == Maps{{4, nlohmann::json::object()}});
-    CHECK(theme_map_deltas(maps, nlohmann::json("x"))
+    CHECK(theme_map_deltas(themed, map_snap) == Maps{{4, nlohmann::json::object()}});
+    CHECK(theme_map_deltas(themed, nlohmann::json("x"))
           == Maps{{1, nlohmann::json::object()}, {4, nlohmann::json::object()}});
 }

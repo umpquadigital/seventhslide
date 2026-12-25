@@ -28,20 +28,15 @@ inline constexpr std::string_view k_active_profile_setting = "active_profile_id"
 inline constexpr std::string_view k_profile_key_theme_priority = "theme_priority";
 inline constexpr std::string_view k_profile_key_song_verse_orders = "song_verse_orders";
 
-/// Live state a profile owns, gathered once so snapshotting stays a pure transform.
-struct LiveProfileState {
-    std::vector<std::pair<std::int64_t, nlohmann::json>> song_theme_maps;
-    std::vector<std::pair<std::int64_t, std::string>> song_verse_orders;
-    std::vector<std::string> theme_priority;
-};
-
 /// Every profile key present with a well-formed value (defaults for missing ones).
 [[nodiscard]] nlohmann::json normalize_profile_data(const nlohmann::json& data);
 
 /// Capture live assignment stores into a profile ``data`` blob.
-/// Only non-empty song theme_maps and verse orders are stored.
+/// Only non-empty song theme_maps and verse orders are stored. Here and in the
+/// deltas, a song with no id is passed over.
 [[nodiscard]] nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
-                                           const LiveProfileState& live);
+                                           const std::vector<model::Song>& songs,
+                                           const std::vector<std::string>& theme_priority);
 
 /// Profile data with current output defaults and empty library overrides.
 [[nodiscard]] nlohmann::json blank_profile_data(const nlohmann::json& live_snapshot);
@@ -52,14 +47,12 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 
 /// set-or-empty deltas for library theme_maps. Snapshot keys are string ids.
 [[nodiscard]] std::vector<std::pair<std::int64_t, nlohmann::json>> theme_map_deltas(
-    const std::vector<std::pair<std::int64_t, nlohmann::json>>& current,
-    const nlohmann::json& snapshot_by_str_id);
+    const std::vector<model::Song>& songs, const nlohmann::json& snapshot_by_str_id);
 
 /// The verse orders the snapshot sets, for the songs whose order it changes.
 /// Snapshot keys are string ids. A song it keeps no order for keeps its own.
 [[nodiscard]] std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
-    const std::vector<std::pair<std::int64_t, std::string>>& current,
-    const nlohmann::json& snapshot_by_str_id);
+    const std::vector<model::Song>& songs, const nlohmann::json& snapshot_by_str_id);
 
 /// Theme priority stored in ``data``, normalized (the default when absent).
 [[nodiscard]] std::vector<std::string> profile_theme_priority(const nlohmann::json& data);
@@ -100,8 +93,6 @@ public:
 private:
     [[nodiscard]] nlohmann::json snapshot_live() const;
     void apply_snapshot(const nlohmann::json& data);
-    /// Live state the profile owns, read straight from the repositories.
-    [[nodiscard]] LiveProfileState read_live_state() const;
     /// Theme priority currently in ``app_settings`` (normalized).
     [[nodiscard]] std::vector<std::string> live_theme_priority() const;
 
