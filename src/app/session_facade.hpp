@@ -558,7 +558,8 @@ private:
     // --- ILibrarySwitcher ---
     /// Tear down every per-library object so another database can be opened.
     void close_library() override;
-    /// Point media/theme roots at ``entry`` and open its database.
+    /// Point media/theme roots at ``entry`` and open its database. The
+    /// profiles are read again, whether or not it opened.
     [[nodiscard]] bool open_library(const library::LibraryEntry& entry) override;
     /// Re-read everything a profile switch just rewrote and repaint.
     void apply_profile_switch();

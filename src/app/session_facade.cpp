@@ -601,10 +601,6 @@ void SessionFacade::wire_controllers()
     report_errors(*fonts_);
     wire_show(*library_console_);
 
-    // Opening another library replaces its profiles, and the media caches
-    // let go of the outgoing library's files.
-    connect(library_reg_.get(), &LibraryRegistryController::profilesChanged, profile_ctl_.get(),
-            &ProfileController::profilesChanged);
     connect(library_reg_.get(), &LibraryRegistryController::libraryRemoved, timers_.get(),
             &TimersController::library_removed);
     // Every show's clocks read the library's timers, and so does the editor.
@@ -670,6 +666,7 @@ void SessionFacade::wire_controllers()
                     }
                 }
             });
+    // The media caches let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
             &MediaController::on_library_switched);
     // A font changing under text moves it, so that waits until nothing is
@@ -926,7 +923,6 @@ bool SessionFacade::open_active_library()
     }
     const bool ok = open_library(*entry);
     library_reg_->refresh();
-    profile_ctl_->refresh();
     return ok;
 }
 
@@ -934,7 +930,9 @@ bool SessionFacade::open_library(const library::LibraryEntry& entry)
 {
     std::error_code ec;
     std::filesystem::create_directories(entry.media_root(), ec);
-    return open_database(entry.database_file(), entry.id);
+    const bool ok = open_database(entry.database_file(), entry.id);
+    profile_ctl_->refresh();
+    return ok;
 }
 
 void SessionFacade::close_library()

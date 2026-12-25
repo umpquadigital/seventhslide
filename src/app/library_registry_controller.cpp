@@ -104,14 +104,12 @@ try {
             (void)switcher_.open_library(*previous);
         }
         emit librariesChanged();
-        emit profilesChanged();
         return QString::fromStdString(result.error);
     }
 
     const auto* target = registry->active();
     if (target != nullptr && switcher_.open_library(*target)) {
         emit librariesChanged();
-        emit profilesChanged();
         return {};
     }
 
@@ -127,7 +125,6 @@ try {
         }
     }
     emit librariesChanged();
-    emit profilesChanged();
     return failure;
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
