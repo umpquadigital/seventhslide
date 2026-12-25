@@ -142,6 +142,14 @@ void composite_into(QImage& target, const seventhslide::render::ScenePresentatio
                                                          QColor(Qt::black), res);
 }
 
+/// A presenter's pictures, from the media folder ``root``.
+std::shared_ptr<seventhslide::render::BackgroundImageCache> pictures_in(const std::filesystem::path& root)
+{
+    auto pictures = std::make_shared<seventhslide::render::BackgroundImageCache>();
+    pictures->set_static_root(root);
+    return pictures;
+}
+
 /// An output with a seeded theme library padded to ``themes`` text themes.
 OutputConfig make_output(std::string name, int width, int height, int follow_lines, int themes)
 {
@@ -545,7 +553,7 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     int tick = 0;
 
     seventhslide::render::ScenePresenter presenter;
-    presenter.set_static_root(root.path);
+    presenter.share_image_cache(pictures_in(root.path));
     presenter.set_font_faces(&measurer.faces());
     presenter.set_background_video_frame(motion[0]);
     presenter.present(seventhslide::scene::share_frame(video));
@@ -740,7 +748,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
         frame->background.type = seventhslide::layout::BackgroundType::Video;
         frame->background.video = "/static/videos/motion.mp4";
         auto presenter = std::make_unique<seventhslide::render::ScenePresenter>();
-        presenter->set_static_root(root.path);
+        presenter->share_image_cache(pictures_in(root.path));
         presenter->set_font_faces(&measurer.faces());
         presenter->set_background_video_frame(frames[0]);
         presenter->present(seventhslide::scene::share_frame(std::move(*frame)));
@@ -1859,7 +1867,7 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
         frame->background.type = seventhslide::layout::BackgroundType::Video;
         frame->background.video = "/static/videos/motion.mp4";
         auto presenter = std::make_unique<seventhslide::render::ScenePresenter>();
-        presenter->set_static_root(root.path);
+        presenter->share_image_cache(pictures_in(root.path));
         presenter->set_font_faces(&measurer.faces());
         presenter->set_background_video_frame(frames[0]);
         presenter->present(seventhslide::scene::share_frame(std::move(*frame)));
@@ -2176,7 +2184,7 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
     for (const auto& output : outputs) {
         for (const bool push : {false, true}) {
             seventhslide::render::ScenePresenter presenter;
-            presenter.set_static_root(root.path);
+            presenter.share_image_cache(pictures_in(root.path));
             presenter.set_font_faces(&measurer.faces());
             std::vector<std::unique_ptr<seventhslide::test::RecordingSink>> sinks;
             presenter.present(seventhslide::scene::share_frame(

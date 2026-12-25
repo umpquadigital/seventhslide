@@ -861,10 +861,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
     return true;
 }
 
-bool ScenePresenter::advance()
+void ScenePresenter::advance()
 {
     if (!is_fading()) {
-        return false;
+        return;
     }
     bool moved = false;
     const auto step = grid();
@@ -908,7 +908,6 @@ bool ScenePresenter::advance()
         let_background_video_go();
         bump();
     }
-    return moved;
 }
 
 void ScenePresenter::settle()
@@ -1033,11 +1032,6 @@ void ScenePresenter::request_layers(PresenterSeat& seat, QSize size, const QColo
 bool ScenePresenter::frozen() const noexcept
 {
     return whole_ && whole_->is_frozen;
-}
-
-void ScenePresenter::set_static_root(std::filesystem::path root)
-{
-    cache_->set_static_root(std::move(root));
 }
 
 void ScenePresenter::share_image_cache(std::shared_ptr<BackgroundImageCache> cache)
