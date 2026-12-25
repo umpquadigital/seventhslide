@@ -122,6 +122,36 @@ inline db::Database state_library()
     return db;
 }
 
+/// Checks that the rows are the records shown, each as the state has it.
+inline void check_rows(db::Database& db, sync::StateStorage& storage, sync::ReplicatedState& state,
+                       const sync::StateView& view)
+{
+    db::RecordRows rows(db);
+    std::set<sync::RecordId> here;
+    std::set<sync::RecordId> shown;
+    for (const auto table : db::record_tables_in_order()) {
+        for (auto& key : db::record_keys(db, table)) {
+            here.insert({std::string(table), std::move(key)});
+        }
+    }
+    for (const auto& [id, record] : view.records) {
+        if (record.shown) {
+            shown.insert(id);
+        }
+    }
+    CHECK(here == shown);
+    storage.load_values(state, shown);
+    for (const auto& id : shown) {
+        const auto doc = projected(state, view, id, rows.defaults(id.table));
+        const auto read = rows.read(id.table, id.key);
+        REQUIRE(read);
+        for (const auto& [field, value] : doc.items()) {
+            INFO(id.table << " " << id.key << " " << field << ": " << read->at(field) << ", not " << value);
+            CHECK(sync::same_value(id, field, read->at(field), value));
+        }
+    }
+}
+
 /// A library whose rows show its replicated state.
 class StateLibrary {
 public:
@@ -195,34 +225,8 @@ public:
         return db::record_id(db, id.table, id.key);
     }
 
-    /// Checks that the rows are the records shown, each as the state has it.
-    void check_shown()
-    {
-        db::RecordRows rows(db);
-        std::set<sync::RecordId> here;
-        std::set<sync::RecordId> shown;
-        for (const auto table : db::record_tables_in_order()) {
-            for (auto& key : db::record_keys(db, table)) {
-                here.insert({std::string(table), std::move(key)});
-            }
-        }
-        for (const auto& [id, record] : view.records) {
-            if (record.shown) {
-                shown.insert(id);
-            }
-        }
-        CHECK(here == shown);
-        storage.load_values(state, shown);
-        for (const auto& id : shown) {
-            const auto doc = projected(state, view, id, rows.defaults(id.table));
-            const auto read = rows.read(id.table, id.key);
-            REQUIRE(read);
-            for (const auto& [field, value] : doc.items()) {
-                INFO(id.table << " " << id.key << " " << field << ": " << read->at(field) << ", not " << value);
-                CHECK(sync::same_value(id, field, read->at(field), value));
-            }
-        }
-    }
+    /// ``check_rows``, of this one.
+    void check_shown() { check_rows(db, storage, state, view); }
 
     db::Database db = state_library();
     sync::StateStorage storage{db};

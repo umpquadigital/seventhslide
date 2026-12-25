@@ -1,0 +1,57 @@
+#pragma once
+
+// The copies this computer makes of its user's work that others' beat.
+//
+// A song or a document (``db::k_sync_keep_both``) changed differently on two
+// computers at once keeps both: the later change is what it holds, and the
+// computer whose change lost adds a record beside it, as it showed it, named
+// "<name> (from <computer>)". Only that computer does, when it folds in what
+// beat it: one copy of a record for all of its writes that lose at once. The uid
+// comes from the last of those, so what is folded in again, after a commit that
+// failed, makes the same record.
+//
+// No copy is made of a change its writer had seen the other's before, of one
+// to a field the later change always wins (``db::latest_wins``), of words,
+// which join, or of a record this computer did not show or has deleted since.
+//
+// Seam: nlohmann/json, crypto (a copy's uid).
+
+#include "seventhslide/sync/file_changes.hpp"
+#include "seventhslide/sync/replicated_state.hpp"
+#include "seventhslide/sync/state_rules.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace seventhslide::sync {
+
+/// The computer a library is synced on.
+struct ThisComputer {
+    /// The ids it writes files under: the one it has now last, those it had
+    /// before by age.
+    std::vector<std::string> machines;
+    /// What its people call it.
+    std::string name;
+    /// Whether what its user does is sent. A viewer's is not, nor a holder's.
+    bool edits = true;
+};
+
+/// A state and what it shows.
+struct ShownState {
+    const ReplicatedState& state;
+    const StateView& view;
+};
+
+/// The copies ``files`` ask for, folded in between ``before`` and ``after``, as
+/// what a change file says of each. ``before`` holds at least the records those
+/// files change, and ``after`` too, with their values; ``defaults`` are by
+/// table (``db::RecordRows::defaults``).
+[[nodiscard]] std::map<RecordId, RecordChanges> copies_of(const ShownState& before, const ShownState& after,
+                                                          const std::vector<FileChanges>& files,
+                                                          const ThisComputer& computer,
+                                                          const std::map<std::string, nlohmann::json>& defaults);
+
+}  // namespace seventhslide::sync
