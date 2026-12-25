@@ -13,7 +13,6 @@
 
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/library.hpp>
-#include <seventhslide/model/output_library.hpp>
 
 #include <utility>
 

@@ -61,7 +61,6 @@ public:
     [[nodiscard]] bool beside_another() const noexcept { return beside_another_; }
     /// Null until ``load_registry`` (an in-memory database in tests has none).
     [[nodiscard]] library::LibraryRegistry* registry() noexcept { return registry_.get(); }
-    [[nodiscard]] const library::LibraryRegistry* registry() const noexcept { return registry_.get(); }
     [[nodiscard]] library::DestinationStore* destination_store() noexcept
     {
         return destination_store_.get();
@@ -138,7 +137,6 @@ public:
     // --- settings ----------------------------------------------------------
     /// The open library's application settings (defaults while none is open).
     [[nodiscard]] model::AppSettings& settings() noexcept { return settings_; }
-    [[nodiscard]] const model::AppSettings& settings() const noexcept { return settings_; }
     /// Re-read the settings from the database (defaults without one).
     void load_settings();
 

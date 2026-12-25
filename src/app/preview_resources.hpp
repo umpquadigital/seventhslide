@@ -29,7 +29,6 @@ public:
 
     [[nodiscard]] fonts::FontRegistry& fonts() noexcept { return fonts_; }
     [[nodiscard]] layout::QtTextMeasurer& measurer() noexcept { return measurer_; }
-    [[nodiscard]] const layout::QtTextMeasurer& measurer() const noexcept { return measurer_; }
 
     /// The image decode cache, rooted at the open library's media folder.
     /// With no root it finds no pictures. A cache, so reading through a const
