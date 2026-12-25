@@ -2,6 +2,7 @@
 
 #include "destinations_controller.hpp"
 #include "entry_error.hpp"
+#include "lan_addresses.hpp"
 #include "line_map_model.hpp"
 #include "live_sources.hpp"
 #include "mixer_channel_model.hpp"
@@ -18,12 +19,11 @@
 
 #include <QAbstractItemModel>
 #include <QDateTime>
-#include <QList>
 #include <QLocale>
 #include <QLoggingCategory>
-#include <QModelIndex>
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <optional>
 #include <string>
@@ -110,137 +110,95 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
 
 void RemoteController::wire_facade_signals()
 {
+    using remote::Section;
+    auto& show = facade_.library_show();
+    const auto mark = [this](Section section) {
+        return [this, section] { server_.mark_dirty(section); };
+    };
     // Most mutations only emit the broad sessionChanged. Mark every section and
     // let RemoteServer's per-section diff drop the ones that did not change.
-    connect(&facade_.library_show(), &ShowConsole::sessionChanged, this,
-            [this] { server_.mark_all_dirty(); });
+    connect(&show, &ShowConsole::sessionChanged, this, [this] { server_.mark_all_dirty(); });
     // The open service renamed is no change to the session.
-    connect(facade_.library_show().rundown(), &RundownController::nameChanged, this,
-            [this] { server_.mark_dirty(remote::Section::Rundown); });
-    StackController* stacks = facade_.library_show().stacks();
-    connect(stacks, &StackController::stacksChanged, this,
-            [this] { server_.mark_dirty(remote::Section::Stacks); });
-    connect(stacks, &StackController::takeFadeMsChanged, this,
-            [this] { server_.mark_dirty(remote::Section::Show); });
-    // A focus switch changes the controller's view, not the rundown or outputs.
-    connect(&facade_.library_show(), &ShowConsole::focusedStackChanged, this, [this] {
-        for (const auto s : {remote::Section::Program, remote::Section::ProgramLines,
-                             remote::Section::ProgramImages, remote::Section::Preview,
-                             remote::Section::PreviewLines, remote::Section::PreviewImages}) {
-            server_.mark_dirty(s);
-        }
-    });
-    // Playback position rides in the program section, and a Preview's in the
-    // preview section. Play state and length go at once; the clock, which
-    // moves with every tick, goes at most four times a second (a phone's seek
-    // bar and clock need no more).
-    connect(&facade_.library_show(), &ShowConsole::mediaStateChanged, this, [this] {
-        server_.mark_dirty(remote::Section::Program);
-        server_.mark_dirty(remote::Section::Preview);
-    });
-    for (const auto& [view, section] :
-         {std::pair{facade_.library_show().program(), remote::Section::Program},
-          std::pair{facade_.library_show().preview(), remote::Section::Preview}}) {
-        connect(view, &SideView::mediaPositionChanged, this,
-                [this] { position_pushes_.poke(); });
+    connect(show.rundown(), &RundownController::nameChanged, this, mark(Section::Rundown));
+    connect(show.stacks(), &StackController::stacksChanged, this, mark(Section::Stacks));
+    connect(show.stacks(), &StackController::takeFadeMsChanged, this, mark(Section::Show));
+    // Switched on or off, or run out at the end.
+    connect(show.stacks(), &StackController::autoAdvanceChanged, this, mark(Section::AutoAdvance));
+    for (const auto& [view, sections] :
+         {std::pair{show.program(), std::array{Section::Program, Section::ProgramLines,
+                                               Section::ProgramImages}},
+          std::pair{show.preview(), std::array{Section::Preview, Section::PreviewLines,
+                                               Section::PreviewImages}}}) {
+        const auto mark_side = [this, sections] {
+            for (const auto section : sections) {
+                server_.mark_dirty(section);
+            }
+        };
+        const auto mark_state = mark(sections.front());
+        // A focus switch changes the controller's view, not the rundown or outputs.
+        connect(&show, &ShowConsole::focusedStackChanged, this, mark_side);
+        // Playback rides in the side's own section. Play state and length go at
+        // once; the clock, which moves with every tick, goes at most four times
+        // a second (a phone's seek bar and clock need no more).
+        connect(&show, &ShowConsole::mediaStateChanged, this, mark_state);
+        connect(view, &SideView::mediaPositionChanged, this, [this] { position_pushes_.poke(); });
         // A web page or a live source: what it says of itself (loading, a
         // problem, the page it is on) at once; its picture, as the clock, at
         // most four times a second.
-        connect(view, &SideView::webStateChanged, this,
-                [this, section] { server_.mark_dirty(section); });
-        connect(view, &SideView::liveSourceStateChanged, this,
-                [this, section] { server_.mark_dirty(section); });
+        connect(view, &SideView::webStateChanged, this, mark_state);
+        connect(view, &SideView::liveSourceStateChanged, this, mark_state);
+        // Line-map updates fire *before* present_frames. Flush now so the remote
+        // sees the new cursor without waiting for the output render to finish.
+        const auto push_lines = [this, mark_side] {
+            mark_side();
+            server_.flush_now();
+        };
+        connect(view->lines(), &QAbstractItemModel::dataChanged, this, push_lines);
+        connect(view->lines(), &QAbstractItemModel::modelReset, this, push_lines);
     }
-    if (WebSources* web = facade_.library_show().web_sources()) {
-        connect(web, &WebSources::framesChanged, this, [this] { source_pushes_.poke(); });
-    }
-    if (LiveSources* live = facade_.library_show().live_sources()) {
-        connect(live, &LiveSources::framesChanged, this, [this] { source_pushes_.poke(); });
-    }
-    // Switched on or off, or run out at the end.
-    connect(stacks, &StackController::autoAdvanceChanged, this,
-            [this] { server_.mark_dirty(remote::Section::AutoAdvance); });
+    connect(show.web_sources(), &WebSources::framesChanged, this, [this] { source_pushes_.poke(); });
+    connect(show.live_sources(), &LiveSources::framesChanged, this, [this] { source_pushes_.poke(); });
     // A strip of the Audio Mixer set, here or there. (Strips that come and go
     // do so with sessionChanged.)
-    MixerController* mixer = facade_.library_show().mixer();
-    for (const MixerChannelModel* strips : {mixer->stacks(), mixer->outputs()}) {
-        connect(strips, &QAbstractItemModel::dataChanged, this,
-                [this] { server_.mark_dirty(remote::Section::Mixer); });
+    for (const MixerChannelModel* strips : {show.mixer()->stacks(), show.mixer()->outputs()}) {
+        connect(strips, &QAbstractItemModel::dataChanged, this, mark(Section::Mixer));
     }
     // Destinations switched, opened, closed or lost, here or there, and what
     // a stream or a card says of itself. (Outputs switched come with
     // sessionChanged.)
-    DestinationsController* destinations = facade_.library_show().destinations();
-    const auto push_destinations = [this] { server_.mark_dirty(remote::Section::Destinations); };
-    connect(destinations, &DestinationsController::changed, this, push_destinations);
-    connect(destinations, &DestinationsController::statusChanged, this, push_destinations);
-    connect(destinations, &DestinationsController::liveOnChanged, this, push_destinations);
-    // Line-map updates fire *before* present_frames. Flush now so the remote
-    // sees the new cursor without waiting for the output render to finish.
-    using Sections = std::vector<remote::Section>;
-    for (const auto& [view, sections] :
-         {std::pair{facade_.library_show().program(),
-                    Sections{remote::Section::Program, remote::Section::ProgramLines,
-                             remote::Section::ProgramImages}},
-          std::pair{facade_.library_show().preview(),
-                    Sections{remote::Section::Preview, remote::Section::PreviewLines,
-                             remote::Section::PreviewImages}}}) {
-        LineMapModel* lines = view->lines();
-        if (lines == nullptr) {
-            continue;
-        }
-        const auto push_lines = [this, sections] {
-            for (const auto s : sections) {
-                server_.mark_dirty(s);
-            }
-            server_.flush_now();
-        };
-        connect(lines, &QAbstractItemModel::dataChanged, this,
-                [push_lines](const QModelIndex&, const QModelIndex&, const QList<int>&) {
-                    push_lines();
-                });
-        connect(lines, &QAbstractItemModel::modelReset, this, push_lines);
-    }
+    const auto mark_destinations = mark(Section::Destinations);
+    connect(show.destinations(), &DestinationsController::changed, this, mark_destinations);
+    connect(show.destinations(), &DestinationsController::statusChanged, this, mark_destinations);
+    connect(show.destinations(), &DestinationsController::liveOnChanged, this, mark_destinations);
 }
 
 void RemoteController::apply_settings()
 {
-    const bool want = facade_.remote_enabled();
-    const int want_port = facade_.remote_port();
-
-    if (!want) {
-        if (server_.running()) {
-            server_.stop();
-            started_port_ = 0;
-            Q_EMIT statusChanged();
-        }
+    if (!facade_.remote_enabled()) {
+        server_.stop();
         return;
     }
-
-    if (server_.running() && started_port_ == want_port) {
-        // Only the PIN and the web remote's switch can have moved; no need to
-        // drop the listening socket, or the programs using the API.
-        server_.set_pin(facade_.remote_pin());
-        server_.set_web_remote(facade_.webRemoteEnabled());
-        return;
-    }
-
     remote::RemoteServer::Config cfg;
-    cfg.port = static_cast<quint16>(want_port);
+    cfg.port = static_cast<quint16>(facade_.remote_port());
     cfg.pin = facade_.remote_pin();
     cfg.web_remote = facade_.webRemoteEnabled();
-    if (server_.start(cfg)) {
-        started_port_ = server_.port();
-    } else {
-        started_port_ = 0;
+    if (server_.running() && server_.port() == cfg.port) {
+        // Only the PIN and the web remote's switch can have moved; no need to
+        // drop the listening socket, or the programs using the API.
+        server_.set_pin(cfg.pin);
+        server_.set_web_remote(cfg.web_remote);
+    } else if (!server_.start(cfg)) {
+        Q_EMIT statusChanged();
     }
-    Q_EMIT statusChanged();
 }
 
 QStringList RemoteController::joinUrls() const
 {
-    return facade_.list_remote_candidate_urls(server_.running() ? server_.port()
-                                                             : facade_.remote_port());
+    QStringList urls;
+    for (const QString& address : remote_addresses()) {
+        urls.push_back(QStringLiteral("http://%1:%2/").arg(address).arg(server_.port()));
+    }
+    return urls;
 }
 
 library::ApiTokenStore* RemoteController::token_store() const

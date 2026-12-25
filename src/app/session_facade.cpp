@@ -19,7 +19,6 @@
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
-#include "lan_addresses.hpp"
 #include "library_registry_controller.hpp"
 #include "library_tab_layout.hpp"
 #include "controller_layout.hpp"
@@ -72,7 +71,6 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
-#include <QStringList>
 #include <QThreadPool>
 
 #include <filesystem>
@@ -1327,16 +1325,6 @@ QString SessionFacade::setNdiTransport(const QString& transport)
     apply_ndi_transport(open_library_);
     emit appSettingsChanged();
     return {};
-}
-
-QStringList SessionFacade::list_remote_candidate_urls(int port) const
-{
-    QStringList urls;
-    port = model::normalize_remote_port(port);
-    for (const QString& addr : remote_addresses()) {
-        urls.push_back(QStringLiteral("http://%1:%2/").arg(addr).arg(port));
-    }
-    return urls;
 }
 
 void SessionFacade::load_app_settings()

@@ -291,6 +291,37 @@ TEST_CASE("The web remote is turned off and on without the API restarting", "[ap
     CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
 }
 
+TEST_CASE("A port that cannot be had is said, and another serves in its place", "[app][remote]")
+{
+    ApiOn api;
+    auto& remote = *api.controller;
+    QTcpServer held;
+    REQUIRE(held.listen(QHostAddress::Any, 0));
+
+    QSignalSpy status(&remote, &RemoteController::statusChanged);
+    turn_on(api.facade, held.serverPort());
+    CHECK_FALSE(remote.running());
+    CHECK(remote.lastError().contains(QString::number(held.serverPort())));
+    // The old port stopped, then the new one refused.
+    CHECK(status.count() == 2);
+
+    status.clear();
+    const int port = free_port();
+    turn_on(api.facade, port);
+    CHECK(remote.running());
+    CHECK(remote.lastError().isEmpty());
+    CHECK(status_of(port, QStringLiteral("/")) == 200);
+    for (const QString& url : remote.joinUrls()) {
+        CHECK(url.endsWith(QStringLiteral(":%1/").arg(port)));
+    }
+    CHECK(status.count() == 1);
+
+    status.clear();
+    REQUIRE(api.facade.updateAppSettings({{QStringLiteral("remoteEnabled"), false}}).isEmpty());
+    CHECK_FALSE(remote.running());
+    CHECK(status.count() == 1);
+}
+
 TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][remote]")
 {
     seventhslide::test::ensure_qt_application();
