@@ -144,9 +144,10 @@ struct Restart {
     return -1;
 }
 
-/// Renders mpv's frames on a thread of its own. Every call on the render
-/// context is made there, so none overlaps another; mpv's update callback
-/// only wakes it, and the window's thread takes the newest frame finished.
+/// Renders mpv's frames on a thread of its own. Once it runs, every call on
+/// the render context is made there, so none overlaps another; mpv's update
+/// callback only wakes it, and the window's thread takes the newest frame
+/// finished.
 class FrameRenderer {
 public:
     /// ``on_frame`` is called on this thread each time there is a new frame to
@@ -154,8 +155,12 @@ public:
     FrameRenderer(mpv_render_context* render, std::function<void()> on_frame)
         : render_(render)
         , on_frame_(std::move(on_frame))
-        , thread_([this] { run(); })
     {
+        // Setting the callback calls it once. No file is loaded yet, so that
+        // call is for no frame.
+        mpv_render_context_set_update_callback(render_, &FrameRenderer::on_update, this);
+        updated_ = false;
+        thread_ = std::thread([this] { run(); });
     }
 
     ~FrameRenderer()
@@ -197,6 +202,7 @@ public:
     {
         const std::lock_guard lock(mu_);
         frame_ = QImage();
+        has_frame_ = false;
         ++generation_;
     }
 
@@ -214,24 +220,23 @@ private:
 
     void run()
     {
-        mpv_render_context_set_update_callback(render_, &FrameRenderer::on_update, this);
         std::unique_lock lock(mu_);
         for (;;) {
             wake_.wait(lock, [this] { return stop_ || updated_ || resized_; });
             if (stop_) {
                 break;
             }
-            updated_ = false;
-            const bool resized = std::exchange(resized_, false);
+            has_frame_ = std::exchange(updated_, false) || has_frame_;
+            resized_ = false;
+            const bool has_frame = has_frame_;
             const QSize size = size_;
             const std::uint64_t generation = generation_;
             lock.unlock();
 
-            // Called after every update callback, as render.h asks.
-            const bool fresh =
-                (mpv_render_context_update(render_) & MPV_RENDER_UPDATE_FRAME) != 0;
             QImage img;
-            if ((fresh || resized) && size.isValid() && !size.isEmpty()) {
+            // Before its first frame mpv would draw black. Whether the frame is
+            // new is not asked: one this thread was late for no longer is.
+            if (has_frame && size.isValid() && !size.isEmpty()) {
                 img = render(size);
             }
 
@@ -297,6 +302,8 @@ private:
     bool stop_ = false;
     bool updated_ = false;
     bool resized_ = false;
+    /// A call from mpv to draw has been taken since the last ``clear``.
+    bool has_frame_ = false;
     QSize size_;
     std::uint64_t generation_ = 0;
     QImage frame_;

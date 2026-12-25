@@ -47,6 +47,28 @@ TEST_CASE("MpvMediaPlayer constructs and idles", "[media][mpv]")
     REQUIRE_FALSE(p.load("", false));
 }
 
+TEST_CASE("The first picture a new player gives is the clip's own", "[media][mpv]")
+{
+    // Asked for from the start, so its size is known before mpv has a frame
+    // to draw at it.
+    seventhslide::test::ensure_qt_application();
+    for (int i = 0; i < 5; ++i) {
+        MpvMediaPlayer p;
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+        // Asked again without a pause: the size may be known only a moment
+        // before the frame.
+        QImage first;
+        QElapsedTimer clock;
+        clock.start();
+        while (first.isNull() && clock.elapsed() < seventhslide::test::scaled(20000)) {
+            QCoreApplication::processEvents();
+            first = p.current_frame();
+        }
+        REQUIRE_FALSE(first.isNull());
+        CHECK(nearly_rgb(first.pixel(0, 0), 0x33, 0x66, 0xcc));
+    }
+}
+
 // mpv leaves the fourth byte of each pixel undefined; the frame handed to
 // painters must still be opaque, in the format the painters expect.
 TEST_CASE("MpvMediaPlayer frames are opaque premultiplied ARGB", "[media][mpv]")
@@ -56,12 +78,10 @@ TEST_CASE("MpvMediaPlayer frames are opaque premultiplied ARGB", "[media][mpv]")
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
     p.play();
 
-    // Before the first frame decodes, mpv clears the target and that black
-    // plate is what comes back; wait for the clip itself.
     QImage frame;
     REQUIRE(QTest::qWaitFor([&] {
         frame = p.current_frame();
-        return !frame.isNull() && nearly_rgb(frame.pixel(0, 0), 0x33, 0x66, 0xcc);
+        return !frame.isNull();
     }, 10000));
     REQUIRE(frame.size() == QSize(64, 36));
     REQUIRE(frame.format() == QImage::Format_ARGB32_Premultiplied);
