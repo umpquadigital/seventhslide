@@ -32,6 +32,14 @@ class ChangeSamples {
 public:
     explicit ChangeSamples(std::uint64_t seed) : random_(seed) {}
 
+    /// How many uids there are to draw from, so that records meet; 0 for no
+    /// end of them.
+    std::size_t uids = 0;
+    /// Tables that a third of the records are of; empty for none.
+    std::vector<std::string> often;
+    /// The computers there are.
+    std::vector<std::string> machines{"laptop", "chapel", "youth", "lobby"};
+
     /// A number below ``end``.
     std::size_t below(std::size_t end) { return static_cast<std::size_t>(random_() % end); }
     bool one_in(std::size_t n) { return below(n) == 0; }
@@ -44,6 +52,9 @@ public:
 
     std::string uid()
     {
+        if (uids > 0) {
+            return std::string(32, "0123456789abcdef"[below(uids)]);
+        }
         std::string out;
         while (out.size() < 32) {
             out += "0123456789abcdef"[below(16)];
@@ -106,6 +117,9 @@ public:
     /// A record of some table that syncs.
     sync::RecordId record()
     {
+        if (!often.empty() && one_in(3)) {
+            return record(one_of(often));
+        }
         for (;;) {
             if (const auto& t = one_of(db::k_sync_tables); db::syncs_as_records(t.table)) {
                 return record(t.table);
@@ -117,7 +131,7 @@ public:
     {
         sync::FileCounts out;
         for (auto n = below(4); n > 0; --n) {
-            out["computer-" + std::to_string(below(9))] = static_cast<std::int64_t>(1 + below(1000));
+            out[one_of(machines)] = static_cast<std::int64_t>(1 + below(1000));
         }
         return out;
     }
@@ -286,16 +300,18 @@ public:
                            static_cast<std::int64_t>(below(1'000'000)), uid() + uid(), std::nullopt});
         }
         std::ranges::sort(out, {}, &db::MediaDigest::path);
+        const auto [twice, end] = std::ranges::unique(out, {}, &db::MediaDigest::path);
+        out.erase(twice, end);
         return out;
     }
 
-    /// What ``machine`` may send in one go: some files, a delete in the first
-    /// of them, each record in one.
-    std::vector<sync::FileChanges> capture(const std::string& machine)
+    /// What the computer of ``first`` may send in one go, from that file on:
+    /// some files, a delete in the first of them, each record in one.
+    std::vector<sync::FileChanges> capture(const sync::FileId& first)
     {
+        const auto& machine = first.machine;
         const auto size = 1 + below(4);
         const auto parts = below(size + 1);
-        const sync::FileId first{machine, static_cast<std::int64_t>(1 + below(50))};
         const auto counter = static_cast<std::int64_t>(1 + below(1000));
         auto seen = counts();
         seen.erase(machine);

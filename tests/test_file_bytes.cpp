@@ -155,7 +155,7 @@ TEST_CASE("What is sent at random is read as it was", "[sync][file]")
         CAPTURE(seed);
         seventhslide::test::ChangeSamples samples(static_cast<std::uint64_t>(seed));
         std::vector<FileChanges> there;
-        const auto sent = samples.capture("office");
+        const auto sent = samples.capture({"office", static_cast<std::int64_t>(1 + samples.below(50))});
         for (const auto& file : sent) {
             const auto text = write_change_file(k_origin, file, key());
             const auto read = read_change_file(k_library, file.file, key().public_key(), text);
@@ -432,7 +432,7 @@ TEST_CASE("A file changed on the way is damaged, and one its writer changed is r
     for (int seed = first; seed < first + seeds; ++seed) {
         CAPTURE(seed);
         seventhslide::test::ChangeSamples samples(static_cast<std::uint64_t>(seed));
-        const auto file = samples.one_of(samples.capture("office"));
+        const auto file = samples.one_of(samples.capture({"office", static_cast<std::int64_t>(1 + samples.below(50))}));
         const auto text = write_change_file(k_origin, file, key());
         const auto name = sync::change_file_name(k_library, file.file);
         for (int times = 0; times < 20; ++times) {
