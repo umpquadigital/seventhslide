@@ -437,13 +437,9 @@ bool type_matches(ArgType type, const nlohmann::json& v)
     case ArgType::String:
         return v.is_string();
     case ArgType::StringArray:
-        return v.is_array()
-            && std::all_of(v.begin(), v.end(),
-                           [](const nlohmann::json& e) { return e.is_string(); });
+        return v.is_array() && std::ranges::all_of(v, &nlohmann::json::is_string);
     case ArgType::ObjectArray:
-        return v.is_array()
-            && std::all_of(v.begin(), v.end(),
-                           [](const nlohmann::json& e) { return e.is_object(); });
+        return v.is_array() && std::ranges::all_of(v, &nlohmann::json::is_object);
     }
     return false;
 }

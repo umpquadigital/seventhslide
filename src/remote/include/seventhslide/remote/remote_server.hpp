@@ -261,8 +261,6 @@ private:
 
     /// Ping and tick every client; close those that answer no more.
     void beat();
-    /// ``socket`` was heard from: it is alive.
-    void heard(QWebSocket* socket);
 
     void broadcast_dirty();
     /// Send each pending event to those who listen for it.
@@ -270,7 +268,6 @@ private:
     /// Send ``c`` the hello frame, with its token's scopes, and a snapshot.
     void greet(Client& c);
     void send_snapshot(Client& c);
-    void send_json(QWebSocket* socket, const nlohmann::json& msg);
 
     [[nodiscard]] Client* find(QWebSocket* socket);
 
@@ -280,11 +277,6 @@ private:
     /// index.html with the bridge's glyph sprite where its marker is; made
     /// once, on the first request.
     [[nodiscard]] QHttpServerResponse index_page();
-    /// True when the request comes from a network the server serves
-    /// (``http::is_private_address``), sent to this computer by a name of
-    /// its own (``http::host_is_local``). Every route but a program's checks
-    /// it.
-    [[nodiscard]] bool peer_allowed(const QHttpServerRequest& request) const;
     /// True with no PIN set, or when the request carries a sign-in that is
     /// still good.
     [[nodiscard]] bool signed_in(const QHttpServerRequest& request);
