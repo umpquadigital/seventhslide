@@ -28,7 +28,10 @@ SidebarSection {
         ToggleSwitch {
             objectName: "sideCueShowRef"
             checked: !!sec.cue.show_ref
-            onToggled: sec.dialog.report(sec.cues.setRefShown(!checked))
+            onToggled: {
+                sec.dialog.endTextEdit(true)
+                sec.dialog.report(sec.cues.setRefShown(!checked))
+            }
         }
     }
     SidebarRow {

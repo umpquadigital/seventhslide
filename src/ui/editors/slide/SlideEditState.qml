@@ -57,6 +57,7 @@ QtObject {
     function selectAnimation(entry) {
         if (!entry || !state.edit)
             return
+        state.endTextEdit(true)
         state.selectedAnimation = { objectId: entry.objectId, order: entry.order }
         state.edit.objects.selectObject(entry.objectId, false)
     }
@@ -271,6 +272,8 @@ QtObject {
             state.refreshDraft()
     }
 
+    /// Put away the box typed in, its words kept with ``save``: before any change
+    /// to the cues or the selection it was typed over, or they are refused.
     function endTextEdit(save) {
         if (!state.textEditing)
             return
@@ -616,14 +619,12 @@ QtObject {
     function toggleLineControl() {
         if (!state.edit || !state.isFreeform)
             return
-        if (state.edit.cues.lineControl) {
-            if (!state.edit.cues.canDisableLineControl)
-                state.flattenAsked()
-            else
-                state.report(state.edit.cues.setLineControl(false))
-        } else {
-            state.report(state.edit.cues.setLineControl(true))
-        }
+        state.endTextEdit(true)
+        const on = state.edit.cues.lineControl
+        if (on && !state.edit.cues.canDisableLineControl)
+            state.flattenAsked()
+        else
+            state.report(state.edit.cues.setLineControl(!on))
     }
     function applySlideBgKind(kind) {
         if (!state.edit)

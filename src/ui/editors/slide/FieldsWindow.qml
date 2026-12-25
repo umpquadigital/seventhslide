@@ -39,6 +39,17 @@ Item {
     function report(err) {
         return root.error.report(err)
     }
+    /// Make ``change`` to a field's name: whether it went through. It rewrites the
+    /// words that use the field, so a box typed in is kept first, and read again.
+    function changeField(change) {
+        const typing = root.typing
+        if (typing)
+            root.dialog.commitEditLines()
+        const done = root.report(change())
+        if (typing)
+            root.dialog.beginTextEdit(root.dialog.sel)
+        return done
+    }
     /// ``{name}`` at the caret of the box being typed into; ``hide`` makes it
     /// ``{-name}``, the form that hides its line when the field is empty.
     function insertToken(name, hide) {
@@ -150,7 +161,7 @@ Item {
                 enabled: root.selectedName.length > 0
                 onClicked: {
                     const name = root.selectedName
-                    if (root.report(root.edit.fields.remove(name)))
+                    if (root.changeField(() => root.edit.fields.remove(name)))
                         root.selectedName = ""
                 }
             }
@@ -247,9 +258,10 @@ Item {
                             text: fieldRow.name
                             onCommitted: function (v) {
                                 const to = root.edit ? root.edit.fields.sanitize(v) : ""
-                                if (!to.length || to === fieldRow.name)
+                                const from = fieldRow.name
+                                if (!to.length || to === from)
                                     return
-                                if (root.report(root.edit.fields.rename(fieldRow.name, to)))
+                                if (root.changeField(() => root.edit.fields.rename(from, to)))
                                     root.selectedName = to
                             }
                         }
