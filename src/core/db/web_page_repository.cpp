@@ -11,8 +11,7 @@
 namespace seventhslide::db {
 namespace {
 
-const QString k_columns =
-    QStringLiteral("id, name, url, width, height, zoom, folder_id, sort_order");
+const QString k_columns = QStringLiteral("id, name, url, width, height, zoom, folder_id");
 
 model::WebPage page_from_row(QSqlQuery& q)
 {
@@ -26,7 +25,6 @@ model::WebPage page_from_row(QSqlQuery& q)
     if (!q.value(6).isNull()) {
         page.folder_id = q.value(6).toLongLong();
     }
-    page.sort_order = q.value(7).toLongLong();
     // In range however it was written: another computer's copy, or another
     // version's, comes in by sync.
     return model::normalized(std::move(page));
@@ -37,12 +35,12 @@ model::WebPage page_from_row(QSqlQuery& q)
 std::int64_t WebPageRepository::create_item(model::WebPage& page)
 {
     page = model::normalized(std::move(page));
-    page.sort_order = next_order(db_, {"web_pages", "sort_order", "folder_id", page.folder_id});
+    const auto sort_order = next_order(db_, {"web_pages", "sort_order", "folder_id", page.folder_id});
     exec(db_,
          QStringLiteral("INSERT INTO web_pages (name, url, width, height, zoom, folder_id, "
                         "sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)"),
          {QString::fromStdString(page.name), QString::fromStdString(page.url), page.width,
-          page.height, page.zoom, sql_id(page.folder_id), static_cast<qint64>(page.sort_order)},
+          page.height, page.zoom, sql_id(page.folder_id), static_cast<qint64>(sort_order)},
          "create web page");
     page.id = db_.last_insert_id();
     return *page.id;

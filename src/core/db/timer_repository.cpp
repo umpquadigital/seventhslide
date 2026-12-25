@@ -15,7 +15,7 @@ namespace {
 
 // The columns timer_from_row reads, in its order.
 constexpr QLatin1StringView k_columns{
-    "id, uid, service_id, name, kind, length_s, limit_s, time_of_day_s, sort_order"};
+    "id, uid, service_id, name, kind, length_s, limit_s, time_of_day_s"};
 
 model::Timer timer_from_row(QSqlQuery& q)
 {
@@ -30,7 +30,6 @@ model::Timer timer_from_row(QSqlQuery& q)
     timer.length_s = q.value(5).toInt();
     timer.limit_s = q.value(6).toInt();
     timer.time_of_day_s = q.value(7).toInt();
-    timer.sort_order = q.value(8).toLongLong();
     // In range however it was written: another computer's comes in by sync.
     return model::normalized(std::move(timer));
 }
@@ -41,14 +40,14 @@ std::int64_t TimerRepository::create(model::Timer& timer)
 {
     timer = model::normalized(std::move(timer));
     Transaction tx(db_);
-    timer.sort_order = next_order(db_, {"timers", "sort_order", "service_id", timer.service_id});
+    const auto sort_order = next_order(db_, {"timers", "sort_order", "service_id", timer.service_id});
     exec(db_,
          QStringLiteral("INSERT INTO timers (service_id, name, kind, length_s, limit_s, "
                         "time_of_day_s, sort_order) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?)"),
          {sql_id(timer.service_id), sql_text(timer.name), sql_text(model::to_string(timer.kind)),
           timer.length_s, timer.limit_s, timer.time_of_day_s,
-          static_cast<qint64>(timer.sort_order)},
+          static_cast<qint64>(sort_order)},
          "create timer");
     const auto id = db_.last_insert_id();
     // The uid is the table's to give.

@@ -234,5 +234,5 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     const auto shown = pages.list_items_in_folder(std::nullopt);
     REQUIRE(shown.size() == 2);
     CHECK(shown.back().name == "News");
-    CHECK(shown.back().sort_order > high);
+    CHECK(db.query_int64("SELECT MAX(sort_order) FROM web_pages") > high);
 }

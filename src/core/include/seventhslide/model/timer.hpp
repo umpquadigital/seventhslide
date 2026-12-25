@@ -55,7 +55,6 @@ struct Timer {
     int limit_s = 0;
     /// The time a CountdownTo counts to, in seconds from midnight.
     int time_of_day_s = 0;
-    std::int64_t sort_order = 0;
 
     [[nodiscard]] bool operator==(const Timer&) const = default;
 };

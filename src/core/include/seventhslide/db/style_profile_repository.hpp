@@ -22,7 +22,7 @@ public:
     void rename(std::int64_t id, std::string_view name);
     void save_data(std::int64_t id, const nlohmann::json& data);
     [[nodiscard]] std::optional<model::StyleProfile> get(std::int64_t id);
-    /// id / name / sort_order only (``data`` left as empty object).
+    /// id / name only (``data`` left as empty object).
     [[nodiscard]] std::vector<model::StyleProfile> list_summaries();
     bool remove(std::int64_t id);
 
