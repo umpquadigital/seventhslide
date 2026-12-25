@@ -116,7 +116,7 @@ public:
     [[nodiscard]] const DestinationRegistry& registry() const noexcept { return registry_; }
     /// The screens and devices they point at, and what to call them.
     [[nodiscard]] const DeviceCatalog& devices() const noexcept { return devices_; }
-    /// ``dest`` is drawing: its window is open, or its sink is live.
+    /// ``dest`` is running: its window is open, or its sink is started.
     [[nodiscard]] bool is_live(const Destination& dest) const { return surfaces_.is_live(dest); }
     /// ``dest_id``'s window was closed (Escape, its close button, the
     /// system) while it stayed enabled: nothing opens it again until it is
@@ -436,8 +436,6 @@ private:
     /// Neither its output being off nor Live being off holds ``dest`` back:
     /// enabled, it may open.
     [[nodiscard]] bool may_open(const Destination& dest) const;
-    /// ``dest`` has a window or a sink open.
-    [[nodiscard]] bool is_running(const Destination& dest) const;
     /// Open ``dest``: its window, or its sink. False when it cannot.
     bool start_destination(Destination& dest);
     /// Tear down whatever ``dest_id`` runs, window or sink.
