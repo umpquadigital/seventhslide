@@ -558,6 +558,15 @@ TEST_CASE("Import progress is published while files copy", "[app][media][import]
     REQUIRE(media.importProgress() == 0.0);
     // One file done of two is reported on the way.
     REQUIRE(std::find(seen.begin(), seen.end(), 0.5) != seen.end());
+
+    // The next import counts from nothing.
+    seen.clear();
+    const auto again = media.import_files(
+        MediaKind::Video, {qpath(dir.path / "one.mp4"), qpath(dir.path / "two.mp4")}, -1);
+    REQUIRE(media.importProgress() == 0.0);
+    (void)wait_for_import(media, again);
+    REQUIRE(std::find(seen.begin(), seen.end(), 0.5) != seen.end());
+    REQUIRE(std::find(seen.begin(), seen.end(), 1.0) != seen.end());
 }
 
 TEST_CASE("A library folder holds its database, its media and what is local-only",

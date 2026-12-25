@@ -46,8 +46,8 @@ public:
     /// What stack ``stack_id`` shows just came in by other than a step
     /// (``AdvanceClock::restart``).
     void came_in(std::string_view stack_id) override;
-    /// Which stacks advance may have changed (stacks were removed): sleep
-    /// until the next step of those that still do.
+    /// Wake at the clock's next step; with none, not at all. For when which
+    /// stacks advance may have changed (stacks were removed).
     void follow();
     /// How long until the next step, in milliseconds (0 when it is due);
     /// none while no stack advances.
@@ -61,8 +61,6 @@ signals:
 
 private:
     [[nodiscard]] session::AdvanceClock::Ms now() const;
-    /// Wake at the clock's next deadline; with none, not at all.
-    void arm();
     void on_due();
 
     session::Session& session_;

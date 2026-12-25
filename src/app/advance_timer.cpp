@@ -39,18 +39,24 @@ session::AdvanceClock::Ms AdvanceTimer::now() const
 void AdvanceTimer::settings_set(std::string_view stack_id)
 {
     clock_.reset(session_, stack_id, now());
-    arm();
+    follow();
 }
 
 void AdvanceTimer::came_in(std::string_view stack_id)
 {
     clock_.restart(session_, stack_id, now());
-    arm();
+    follow();
 }
 
 void AdvanceTimer::follow()
 {
-    arm();
+    const auto wait = next_step_in();
+    if (!wait) {
+        wake_->stop();
+        return;
+    }
+    wake_->start(static_cast<int>(
+        std::min<session::AdvanceClock::Ms>(*wait, std::numeric_limits<int>::max())));
 }
 
 std::optional<session::AdvanceClock::Ms> AdvanceTimer::next_step_in() const
@@ -62,22 +68,10 @@ std::optional<session::AdvanceClock::Ms> AdvanceTimer::next_step_in() const
     return std::max<session::AdvanceClock::Ms>(*due - now(), 0);
 }
 
-void AdvanceTimer::arm()
-{
-    const auto due = clock_.next_due(session_);
-    if (!due) {
-        wake_->stop();
-        return;
-    }
-    const auto wait = std::clamp<session::AdvanceClock::Ms>(*due - now(), 0,
-                                                             std::numeric_limits<int>::max());
-    wake_->start(static_cast<int>(wait));
-}
-
 void AdvanceTimer::on_due()
 try {
     const auto steps = clock_.run(session_, now());
-    arm();
+    follow();
     if (!steps.empty()) {
         emit stepped(steps);
     }

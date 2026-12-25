@@ -19,8 +19,6 @@ EditionMaker::EditionMaker(OpenLibrary& library, Pieces pieces, QObject* parent)
     pool_.setMaxThreadCount(1);
 }
 
-EditionMaker::~EditionMaker() = default;
-
 void EditionMaker::make(std::int64_t program_id, const std::string& machine, Made done)
 {
     const auto refuse = [&](QString why) {
@@ -38,7 +36,7 @@ void EditionMaker::make(std::int64_t program_id, const std::string& machine, Mad
     try {
         content = signage::read_edition_content(*db, program_id, machine);
         uid = db::library_uid(*db);
-        pieces = pieces_ ? pieces_(uid) : std::filesystem::path();
+        pieces = pieces_(uid);
     } catch (const std::exception& ex) {
         refuse(report_entry_error(__func__, ex));
         return;
