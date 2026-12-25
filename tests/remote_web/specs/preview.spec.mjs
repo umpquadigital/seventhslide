@@ -83,6 +83,18 @@ test('T takes what is cued, and what was live goes back to the Preview', async (
   await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
 });
 
+test('a Fade length that was not taken goes back to the one kept', async ({ app, remote, observer }) => {
+  await cueGrace(app, remote, observer);
+  await remote.takeMenuButton.click();
+  await expect(remote.takeFadeShown).toHaveText('0.5 s');
+  await app.stop();
+  await expect(remote.offline).toBeVisible();
+  await remote.takeFadeLonger.click();
+  await expect(remote.toasts).toHaveText('Not connected');
+  await expect(remote.takeFadeShown).toHaveText('0.5 s');
+  await expect(remote.takeFadeLength).toHaveValue('0.5');
+});
+
 test('Transition\'s menu takes by a Cut or a Fade of this computer\'s length; Clear drops what is cued', async ({ app, remote, observer }) => {
   const stage = app.fixture.previewStack.id;
   await cueGrace(app, remote, observer);

@@ -20,16 +20,13 @@ const FADE_MIN_MS = 100;
 const FADE_MAX_MS = 10000;
 const FADE_STEP_MS = 100;
 
-// The length last asked for, until the server's answer says it: a second
-// step before then goes on from it.
+// The length last asked for, until the server answers: a second step before
+// then goes on from it.
 let fadeAsked = null;
 
 /* How long this computer's Fade takes, in ms. */
 function fadeMs() {
-  const kept = state.show.takeFadeMs;
-  if (fadeAsked !== null && fadeAsked !== kept) return fadeAsked;
-  fadeAsked = null;
-  return kept;
+  return fadeAsked ?? state.show.takeFadeMs;
 }
 
 /* ``ms`` in seconds, as the field and the menu show it: "0.5". */
@@ -37,12 +34,19 @@ function seconds(ms) {
   return String(Math.round(ms / 10) / 100);
 }
 
-/* Set the Fade's length, brought into its range. */
+/* Set the Fade's length, brought into its range. One the server refuses goes
+   back to the length kept. */
 function setFade(ms) {
   const next = Math.min(FADE_MAX_MS, Math.max(FADE_MIN_MS, Math.round(ms)));
   if (next !== fadeMs()) {
     fadeAsked = next;
-    send('show.setTakeFade', { durationMs: next });
+    send('show.setTakeFade', { durationMs: next }).then((ack) => {
+      if (fadeAsked !== next) return;
+      fadeAsked = null;
+      // The answer comes before the show section that says so.
+      if (ack.ok) state.show.takeFadeMs = next;
+      renderFade(fadeMs());
+    });
   }
   renderFade(next);
 }
