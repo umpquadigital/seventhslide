@@ -10,21 +10,20 @@
 namespace seventhslide::db {
 namespace {
 
-/// A profile's id, name and sort_order, the first columns of its row.
+/// A profile's id and name, the first columns of its row.
 [[nodiscard]] model::StyleProfile summary_from_row(const QSqlQuery& q)
 {
     model::StyleProfile p;
     p.id = q.value(0).toLongLong();
     p.name = q.value(1).toString().toStdString();
-    p.sort_order = q.value(2).toLongLong();
     return p;
 }
 
-/// The same row with ``data`` as its fourth column.
+/// The same row with ``data`` as its third column.
 [[nodiscard]] model::StyleProfile profile_from_row(const QSqlQuery& q)
 {
     auto p = summary_from_row(q);
-    p.data = parse_json_text(q.value(3).toString(), model::StyleProfile::empty_data());
+    p.data = parse_json_text(q.value(2).toString(), model::StyleProfile::empty_data());
     if (!p.data.is_object()) {
         p.data = model::StyleProfile::empty_data();
     }
@@ -64,14 +63,14 @@ void StyleProfileRepository::save_data(std::int64_t id, const nlohmann::json& da
 std::optional<model::StyleProfile> StyleProfileRepository::get(std::int64_t id)
 {
     const auto sql = QStringLiteral(
-        "SELECT id, name, sort_order, data FROM style_profiles WHERE id = ?");
+        "SELECT id, name, data FROM style_profiles WHERE id = ?");
     return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get style profile"), profile_from_row);
 }
 
 std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
 {
     const auto sql = QStringLiteral(
-        "SELECT id, name, sort_order FROM style_profiles "
+        "SELECT id, name FROM style_profiles "
         "ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {}, "list style profiles");
     return rows_of(q, summary_from_row);

@@ -34,7 +34,6 @@ struct WebPage {
     int height = k_web_default_height;
     double zoom = 1.0;
     std::optional<std::int64_t> folder_id;
-    std::int64_t sort_order = 0;
 
     [[nodiscard]] bool operator==(const WebPage&) const = default;
 };

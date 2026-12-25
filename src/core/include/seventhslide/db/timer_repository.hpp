@@ -18,7 +18,7 @@ public:
     explicit TimerRepository(Database& db) : db_(db) {}
 
     /// Stores ``timer`` (normalized) after the others of its service, or of
-    /// the library; sets its id, uid and place.
+    /// the library; sets its id and uid.
     std::int64_t create(model::Timer& timer);
     /// Writes ``timer``'s name and settings (normalized). Its service and its
     /// uid stay; its place is moved by ``reorder``. False when it is gone.

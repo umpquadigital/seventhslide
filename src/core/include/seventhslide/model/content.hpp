@@ -176,7 +176,6 @@ struct BiblePassage {
 struct StyleProfile {
     std::optional<std::int64_t> id;
     std::string name;
-    std::int64_t sort_order = 0;
     /// ``{outputs: {output_id: category_defaults}, songs: {song_id: theme_map}, ...}``
     nlohmann::json data = nlohmann::json::object();
 
