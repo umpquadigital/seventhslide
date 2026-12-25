@@ -132,8 +132,8 @@ PresenterView::PresenterView(QQuickItem* parent, PresenterSeat::Role role)
 {
     setFlag(ItemHasContents, true);
     // The beat every destination of its rate keeps (see OffscreenSink).
-    // Started by ``tick`` when something moves.
-    connect(timer_, &BeatTimer::tick, this, &PresenterView::tick);
+    // Started by ``refresh`` when something moves.
+    connect(timer_, &BeatTimer::tick, this, &PresenterView::refresh);
     // Not given to QQuickItem's constructor: ``itemChange`` is not this
     // class's until that is done, and would miss the parent's window.
     setParent(parent);
@@ -210,11 +210,6 @@ QSize PresenterView::pixel_size() const
     return destination_send_size(full, max_height_);
 }
 
-void PresenterView::refresh()
-{
-    tick();
-}
-
 void PresenterView::wake()
 {
     // Ticking, the next tick finds it, on the view's beat. Asleep, a look as
@@ -233,12 +228,12 @@ void PresenterView::wake()
         this,
         [this] {
             wake_queued_ = false;
-            tick();
+            refresh();
         },
         Qt::QueuedConnection);
 }
 
-void PresenterView::tick()
+void PresenterView::refresh()
 {
     looked_ = std::chrono::steady_clock::now();
     if (presenter_ != nullptr) {
@@ -288,21 +283,17 @@ bool PresenterView::look()
 void PresenterView::take_picture(PresentedLayers picture, const OutputView& view)
 {
     in_flight_ = false;
-    if (view != view_) {
-        // Another part since: not shown, not even for a frame. The look
-        // that changed it is waiting on this one.
-        again_ = false;
-        tick();
-        return;
+    // A picture of another part is not shown, not even for a frame: the look
+    // that found the part changed is waiting on it (``again_``).
+    if (view == view_) {
+        // Shared with every other destination on this output asking for the
+        // same shape; released once uploaded.
+        pending_ = std::move(picture);
+        has_picture_ = !pending_.image.isNull();
+        update();
     }
-    // Shared with every other destination on this output asking for the same
-    // shape; released once uploaded.
-    pending_ = std::move(picture);
-    has_picture_ = !pending_.image.isNull();
-    update();
-    if (again_) {
-        again_ = false;
-        tick();
+    if (std::exchange(again_, false)) {
+        refresh();
     }
 }
 

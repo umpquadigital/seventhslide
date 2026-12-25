@@ -192,6 +192,21 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         CHECK(seventhslide::test::mean_abs_diff(Shown::shown(out.window), whole) > 1.0);
     }
 
+    SECTION("another part chosen while the first one's picture is still being made")
+    {
+        seventhslide::render::OutputView left;
+        left.region = {.right = 0.5};
+        seventhslide::render::OutputView right;
+        right.region = {.left = 0.5};
+        // The worker hands its picture back through the event loop, so the
+        // left half's is not here before the right half is asked for.
+        out.view->set_view(left);
+        out.view->set_view(right);
+        REQUIRE(out.shows_it());
+        REQUIRE(wait_until([&] { return !timer->isActive(); }));
+        CHECK(out.shows_it());
+    }
+
     SECTION("a fade, step by step")
     {
         SceneFrame next = still("#a02020", "#000000");
