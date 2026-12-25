@@ -37,14 +37,18 @@ Rectangle {
     /// While on, the wells scroll to what is live whenever it moves: next and
     /// previous, auto-advance, or a line picked on the web remote.
     property bool autoScroll: true
-    /// Bumped on autoAdvanceChanged so bindings calling advanceState() re-evaluate.
+    /// Bumped on autoAdvanceChanged: autoAdvanceFor is a call, so
+    /// focusedAdvance is worked out again by this.
     property int advanceRev: 0
 
     readonly property string focusedAdvanceId: show.stacks.focusedId
-    readonly property var focusedAdvance: root.advanceState(root.focusedAdvanceId)
-    readonly property bool autoAdvance: !!(focusedAdvance && focusedAdvance.enabled)
-    readonly property int autoAdvanceIntervalSec: focusedAdvance ? focusedAdvance.intervalSec : 0
-    readonly property bool autoAdvanceLoop: !!(focusedAdvance && focusedAdvance.loop)
+    /// The focused stack's auto-advance settings ({enabled, intervalSec,
+    /// loop}), every field: ``autoAdvanceFor`` fills in the defaults for a
+    /// stack with none of its own.
+    // The revision is tested, not just read, so it is a dependency even
+    // compiled ahead of time: a read whose value goes unused is dropped.
+    readonly property var focusedAdvance: root.advanceRev >= 0
+            ? root.show.stacks.autoAdvanceFor(root.focusedAdvanceId) : null
 
     readonly property var advancingStackIds: show.stacks.advancingIds
 
@@ -85,22 +89,17 @@ Rectangle {
     readonly property var keyedWell: root.cued && root.keyedSide === "preview"
                                      ? previewWell : programWell
 
-    /// Trade the sides, by the theme's transition (Transition, T): what is
-    /// cued goes live, and what was live goes back to the Preview.
-    function take() {
+    /// Trade the sides: what is cued goes live, and what was live goes back
+    /// to the Preview. By ``entry`` ({type, durationMs}: Transition's menu's
+    /// Cut or Fade), or without one by the theme's transition (Transition, T).
+    function take(entry) {
         if (!root.canTake)
             return false
         root.keyedSide = "program"
-        return root.show.stacks.transition(root.show.stacks.focusedId).length === 0
-    }
-    /// The same by a transition of its own, ``entry`` ({type, durationMs}):
-    /// Transition's menu's Cut or Fade.
-    function takeWith(entry) {
-        if (!root.canTake)
-            return false
-        root.keyedSide = "program"
-        return root.show.stacks.transitionWith(root.show.stacks.focusedId, entry.type,
-                                                  entry.durationMs, "", "").length === 0
+        const stacks = root.show.stacks
+        const err = entry ? stacks.transitionWith(stacks.focusedId, entry.type, entry.durationMs, "", "")
+                          : stacks.transition(stacks.focusedId)
+        return err.length === 0
     }
 
     // Another stack: the keys go back to what is live.
@@ -122,13 +121,6 @@ Rectangle {
         }
     }
 
-    /// A stack's auto-advance settings, every field (``autoAdvanceFor``
-    /// fills in the defaults for a stack with none of its own).
-    function advanceState(stackId) {
-        root.advanceRev
-        return root.show.stacks.autoAdvanceFor(String(stackId || ""))
-    }
-
     /// Blank (or freeze) the stack the column shows, on every output:
     /// Shift+B / Shift+F, as the Program well's Blank and Freeze.
     function toggleStackBlank() {
@@ -143,8 +135,8 @@ Rectangle {
         const id = root.focusedAdvanceId
         if (!id)
             return
-        const next = Object.assign({}, root.advanceState(id), fields)
-        root.show.stacks.setAutoAdvance(id, !!next.enabled, next.intervalSec, !!next.loop)
+        const next = Object.assign({}, root.focusedAdvance, fields)
+        root.show.stacks.setAutoAdvance(id, next.enabled, next.intervalSec, next.loop)
     }
 
     /// Scroll the wells to their current lines (the options' Follow live line).
@@ -238,11 +230,11 @@ Rectangle {
                 size: "compact"
                 label: qsTr("Auto")
                 icon: "advance"
-                toggled: root.autoAdvance
+                toggled: root.focusedAdvance.enabled
                 enabled: root.focusedAdvanceId.length > 0
                 Layout.alignment: Qt.AlignVCenter
                 onPressed: root.interacted()
-                onClicked: root.patchFocusedAdvance({ enabled: !root.autoAdvance })
+                onClicked: root.patchFocusedAdvance({ enabled: !root.focusedAdvance.enabled })
             }
             AppButton {
                 objectName: "runScheduleButton"

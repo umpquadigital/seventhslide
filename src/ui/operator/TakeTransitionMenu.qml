@@ -18,7 +18,7 @@ AppMenu {
     /// Take by ``type`` ("cut" or "fade").
     function takeBy(type) {
         menu.close()
-        menu.column.takeWith({ type: type, durationMs: type === "cut" ? 0 : menu.fadeMs })
+        menu.column.take({ type: type, durationMs: type === "cut" ? 0 : menu.fadeMs })
     }
 
     MenuItemRow {

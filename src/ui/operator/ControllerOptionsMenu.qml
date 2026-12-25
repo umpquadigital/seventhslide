@@ -66,7 +66,7 @@ AppMenu {
                     // Digits alone: an IntValidator takes "1,000", which
                     // parseInt reads as 1. StackController keeps it to an hour.
                     validator: RegularExpressionValidator { regularExpression: /\d*/ }
-                    text: String(ctrlMenu.column.autoAdvanceIntervalSec)
+                    text: String(ctrlMenu.column.focusedAdvance.intervalSec)
                     onCommitted: function (v) {
                         const n = parseInt(v, 10)
                         if (n >= 1)
@@ -84,7 +84,7 @@ AppMenu {
 
         ControllerMenuOptionRow {
             label: qsTr("Loop")
-            checked: ctrlMenu.column.autoAdvanceLoop
+            checked: ctrlMenu.column.focusedAdvance.loop
             onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ loop: on }) }
         }
     }

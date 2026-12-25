@@ -1418,7 +1418,8 @@ qreal content_y(const QQuickItem* view)
 bool take_by_controller(QObject* controller)
 {
     QVariant taken;
-    REQUIRE(QMetaObject::invokeMethod(controller, "take", Q_RETURN_ARG(QVariant, taken)));
+    REQUIRE(QMetaObject::invokeMethod(controller, "take", Q_RETURN_ARG(QVariant, taken),
+                                      Q_ARG(QVariant, QVariant())));
     return taken.toBool();
 }
 
