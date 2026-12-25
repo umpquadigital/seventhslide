@@ -90,12 +90,11 @@ public:
     }
 
     [[nodiscard]] bool has_window(const QString& dest_id) const;
-    [[nodiscard]] bool has_sink(const QString& dest_id) const;
     [[nodiscard]] OffscreenSink* sink(const QString& dest_id) const;
-    /// ``dest`` is drawing: its window is open, or its sink is live.
+    /// ``dest`` is running: its window is open, or its sink is started.
     [[nodiscard]] bool is_live(const Destination& dest) const;
-    /// Something sends ``output_id``: a window, or a live sink (a sound
-    /// device's too).
+    /// Something sends ``output_id``: a window, or a sink (a sound device's
+    /// too).
     [[nodiscard]] bool is_open(const QString& output_id) const;
     /// The window of a destination of ``output_id``; null when none is open.
     [[nodiscard]] OutputWindow* window_for_output(const QString& output_id) const;
@@ -179,10 +178,6 @@ private:
     /// Drop the presentation for ``output_id`` once nothing draws from it and
     /// no preview holds it.
     void release_presenter_if_unused(const QString& output_id);
-    [[nodiscard]] bool has_output_window(const QString& output_id) const;
-    /// Live offscreen sinks with a picture whose destination feeds
-    /// ``output_id``.
-    [[nodiscard]] QVector<OffscreenSink*> live_sinks(const QString& output_id) const;
     /// Take the new window ``win`` as ``dest``'s: draw its output, in its
     /// format, and make it, not shown yet.
     void add_window(OutputWindow* win, const Destination& dest);
@@ -199,8 +194,11 @@ private:
     bool pointer_hidden_ = false;
     /// Windows handed to deleteLater; the destructor deletes any still pending.
     QVector<QPointer<OutputWindow>> retiring_;
-    QHash<QString, Sink> sinks_;  // dest id -> vcam / NDI / Blackmagic sink
-    QHash<QString, ScenePresenter*> presenters_;  // output id -> shared presentation
+    /// Destination id -> its sink: only one that started, until it is closed.
+    QHash<QString, Sink> sinks_;
+    /// Output id -> its shared presentation, which every open window and sink
+    /// with a picture has.
+    QHash<QString, ScenePresenter*> presenters_;
     QHash<QString, int> holds_;  // output id -> previews holding its presenter
     QHash<QString, scene::SharedSceneFrame> last_frames_;  // output id -> last present
     QImage last_bg_video_frame_;

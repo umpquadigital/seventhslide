@@ -289,7 +289,7 @@ void OutputWindowHost::set_live(bool on)
         }
         // It follows Live: a window closed opens again with it.
         closed_.remove(d.id);
-        if (!on && is_running(d)) {
+        if (!on && is_live(d)) {
             destroy_destination(d.id);
         }
     }
@@ -300,13 +300,8 @@ void OutputWindowHost::set_live(bool on)
 bool OutputWindowHost::live_off_stops_any() const
 {
     return live_ && std::ranges::any_of(registry_.all(), [this](const Destination& d) {
-               return !d.ignore_live && is_running(d);
+               return !d.ignore_live && is_live(d);
            });
-}
-
-bool OutputWindowHost::is_running(const Destination& dest) const
-{
-    return surfaces_.has_window(dest.id) || surfaces_.has_sink(dest.id);
 }
 
 bool OutputWindowHost::may_open(const Destination& dest) const
@@ -824,7 +819,7 @@ void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
     outputs_off_ = std::move(output_ids);
     bool closed = false;
     for (const auto& d : registry_.all()) {
-        if (outputs_off_.contains(d.output_id) && is_running(d)) {
+        if (outputs_off_.contains(d.output_id) && is_live(d)) {
             destroy_destination(d.id);
             closed = true;
         }
@@ -1036,22 +1031,13 @@ void OutputWindowHost::restore_enabled_windows()
 {
     std::vector<std::pair<Destination*, QScreen*>> displays;
     for (auto& d : registry_.all()) {
-        if (!d.enabled || !may_open(d) || closed_.contains(d.id)) {
+        if (!d.enabled || !may_open(d) || closed_.contains(d.id) || is_live(d)) {
             continue;
         }
-        if (destination_kind_offscreen(d.kind)) {
-            if (!surfaces_.has_sink(d.id)) {
-                // One that cannot open stays enabled; the next restore (a
-                // screen added, the library reopened) tries again.
-                (void)start_destination(d);
-            }
-            continue;
-        }
-        if (surfaces_.has_window(d.id)) {
-            continue;
-        }
-        if (d.kind == DestinationKind::Window) {
-            open_desktop_window(d);
+        if (d.kind != DestinationKind::Display) {
+            // One that cannot open stays enabled; the next restore (a screen
+            // added, the library reopened) tries again.
+            (void)start_destination(d);
             continue;
         }
         if (QScreen* screen = DeviceCatalog::match_screen(d)) {

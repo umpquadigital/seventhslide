@@ -242,11 +242,6 @@ bool OutputSurfaces::has_window(const QString& dest_id) const
     return windows_.contains(dest_id);
 }
 
-bool OutputSurfaces::has_sink(const QString& dest_id) const
-{
-    return sinks_.contains(dest_id);
-}
-
 OffscreenSink* OutputSurfaces::sink(const QString& dest_id) const
 {
     return sinks_.value(dest_id).sink;
@@ -254,11 +249,7 @@ OffscreenSink* OutputSurfaces::sink(const QString& dest_id) const
 
 bool OutputSurfaces::is_live(const Destination& dest) const
 {
-    if (destination_kind_offscreen(dest.kind)) {
-        const OffscreenSink* s = sink(dest.id);
-        return s != nullptr && s->is_live();
-    }
-    return has_window(dest.id);
+    return has_window(dest.id) || sinks_.contains(dest.id);
 }
 
 bool OutputSurfaces::is_open(const QString& output_id) const
@@ -267,7 +258,7 @@ bool OutputSurfaces::is_open(const QString& output_id) const
         return true;
     }
     for (const Sink& entry : sinks_) {
-        if (entry.sink->is_live() && entry.output_id == output_id) {
+        if (entry.output_id == output_id) {
             return true;
         }
     }
@@ -282,11 +273,6 @@ OutputWindow* OutputSurfaces::window_for_output(const QString& output_id) const
         }
     }
     return nullptr;
-}
-
-bool OutputSurfaces::has_output_window(const QString& output_id) const
-{
-    return window_for_output(output_id) != nullptr;
 }
 
 QHash<QString, QString> OutputSurfaces::open_screens() const
@@ -305,17 +291,6 @@ bool OutputSurfaces::has_window_on(const QScreen* screen) const
     return std::any_of(windows_.cbegin(), windows_.cend(), [screen](const OutputWindow* win) {
         return !win->desktop() && win->target_screen() == screen;
     });
-}
-
-QVector<OffscreenSink*> OutputSurfaces::live_sinks(const QString& output_id) const
-{
-    QVector<OffscreenSink*> out;
-    for (auto it = sinks_.cbegin(); it != sinks_.cend(); ++it) {
-        if (it->picture && it->sink->is_live() && it->output_id == output_id) {
-            out.push_back(it->sink);
-        }
-    }
-    return out;
 }
 
 void OutputSurfaces::retitle(const std::function<QString(const QString&)>& label)
@@ -429,7 +404,8 @@ ScenePresenter* OutputSurfaces::presenter_for(const QString& output_id)
 
 void OutputSurfaces::release_presenter_if_unused(const QString& output_id)
 {
-    if (output_id.isEmpty() || has_output_window(output_id) || holds_.value(output_id) > 0) {
+    if (output_id.isEmpty() || window_for_output(output_id) != nullptr
+        || holds_.value(output_id) > 0) {
         return;
     }
     for (auto it = sinks_.cbegin(); it != sinks_.cend(); ++it) {
@@ -448,13 +424,15 @@ void OutputSurfaces::present(const QString& output_id, scene::SharedSceneFrame f
     // destination drawing from it is only told that it changed. This holds
     // it too, for a destination (and so a presenter) that opens later.
     last_frames_.insert(output_id, frame);
-    const auto sinks = live_sinks(output_id);
-    if (!has_output_window(output_id) && sinks.isEmpty() && !presenters_.contains(output_id)) {
-        return;
+    ScenePresenter* presenter = presenters_.value(output_id);
+    if (presenter == nullptr) {
+        return;  // nothing draws it
     }
-    presenter_for(output_id)->present(std::move(frame));
-    for (OffscreenSink* s : sinks) {
-        s->presentation_changed();
+    presenter->present(std::move(frame));
+    for (const Sink& entry : std::as_const(sinks_)) {
+        if (entry.picture && entry.output_id == output_id) {
+            entry.sink->presentation_changed();
+        }
     }
     for (OutputWindow* win : std::as_const(windows_)) {
         if (win->output_id() == output_id) {
