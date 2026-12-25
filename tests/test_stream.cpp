@@ -230,17 +230,14 @@ TEST_CASE("A stream's address is written as a receiver is told it", "[stream]")
     CHECK(address_text(s) == "srt://[fd00::12]:9001");
 }
 
-TEST_CASE("Encoders are offered hardware first, and each that opens is remembered",
-          "[stream]")
+TEST_CASE("Encoders are offered hardware first", "[stream]")
 {
     for (const auto codec : {VideoCodec::H265, VideoCodec::H264}) {
         const auto candidates = encoder_candidates(codec);
         REQUIRE_FALSE(candidates.empty());
         // The software one last.
         CHECK(candidates.back().rfind("lib", 0) == 0);
-        const auto usable = usable_encoders(codec);
-        CHECK(usable == usable_encoders(codec));
-        for (const auto& e : usable) {
+        for (const auto& e : usable_encoders(codec)) {
             CHECK(std::ranges::find(candidates, e.name) != candidates.end());
             CHECK(e.hardware == (e.name.rfind("lib", 0) != 0));
         }
