@@ -69,12 +69,10 @@ Item {
             spacing: 6
 
             SearchField {
-                id: bibleSearchField
                 Layout.preferredWidth: Style.fieldLongW
                 placeholder: qsTr("Search Bibles")
                 text: panel.dialog.bibleSearchText
-                onTextChanged: panel.dialog.bibleSearchText = text
-                onEscaped: bibleSearchField.blur()
+                onEdited: function (v) { panel.dialog.bibleSearchText = v }
             }
             Item { Layout.fillWidth: true }
             AppButton {

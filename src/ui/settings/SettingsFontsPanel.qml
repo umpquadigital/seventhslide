@@ -89,12 +89,10 @@ Item {
             spacing: 6
 
             SearchField {
-                id: fontSearchField
                 Layout.preferredWidth: Style.fieldLongW
                 placeholder: qsTr("Search fonts")
                 text: panel.dialog.searchText
-                onTextChanged: panel.dialog.searchText = text
-                onEscaped: fontSearchField.blur()
+                onEdited: function (v) { panel.dialog.searchText = v }
             }
             Item { Layout.fillWidth: true }
             AppButton {

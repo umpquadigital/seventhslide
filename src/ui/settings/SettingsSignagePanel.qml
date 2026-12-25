@@ -36,13 +36,11 @@ Item {
             spacing: 6
 
             SearchField {
-                id: searchField
                 objectName: "machineSearchField"
                 Layout.preferredWidth: Style.fieldLongW
                 placeholder: qsTr("Search machines")
                 text: panel.dialog.search
-                onTextChanged: panel.dialog.search = text
-                onEscaped: searchField.blur()
+                onEdited: function (v) { panel.dialog.search = v }
             }
             Item { Layout.fillWidth: true }
             AppButton {
