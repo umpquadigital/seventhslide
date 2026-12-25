@@ -104,7 +104,7 @@ GridView {
     }
 
     function followActiveThumb(animated) {
-        if (!galleryView.well.autoScroll || !visible || !galleryView.well.ready)
+        if (!visible || !galleryView.well.ready)
             return
         const idx = galleryView.well.view.lineCursor
         if (idx < 0 || height <= 0 || count <= 0)
@@ -251,7 +251,6 @@ GridView {
                                 anchors.fill: parent
                                 anchors.margins: -3
                                 cursorShape: Qt.PointingHandCursor
-                                onPressed: galleryView.well.interacted()
                                 onClicked: galleryView.well.view.jumpToStep(cell.lineIndex, mark.index)
                             }
                         }
@@ -293,7 +292,6 @@ GridView {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPressed: galleryView.well.interacted()
                 onClicked: galleryView.well.jumpToLineFromList(cell.lineIndex)
             }
         }
