@@ -23,8 +23,6 @@ MARKER = re.compile("|".join(map(re.escape, MARKERS)), re.IGNORECASE)
 # Each file, the markers it may hold, and why they are right there.
 ALLOWED = {
     "src/core/db/schema.cpp": {
-        # The message for a library at another version: development builds
-        # made libraries at earlier versions, and this build refuses them.
         "pre-release": "the refusal of a library a development build made",
     },
 }

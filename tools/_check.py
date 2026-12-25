@@ -23,8 +23,7 @@ def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
                  skip: Iterable[str] = ()) -> Iterator[tuple[str, str]]:
     """Each file under ``dirs`` (of ROOT) with one of ``suffixes``, or any
     file when ``suffixes`` is None, in order: its path from ROOT and its
-    text. A file is left out when ``skip`` holds its path from ROOT or the
-    name of a folder it is in."""
+    text. A file is left out when ``skip`` holds its path from ROOT."""
     wanted = None if suffixes is None else set(suffixes)
     skip = set(skip)
     for d in dirs:
@@ -32,7 +31,7 @@ def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
             if (wanted is not None and path.suffix not in wanted) or not path.is_file():
                 continue
             rel = path.relative_to(ROOT)
-            if rel.as_posix() in skip or skip & set(rel.parts[:-1]):
+            if rel.as_posix() in skip:
                 continue
             yield rel.as_posix(), path.read_text(encoding="utf-8", errors="replace")
 
