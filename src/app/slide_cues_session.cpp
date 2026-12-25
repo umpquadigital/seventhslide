@@ -135,9 +135,6 @@ QString SlideCuesSession::setLinkedStyle(const QString& markup)
 
 QString SlideCuesSession::linkedEditMarkup() const
 {
-    if (!owner_.freeform_mode()) {
-        return {};
-    }
     const auto& editor = owner_.freeform_;
     const auto* obj = editor.selected_item();
     const auto* deck = editor.current_deck();
@@ -150,9 +147,6 @@ QString SlideCuesSession::linkedEditMarkup() const
 
 QVariantMap SlideCuesSession::linkedEditInfo() const
 {
-    if (!owner_.freeform_mode()) {
-        return {};
-    }
     const auto& editor = owner_.freeform_;
     const auto* obj = editor.selected_item();
     const auto* deck = editor.current_deck();
@@ -263,18 +257,18 @@ QString SlideCuesSession::setShowUpcoming(bool on)
 
 bool SlideCuesSession::lineControl() const
 {
-    return owner_.freeform_mode() && owner_.freeform_.line_control();
+    return owner_.freeform_.line_control();
 }
 
 int SlideCuesSession::index() const
 {
-    return owner_.freeform_mode() ? owner_.freeform_.cue_index() : -1;
+    return owner_.freeform_.cue_index();
 }
 
 QVariantMap SlideCuesSession::current() const
 {
     const auto& editor = owner_.freeform_;
-    const auto* selected = owner_.freeform_mode() ? current_cue(editor) : nullptr;
+    const auto* selected = current_cue(editor);
     // With no cue the fields read as a new cue would, so the ribbon shows
     // nothing of its own.
     const freeform::Cue none;
@@ -338,7 +332,7 @@ QVariantMap SlideCuesSession::ranges()
 
 bool SlideCuesSession::canDelete() const
 {
-    return owner_.freeform_mode() && owner_.freeform_.can_delete_cue();
+    return owner_.freeform_.can_delete_cue();
 }
 
 bool SlideCuesSession::canDisableLineControl() const

@@ -310,7 +310,7 @@ QVariantMap SlideObjectsSession::selection() const
         fresh.object.line.color = freeform::k_default_shape_stroke;
         return element_map(fresh);
     }
-    if (const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr) {
+    if (const auto* obj = owner_.freeform_.selected_item()) {
         return object_map(*obj);
     }
     // With nothing selected, a new object's values: what the idle ribbon
@@ -328,7 +328,7 @@ QVariantMap SlideObjectsSession::ranges() const
         const auto* el = owner_.theme_editor_.selected_item();
         return to_qvariant(theme::element_property_ranges(el ? *el : theme::Element{})).toMap();
     }
-    const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr;
+    const auto* obj = owner_.freeform_.selected_item();
     return to_qvariant(freeform::object_property_ranges(obj ? *obj : freeform::Object{})).toMap();
 }
 
@@ -351,7 +351,7 @@ QVariantMap SlideObjectsSession::supports() const
         if (const auto* el = owner_.theme_editor_.selected_item()) {
             can = theme::object_controls(el->object.type, el->binding);
         }
-    } else if (const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr) {
+    } else if (const auto* obj = owner_.freeform_.selected_item()) {
         can = theme::object_controls(obj->type, theme::ElementBinding::Static);
         fills = freeform::fills_with_upcoming(owner_.freeform_.document(), *obj);
     }
@@ -375,7 +375,7 @@ QVariantMap SlideObjectsSession::supports() const
 
 int SlideObjectsSession::chordRoom() const
 {
-    const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr;
+    const auto* obj = owner_.freeform_.selected_item();
     if (obj == nullptr || obj->type != canvas::ObjectType::Text) {
         return 0;
     }
@@ -404,9 +404,6 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
         for (const auto* el : els) {
             out.push_back(element_map(*el));
         }
-        return out;
-    }
-    if (!owner_.freeform_mode()) {
         return out;
     }
     const auto& editor = owner_.freeform_;

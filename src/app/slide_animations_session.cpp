@@ -102,9 +102,6 @@ SlideAnimationsSession::~SlideAnimationsSession() = default;
 QVariantList SlideAnimationsSession::list() const
 {
     QVariantList out;
-    if (!owner_.freeform_mode()) {
-        return out;
-    }
     const auto* slide = owner_.freeform_.current_slide();
     int step = 0;
     int index = 0;
