@@ -356,25 +356,13 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         parents[folder.key] = folder.parent;
         m.folders.push_back(std::move(folder));
     }
-    // Every parent is a folder of the file, and no folder is its own
-    // ancestor. Each folder is walked once: a walk stops at one already
-    // known to reach the top, and meeting one on its own path is a loop.
-    {
-        enum class Seen { Not, OnPath, Reaches };
-        std::map<std::string, Seen> seen;
-        for (const auto& [key, parent] : parents) {
-            std::vector<std::string> path;
-            std::string at = key;
-            while (!at.empty() && seen[at] != Seen::Reaches) {
-                if (seen[at] == Seen::OnPath || !parents.contains(at)) {
-                    return damaged();
-                }
-                seen[at] = Seen::OnPath;
-                path.push_back(at);
-                at = parents.at(at);
-            }
-            for (const auto& done : path) {
-                seen[done] = Seen::Reaches;
+    // Every parent is a folder of the file, and the top is no further up than
+    // the limit: past it, too deep, or going round.
+    for (const auto& folder : m.folders) {
+        int depth = 1;
+        for (std::string at = folder.parent; !at.empty(); at = parents.at(at)) {
+            if (++depth > k_max_folder_depth || !parents.contains(at)) {
+                return damaged();
             }
         }
     }

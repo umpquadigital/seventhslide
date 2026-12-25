@@ -69,15 +69,18 @@ constexpr auto k_progress_interval = std::chrono::milliseconds(100);
     return QStringLiteral("%1×%2").arg(size.width).arg(size.height);
 }
 
+/// A file's folders, by key.
+using FoldersByKey = std::map<std::string_view, const exchange::BundleFolder*>;
+
 /// "Easter / Sunday": where the file's folder ``key`` is. Every folder named is
 /// there and none is in itself: ``read_manifest`` refuses a file otherwise.
-[[nodiscard]] QString folder_path(const exchange::Manifest& m, const std::string& key)
+[[nodiscard]] QString folder_path(const FoldersByKey& folders, std::string_view key)
 {
     QStringList parts;
-    for (std::string at = key; !at.empty();) {
-        const auto folder = std::ranges::find(m.folders, at, &exchange::BundleFolder::key);
-        parts.prepend(q(folder->name));
-        at = folder->parent;
+    while (!key.empty()) {
+        const auto& folder = *folders.at(key);
+        parts.prepend(q(folder.name));
+        key = folder.parent;
     }
     return parts.join(QStringLiteral(" / "));
 }
@@ -301,13 +304,17 @@ QVariantMap FreeformImportController::summary() const
     out.insert(QStringLiteral("defaultFolderName"),
                m.items.size() == 1 && !read_->rundown ? QString() : q(read_name_));
 
+    FoldersByKey folders;
+    for (const auto& folder : m.folders) {
+        folders.emplace(folder.key, &folder);
+    }
     QVariantList items;
     for (std::size_t i = 0; i < m.items.size(); ++i) {
         const auto at = static_cast<qsizetype>(i);
         items.push_back(QVariantMap{
             {QStringLiteral("index"), static_cast<int>(i)},
             {QStringLiteral("name"), q(m.items[i].name)},
-            {QStringLiteral("folder"), folder_path(m, m.items[i].folder)},
+            {QStringLiteral("folder"), folder_path(folders, m.items[i].folder)},
             {QStringLiteral("preview"), at < read_previews_.size() ? read_previews_[at] : QString()},
             {QStringLiteral("refusal"), q(read_->items[i].refusal)},
         });

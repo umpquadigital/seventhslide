@@ -61,6 +61,8 @@ inline constexpr std::uint64_t k_max_manifest_bytes = 4ull << 20;
 inline constexpr std::uint64_t k_max_preview_bytes = 4ull << 20;
 /// The most items, media files, fonts, folders or rows one file may hold.
 inline constexpr std::size_t k_max_listed = 20000;
+/// The most folders one inside another, the top one counted.
+inline constexpr int k_max_folder_depth = 100;
 
 /// An output a file has slides for, as the library it came from had it.
 struct BundleOutput {
