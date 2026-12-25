@@ -25,9 +25,8 @@ QtObject {
 
     /// Output ``outputId``'s fields, all of them, as typed.
     function setFades(outputId, typed) {
-        const next = Object.assign({}, state.draft)
-        next[outputId] = Object.assign(Fades.typed(null), typed || {})
-        state.draft = next
+        state.draft = Object.assign({}, state.draft,
+                                    { [outputId]: Object.assign(Fades.typed(null), typed || {}) })
     }
 
     /// Whether output ``outputId``'s fields set anything of their own.

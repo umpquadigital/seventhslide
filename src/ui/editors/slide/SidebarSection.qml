@@ -57,11 +57,8 @@ Rectangle {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                const next = Object.assign({}, section.dialog.sectionClosed)
-                next[section.sectionId] = section.open
-                section.dialog.sectionClosed = next
-            }
+            onClicked: section.dialog.sectionClosed =
+                Object.assign({}, section.dialog.sectionClosed, { [section.sectionId]: section.open })
         }
     }
     Column {

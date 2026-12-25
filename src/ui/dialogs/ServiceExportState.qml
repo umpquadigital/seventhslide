@@ -57,9 +57,7 @@ QtObject {
         const requestId = state.kind === "images"
             ? exporter.exportServiceImages(serviceId, state.themeMap, state.outputId, file)
             : exporter.exportServicePackage(serviceId, state.themeMap, file)
-        const requests = Object.assign({}, state._requests)
-        requests[requestId] = state.kind
-        state._requests = requests
+        state._requests = Object.assign({}, state._requests, { [requestId]: state.kind })
     }
 
     /// What a finished export of ``kind`` has to say beyond that it is done,
