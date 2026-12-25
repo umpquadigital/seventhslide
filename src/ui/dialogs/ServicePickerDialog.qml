@@ -104,7 +104,6 @@ ModalWindow {
     }
 
     WindowShell {
-        anchors.centerIn: parent
         width: Math.min(Style.servicesWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
         title: qsTr("Configure Programs")
@@ -155,7 +154,6 @@ ModalWindow {
             spacing: 14
 
             PageHeader {
-                Layout.fillWidth: true
                 title: qsTr("Service List")
                 text: qsTr("Every service in this library, past and upcoming, ready to open, plan or organize.")
             }
@@ -217,16 +215,9 @@ ModalWindow {
             }
 
             ListWell {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 Layout.topMargin: -4
 
                 WellPane {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // The columns' names are the well's bar.
-                    showHeader: false
-
                     // The columns' names; Name and Date sort.
                     TableHeaderBar {
                         rightInset: Style.scrollGutter(serviceList)

@@ -145,7 +145,6 @@ ModalWindow {
     }
 
     WindowShell {
-        anchors.centerIn: parent
         width: Math.min(Style.settingsWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
         title: qsTr("Service Settings")
@@ -165,7 +164,6 @@ ModalWindow {
 
         ServiceGeneralPage {
             id: generalPage
-            anchors.fill: parent
             visible: root.tab === "general"
             dialog: general
         }
@@ -176,7 +174,6 @@ ModalWindow {
             shown: root.tab === "themes"
             sourceComponent: ScrollPage {
                 id: themesPage
-                anchors.fill: parent
 
                 PageHeader {
                     width: themesPage.columnWidth
@@ -253,7 +250,6 @@ ModalWindow {
             objectName: "serviceExportPage"
             shown: root.tab === "export"
             sourceComponent: ServiceExportPage {
-                anchors.fill: parent
                 dialog: exportState
             }
         }
