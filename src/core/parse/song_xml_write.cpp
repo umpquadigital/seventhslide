@@ -91,9 +91,7 @@ public:
             auto node = tags.append_child("tag");
             node.append_attribute("name") = name.c_str();
             node.append_child("open").text() = tag.open.c_str();
-            if (!tag.close.empty()) {
-                node.append_child("close").text() = tag.close.c_str();
-            }
+            node.append_child("close").text() = tag.close.c_str();
         }
     }
 
@@ -104,9 +102,6 @@ private:
         constexpr char k_mark = '\x1f';  // never in lyrics, and markup leaves it be
         const auto wrapped = model::format_inline_markup({model::TextSpan{std::string(1, k_mark), style}});
         const auto at = wrapped.find(k_mark);
-        if (at == std::string::npos) {
-            return {};
-        }
         return {wrapped.substr(0, at), wrapped.substr(at + 1)};
     }
 
