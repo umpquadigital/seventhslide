@@ -135,10 +135,7 @@ function renderBibleSuggest() {
       for (const option of box.querySelectorAll('.menu-item')) option.classList.remove('is-current');
       btn.classList.add('is-current');
     };
-    btn.onclick = (e) => {
-      e.preventDefault();
-      acceptBibleSuggestion(book);
-    };
+    btn.onclick = () => acceptBibleSuggestion(book);
     box.appendChild(btn);
   });
   box.classList.add('open');

@@ -136,8 +136,7 @@ export function renderLibTabs() {
   const nav = $('libTabs');
   const first = TABS.slice(0, STRIP_TABS);
   const more = TABS.slice(STRIP_TABS);
-  if (more.some((t) => t.kind === lib.kind)) stripOnMore = true;
-  else if (first.some((t) => t.kind === lib.kind)) stripOnMore = false;
+  stripOnMore = more.some((t) => t.kind === lib.kind);
 
   const pages = el('div', 'tab-pages');
   const page = el('div', 'tab-page');
@@ -145,8 +144,6 @@ export function renderLibTabs() {
   const back = el('div', 'tab-page is-more');
   back.append(arrowButton('chevronLeft', 'Back to the first tabs', false), ...more.map(tabButton));
   pages.append(page, back);
-  // On its page before it is shown, so drawing it again does not slide it.
-  nav.classList.toggle('on-more', stripOnMore);
   nav.replaceChildren(pages);
   syncStripPage();
 }
@@ -332,10 +329,7 @@ function syncMore() {
   if (reading.failed) {
     end.append('Couldn’t load more. ');
     const retry = el('button', 'lib-more-retry', 'Retry');
-    retry.onclick = () => {
-      reading.failed = false;
-      loadLibrary(false);
-    };
+    retry.onclick = () => loadLibrary(false);
     end.appendChild(retry);
   } else if (reading.busy) {
     end.textContent = 'Loading…';
@@ -408,7 +402,7 @@ function folderRow(row) {
     thumb: thumbBox('folder', '', 'ic-folder-fill'),
     title: row.name,
     key: `folder:${row.id}`,
-    activate: () => enterFolder(row.id, row.name),
+    activate: () => enterFolder(row.id),
   });
 }
 
@@ -494,15 +488,14 @@ export function clearChosen() {
   if (lib.kind === 'bibles') lib.sel = '';
 }
 
-function enterFolder(folderId, name) {
-  lib.crumbs.push({ id: lib.folder, name });
+function enterFolder(folderId) {
+  lib.crumbs.push(lib.folder);
   lib.folder = folderId;
   loadLibrary(true);
 }
 
 function goUp() {
-  const prev = lib.crumbs.pop();
-  lib.folder = prev ? prev.id : '';
+  lib.folder = lib.crumbs.pop() ?? '';
   loadLibrary(true);
 }
 
