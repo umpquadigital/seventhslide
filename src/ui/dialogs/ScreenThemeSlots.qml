@@ -48,6 +48,7 @@ Rectangle {
                 width: parent.width - iconTile.width - parent.spacing
                 anchors.verticalCenter: iconTile.verticalCenter
                 text: block.outputName
+                textFormat: Text.PlainText
                 color: Style.textBright
                 font.pixelSize: Style.fontBody
                 font.weight: Font.DemiBold
