@@ -30,7 +30,7 @@ Rectangle {
     property string text: ""
     property string placeholder: ""
     /// Characters the field takes; the default is TextInput's (no real limit).
-    property int maximumLength: 32767
+    property alias maximumLength: input.maximumLength
     /// A secret: shown as dots, even while it is typed.
     property bool password: false
     /// Fixed words at the field's end, not typed (a file's extension).
@@ -85,7 +85,6 @@ Rectangle {
         color: Style.text
         font.pixelSize: Style.fontBody
         echoMode: field.echoMode
-        maximumLength: field.maximumLength
         selectByMouse: true
         clip: true
         // Tab moves on to the next control, in the modal on top.
