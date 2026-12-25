@@ -261,8 +261,6 @@ QtObject {
             state.error.report(created.error)
             return
         }
-        state.error.clear()
-        state.selectedId = created.id
         state.reloadThemes()
         state.enterDesign(created.id)
     }
