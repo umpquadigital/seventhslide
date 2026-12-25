@@ -643,13 +643,10 @@ qint64 ThemeController::upload_asset(const QString& output_name,
         if (media_dir.empty()) {
             return refuse(refusal::no_library());
         }
-        ImportBatch batch;
-        batch.id = id;
-        batch.dir = theme::theme_assets_dir(media_dir);
-        ImportFile file;
-        file.source = local_path_from_qml(local_path);
-        file.display = file.source.filename().string();
-        batch.files.push_back(std::move(file));
+        const auto source = local_path_from_qml(local_path);
+        ImportBatch batch{.id = id,
+                          .dir = theme::theme_assets_dir(media_dir),
+                          .files = {{.source = source, .display = source.filename().string()}}};
         asset_copier_.start(
             std::move(batch),
             [this, output_name, theme_id = theme_id.toStdString(), slot = slot.toStdString(),
@@ -689,12 +686,9 @@ void ThemeController::copy_shared_assets(const QString& output_name,
         return;
     }
     for (const auto& copy : copies) {
-        ImportBatch batch;
-        batch.dir = theme::theme_assets_dir(media_dir);
-        ImportFile file;
-        file.source = copy.source;
-        file.display = copy.source.filename().string();
-        batch.files.push_back(std::move(file));
+        ImportBatch batch{
+            .dir = theme::theme_assets_dir(media_dir),
+            .files = {{.source = copy.source, .display = copy.source.filename().string()}}};
         asset_copier_.start(std::move(batch), [this, output_name, theme_id, copy](ImportBatch done) {
             // A copy that fails leaves the theme on the shared file, as it was.
             try {
