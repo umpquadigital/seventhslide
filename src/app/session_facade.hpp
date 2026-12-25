@@ -484,10 +484,6 @@ public:
     /// two (main.cpp), so a library it only views opens read-only.
     bool init_libraries(std::filesystem::path data_dir);
 
-    // --- System ---
-    /// Candidate LAN URLs for the web remote. Empty if none.
-    QStringList list_remote_candidate_urls(int port = model::k_default_remote_port) const;
-
 signals:
     void readyChanged();
     /// A program opened or closed, or the open one was renamed.

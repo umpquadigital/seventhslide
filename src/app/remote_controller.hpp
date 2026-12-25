@@ -41,8 +41,9 @@ class RemoteController : public QObject {
     QML_UNCREATABLE("main() creates the one remote controller")
 
     Q_PROPERTY(bool running READ running NOTIFY statusChanged)
-    Q_PROPERTY(int port READ port NOTIFY statusChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY statusChanged)
+    /// The addresses a phone can open while the server runs, one for each
+    /// network this computer is on.
     Q_PROPERTY(QStringList joinUrls READ joinUrls NOTIFY statusChanged)
     /// The tokens programs use the API with, in the order they were made:
     /// each ``{id, name, access, made, lastUsed}``, ``access`` what it may
@@ -57,7 +58,6 @@ public:
     explicit RemoteController(SessionFacade& facade, QObject* parent = nullptr);
 
     [[nodiscard]] bool running() const { return server_.running(); }
-    [[nodiscard]] int port() const { return server_.port(); }
     [[nodiscard]] QString lastError() const { return server_.last_error(); }
     [[nodiscard]] QStringList joinUrls() const;
     [[nodiscard]] QVariantList tokens() const;
@@ -80,7 +80,8 @@ Q_SIGNALS:
 
 private:
     /// Bring the server in line with the current app settings. Safe to call on
-    /// every settings save: it restarts only when the port actually moved.
+    /// every settings save: it restarts only when the port actually moved. The
+    /// server says when it starts or stops; a start that fails is said here.
     void apply_settings();
     void wire_facade_signals();
     /// The store, null without one (a library opened alone, in tests).
@@ -93,7 +94,6 @@ private:
     remote::RemoteServer server_;
     /// Raises the show's events on the server, for the clients that listen.
     ShowEventFeed events_;
-    int started_port_ = 0;
     /// The playing clock, sent to the remote four times a second rather than
     /// with every tick.
     Throttle position_pushes_;
