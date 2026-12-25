@@ -441,7 +441,7 @@ void OutputSurfaces::prefetch_static_urls(const std::vector<std::string>& urls, 
     QThreadPool::globalInstance()->start([pictures = pictures_, urls, edge] {
         for (const auto& url : urls) {
             try {
-                (void)pictures->ensure(url, edge);
+                (void)pictures->get(url, edge);
             } catch (const std::exception&) {
                 // Drawn, or found missing, when it is shown.
             }

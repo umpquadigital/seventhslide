@@ -18,6 +18,7 @@
 #include <QSize>
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -56,16 +57,12 @@ public:
 
     void set_static_root(std::filesystem::path root);
 
-    /// The longest side of a decode asked for with no ``edge`` (0).
+    /// The longest side of a decode asked for with no ``edge``.
     static constexpr int k_max_edge = 2560;
 
-    /// Prefetch into cache (no-op if unsafe / missing), decoded for at most
-    /// ``edge``. Returns true when a non-null image is available afterwards.
-    bool ensure(std::string_view url, int edge);
-
-    /// Cached image or null image if unavailable.
-    [[nodiscard]] QImage get(std::string_view url);
-    [[nodiscard]] QImage get(std::string_view url, int edge);
+    /// The image for ``url`` at ``edge``, which is above 0: cached, or
+    /// decoded and cached. Null when unavailable.
+    [[nodiscard]] QImage get(std::string_view url, int edge = k_max_edge);
 
     void clear();
     /// Pictures ``urls`` ("/static/<folder>/<name>") have arrived: those found
@@ -87,8 +84,6 @@ private:
     };
 
     [[nodiscard]] static std::string cache_key(std::string_view safe_url, int edge);
-    /// The image for ``url`` at ``edge``: cached, or decoded and cached.
-    [[nodiscard]] QImage acquire(std::string_view url, int edge);
     /// The cached decode under ``key``, else a larger one of ``url``
     /// (either touched as most recent). nullptr when neither is cached; a
     /// cached null image means the file is missing or unreadable.
@@ -102,10 +97,11 @@ private:
     /// ``url`` was asked for and is missing or unreadable.
     void missed_locked(std::string url);
 
+    static constexpr std::size_t k_max_entries = 32;
+
     const Decoder decode_;
     std::filesystem::path root_;
     std::atomic<std::uint64_t> misses_ = 0;
-    int max_entries_ = 32;
     mutable QMutex mutex_;
     QWaitCondition decoded_;
     std::list<Entry> lru_;
