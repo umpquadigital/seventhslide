@@ -34,9 +34,6 @@ namespace {
 /// The slide number a URL's ``slide`` names; -1 for none.
 [[nodiscard]] int slide_of(const QUrlQuery& query)
 {
-    if (!query.hasQueryItem(QStringLiteral("slide"))) {
-        return -1;
-    }
     bool ok = false;
     const int parsed = query.queryItemValue(QStringLiteral("slide")).toInt(&ok);
     return ok ? parsed : -1;
@@ -143,13 +140,11 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
         new FunctionImageProvider(
             [&session](const ImageRequest& request) {
                 const QString& output_id = request.path;
-                const int slide_index = slide_of(request.query);
                 const QSize size = size_or(request.requested, QSize());
                 const QString slide_id = QUrl::fromPercentEncoding(
                     request.query.queryItemValue(QStringLiteral("id")).toUtf8());
                 return finish_preview(call_on_gui_thread(&session, [=, &session] {
-                    return session.slideEdit()->slides()->prepare_preview(output_id, slide_index,
-                                                                          size, slide_id);
+                    return session.slideEdit()->slides()->prepare_preview(output_id, size, slide_id);
                 }));
             },
             output_placeholder()));

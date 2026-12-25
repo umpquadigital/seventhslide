@@ -116,17 +116,18 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
                     ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
                               QStringLiteral("Hello"), false, false, false)
                     .isEmpty());
+        const auto slide = edit->slides()->currentId();
         // Laid out where it is finished, not on the window's thread, from
         // the document as it was when it was asked for.
-        const auto before = edit->slides()->prepare_preview({}, 0, size);
+        const auto before = edit->slides()->prepare_preview({}, size, slide);
         CHECK_FALSE(before.still.has_value());
         REQUIRE(before.lay_out);
         REQUIRE(edit->objects()
                     ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
                               QStringLiteral("Goodbye"), false, false, false)
                     .isEmpty());
-        const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, 0, size));
-        const QImage here = finish_preview(edit->slides()->prepare_preview({}, 0, size));
+        const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, size, slide));
+        const QImage here = finish_preview(edit->slides()->prepare_preview({}, size, slide));
         REQUIRE_FALSE(here.isNull());
         CHECK(there == here);
         const QImage was = finish_elsewhere(before);
