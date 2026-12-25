@@ -27,6 +27,7 @@
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <QAccessible>
 #include <QCoreApplication>
 #include <QCursor>
 #include <QElapsedTimer>
@@ -1010,6 +1011,30 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     w.open_theme("song");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
     CHECK_FALSE(offered());
+}
+
+TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can open another", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    const auto tab = [&w](const char* name) {
+        auto* told = QAccessible::queryAccessibleInterface(seventhslide::test::visible_named(
+            qobject_cast<QQuickItem*>(w.dialog), QString::fromLatin1(name)));
+        REQUIRE(told != nullptr);
+        return told;
+    };
+    const auto open = [](QAccessibleInterface* told) { return told->state().selected != 0; };
+    auto* home = tab("slideEditorTab_home");
+    auto* insert = tab("slideEditorTab_insert");
+    CHECK(insert->role() == QAccessible::PageTab);
+    CHECK(insert->text(QAccessible::Name) == QStringLiteral("Insert"));
+    CHECK(open(home));
+    CHECK_FALSE(open(insert));
+    REQUIRE(insert->actionInterface() != nullptr);
+    insert->actionInterface()->doAction(QAccessibleActionInterface::pressAction());
+    CHECK(w.state->property("ribbonTab").toString() == QStringLiteral("insert"));
+    CHECK_FALSE(open(home));
+    CHECK(open(insert));
 }
 
 TEST_CASE("The Insert tab adds a box for the stage message", "[ui][slide-editor][message]")

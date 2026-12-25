@@ -244,6 +244,7 @@ qt_add_qml_module(seventhslide_ui
         controls/MenuRule.qml
         controls/PageHeader.qml
         controls/PanelTabStrip.qml
+        controls/TabCell.qml
         operator/AudioMixerPanel.qml
         operator/TimersPanel.qml
         dialogs/CollaborationWindow.qml
