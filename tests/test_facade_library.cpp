@@ -394,13 +394,15 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
         CHECK(deleted.front().front().toLongLong() == svc);
     }
 
-    SECTION("detaching lets go of the database and clears what it showed")
+    SECTION("detached, it lets go of the database, and a refresh empties its list")
     {
         (void)library.createService(QStringLiteral("Easter"));
         library.refresh_services();
         REQUIRE(library.services()->rowCount() == 1);
         library.detach();
         REQUIRE_FALSE(library.attached());
+        library.refresh_services();
+        CHECK(library.services()->rowCount() == 0);
     }
 }
 

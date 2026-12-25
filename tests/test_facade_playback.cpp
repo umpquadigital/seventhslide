@@ -974,7 +974,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     CHECK(facade.library_show().session().primary_output() == nullptr);
 }
 
-TEST_CASE("SessionFacade output strip send/stop + preview", "[app]")
+TEST_CASE("An output's preview is drawn, and the displays are listed", "[app]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;

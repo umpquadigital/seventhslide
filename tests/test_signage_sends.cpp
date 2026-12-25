@@ -198,22 +198,24 @@ TEST_CASE("A pairing code is six digits from both keys and both nonces, a commit
     using seventhslide::signage::pairing_code;
     const auto computer = std::string(64, 'a');
     const auto machine = std::string(64, 'b');
-    const auto mine = seventhslide::signage::new_pairing_nonce();
-    const auto theirs = seventhslide::signage::new_pairing_nonce();
-    CHECK(seventhslide::signage::is_pairing_nonce(mine));
+    const auto made = seventhslide::signage::new_pairing_nonce();
+    CHECK(seventhslide::signage::is_pairing_nonce(made));
     CHECK_FALSE(seventhslide::signage::is_pairing_nonce("abc"));
-    CHECK(mine != theirs);
+    CHECK(made != seventhslide::signage::new_pairing_nonce());
+    const std::string mine(64, '1');
+    const std::string theirs(64, '2');
+    const std::string other(64, '3');
 
+    // Two versions of the program work out the same code.
     const auto code = pairing_code(computer, machine, mine, theirs);
-    CHECK(code.size() == 6);
-    CHECK(code.find_first_not_of("0123456789") == std::string::npos);
-    CHECK(pairing_code(computer, machine, mine, theirs) == code);
-    // Any of the four changed, it is another code (as near as one in a
-    // million: these are fixed, so it is checked once).
+    CHECK(code == "297065");
+    // Any of the four changed, it is another code. One in a million is the
+    // same by chance, so everything tried here is fixed.
     std::set<std::string> codes{code, pairing_code(std::string(64, 'c'), machine, mine, theirs),
                                 pairing_code(computer, std::string(64, 'c'), mine, theirs),
-                                pairing_code(computer, machine, theirs, mine)};
-    CHECK(codes.size() == 4);
+                                pairing_code(computer, machine, other, theirs),
+                                pairing_code(computer, machine, mine, other)};
+    CHECK(codes.size() == 5);
 
     CHECK(seventhslide::signage::pairing_commitment(mine) == seventhslide::signage::pairing_commitment(mine));
     CHECK(seventhslide::signage::pairing_commitment(mine) != seventhslide::signage::pairing_commitment(theirs));

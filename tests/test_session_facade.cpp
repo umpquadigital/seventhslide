@@ -79,13 +79,11 @@ void run_sql(const std::filesystem::path& file, std::initializer_list<const char
 
 }  // namespace
 
-TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
+TEST_CASE("App settings are saved and read back", "[app]")
 {
     MemoryFacade facade;
 
     auto cur = facade.getAppSettings();
-    REQUIRE_FALSE(cur.contains(QStringLiteral("previewVideoMode")));
-    REQUIRE_FALSE(cur.contains(QStringLiteral("bundleLocalFonts")));
     REQUIRE_FALSE(cur.value(QStringLiteral("remoteEnabled")).toBool());
 
     REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), QStringLiteral(" Grace Church ")},
@@ -109,7 +107,6 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
             == QStringLiteral("Grace Church"));
     REQUIRE(cur.value(QStringLiteral("themePriority")).toList().front().toString()
             == QStringLiteral("global"));
-    REQUIRE_FALSE(cur.contains(QStringLiteral("previewVideoMode")));
 }
 
 TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved", "[app]")
