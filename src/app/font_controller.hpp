@@ -146,7 +146,8 @@ public:
     /// turn; while something is live it waits, as every add does. ``hold``
     /// keeps the files there (an import's unpacked copies) until this add is
     /// done with them, however it ends. Nothing is added to a library this
-    /// computer may not write to, or once the library closes.
+    /// computer may not write to, or once the library closes. No
+    /// ``addFinished`` tells of it: that is for the Fonts page's own files.
     void add_files_keeping(std::vector<std::filesystem::path> paths, std::shared_ptr<void> hold);
     /// Why faces could not be removed, in words for people, or empty.
     Q_INVOKABLE [[nodiscard]] QString removeFaces(const QStringList& filenames);
@@ -165,8 +166,8 @@ signals:
     void liveChanged();
     /// The fonts under text changed: lay it out again.
     void fontsReloaded();
-    /// Files added have been dealt with: ``{ file, ok, text }`` each, and what to
-    /// add about them all, or "".
+    /// The files of an ``addFiles`` have been dealt with: ``{ file, ok, text }``
+    /// each, and what to add about them all, or "".
     void addFinished(const QVariantList& results, const QString& note);
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).

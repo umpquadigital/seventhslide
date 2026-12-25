@@ -653,7 +653,9 @@ void FontController::finish_adding(std::uint64_t generation, std::vector<AddingF
         }
         adding_ = false;
         emit addingChanged();
-        emit addFinished(results, {});
+        if (!adding_keeps_) {
+            emit addFinished(results, {});
+        }
         adding_ended();
         return;
     }
@@ -717,7 +719,9 @@ void FontController::commit_adding(std::vector<AddingFile> files)
     adding_ = false;
     emit addingChanged();
     library_fonts_changed();
-    emit addFinished(results, import_note_ ? import_note_(titles, bytes) : QString{});
+    if (!adding_keeps_) {
+        emit addFinished(results, import_note_ ? import_note_(titles, bytes) : QString{});
+    }
     adding_ended();
 }
 
