@@ -133,8 +133,7 @@ QtObject {
 
     /// Pick the library ``act`` adds to the list, or show its error.
     function _addLibrary(act) {
-        const before = state.libraryRows.length
-        if (state.libraryError(act()) && state.libraryRows.length > before)
+        if (state.libraryError(act()))
             state.chooseLibrary(state.libraryRows[state.libraryRows.length - 1].id)
     }
 
@@ -245,8 +244,7 @@ QtObject {
 
     /// Pick the profile ``act`` adds to the list, or show its error.
     function _addProfile(act) {
-        const before = state.profileRows.length
-        if (state.libraryError(act()) && state.profileRows.length > before)
+        if (state.libraryError(act()))
             state.chooseProfile(state.profileRows[state.profileRows.length - 1].id)
     }
 
