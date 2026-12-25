@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_temp_dir.hpp"
+#include "theme_test_helpers.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/geom/canvas.hpp>
@@ -98,11 +99,7 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
     song.data = {{"title", "Hymn"},
                  {"verse_order", "TH1 V1"},
                  {"theme_map",
-                  {{"active", "a1"},
-                   {"arrangements",
-                    nlohmann::json::array({{{"id", "a1"},
-                                            {"order", "TH1 V1"},
-                                            {"chips", {{"TH1", {{old_output, {{"song", {{"bg", bg.id}}}}}}}}}}})}}}};
+                  seventhslide::test::chip_pack("TH1 V1", {{"TH1", {{"bg", bg.id}}}}, old_output)}};
     from.entries.push_back(song);
     from.mix.outputs[old_output].gain_db = -3.0;
 

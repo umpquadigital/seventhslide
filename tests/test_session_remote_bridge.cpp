@@ -574,17 +574,13 @@ TEST_CASE("Bridge: the stacks section lists every stack, its icon one URL per st
 TEST_CASE("Bridge: the remote and the console keep their own stack tabs", "[app][remote][bridge][stacks]")
 {
     MemoryFacade facade;
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto stacks = facade.library_show().stacks()->stacks();
-    const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
-    const auto lobby = stacks.back().toMap().value(QStringLiteral("id")).toString();
+    const auto main = QStringLiteral("main");
+    const auto lobby = new_stack(facade, "Lobby", "info");
 
-    const auto pinned_song = [](std::int64_t id, const char* title, const QString& stack) {
-        return seventhslide::test::song_item_on_stack(id, title, stack.toStdString());
-    };
     facade.library_show().rundown()->open_rundown(
-        1, seventhslide::test::memory_rows({pinned_song(1, "Hymn", main),
-                                            pinned_song(2, "Notice", lobby)}));
+        1, seventhslide::test::memory_rows(
+               {seventhslide::test::song_item_on_stack(1, "Hymn", main.toStdString()),
+                seventhslide::test::song_item_on_stack(2, "Notice", lobby.toStdString())}));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
@@ -773,9 +769,8 @@ TEST_CASE("Bridge: a strip set by a client on another tab leaves the console alo
 {
     LiveFixture fx;
     auto& show = fx.facade.library_show();
-    REQUIRE(show.stacks()->addStack(QStringLiteral("Lower thirds"), QString()).isEmpty());
     const std::string main = show.session().stack_defs().front().id;
-    const std::string lower = show.session().stack_defs().back().id;
+    const std::string lower = new_stack(fx.facade, "Lower thirds").toStdString();
     const std::string other = show.session().focused_stack_id() == main ? lower : main;
     REQUIRE(fx.bridge.invoke(Command::TabSelect, {{"stack", other}}).ok);
 

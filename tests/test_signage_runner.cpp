@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "counting_player.hpp"
+#include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
@@ -114,13 +115,7 @@ struct Show final : IStepTimer {
         seventhslide::test::set_look(oc, {{"width_px", 800}, {"height_px", 600}});
         session.set_outputs({oc});
         main = session.focused_stack_id();
-        auto stacks = session.stack_defs();
-        const auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-        REQUIRE(added.ok);
-        lobby = added.id;
-        auto defaults = session.type_defaults();
-        defaults.for_type("image") = lobby;
-        session.set_stacks(stacks, defaults);
+        lobby = seventhslide::test::add_stack(session, "Lobby", "info", {"image"});
         session.set_players(players.source());
     }
 

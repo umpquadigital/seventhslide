@@ -69,7 +69,6 @@
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 using seventhslide::app::MediaBrowserModel;
@@ -87,6 +86,7 @@ using seventhslide::test::MemoryFacade;
 
 namespace seventhslide::test::facade {
 
+using seventhslide::test::chip_pack;
 using seventhslide::test::element_text;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
@@ -242,17 +242,6 @@ inline QVariantMap first_chip(const QVariant& theme_map)
         .toMap()
         .value(QStringLiteral("TH1"))
         .toMap();
-}
-
-/// ``song_theme_map_with_chip`` for a ``Song::theme_map``.
-inline nlohmann::json song_theme_json_with_chip(nlohmann::json chip)
-{
-    return {{"active", "a1"},
-            {"arrangements",
-             nlohmann::json::array({{{"id", "a1"},
-                                     {"name", "Default"},
-                                     {"order", "TH1 V1"},
-                                     {"chips", {{"TH1", std::move(chip)}}}}})}};
 }
 
 /// A library Freeform with ``slides`` slides, each holding one text box.

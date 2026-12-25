@@ -3,11 +3,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/session.hpp>
@@ -169,16 +169,13 @@ TEST_CASE("Stacks step on deadlines of their own, through an hour at once",
           "[session][auto-advance]")
 {
     Show show;
-    auto stacks = show.session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    show.session.set_stacks(stacks, show.session.type_defaults());
+    const auto lobby = seventhslide::test::add_stack(show.session, "Lobby", "info");
     show.play(3, show.stack);
-    show.play(3, lobby.id);
+    show.play(3, lobby);
     show.advance(show.stack, 1000, true);
-    show.advance(lobby.id, 3000, true);
+    show.advance(lobby, 3000, true);
     show.clock.reset(show.session, show.stack, 0);
-    show.clock.reset(show.session, lobby.id, 0);
+    show.clock.reset(show.session, lobby, 0);
 
     std::map<std::string, int, std::less<>> steps;
     constexpr AdvanceClock::Ms k_hour = 60 * 60 * 1000;
@@ -189,6 +186,6 @@ TEST_CASE("Stacks step on deadlines of their own, through an hour at once",
         }
     }
     CHECK(steps[show.stack] == 3600);
-    CHECK(steps[lobby.id] == 1200);
+    CHECK(steps[lobby] == 1200);
     CHECK(show.clock.next_due(show.session) == k_hour + 1000);
 }

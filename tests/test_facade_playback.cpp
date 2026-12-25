@@ -149,10 +149,8 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
 TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][actions]")
 {
     MemoryFacade facade;
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto all = facade.library_show().stacks()->stacks();
-    const auto main = all.front().toMap().value(QStringLiteral("id")).toString();
-    const auto lobby = all.back().toMap().value(QStringLiteral("id")).toString();
+    const auto main = QStringLiteral("main");
+    const auto lobby = new_stack(facade, "Lobby", "info");
 
     ServiceItem song = make_song_item("Hymn", "[V1]\nOne");
     song.item_id = 1;
@@ -283,17 +281,13 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
           "[app][stacks]")
 {
     MemoryFacade facade;
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto stacks = facade.library_show().stacks()->stacks();
-    const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
-    const auto lobby = stacks.back().toMap().value(QStringLiteral("id")).toString();
+    const auto main = QStringLiteral("main");
+    const auto lobby = new_stack(facade, "Lobby", "info");
 
-    const auto pinned_song = [](std::int64_t id, const char* title, const QString& stack) {
-        return seventhslide::test::song_item_on_stack(id, title, stack.toStdString());
-    };
     facade.library_show().rundown()->open_rundown(
-        1, seventhslide::test::memory_rows({pinned_song(1, "Hymn", main),
-                                            pinned_song(2, "Notice", lobby)}));
+        1, seventhslide::test::memory_rows(
+               {seventhslide::test::song_item_on_stack(1, "Hymn", main.toStdString()),
+                seventhslide::test::song_item_on_stack(2, "Notice", lobby.toStdString())}));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     const auto out = first_output_id(facade).toStdString();
 
@@ -790,8 +784,7 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
     facade.set_outputs({oc});
     auto song = demo_song();
     song.verse_order = "V1 TH1 V2";
-    song.theme_map = song_theme_json_with_chip({{"out-main", {{"song", {{"theme", "clocked"}}}}}});
-    song.theme_map["arrangements"][0]["order"] = "V1 TH1 V2";
+    song.theme_map = chip_pack("V1 TH1 V2", {{"TH1", {{"theme", "clocked"}}}});
     facade.library_show().live()->play_song(song);
     QCoreApplication::processEvents();  // the present queued by play_song
     // The clock is in the chip's theme only: the first verse shows none.
@@ -1683,7 +1676,7 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
     seventhslide::model::Song song{
         .title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
         .verse_order = "TH1 V1",
-        .theme_map = song_theme_json_with_chip({{output_id, {{"song", {{"theme", theme_id}}}}}})};
+        .theme_map = chip_pack("TH1 V1", {{"TH1", {{"theme", theme_id}}}}, output_id)};
     const auto song_id = facade.song_repo()->insert(song);
 
     const auto freeform_id = add_library_freeform(facade, "Promo", 1);

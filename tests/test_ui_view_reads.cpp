@@ -83,6 +83,7 @@ using seventhslide::test::insert_song;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
@@ -1896,8 +1897,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     REQUIRE(facade.open_database(dir.path / "library.db"));
     (void)seventhslide::test::fill_sample_library(facade);
     auto& show = facade.library_show();
-    REQUIRE(show.stacks()->addStack(QStringLiteral("Side")).isEmpty());
-    const auto side = show.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto side = new_stack(facade, "Side");
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     QQuickItem* content = ui.window()->contentItem();
@@ -2259,9 +2259,8 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto* controller = facade.library_show().stacks();
-    REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    const QString lower = new_stack(facade, "Lower thirds");
     const auto stacks = controller->stacks();
-    const QString lower = stacks.back().toMap().value(QStringLiteral("id")).toString();
     const QString other = stacks.front().toMap().value(QStringLiteral("id")).toString();
     const auto name_of = [controller](const QString& id) {
         for (const QVariant& v : controller->stacks()) {
@@ -2381,8 +2380,7 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto* controller = facade.library_show().stacks();
-    REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    const QString lower = controller->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lower = new_stack(facade, "Lower thirds");
     const auto on = [controller] {
         return controller->stackTypeDefaults().value(QStringLiteral("bible")).toString();
     };
@@ -2422,8 +2420,7 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    const QString lower = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const QString lower = new_stack(facade, "Lower thirds");
     OperatorUi ui(facade);
     QObject* state = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
 

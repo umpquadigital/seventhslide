@@ -256,9 +256,8 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
     MemoryFacade facade;
     FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Second")).isEmpty());
     const auto first = facade.library_show().session().stack_defs().front().id;
-    const auto second = facade.library_show().session().stack_defs().back().id;
+    const auto second = new_stack(facade, "Second").toStdString();
 
     facade.library_show().stacks()->armSendTo(QString::fromStdString(first));
     REQUIRE(facade.library_show().live()->playWebPage(id));

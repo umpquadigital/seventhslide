@@ -311,16 +311,8 @@ TEST_CASE("Title text shows by its slide rule and conditions", "[scene][conditio
 
     // The same across a theme chip: the title slides are counted together.
     in.song.verse_order = "t1 v1 TH1 t1 v2";
-    in.song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", in.song.verse_order},
-                           {"chips",
-                            {{"TH1",
-                              {{"out-main",
-                                {{"song", {{"theme", in.outputs[0].song_themes.front().id}}}}}}}}}}})}};
+    in.song.theme_map = th::chip_pack(in.song.verse_order,
+                                      {{"TH1", {{"theme", in.outputs[0].song_themes.front().id}}}});
     CHECK(titles() == std::vector<std::string>{"First.In G.", "", "Last.Before verse 2.In G.", ""});
 }
 

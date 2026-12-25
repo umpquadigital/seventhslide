@@ -298,8 +298,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
     CHECK(*advance.next_step_in() <= coming_in + 5000);
 
     // Another stack advancing, then removed: only this one's step is left.
-    REQUIRE(stacks->addStack(QStringLiteral("Ticker")).isEmpty());
-    const auto ticker = QString::fromStdString(show.session().stack_defs().back().id);
+    const auto ticker = new_stack(facade, "Ticker");
     REQUIRE(ticker != stack);
     REQUIRE(stacks->setAutoAdvance(ticker, true, 1, false).isEmpty());
     CHECK(*advance.next_step_in() <= 1000);
@@ -863,7 +862,7 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     // leaves its words to what is above it; one picks nothing.
     const auto chip_song = [&](const char* title, nlohmann::json picks) {
         Song song{.title = title, .lyrics = "[V1]\nOne\n\n[C1]\nTwo", .verse_order = "TH1 V1 C1",
-                  .theme_map = song_theme_json_with_chip({{main_id, {{"song", std::move(picks)}}}})};
+                  .theme_map = chip_pack("TH1 V1", {{"TH1", std::move(picks)}}, main_id)};
         return facade.song_repo()->insert(song);
     };
     const auto chosen_id = chip_song("Chosen", {{"theme", own_text.toStdString()}, {"bg", own_bg.toStdString()}});

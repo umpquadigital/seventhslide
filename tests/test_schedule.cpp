@@ -236,14 +236,9 @@ TEST_CASE("A song's copy keeps its play order and its theme chips, on the progra
     seventhslide::model::Song song{
         .title = "Evening hymn", .lyrics = "[V1]\nOne\n\n[C1]\nTwo",
         .verse_order = "TH1 V1 TH2 C1",
-        .theme_map = {{"active", "a1"},
-                      {"arrangements",
-                       nlohmann::json::array({{{"id", "a1"},
-                                               {"name", "Default"},
-                                               {"order", "TH1 V1 TH2 C1"},
-                                               {"chips",
-                                                {{"TH1", bg(library_main, library_dusk)},
-                                                 {"TH2", bg(library_main, library_only)}}}}})}}};
+        .theme_map = chip_pack("TH1 V1 TH2 C1",
+                               {{"TH1", {{"bg", library_dusk}}}, {"TH2", {{"bg", library_only}}}},
+                               library_main)};
     const auto song_id = t.facade.song_repo()->insert(song);
     t.facade.refresh_library();
 

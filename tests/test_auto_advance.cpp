@@ -3,11 +3,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <nlohmann/json.hpp>
@@ -69,13 +69,7 @@ struct TwoStacks {
     {
         session.set_outputs({main_output()});
         main = session.focused_stack_id();
-        auto stacks = session.stack_defs();
-        const auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-        REQUIRE(added.ok);
-        lobby = added.id;
-        auto defaults = session.type_defaults();
-        defaults.for_type("image") = lobby;
-        session.set_stacks(stacks, defaults);
+        lobby = seventhslide::test::add_stack(session, "Lobby", "info", {"image"});
     }
 };
 

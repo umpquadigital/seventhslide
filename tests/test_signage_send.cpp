@@ -9,6 +9,7 @@
 #include "output_host_test_helpers.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "test_qt_app.hpp"
+#include "theme_test_helpers.hpp"
 
 #include "preview_resources.hpp"
 #include "show_engine.hpp"
@@ -481,13 +482,7 @@ TEST_CASE("A song copied into a program plays on a machine with the program's th
     const seventhslide::model::Song song{
         .title = "Notices", .lyrics = "---[Verse:1]---\nLine 1\n",
         .verse_order = "TH1 v1",
-        .theme_map = {
-            {"active", "a1"},
-            {"arrangements",
-             nlohmann::json::array({{{"id", "a1"},
-                                     {"name", "Default"},
-                                     {"order", "TH1 v1"},
-                                     {"chips", {{"TH1", {{"main", {{"song", {{"bg", "lib-dusk"}}}}}}}}}}})}}};
+        .theme_map = seventhslide::test::chip_pack("TH1 v1", {{"TH1", {{"bg", "lib-dusk"}}}}, "main")};
     auto copy = seventhslide::signage::copy_for_program(
         seventhslide::model::k_item_type_song, song.to_json(),
         {library_main}, made.outputs);

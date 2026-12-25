@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "session_stacks.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -75,10 +76,7 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
     seventhslide::test::set_look(oc, {{"font_family", "Liberation Sans"}, {"font_size", 64}, {"show_bible_text", true}});
     (void)seventhslide::theme::seed_default_themes(oc);
     session.set_outputs({oc});
-    auto stacks = session.stack_defs();
-    const auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(lobby.ok);
-    session.set_stacks(stacks, session.type_defaults());
+    const auto lobby = seventhslide::test::add_stack(session, "Lobby", "info");
 
     seventhslide::model::Song song;
     song.title = "A Mighty Fortress Is Our God";
@@ -96,7 +94,7 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
     bible.ref = "John 3:16-17";
     bible.verses = {{16, "For God so loved the world, that he gave his only begotten Son."},
                     {17, "For God sent not his Son into the world to condemn the world."}};
-    session.play_bible(bible, lobby.id);
+    session.play_bible(bible, lobby);
     auto frame = session.scene_frame(oc.id);
     REQUIRE(frame.has_value());
     REQUIRE(frame->stacked_below.size() == 1);
