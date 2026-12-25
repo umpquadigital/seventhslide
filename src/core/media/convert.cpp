@@ -83,6 +83,10 @@ constexpr std::uint32_t codec_set(std::initializer_list<Codec> list)
 
 constexpr std::uint32_t k_any_codec = ~std::uint32_t{0};
 
+/// The codecs whose encoders refuse an odd side in the 4:2:0 they are given.
+constexpr std::uint32_t k_even_sided =
+    codec_set({VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1});
+
 template <typename Codec>
 constexpr bool holds(std::uint32_t set, Codec codec)
 {
@@ -403,6 +407,10 @@ std::vector<std::string> video_args(const VideoConvert& choice, const MediaProbe
         if (const auto filter = scale_filter(choice.height, choice.exact_height, source, true);
             !filter.empty()) {
             push(args, {"-vf", filter});
+        } else if (holds(k_even_sided, codec)
+                   && (source.width % 2 != 0 || source.height % 2 != 0)) {
+            // A row or column less, rather than the whole picture scaled.
+            push(args, {"-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2"});
         }
         if (choice.fps > 0) {
             push(args, {"-r", std::to_string(choice.fps)});
