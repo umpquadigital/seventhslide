@@ -40,8 +40,7 @@ class ToolsController;
 
 class PowerPointController : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("The session owns PowerPoint imports: session.powerPoint")
+    QML_ANONYMOUS
 
     /// PowerPoint is installed here, so a presentation can be brought in.
     Q_PROPERTY(bool available READ available CONSTANT)

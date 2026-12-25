@@ -38,8 +38,7 @@ class ToolsController;
 
 class DownloadController : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("The session owns downloads: session.download")
+    QML_ANONYMOUS
 
     /// Every download that has not finished, in order: ``id``, ``title``,
     /// ``running`` (false while it waits its turn), ``progress`` (0 to 1).

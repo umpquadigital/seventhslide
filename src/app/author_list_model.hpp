@@ -28,7 +28,6 @@ public:
         /// The author's credits, ``[{type, lang}]``.
         CreditsRole,
     };
-    Q_ENUM(Roles)
 
     using PickedRowsModel::PickedRowsModel;
 

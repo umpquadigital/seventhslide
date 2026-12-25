@@ -33,7 +33,6 @@ public:
         /// The tune the book sets it to.
         TuneRole,
     };
-    Q_ENUM(Roles)
 
     using PickedRowsModel::PickedRowsModel;
 

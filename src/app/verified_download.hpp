@@ -74,7 +74,6 @@ public:
         /// Not the file: another digest, or longer than ``max_bytes``.
         mismatch,
     };
-    Q_ENUM(Outcome)
 
     VerifiedDownload(QNetworkAccessManager& network, Spec spec, QObject* parent = nullptr);
     /// One still running is stopped, and its part file removed.
