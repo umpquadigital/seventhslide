@@ -299,8 +299,8 @@ TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
         return n;
     };
     REQUIRE(open_pickers() == 0);
-    // Picked on the Design tab, whose swatch the picker opens under.
-    REQUIRE(editor.state->setProperty("ribbonTab", QStringLiteral("design")));
+    // Picked on the Slide tab, whose swatch the picker opens under.
+    REQUIRE(editor.state->setProperty("ribbonTab", QStringLiteral("slide")));
     QTest::qWait(0);
     REQUIRE(QMetaObject::invokeMethod(editor.state, "applySlideBgKind",
                                       Q_ARG(QVariant, QStringLiteral("color"))));
