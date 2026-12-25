@@ -16,7 +16,7 @@
 //      the GUI thread and in one transaction, the folders, the files, the
 //      items and the service are made; a failure leaves none of them. Fonts
 //      go to the font controller afterwards, only for slots the library has
-//      no face in, and it waits as it does while something is live.
+//      no face in; text is drawn in them once nothing is live.
 //
 // Nothing the library already has is changed. Each request reports once,
 // on ``fileRead`` or ``importFinished``; a library closed or switched while

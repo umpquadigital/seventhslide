@@ -8,7 +8,8 @@
 //
 // A font changing under text changes how it wraps, so nothing that lays text out
 // again happens while something is live: a sync bringing fonts and files that
-// finish being added all wait (``retry_waiting``). The page adds and removes
+// finish being added all wait (``retry_waiting``). An import's go in the library
+// at once, and only text waits to be drawn in them. The page adds and removes
 // nothing while something is live.
 //
 // Files being added are read, checked and written on a worker: a collection can
@@ -143,10 +144,12 @@ public:
     /// face in its slot, as its file says when it is added
     /// (``FontStore::add_checked``'s ``keep_occupied``), so what the library
     /// shows is never changed. While another add is under way it waits its
-    /// turn; while something is live it waits, as every add does. ``hold``
-    /// keeps the files there (an import's unpacked copies) until this add is
-    /// done with them, however it ends. Nothing is added to a library this
-    /// computer may not write to, or once the library closes. No
+    /// turn, even behind one of the page's that waits for nothing to be live.
+    /// While something is live the faces go in all the same, so that a library
+    /// closed or a program quit meanwhile has them; text is drawn in them once
+    /// nothing is. ``hold`` keeps the files there (an import's unpacked copies)
+    /// until this add is done with them, however it ends. Nothing is added to a
+    /// library this computer may not write to, or once the library closes. No
     /// ``addFinished`` tells of it: that is for the Fonts page's own files.
     /// The import has reported by then, so ``errorOccurred`` says how many
     /// could not be added to the open library, and why.
@@ -233,7 +236,7 @@ private:
     std::set<std::filesystem::path> files_tried_;
     /// Files changed under the same rows: what Qt holds of them is out of date.
     bool files_changed_ = false;
-    /// Files finished while something was live.
+    /// The page's files, finished while something was live.
     std::optional<std::vector<AddingFile>> adding_waiting_;
     /// Which library's open: files arriving for another are taken back.
     std::uint64_t generation_ = 0;
