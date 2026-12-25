@@ -121,15 +121,13 @@ bool SrtSink::stream_at(QSize size)
     return true;
 }
 
-bool SrtSink::on_resize(QSize size)
+void SrtSink::on_resize(QSize size)
 {
     // The encoder and the stream's header are fixed at a size: start again.
-    if (!stream_at(size)) {
-        return false;
+    if (stream_at(size)) {
+        set_output_size(size);
+        mark_dirty();
     }
-    set_output_size(size);
-    mark_dirty();
-    return true;
 }
 
 void SrtSink::on_frame_rate()

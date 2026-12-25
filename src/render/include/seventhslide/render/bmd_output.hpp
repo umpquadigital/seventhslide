@@ -41,7 +41,7 @@ void bmd_audio_pack(const float* in, std::size_t samples, std::int32_t* out) noe
  * Unlike NDI, a DeckLink output is locked to a broadcast video mode rather than
  * carrying the canvas size per frame. The mode is chosen by the operator and
  * the canvas is letterboxed into its raster, so ``negotiate_size`` returns the
- * mode and ``on_resize`` refuses: a canvas change must never drop a live SDI
+ * mode and ``on_resize`` does nothing: a canvas change must never drop a live SDI
  * feed mid-service.
  *
  * Threading: ``DisplayVideoFrameSync`` can block until the frame is displayed,
@@ -107,7 +107,7 @@ protected:
     bool on_start(QSize size) override;
     void on_stop() override;
     void deliver(const QImage& image, bool changed) override;
-    bool on_resize(QSize size) override;
+    void on_resize(QSize size) override;
     [[nodiscard]] QSize negotiate_size(QSize want) const override;
     [[nodiscard]] QColor letterbox_color() const override;
     [[nodiscard]] std::chrono::nanoseconds tick_interval() const override;

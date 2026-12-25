@@ -237,9 +237,9 @@ void VirtualCameraSink::on_stop()
     yuyv_.clear();
 }
 
-bool VirtualCameraSink::on_resize(QSize size)
+void VirtualCameraSink::on_resize(QSize size)
 {
-    return configure_format(size);
+    (void)configure_format(size);
 }
 
 void VirtualCameraSink::on_frame_rate()

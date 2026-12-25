@@ -339,13 +339,10 @@ std::chrono::nanoseconds BmdSink::tick_interval() const
     return active_mode().tick_interval();
 }
 
-bool BmdSink::on_resize(QSize size)
+void BmdSink::on_resize(QSize /*size*/)
 {
-    // The mode is fixed for the life of the output. Refusing keeps the
-    // previous format rather than dropping the feed out from under a live
-    // audience - see OffscreenSink::follow_size.
-    Q_UNUSED(size);
-    return false;
+    // The mode is fixed for the life of the output: it keeps its format
+    // rather than dropping the feed out from under a live audience.
 }
 
 bool BmdSink::on_start(QSize size)
