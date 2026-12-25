@@ -97,7 +97,7 @@
 .col-left.collapsed-top:not(.collapsed-bottom) .left-panel-bottom,
 .col-left.collapsed-bottom:not(.collapsed-top) .left-panel-top { flex: 1 1 auto; }
 
-/* A panel's title bar (DockTitleBar): a press collapses the panel. */
+/* A panel's title bar (DockPanel): a press collapses the panel. */
 .dock-title {
   flex: 0 0 auto;
   display: flex;

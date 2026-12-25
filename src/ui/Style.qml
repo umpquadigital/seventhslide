@@ -713,7 +713,7 @@ QtObject {
 
     // The main page: flat panels docked round the Controller, and
     // the bar along the bottom.
-    /// The title bar of each docked panel (DockTitleBar), its rule included.
+    /// The title bar of each docked panel (DockPanel), its rule included.
     readonly property int dockHeaderH: 36
     readonly property color dockHeaderBg: style.headerBg
     /// A panel's title bar under the pointer: pressing it collapses the panel
