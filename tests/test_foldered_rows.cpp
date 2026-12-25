@@ -96,7 +96,7 @@ TEMPLATE_TEST_CASE("A library's rows are filed in its folders, and filing leaves
     const auto other = repo.folders().create("Other");
 
     // Into a folder, each at its end, all at once.
-    CHECK(repo.move_items({ids[2], ids[0]}, outer) == 2);
+    repo.move_items({ids[2], ids[0]}, outer);
     CHECK(names_in<Kind>(repo, outer) == std::vector<std::string>{"Charlie", "Alpha"});
     CHECK(names_in<Kind>(repo, std::nullopt) == std::vector<std::string>{"Bravo", "Delta"});
     REQUIRE(repo.move_item(ids[1], inner));

@@ -53,7 +53,8 @@ struct PreviewSession {
         auto defaults = session.type_defaults();
         defaults.for_type("image") = lobby_id;
         session.set_stacks(stacks, defaults);
-        REQUIRE(session.set_preview_stacks({main_id}));
+        session.set_preview_stacks({main_id});
+        REQUIRE(session.preview_stack_ids().contains(main_id));
     }
 
     [[nodiscard]] StackRuntime& program() { return *session.runtime({main_id}); }
@@ -292,9 +293,9 @@ TEST_CASE("A Preview's blank goes with what is cued", "[session][preview]")
     REQUIRE(session.clear_stack(t.main_id));
     CHECK_FALSE(session.stack_is_blank(t.main_id));
     CHECK(session.preview_is_blank(t.main_id));
-    REQUIRE(session.set_preview_stacks({}));
+    session.set_preview_stacks({});
     CHECK_FALSE(session.preview_is_blank(t.main_id));
-    REQUIRE(session.set_preview_stacks({t.main_id}));
+    session.set_preview_stacks({t.main_id});
     CHECK_FALSE(session.preview_is_blank(t.main_id));
 
     // Turning it off always works, and Clear blank and freeze lifts it.
@@ -531,7 +532,8 @@ TEST_CASE("The service's selected row is what is live; its actions run at the ta
 
     // Something cued on the picture's stack is left alone: the picture goes
     // live past it.
-    REQUIRE(session.set_preview_stacks({t.main_id, t.lobby_id}));
+    session.set_preview_stacks({t.main_id, t.lobby_id});
+    REQUIRE(session.preview_stack_ids().contains(t.lobby_id));
     session.play_song(song("Cued on Lobby", 1), t.lobby_id);
     session.set_focused_stack_id(t.main_id);
 
@@ -612,7 +614,7 @@ TEST_CASE("A cued place survives a rebuild and an edit of its row", "[session][p
     auto edited = song_item(1, "First");
     edited.data["lyrics"] = "---[Verse:1]---\nFirst one\n[---][---]\nFirst two, edited\n";
     session.replace_service_items({edited});
-    REQUIRE(session.refresh_service_item(1));
+    session.refresh_service_item(1);
     CHECK(t.preview().player().line_cursor() == 1);
     CHECK(t.preview().song().lyrics.find("edited") != std::string::npos);
 }
@@ -673,8 +675,8 @@ TEST_CASE("A cued row made another kind of item loads anew, still cued",
     session.replace_service_items(clips);
 
     // Cued, nothing starts by landing in a Preview; live, it plays as sent.
-    REQUIRE(session.refresh_service_item(1));
-    REQUIRE(session.refresh_service_item(2));
+    session.refresh_service_item(1);
+    session.refresh_service_item(2);
     CHECK(t.preview().content_kind() == ContentKind::Video);
     CHECK_FALSE(t.preview().playback().is_playing);
     CHECK(t.program().content_kind() == ContentKind::Video);
@@ -682,10 +684,10 @@ TEST_CASE("A cued row made another kind of item loads anew, still cued",
 
     // Where videos wait for Play, so does the one live.
     session.replace_service_items({song_item(1, "Cued"), song_item(2, "Live")});
-    REQUIRE(session.refresh_service_item(2));
+    session.refresh_service_item(2);
     session.set_autoplay_videos(false);
     session.replace_service_items(clips);
-    REQUIRE(session.refresh_service_item(2));
+    session.refresh_service_item(2);
     CHECK(t.program().content_kind() == ContentKind::Video);
     CHECK_FALSE(t.program().playback().is_playing);
 }

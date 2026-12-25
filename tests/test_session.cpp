@@ -928,15 +928,13 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     REQUIRE(session.preview_stack_ids().empty());
 
     // An id naming no stack is passed over.
-    CHECK(session.set_preview_stacks({main_id, "no such stack"}));
+    session.set_preview_stacks({main_id, "no such stack"});
     CHECK(session.preview_stack_ids() == std::set<std::string, std::less<>>{main_id});
     const auto* preview = session.runtime({main_id, StackSide::Preview});
     REQUIRE(preview != nullptr);
     CHECK(preview->id == main_id);
     CHECK_FALSE(preview->occupied());
     CHECK(session.runtime({lower.id, StackSide::Preview}) == nullptr);
-    // The same again changes nothing.
-    CHECK_FALSE(session.set_preview_stacks({main_id}));
 
     // Something live and something cued. The outputs show only the live one.
     Song song;
@@ -950,6 +948,10 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     session.play_song(song, main_id);
     REQUIRE(stack->preview->occupied());
     REQUIRE(session.occupied_stacks().size() == 1);
+    // The same again changes nothing.
+    session.set_preview_stacks({main_id});
+    REQUIRE(stack->preview);
+    CHECK(stack->preview->occupied());
 
     // The stack list edited: the stack kept keeps its Preview and what is
     // cued in it; one added has none.
@@ -960,7 +962,7 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     CHECK(session.runtime({added.id, StackSide::Preview}) == nullptr);
 
     // Taken away, what was cued goes with it; what is live stays.
-    CHECK(session.set_preview_stacks({lower.id}));
+    session.set_preview_stacks({lower.id});
     CHECK(session.preview_stack_ids() == std::set<std::string, std::less<>>{lower.id});
     CHECK(session.runtime({main_id, StackSide::Preview}) == nullptr);
     CHECK(session.find_stack(main_id)->program.occupied());
@@ -1300,7 +1302,7 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
 
     // Cued in the Lobby's Preview, the take leaves the rundown alone too,
     // and the row's actions do not run.
-    REQUIRE(session.set_preview_stacks({lobby.id}));
+    session.set_preview_stacks({lobby.id});
     const auto cued = session.send_service_item_to(2, lobby.id);
     REQUIRE(cued);
     CHECK(cued->side == StackSide::Preview);
@@ -1601,7 +1603,8 @@ TEST_CASE("Each video or audio item is one instance while it stays", "[session][
     REQUIRE(served != 0);
     item.data["title"] = "Hymn";
     session.replace_service_items({item});
-    REQUIRE(session.refresh_service_item(7));
+    session.refresh_service_item(7);
+    REQUIRE(bed->media().data.at("title") == "Hymn");
     REQUIRE(bed->media_instance() == served);
 
     // Anything else has none.
@@ -1972,6 +1975,6 @@ TEST_CASE("An edit of whether a playing video loops reaches its frame", "[sessio
     REQUIRE_FALSE(session.scene_frames().at(0).video->loop);
     row.data["loop"] = true;
     session.replace_service_items({row});
-    REQUIRE(session.refresh_service_item(7));
+    session.refresh_service_item(7);
     CHECK(session.scene_frames().at(0).video->loop);
 }

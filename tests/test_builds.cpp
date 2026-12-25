@@ -731,7 +731,7 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
 
     // Nor is what is live the showing of the same item cued beside it.
     const std::string stack = session.focused_stack_id();
-    REQUIRE(session.set_preview_stacks({stack}));
+    session.set_preview_stacks({stack});
     session.play_freeform(live, stack, seventhslide::session::Land::Live);
     session.play_freeform(live, stack);
     const auto live_run = session.object_videos().front().video.run;

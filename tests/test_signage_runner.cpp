@@ -307,13 +307,13 @@ TEST_CASE("A video switched between To the end and a set time loops, or stops, w
     // Its copy edited in place, as the schedule reloads it.
     show.entries[0].entry.speed_ms = 30 * k_second;
     show.publish();
-    (void)show.session.refresh_service_item(1);
+    show.session.refresh_service_item(1);
     show.drive(2 * k_second);
     CHECK(stack->program.playback().loop);
     CHECK(stack->program.media_instance() == instance);
     show.entries[0].entry.speed_ms = 0;
     show.publish();
-    (void)show.session.refresh_service_item(1);
+    show.session.refresh_service_item(1);
     show.drive(3 * k_second);
     CHECK_FALSE(stack->program.playback().loop);
     CHECK(stack->program.media_instance() == instance);

@@ -738,7 +738,8 @@ TEST_CASE("A section with nothing to play does not start", "[session][section]")
 TEST_CASE("A section plays live past a stack's Preview", "[session][section][preview]")
 {
     Show show;
-    REQUIRE(show.session.set_preview_stacks({show.main}));
+    show.session.set_preview_stacks({show.main});
+    REQUIRE(show.session.preview_stack_ids().contains(show.main));
     show.open({divider(1), song(2, 1), song(3, 1)});
     REQUIRE(show.start(1));
     CHECK(show.on(show.main) == 2);

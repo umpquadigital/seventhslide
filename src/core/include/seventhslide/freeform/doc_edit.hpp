@@ -286,8 +286,7 @@ using DeckCanvases = std::map<std::string, geom::CanvasSize, std::less<>>;
 bool resize_output_deck(Document& doc, std::string_view output_id, geom::CanvasSize canvas);
 
 /// ``fit_deck_to_canvas`` for every deck whose output is in ``canvases``.
-/// Returns true when any deck moved.
-bool fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases);
+void fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases);
 
 /// True when ``fit_decks_to_canvases`` would move nothing: every deck whose
 /// output is in ``canvases`` is already on that canvas, or the canvas is not

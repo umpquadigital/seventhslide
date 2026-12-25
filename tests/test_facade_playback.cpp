@@ -2287,7 +2287,7 @@ TEST_CASE("A playing item told to loop, or whose file is gone, plays on from whe
     auto data = item.data;
     data["loop"] = true;
     REQUIRE(session.patch_service_item_data(*item.item_id, data));
-    REQUIRE(session.refresh_service_item(*item.item_id));
+    session.refresh_service_item(*item.item_id);
     const double at = player->position_sec();
     playback->sync_backends();
     CHECK(player->position_sec() > at - 0.5);

@@ -28,8 +28,8 @@ bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> 
     return q.numRowsAffected() > 0;
 }
 
-int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
-                                   std::optional<std::int64_t> folder_id)
+void FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
+                                    std::optional<std::int64_t> folder_id)
 {
     Transaction tx(db_);
     NextOrder next(db_, {table_, "sort_order", "folder_id", folder_id});
@@ -37,14 +37,11 @@ int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
                           QStringLiteral("UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?")
                               .arg(sql_text(table_)),
                           "move " + noun_);
-    int moved = 0;
     for (const auto id : ids) {
         exec(update, {sql_id(folder_id), static_cast<qint64>(next()), static_cast<qint64>(id)},
              "move " + noun_);
-        moved += update.numRowsAffected() > 0 ? 1 : 0;
     }
     tx.commit();
-    return moved;
 }
 
 void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,

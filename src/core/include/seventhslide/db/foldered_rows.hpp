@@ -38,8 +38,8 @@ public:
     /// when there is no such row.
     bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id);
     /// Every row of ``ids`` into ``folder_id``, at its end in that order, all
-    /// or none. Returns how many there were.
-    int move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder_id);
+    /// or none.
+    void move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder_id);
     /// The rows of ``folder_id`` (nullopt = the root) in this order; only
     /// those that move are written (``list_order.hpp``).
     void reorder_items(std::optional<std::int64_t> folder_id,

@@ -125,8 +125,7 @@ public:
     /// other stack loses its own, with whatever was cued in it. Ids naming no
     /// stack are passed over. This computer's choice (library::ConsoleStore),
     /// so a stack the library adds later has none until it is given one.
-    /// True when any stack gained or lost a Preview.
-    bool set_preview_stacks(const std::set<std::string, std::less<>>& stack_ids);
+    void set_preview_stacks(const std::set<std::string, std::less<>>& stack_ids);
     /// The ids of the stacks with a Preview.
     [[nodiscard]] std::set<std::string, std::less<>> preview_stack_ids() const;
 
@@ -223,8 +222,8 @@ public:
     /// Re-show the edited content of rundown item ``item_id`` on every stack
     /// currently showing it, keeping each stack's place. A row made another
     /// kind of item loads anew, and in a Preview is cued as anything sent
-    /// there is. Returns true if any stack was showing it.
-    bool refresh_service_item(std::int64_t item_id);
+    /// there is.
+    void refresh_service_item(std::int64_t item_id);
     /// Re-show a library Freeform that was just saved on every stack playing
     /// that library item (``content.library_id``), keeping each stack's place.
     /// Stacks showing other content, including rundown snapshots of the same
