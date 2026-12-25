@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <string_view>
-#include <vector>
 
 namespace seventhslide::signage {
 namespace {
@@ -53,13 +52,11 @@ bool is_due(const PlanEntry& entry, Instant now) noexcept
 Plan plan(const PlanInput& input)
 {
     Plan out;
-    std::vector<std::string> stacks;
-    for (const auto& e : input.entries) {
-        if (std::ranges::find(stacks, e.stack_id) == stacks.end()) {
-            stacks.push_back(e.stack_id);
+    for (const auto& entry : input.entries) {
+        const auto& stack_id = entry.stack_id;
+        if (out.stacks.contains(stack_id)) {
+            continue;
         }
-    }
-    for (const auto& stack_id : stacks) {
         StackState state;
         if (const auto it = input.stacks.find(stack_id); it != input.stacks.end()) {
             state = it->second;

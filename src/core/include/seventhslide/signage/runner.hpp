@@ -105,8 +105,6 @@ public:
     /// before, and forget what it did.
     void stop();
 
-    /// What each stack is doing.
-    [[nodiscard]] const StackStates& states() const noexcept { return states_; }
     /// The entries that did not play, or stopped, by id: one not ready while
     /// it is due and not ready, one that failed until it next plays.
     [[nodiscard]] const std::map<std::int64_t, EntryProblem>& problems() const noexcept
@@ -117,20 +115,22 @@ public:
     /// session's rundown on the stack it plays on, with its times.
     [[nodiscard]] std::vector<PlanEntry> plan_entries() const;
 
+    // ---- For tests ----
+    /// What each stack is doing.
+    [[nodiscard]] const StackStates& states() const noexcept { return states_; }
+
 private:
     /// The timing of entry ``id``; null when it has none.
     [[nodiscard]] const EntryTiming* timing(std::int64_t id) const;
-    /// How stack ``stack_id`` steps while entry ``id`` of ``item_type``
-    /// plays at ``speed_ms``.
-    [[nodiscard]] static session::AutoAdvanceState pacing(std::string_view item_type,
-                                                          std::int64_t speed_ms);
+    /// How a stack steps while an entry plays at ``speed_ms``.
+    [[nodiscard]] static session::AutoAdvanceState pacing(std::int64_t speed_ms);
     /// Whether entry ``id``'s turn on stack ``stack_id`` is over at ``now``.
     [[nodiscard]] bool turn_over(const std::string& stack_id,
                                  std::int64_t id,
                                  Instant now,
                                  const Probe& probe);
     /// Put entry ``id`` live on stack ``stack_id``. It is one the plan picked,
-    /// so it has a row and a timing.
+    /// so it has a row, a timing and a pace.
     void land(const std::string& stack_id, std::int64_t id);
     void clear(const std::string& stack_id);
     /// The nearest entry before ``id`` as last planned that ``entries`` still

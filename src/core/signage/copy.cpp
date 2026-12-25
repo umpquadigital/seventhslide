@@ -125,11 +125,7 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
     }
     const auto sources = pick_sources(library_outputs, program_outputs);
     for (auto& arrangement : *arrangements) {
-        auto* chips = json::member(arrangement, "chips");
-        if (chips == nullptr) {
-            continue;
-        }
-        for (auto& chip : *chips) {
+        for (auto& chip : arrangement["chips"]) {
             chip = program_chip(chip, sources, program_outputs);
         }
     }
