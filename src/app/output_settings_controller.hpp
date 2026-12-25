@@ -76,7 +76,7 @@ public:
     /// Delete output (not the last). Empty = ok.
     Q_INVOKABLE [[nodiscard]] QString deleteOutput(const QString& output_name);
     /// Absolute reorder by names (must list every output once). Empty = ok.
-    Q_INVOKABLE [[nodiscard]] QString reorderOutputs(const QVariantList& ordered_names);
+    Q_INVOKABLE [[nodiscard]] QString reorderOutputs(const QStringList& ordered_names);
     /// Switch an output on or off on this computer. Off, it keeps its
     /// settings, themes and destinations, and is left out of the show: nothing
     /// is built or painted for it. Not the last one on. Empty = ok.

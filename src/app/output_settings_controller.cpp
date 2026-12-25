@@ -100,10 +100,10 @@ try {
         edited.canvas_height = field("canvasHeight").toInt();
     }
     if (fields.contains(QStringLiteral("enabledStackIds"))) {
-        edited.enabled_stack_ids = ids_from_list(field("enabledStackIds").toList());
+        edited.enabled_stack_ids = ids_from_list(field("enabledStackIds").toStringList());
     }
     if (fields.contains(QStringLiteral("disabledContentTypes"))) {
-        edited.disabled_content_types = ids_from_list(field("disabledContentTypes").toList());
+        edited.disabled_content_types = ids_from_list(field("disabledContentTypes").toStringList());
     }
     if (fields.contains(QStringLiteral("exemptFromGlobalBlank"))) {
         edited.exempt_from_global_blank = field("exemptFromGlobalBlank").toBool();
@@ -318,7 +318,7 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString OutputSettingsController::reorderOutputs(const QVariantList& ordered_names)
+QString OutputSettingsController::reorderOutputs(const QStringList& ordered_names)
 try {
     if (const auto why = model::reorder_outputs(session_.outputs(), ids_from_list(ordered_names)); !why.empty()) {
         return QString::fromStdString(why);

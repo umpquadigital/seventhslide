@@ -365,7 +365,7 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString StackController::reorderStacks(const QVariantList& ordered_ids)
+QString StackController::reorderStacks(const QStringList& ordered_ids)
 try {
     const auto ids = ids_from_list(ordered_ids);
     auto stacks = setup_.stacks();

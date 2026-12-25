@@ -44,18 +44,6 @@ namespace seventhslide::app {
     return out;
 }
 
-/// The same from a JS array, which reaches C++ as a QVariantList; each entry
-/// is read as text (a number becomes its digits).
-[[nodiscard]] inline std::vector<std::string> ids_from_list(const QVariantList& ids)
-{
-    std::vector<std::string> out;
-    out.reserve(static_cast<std::size_t>(ids.size()));
-    for (const auto& id : ids) {
-        out.push_back(id.toString().toStdString());
-    }
-    return out;
-}
-
 /// Record ids handed over from QML, in order; null when any entry is not a
 /// non-negative integer.
 [[nodiscard]] inline std::optional<std::vector<std::int64_t>> parse_id_list(const QVariantList& raw)
