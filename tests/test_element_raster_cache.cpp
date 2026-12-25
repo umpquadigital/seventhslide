@@ -11,6 +11,7 @@
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/canvas_fit.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
@@ -278,6 +279,39 @@ TEST_CASE("Translucent painting draws live", "[render][retained]")
     painter.end();
     REQUIRE(rasters.size() == 0);
     REQUIRE(rasters.misses() == 0);
+}
+
+TEST_CASE("A picture on a side that moves keeps no raster, on one that stays it does",
+          "[render][retained]")
+{
+    using seventhslide::model::TransitionType;
+    Fixture f;
+    // A picture in the media area, painted live on every frame of a change.
+    sc::SceneFrame frame;
+    frame.mode = sc::SceneMode::Image;
+    frame.image.emplace();
+    frame.image->url = "/static/images/photo.png";
+    frame.image->area = {true, 0, 0, 1920, 1080};
+    ScenePresentation pres = ScenePresentation::still(frame);
+    pres.outgoing = &frame;
+    const auto kept = [&](TransitionType type) {
+        ElementRasterCache rasters;
+        SceneResources res = f.res;
+        res.rasters = &rasters;
+        pres.content_type = type;
+        for (const double progress : {0.31, 0.47}) {
+            pres.content_progress = progress;
+            (void)seventhslide::render::render_scene_presentation_image(pres, 1920, 1080,
+                                                                        QColor(Qt::black), res);
+        }
+        return rasters.size();
+    };
+    CHECK(kept(TransitionType::Push) == 0);
+    // One side of a cover and of a reveal stays where it is, both of a wipe do
+    // (the same picture here, so one raster).
+    CHECK(kept(TransitionType::Cover) == 1);
+    CHECK(kept(TransitionType::Reveal) == 1);
+    CHECK(kept(TransitionType::Wipe) == 1);
 }
 
 TEST_CASE("Rasters no longer drawn age out, within a byte budget", "[render][retained]")

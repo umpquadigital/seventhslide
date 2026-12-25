@@ -511,7 +511,8 @@ void paint_moving(QPainter& painter,
         }
         FrameSide live = incoming ? in : out;
         if (!place.transform.isIdentity()) {
-            // Somewhere new each frame: effects kept would be used once.
+            // Somewhere new each frame: what is kept would be used once.
+            live.ctx.rasters = nullptr;
             live.ctx.effects = nullptr;
         }
         std::size_t run = incoming ? outgoing_runs : 0;
