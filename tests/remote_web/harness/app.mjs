@@ -149,11 +149,7 @@ export class App {
 
   /** The log's last lines. */
   logTail() {
-    try {
-      return fs.readFileSync(this.logPath, 'utf8').split('\n').slice(-40).join('\n');
-    } catch {
-      return '(no log)';
-    }
+    return fs.readFileSync(this.logPath, 'utf8').split('\n').slice(-40).join('\n');
   }
 }
 

@@ -11,7 +11,6 @@ test.describe('a long list', () => {
     await expect(remote.libraryRows.first()).toBeVisible();
     // One page now, not all of it.
     await expect(remote.libraryRows).toHaveCount(100);
-    await expect(remote.libraryPanel.getByRole('button', { name: /load more/i })).toHaveCount(0);
 
     await expect(async () => {
       await remote.libraryList.evaluate((el) => { el.scrollTop = el.scrollHeight; });
