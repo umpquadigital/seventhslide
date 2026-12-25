@@ -156,7 +156,6 @@ ModalWindow {
         root.ends.load(entry.endsAt)
         root.errorText = ""
         root.open = true
-        root.forceActiveFocus()
     }
 
     function hasChanges() {
