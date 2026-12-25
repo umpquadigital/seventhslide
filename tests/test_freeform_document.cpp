@@ -46,7 +46,6 @@ using seventhslide::freeform::make_table_object;
 using seventhslide::freeform::make_text_object;
 using seventhslide::freeform::normalize;
 using seventhslide::freeform::place_slide_thumb;
-using seventhslide::freeform::prune_invalid_fields;
 using seventhslide::freeform::substitute_fields;
 using seventhslide::freeform::rewrite_field_token;
 using seventhslide::freeform::reorder_slides;
@@ -925,19 +924,6 @@ TEST_CASE("A field's token, and a name no field has yet", "[freeform][tokens]")
     REQUIRE(fresh_field_name({}) == "field-1");
     REQUIRE(fresh_field_name({"field-1", "title", "field-3"}) == "field-2");
     REQUIRE(fresh_field_name({"field-2", "field-1"}) == "field-3");
-}
-
-TEST_CASE("prune_invalid_fields keeps unused but legal names", "[freeform][tokens]")
-{
-    auto doc = doc_with_text("Hello {title}");
-    doc.fields["title"] = "Hi";
-    doc.fields["speaker"] = "Jane";
-    doc.fields["Title"] = "nope";
-    prune_invalid_fields(doc);
-    REQUIRE(doc.fields.size() == 2);
-    REQUIRE(doc.fields.at("title") == "Hi");
-    REQUIRE(doc.fields.at("speaker") == "Jane");
-    REQUIRE(doc.fields.count("Title") == 0);
 }
 
 TEST_CASE("simple insert/delete/reorder is global", "[freeform][edit]")

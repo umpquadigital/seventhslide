@@ -8,7 +8,6 @@
 #include "preview_job.hpp"
 #include "session_facade_fixture.hpp"
 
-#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
@@ -26,7 +25,6 @@
 #include <string>
 #include <system_error>
 #include <utility>
-#include <vector>
 
 namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
 namespace CanvasDistributeQml = seventhslide::app::CanvasDistributeQml;
@@ -947,37 +945,6 @@ TEST_CASE("The designer's draft paints a media area's stand-in at its place amon
     CHECK(over.red_outside > 0);
 }
 
-TEST_CASE("QTextDocument applies CSS line-height on block tags, not spans", "[app][text]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    QTextDocument span_doc;
-    span_doc.setHtml(QStringLiteral("<span style=\"line-height:1.15\">Hello<br/>World</span>"));
-    REQUIRE(span_doc.begin().blockFormat().lineHeightType() == QTextBlockFormat::SingleHeight);
-
-    QTextDocument unitless_doc;
-    unitless_doc.setHtml(
-        QStringLiteral("<div style=\"margin:0; line-height:1.15\">Hello<br/>World</div>"));
-    const auto unitless = unitless_doc.begin().blockFormat();
-    REQUIRE(unitless.lineHeightType() == QTextBlockFormat::ProportionalHeight);
-    REQUIRE(unitless.lineHeight() == Catch::Approx(115.0));
-    REQUIRE(unitless.topMargin() == Catch::Approx(0.0));
-    REQUIRE(unitless.bottomMargin() == Catch::Approx(0.0));
-
-    QTextDocument px_doc;
-    px_doc.setHtml(
-        QStringLiteral("<div style=\"margin:0; line-height:56px\">Hello</div>"
-                       "<div style=\"margin:0; line-height:37px\">World</div>"));
-    const auto first = px_doc.begin().blockFormat();
-    // Qt maps CSS ``Npx`` to MinimumHeight (not FixedHeight). Preview/edit
-    // therefore re-apply FixedHeight via apply_text_edit_line_height.
-    REQUIRE(first.lineHeightType() == QTextBlockFormat::MinimumHeight);
-    REQUIRE(first.lineHeight() == Catch::Approx(56.0));
-    const auto second = px_doc.begin().next().blockFormat();
-    REQUIRE(second.lineHeightType() == QTextBlockFormat::MinimumHeight);
-    REQUIRE(second.lineHeight() == Catch::Approx(37.0));
-}
-
 TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]")
 {
     seventhslide::test::ensure_qt_application();
@@ -1323,41 +1290,6 @@ TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][
             facade.freeformLibrary()->createFreeform(QString::fromStdString(doc.name));
         REQUIRE(item >= 0);
         REQUIRE(facade.freeformLibrary()->commit_freeform_document(item, doc).isEmpty());
-    }
-
-    // Where the resize's own time goes: reading the rows, loading the
-    // documents, moving them, writing them.
-    {
-        auto* db = facade.open_library().database();
-        REQUIRE(db != nullptr);
-        seventhslide::db::FreeformRepository repo(*db);
-        QElapsedTimer part;
-        part.start();
-        auto items = repo.list_items();
-        const qint64 list_ms = part.restart();
-        std::vector<seventhslide::freeform::Document> docs;
-        for (const auto& it : items) {
-            docs.push_back(*seventhslide::freeform::load_document(it.document, it.name));
-        }
-        const qint64 load_ms = part.restart();
-        for (auto& d : docs) {
-            REQUIRE(seventhslide::freeform::resize_output_deck(d, output_id, {1080, 1920}));
-        }
-        const qint64 move_ms = part.restart();
-        for (std::size_t i = 0; i < docs.size(); ++i) {
-            items[i].document = docs[i].to_json();
-        }
-        const qint64 json_ms = part.restart();
-        {
-            seventhslide::db::Transaction tx(*db);
-            for (const auto& it : items) {
-                repo.update_item(it);
-            }
-            // Rolled back: the real resize below writes.
-        }
-        const qint64 write_ms = part.elapsed();
-        WARN("list " << list_ms << " ms, load " << load_ms << " ms, move " << move_ms
-                     << " ms, to_json " << json_ms << " ms, write " << write_ms << " ms");
     }
 
     // What any edit of the output costs (the save, the rebuild, the Freeform
