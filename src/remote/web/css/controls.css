@@ -2,8 +2,9 @@
    switch, AppMenu, the empty-list note and the toasts. */
 
 /* --- Buttons (AppButton) ---------------------------------------------------
-   .btn is neutral; -primary, -ghost and -danger are its roles; .is-blank and
-   .is-freeze its lit states; -compact and -command its sizes. */
+   .btn is neutral; -primary is its one role, and .is-on looks the same;
+   .is-blank and .is-freeze are its lit states; -compact and -command its
+   sizes; -icon is one with a glyph alone. */
 .btn {
   position: relative;
   display: inline-flex;
