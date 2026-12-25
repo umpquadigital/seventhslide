@@ -626,7 +626,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     REQUIRE(video_folders.size() == 1);
     CHECK(video_folders[0].name == "Sunday 30 November");
     // The pictures too, in the rows' order.
-    const auto folders = to.media_repo()->folders(MediaKind::Image).list();
+    const auto folders = to.media_repo()->folders(MediaKind::Image).children(std::nullopt);
     REQUIRE(folders.size() == 1);
     CHECK(folders[0].name == "Sunday 30 November");
     const auto pictures = to.media_repo()->list_folder_items(MediaKind::Image, *folders[0].id);
@@ -1024,7 +1024,7 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     CHECK(rows[1].data["filename"] == green_name);
     CHECK(rows[4].data["filename"] == green_name);
     // Green, blue, then the library's own red: in the rows' order.
-    const auto folders = to.media_repo()->folders(MediaKind::Image).list();
+    const auto folders = to.media_repo()->folders(MediaKind::Image).children(std::nullopt);
     REQUIRE(folders.size() == 1);
     CHECK(folders[0].name == "Morning");
     const auto in_folder = to.media_repo()->list_folder_items(MediaKind::Image, *folders[0].id);

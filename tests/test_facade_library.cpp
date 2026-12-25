@@ -1720,7 +1720,7 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(freeform->deleteItems({id(a), id(b)}, {id(folder)}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(a).has_value());
     CHECK_FALSE(facade.freeform_repo()->get_item(c).has_value());
-    CHECK(facade.freeform_repo()->folders().list().empty());
+    CHECK(facade.freeform_repo()->folders().children(std::nullopt).empty());
     CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
     CHECK(freeform->deleteItems({-1}, {}) == refusal::freeform_gone());
 

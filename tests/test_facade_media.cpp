@@ -358,7 +358,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     // A nested folder, then a file moved out to the root.
     const auto inner = media.library(kind)->createFolder(QStringLiteral("Inner"));
     REQUIRE(inner >= 0);
-    REQUIRE(facade.media_repo()->folders(MediaKind::Audio).list().size() == 2);
+    REQUIRE(facade.open_library().database()->query_int("SELECT COUNT(*) FROM audio_folders") == 2);
     REQUIRE(media.library(kind)->moveItems({QStringLiteral("b.wav")}, -1).isEmpty());
     media.library(kind)->folderUp();
     REQUIRE(rows().contains(QStringLiteral("file:Beta.wav")));
@@ -373,7 +373,8 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     REQUIRE_FALSE(std::filesystem::exists(audio / "a.mp3"));
     REQUIRE_FALSE(std::filesystem::exists(audio / "c.flac"));
     REQUIRE(std::filesystem::exists(audio / "loose.flac"));
-    REQUIRE(facade.media_repo()->folders(MediaKind::Audio).list().empty());
+    REQUIRE(facade.media_repo()->folders(MediaKind::Audio).children(std::nullopt).empty());
+    REQUIRE_FALSE(facade.media_repo()->folders(MediaKind::Audio).get(inner));
     REQUIRE(rows() == QStringList{QStringLiteral("file:loose.flac")});
 
     // The file dialog's filter comes from the same extension list.

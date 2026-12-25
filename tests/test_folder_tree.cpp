@@ -58,5 +58,6 @@ TEST_CASE("Reordering folders touches only that parent's children", "[db][folder
     REQUIRE(tree.children(a).front().sort_order == 0);
 
     REQUIRE(tree.remove(a));
-    REQUIRE(tree.list().size() == 1);  // ``inner`` went with its parent
+    CHECK_FALSE(tree.get(inner));  // it went with its parent
+    REQUIRE(tree.children(std::nullopt).size() == 1);
 }

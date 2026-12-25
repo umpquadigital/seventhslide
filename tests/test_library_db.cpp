@@ -134,7 +134,8 @@ TEST_CASE("MediaRepository folders and service image refs", "[db][library][media
 
     const auto files = media.delete_folder_tree(MediaKind::Image, root);
     REQUIRE(files.size() == 1);
-    REQUIRE(media.folders(MediaKind::Image).list().empty());
+    REQUIRE(media.folders(MediaKind::Image).children(std::nullopt).empty());
+    REQUIRE_FALSE(media.folders(MediaKind::Image).get(child));
 }
 
 namespace {
