@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """tools/owned_rules.py: which text of a file its rules read.
 
     python3 -m unittest discover -s tests/tools -p "test_*.py"
@@ -39,7 +38,3 @@ class WhatIsRead(unittest.TestCase):
         self.assertTrue(self.found("src/app/x.cpp", "#include <cctype>"))
         self.assertFalse(self.found("src/app/x.cpp", 'log("av_strerror(");'))
         self.assertFalse(self.found("src/app/x.cpp", "// av_strerror(1);"))
-
-
-if __name__ == "__main__":
-    unittest.main()
