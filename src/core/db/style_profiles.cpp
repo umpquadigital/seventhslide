@@ -10,9 +10,9 @@
 namespace seventhslide::db {
 namespace {
 
-[[nodiscard]] bool theme_map_nonempty(const nlohmann::json& tm)
+[[nodiscard]] bool listed(const std::vector<model::StyleProfile>& profiles, std::int64_t id)
 {
-    return tm.is_object() && !tm.empty();
+    return std::ranges::any_of(profiles, [&](const auto& p) { return p.id == id; });
 }
 
 [[nodiscard]] nlohmann::json as_object_or_empty(const nlohmann::json& v)
@@ -55,7 +55,7 @@ nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
             continue;
         }
         const auto key = std::to_string(*song.id);
-        if (theme_map_nonempty(song.theme_map)) {
+        if (song.theme_map.is_object() && !song.theme_map.empty()) {
             out["songs"][key] = song.theme_map;
         }
         if (!song.verse_order.empty()) {
@@ -67,16 +67,12 @@ nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
     return out;
 }
 
-nlohmann::json blank_profile_data(const nlohmann::json& live_snapshot)
+nlohmann::json blank_profile_data(nlohmann::json live_snapshot)
 {
-    auto live = normalize_profile_data(live_snapshot);
-    // No verse orders (every song keeps its own) and today's theme priority.
-    return nlohmann::json{
-        {"outputs", live["outputs"]},
-        {"songs", nlohmann::json::object()},
-        {k_profile_key_song_verse_orders, nlohmann::json::object()},
-        {k_profile_key_theme_priority, live[k_profile_key_theme_priority]},
-    };
+    // With no verse orders every song keeps its own.
+    live_snapshot["songs"] = nlohmann::json::object();
+    live_snapshot[k_profile_key_song_verse_orders] = nlohmann::json::object();
+    return live_snapshot;
 }
 
 void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
@@ -171,8 +167,7 @@ void StyleProfileService::apply_snapshot(const nlohmann::json& data)
 std::vector<std::string> StyleProfileService::live_theme_priority() const
 {
     const auto stored = config_.get_setting(model::k_setting_theme_priority);
-    return model::normalize_theme_priority(stored ? json::strings_in(*stored)
-                                                  : std::vector<std::string>{});
+    return model::normalize_theme_priority(json::strings_in(stored.value_or(nullptr)));
 }
 
 void StyleProfileService::capture_active()
@@ -242,49 +237,28 @@ void StyleProfileService::ensure_seeded()
 {
     const auto profs = profiles_.list_summaries();
     if (profs.empty()) {
-        const auto pid = profiles_.create("Default", snapshot_live());
-        config_.set_setting(k_active_profile_setting, pid);
-        config_.save_outputs(outputs_);
+        config_.set_setting(k_active_profile_setting, profiles_.create("Default", snapshot_live()));
         return;
     }
-    const auto active = active_profile_id();
-    const bool valid = active && std::any_of(profs.begin(), profs.end(), [&](const auto& p) {
-        return p.id && *p.id == *active;
-    });
-    if (!valid) {
-        // Repairing a stale id does NOT apply the blob, so the live tables do not
-        // mirror the newly chosen profile - capturing here would clobber it.
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
-        config_.set_setting(k_active_profile_setting, *profs.front().id);
-        config_.save_outputs(outputs_);
+    if (const auto active = active_profile_id(); active && listed(profs, *active)) {
+        return;
     }
+    // Repairing a stale id does NOT apply the blob, so the live tables do not
+    // mirror the newly chosen profile - capturing here would clobber it.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
+    config_.set_setting(k_active_profile_setting, *profs.front().id);
 }
 
 bool StyleProfileService::remove(std::int64_t id)
 {
     const auto profs = profiles_.list_summaries();
-    const bool found = std::any_of(profs.begin(), profs.end(), [&](const auto& p) {
-        return p.id && *p.id == id;
-    });
-    if (!found) {
+    const auto other = std::ranges::find_if(profs, [&](const auto& p) { return p.id != id; });
+    if (other == profs.end() || !listed(profs, id)) {
         return false;
     }
-    if (profs.size() <= 1) {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
+    if (active_profile_id() == id && !activate(*other->id)) {
         return false;
-    }
-
-    const auto active = active_profile_id();
-    if (active && *active == id) {
-        std::optional<std::int64_t> other;
-        for (const auto& p : profs) {
-            if (p.id && *p.id != id) {
-                other = *p.id;
-                break;
-            }
-        }
-        if (!other || !activate(*other)) {
-            return false;
-        }
     }
     return profiles_.remove(id);
 }
@@ -292,13 +266,7 @@ bool StyleProfileService::remove(std::int64_t id)
 std::optional<std::int64_t> StyleProfileService::active_profile_id() const
 {
     const auto raw = config_.get_setting(k_active_profile_setting);
-    if (!raw || raw->is_null()) {
-        return std::nullopt;
-    }
-    if (raw->is_number_integer()) {
-        return raw->get<std::int64_t>();
-    }
-    return std::nullopt;
+    return raw && raw->is_number_integer() ? std::optional(raw->get<std::int64_t>()) : std::nullopt;
 }
 
 } // namespace seventhslide::db

@@ -118,6 +118,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     REQUIRE_FALSE(svc.active_profile_id().has_value());
 
     svc.ensure_seeded();
+    CHECK(config.load_outputs().empty());
     const auto default_id = svc.active_profile_id();
     REQUIRE(default_id);
     auto def = profiles.get(*default_id);
@@ -219,6 +220,7 @@ TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[
     REQUIRE(svc.active_profile_id() == pid);
     // Repair must NOT apply the profile blob onto live outputs.
     REQUIRE(outputs[0].category_defaults["song"]["theme"] == "keep_me");
+    CHECK(config.load_outputs().empty());
 }
 
 TEST_CASE("Style profiles with the same number list in the order every computer has alike",
@@ -284,6 +286,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     // A blank profile owns both keys from birth: no verse overrides, live
     // priority. A song it has no order for keeps its own.
     const auto spanish = svc.create_blank("Spanish");
+    CHECK(profiles.get(spanish)->data["song_verse_orders"].empty());
     REQUIRE(svc.activate(spanish));
     REQUIRE(songs.get(sid)->verse_order == "V1 C1 V2");
     REQUIRE(config.get_setting(k_setting_theme_priority)->at(0) == "global");

@@ -38,8 +38,8 @@ inline constexpr std::string_view k_profile_key_song_verse_orders = "song_verse_
                                            const std::vector<model::Song>& songs,
                                            const std::vector<std::string>& theme_priority);
 
-/// Profile data with current output defaults and empty library overrides.
-[[nodiscard]] nlohmann::json blank_profile_data(const nlohmann::json& live_snapshot);
+/// What ``snapshot_live`` gave, without its songs' overrides.
+[[nodiscard]] nlohmann::json blank_profile_data(nlohmann::json live_snapshot);
 
 /// Apply profile ``outputs`` onto live configs: keep-current-if-absent.
 void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
@@ -81,7 +81,8 @@ public:
     [[nodiscard]] std::optional<std::int64_t> duplicate(std::int64_t source_id,
                                                         std::string_view name);
 
-    /// Guarantee one valid active profile (create Default, or repair stale id).
+    /// Guarantee one valid active profile (create Default, or repair stale
+    /// id). It changes no output, and writes none.
     void ensure_seeded();
 
     /// Delete profile. Refuses last profile. If deleting active, activates another first.
