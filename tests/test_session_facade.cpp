@@ -360,6 +360,14 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
     CHECK(std::filesystem::exists(elsewhere / "mine.txt"));
     CHECK(listed(QStringLiteral("songs")));
 
+    // Not while thumbnails are being made in a library just closed.
+    bool busy = true;
+    libraries->set_thumbs_busy([&busy] { return busy; });
+    CHECK_FALSE(libraries->deleteLibrary(QStringLiteral("kids"), QStringLiteral("Kids")).isEmpty());
+    CHECK(std::filesystem::exists(kids / "media" / "song.png"));
+    CHECK(listed(QStringLiteral("kids")));
+    busy = false;
+
     // Its name: off the list, and gone from the disk.
     QSignalSpy changed(libraries, &seventhslide::app::LibraryRegistryController::librariesChanged);
     const QString deleted = libraries->deleteLibrary(QStringLiteral("kids"), QStringLiteral(" Kids "));

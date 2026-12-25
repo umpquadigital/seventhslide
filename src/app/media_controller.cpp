@@ -151,6 +151,8 @@ void MediaController::detach()
 {
     // Their files are meant for this library and its database.
     importer_.cancel_all();
+    // So are the thumbnails: a library that failed to open is never closed.
+    warmer_.cancel();
     media_repo_.reset();
     forget_file_status();
     emit audioFileFadesChanged();

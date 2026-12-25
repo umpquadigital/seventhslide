@@ -264,6 +264,8 @@ public:
     /// Drop queued thumbnail jobs (MediaThumbWarmer::cancel). Call before the
     /// media folder they write into goes away.
     void cancel_thumb_warmers();
+    /// Whether thumbnails are still being made in a library that has closed.
+    [[nodiscard]] bool thumbs_ending() const { return warmer_.ending(); }
 
 
 signals:

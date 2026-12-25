@@ -63,7 +63,8 @@ public:
     /// ``removeLibrary``, and its folder deleted for good, when ``typedName`` is
     /// the library's name and the folder is the library's alone
     /// (``LibraryRegistry::owns_folder``). Sync lets go of it first, and the
-    /// videos that played from it are closed.
+    /// videos that played from it are closed. Refused while thumbnails are
+    /// still being made in a library that has closed (``set_thumbs_busy``).
     Q_INVOKABLE [[nodiscard]] QString deleteLibrary(const QString& id, const QString& typedName);
     /// ``removeLibrary`` for a library just made here that came to nothing (a
     /// join that failed), and its folder deleted when it is the library's
@@ -86,6 +87,11 @@ public:
     /// for nothing.
     void set_delete_wait(std::function<void()> wait) { delete_wait_ = std::move(wait); }
 
+    /// ``deleteLibrary`` deletes nothing while ``busy`` says that thumbnails
+    /// are still being made in a library that has closed: one would be written
+    /// into the folder as it goes, or after. An empty one is never busy.
+    void set_thumbs_busy(std::function<bool()> busy) { thumbs_busy_ = std::move(busy); }
+
 signals:
     void librariesChanged();
     /// Library ``id`` is off the list: whoever keeps anything for it on this
@@ -107,6 +113,7 @@ private:
     ILibrarySwitcher& switcher_;
     OpenCheck open_check_;
     std::function<void()> delete_wait_;
+    std::function<bool()> thumbs_busy_;
 };
 
 } // namespace seventhslide::app
