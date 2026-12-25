@@ -64,7 +64,8 @@ StoreFileRead StoreFile::read() const
     if (got.usable()) {
         told_ = false;
     }
-    last_ = got;
+    // Not its bytes: nobody asks for them again.
+    last_ = StoreFileRead{.state = got.state, .error = got.error};
     return got;
 }
 
