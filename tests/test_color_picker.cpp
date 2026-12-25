@@ -57,7 +57,6 @@ TEST_CASE("The colour picker opens on the colour it shows", "[ui][color-picker]"
     QObject* picker = window->property("picker").value<QObject*>();
     REQUIRE(picker != nullptr);
 
-    // It used to open on white whatever the colour was.
     CHECK(reselect(picker, QStringLiteral("#ff0000"), false) == "#ff0000");
     CHECK(reselect(picker, QStringLiteral("#336699"), false) == "#336699");
 

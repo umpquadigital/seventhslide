@@ -367,7 +367,6 @@ struct RawPairing {
     }
 };
 
-/// A code that is not ``code``.
 std::string other_than(const std::string& code)
 {
     return code == "123456" ? "654321" : "123456";

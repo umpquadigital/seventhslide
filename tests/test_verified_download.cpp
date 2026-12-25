@@ -41,7 +41,6 @@ struct Fixture {
         fs::create_directories(tmp.path / "kept");
     }
 
-    /// ``content`` served as ``name``.
     void serve(const std::string& name, const std::string& content)
     {
         write_file(tmp.path / "served" / name, content);

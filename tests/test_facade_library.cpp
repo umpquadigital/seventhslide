@@ -1271,8 +1271,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
 TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone",
           "[app][services][media]")
 {
-    // A rename used to rename the file and rewrite every row that played it.
-    // The file's name never changes now, so nothing that plays it can break.
+    // The file's name never changes, so nothing that plays it can break.
     MemoryFacade facade;
 
     const seventhslide::test::TempDir tmp_dir;
@@ -1489,9 +1488,7 @@ TEST_CASE("A change to a service is kept whole or not at all", "[app][services]"
     CHECK(facade.library_show().rundown()->name() == QStringLiteral("Easter"));
 }
 
-// A stored service item with a field of the wrong type used to throw
-// nlohmann::type_error out of selectServiceItem and end the app. Stored data is
-// now read tolerantly, and the entry point is guarded besides.
+// Stored data is read tolerantly, and the entry point is guarded besides.
 TEST_CASE("SessionFacade survives service items with malformed stored data", "[app][bug11]")
 {
     MemoryFacade facade;

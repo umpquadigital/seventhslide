@@ -786,10 +786,9 @@ void show_slides_of(OutputConfig& oc, const std::string& id)
 
 }  // namespace
 
-// One cursor drives every output, so every output must walk the same
-// rows. Grouping them differently (4 lines a slide here, 2 there) is the
-// intended feature; splitting a line for one box used to give that output
-// extra rows, and the others then showed different lyrics at the same row.
+// One cursor drives every output, so every output walks the same rows. They
+// may group them differently (4 lines a slide here, 2 there), but a line split
+// for one box is split into rows for all.
 TEST_CASE("Song outputs walk the same rows when one box splits a long line", "[slides][song]")
 {
     ApproxTextMeasurer measurer;

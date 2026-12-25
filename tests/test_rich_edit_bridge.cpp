@@ -1,7 +1,7 @@
 // The seam between the QML RichText overlays and model::reconcile_rich_lines.
-// The regression here: reading a rich TextEdit's serialized HTML instead of its
-// document put a blank line between every paragraph, because Qt writes each
-// block tag on its own source line.
+// A rich TextEdit is read from its document, not its serialized HTML: Qt
+// writes each block tag on its own source line, which would read as a blank
+// line between paragraphs.
 
 #include <catch2/catch_test_macros.hpp>
 

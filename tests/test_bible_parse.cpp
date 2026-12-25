@@ -317,9 +317,7 @@ TEST_CASE("Two books whose names are matched alike resolve to neither but by nam
 
 TEST_CASE("parse_bible_reference refuses numbers too large for an int", "[parse][bible]")
 {
-    // Typed into the search field one keystroke at a time, so these arrive
-    // constantly while an operator leans on a key. They used to throw
-    // std::out_of_range out of a QML call.
+    // They arrive one keystroke at a time while an operator leans on a key.
     const std::vector<std::string> books{"John"};
     for (const auto* input : {"John 99999999999", "John 3:99999999999",
                               "John 3:16-99999999999", "John 99999999999:1"}) {

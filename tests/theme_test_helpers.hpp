@@ -153,7 +153,6 @@ inline theme::Element countdown_element(double x = 10, double y = 50, int font_s
     return el;
 }
 
-/// The element ``id`` in ``list``.
 inline theme::Element& element_in(std::vector<theme::Element>& list, std::string_view id)
 {
     for (auto& el : list) {

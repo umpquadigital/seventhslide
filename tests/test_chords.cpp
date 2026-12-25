@@ -114,8 +114,6 @@ TEST_CASE("text in brackets that is no chord name shows as written", "[layout][c
     REQUIRE(chords == std::vector<std::string>{"break", "#1", "Bm7♭5"});
 }
 
-// Chord mode only understood <b>/<i>/<u>; any other tag became part
-// of a syllable and was painted as text.
 TEST_CASE("chord cells take every inline style and show no tags", "[layout][chords]")
 {
     const ChordLine line = parse_chord_line(

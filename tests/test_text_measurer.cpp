@@ -106,8 +106,6 @@ TEST_CASE("QtTextMeasurer measures real fonts", "[layout][metrics]")
 
     SECTION("a cached width is not reused at another letter spacing")
     {
-        // The same text at a new spacing used to hit the width cached at the
-        // old one, so lines were packed for the wrong width.
         FontStyle plain{.family = family, .size_px = 48.0};
         FontStyle tracked = plain;
         tracked.letter_spacing = 20.0;
