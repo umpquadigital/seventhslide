@@ -43,9 +43,10 @@ AppDialog {
     /// session.download.downloadFinished.
     signal started(var requestId)
 
-    /// Forget the link's look-up (an answer still to come is not wanted) and
-    /// what went wrong.
+    /// Forget the link's look-up, stopping one under way, and what went wrong.
     function forget() {
+        if (root.looking)
+            root.session.download.stopLookup()
         root.looking = false
         root.lookupId = -1
         root.info = null
@@ -109,6 +110,9 @@ AppDialog {
     title: qsTr("Download from the internet")
     blurb: qsTr("Paste a link to a video or song from a supported site, then look it up.")
     cardWidth: Style.modalWideW
+    // Accepting closes the dialog before it reads ``info``: what was looked up
+    // is kept.
+    onClosed: if (root.looking) root.forget()
     acceptLabel: qsTr("Download")
     acceptEnabled: !!root.info && !root.looking
     onAccepted: {

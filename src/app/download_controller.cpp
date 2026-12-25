@@ -140,6 +140,7 @@ void DownloadController::refuse_lookup(qint64 id, const QString& why)
 
 qint64 DownloadController::lookupUrl(const QString& url)
 {
+    stopLookup();
     const qint64 id = ++last_id_;
     const QString link = url.trimmed();
     if (link.isEmpty()) {
@@ -151,7 +152,12 @@ qint64 DownloadController::lookupUrl(const QString& url)
         refuse_lookup(id, QString::fromUtf8(k_no_ytdlp));
         return id;
     }
+    lookup_id_ = id;
     tools_.ytdlp()->when_ready(this, [this, id, link] {
+        if (id != lookup_id_) {
+            refuse_lookup(id, tr("Stopped"));
+            return;
+        }
         // Found again: an update may have just put the app's own copy in.
         const auto ytdlp = tools_.location(platform::k_tool_ytdlp);
         if (!ytdlp) {
@@ -163,7 +169,7 @@ qint64 DownloadController::lookupUrl(const QString& url)
         spec.program = ytdlp->path;
         spec.args = media::ytdlp_lookup_args(link.toStdString());
         spec.capture_stdout = true;
-        tools_.jobs().start(std::move(spec), this, [this, id](const ToolJob& job) {
+        lookup_job_ = tools_.jobs().start(std::move(spec), this, [this, id](const ToolJob& job) {
             if (job.state != ToolJobState::Done) {
                 const QString why =
                     job.state == ToolJobState::Cancelled ? tr("Stopped") : error_of(job.error);
@@ -181,6 +187,12 @@ qint64 DownloadController::lookupUrl(const QString& url)
         });
     });
     return id;
+}
+
+void DownloadController::stopLookup()
+{
+    lookup_id_ = 0;
+    tools_.jobs().cancel(std::exchange(lookup_job_, 0));
 }
 
 qint64 DownloadController::refuse_download(const QString& why)
