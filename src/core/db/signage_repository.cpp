@@ -10,7 +10,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <QDateTime>
 #include <QSqlQuery>
 #include <QVariant>
 
@@ -26,8 +25,8 @@ namespace {
 
 // The program columns program_from_row reads, in its order.
 constexpr QLatin1StringView k_program_columns{
-    "id, uid, name, created_at, time_zone, stacks, stack_type_defaults, stack_loops, "
-    "theme_priority, mix, auto_send"};
+    "id, uid, name, time_zone, stacks, stack_type_defaults, stack_loops, theme_priority, "
+    "mix, auto_send"};
 
 // The entry columns entry_from_row reads, in its order.
 constexpr QLatin1StringView k_entry_columns{
@@ -54,14 +53,13 @@ void read_stacks(const QVariant& stacks_text,
     p.id = q.value(0).toLongLong();
     p.uid = q.value(1).toString().toStdString();
     p.name = q.value(2).toString().toStdString();
-    p.created_at = q.value(3).toString().toStdString();
-    p.time_zone = q.value(4).toString().toStdString();
-    read_stacks(q.value(5), q.value(6), p);
-    p.stack_loops = model::stack_loops_from_json(parse_json_object(q.value(7).toString()));
+    p.time_zone = q.value(3).toString().toStdString();
+    read_stacks(q.value(4), q.value(5), p);
+    p.stack_loops = model::stack_loops_from_json(parse_json_object(q.value(6).toString()));
     p.theme_priority = model::normalize_theme_priority(
-        json::strings_in(parse_json_text(q.value(8).toString(), nlohmann::json::array())));
-    p.mix = library::LibraryMix::from_json(parse_json_object(q.value(9).toString()));
-    p.auto_send = q.value(10).toBool();
+        json::strings_in(parse_json_text(q.value(7).toString(), nlohmann::json::array())));
+    p.mix = library::LibraryMix::from_json(parse_json_object(q.value(8).toString()));
+    p.auto_send = q.value(9).toBool();
     return p;
 }
 
@@ -115,21 +113,16 @@ model::SignageProgram SignageRepository::create_program(model::SignageProgram pr
 {
     Transaction tx(db_);
     const auto sort_order = next_order(db_, {"signage_programs", "sort_order", {}, std::nullopt});
-    if (program.created_at.empty()) {
-        program.created_at =
-            QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
-    }
     program.stacks = model::normalize_stacks(std::move(program.stacks));
     program.stack_type_defaults =
         model::normalize_type_defaults(program.stack_type_defaults, program.stacks);
     program.theme_priority = model::normalize_theme_priority(std::move(program.theme_priority));
     exec(db_,
-         QStringLiteral("INSERT INTO signage_programs (name, sort_order, created_at, time_zone, "
-                        "stacks, stack_type_defaults, stack_loops, theme_priority, mix, auto_send) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
-         {sql_text(program.name), static_cast<qint64>(sort_order), sql_text(program.created_at),
-          sql_text(program.time_zone), json_to_qstring(nlohmann::json(program.stacks)),
-          json_to_qstring(program.stack_type_defaults.to_json()),
+         QStringLiteral("INSERT INTO signage_programs (name, sort_order, time_zone, stacks, "
+                        "stack_type_defaults, stack_loops, theme_priority, mix, auto_send) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+         {sql_text(program.name), static_cast<qint64>(sort_order), sql_text(program.time_zone),
+          json_to_qstring(nlohmann::json(program.stacks)), json_to_qstring(program.stack_type_defaults.to_json()),
           json_to_qstring(nlohmann::json(program.stack_loops)),
           json_to_qstring(nlohmann::json(program.theme_priority)),
           json_to_qstring(program.mix.to_json()), program.auto_send ? 1 : 0},
@@ -148,7 +141,7 @@ model::SignageProgram SignageRepository::create_program(model::SignageProgram pr
 std::vector<SignageProgramRow> SignageRepository::list_programs()
 {
     auto q = exec(db_,
-                  QStringLiteral("SELECT p.id, p.uid, p.name, p.created_at, p.time_zone, p.auto_send, "
+                  QStringLiteral("SELECT p.id, p.uid, p.name, p.time_zone, p.auto_send, "
                                  "(SELECT COUNT(*) FROM signage_entries e WHERE e.program_id = p.id) "
                                  "FROM signage_programs p ORDER BY p.sort_order ASC, p.uid ASC"),
                   {}, "list programs");
@@ -156,7 +149,7 @@ std::vector<SignageProgramRow> SignageRepository::list_programs()
         return SignageProgramRow{
             row.value(0).toLongLong(), row.value(1).toString().toStdString(),
             row.value(2).toString().toStdString(), row.value(3).toString().toStdString(),
-            row.value(4).toString().toStdString(), row.value(5).toBool(), row.value(6).toLongLong()};
+            row.value(4).toBool(), row.value(5).toLongLong()};
     });
 }
 
