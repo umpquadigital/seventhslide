@@ -235,22 +235,17 @@ EditResult Editor::set_name(std::string name)
 EditResult Editor::insert_slide()
 {
     const int at = slide_index_ + 1;
-    const auto r = commit([&](Document& doc) { return freeform::insert_slide(doc, at, slide_deck_arg()); });
-    if (r) {
-        select_slide(at);
-    }
-    return r;
+    return commit_and_pick(at, [&](Document& doc) {
+        return freeform::insert_slide(doc, at, slide_deck_arg());
+    });
 }
 
 EditResult Editor::duplicate_slide()
 {
     const int from = slide_index_;
-    const auto r = commit(
-        [&](Document& doc) { return freeform::duplicate_slide(doc, from, slide_deck_arg()); });
-    if (r) {
-        select_slide(from + 1);
-    }
-    return r;
+    return commit_and_pick(from + 1, [&](Document& doc) {
+        return freeform::duplicate_slide(doc, from, slide_deck_arg());
+    });
 }
 
 EditResult Editor::delete_slide()
@@ -259,22 +254,16 @@ EditResult Editor::delete_slide()
         return EditResult::fail("at least one slide is required");
     }
     const int index = slide_index_;
-    const auto r =
-        commit([&](Document& doc) { return freeform::delete_slide(doc, index, slide_deck_arg()); });
-    if (r) {
-        select_slide(index);
-    }
-    return r;
+    return commit_and_pick(index, [&](Document& doc) {
+        return freeform::delete_slide(doc, index, slide_deck_arg());
+    });
 }
 
 EditResult Editor::reorder_slides(int from, int to)
 {
-    const auto r =
-        commit([&](Document& doc) { return freeform::reorder_slides(doc, from, to, slide_deck_arg()); });
-    if (r) {
-        select_slide(to);
-    }
-    return r;
+    return commit_and_pick(to, [&](Document& doc) {
+        return freeform::reorder_slides(doc, from, to, slide_deck_arg());
+    });
 }
 
 } // namespace seventhslide::freeform
