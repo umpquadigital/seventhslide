@@ -20,7 +20,6 @@
 #include <QPen>
 #include <QRect>
 
-#include <algorithm>
 #include <cmath>
 #include <utility>
 

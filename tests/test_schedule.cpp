@@ -34,7 +34,6 @@
 #include <QTest>
 #include <QTimeZone>
 
-#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <vector>

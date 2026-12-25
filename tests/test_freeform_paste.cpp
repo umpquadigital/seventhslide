@@ -10,7 +10,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <initializer_list>
 #include <map>
 #include <string>
 #include <utility>

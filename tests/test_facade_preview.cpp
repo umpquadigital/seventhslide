@@ -5,8 +5,6 @@
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 
-#include <seventhslide/library/machine_store.hpp>
-
 #include <QSignalSpy>
 
 #include <algorithm>

@@ -13,7 +13,6 @@
 #include "text_edit_tools.hpp"
 
 #include <QColor>
-#include <QFont>
 #include <QObject>
 #include <QQuickTextDocument>
 #include <QSignalSpy>

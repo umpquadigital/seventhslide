@@ -16,8 +16,6 @@
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
-#include <QCoreApplication>
-#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QVariantMap>
 

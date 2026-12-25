@@ -12,7 +12,6 @@
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QCoreApplication>
-#include <QImage>
 #include <QSize>
 #include <QString>
 

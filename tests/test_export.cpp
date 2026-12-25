@@ -22,12 +22,10 @@
 #include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
-#include <QSignalSpy>
 #include <QUrl>
 
 #include <cstdint>
 #include <fstream>
-#include <map>
 #include <optional>
 #include <sstream>
 #include <string>

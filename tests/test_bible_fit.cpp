@@ -11,7 +11,6 @@
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
-#include <seventhslide/build/even_wrap.hpp>
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>

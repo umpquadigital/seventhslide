@@ -7,7 +7,6 @@
 
 #include "../src/render/device_catalog_internal.hpp"
 
-#include <QHash>
 #include <QString>
 #include <QVector>
 

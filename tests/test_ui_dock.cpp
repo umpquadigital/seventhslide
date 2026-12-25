@@ -17,7 +17,6 @@
 #include <QPointingDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
-#include <QSettings>
 #include <QString>
 #include <QTest>
 

@@ -18,7 +18,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <QColor>
 #include <QImage>
 #include <QPainter>
 

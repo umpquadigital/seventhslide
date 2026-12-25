@@ -42,7 +42,6 @@
 #include <cmath>
 #include <filesystem>
 #include <string>
-#include <vector>
 
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 

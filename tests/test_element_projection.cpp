@@ -7,8 +7,6 @@
 #include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
-#include <nlohmann/json.hpp>
-
 using seventhslide::model::ContentKind;
 using seventhslide::model::OutputConfig;
 using seventhslide::theme::ElementBinding;

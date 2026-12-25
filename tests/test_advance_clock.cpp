@@ -14,7 +14,6 @@
 
 #include <map>
 #include <string>
-#include <vector>
 
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;

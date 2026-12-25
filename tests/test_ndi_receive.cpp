@@ -14,9 +14,6 @@
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <QCoreApplication>
-#include <QElapsedTimer>
-
 #include <algorithm>
 #include <atomic>
 #include <cmath>

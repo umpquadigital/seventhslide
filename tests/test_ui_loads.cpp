@@ -40,7 +40,6 @@
 #include <QtQml/qqmlextensionplugin.h>
 
 #include <cmath>
-#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>

@@ -12,7 +12,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 using seventhslide::canvas::ClockEnd;
 using seventhslide::canvas::ClockFollows;

@@ -14,7 +14,6 @@
 #include <seventhslide/model/output_config.hpp>
 
 #include <QAbstractItemModel>
-#include <QImage>
 #include <QSignalSpy>
 #include <QVariantMap>
 

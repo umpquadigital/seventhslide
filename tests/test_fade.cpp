@@ -13,8 +13,6 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <QImage>
 #include <QPainter>
 #include <QRgb>

@@ -25,7 +25,6 @@
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <vector>
 
 using seventhslide::app::OutputSettingsController;
 using seventhslide::app::SessionFacade;

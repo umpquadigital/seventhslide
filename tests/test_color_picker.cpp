@@ -5,7 +5,6 @@
 
 #include "test_qml.hpp"
 
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>

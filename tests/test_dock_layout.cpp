@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <string>
-#include <vector>
 
 using seventhslide::app::DockLayout;
 using seventhslide::app::DockState;

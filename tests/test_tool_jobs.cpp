@@ -11,7 +11,6 @@
 #include "tool_jobs.hpp"
 #include "tools_controller.hpp"
 
-#include <QCoreApplication>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -22,7 +21,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 using seventhslide::app::ToolJob;
 using seventhslide::app::ToolJobs;

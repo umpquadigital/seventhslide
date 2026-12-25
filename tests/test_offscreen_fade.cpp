@@ -23,8 +23,6 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <QColor>
 #include <QElapsedTimer>
 #include <QImage>

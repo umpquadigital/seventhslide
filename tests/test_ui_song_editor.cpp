@@ -35,7 +35,6 @@
 #include <QTextDocument>
 #include <QWindow>
 
-#include <filesystem>
 #include <string>
 #include <tuple>
 #include <utility>

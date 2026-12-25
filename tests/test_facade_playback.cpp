@@ -28,6 +28,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QElapsedTimer>
+#include <QMetaProperty>
 #include <QQuickWindow>
 #include <QTest>
 #include <QThreadPool>
