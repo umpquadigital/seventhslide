@@ -133,13 +133,19 @@ void LibraryController::refresh_songs(const std::set<std::string>& uids)
     songs_model_.change_songs(song_repo_->list_searchable(uids), gone);
 }
 
-void LibraryController::song_changed(std::int64_t song_id)
+void LibraryController::songs_changed(const std::vector<std::int64_t>& song_ids)
 {
-    if (auto song = song_repo_->get(song_id)) {
-        songs_model_.change_songs({std::move(*song)}, {});
-    } else {
-        songs_model_.change_songs({}, {song_id});
+    std::vector<model::Song> changed;
+    changed.reserve(song_ids.size());
+    std::vector<std::int64_t> gone;
+    for (const auto id : song_ids) {
+        if (auto song = song_repo_->get(id)) {
+            changed.push_back(std::move(*song));
+        } else {
+            gone.push_back(id);
+        }
     }
+    songs_model_.change_songs(changed, gone);
 }
 
 QVariantMap LibraryController::getSong(qint64 song_id)
@@ -187,7 +193,7 @@ try {
     song.lyrics = std::move(text.lyrics);
     song.verse_order = std::move(text.verse_order);
     const auto id = song_repo_->insert(song);
-    song_changed(id);
+    songs_changed({id});
     return {{QStringLiteral("songId"), static_cast<qint64>(id)}};
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
@@ -219,7 +225,7 @@ try {
         edited.theme_map = theme::song_theme_map_with_order(edited.theme_map, edited.verse_order);
     }
     song_repo_->update(edited);
-    song_changed(song_id);
+    songs_changed({song_id});
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
@@ -313,7 +319,7 @@ try {
     }
     QStringList errors;
     QStringList warnings;
-    int count = 0;
+    std::vector<std::int64_t> added;
     {
         // One commit for the whole import rather than one per song.
         db::Transaction tx(*db_);
@@ -329,8 +335,7 @@ try {
             }
             try {
                 for (auto& imported : file.songs) {
-                    (void)song_repo_->insert(imported.song);
-                    ++count;
+                    added.push_back(song_repo_->insert(imported.song));
                     for (const auto& warning : imported.warnings) {
                         warnings.push_back(QString::fromStdString(imported.song.title) + ": "
                                            + QString::fromStdString(warning));
@@ -342,8 +347,8 @@ try {
         }
         tx.commit();
     }
-    refresh_songs();
-    return import_result(count, errors, warnings);
+    songs_changed(added);
+    return import_result(static_cast<int>(added.size()), errors, warnings);
 } catch (const std::exception& ex) {
     return import_result(0, {report_entry_error("importSongs", ex)});
 }
@@ -419,20 +424,19 @@ try {
         return import_result(0, {refusal::no_library()});
     }
     auto songs = std::exchange(read_songs_, {});
-    int count = 0;
+    std::vector<std::int64_t> added;
     {
         db::Transaction tx(*db_);
         for (const auto& row : rows) {
             const auto at = row.toInt();
             if (at >= 0 && static_cast<std::size_t>(at) < songs.size()) {
-                (void)song_repo_->insert(songs[static_cast<std::size_t>(at)]);
-                ++count;
+                added.push_back(song_repo_->insert(songs[static_cast<std::size_t>(at)]));
             }
         }
         tx.commit();
     }
-    refresh_songs();
-    return import_result(count, {});
+    songs_changed(added);
+    return import_result(static_cast<int>(added.size()), {});
 } catch (const std::exception& ex) {
     return import_result(0, {report_entry_error(__func__, ex)});
 }

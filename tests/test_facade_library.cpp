@@ -22,6 +22,7 @@
 #include <seventhslide/sync/changed.hpp>
 
 #include <QAbstractItemModel>
+#include <QPersistentModelIndex>
 #include <QSignalSpy>
 
 #include <fstream>
@@ -36,6 +37,7 @@ namespace {
 
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
+using seventhslide::app::SongListModel;
 using seventhslide::test::RowSignals;
 using seventhslide::test::wait_for_reply;
 
@@ -55,6 +57,28 @@ QVariantList read_song_files(LibraryController& library, const QStringList& path
 QVariantMap import_bible(BibleLibraryController& bibles, const QString& path)
 {
     return wait_for_reply<QVariantMap>(bibles, &BibleLibraryController::bibleImported, bibles.importBible(path));
+}
+
+/// All the song list shows, a line a row, then all that some searches find: by
+/// title, topic, key and lyrics.
+QStringList song_list(const SongListModel& songs)
+{
+    QStringList out;
+    for (int row = 0; row < songs.rowCount(); ++row) {
+        QStringList shown;
+        for (const auto role : songs.roleNames().keys()) {
+            shown.push_back(songs.index(row).data(role).toString());
+        }
+        out.push_back(shown.join(QLatin1Char('|')));
+    }
+    for (const auto* query : {"", "how sweet", "worship", "d", "morning"}) {
+        for (const auto& found : songs.search(QString::fromUtf8(query))) {
+            out.push_back(QStringLiteral("%1: %2|%3|%4|%5")
+                              .arg(QString::fromUtf8(query), QString::number(found.id), found.title,
+                                   found.authors, found.matched_line));
+        }
+    }
+    return out;
 }
 
 /// A ProPresenter 7 file in ``dir``: a format the app knows and does not support.
@@ -1285,6 +1309,37 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
     library->discardReadSongs();
     CHECK(library->importReadSongs({QVariant(0)}).value(QStringLiteral("count")).toInt() == 0);
     CHECK(library->songs()->rowCount() == 2);
+}
+
+TEST_CASE("Imported songs are listed as a full refresh lists them", "[app][songs]")
+{
+    const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
+    const auto path = [&](const char* name) { return QString::fromStdString((dir / name).string()); };
+    MemoryFacade facade;
+    insert_song(facade, "Amazing Grace", "[V1]\nHow sweet the sound");
+    insert_song(facade, "How Sweet", "[V1]\nHoly is the morning");
+    insert_song(facade, "Morning", "[V1]\nHoly and praise");
+    auto* library = facade.library();
+    library->refresh_songs();
+    auto* songs = library->songs();
+    songs->setFilter(QStringLiteral("holy"));
+    REQUIRE(songs->rowCount() == 2);
+    const QPersistentModelIndex chosen(songs->index(0));
+    const auto chosen_id = chosen.data(SongListModel::SongIdRole);
+    RowSignals told(*songs);
+
+    (void)import_songs(*library, {path("environments.cho"), path("songselect_2023.txt")});
+    (void)read_song_files(*library, {path("holy_holy.usr")});
+    (void)library->importReadSongs({0});
+
+    CHECK(songs->search({}).size() == 6);
+    // The songs held are not read again, and their rows stay.
+    CHECK(told.inserts > 0);
+    CHECK(told.total() == told.inserts);
+    CHECK(chosen.data(SongListModel::SongIdRole) == chosen_id);
+    const auto listed = song_list(*songs);
+    library->refresh_songs();
+    CHECK(listed == song_list(*songs));
 }
 
 TEST_CASE("A Bible is imported off the window's thread, and shows once it is in", "[app]")
