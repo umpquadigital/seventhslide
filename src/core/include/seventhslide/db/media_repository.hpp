@@ -49,8 +49,8 @@ public:
     /// The visible files no folder holds, by title.
     [[nodiscard]] std::vector<model::MediaFile> list_unfiled_files(MediaKind kind);
     void set_file_visible(MediaKind kind, std::string_view filename, bool visible);
-    /// Hard-delete the registry row. Returns true if a row was removed.
-    bool remove_file(MediaKind kind, std::string_view filename);
+    /// Hard-delete the registry row.
+    void remove_file(MediaKind kind, std::string_view filename);
     /// Take each of ``filenames`` out of ``kind``'s library, all or none: out
     /// of every folder, and its registry row removed; but a name in ``kept``
     /// stays registered (registered now, if it was not) and is hidden.

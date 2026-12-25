@@ -36,8 +36,7 @@ public:
     /// Add a disabled destination of ``kind`` to ``output_id``, pointed at a
     /// target of its kind nothing else uses, with a title of its own.
     Destination& add(const QString& output_id, DestinationKind kind);
-    /// False when there is no ``dest_id``.
-    bool remove(const QString& dest_id);
+    void remove(const QString& dest_id);
     /// Move ``dest_id`` past the next destination of its own output, up
     /// (``step`` < 0, nearer the top) or down. False when there is no such
     /// destination or none to pass.

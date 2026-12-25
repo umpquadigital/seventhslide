@@ -68,9 +68,8 @@ public:
         return n;
     }
 
-    /// Replace up to ``frames`` of the oldest frames with ``in``; returns how
-    /// many there were to replace.
-    std::size_t overwrite(const float* in, std::size_t frames) noexcept
+    /// Replace up to ``frames`` of the oldest frames with ``in``.
+    void overwrite(const float* in, std::size_t frames) noexcept
     {
         const std::size_t n = std::min(frames, size());
         std::uint64_t to = read_;
@@ -81,7 +80,6 @@ public:
             done += run;
             to += run;
         }
-        return n;
     }
 
     /// Drop up to ``frames`` of the oldest frames; returns how many went.

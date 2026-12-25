@@ -233,9 +233,9 @@ void DestinationRegistry::choose_target(Destination& dest)
     }
 }
 
-bool DestinationRegistry::remove(const QString& dest_id)
+void DestinationRegistry::remove(const QString& dest_id)
 {
-    return destinations_.removeIf([&](const Destination& d) { return d.id == dest_id; }) > 0;
+    destinations_.removeIf([&](const Destination& d) { return d.id == dest_id; });
 }
 
 bool DestinationRegistry::move(const QString& dest_id, int step)

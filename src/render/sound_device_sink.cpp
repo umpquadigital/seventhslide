@@ -28,12 +28,11 @@ void SoundDeviceSink::set_audio(audio::Mixer* mixer, std::string output_id, bool
     }
 }
 
-bool SoundDeviceSink::retry()
+void SoundDeviceSink::retry()
 {
     if (is_live() && mixer_ != nullptr && !device_.running()) {
         play();
     }
-    return device_.running();
 }
 
 QString SoundDeviceSink::device_name() const
