@@ -147,14 +147,13 @@ struct SongChords {
                                                       int count);
 
 /**
- * True when ``line_index`` follows ``prev_line_index`` across a verse boundary
- * that fluid slides separate with the theme's ``verse_gap``. Sections of one
- * lettered verse (``v1a`` / ``v1b``) are not separated.
+ * The theme's ``verse_gap`` where ``line_index`` follows ``prev_line_index``
+ * across a verse boundary on fluid slides, else 0. Sections of one lettered
+ * verse (``v1a`` / ``v1b``) are not separated.
  */
-[[nodiscard]] bool needs_verse_gap(const LayoutResult& layout,
-                                   bool fluid_slides,
-                                   int verse_gap,
-                                   int line_index,
-                                   int prev_line_index);
+[[nodiscard]] int verse_gap_px(const LayoutResult& layout,
+                               const theme::ThemeBehavior& behavior,
+                               int line_index,
+                               int prev_line_index);
 
 }  // namespace seventhslide::build

@@ -191,11 +191,8 @@ void extend_follow_across_theme_segments(
             if (ln.is_title) {
                 break;
             }
-            int h = build::painted_line_height_px(ln, theme, measurer);
-            if (build::needs_verse_gap(layout, theme.behavior.fluid_slides, theme.behavior.verse_gap,
-                                       next, prev_idx)) {
-                h += theme.behavior.verse_gap;
-            }
+            const int h = build::painted_line_height_px(ln, theme, measurer)
+                          + build::verse_gap_px(layout, theme.behavior, next, prev_idx);
             if (used > 0 && used + h > avail) {
                 break;
             }

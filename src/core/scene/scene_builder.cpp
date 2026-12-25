@@ -311,14 +311,8 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
             }
         }
 
-        int margin = 0;
-        if (i > 0
-            && build::needs_verse_gap(layout, theme.behavior.fluid_slides,
-                                      theme.behavior.verse_gap, idx,
-                                      group->indices[i - 1])) {
-            margin = theme.behavior.verse_gap;
-        }
-
+        const int margin =
+            i > 0 ? build::verse_gap_px(layout, theme.behavior, idx, group->indices[i - 1]) : 0;
         append_layout_line(content, *ln, role, *type, others, margin, measurer, rewrap);
     }
     return content;

@@ -657,14 +657,10 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             if (line != line_above) {
                 read = 0;
                 // The room a song keeps between verses, when both are shown.
-                const auto& behavior =
-                    rt.theme_for_slide(rt.layout.line_to_slide[static_cast<std::size_t>(line)])
-                        .behavior;
-                if (line_above >= 0
-                    && build::needs_verse_gap(rt.layout, behavior.fluid_slides, behavior.verse_gap,
-                                              line, line_above)) {
-                    flow.gap_above = behavior.verse_gap;
-                }
+                const auto& theme =
+                    rt.theme_for_slide(rt.layout.line_to_slide[static_cast<std::size_t>(line)]);
+                flow.gap_above =
+                    build::verse_gap_px(rt.layout, theme.behavior, line, line_above);
             }
             const auto at = whole.find(text, read);
             if (line == line_above) {
