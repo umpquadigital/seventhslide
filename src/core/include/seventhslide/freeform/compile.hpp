@@ -167,9 +167,9 @@ struct ResolvedText {
 
 /// ``slide_preview_key``, remembered: a slide's key is worked out again only
 /// when the slide or its place changes, the field values change, or, for a
-/// slide that shows the cues (linked text, an indicator), the cues or how its
-/// deck lays them out change. An edit then hashes the slides it touched, not
-/// the deck.
+/// slide with linked text, an indicator or a section token, line control, the
+/// cues or how its deck lays them out change. An edit then hashes the slides it
+/// touched, not the deck.
 class SlidePreviewKeys {
 public:
     /// Every slide of ``deck``'s key.

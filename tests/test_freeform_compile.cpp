@@ -403,6 +403,17 @@ TEST_CASE("Remembered preview keys match the keys worked out afresh", "[freeform
     same();
     deck.slides.pop_back();  // a slide gone
     same();
+    // A linked box, alone on its slide, shows the cues while line control is on.
+    REQUIRE(set_line_control(doc, false));
+    REQUIRE(insert_slide(doc, 2));
+    auto linked = text_object("Linked");
+    linked.cue_linked = true;
+    deck.slides[2].objects.push_back(std::move(linked));
+    same();
+    REQUIRE(set_line_control(doc, true));
+    same();
+    REQUIRE(rename_cue(doc, 2, "Changed"));
+    same();
 }
 
 TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][compile][bg]")

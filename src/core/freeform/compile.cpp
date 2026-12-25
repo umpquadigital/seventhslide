@@ -791,8 +791,10 @@ const std::string& SlidePreviewKeys::key_of(const Document& doc, const Deck& dec
         entry.slide = slide;
         entry.index = slide_index;
         entry.uses_cues = std::ranges::any_of(slide.objects, [&](const Object& obj) {
+            // A linked box counts with line control off too: turning it on
+            // makes the box show the cues.
             return obj.type == ObjectType::Indicator || uses_section_tokens(doc, obj)
-                   || (obj.type == ObjectType::Text && obj.cue_linked && doc.line_control);
+                   || (obj.type == ObjectType::Text && obj.cue_linked);
         });
         entry.key = preview_key_with(doc, deck, slide_index, context_.values, upcoming_);
     }
