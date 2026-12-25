@@ -88,11 +88,7 @@ void quit_on_signals()
     auto* notifier = new QSocketNotifier(g_signal_pipe[1], QSocketNotifier::Read, QCoreApplication::instance());
     QObject::connect(notifier, &QSocketNotifier::activated, notifier, [] {
         char got[64];
-        bool told = false;
-        while (::read(g_signal_pipe[1], got, sizeof got) > 0) {
-            told = true;
-        }
-        if (told) {
+        if (::read(g_signal_pipe[1], got, sizeof got) > 0) {
             QCoreApplication::quit();
         }
     });

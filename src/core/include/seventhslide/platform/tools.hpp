@@ -48,8 +48,6 @@ enum class ToolSource {
 struct ToolLocation {
     std::filesystem::path path;
     ToolSource source = ToolSource::System;
-
-    [[nodiscard]] bool operator==(const ToolLocation&) const = default;
 };
 
 /// Where to look. Any directory may be empty, and is then skipped.
