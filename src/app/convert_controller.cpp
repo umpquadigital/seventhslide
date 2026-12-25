@@ -108,18 +108,6 @@ QString why_not_written(const media::ConvertChoice& choice, const media::MediaPr
     return first_line(rest);
 }
 
-/// The kind of file ``choice`` makes.
-db::MediaKind output_kind(const media::ConvertChoice& choice)
-{
-    if (std::holds_alternative<media::AudioConvert>(choice)) {
-        return db::MediaKind::Audio;
-    }
-    if (std::holds_alternative<media::ImageConvert>(choice)) {
-        return db::MediaKind::Image;
-    }
-    return db::MediaKind::Video;
-}
-
 std::string_view kind_word(db::MediaKind kind)
 {
     switch (kind) {
@@ -278,7 +266,9 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
     if (filenames.isEmpty()) {
         return refuse(tr("Choose a file to convert."));
     }
-    const db::MediaKind out_kind = output_kind(*parsed);
+    // Only a sound format makes a file of another kind than its source.
+    const db::MediaKind out_kind =
+        std::holds_alternative<media::AudioConvert>(*parsed) ? db::MediaKind::Audio : *mk;
     if (replaceOriginal && out_kind != *mk) {
         return refuse(tr("Only a file of the same kind can replace the original."));
     }
@@ -293,7 +283,6 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
     Request request;
     request.id = ++last_request_id_;
     request.pending = static_cast<int>(filenames.size());
-    request.out_kind = out_kind;
     requests_.push_back(request);
     for (const auto& source : filenames) {
         auto conversion = std::make_unique<Conversion>();
@@ -560,10 +549,8 @@ void ConvertController::finish(qint64 conversion_id,
         if (--request->pending == 0) {
             const QVariantMap result{
                 {QStringLiteral("ok"), request->errors.isEmpty()},
-                {QStringLiteral("count"), request->filenames.size()},
                 {QStringLiteral("filenames"), request->filenames},
                 {QStringLiteral("errors"), request->errors},
-                {QStringLiteral("kind"), static_cast<int>(MediaKindQml::from_db(request->out_kind))},
             };
             const qint64 id = request->id;
             requests_.erase(request);
@@ -612,7 +599,6 @@ qint64 ConvertController::refuse(const QString& why)
         this,
         [this, id, why] {
             emit convertFinished(id, {{QStringLiteral("ok"), false},
-                                      {QStringLiteral("count"), 0},
                                       {QStringLiteral("filenames"), QStringList{}},
                                       {QStringLiteral("errors"), QStringList{why}}});
         },

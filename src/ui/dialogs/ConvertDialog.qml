@@ -66,10 +66,8 @@ AppDialog {
     readonly property int sourceShort: root.sourceWidth > 0 && root.sourceHeight > 0
                                        ? Math.min(root.sourceWidth, root.sourceHeight) : 0
     /// What the choice makes: ``video``, ``audio`` or ``image``. The format
-    /// alone decides it; the whole ``choice`` reads ``keepsPicture``, which
-    /// reads this.
-    readonly property string outKind: ConvertText.outputKind(root.kind, { format: root.format })
-                                      || root.kind
+    /// alone decides it.
+    readonly property string outKind: ConvertText.outputKind(root.kind, root.format)
     readonly property bool makesVideo: root.outKind === "video"
     readonly property bool makesAudio: root.outKind === "audio"
     readonly property bool keepsPicture: root.makesVideo && root.videoCodec === "copy"

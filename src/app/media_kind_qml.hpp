@@ -34,18 +34,4 @@ Q_ENUM_NS(Kind)
     return std::nullopt;
 }
 
-/// The library's ``kind`` as QML names it.
-[[nodiscard]] constexpr Kind from_db(db::MediaKind kind) noexcept
-{
-    switch (kind) {
-    case db::MediaKind::Video:
-        return Video;
-    case db::MediaKind::Audio:
-        return Audio;
-    case db::MediaKind::Image:
-        break;
-    }
-    return Image;
-}
-
 } // namespace seventhslide::app::MediaKindQml
