@@ -51,8 +51,6 @@ class ConvertController : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("The session owns Convert: session.convert")
 
-    /// A conversion has not finished.
-    Q_PROPERTY(bool converting READ converting NOTIFY jobsChanged)
     /// Every conversion that has not finished, in the order they run:
     /// ``id``, ``title`` (the new file's, once its source is read),
     /// ``running`` (false while it waits its turn), ``progress`` (0 to 1).
@@ -106,7 +104,6 @@ public:
     /// leaves no file.
     Q_INVOKABLE void cancelConversion(qint64 id);
 
-    [[nodiscard]] bool converting() const noexcept { return !conversions_.empty(); }
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] double progress() const;
     [[nodiscard]] QStringList missing_encoders() const;

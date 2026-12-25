@@ -167,7 +167,7 @@ TEST_CASE("A conversion lands beside its source, titled by what changed", "[app]
     CHECK(bytes == "converted");
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK(lib.facade.media()->browser(MediaKind::Video)->rowCount() == 2);
-    CHECK_FALSE(lib.facade.convert()->converting());
+    CHECK(lib.facade.convert()->jobs().isEmpty());
 }
 
 TEST_CASE("With Replace original the new file takes the source's place everywhere",
@@ -293,7 +293,7 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
                      });
     convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(lib.clip)},
                          {{QStringLiteral("format"), QStringLiteral("mkv")}}, -1, false);
-    REQUIRE(convert.converting());
+    REQUIRE_FALSE(convert.jobs().isEmpty());
     REQUIRE(QTest::qWaitFor(
         [&] {
             const auto jobs = convert.jobs();
@@ -312,7 +312,7 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("errors")).toStringList().front()
           == QStringLiteral("clip.mp4: Stopped"));
-    CHECK_FALSE(convert.converting());
+    CHECK(convert.jobs().isEmpty());
     CHECK(lib.on_disk().size() == 1);
 }
 
@@ -511,7 +511,7 @@ TEST_CASE("A conversion can be stopped while ffmpeg is asked", "[app][convert]")
                             seventhslide::test::k_tool_wait_ms));
     CHECK(finished[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("clip.mp4: Stopped")});
-    CHECK_FALSE(convert.converting());
+    CHECK(convert.jobs().isEmpty());
     CHECK(lib.on_disk().size() == 1);
 }
 
