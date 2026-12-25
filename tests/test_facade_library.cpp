@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+using namespace seventhslide::test::facade;
 using namespace seventhslide::test::rundown_adds;
 
 namespace {
@@ -63,11 +64,51 @@ std::filesystem::path unreadable_pro(const std::filesystem::path& dir)
     return file;
 }
 
+/// Save a new song, as the song editor does; its id.
+qint64 create_song(SessionFacade& facade, const QString& title, const QString& lyrics,
+                   const QString& verse_order, const QVariantMap& meta = {})
+{
+    const auto created = facade.library()->createSong(title, lyrics, verse_order, meta);
+    INFO(title.toStdString() << ": " << created.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
+    const auto id = created.value(QStringLiteral("songId")).toLongLong();
+    REQUIRE(id > 0);
+    return id;
+}
+
+/// Open a new service with one item, the song ``song_id``; the item's id.
+qint64 in_new_service(SessionFacade& facade, qint64 song_id)
+{
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(add_song(*facade.library_show().rundown(), song_id));
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    REQUIRE(item_id > 0);
+    return item_id;
+}
+
+/// An output's entry in a theme map that picks ``theme`` and ``bg`` for songs.
+QVariantMap song_picks(const QString& theme, const QString& bg)
+{
+    return in_category(QStringLiteral("song"),
+                       {{QStringLiteral("theme"), theme}, {QStringLiteral("bg"), bg}});
+}
+
+/// What ``output`` picks for songs in ``theme_map``: its ``field``, "theme" or
+/// "bg".
+QString song_pick(const QVariantMap& theme_map, const char* output, const char* field)
+{
+    return theme_map.value(QString::fromLatin1(output))
+        .toMap()
+        .value(QStringLiteral("song"))
+        .toMap()
+        .value(QString::fromLatin1(field))
+        .toString();
+}
+
 }  // namespace
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
-using namespace seventhslide::test::facade;
 using seventhslide::db::MediaKind;
 namespace refusal = seventhslide::app::refusal;
 
@@ -505,11 +546,9 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
         {QStringLiteral("playSpelling"), QStringLiteral("flats")},
         {QStringLiteral("showCopyright"), true},
     };
-    const auto created = facade.library()->createSong(
-        QStringLiteral(" Credited "), QStringLiteral("---[Verse:1]---\nLine\n"),
-        QStringLiteral(" v1 "), meta);
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
+    const auto song_id =
+        create_song(facade, QStringLiteral(" Credited "), QStringLiteral("---[Verse:1]---\nLine\n"),
+                    QStringLiteral(" v1 "), meta);
 
     auto loaded = facade.library()->getSong(song_id);
     CHECK(loaded.value(QStringLiteral("songId")).toLongLong() == song_id);
@@ -554,13 +593,9 @@ TEST_CASE("SessionFacade library song CRUD", "[app]")
 {
     MemoryFacade facade;
 
-    const auto created = facade.library()->createSong(
-        QStringLiteral("Brand New"),
-        QStringLiteral("---[Verse:1]---\nFirst line\nSecond line\n"),
-        QStringLiteral("v1"));
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
-    REQUIRE(song_id > 0);
+    const auto song_id =
+        create_song(facade, QStringLiteral("Brand New"),
+                    QStringLiteral("---[Verse:1]---\nFirst line\nSecond line\n"), QStringLiteral("v1"));
     REQUIRE(facade.library()->songs()->rowCount() == 1);
 
     const auto loaded = facade.library()->getSong(song_id);
@@ -622,11 +657,8 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
     auto* library = facade.library();
     auto* songs = library->songs();
     const auto add = [&](const char* title) {
-        const auto made = library->createSong(QString::fromLatin1(title),
-                                              QStringLiteral("---[Verse:1]---\nA line\n"),
-                                              QStringLiteral("v1"));
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        return made.value(QStringLiteral("songId")).toLongLong();
+        return create_song(facade, QString::fromLatin1(title),
+                           QStringLiteral("---[Verse:1]---\nA line\n"), QStringLiteral("v1"));
     };
     const auto amazing = add("Amazing Grace");
     const auto vision = add("Be Thou My Vision");
@@ -679,10 +711,8 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     MemoryFacade facade;
     auto& db = *facade.open_library().database();
     auto* media = facade.media();
-    REQUIRE_FALSE(facade.library()
-                      ->createSong(QStringLiteral("Amazing Grace"),
-                                   QStringLiteral("---[Verse:1]---\nA line\n"), QStringLiteral("v1"))
-                      .contains(QStringLiteral("error")));
+    create_song(facade, QStringLiteral("Amazing Grace"), QStringLiteral("---[Verse:1]---\nA line\n"),
+                QStringLiteral("v1"));
     REQUIRE(facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome")) > 0);
     // A list with nothing in it says nothing however it is read: each has a row.
     db.exec("INSERT INTO image_folders (name) VALUES ('Backgrounds')");
@@ -773,37 +803,21 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
 
     // Exactly the shape SongEditDialog hands back: {name, roles: [{type,lang}]}.
     const auto role = [](const QString& type, const QString& lang = {}) {
-        QVariantMap m;
-        m.insert(QStringLiteral("type"), type);
-        m.insert(QStringLiteral("lang"), lang);
-        return QVariant::fromValue(m);
+        return QVariantMap{{QStringLiteral("type"), type}, {QStringLiteral("lang"), lang}};
     };
     const auto author = [](const QString& name, const QVariantList& roles) {
-        QVariantMap m;
-        m.insert(QStringLiteral("name"), name);
-        m.insert(QStringLiteral("roles"), roles);
-        return QVariant::fromValue(m);
+        return QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("roles"), roles}};
     };
 
-    QVariantMap meta;
-    meta.insert(QStringLiteral("authors"),
-                QVariantList{
-                    author(QStringLiteral("Ada"),
-                           QVariantList{role(QStringLiteral("words")),
-                                        role(QStringLiteral("arrangement"))}),
-                    author(QStringLiteral("Bo"),
-                           QVariantList{role(QStringLiteral("translation"),
-                                             QStringLiteral("es"))}),
-                    author(QStringLiteral("Cy"), QVariantList{role(QStringLiteral("other"))}),
-                    author(QStringLiteral("Di"), QVariantList{}),
-                });
-
-    const auto created = facade.library()->createSong(
-        QStringLiteral("Credited"),
-        QStringLiteral("---[Verse:1]---\nA line\n"),
-        QStringLiteral("v1"), meta);
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
+    const QVariantList credited{
+        author(QStringLiteral("Ada"), {role(QStringLiteral("words")), role(QStringLiteral("arrangement"))}),
+        author(QStringLiteral("Bo"), {role(QStringLiteral("translation"), QStringLiteral("es"))}),
+        author(QStringLiteral("Cy"), {role(QStringLiteral("other"))}),
+        author(QStringLiteral("Di"), {}),
+    };
+    const auto song_id =
+        create_song(facade, QStringLiteral("Credited"), QStringLiteral("---[Verse:1]---\nA line\n"),
+                    QStringLiteral("v1"), {{QStringLiteral("authors"), credited}});
 
     const auto loaded = facade.library()->getSong(song_id);
     const auto authors = loaded.value(QStringLiteral("authors")).toList();
@@ -829,14 +843,11 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
     REQUIRE(roles_of(3).isEmpty());
 
     // A role the editor should not have sent is dropped rather than stored.
-    QVariantMap bad;
-    bad.insert(QStringLiteral("authors"),
-               QVariantList{author(QStringLiteral("Ed"),
-                                   QVariantList{role(QStringLiteral("")),
-                                                role(QStringLiteral("descant"))})});
+    const QVariantList bad{
+        author(QStringLiteral("Ed"), {role(QStringLiteral("")), role(QStringLiteral("descant"))})};
     REQUIRE(facade.library()->updateSong(song_id, QStringLiteral("Credited"),
                                      QStringLiteral("---[Verse:1]---\nA line\n"),
-                                     QStringLiteral("v1"), bad)
+                                     QStringLiteral("v1"), {{QStringLiteral("authors"), bad}})
                 .isEmpty());
     const auto after = facade.library()->getSong(song_id).value(QStringLiteral("authors")).toList();
     REQUIRE(after.size() == 1);
@@ -849,15 +860,11 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
 
     const auto song_id = insert_song(facade, "Library Title", "[V1]\nOriginal line\nSecond line");
 
-    REQUIRE(facade.library()->createService(QStringLiteral("Edit svc")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
+    const auto item_id = in_new_service(facade, song_id);
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Library Title"));
     const int lines_before = facade.library_show().program()->totalLines();
     REQUIRE(lines_before > 0);
-
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
-    REQUIRE(item_id > 0);
 
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
     REQUIRE(loaded.value(QStringLiteral("title")).toString() == QStringLiteral("Library Title"));
@@ -897,9 +904,7 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
     lib.key = "G";
     lib.transpose = 2;
     const auto song_id = facade.song_repo()->insert(lib);
-    REQUIRE(facade.library()->createService(QStringLiteral("Keys")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = in_new_service(facade, song_id);
 
     // The copy starts as the library plays it.
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
@@ -940,9 +945,7 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
     MemoryFacade facade;
 
     const auto song_id = insert_song(facade, "T", "[V1]\nOne");
-    REQUIRE(facade.library()->createService(QStringLiteral("Bad")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = in_new_service(facade, song_id);
 
     const QString err = facade.library_show().rundown()->updateSongItem(
         item_id,
@@ -970,18 +973,13 @@ TEST_CASE("A song without a verse order is not saved", "[app]")
           == QStringLiteral("Type the lyrics."));
     CHECK(library->songs()->rowCount() == 0);
 
-    const auto song_id =
-        library->createSong(QStringLiteral("T"), lyrics, QStringLiteral("v1")).value(QStringLiteral("songId")).toLongLong();
-    REQUIRE(song_id > 0);
+    const auto song_id = create_song(facade, QStringLiteral("T"), lyrics, QStringLiteral("v1"));
     CHECK(library->updateSong(song_id, QStringLiteral("T"), lyrics, {}) == refused);
     CHECK(facade.song_repo()->get(song_id)->verse_order == "v1");
 
     // A rundown's copy of it.
-    REQUIRE(library->createService(QStringLiteral("Sunday")) > 0);
+    const auto item_id = in_new_service(facade, song_id);
     auto* rundown = facade.library_show().rundown();
-    REQUIRE(add_song(*rundown, song_id));
-    const auto item_id =
-        rundown->items()->data(rundown->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
     CHECK(rundown->updateSongItem(item_id, QStringLiteral("T"), lyrics, {}) == refused);
     CHECK(rundown->songItem(item_id).value(QStringLiteral("verseOrder")).toString() == QStringLiteral("v1"));
 }
@@ -995,14 +993,11 @@ TEST_CASE("A song stored without a verse order has the one it is written in", "[
           == QStringLiteral("v1 c1"));
 
     // A service's copy of one, as an older version stored it.
-    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    const auto item_id = in_new_service(facade, song_id);
     auto& show = facade.library_show();
     auto* rundown = show.rundown();
-    REQUIRE(add_song(*rundown, song_id));
     facade.open_library().database()->exec("UPDATE service_items SET data = json_remove(data, '$.verse_order')");
     REQUIRE(rundown->openService(*rundown->service_id()));
-    const auto item_id =
-        rundown->items()->data(rundown->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
     CHECK(rundown->songItem(item_id).value(QStringLiteral("verseOrder")).toString() == QStringLiteral("v1 c1"));
     REQUIRE(show.live()->selectServiceItem(0));
     CHECK(show.program()->totalLines() == 2);
@@ -1012,37 +1007,24 @@ TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
 {
     MemoryFacade facade;
 
-    QVariantMap main;
-    main.insert(QStringLiteral("theme"), QStringLiteral("tid-1"));
-    main.insert(QStringLiteral("bg"), QStringLiteral(""));  // omitted on compact
-    QVariantMap lower;
-    lower.insert(QStringLiteral("bg"), QStringLiteral("bid-2"));
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("Main"), in_category(QStringLiteral("song"), main));
-    theme_map.insert(QStringLiteral("Lower"), in_category(QStringLiteral("song"), lower));
-    theme_map.insert(QStringLiteral("Empty"), QVariantMap{});  // dropped
-
-    QVariantMap meta;
-    meta.insert(QStringLiteral("themeMap"), song_theme_map_with_chip(theme_map));
-
-    const auto created = facade.library()->createSong(
-        QStringLiteral("Hope"),
-        QStringLiteral("---[Verse:1]---\nLine one\nLine two\n"),
-        QStringLiteral("v1"),
-        meta);
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
+    const QVariantMap theme_map{
+        {QStringLiteral("Main"), song_picks(QStringLiteral("tid-1"), QStringLiteral(""))},  // bg omitted on compact
+        {QStringLiteral("Lower"),
+         in_category(QStringLiteral("song"), {{QStringLiteral("bg"), QStringLiteral("bid-2")}})},
+        {QStringLiteral("Empty"), QVariantMap{}},  // dropped
+    };
+    const auto song_id = create_song(
+        facade, QStringLiteral("Hope"), QStringLiteral("---[Verse:1]---\nLine one\nLine two\n"),
+        QStringLiteral("v1"), {{QStringLiteral("themeMap"), song_theme_map_with_chip(theme_map)}});
 
     const auto loaded = facade.library()->getSong(song_id).value(QStringLiteral("themeMap")).toMap();
     REQUIRE(loaded.value(QStringLiteral("active")).toString() == QStringLiteral("a1"));
     REQUIRE(loaded.value(QStringLiteral("arrangements")).toList().size() == 1);
     const auto got = first_chip(loaded);
     REQUIRE(got.contains(QStringLiteral("Main")));
-    REQUIRE(got.value(QStringLiteral("Main")).toMap().value(QStringLiteral("song")).toMap().value(QStringLiteral("theme")).toString()
-            == QStringLiteral("tid-1"));
+    REQUIRE(song_pick(got, "Main", "theme") == QStringLiteral("tid-1"));
     REQUIRE_FALSE(got.value(QStringLiteral("Main")).toMap().value(QStringLiteral("song")).toMap().contains(QStringLiteral("bg")));
-    REQUIRE(got.value(QStringLiteral("Lower")).toMap().value(QStringLiteral("song")).toMap().value(QStringLiteral("bg")).toString()
-            == QStringLiteral("bid-2"));
+    REQUIRE(song_pick(got, "Lower", "bg") == QStringLiteral("bid-2"));
     REQUIRE_FALSE(got.contains(QStringLiteral("Empty")));
 
     // Update without themeMap leaves prior overrides.
@@ -1052,23 +1034,17 @@ TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
                                    QStringLiteral("---[Verse:1]---\nLine one\nLine two\n"),
                                    QStringLiteral("v1"))
                 .isEmpty());
-    REQUIRE(first_chip(facade.library()->getSong(song_id).value(QStringLiteral("themeMap")))
-                .value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("theme"))
-                .toString()
+    REQUIRE(song_pick(first_chip(facade.library()->getSong(song_id).value(QStringLiteral("themeMap"))),
+                      "Main", "theme")
             == QStringLiteral("tid-1"));
 
     // Explicit empty themeMap clears overrides.
-    QVariantMap clear_meta;
-    clear_meta.insert(QStringLiteral("themeMap"), QVariantMap{});
     REQUIRE(facade.library()
                 ->updateSong(song_id,
                                    QStringLiteral("Hope"),
                                    QStringLiteral("---[Verse:1]---\nLine one\nLine two\n"),
                                    QStringLiteral("v1"),
-                                   clear_meta)
+                                   {{QStringLiteral("themeMap"), QVariantMap{}}})
                 .isEmpty());
     REQUIRE(facade.library()->getSong(song_id).value(QStringLiteral("themeMap")).toMap().isEmpty());
 }
@@ -1081,38 +1057,21 @@ TEST_CASE("SessionFacade keeps a theme change's Above through library and servic
     MemoryFacade facade;
 
     const QString above = seventhslide::app::SongText::inheritAboveId();
-    QVariantMap main;
-    main.insert(QStringLiteral("theme"), QStringLiteral("tid-1"));
-    main.insert(QStringLiteral("bg"), above);
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("Main"), in_category(QStringLiteral("song"), main));
-    const auto bg_of = [](const QVariant& stored) {
-        return first_chip(stored)
-            .value(QStringLiteral("Main"))
-            .toMap()
-            .value(QStringLiteral("song"))
-            .toMap()
-            .value(QStringLiteral("bg"))
-            .toString();
-    };
+    const auto theme_map = song_theme_map_with_chip(
+        {{QStringLiteral("Main"), song_picks(QStringLiteral("tid-1"), above)}});
+    const auto bg_of = [](const QVariant& stored) { return song_pick(first_chip(stored), "Main", "bg"); };
 
-    QVariantMap meta;
-    meta.insert(QStringLiteral("themeMap"), song_theme_map_with_chip(theme_map));
-    const auto created = facade.library()->createSong(
-        QStringLiteral("Hope"), QStringLiteral("---[Verse:1]---\nLine one\n"),
-        QStringLiteral("TH1 v1"), meta);
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
+    const auto song_id = create_song(facade, QStringLiteral("Hope"),
+                                     QStringLiteral("---[Verse:1]---\nLine one\n"),
+                                     QStringLiteral("TH1 v1"), {{QStringLiteral("themeMap"), theme_map}});
     CHECK(bg_of(facade.library()->getSong(song_id).value(QStringLiteral("themeMap"))) == above);
 
-    REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), song_id));
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = in_new_service(facade, song_id);
     CHECK(bg_of(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))) == above);
     REQUIRE(facade.library_show().rundown()
                 ->updateSongItem(item_id, QStringLiteral("Hope"),
                                  QStringLiteral("---[Verse:1]---\nLine one\n"),
-                                 QStringLiteral("TH1 v1"), song_theme_map_with_chip(theme_map))
+                                 QStringLiteral("TH1 v1"), theme_map)
                 .isEmpty());
     CHECK(bg_of(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))) == above);
 }
@@ -1140,9 +1099,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
     facade.song_repo()->set_theme_maps({{song_id, chips("evening-text")}});
     facade.refresh_library();
 
-    REQUIRE(facade.library()->createService(QStringLiteral("Evening service")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = in_new_service(facade, song_id);
     const auto copied = facade.service_repo()->get_item(item_id);
     REQUIRE(copied);
     CHECK(copied->data.at("verse_order") == "TH1 C1 V1 C1");
@@ -1171,25 +1128,14 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
     lib.theme_map = song_theme_json_with_chip({{"Main", {{"song", {{"theme", "lib-text"}}}}}});
     const auto song_id = facade.song_repo()->insert(lib);
 
-    REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
-    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = in_new_service(facade, song_id);
 
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
-    REQUIRE(first_chip(loaded.value(QStringLiteral("themeMap")))
-                .value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("theme"))
-                .toString()
+    REQUIRE(song_pick(first_chip(loaded.value(QStringLiteral("themeMap"))), "Main", "theme")
             == QStringLiteral("lib-text"));
 
-    QVariantMap main;
-    main.insert(QStringLiteral("theme"), QStringLiteral("svc-text"));
-    main.insert(QStringLiteral("bg"), QStringLiteral("svc-bg"));
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("Main"), in_category(QStringLiteral("song"), main));
-
+    const QVariantMap theme_map{
+        {QStringLiteral("Main"), song_picks(QStringLiteral("svc-text"), QStringLiteral("svc-bg"))}};
     REQUIRE(facade.library_show().rundown()
                 ->updateSongItem(item_id,
                                        QStringLiteral("Library Theme"),
@@ -1199,20 +1145,9 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
                 .isEmpty());
 
     const auto after = facade.library_show().rundown()->songItem(item_id);
-    REQUIRE(first_chip(after.value(QStringLiteral("themeMap")))
-                .value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("theme"))
-                .toString()
-            == QStringLiteral("svc-text"));
-    REQUIRE(first_chip(after.value(QStringLiteral("themeMap")))
-                .value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("bg"))
-                .toString()
-            == QStringLiteral("svc-bg"));
+    const auto picks = first_chip(after.value(QStringLiteral("themeMap")));
+    REQUIRE(song_pick(picks, "Main", "theme") == QStringLiteral("svc-text"));
+    REQUIRE(song_pick(picks, "Main", "bg") == QStringLiteral("svc-bg"));
 
     // Omitted themeMap preserves snapshot overrides.
     REQUIRE(facade.library_show().rundown()
@@ -1221,12 +1156,8 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
                                        QStringLiteral("---[Verse:1]---\nOne\nTwo\n"),
                                        QStringLiteral("v1"))
                 .isEmpty());
-    REQUIRE(first_chip(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap")))
-                .value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("bg"))
-                .toString()
+    REQUIRE(song_pick(first_chip(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))),
+                      "Main", "bg")
             == QStringLiteral("svc-bg"));
 
     // Library row unchanged.
@@ -1244,32 +1175,18 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
     REQUIRE(service_id > 0);
     REQUIRE(facade.library()->getServiceThemeMap(service_id).isEmpty());
 
-    QVariantMap main;
-    main.insert(QStringLiteral("theme"), QStringLiteral("svc-text"));
-    main.insert(QStringLiteral("bg"), QStringLiteral(""));  // omitted on compact
-    QVariantMap lower;
-    lower.insert(QStringLiteral("bg"), QStringLiteral("svc-bg"));
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("Main"), in_category(QStringLiteral("song"), main));
-    theme_map.insert(QStringLiteral("Lower"), in_category(QStringLiteral("song"), lower));
-    theme_map.insert(QStringLiteral("Empty"), QVariantMap{});  // dropped
-
+    const QVariantMap theme_map{
+        {QStringLiteral("Main"), song_picks(QStringLiteral("svc-text"), QStringLiteral(""))},  // bg omitted on compact
+        {QStringLiteral("Lower"),
+         in_category(QStringLiteral("song"), {{QStringLiteral("bg"), QStringLiteral("svc-bg")}})},
+        {QStringLiteral("Empty"), QVariantMap{}},  // dropped
+    };
     REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), theme_map}}).isEmpty());
 
     const auto loaded = facade.library()->getServiceThemeMap(service_id);
-    REQUIRE(loaded.value(QStringLiteral("Main"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("theme"))
-                .toString()
-            == QStringLiteral("svc-text"));
+    REQUIRE(song_pick(loaded, "Main", "theme") == QStringLiteral("svc-text"));
     REQUIRE_FALSE(loaded.value(QStringLiteral("Main")).toMap().value(QStringLiteral("song")).toMap().contains(QStringLiteral("bg")));
-    REQUIRE(loaded.value(QStringLiteral("Lower"))
-                .toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("bg"))
-                .toString()
-            == QStringLiteral("svc-bg"));
+    REQUIRE(song_pick(loaded, "Lower", "bg") == QStringLiteral("svc-bg"));
     REQUIRE_FALSE(loaded.contains(QStringLiteral("Empty")));
 
     REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
@@ -1767,15 +1684,14 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     auto* library = facade.library();
     const auto lyrics = QStringLiteral("[V1]\nOne");
     const auto order = QStringLiteral("v1");
-    REQUIRE(library->createSong(QStringLiteral("Amazing Grace"), lyrics, order).contains(QStringLiteral("songId")));
-    const auto well = library->createSong(QStringLiteral("it is well"), lyrics, order)
-                          .value(QStringLiteral("songId")).toLongLong();
+    create_song(facade, QStringLiteral("Amazing Grace"), lyrics, order);
+    const auto well = create_song(facade, QStringLiteral("it is well"), lyrics, order);
     // Written behind the window's back, as a sync does: no save shows it.
     facade.open_library().database()->exec(
         "INSERT INTO songs (title, lyrics) VALUES ('Behind', '[V1]\nOne')");
 
     // Each where the list's title order puts it.
-    REQUIRE(library->createSong(QStringLiteral("Be Thou My Vision"), lyrics, order).contains(QStringLiteral("songId")));
+    create_song(facade, QStringLiteral("Be Thou My Vision"), lyrics, order);
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision", "it is well"});
     REQUIRE(library->updateSong(well, QStringLiteral("Abide With Me"), lyrics, order, {}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Abide With Me", "Amazing Grace", "Be Thou My Vision"});
