@@ -76,26 +76,16 @@ void SrtSink::on_stop()
 void SrtSink::copy_loop()
 {
     for (;;) {
-        auto next = frames_.wait();
+        const auto next = frames_.wait();
         if (next.stopped) {
             return;
         }
-        if (next.image.isNull()) {
-            continue;
-        }
-        // Opaque B,G,R,X in memory, as the composite already is on an
-        // opaque letterbox; anything else is converted first. A picture of
-        // the size before a resize is scaled by the streamer.
+        // The composite is premultiplied B,G,R,A in memory: read as B,G,R,X,
+        // the picture over black. One of the size before a resize is scaled
+        // by the streamer.
         const QImage& image = next.image;
-        const bool direct = image.format() == QImage::Format_RGB32
-                            || image.format() == QImage::Format_ARGB32
-                            || image.format() == QImage::Format_ARGB32_Premultiplied;
-        const QImage pixels = direct ? image : image.convertToFormat(QImage::Format_RGB32);
-        streamer_.submit_picture(pixels.constBits(), pixels.width(), pixels.height(),
-                                 static_cast<int>(pixels.bytesPerLine()));
-        // The presenter's buffer is given back at once, so its next paint
-        // reuses it.
-        next.image = QImage();
+        streamer_.submit_picture(image.constBits(), image.width(), image.height(),
+                                 static_cast<int>(image.bytesPerLine()));
     }
 }
 
@@ -128,7 +118,7 @@ void SrtSink::on_frame_rate()
 
 void SrtSink::deliver(const QImage& image, bool changed)
 {
-    if (!changed || image.isNull()) {
+    if (!changed) {
         return;  // the streamer repeats the last picture
     }
     // Copied on the copier's thread, not this one.
