@@ -15,10 +15,7 @@ LibraryTab {
     signal saveAsFreeformRequested(int songId, string name)
 
     searchPlaceholder: qsTr("Search songs…")
-    onSearchChanged: {
-        if (tab.session)
-            tab.session.library.songs.filter = tab.search
-    }
+    onSearchChanged: tab.session.library.songs.filter = tab.search
 
     offersCreate: true
     // One button for both ways a song arrives: written here, or imported.
@@ -42,7 +39,7 @@ LibraryTab {
 
     /// The selected songs (by song id), and the one last picked.
     readonly property ListSelection songSelection: ListSelection {
-        model: tab.session ? tab.session.library.songs : null
+        model: tab.session.library.songs
         keyRole: SongListModel.SongIdRole
         view: songList
         onChanged: tab.syncSongTitle()
@@ -171,7 +168,7 @@ LibraryTab {
         anchors.fill: parent
         libraryTab: tab
         selection: tab.songSelection
-        model: tab.session ? tab.session.library.songs : null
+        model: tab.session.library.songs
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: tab.search.trim().length > 0 ? "" : qsTr("No songs yet")
         emptyHint: qsTr("Use + to write or import one.")
@@ -297,7 +294,7 @@ LibraryTab {
     }
 
     readonly property Connections _songImports: Connections {
-        target: tab.session ? tab.session.library : null
+        target: tab.session.library
         function onSongsImported(requestId, result) {
             if (tab.songImportRequests.indexOf(requestId) < 0)
                 return

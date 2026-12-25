@@ -28,12 +28,12 @@ LibraryTab {
 
     addableSelectionCount: tab.selectedVerses.length
     offersConvert: true
-    canConvert: tab.addItemCount === 1 && !!tab.session && tab.session.bibles.selectedBibleId >= 0
+    canConvert: tab.addItemCount === 1 && tab.session.bibles.selectedBibleId >= 0
     exportChoices: [{ id: "images", label: qsTr("As images…"), icon: "image" }]
-    canExport: tab.addItemCount > 0 && !!tab.session && tab.session.bibles.selectedBibleId >= 0
+    canExport: tab.addItemCount > 0 && tab.session.bibles.selectedBibleId >= 0
 
     /// The Bibles switched on: the ones offered.
-    readonly property var enabledBibles: tab.session ? tab.session.bibles.bibles.filter(b => b.enabled) : []
+    readonly property var enabledBibles: tab.session.bibles.bibles.filter(b => b.enabled)
 
     // The reference the search field resolved to.
     property int verseStart: 1
@@ -45,7 +45,7 @@ LibraryTab {
     /// The selected verses of the current chapter (by verse number, in
     /// reading order; may be non-contiguous).
     readonly property ListSelection verseSelection: ListSelection {
-        model: tab.session ? tab.session.bibles.bibleVerses : null
+        model: tab.session.bibles.bibleVerses
         keyRole: BibleVerseListModel.VerseNumRole
         rowOrder: true
         view: verseList
@@ -76,8 +76,8 @@ LibraryTab {
     /// The translation button's text: the selected Bible's full name (its
     /// abbreviation only when it has no name); the menu's rows show both.
     readonly property string translationLabel: {
-        const bibles = tab.session ? tab.session.bibles : null
-        if (!bibles || bibles.selectedBibleId < 0)
+        const bibles = tab.session.bibles
+        if (bibles.selectedBibleId < 0)
             return qsTr("Select bible…")
         return bibles.selectedBibleName || bibles.selectedBibleAbbreviation || qsTr("Bible")
     }
@@ -201,8 +201,6 @@ LibraryTab {
     }
 
     function pickBible(id) {
-        if (!tab.session)
-            return
         tab.session.bibles.selectBible(id)
         tab.closeMenus()
         tab.verseStart = 1
@@ -215,8 +213,6 @@ LibraryTab {
     /// Resolve the typed reference as it changes; suggest books while it
     /// does not resolve.
     function liveSearch() {
-        if (!tab.session)
-            return
         tab.closeMenus()
         tab.refResolved = false
         if (tab.session.bibles.selectedBibleId < 0) {
@@ -237,7 +233,7 @@ LibraryTab {
     }
 
     function refreshSuggestions() {
-        if (!tab.session || tab.session.bibles.selectedBibleId < 0 || tab.refResolved) {
+        if (tab.session.bibles.selectedBibleId < 0 || tab.refResolved) {
             tab.suggestions = []
             return
         }
@@ -246,7 +242,7 @@ LibraryTab {
 
     /// Put the book ``name`` in place of the typed one, keeping the rest.
     function acceptSuggestion(name) {
-        if (!name || !name.length || !tab.session)
+        if (!name || !name.length)
             return
         tab.search = tab.session.bibles.withBibleBook(tab.search, name)
         tab.suggestions = []
@@ -268,14 +264,13 @@ LibraryTab {
     /// The current verse alone, as its double-click plays it.
     function activateSelected(live) {
         const verse = tab.verseSelection.current
-        if (tab.session && verse !== null)
+        if (verse !== null)
             tab.show.live.playBible(verse, verse, live)
     }
 
     function dragLabel() {
-        const book = tab.session && tab.session.bibles.selectedBibleBook
-                     ? String(tab.session.bibles.selectedBibleBook) : ""
-        const ch = tab.session ? tab.session.bibles.selectedBibleChapter : 0
+        const book = tab.session.bibles.selectedBibleBook
+        const ch = tab.session.bibles.selectedBibleChapter
         const runs = tab.verseRuns()
         if (!runs.length)
             return qsTr("Bible")
@@ -298,14 +293,14 @@ LibraryTab {
         // Only when no Bible is on: a reference that finds nothing says so in
         // the search field.
         emptyText: tab.enabledBibles.length === 0
-                   ? (tab.session && tab.session.bibles.bibles.length > 0
+                   ? (tab.session.bibles.bibles.length > 0
                       ? qsTr("Every Bible is switched off")
                       : qsTr("No Bibles imported"))
                    : ""
-        emptyHint: tab.session && tab.session.bibles.bibles.length > 0
+        emptyHint: tab.session.bibles.bibles.length > 0
                    ? qsTr("Turn one on in Settings › Bibles.")
                    : qsTr("Import one in Settings › Bibles.")
-        model: tab.session ? tab.session.bibles.bibleVerses : null
+        model: tab.session.bibles.bibleVerses
         delegate: Rectangle {
             id: verseRow
             required property int verseNum
@@ -355,8 +350,7 @@ LibraryTab {
                     tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), verseHover, x, y)
                 }
                 onActivated: function (live) {
-                    if (tab.session)
-                        tab.show.live.playBible(verseRow.verseNum, verseRow.verseNum, live)
+                    tab.show.live.playBible(verseRow.verseNum, verseRow.verseNum, live)
                 }
             }
         }
@@ -403,8 +397,7 @@ LibraryTab {
                         id: bibleOpt
                         required property var modelData
                         checkable: true
-                        checked: tab.session !== null
-                                 && tab.session.bibles.selectedBibleId === bibleOpt.modelData.id
+                        checked: tab.session.bibles.selectedBibleId === bibleOpt.modelData.id
                         label: bibleOpt.modelData.name
                         shortcut: bibleOpt.modelData.abbreviation
                         onTriggered: tab.pickBible(bibleOpt.modelData.id)

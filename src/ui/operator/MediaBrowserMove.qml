@@ -291,8 +291,6 @@ MediaBrowserActions {
     }
 
     function applyReorderDrop(insertKey) {
-        if (!root.browserModel)
-            return false
         const [kind, targetId, edge] = insertKey.split(":")
         const moving = kind === "folder" ? root.pendingMove.folders : root.pendingMove.fileIds
         const next = root.reorderIdsMoving(root.browserModel.entryIds(kind), moving, targetId, edge)
@@ -307,7 +305,7 @@ MediaBrowserActions {
     }
 
     function applyDropOn(targetKind, targetEntryId) {
-        if (!root.session || !root.pendingMove)
+        if (!root.pendingMove)
             return
         let dest = -1
         if (targetKind === "parent") {

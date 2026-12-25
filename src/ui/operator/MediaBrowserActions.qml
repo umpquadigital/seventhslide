@@ -20,7 +20,7 @@ MediaBrowserEntries {
                  : root.isVideo || root.isAudio
                    ? [{ id: "computer", label: qsTr("From this computer…"), icon: "import" },
                       { id: "internet", label: qsTr("From the internet…"), icon: "globe" }]
-                 : root.session && root.session.powerPoint.available
+                 : root.session.powerPoint.available
                    ? [{ id: "computer", label: qsTr("From this computer…"), icon: "import" },
                       { id: "powerPoint", label: qsTr("From a PowerPoint presentation…"), icon: "folder" }]
                  : [{ id: "computer", label: qsTr("From this computer…"), icon: "import" }]
@@ -68,8 +68,6 @@ MediaBrowserEntries {
     /// Freeform: a new, untitled item, open in the editor. A web page: its
     /// dialog, empty. Media: import files.
     function createItem() {
-        if (!root.session)
-            return
         if (root.isWeb) {
             root.webPageDialog().openNew()
             return
@@ -85,7 +83,7 @@ MediaBrowserEntries {
 
     /// Copy media files ``paths`` (urls) into the folder showing, in the background.
     function importFiles(paths, folderId) {
-        if (!root.session || root.isItemLibrary)
+        if (root.isItemLibrary)
             return
         root.session.media.importMedia(root.kind, paths, folderId)
     }
@@ -131,7 +129,7 @@ MediaBrowserEntries {
     }
 
     Connections {
-        target: root.session ? root.session.convert : null
+        target: root.session.convert
         function onProbeFinished(requestId, result) {
             if (requestId !== root.convertProbeId)
                 return
@@ -149,8 +147,6 @@ MediaBrowserEntries {
     }
 
     function createChosen(id) {
-        if (!root.session)
-            return
         if (id === "new")
             root.createItem()
         else if (id === "importFile")
@@ -167,7 +163,7 @@ MediaBrowserEntries {
     property var powerPointRequests: []
 
     Connections {
-        target: root.session ? root.session.powerPoint : null
+        target: root.session.powerPoint
         function onImportFinished(requestId, result) {
             if (root.powerPointRequests.indexOf(requestId) < 0)
                 return
@@ -182,7 +178,7 @@ MediaBrowserEntries {
     /// file. Media: the selected files, and folders with all in them, copied
     /// out to a folder.
     function exportChosen(id) {
-        if (!root.canExport || !root.session)
+        if (!root.canExport)
             return
         const exporter = root.session.exporter
         const folders = root.keysInListOrder("folder").map(Number)
@@ -218,7 +214,7 @@ MediaBrowserEntries {
     property var downloadRequests: []
 
     Connections {
-        target: root.session ? root.session.download : null
+        target: root.session.download
         function onDownloadFinished(requestId, result) {
             if (root.downloadRequests.indexOf(requestId) < 0)
                 return
@@ -249,7 +245,7 @@ MediaBrowserEntries {
     /// Duplicate the selected items of the item library (Freeform, web
     /// pages). Duplicating a row is each library's own, as it keys its rows.
     function duplicateSelected() {
-        if (!root.canDuplicate || !root.session)
+        if (!root.canDuplicate)
             return
         const ids = root.selectedItemIds
         for (let i = 0; i < ids.length; ++i) {
@@ -273,7 +269,7 @@ MediaBrowserEntries {
             text = root.kindText.deleteFolder
         else
             text = root.kindText.deleteOne
-        if (root.isItemLibrary || !root.session)
+        if (root.isItemLibrary)
             return text
         const note = root.session.media.arrivingDeleteNote(root.kind, root.selectedFilenames, root.selectedFolderIds)
         return note.length ? text + " " + note : text
@@ -282,7 +278,7 @@ MediaBrowserEntries {
     /// Delete what is selected, all of it or none: "" when it went, else the
     /// refusal, with nothing deleted.
     function deleteSelected() {
-        if (!root.canDelete || !root.session || !root.library)
+        if (!root.canDelete)
             return ""
         const doomed = root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames
         const err = root.library.deleteItems(doomed, root.selectedFolderIds)
@@ -299,7 +295,7 @@ MediaBrowserEntries {
     }
 
     function promptRenameFolder() {
-        if (root.selectedFolderId < 0 || !root.session)
+        if (root.selectedFolderId < 0)
             return
         root.renameLockedExt = ""
         folderNameMode = "rename"
@@ -309,9 +305,7 @@ MediaBrowserEntries {
     function displayNameForFile(filename) {
         if (!filename || !filename.length)
             return ""
-        if (root.session)
-            return root.session.media.mediaFileDisplayName(root.kind, filename) || filename
-        return filename
+        return root.session.media.mediaFileDisplayName(root.kind, filename) || filename
     }
 
     function splitNameExt(name) {
@@ -323,7 +317,7 @@ MediaBrowserEntries {
     }
 
     function promptRenameFile() {
-        if (!root.selectedFilename.length || !root.session)
+        if (!root.selectedFilename.length)
             return
         const display = root.displayNameForFile(root.selectedFilename)
         const parts = root.splitNameExt(display)
@@ -373,8 +367,6 @@ MediaBrowserEntries {
     }
 
     function submitFolderName() {
-        if (!root.session)
-            return
         const name = folderNameDialog.trimmedValue
         if (!name.length)
             return
@@ -466,8 +458,8 @@ MediaBrowserEntries {
         objectName: "DownloadDialog"
         sourceComponent: DownloadDialog {
             session: root.session
-            videoFolderId: root.session ? root.session.media.videoFolderId : -1
-            audioFolderId: root.session ? root.session.media.audioFolderId : -1
+            videoFolderId: root.session.media.videoFolderId
+            audioFolderId: root.session.media.audioFolderId
             onStarted: function (requestId) {
                 root.downloadRequests = root.downloadRequests.concat([requestId])
             }
@@ -494,9 +486,9 @@ MediaBrowserEntries {
         objectName: "ConvertDialog"
         sourceComponent: ConvertDialog {
             id: convert
-            missingEncoders: root.session ? root.session.convert.missingEncoders : []
-            readingEncoders: root.session ? root.session.convert.readingEncoders : false
-            encodersError: root.session ? root.session.convert.encodersError : ""
+            missingEncoders: root.session.convert.missingEncoders
+            readingEncoders: root.session.convert.readingEncoders
+            encodersError: root.session.convert.encodersError
             onConvertRequested: function (choice, replaceOriginal, name, outKind) {
                 // Sound made from a video goes to the folder Audio is showing.
                 const folder = outKind === "audio" && !root.isAudio ? root.session.media.audioFolderId
@@ -516,7 +508,7 @@ MediaBrowserEntries {
         objectName: "PowerPointFileDialog"
         sourceComponent: FileDialog {
             title: qsTr("Import a PowerPoint presentation")
-            nameFilters: root.session ? root.session.powerPoint.nameFilters : []
+            nameFilters: root.session.powerPoint.nameFilters
             onAccepted: {
                 const id = root.session.powerPoint.importSlides(selectedFile.toString(), root.currentFolderId)
                 root.powerPointRequests = root.powerPointRequests.concat([id])
@@ -530,7 +522,7 @@ MediaBrowserEntries {
         sourceComponent: FileDialog {
             title: root.kindText.importTitle ?? ""
             fileMode: FileDialog.OpenFiles
-            nameFilters: root.isItemLibrary || !root.session
+            nameFilters: root.isItemLibrary
                          ? []
                          : ["%1 (%2)".arg(root.kindText.filterLabel)
                                     .arg(root.session.media.mediaFilePatterns(root.kind)),

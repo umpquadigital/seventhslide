@@ -84,7 +84,7 @@ FocusScope {
     property bool canDelete: false
     /// Something is selected that can be exported.
     property bool canExport: false
-    readonly property bool serviceOpen: !!tab.show && tab.show.rundown.open
+    readonly property bool serviceOpen: tab.show.rundown.open
     /// A row dragged out has somewhere to go: the open service, or a stack's
     /// tab in the Controller.
     readonly property bool canDragOut: tab.serviceOpen
@@ -230,7 +230,7 @@ FocusScope {
     }
 
     Connections {
-        target: tab.session ? tab.session.exporter : null
+        target: tab.session.exporter
         function onExportFinished(requestId, result) {
             if (tab._exportRequests.indexOf(requestId) < 0)
                 return

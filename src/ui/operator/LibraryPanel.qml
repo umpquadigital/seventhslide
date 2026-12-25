@@ -37,13 +37,11 @@ Item {
                                               imageBrowser, audioBrowser, browserTab, liveTab]
     /// How many tabs the strip shows at once at most, as Settings left it; the
     /// rest are behind its arrow.
-    readonly property int stripTabCount: root.session ? root.session.libraryTabLayout.tabsShown : 6
+    readonly property int stripTabCount: root.session.libraryTabLayout.tabsShown
     readonly property LibraryTab activeTab: root.tabs[root.tabIndex] ?? songsTab
     /// The tabs on the strip, in order, as Settings left them on this computer.
-    readonly property list<string> shownTabIds: root.session
-        ? LibraryTabs.shown(root.session.libraryTabLayout.tabOrder,
-                            root.session.libraryTabLayout.hiddenTabs)
-        : LibraryTabs.shown([], [])
+    readonly property list<string> shownTabIds:
+        LibraryTabs.shown(root.session.libraryTabLayout.tabOrder, root.session.libraryTabLayout.hiddenTabs)
     readonly property list<string> tabTitles: {
         const titles = []
         for (let i = 0; i < root.shownTabIds.length; ++i)
@@ -63,7 +61,7 @@ Item {
     // The tab showing when the app last closed, on this computer; the strip's
     // first if that one is hidden now.
     Component.onCompleted: {
-        const id = root.session ? root.session.libraryTabLayout.shownTab : ""
+        const id = root.session.libraryTabLayout.shownTab
         const idx = root.tabIndexOf(root.shownTabIds.indexOf(id) >= 0 ? id : root.shownTabIds[0])
         if (idx !== root.tabIndex) {
             root.tabIndex = idx
@@ -83,8 +81,8 @@ Item {
             root.selectTab(root.tabIndexOf(root.shownTabIds[0]))
     }
 
-    readonly property bool mediaIconsMode: !!root.session && root.session.media.mediaViewMode === "icons"
-    readonly property bool sessionReady: !!root.session && root.session.ready
+    readonly property bool mediaIconsMode: root.session.media.mediaViewMode === "icons"
+    readonly property bool sessionReady: root.session.ready
 
     readonly property bool canEdit: root.activeTab.canEdit
     readonly property bool canConvert: root.activeTab.canConvert
@@ -105,8 +103,7 @@ Item {
         root.clearFieldFocus()
         root.activeTab.leave()
         root.tabIndex = idx
-        if (root.session)
-            root.session.libraryTabLayout.shownTab = root.activeTab.tabId
+        root.session.libraryTabLayout.shownTab = root.activeTab.tabId
         root.clearSelection()
         root.activeTab.enter()
         root.syncSearchField()
@@ -335,8 +332,7 @@ Item {
                     // schedule.
                     LibToolBtn {
                         icon: "listPlus"
-                        label: root.show && root.show.rundown.schedule ? qsTr("Schedule")
-                                                                        : qsTr("Service")
+                        label: root.show.rundown.schedule ? qsTr("Schedule") : qsTr("Service")
                         primary: true
                         enabled: root.canAdd
                         onClicked: root.toolAdd()
