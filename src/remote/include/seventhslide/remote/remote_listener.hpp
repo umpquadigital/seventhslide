@@ -44,9 +44,7 @@ public:
 
     /// ``admits`` says which addresses may connect at all; any other is
     /// closed as it arrives.
-    Listener(const Limits& limits,
-             std::function<bool(const QHostAddress&)> admits,
-             QObject* parent = nullptr);
+    Listener(const Limits& limits, std::function<bool(const QHostAddress&)> admits);
 
     /// The connection from ``address`` and ``port`` is now a WebSocket: no
     /// longer an HTTP connection, and out of time no more.

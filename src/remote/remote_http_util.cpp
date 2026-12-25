@@ -17,7 +17,6 @@ QByteArray mime_for(const QString& path)
     if (path.endsWith(QLatin1String(".html"))) return "text/html; charset=utf-8";
     if (path.endsWith(QLatin1String(".css"))) return "text/css; charset=utf-8";
     if (path.endsWith(QLatin1String(".js"))) return "application/javascript; charset=utf-8";
-    if (path.endsWith(QLatin1String(".svg"))) return "image/svg+xml";
     if (path.endsWith(QLatin1String(".png"))) return "image/png";
     if (path.endsWith(QLatin1String(".ico"))) return "image/x-icon";
     if (path.endsWith(QLatin1String(".webmanifest"))) return "application/manifest+json";

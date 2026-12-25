@@ -143,7 +143,6 @@ TEST_CASE("http::mime_for types every asset the remote ships", "[remote][http]")
     REQUIRE(http::mime_for(QStringLiteral("index.html")) == "text/html; charset=utf-8");
     REQUIRE(http::mime_for(QStringLiteral("app.css")) == "text/css; charset=utf-8");
     REQUIRE(http::mime_for(QStringLiteral("js/main.js")) == "application/javascript; charset=utf-8");
-    REQUIRE(http::mime_for(QStringLiteral("icons/logo.svg")) == "image/svg+xml");
     REQUIRE(http::mime_for(QStringLiteral("icons/favicon.png")) == "image/png");
     REQUIRE(http::mime_for(QStringLiteral("icons/favicon.ico")) == "image/x-icon");
     REQUIRE(http::mime_for(QStringLiteral("manifest.webmanifest"))

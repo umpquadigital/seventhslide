@@ -238,7 +238,7 @@ TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
 {
     FakeBridge bridge;
     bridge.refuses = true;
-    const auto out = protocol::dispatch(bridge, "slide.next", {}, bridge.view);
+    const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
 
     REQUIRE_FALSE(out.result.ok);
     REQUIRE(out.result.error == "Nothing is live on that stack.");
@@ -287,7 +287,7 @@ TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]
 {
     FakeBridge bridge;
     bridge.throws = true;
-    const auto out = protocol::dispatch(bridge, "slide.next", {}, bridge.view);
+    const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
 
     REQUIRE_FALSE(out.result.ok);
     REQUIRE(out.result.error.find("database is locked") != std::string::npos);
