@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
@@ -15,6 +16,7 @@
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
+#include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/update/releases.hpp>
@@ -281,4 +283,16 @@ TEST_CASE("Hostile conditions of a theme element are read in time", "[hostile]")
     const json one = {{"value", "key"}, {"compare", "is"}, {"to", ""}};
     const json stored = {{"conditions", {{"any", false}, {"list", std::vector<json>(100000, one)}}}};
     CHECK(stored.get<theme::Element>().conditions.list.size() <= theme::k_max_conditions);
+}
+
+TEST_CASE("Hostile files of a shared library are read in time", "[hostile]")
+{
+    namespace sync = seventhslide::sync;
+    const sync::FileName file{"change file", "0a1b/office/41"};
+    const auto key = seventhslide::crypto::SigningKey::generate();
+    reads_each_in_time([&](std::string_view text) {
+        keep(sync::read_signed(file, sync::sign_file(file, text, key)).body.size());
+        CHECK_THROWS_AS(sync::read_signed(file, text), sync::DamagedFile);
+        CHECK_THROWS_AS(sync::read_signed(file, std::string(text) + "\n{}"), sync::DamagedFile);
+    });
 }
