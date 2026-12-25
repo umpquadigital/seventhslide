@@ -44,8 +44,6 @@ struct Bible {
     std::optional<std::int64_t> id;
     std::string name;
     std::string copyright;
-    /// ISO-ish timestamp from SQLite DEFAULT; empty if unset.
-    std::string created_at;
     /// Short name for tight places ("KJV"); empty when none was given.
     std::string abbreviation;
     /// Offered for lookup. A switched-off Bible keeps its verses but is not

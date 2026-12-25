@@ -17,6 +17,7 @@ class StyleProfileRepository {
 public:
     explicit StyleProfileRepository(Database& db) : db_(db) {}
 
+    /// ``data``, here and in ``save_data``, is an object.
     [[nodiscard]] std::int64_t create(std::string_view name,
                                       const nlohmann::json& data = model::StyleProfile::empty_data());
     void rename(std::int64_t id, std::string_view name);

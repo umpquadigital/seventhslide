@@ -48,8 +48,6 @@ struct SignageSendRow {
     /// The edition it sends, as JSON (``signage::edition_to_json``); empty
     /// for a Stop, and when not read.
     std::string edition;
-
-    friend bool operator==(const SignageSendRow&, const SignageSendRow&) = default;
 };
 
 /// A program as the list of them shows it.
@@ -62,8 +60,6 @@ struct SignageProgramRow {
     bool auto_send = false;
     /// How many entries its schedule holds.
     std::int64_t entries = 0;
-
-    [[nodiscard]] bool operator==(const SignageProgramRow&) const = default;
 };
 
 class SignageRepository {
