@@ -77,8 +77,7 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
         RowSignals seen(model);
         model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("B"), QStringLiteral("1080p"))});
         CHECK(seen.changes == 1);
-        CHECK(seen.inserts == 0);
-        CHECK(seen.removes == 0);
+        CHECK(seen.rows_untouched());
         CHECK(b.row() == 1);
         CHECK(model.data(b, LiveSourceListModel::DetailRole).toString() == QStringLiteral("1080p"));
     }

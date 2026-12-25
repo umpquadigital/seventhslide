@@ -8,6 +8,7 @@
 
 #include <QAbstractItemModel>
 #include <QObject>
+#include <QSignalSpy>
 #include <QString>
 #include <QStringList>
 
@@ -141,10 +142,9 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({make_song(1, "Beulah Land"), make_song(2, "Crown Him"), make_song(3, "Doxology")});
-    int resets = 0;
     std::vector<std::pair<int, int>> inserted;
     std::vector<std::pair<int, int>> removed;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
     QObject::connect(&model, &QAbstractItemModel::rowsInserted,
                      [&](const QModelIndex&, int first, int last) { inserted.emplace_back(first, last); });
     QObject::connect(&model, &QAbstractItemModel::rowsRemoved,
@@ -152,7 +152,7 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
 
     // A song added above the others, and one gone below them, as a sync brings.
     model.change_songs({make_song(4, "All Hail the Power")}, {3});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(removed == std::vector<std::pair<int, int>>{{2, 2}});
     CHECK(inserted == std::vector<std::pair<int, int>>{{0, 0}});
     CHECK(titles(model) == QStringList{"All Hail the Power", "Beulah Land", "Crown Him"});
@@ -165,24 +165,24 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     inserted.clear();
     removed.clear();
     model.change_songs({make_song(1, "Zion"), make_song(5, "Blessed Assurance")}, {});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(removed == std::vector<std::pair<int, int>>{{1, 1}});
     CHECK(inserted == std::vector<std::pair<int, int>>{{1, 1}, {3, 3}});
     CHECK(titles(model) == QStringList{"All Hail the Power", "Blessed Assurance", "Crown Him", "Zion"});
 
     // Within a search, the same.
     model.setFilter(QStringLiteral("o"));
-    resets = 0;
+    resets.clear();
     const int shown = model.rowCount();
     model.change_songs({make_song(6, "Over the Sunset")}, {});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(model.rowCount() == shown + 1);
 
     // Every row replaced is another list.
     model.setFilter({});
-    resets = 0;
+    resets.clear();
     model.set_songs({make_song(7, "Rock of Ages")});
-    CHECK(resets == 1);
+    CHECK(resets.count() == 1);
     CHECK(model.rowCount() == 1);
 }
 
@@ -358,9 +358,8 @@ TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app
     model.set_songs({with(make_song(1, "Amazing Grace"), "[V1]\nHow sweet the sound"),
                      with(make_song(2, "Be Thou My Vision"), "[V1]\nO Lord of my heart"),
                      with(make_song(3, "Crown Him"), "[V1]\nWith many crowns")});
-    int resets = 0;
     std::vector<std::pair<int, int>> changed;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
     QObject::connect(&model, &QAbstractItemModel::dataChanged,
                      [&](const QModelIndex& from, const QModelIndex& to) {
                          changed.emplace_back(from.row(), to.row());
@@ -369,23 +368,23 @@ TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app
     // New words, the same place in the list: that row alone, and the search
     // finds the new words.
     model.change_songs({with(make_song(2, "Be Thou My Vision"), "[V1]\nHigh King of Heaven")}, {});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(changed == std::vector<std::pair<int, int>>{{1, 1}});
     REQUIRE(found(model, "high king") == QStringList{"Be Thou My Vision"});
     CHECK(line_at(model, 0) == QStringLiteral("High King of Heaven"));
     model.setFilter({});
-    resets = 0;
+    resets.clear();
     changed.clear();
 
     // A new title moves the song: every row is told, and the view kept.
     model.change_songs({make_song(1, "Down to the River")}, {});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(changed == std::vector<std::pair<int, int>>{{0, 2}});
     CHECK(titles(model) == QStringList{"Be Thou My Vision", "Crown Him", "Down to the River"});
     changed.clear();
 
     // Nothing changed: nothing said.
     model.change_songs({}, {});
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     CHECK(changed.empty());
 }
