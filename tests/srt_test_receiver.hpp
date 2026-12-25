@@ -2,8 +2,8 @@
 
 // A test's own SRT receiver, through FFmpeg as OBS or a decoder would read a
 // stream: it connects (or waits), reads what the stream carries, counts the
-// packets of each kind that come, and decodes the first picture. And a port
-// for a test's stream.
+// packets of each kind that come, and decodes pictures. And a port for a
+// test's stream.
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -23,6 +23,7 @@ extern "C" {
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace seventhslide::test {
 
@@ -115,35 +116,41 @@ public:
 
     /// The brightness (8-bit luma) at the middle of the first picture read
     /// from here on, decoded; none when no picture comes within ``timeout``,
-    /// it cannot be decoded, or it is not 8-bit YUV.
+    /// it cannot be decoded, or it is not 8-bit YUV. One decoder reads them
+    /// all: a new one would wait for a keyframe, or make up what came before.
     std::optional<int> first_picture_luma(std::chrono::milliseconds timeout)
     {
         deadline_ = std::chrono::steady_clock::now() + timeout;
         if (video_ < 0) {
             return std::nullopt;
         }
-        const AVCodecParameters* params = ctx_->streams[video_]->codecpar;
-        const AVCodec* codec = avcodec_find_decoder(params->codec_id);
-        if (codec == nullptr) {
-            return std::nullopt;
+        if (!decoder_) {
+            const AVCodecParameters* params = ctx_->streams[video_]->codecpar;
+            const AVCodec* codec = avcodec_find_decoder(params->codec_id);
+            if (codec == nullptr) {
+                return std::nullopt;
+            }
+            seventhslide::audio::CodecPtr decoder(avcodec_alloc_context3(codec));
+            if (!decoder || avcodec_parameters_to_context(decoder.get(), params) < 0
+                || avcodec_open2(decoder.get(), codec, nullptr) < 0) {
+                return std::nullopt;
+            }
+            decoder_ = std::move(decoder);
         }
-        seventhslide::audio::CodecPtr decoder(avcodec_alloc_context3(codec));
         seventhslide::audio::PacketPtr packet(av_packet_alloc());
         seventhslide::audio::FramePtr picture(av_frame_alloc());
-        if (!decoder || !packet || !picture
-            || avcodec_parameters_to_context(decoder.get(), params) < 0
-            || avcodec_open2(decoder.get(), codec, nullptr) < 0) {
+        if (!packet || !picture) {
             return std::nullopt;
         }
         while (std::chrono::steady_clock::now() < deadline_ && av_read_frame(ctx_, packet.get()) >= 0) {
             const bool sent = packet->stream_index != video_
-                              || avcodec_send_packet(decoder.get(), packet.get()) >= 0;
+                              || avcodec_send_packet(decoder_.get(), packet.get()) >= 0;
             av_packet_unref(packet.get());
             if (!sent) {
                 continue;
             }
             // The decoder may want several packets before its first picture.
-            if (avcodec_receive_frame(decoder.get(), picture.get()) < 0) {
+            if (avcodec_receive_frame(decoder_.get(), picture.get()) < 0) {
                 continue;
             }
             const AVPixFmtDescriptor* desc =
@@ -169,6 +176,7 @@ private:
     }
 
     AVFormatContext* ctx_ = nullptr;
+    seventhslide::audio::CodecPtr decoder_;
     std::chrono::steady_clock::time_point deadline_;
     Info info_;
     int video_ = -1;

@@ -309,6 +309,11 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
             INFO(streamer.status().encoder.name << " at " << w << "x" << h);
             CHECK(receiver.info().width == w);
             CHECK(receiver.info().height == h);
+            // No slide yet: black, a luma of 16.
+            const auto luma = receiver.first_picture_luma(long_enough());
+            REQUIRE(luma.has_value());
+            CHECK(*luma > 8);
+            CHECK(*luma < 24);
             ++streamed;
         }
     }
@@ -419,11 +424,14 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
         const auto luma = first.first_picture_luma(long_enough());
         REQUIRE(luma.has_value());
         CHECK(*luma > 190);
-        // The slide changes while it watches, and is then still. Two
-        // pictures sent after it is handed in: the second at least is it.
+        // The slide changes while it watches, and is then still.
         grey(0x80);  // luma 126
-        const auto sent = streamer.pictures_sent();
-        REQUIRE(wait_until([&] { return streamer.pictures_sent() >= sent + 2; }, long_enough()));
+        REQUIRE(wait_until(
+            [&] {
+                const auto now = first.first_picture_luma(long_enough());
+                return now && *now > 101 && *now < 151;
+            },
+            long_enough()));
     }
     // It goes; the stream waits for the next.
     REQUIRE(wait_until([&] { return streamer.status().state != StreamState::Sending; },
