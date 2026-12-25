@@ -127,8 +127,9 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<path d="M4 4v16M20 4v16"/><rect x="8" y="8" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="8" rx="1"/>)svg"},
     {"distributeV", Stroke, "",
      R"svg(<path d="M4 4h16M4 20h16"/><rect x="8" y="8" width="8" height="3" rx="1"/><rect x="8" y="13" width="8" height="3" rx="1"/>)svg"},
+    // A service's divider: a line between two of its items.
     {"divider", Stroke, "",
-     R"svg(<line x1="3" y1="12" x2="21" y2="12"/>)svg"},
+     R"svg(<rect x="4" y="2.5" width="16" height="5" rx="1.5"/><path d="M2 12h20"/><rect x="4" y="16.5" width="16" height="5" rx="1.5"/>)svg"},
     {"down", Stroke, "",
      R"svg(<path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/>)svg"},
     {"download", Stroke, "",

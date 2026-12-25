@@ -5,11 +5,11 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// The Service panel's toolbar, flat on the panel: the service picker, Edit
-// (the item, or with several stacks the stack it goes to), removing items, ⋯
-// (a divider, playing items together, the service's settings, closing it)
-// and, at the right, Live, which sends the selected item live, never to a
-// Preview (as Shift+double-click does).
+// The Service panel's toolbar, flat on the panel: the service picker, with a
+// menu of the open service's own at its end (its settings, closing it), Edit
+// (the item, or with several stacks the stack it goes to), removing items,
+// adding a divider and, at the right, Live, which sends the selected item
+// live, never to a Preview (as Shift+double-click does).
 // In a program's schedule: the program, editing and removing entries, an
 // entry's settings, and Exit, which closes the program for the library. (Run
 // schedule is the Controller's, in Auto's place.)
@@ -48,6 +48,48 @@ Rectangle {
             onPressed: svcToolbar.panel.interacted()
             onClicked: svcToolbar.panel.servicePicker().showPage(svcToolbar.panel.servicesHere
                                                                  ? "services" : "signage")
+            endRoom: svcMenuBtn.visible ? svcMenuBtn.width + 1 : 0
+
+            FieldMenuButton {
+                id: svcMenuBtn
+                objectName: "serviceMenuButton"
+                visible: !svcToolbar.panel.scheduleShown
+                enabled: svcToolbar.panel.serviceOpen
+                icon: "sliders"
+                accessibleName: qsTr("Service options")
+                open: svcMenu.visible
+                onPressed: svcToolbar.panel.interacted()
+                onClicked: svcMenu.toggle()
+
+                HintTip {
+                    text: svcMenuBtn.accessibleName
+                    shown: svcMenuBtn.hovered
+                    down: svcMenu.visible
+                }
+                AppMenu {
+                    id: svcMenu
+                    anchorItem: svcMenuBtn
+                    alignRight: true
+
+                    MenuItemRow {
+                        enabled: svcToolbar.panel.servicesHere
+                        icon: "settings"
+                        label: qsTr("Service settings")
+                        onTriggered: {
+                            svcMenu.close()
+                            svcToolbar.panel.serviceSettings().openDialog()
+                        }
+                    }
+                    MenuItemRow {
+                        icon: "exit"
+                        label: qsTr("Close service")
+                        onTriggered: {
+                            svcMenu.close()
+                            svcToolbar.panel.closeService()
+                        }
+                    }
+                }
+            }
         }
 
         // With one stack there is only the item to edit: no menu.
@@ -126,46 +168,13 @@ Rectangle {
             onClicked: svcToolbar.panel.session.closeProgram()
         }
         ServiceToolButton {
-            id: svcAddBtn
+            objectName: "addDividerButton"
             visible: !svcToolbar.panel.scheduleShown
             panel: svcToolbar.panel
-            icon: "more"
-            hint: qsTr("More")
+            icon: "divider"
+            hint: qsTr("Add divider")
             enabled: svcToolbar.panel.serviceOpen
-            onClicked: svcAddMenu.toggle()
-
-            AppMenu {
-                id: svcAddMenu
-                anchorItem: svcAddBtn
-                alignRight: true
-
-                MenuItemRow {
-                    icon: "divider"
-                    label: qsTr("Add divider")
-                    onTriggered: {
-                        svcAddMenu.close()
-                        svcToolbar.panel.openDividerDialog()
-                    }
-                }
-                MenuRule {}
-                MenuItemRow {
-                    enabled: svcToolbar.panel.servicesHere
-                    icon: "settings"
-                    label: qsTr("Service settings")
-                    onTriggered: {
-                        svcAddMenu.close()
-                        svcToolbar.panel.serviceSettings().openDialog()
-                    }
-                }
-                MenuItemRow {
-                    icon: "exit"
-                    label: qsTr("Close service")
-                    onTriggered: {
-                        svcAddMenu.close()
-                        svcToolbar.panel.closeService()
-                    }
-                }
-            }
+            onClicked: svcToolbar.panel.openDividerDialog()
         }
 
         ServiceToolButton {
