@@ -138,15 +138,18 @@ ScrollPage {
     GroupHeading {
         text: qsTr("Stacks")
     }
-    GroupPairs {
+    GroupList {
         width: panel.columnWidth
-        model: panel.dialog.show ? panel.dialog.show.stacks.all : []
-        delegate: IconToggleRow {
-            required property var modelData
-            icon: modelData.icon
-            label: modelData.name || modelData.id
-            checked: panel.dialog.stackIsEnabled(modelData.id)
-            onToggled: panel.dialog.toggleOutputStack(modelData.id)
+
+        Repeater {
+            model: panel.dialog.show ? panel.dialog.show.stacks.all : []
+            delegate: IconToggleRow {
+                required property var modelData
+                icon: modelData.icon
+                label: modelData.name || modelData.id
+                checked: panel.dialog.stackIsEnabled(modelData.id)
+                onToggled: panel.dialog.toggleOutputStack(modelData.id)
+            }
         }
     }
 
