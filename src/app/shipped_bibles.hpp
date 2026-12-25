@@ -35,8 +35,8 @@ struct ShippedBible {
     parse::ParsedBible bible;
 };
 
-/// The abbreviations of the Bibles in ``dir``, by name.
-[[nodiscard]] std::vector<std::string> shipped_bible_abbreviations(const QString& dir);
+/// Whether ``dir`` holds any Bible.
+[[nodiscard]] bool has_shipped_bibles(const QString& dir);
 
 /// Read the Bibles in ``dir``, by name. One that does not read, or has no verse,
 /// is left out with a warning. From any thread.

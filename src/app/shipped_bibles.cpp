@@ -66,9 +66,8 @@ void checkpoint(db::Database& db)
 
 [[nodiscard]] bool holds_named(db::BibleRepository& repo, const std::string& name)
 {
-    const auto lower = util::to_lower(name);
-    return std::ranges::any_of(repo.list_all(), [&lower](const model::Bible& bible) {
-        return util::to_lower(bible.name) == lower;
+    return std::ranges::any_of(repo.list_all(), [&name](const model::Bible& bible) {
+        return util::iequals(bible.name, name);
     });
 }
 
@@ -122,13 +121,9 @@ bool BibleWrite::commit(db::Transaction& tx)
     return true;
 }
 
-std::vector<std::string> shipped_bible_abbreviations(const QString& dir)
+bool has_shipped_bibles(const QString& dir)
 {
-    std::vector<std::string> out;
-    for (const auto& name : shipped_files(dir)) {
-        out.push_back(QFileInfo(name).completeBaseName().toStdString());
-    }
-    return out;
+    return !shipped_files(dir).isEmpty();
 }
 
 std::vector<ShippedBible> read_shipped_bibles(const QString& dir)

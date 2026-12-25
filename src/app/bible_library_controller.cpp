@@ -120,7 +120,7 @@ void BibleLibraryController::take_shipped_bibles()
 {
     if (!bible_repo_ || db_ == nullptr || db_->is_memory() || !may_write() || !may_take_shipped()
         || (bible_take_ && !bible_take_->closed())
-        || shipped_bible_abbreviations(shipped_bibles_dir_).empty()) {
+        || !has_shipped_bibles(shipped_bibles_dir_)) {
         return;
     }
     try {
