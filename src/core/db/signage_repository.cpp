@@ -4,6 +4,7 @@
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/json/read.hpp"
 
@@ -173,11 +174,7 @@ model::SignageProgram SignageRepository::create_program(model::SignageProgram pr
     for (std::size_t i = 0; i < program.entries.size(); ++i) {
         program.entries[i] = insert_entry(program.id, std::move(program.entries[i]), orders[i]);
     }
-    auto q = exec(db_, QStringLiteral("SELECT uid FROM signage_programs WHERE id = ?"),
-                  {static_cast<qint64>(program.id)}, "read a program's uid");
-    if (q.next()) {
-        program.uid = q.value(0).toString().toStdString();
-    }
+    program.uid = RecordUids(db_).uid_of("signage_programs", program.id).value_or("");
     tx.commit();
     return program;
 }

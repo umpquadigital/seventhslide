@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 
 #include <QSqlQuery>
 #include <QVariant>
@@ -51,12 +52,7 @@ std::int64_t TimerRepository::create(model::Timer& timer)
          "create timer");
     const auto id = db_.last_insert_id();
     // The uid is the table's to give.
-    auto q = exec(db_, QStringLiteral("SELECT uid FROM timers WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "read the new timer's uid");
-    if (q.next()) {
-        timer.uid = q.value(0).toString().toStdString();
-    }
-    q.finish();
+    timer.uid = RecordUids(db_).uid_of("timers", id).value_or("");
     tx.commit();
     timer.id = id;
     return id;
