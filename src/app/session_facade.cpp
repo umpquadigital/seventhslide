@@ -782,12 +782,7 @@ bool SessionFacade::fail_open_database(const std::exception& ex)
 
 bool SessionFacade::finish_open_database(db::Database db, const std::string& library_id)
 {
-    bool made_now = false;
-    try {
-        made_now = db::ensure_schema(db);
-    } catch (const std::exception& ex) {
-        return fail_open_database(ex);
-    }
+    const bool made_now = db::ensure_schema(db);
     open_library_.set_last_error({});
 
     auto& database = open_library_.open(std::move(db));
@@ -961,7 +956,6 @@ void SessionFacade::close_library()
     close_show();
     // Drop live content first - mpv still holds files under the outgoing media root.
     library_console_->live()->sendMessage({});
-    library_console_->rundown()->clear();
     library_engine_->clear();
 
     release_library();
@@ -986,7 +980,6 @@ void SessionFacade::release_library()
     fonts_->library_closed();
 
     library_console_->themes()->clear_previews();
-    previews_.clear_image_cache();
 
     // Repositories are null now, so the refreshes empty their models.
     library_->refresh_services();
