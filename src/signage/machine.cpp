@@ -375,7 +375,7 @@ void Machine::go_on()
 void Machine::cancel_preparing()
 {
     ++turn_;
-    preparing_.clear();
+    preparing_ = false;
 }
 
 void Machine::start_updates()
@@ -383,7 +383,7 @@ void Machine::start_updates()
     auto options = options_.updates;
     options.kept = options_.data / k_updates_filename;
     options.busy = [this] {
-        if (!preparing_.empty()) {
+        if (preparing_) {
             return true;
         }
         // Coming now: one with no computer to come from may wait for days.
@@ -534,7 +534,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
                     done(std::move(reply));
                     return;
                 }
-                held_ = HeldLibrary{uid, name, sync::now_utc()};
+                held_ = HeldLibrary{uid, name};
                 save_registry();
                 follow_pairing();
                 qCInfo(lc_machine).noquote() << "Joining library" << q(uid);
@@ -764,7 +764,7 @@ void Machine::play(Playing next, const signage::EditionIndex& index, std::functi
     // ends without a word.
     cancel_preparing();
     const auto turn = turn_;
-    preparing_ = next.library;
+    preparing_ = true;
     // Read before the call: which of its arguments is made first is the
     // compiler's choice, and the second takes ``next``.
     auto lay_out = [folder = node_->editions()->folder(), hash = next.edition, index] {
@@ -776,7 +776,7 @@ void Machine::play(Playing next, const signage::EditionIndex& index, std::functi
             if (turn != turn_) {
                 return;
             }
-            preparing_.clear();
+            preparing_ = false;
             if (!prepared.error.empty()) {
                 done(prepared.error);
                 if (prepared.lacking) {
@@ -924,12 +924,12 @@ void Machine::load_registry()
     if (!sync::is_library_uid(str_or(*entry, "uid"))) {
         throw refused("it names a library without its id");
     }
-    held_ = HeldLibrary{str_or(*entry, "uid"), str_or(*entry, "name"), str_or(*entry, "since")};
+    held_ = HeldLibrary{str_or(*entry, "uid"), str_or(*entry, "name")};
 }
 
 void Machine::save_registry() const
 {
-    const json library = held_ ? json{{"uid", held_->uid}, {"name", held_->name}, {"since", held_->since}} : json(nullptr);
+    const json library = held_ ? json{{"uid", held_->uid}, {"name", held_->name}} : json(nullptr);
     if (!held_file_.write({{"format", k_registry_format}, {"library", library}})) {
         qCWarning(lc_machine).noquote() << "Could not write" << q(held_file_.path().string());
     }

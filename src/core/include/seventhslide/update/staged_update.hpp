@@ -22,6 +22,7 @@
 #include "seventhslide/crypto/minisign.hpp"
 #include "seventhslide/update/releases.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -31,6 +32,8 @@ namespace seventhslide::update {
 
 /// The file in a staged update's folder that says what is asked for.
 inline constexpr std::string_view k_staged_request = "update.json";
+/// More than any package holds: a file without end is not one.
+inline constexpr std::int64_t k_max_package_bytes = 4LL * 1024 * 1024 * 1024;
 
 struct UpdateRequest {
     /// The version to install.

@@ -28,8 +28,6 @@ Q_LOGGING_CATEGORY(lc_updater, "seventhslide.signage.update")
 namespace fs = std::filesystem;
 using nlohmann::json;
 
-/// More than any package holds.
-constexpr qint64 k_max_package_bytes = 4LL * 1024 * 1024 * 1024;
 /// A large package on a slow network, as long as something keeps arriving.
 constexpr std::chrono::milliseconds k_package_timeout{120'000};
 /// The list of releases, as the app waits for it.
@@ -511,7 +509,7 @@ void MachineUpdater::stage(const Found& release, std::function<void()> done)
             spec.part += ".part";
             spec.target = file;
             spec.sha256 = sha256;
-            spec.max_bytes = k_max_package_bytes;
+            spec.max_bytes = update::k_max_package_bytes;
             spec.timeout = k_package_timeout;
             download_ = new app::VerifiedDownload(network_, std::move(spec), this);
             connect(download_, &app::VerifiedDownload::finished, this,

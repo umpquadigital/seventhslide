@@ -33,8 +33,6 @@ using app::q;
 
 /// Far more than any of the small files kept beside a package holds.
 constexpr std::size_t k_max_text = 4096;
-/// More than any package: a file without end is not one.
-constexpr std::int64_t k_max_package_bytes = 4LL * 1024 * 1024 * 1024;
 
 /// The kind of package ``name`` is, as the helper is told it; empty for none.
 [[nodiscard]] std::string kind_of(const std::string& name)
@@ -90,7 +88,7 @@ private:
         if (n == 0) {
             break;
         }
-        if (n < 0 || (copied += n) > k_max_package_bytes) {
+        if (n < 0 || (copied += n) > update::k_max_package_bytes) {
             return false;
         }
         hash.update({buffer.data(), static_cast<std::size_t>(n)});

@@ -35,8 +35,9 @@ class MachineController final : public QObject {
     Q_PROPERTY(QStringList hosts READ hosts NOTIFY changed)
     /// It belongs to a library: it plays, rather than wait to be paired.
     Q_PROPERTY(bool joined READ joined NOTIFY changed)
-    /// ``{uid, name, connected}``: its library, and the names of its
-    /// computers connected now; empty before it is linked to one.
+    /// ``{uid, name, removed, connected}``: its library, whether that has
+    /// removed this machine from its list, and the names of its computers
+    /// connected now; empty before it is linked to one.
     Q_PROPERTY(QVariantMap library READ library NOTIFY changed)
     Q_PROPERTY(bool hasPin READ hasPin NOTIFY lockChanged)
     /// The PIN was given: the controls work until ``lock``.
