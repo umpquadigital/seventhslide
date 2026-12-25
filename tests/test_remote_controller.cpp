@@ -289,6 +289,23 @@ TEST_CASE("The web remote is turned off and on without the API restarting", "[ap
     CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
 }
 
+TEST_CASE("A new PIN is asked for even where the library's settings cannot be saved", "[app][remote]")
+{
+    ApiOn api;
+    const auto songs = QStringLiteral("/api/v1/library/songs");
+    REQUIRE(status_of(api.port, songs) == 200);
+
+    auto& db = *api.facade.open_library().database();
+    db.exec("PRAGMA query_only = ON");
+    CHECK_FALSE(api.facade
+                    .updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("246810")},
+                                        {QStringLiteral("organizationName"), QStringLiteral("Grace Church")}})
+                    .isEmpty());
+    db.exec("PRAGMA query_only = OFF");
+    CHECK(api.facade.remote_pin() == QStringLiteral("246810"));
+    CHECK(status_of(api.port, songs) == 401);
+}
+
 TEST_CASE("A port that cannot be had is said, and another serves in its place", "[app][remote]")
 {
     ApiOn api;

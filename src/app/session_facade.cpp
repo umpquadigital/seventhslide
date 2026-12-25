@@ -1284,6 +1284,9 @@ try {
     if (listen_changed) {
         emit listenDevicesChanged();
     }
+    // Told before the library's are saved, which may fail: what listens reads
+    // this computer's settings alone.
+    emit appSettingsChanged();
 
     if (library_changed) {
         auto next = model::AppSettings::from_json(merged);
@@ -1295,7 +1298,6 @@ try {
         settings = std::move(next);
         apply_app_settings_live(ccli_changed || priority_changed || blank_changed);
     }
-    emit appSettingsChanged();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
