@@ -11,6 +11,7 @@
 #include "seventhslide/scene/paint_order.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -221,23 +222,14 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.cue_linked = true;
     obj.text = join_active_scene_text(text);
     // The types the theme set its active line and its other lines in.
-    canvas::LineType active;
-    canvas::LineType others;
-    bool saw_active = false;
-    bool saw_follow = false;
-    for (const auto& line : text.lines) {
-        if (line.role == SceneLineRole::Follow && !saw_follow) {
-            saw_follow = true;
-            others = line.type;
-        } else if (line.role == SceneLineRole::Active && !saw_active) {
-            saw_active = true;
-            active = line.type;
-        }
-    }
+    const auto* active_line = util::find_by(text.lines, SceneLineRole::Active, &SceneTextLine::role);
+    const auto* follow_line = util::find_by(text.lines, SceneLineRole::Follow, &SceneTextLine::role);
+    const auto active = active_line != nullptr ? active_line->type : canvas::LineType{};
+    const auto others = follow_line != nullptr ? follow_line->type : canvas::LineType{};
     // The box's own look is the active line's, whether or not a line
     // follows it on this slide; a following line keeps the theme's size
     // for it, or the box's.
-    if (saw_follow) {
+    if (follow_line != nullptr) {
         obj.show_upcoming = true;
         obj.upcoming_color = others.color.empty()
                                  ? std::string(freeform::k_default_upcoming_color)
@@ -433,21 +425,6 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
     return map;
 }
 
-void apply_show_upcoming_from_group(freeform::Object& obj, const layout::SlideGroup& group)
-{
-    if (group.active_count < 0
-        || group.active_count >= static_cast<int>(group.indices.size())) {
-        return;
-    }
-    obj.show_upcoming = true;
-    if (obj.upcoming_color.empty()) {
-        obj.upcoming_color = freeform::k_default_upcoming_color;
-    }
-    if (obj.upcoming_font_size <= 0) {
-        obj.upcoming_font_size = obj.font_size > 0 ? obj.font_size : canvas::k_default_font_size;
-    }
-}
-
 void stamp_linked_overlays(freeform::Document& doc, freeform::Deck& deck)
 {
     for (int s = 0; s < deck.slide_count(); ++s) {
@@ -595,10 +572,6 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                         obj->verse_ref_look = model::format_inline_markup(
                             {model::TextSpan{.text = "0",
                                              .style = build::bible_citation_look(theme)}});
-                    }
-                    if (s < static_cast<int>(rt.layout.groups.size())) {
-                        apply_show_upcoming_from_group(
-                            *obj, rt.layout.groups[static_cast<std::size_t>(s)]);
                     }
                     apply_content_transition(*obj, frame.content_transition);
                     break;
