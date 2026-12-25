@@ -1227,6 +1227,52 @@ TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
     CHECK(seventhslide::model::plain_text(box.lines[0]).size() > 80);
 }
 
+TEST_CASE("Saved as Freeform, a wrapped line of a bold box is bold from end to end",
+          "[freeform][convert]")
+{
+    // Every row breaks beside a styled word.
+    ApproxTextMeasurer measurer;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
+    th::set_look(oc, {{"width_px", 200}, {"height_px", 600}, {"font_size", 48}, {"font_bold", true}});
+    const auto doc = saved_from(
+        song_input("[V1]\nHello <i>wrapping</i> world <i>today</i> and <i>also</i> tomorrow "
+                   "<i>forevermore</i>",
+                   "v1", {oc}),
+        measurer);
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
+    REQUIRE(box.lines.size() == 1);
+    CHECK(seventhslide::model::plain_text(box.lines[0]) ==
+          "Hello wrapping world today and also tomorrow forevermore");
+    for (const auto& run : box.lines[0]) {
+        INFO("\"" << run.text << "\"");
+        CHECK(run.style.bold);
+    }
+    CHECK(linked_box(doc.decks[0].slides[0]).cue_overlays.empty());
+}
+
+TEST_CASE("Saved as Freeform, an active line with a styled word keeps its own bold and underline",
+          "[freeform][convert]")
+{
+    ApproxTextMeasurer measurer;
+    const bool bold = GENERATE(true, false);
+    CAPTURE(bold);
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
+    th::set_look(oc, {{"font_bold", !bold},
+                      {"follow_lines", 1},
+                      {"active_line", {{"bold", bold}, {"underline", bold}}}});
+    const auto doc = saved_from(
+        song_input("[V1]\nAn <i>active</i> line\nA <i>second</i> line", "v1", {oc}), measurer);
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
+    REQUIRE(box.lines.size() == 2);
+    REQUIRE(seventhslide::model::plain_text(box.lines[0]) == "An active line");
+    for (const auto& run : box.lines[0]) {
+        INFO(run.text);
+        CHECK(run.style.bold == bold);
+        CHECK(run.style.underline == bold);
+        CHECK(run.style.italic == (run.text == "active"));
+    }
+}
+
 TEST_CASE("A verse number a deck hides, alone in its cue, leaves one space", "[freeform][bible]")
 {
     ApproxTextMeasurer measurer;
@@ -1480,6 +1526,29 @@ TEST_CASE("A converted passage with nothing picked out follows its box", "[freef
         CHECK_FALSE(box.verse_ref_look.empty());
     }
     CHECK(seventhslide::freeform::Document::from_json(doc.to_json()) == doc);
+}
+
+TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays underlined",
+          "[freeform][convert][bible]")
+{
+    ApproxTextMeasurer measurer;
+    auto output = passage_output("main", {{"show_bible_verse_numbers", true},
+                                          {"bible_fluid_verses", true}});
+    auto design = th::design_of(output);
+    th::element_in(design.bible, "te_bible_text").object.underline = true;
+    th::use_design(output, design);
+    const auto doc = short_passage({output}, measurer);
+    const auto& slide = doc.decks[0].slides[0];
+    // The two verses are one line, underlined from end to end.
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
+    REQUIRE(box.lines.size() == 1);
+    CHECK(seventhslide::model::plain_text(box.lines[0])
+          == "3:16 For God so loved the world. 3:17 For God sent not his Son.");
+    for (const auto& run : box.lines[0]) {
+        INFO("\"" << run.text << "\"");
+        CHECK(run.style.underline);
+    }
+    CHECK(linked_box(slide).cue_overlays.empty());
 }
 
 TEST_CASE("Spaces in a verse's source do not cost it its look", "[freeform][convert][bible]")

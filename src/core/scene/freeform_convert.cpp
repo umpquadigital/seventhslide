@@ -62,19 +62,9 @@ void join_wrapped_row(model::RichLine& line, const model::RichLine& row)
 
 /// Add the laid-out ``line`` to ``lines``, the spaces its margins stand for kept. A
 /// soft-wrap continuation joins the last line kept instead of starting one.
-/// ``styled``: some line of its text has a style of its own.
-void append_scene_line(std::vector<model::RichLine>& lines, const SceneTextLine& line,
-                       const SceneTextBoxStyle& box, bool styled)
+void append_scene_line(std::vector<model::RichLine>& lines, const SceneTextLine& line)
 {
     auto rich = line.runs;
-    // A line with a style of its own takes nothing from its box (``styled_line``),
-    // and rows joined back into a line become one: all of them carry it.
-    if (styled) {
-        for (auto& run : rich) {
-            run.style.bold = run.style.bold || box.bold;
-            run.style.italic = run.style.italic || box.italic;
-        }
-    }
     keep_margin_spaces(rich);
     if (line.wrap_kept && !lines.empty()) {
         // A break of its own, its space kept so the text still reads as the cue.
@@ -154,7 +144,9 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     return obj;
 }
 
-[[nodiscard]] std::string join_active_scene_text(const SceneTextContent& text)
+/// The text of the slide's own lines, which are in ``type``.
+[[nodiscard]] std::string join_active_scene_text(const SceneTextContent& text,
+                                                 const canvas::PaintedType& type)
 {
     const bool follow_lines = std::ranges::any_of(
         text.lines, [](const SceneTextLine& line) { return line.role != SceneLineRole::Normal; });
@@ -170,7 +162,18 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
         if (follow_lines && line.role != SceneLineRole::Active) {
             continue;
         }
-        append_scene_line(lines, line, text.box, styled);
+        append_scene_line(lines, line);
+    }
+    // A line with a style of its own takes nothing from its box (``styled_line``):
+    // its runs carry the type's.
+    if (styled) {
+        for (auto& line : lines) {
+            for (auto& run : line) {
+                run.style.bold = run.style.bold || type.bold;
+                run.style.italic = run.style.italic || type.italic;
+                run.style.underline = run.style.underline || type.underline;
+            }
+        }
     }
     return model::format_markup_lines(lines);
 }
@@ -183,7 +186,6 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.type = freeform::ObjectType::Text;
     apply_scene_box_style(obj, text.box);
     obj.cue_linked = true;
-    obj.text = join_active_scene_text(text);
     // The types the theme set its active line and its other lines in.
     const auto* active_line = util::find_by(text.lines, SceneLineRole::Active, &SceneTextLine::role);
     const auto* follow_line = util::find_by(text.lines, SceneLineRole::Follow, &SceneTextLine::role);
@@ -208,6 +210,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.bold = type.bold;
     obj.italic = type.italic;
     obj.underline = type.underline;
+    obj.text = join_active_scene_text(text, type);
     // The other lines' flags where they are not the active line's: a run can
     // turn bold on, but not off under a bold box.
     const auto other = canvas::painted_type(text.box, others);
