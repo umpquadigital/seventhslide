@@ -555,9 +555,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     return {
         .lay_out = [doc = *loaded, oc = *oc, priority = show_.theme_priority(),
                     previews = &previews_, misses_before] {
-            if (const auto* cache = previews->image_cache()) {
-                *misses_before = cache->misses();
-            }
+            *misses_before = previews->image_cache()->misses();
             return freeform_document_still(doc, oc, priority, *previews);
         },
         .then = [root, freeform_id, size, key = std::move(key), themes = std::move(themes),
@@ -565,8 +563,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
                  seen = freeform_thumb_stamp(root, freeform_id), previews = &previews_,
                  misses_before](QImage img) {
             if (!img.isNull()) {
-                const auto* cache = previews->image_cache();
-                const bool whole = (cache == nullptr || cache->misses() == *misses_before)
+                const bool whole = previews->image_cache()->misses() == *misses_before
                                    && drawn.files_here
                                    && previews->fonts().drawn_with(families).key == drawn.key;
                 write_freeform_thumbs_unless_changed(

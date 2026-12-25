@@ -221,9 +221,9 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
                 return hit;
             }
             const auto* images = previews_.image_cache();
-            const auto misses_before = images != nullptr ? images->misses() : 0;
+            const auto misses_before = images->misses();
             QImage img = paint();
-            if (images == nullptr || images->misses() == misses_before) {
+            if (images->misses() == misses_before) {
                 cache_.put_if_current(key, img, generation);
             }
             return img;

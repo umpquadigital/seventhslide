@@ -39,12 +39,11 @@ void FreeformPictureItem::paint(QPainter* painter)
     if (painter == nullptr || facade == nullptr || filename_.isEmpty() || box_w <= 0 || box_h <= 0) {
         return;
     }
-    auto* cache = facade->previews().image_cache();
     const auto url = model::media_ref_url(model::k_images_subdir, filename_.toStdString());
-    if (cache == nullptr || !url) {
+    if (!url) {
         return;
     }
-    const QImage full = cache->get(*url);
+    const QImage full = facade->previews().image_cache()->get(*url);
     if (full.isNull()) {
         return;
     }
