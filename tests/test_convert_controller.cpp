@@ -22,7 +22,6 @@
 #include <seventhslide/platform/tools.hpp>
 
 #include <QImage>
-#include <QProcess>
 #include <QUrl>
 #include <QSignalSpy>
 #include <QStringList>
@@ -671,16 +670,10 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
     Library lib;
     lib.facade.tools()->set_search(search);
     // Put a real second of video where the fake bytes were.
-    QProcess make;
-    make.start(QString::fromStdString(ffmpeg->path.string()),
-               {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"),
-                QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
-                QStringLiteral("testsrc=duration=1:size=320x240:rate=10"),
-                QStringLiteral("-c:v"), QStringLiteral("libx264"),
-                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-f"),
-                QStringLiteral("mp4"), QString::fromStdString((lib.videos() / lib.clip).string())});
-    REQUIRE(make.waitForFinished(30000));
-    REQUIRE(make.exitCode() == 0);
+    REQUIRE(seventhslide::test::run_tool(
+        ffmpeg->path, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=320x240:rate=10",
+                       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4",
+                       (lib.videos() / lib.clip).string()}));
 
     // Read for the dialog: its codec, and a real frame of it.
     QSignalSpy probed(lib.facade.convert(), &ConvertController::probeFinished);

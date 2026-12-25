@@ -13,10 +13,6 @@
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
 
-#include <QProcess>
-#include <QString>
-#include <QStringList>
-
 #include <algorithm>
 #include <variant>
 #include <filesystem>
@@ -27,6 +23,7 @@
 
 namespace fs = std::filesystem;
 using namespace seventhslide::media;
+using seventhslide::test::run_tool;
 
 namespace {
 
@@ -873,25 +870,10 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     if (!seventhslide::test::ffmpeg_has_encoder(ffmpeg->path, "libx264")) {
         SKIP("the ffmpeg here has no libx264, which the source, MKV and MP4 are made with");
     }
-    const auto run = [](const fs::path& program, const std::vector<std::string>& args,
-                        std::string* out = nullptr) {
-        QProcess p;
-        QStringList list;
-        for (const auto& a : args) {
-            list << QString::fromStdString(a);
-        }
-        p.start(QString::fromStdString(program.string()), list);
-        REQUIRE(p.waitForFinished(60000));
-        if (out != nullptr) {
-            *out = p.readAllStandardOutput().toStdString();
-        }
-        INFO(p.readAllStandardError().toStdString());
-        return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
-    };
     const auto probed = [&](const fs::path& file) {
         INFO(file.string());
         std::string json;
-        REQUIRE(run(ffprobe->path, ffprobe_args(file), &json));
+        REQUIRE(run_tool(ffprobe->path, ffprobe_args(file), &json));
         const auto found = parse_probe(json);
         REQUIRE(found.has_value());
         return *found;
@@ -899,11 +881,11 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const seventhslide::test::TempDir tmp;
     // A second of test pattern with a tone.
     const fs::path source = tmp.path / "src.mp4";
-    REQUIRE(run(ffmpeg->path,
-                {"-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
-                 "testsrc=duration=1:size=128x96:rate=10", "-f", "lavfi", "-i",
-                 "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                 "-shortest", source.string()}));
+    REQUIRE(run_tool(ffmpeg->path,
+                     {"-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
+                      "testsrc=duration=1:size=128x96:rate=10", "-f", "lavfi", "-i",
+                      "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                      "-shortest", source.string()}));
 
     const auto probe = probed(source);
     CHECK(probe.has_video);
@@ -916,7 +898,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     video.height = 120;  // above the source, typed in: used as it is
     video.exact_height = true;
     const fs::path mkv = tmp.path / ".import-mkv.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(video, probe, source, mkv)));
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(video, probe, source, mkv)));
     const auto converted = probed(mkv);
     CHECK(converted.has_video);
     CHECK(converted.has_audio);
@@ -925,15 +907,15 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     // Stored sideways with a note to turn it: read upright, and scaled as it
     // plays (ffmpeg turns it before the scale).
     const fs::path sideways = tmp.path / "sideways.mp4";
-    REQUIRE(run(ffmpeg->path,
-                {"-hide_banner", "-v", "error", "-y", "-display_rotation", "90", "-i",
-                 source.string(), "-c", "copy", sideways.string()}));
+    REQUIRE(run_tool(ffmpeg->path,
+                     {"-hide_banner", "-v", "error", "-y", "-display_rotation", "90", "-i",
+                      source.string(), "-c", "copy", sideways.string()}));
     const auto upright = probed(sideways);
     CHECK(upright.width == 96);
     CHECK(upright.height == 128);
     VideoConvert smaller{.height = 48, .format = VideoFormat::Mp4};
     const fs::path turned = tmp.path / ".import-turned.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(smaller, upright, sideways, turned)));
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(smaller, upright, sideways, turned)));
     const auto made = probed(turned);
     CHECK(made.width == 48);
     CHECK(made.height == 64);
@@ -941,7 +923,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     // A video's sound, as it is, into M4A: no picture, no re-encoding.
     AudioConvert extract{.format = AudioFormat::M4a, .codec = AudioCodec::Copy};
     const fs::path m4a = tmp.path / ".import-m4a.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(extract, probe, source, m4a)));
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(extract, probe, source, m4a)));
     const auto extracted = probed(m4a);
     CHECK_FALSE(extracted.has_video);
     CHECK(extracted.has_audio);
@@ -950,14 +932,14 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     AudioConvert audio;
     audio.format = AudioFormat::Wav;
     const fs::path wav = tmp.path / ".import-wav.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(audio, probe, source, wav)));
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(audio, probe, source, wav)));
     const auto sound = probed(wav);
     CHECK_FALSE(sound.has_video);
     CHECK(sound.has_audio);
 
     ImageConvert image{.format = ImageFormat::Png, .height = 48};
     const fs::path png = tmp.path / ".import-png.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(image, probe, source, png)));
+    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(image, probe, source, png)));
     const auto still = probed(png);
     CHECK(still.height == 48);
     CHECK(still.width == 64);
