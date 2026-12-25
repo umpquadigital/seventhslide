@@ -8,6 +8,7 @@
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
 #include "session_remote_bridge.hpp"
+#include "show_engine.hpp"
 #include "show_events.hpp"
 #include "wav_fixture.hpp"
 
@@ -29,6 +30,7 @@
 #include <QElapsedTimer>
 #include <QQuickWindow>
 #include <QTest>
+#include <QThreadPool>
 #include <QTimer>
 
 #include <algorithm>
@@ -492,6 +494,41 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
     host.release_presenter(main);
     host.release_presenter(main);
     host.release_presenter(stage_id);
+}
+
+TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[app][present]")
+{
+    MediaFacade facade;
+    facade.set_outputs({make_main()});
+    const auto images = facade.media_root() / "images";
+    std::filesystem::create_directories(images);
+    for (const auto& [name, color] : {std::pair{"a.png", Qt::red}, {"b.png", Qt::blue}}) {
+        QImage picture(64, 36, QImage::Format_RGB32);
+        picture.fill(color);
+        REQUIRE(picture.save(QString::fromStdString((images / name).string())));
+    }
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    const QString main = QStringLiteral("out-main");
+    auto* presenter = host.hold_presenter(main);
+    auto& engine = facade.library_show().engine();
+    engine.session().play_media(
+        {seventhslide::model::ContentKind::Image,
+         {{"folder_name", "Slides"}, {"images", nlohmann::json::array({"a.png", "b.png"})}}});
+    const auto shown = [&] {
+        engine.present();
+        presenter->settle();
+        return presenter->surface(QSize(1920, 1080), Qt::black).pixelColor(960, 540);
+    };
+    REQUIRE(shown() == QColor(Qt::red));
+
+    QCoreApplication::processEvents();  // what the present put off
+    QThreadPool::globalInstance()->waitForDone();
+    // With its file gone, only the picture made ready can be drawn.
+    REQUIRE(std::filesystem::remove(images / "b.png"));
+    REQUIRE(engine.session().focused_stack().program.next_slide());
+    CHECK(shown() == QColor(Qt::blue));
+    host.release_presenter(main);
 }
 
 TEST_CASE("An output card's preview lets go of a host that goes first", "[app][preview]")

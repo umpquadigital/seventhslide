@@ -13,6 +13,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
+#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/session/advance_clock.hpp>
@@ -402,9 +403,10 @@ void ShowEngine::prefetch_neighbour_images()
     if (urls.empty()) {
         return;
     }
-    // Canvas sizes come from the outputs themselves, not from frames composed
-    // to read them back.
-    int edge = 1920;
+    // At least the size the painters ask for: a smaller decode does not serve
+    // them. Canvas sizes come from the outputs themselves, not from frames
+    // composed to read them back.
+    int edge = render::BackgroundImageCache::k_max_edge;
     for (const auto& oc : session_.outputs()) {
         edge = std::max(edge, std::max(oc.canvas_width, oc.canvas_height));
     }
