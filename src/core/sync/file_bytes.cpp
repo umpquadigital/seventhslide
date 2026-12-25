@@ -82,13 +82,9 @@ bool has_kept_name(std::string_view path)
     return true;
 }
 
-json media_to_json(const std::vector<db::MediaDigest>& media)
+json media_to_json(const db::MediaDigest& media)
 {
-    json out = json::array();
-    for (const auto& m : media) {
-        out.push_back({{"path", m.path}, {"size", m.size}, {"root", m.root}});
-    }
-    return out;
+    return {{"path", media.path}, {"size", media.size}, {"root", media.root}};
 }
 
 /// ``later``: of a file whose label alone is read.
@@ -233,8 +229,8 @@ json to_json(const FileOrigin& origin, const FileChanges& changes)
     if (!changes.seen.empty()) {
         out["seen"] = changes.seen;
     }
-    if (!changes.media.empty()) {
-        out["media"] = media_to_json(changes.media);
+    for (const auto& media : changes.media) {
+        out["media"].push_back(media_to_json(media));
     }
     for (const auto& [id, change] : changes.records) {
         out["records"].push_back(record_to_json(id, change));
@@ -324,6 +320,11 @@ std::string write_change_file(const FileOrigin& origin, const FileChanges& chang
         refuse_file(name, "It would not be read as it was written");
     }
     return text;
+}
+
+std::size_t entry_size(const db::MediaDigest& media)
+{
+    return media_to_json(media).dump().size();
 }
 
 void check_capture(const std::vector<FileChanges>& files)

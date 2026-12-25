@@ -5,6 +5,7 @@
 // what they edit, and give each other their files late and in any order.
 
 #include "random_edits.hpp"
+#include "sent_files.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -202,7 +203,8 @@ private:
         }
         const auto left = all_rows(site.db);
         const auto before = site.view;
-        auto files = split(*changes, dice_.one_in(4) ? 1000 : 1'000'000);
+        auto files = test::capture_as_read(split(*changes, dice_.one_in(4) ? 1000 : 1'000'000),
+                                           db::library_uid(site.db));
         CHECK(files.back().last == files.back().file.sequence);
         fold(site, files);
         check_round_trip(site, *changes, before, left);

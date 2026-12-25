@@ -3,22 +3,29 @@
 #include "change_samples.hpp"
 #include "db_test_helpers.hpp"
 #include "random_edits.hpp"
+#include "sent_files.hpp"
 #include "sync_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
+#include <seventhslide/sync/capture.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/file_changes.hpp>
+#include <seventhslide/sync/record_json.hpp>
 #include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -473,6 +480,116 @@ TEST_CASE("A file changed on the way is damaged, and one its writer changed is r
         }
     }
     CHECK(taken > 0);
+}
+
+TEST_CASE("Work is cut into files by the bytes it takes in them", "[sync][file]")
+{
+    seventhslide::test::ensure_qt_application();
+    // What the entries of ``file`` take in it, each with a comma, in order.
+    const auto entries_of = [](const FileChanges& file) {
+        std::vector<std::size_t> out;
+        if (file.deleted) {
+            for (const auto& [id, ties] : file.deleted->records) {
+                out.push_back(sync::entry_size(id, ties) + 1);
+            }
+        }
+        for (const auto& media : file.media) {
+            out.push_back(sync::entry_size(media) + 1);
+        }
+        for (const auto& [id, change] : file.records) {
+            out.push_back(sync::entry_size(id, change) + 1);
+        }
+        return out;
+    };
+    for (int seed = 1; seed <= 20; ++seed) {
+        CAPTURE(seed);
+        seventhslide::test::ChangeSamples samples(static_cast<std::uint64_t>(seed));
+        FileChanges all;
+        all.file = k_file;
+        all.last = k_file.sequence;
+        all.counter = 812;
+        all.seen = {{"laptop", 17}};
+        for (int n = 0; n < 12; ++n) {
+            const auto written = samples.record();
+            all.records.emplace(written, samples.changes(written, k_file, all.seen));
+        }
+        if (seed % 4 != 0) {
+            all.deleted = {k_file, all.seen, 1, 1, {}};
+            for (int n = 0; n < 8; ++n) {
+                const auto gone = samples.record();
+                if (!all.records.contains(gone)) {
+                    all.deleted->records.emplace(gone, samples.ties(gone));
+                }
+            }
+        }
+        // As a capture finds them.
+        all.media = samples.media();
+        std::ranges::reverse(all.media);
+        for (auto& media : all.media) {
+            media.version = {7, "office"};
+        }
+
+        CHECK(split(all, 1 << 20).size() == 1);
+        for (const std::size_t bytes : {1, 1000, 4000}) {
+            CAPTURE(bytes);
+            const auto files = seventhslide::test::capture_as_read(split(all, bytes));
+            FileChanges joined;
+            std::size_t before = bytes;
+            for (const auto& file : files) {
+                const auto entries = entries_of(file);
+                REQUIRE_FALSE(entries.empty());
+                // The one before had no room for its first.
+                CHECK(before + entries.front() > bytes);
+                before = std::accumulate(entries.begin(), entries.end(), std::size_t{0});
+                CHECK((entries.size() == 1 || before <= bytes));
+
+                auto label = file;
+                label.records.clear();
+                label.media.clear();
+                label.deleted.reset();
+                const auto size = write_change_file(k_origin, file, key()).size()
+                                  - write_change_file(k_origin, label, key()).size();
+                // "records", "media" and "deleted" are named besides.
+                CHECK(size <= before + 100);
+
+                // The delete, then the media, then the records.
+                CHECK((!file.deleted || (joined.media.empty() && joined.records.empty())));
+                CHECK((joined.records.empty() || file.media.empty()));
+                joined.records.insert(file.records.begin(), file.records.end());
+                joined.media.insert(joined.media.end(), file.media.begin(), file.media.end());
+                if (file.deleted) {
+                    joined.deleted = joined.deleted ? joined.deleted : file.deleted;
+                    joined.deleted->records.insert(file.deleted->records.begin(), file.deleted->records.end());
+                }
+            }
+            CHECK(joined.records == all.records);
+            CHECK(joined.media.size() == all.media.size());
+            CHECK(std::ranges::is_sorted(joined.media, {}, &db::MediaDigest::path));
+            CHECK(joined.deleted.has_value() == all.deleted.has_value());
+            CHECK((!all.deleted || joined.deleted->records == all.deleted->records));
+        }
+    }
+    CHECK(split(FileChanges{}, 1000).empty());
+}
+
+TEST_CASE("The largest record there may be is sent, whoever its writer has heard from", "[sync][file]")
+{
+    seventhslide::test::ensure_qt_application();
+    FileChanges file;
+    file.file = k_file;
+    file.last = k_file.sequence;
+    file.counter = 1;
+    for (int n = 0; n < 30000; ++n) {
+        const auto number = std::to_string(n);
+        file.seen[std::string(60 - number.size(), 'c') + number] = sync::k_max_counter - 1;
+    }
+    auto& song = file.records[{"songs", k_song}];
+    song.fields["title"].value = "";
+    song.fields["lyrics"].value = std::string(db::k_largest_record, 'x');
+    song.fields["title"].value =
+        std::string(db::k_largest_record + db::k_record_allowance - sync::entry_size({"songs", k_song}, song), 'x');
+    CHECK(sync::entry_size({"songs", k_song}, song) == db::k_largest_record + db::k_record_allowance);
+    CHECK_NOTHROW(seventhslide::test::capture_as_read(split(file, 1 << 20)));
 }
 
 TEST_CASE("The files of one go are one computer's work cut into files", "[sync][file]")
