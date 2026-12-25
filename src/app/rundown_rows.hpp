@@ -47,7 +47,7 @@ struct RundownHeader {
     /// The fades it sets for every audio row (``model::set_service_audio_fades``).
     nlohmann::json audio_fades = nlohmann::json::object();
     /// A signage program's schedule: its rows are entries, which play by
-    /// their own times and speeds, with no dividers and no Also play.
+    /// their own times and speeds, with no dividers and no actions.
     bool schedule = false;
 };
 

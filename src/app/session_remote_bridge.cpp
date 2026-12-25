@@ -27,6 +27,7 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/section.hpp>
@@ -347,11 +348,15 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
         // What the console's list works out of the rows and the stacks.
         const auto shown = [&listed, r](int role) { return listed.data(listed.index(r), role); };
         const int number = shown(ServiceItemModel::DisplayNumberRole).toInt();
-        nlohmann::json also = nlohmann::json::array();
-        for (const auto id : model::service_item_also_play(row)) {
-            if (auto uid = ids.uid(k_items, id); !uid.empty()) {
-                also.push_back(std::move(uid));
+        nlohmann::json actions = nlohmann::json::array();
+        for (const auto& action : model::actions_of(row)) {
+            if (!show.session().takes_action(row, action)) {
+                continue;
             }
+            const auto* play = std::get_if<model::PlayAction>(&action);
+            const auto* clear = std::get_if<model::ClearAction>(&action);
+            actions.push_back({{"play", play ? or_null(ids.uid(k_items, play->item_id)) : nlohmann::json()},
+                               {"clear", clear ? nlohmann::json(clear->stack_id) : nlohmann::json()}});
         }
         nlohmann::json section;
         if (row.item_type == model::k_item_type_divider) {
@@ -369,7 +374,7 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             {"live", shown(ServiceItemModel::SelectedRole).toBool()},
             {"cued", shown(ServiceItemModel::CuedRole).toBool()},
             {"stack", or_null(model::service_item_stack_id(row))},
-            {"alsoPlay", std::move(also)},
+            {"actions", std::move(actions)},
             {"filename", or_null(shown(ServiceItemModel::ImageFileRole).toString())},
             {"section", std::move(section)},
         });
@@ -1091,8 +1096,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::RundownMove:
     case Command::RundownReorder:
     case Command::RundownSetStack:
-    case Command::RundownLink:
-    case Command::RundownUnlink:
+    case Command::RundownSetActions:
         return invoke_service_command(command, a);
     }
     return refused(refusal::unknown_command());

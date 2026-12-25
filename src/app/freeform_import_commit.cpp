@@ -29,6 +29,7 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
@@ -566,7 +567,7 @@ private:
         case model::ContentKind::Empty:
             return std::nullopt;
         }
-        if (const auto* stack = stack_here(stacks_, row)) {
+        if (const auto* stack = stack_here(stacks_, row.stack_id, row.stack_name)) {
             data["stack_id"] = stack->id;
         }
         return std::pair{std::move(type), std::move(data)};
@@ -617,23 +618,22 @@ private:
             row_id.emplace(at, services_.add_item(service_id_, made->first, made->second));
             data_of[at] = std::move(made->second);
         }
-        // Rows that go live together, among those made.
-        for (std::size_t at = 0; at < r.rows.size(); ++at) {
-            const auto made = row_id.find(at);
-            if (made == row_id.end() || r.rows[at].also_play.empty()) {
-                continue;
-            }
-            std::vector<std::int64_t> ids;
-            for (const auto other : r.rows[at].also_play) {
-                if (const auto it = row_id.find(other); it != row_id.end()) {
-                    ids.push_back(it->second);
+        for (const auto& [at, id] : row_id) {
+            std::vector<model::Action> actions;
+            for (const auto& action : r.rows[at].actions) {
+                if (!action.play) {
+                    if (const auto* stack = stack_here(stacks_, action.stack_id, action.stack_name)) {
+                        actions.emplace_back(model::ClearAction{stack->id});
+                    }
+                } else if (const auto played = row_id.find(*action.play); played != row_id.end()) {
+                    actions.emplace_back(model::PlayAction{played->second});
                 }
             }
-            if (!ids.empty()) {
+            if (!actions.empty()) {
                 model::ServiceItem item;
-                item.data = data_of[at];
-                model::set_service_item_also_play(item, std::move(ids));
-                services_.replace_item_data(made->second, item.data);
+                item.data = std::move(data_of[at]);
+                model::set_actions(item, actions);
+                services_.replace_item_data(id, item.data);
             }
         }
     }

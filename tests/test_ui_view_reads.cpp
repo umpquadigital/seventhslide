@@ -39,6 +39,7 @@
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/util/zip_reader.hpp>
@@ -110,7 +111,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     const auto& it = lib.items;
     using seventhslide::app::ServiceItemModel;
     const auto* items = facade.library_show().rundown()->items();
-    // A companion has to play on another stack.
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("layers")).isEmpty());
     QString lower;
     for (const auto& row : facade.library_show().stacks()->stacks()) {
@@ -121,10 +121,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     }
     REQUIRE_FALSE(lower.isEmpty());
     REQUIRE(facade.library_show().rundown()->setItemsStack({it[1]}, lower).isEmpty());
-    const QString linked = facade.library_show().rundown()->linkItems({it[0], it[1]});
-    INFO(linked.toStdString());
-    REQUIRE(linked.isEmpty());
-
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
 
@@ -137,31 +133,19 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(call(column, "stackIdForItemId", it[1]).toString() == lower);
         CHECK(call(column, "stackIdForItemId", it[2]).toString()
               == model_value(items, 2, ServiceItemModel::StackIdRole).toString());
-        // Both rows of the linked pair are in the same set.
-        CHECK(model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == 0);
-        CHECK(model_value(items, 1, ServiceItemModel::LinkSetRole).toInt() == 0);
 
         QQuickItem* list = list_view_of(column, items);
         REQUIRE(list != nullptr);
         click(ui.window(), centre_of(row_of(list, 0)));
         CHECK(column->property("selectedItemId").toLongLong() == it[0]);
-        CHECK(column->property("selectionIsLinked").toBool());
-        click(ui.window(), centre_of(row_of(list, 3)));
-        CHECK_FALSE(column->property("selectionIsLinked").toBool());
 
-        // Undoing the link leaves every row where it was; the menu follows.
-        click(ui.window(), centre_of(row_of(list, 0)));
-        REQUIRE(column->property("selectionIsLinked").toBool());
-        REQUIRE(QMetaObject::invokeMethod(column, "linkSelectedItems"));
-        REQUIRE(wait_until(
-            [&] {
-                return model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == -1
-                       && !column->property("selectionIsLinked").toBool();
-            },
-            5000));
-        // And linking it again shows it.
-        REQUIRE(facade.library_show().rundown()->linkItems({it[0], it[1]}).isEmpty());
-        REQUIRE(wait_until([&] { return column->property("selectionIsLinked").toBool(); }, 5000));
+        // The bolt follows the row's actions.
+        const auto* bolt = row_of(list, 0)->findChild<QQuickItem*>(QStringLiteral("actionsMark"));
+        REQUIRE(bolt != nullptr);
+        CHECK_FALSE(bolt->isVisible());
+        REQUIRE(facade.library_show().rundown()
+                    ->set_item_actions(it[0], {seventhslide::model::PlayAction{it[1]}}).isEmpty());
+        CHECK(wait_until([&] { return bolt->isVisible(); }, 5000));
     }
 
     SECTION("the output strip")

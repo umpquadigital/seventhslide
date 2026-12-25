@@ -106,9 +106,9 @@ TEST_CASE("A record's document holds uids, never this library's ids", "[db][sync
     const auto folder = read_record(db, "service_items",
                                     text(db, "SELECT uid FROM service_items WHERE order_num = 2"));
     REQUIRE(folder);
-    // The rows that go live with it, by uid.
-    CHECK(json::parse((*folder)["data"].get<std::string>())["also_play"]
-          == json::array({text(db, "SELECT uid FROM service_items WHERE order_num = 0")}));
+    // The rows its actions play, by uid.
+    CHECK(json::parse((*folder)["data"].get<std::string>())["actions"][0]["play"]
+          == text(db, "SELECT uid FROM service_items WHERE order_num = 0"));
 
     // A profile's songs are keyed by uid; a song no longer here is left out.
     const auto profile = read_record(db, "style_profiles", record_uid(db, "style_profiles", 1));
@@ -289,11 +289,11 @@ TEST_CASE("A reference to a record that is not here", "[db][sync]")
         const auto item = write_record(db, "service_items", "22222222222222222222222222222222",
                                        json{{"service_id", service},
                                             {"order_num", 5},
-                                            {"data", R"({"also_play":[")" + missing + R"("]})"}});
+                                            {"data", R"({"actions":[{"play":")" + missing + R"("},{"clear":"main"}]})"}});
         CHECK(item.written);
-        CHECK(item.unresolved == std::vector<std::string>{"data.also_play"});
+        CHECK(item.unresolved == std::vector<std::string>{"data.actions.play"});
         CHECK(json::parse(text(db, "SELECT data FROM service_items WHERE order_num = 5"))
-              == json{{"also_play", json::array()}});
+              == json{{"actions", json::array({json{{"clear", "main"}}})}});
     }
     SECTION("leaves the record out where it cannot be without it")
     {
@@ -324,7 +324,7 @@ TEST_CASE("A service's copy of a Freeform document does not name the item whose 
     const std::string owner = "0123456789abcdef0123456789abcdef";
     const std::string other = "fedcba9876543210fedcba9876543210";
     const json image{{"type", "image"}, {"src", "/static/freeform_media/" + owner + "/0a1b2c3d-cross.png"}};
-    const json data{{"document", {{"objects", json::array({image})}}}, {"also_play", json::array({other})}};
+    const json data{{"document", {{"objects", json::array({image})}}}, {"actions", json::array({json{{"play", other}}})}};
     const json document{{"service_id", "00000000000000000000000000000001"}, {"order_num", 0}, {"data", data.dump()}};
     const auto names = seventhslide::db::names_in("service_items", "11111111111111111111111111111111", document);
     // The owner only says where the file is kept; another uid names its record.

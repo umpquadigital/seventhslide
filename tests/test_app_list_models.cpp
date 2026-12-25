@@ -21,6 +21,7 @@
 #include "session_facade_fixture.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/stack.hpp>
@@ -561,32 +562,26 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
     REQUIRE(facade.library_show().live()->resolvePlannedStack(QStringLiteral("song")) != lobby);
 }
 
-TEST_CASE("ServiceItemModel: alsoPlayIds and alsoPlayWith", "[app][service_items]")
+TEST_CASE("ServiceItemModel: a row with actions says so", "[app][service_items]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    ServiceItem parent = make_song_item("Hymn");
-    parent.item_id = 1;
-    seventhslide::model::set_service_item_also_play(parent, {2});
+    ServiceItem hymn = make_song_item("Hymn");
+    hymn.item_id = 1;
+    seventhslide::model::set_actions(hymn, {seventhslide::model::PlayAction{2}});
+    const ServiceItem welcome{.item_id = 2, .item_type = "divider", .data = {{"title", "Welcome"}}};
+    // The stack it clears is gone.
+    ServiceItem idle = welcome;
+    idle.item_id = 3;
+    seventhslide::model::set_actions(idle, {seventhslide::model::ClearAction{"gone"}});
+    facade.library_show().rundown()->open_rundown(1, memory_rows({hymn, welcome, idle}));
 
-    ServiceItem child = make_song_item("Loop");
-    child.item_id = 2;
-    child.item_type = "image";
-    child.data = nlohmann::json{{"filename", "loop.jpg"}};
-
-    facade.library_show().rundown()->open_rundown(1, memory_rows({parent, child}));
-
-    auto* model = facade.library_show().rundown()->items();
-    const QVariantList ids =
-        model->data(model->index(0), ServiceItemModel::AlsoPlayIdsRole).toList();
-    REQUIRE(ids.size() == 1);
-    REQUIRE(ids.at(0).toLongLong() == 2);
-    REQUIRE(model->data(model->index(0), ServiceItemModel::AlsoPlayWithRole).toString()
-            .isEmpty());
-    REQUIRE(model->data(model->index(1), ServiceItemModel::AlsoPlayWithRole).toString()
-            == QStringLiteral("Hymn"));
+    const auto* model = facade.library_show().rundown()->items();
+    CHECK(model->data(model->index(0), ServiceItemModel::HasActionsRole).toBool());
+    CHECK_FALSE(model->data(model->index(1), ServiceItemModel::HasActionsRole).toBool());
+    CHECK_FALSE(model->data(model->index(2), ServiceItemModel::HasActionsRole).toBool());
 }
 
 TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_items]")

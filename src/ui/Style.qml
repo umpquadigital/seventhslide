@@ -186,12 +186,6 @@ QtObject {
     /// How far the pointer moves from a press before the press becomes a
     /// drag. Every drag starts at this distance.
     readonly property int dragStart: 6
-    /// Also-play sets. A linked row's chain icon takes its set's color,
-    /// cycling through these in rundown order so neighboring sets differ.
-    readonly property var linkSetColors: ["#2fb3a0", "#e0a43a", "#a084e8", "#e0707e"]
-    function linkSetColor(index) {
-        return style.linkSetColors[index % style.linkSetColors.length]
-    }
 
     /// What ``ink`` becomes on a selected row: a step brighter.
     function selectedInk(ink) {
@@ -675,12 +669,11 @@ QtObject {
     readonly property color scrollThumb: "#3a3a3a"
     readonly property color scrollThumbHover: "#505050"
 
-    /// A computer's picture (``Avatar``): a glyph on a tint of its colour, or
-    /// its initials. The glyphs and colours the Sync page offers; the
-    /// colours are the also-play sets', with a blue and a grey.
+    /// A computer's picture (``Avatar``): a glyph on a tint of its color, or
+    /// its initials. The glyphs and colors the Sync page offers.
     readonly property var pictureGlyphs: ["song", "headphones", "mic", "church", "laptop"]
-    readonly property var pictureColours: [style.linkSetColors[0], "#5a9ee0", style.linkSetColors[2],
-        style.linkSetColors[3], style.linkSetColors[1], style.inkGrey54]
+    readonly property var pictureColours: ["#2fb3a0", "#5a9ee0", "#a084e8", "#e0707e", "#e0a43a",
+        style.inkGrey54]
     readonly property real pictureTint: 0.18
     readonly property color pictureInitialsBg: "#2a2a2a"
     readonly property color pictureInitialsInk: style.textSoft

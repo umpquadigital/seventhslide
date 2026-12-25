@@ -401,11 +401,12 @@ std::vector<CommandSpec> build_table()
          {item,
           {"stack", A::String, true, "The stack's id. Empty for the one its type plays on."}},
          Scope::Rundown, "Choose the stack an item plays on.", k_rundown},
-        {C::RundownLink, "rundown.link",
-         {{"items", A::StringArray, true, "The items' ids."}}, Scope::Rundown,
-         "Link items so they play together.", k_rundown},
-        {C::RundownUnlink, "rundown.unlink", {item}, Scope::Rundown,
-         "Take an item out of its link.", k_rundown},
+        {C::RundownSetActions, "rundown.setActions",
+         {item,
+          {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each has either `play` or `clear`.", {},
+           {{"play", A::String, false, "The id of the item to play. A divider plays its section."},
+            {"clear", A::String, false, "The id of the stack to clear."}}}},
+         Scope::Rundown, "Set what else happens when an item is played.", k_rundown},
     };
 }
 

@@ -11,7 +11,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -150,45 +149,6 @@ struct ServiceItem {
 [[nodiscard]] inline std::string service_item_stack_id(const ServiceItem& item)
 {
     return json::str_or(item.data, "stack_id");
-}
-
-/// ``ids`` without negative ones and repeats, in their order.
-[[nodiscard]] inline std::vector<std::int64_t> distinct_ids(const std::vector<std::int64_t>& ids)
-{
-    std::vector<std::int64_t> out;
-    for (const auto id : ids) {
-        if (id >= 0 && std::ranges::find(out, id) == out.end()) {
-            out.push_back(id);
-        }
-    }
-    return out;
-}
-
-/// Other rundown rows that go live with this item, each on its own stack.
-[[nodiscard]] inline std::vector<std::int64_t> service_item_also_play(const ServiceItem& item)
-{
-    std::vector<std::int64_t> ids;
-    if (const auto* rows = json::find(item.data, "also_play"); rows != nullptr && rows->is_array()) {
-        for (const auto& row : *rows) {
-            if (row.is_number_integer()) {
-                ids.push_back(row.get<std::int64_t>());
-            }
-        }
-    }
-    return distinct_ids(ids);
-}
-
-inline void set_service_item_also_play(ServiceItem& item, std::vector<std::int64_t> ids)
-{
-    if (!item.data.is_object()) {
-        item.data = nlohmann::json::object();
-    }
-    auto unique = distinct_ids(ids);
-    if (unique.empty()) {
-        item.data.erase("also_play");
-    } else {
-        item.data["also_play"] = std::move(unique);
-    }
 }
 
 /// Result of ``parse_bible_reference`` (verse_* nullopt = whole chapter).

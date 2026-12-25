@@ -5,10 +5,11 @@
 
 #include "qml_ids.hpp"
 
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
 
-#include <QStringList>
+#include <algorithm>
 
 namespace seventhslide::app {
 
@@ -49,7 +50,7 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         return qml_id(item.item_id);
     case SelectedRole: {
         // Blue marks what the focused stack is showing. Other stacks may be
-        // live with linked items, but they are not the one being driven.
+        // live with other items, but they are not the one being driven.
         // A row with no id cannot be matched to a stack, so it keeps the
         // plain last-selected rule. A row sent once to a stack it does not
         // plan to play on (dropped on that stack's tab) is not the
@@ -119,41 +120,10 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         return QString::fromStdString(def ? def->icon
                                           : std::string(model::k_default_stack_icon));
     }
-    case AlsoPlayIdsRole: {
-        QVariantList ids;
-        for (const auto id : model::service_item_also_play(item)) {
-            ids.push_back(static_cast<qint64>(id));
-        }
-        return ids;
-    }
-    case AlsoPlayWithRole: {
-        if (!item.item_id) {
-            return QString();
-        }
-        const auto self = *item.item_id;
-        if (derived_matches_rows()) {
-            const auto it = derived_.also_play_with.find(self);
-            return it == derived_.also_play_with.end() ? QString() : it->second;
-        }
-        for (const auto& other : items) {
-            if (!other.item_id || *other.item_id == self) {
-                continue;
-            }
-            for (const auto id : model::service_item_also_play(other)) {
-                if (id == self) {
-                    return QString::fromStdString(other.title());
-                }
-            }
-        }
-        return QString();
-    }
-    case LinkSetRole: {
-        if (!item.item_id || !derived_matches_rows()) {
-            return -1;
-        }
-        const auto it = derived_.link_set.find(*item.item_id);
-        return it == derived_.link_set.end() ? -1 : it->second;
-    }
+    case HasActionsRole:
+        return std::ranges::any_of(model::actions_of(item), [&](const auto& action) {
+            return session_.takes_action(item, action);
+        });
     default:
         return {};
     }
@@ -173,9 +143,7 @@ QHash<int, QByteArray> ServiceItemModel::roleNames() const
         {MediaKindRole, "mediaKind"},
         {StackIdRole, "stackId"},
         {StackIconRole, "stackIcon"},
-        {AlsoPlayIdsRole, "alsoPlayIds"},
-        {AlsoPlayWithRole, "alsoPlayWith"},
-        {LinkSetRole, "linkSet"},
+        {HasActionsRole, "hasActions"},
         {CuedRole, "cued"},
         {SectionIdRole, "sectionId"},
     };
@@ -203,42 +171,6 @@ void ServiceItemModel::rebuild_derived()
         derived_.section_ids.push_back(section);
     }
 
-    // Reverse also-play map: who lists me as a companion.
-    for (const auto& other : items) {
-        if (!other.item_id) {
-            continue;
-        }
-        for (const auto id : model::service_item_also_play(other)) {
-            if (id == *other.item_id) {
-                continue;
-            }
-            derived_.also_play_with.try_emplace(
-                id, QString::fromStdString(other.title()));
-        }
-    }
-
-    // Number the Also-play sets in the order their first member appears.
-    // Only a row that holds links or is listed by one can be in a set, so
-    // the rest skip the walk over the rundown.
-    int next_set = 0;
-    for (const auto& item : items) {
-        if (!item.item_id || derived_.link_set.count(*item.item_id)) {
-            continue;
-        }
-        if (model::service_item_also_play(item).empty()
-            && !derived_.also_play_with.count(*item.item_id)) {
-            continue;
-        }
-        const auto members = session_.also_play_set(*item.item_id);
-        if (members.empty()) {
-            continue;
-        }
-        for (const auto id : members) {
-            derived_.link_set.try_emplace(id, next_set);
-        }
-        ++next_set;
-    }
-
     // What each row shows, the stacks aside: the item, and what the rows
     // around it make of it.
     derived_.contents.reserve(items.size());
@@ -250,12 +182,6 @@ void ServiceItemModel::rebuild_derived()
         mix(std::hash<nlohmann::json>{}(item.data));
         mix(std::hash<int>{}(derived_.display_numbers[row]));
         mix(std::hash<std::int64_t>{}(derived_.section_ids[row]));
-        if (item.item_id) {
-            const auto with = derived_.also_play_with.find(*item.item_id);
-            mix(with == derived_.also_play_with.end() ? 0 : qHash(with->second));
-            const auto set = derived_.link_set.find(*item.item_id);
-            mix(std::hash<int>{}(set == derived_.link_set.end() ? -1 : set->second));
-        }
         derived_.contents.push_back(h);
     }
 }
@@ -265,28 +191,11 @@ bool ServiceItemModel::derived_matches_rows() const
     return derived_.display_numbers.size() == session_.service_items().size();
 }
 
-QVariantList ServiceItemModel::linkedIds() const
-{
-    QVariantList out;
-    out.reserve(static_cast<qsizetype>(derived_.link_set.size()));
-    for (const auto id : derived_.item_ids) {
-        if (derived_.link_set.count(id)) {
-            out.push_back(QVariant::fromValue(id));
-        }
-    }
-    return out;
-}
-
 void ServiceItemModel::reload()
 {
     const auto previous = std::move(derived_);
     rebuild_derived();
     announce_rows(previous);
-    // A link made or undone can leave every row where it was, and a view's
-    // binding does not see a change in a row's data, so it is said apart.
-    if (previous.link_set != derived_.link_set) {
-        emit linkedIdsChanged();
-    }
 }
 
 void ServiceItemModel::announce_rows(const Derived& previous)

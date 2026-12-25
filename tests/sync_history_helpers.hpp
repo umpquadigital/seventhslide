@@ -490,8 +490,10 @@ inline void work_at_random(Computer& computer, Dice& dice, const HistoryRecords&
         } else if (computer.shows(service)) {
             if (may_create(row)) {
                 const auto rows = shown(all.rows);
-                const auto also = rows.empty() ? json::object() : json{{"also_play", json::array({dice.of(rows).key})}};
-                computer.create(row, {{"service_id", service.key}, {"data", also.dump()}});
+                const auto data = rows.empty()
+                    ? json::object()
+                    : json{{"actions", json::array({json{{"play", dice.of(rows).key}}})}};
+                computer.create(row, {{"service_id", service.key}, {"data", data.dump()}});
             } else if (computer.shows(row) && dice.one_in(2)) {
                 dice.one_in(2) ? computer.remove({row}) : computer.write(row, "service_id", service.key);
             } else {

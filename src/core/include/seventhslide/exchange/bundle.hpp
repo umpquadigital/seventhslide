@@ -149,6 +149,16 @@ struct Manifest {
 /// (``open_freeform_file``).
 [[nodiscard]] std::optional<Manifest> read_manifest(const nlohmann::json& j, std::string& refusal);
 
+/// One of a row's actions (``model::Action``): it plays row ``play``, by place
+/// in the rundown, or with none clears the stack.
+struct RowAction {
+    std::optional<std::size_t> play;
+    std::string stack_id;
+    std::string stack_name;
+
+    [[nodiscard]] bool operator==(const RowAction&) const = default;
+};
+
 /// One row of a service's rundown.
 struct RundownRow {
     model::ContentKind kind = model::ContentKind::Empty;
@@ -167,8 +177,7 @@ struct RundownRow {
     /// for the default.
     std::string stack_id;
     std::string stack_name;
-    /// The rows that go live with it, by place in the rundown.
-    std::vector<std::size_t> also_play;
+    std::vector<RowAction> actions;
 
     [[nodiscard]] bool operator==(const RundownRow&) const = default;
 };
@@ -189,8 +198,8 @@ struct Rundown {
 [[nodiscard]] nlohmann::json to_json(const Rundown& rundown);
 /// ``j`` as a rundown whose items are among ``items`` (``BundleItem::entry``),
 /// or nullopt with ``refusal`` saying why. Each row's ``data`` keeps only the
-/// keys its kind has, of the types they are (``row_data``); ``also_play``
-/// keeps each other row once.
+/// keys its kind has, of the types they are (``row_data``), and an
+/// action that plays its own row is left out.
 [[nodiscard]] std::optional<Rundown> read_rundown(const nlohmann::json& j,
                                                   const std::vector<BundleItem>& items,
                                                   std::string& refusal);

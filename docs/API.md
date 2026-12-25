@@ -676,7 +676,7 @@ says.
 **Video and sound.** `playback.*` works both, live or cued. Sound that is
 cued is heard only on the console's Listen. With "Autoplay videos when sent
 live" off in Settings, a video that goes live waits at its start for
-`playback.play`. One linked to another item waits on its own stack, so name
+`playback.play`. One that an action plays waits on its own stack, so name
 that `stack`. A video already playing in the Preview plays on when it is taken.
 
 **Sound levels.** The console's Audio Mixer has a strip for each stack and
@@ -750,7 +750,7 @@ one of those saved in the library. `rundown.play` and `imageFolder.play` start
 at the beginning when `line` is past the end.
 
 **An item on another stack.** `rundown.play` with a `stack` that is not the
-item's own plays it there alone. The items linked with it do not play, its
+item's own plays it there alone. Its actions do not run, its
 `live` stays false in `rundown`, and `rundown.next` does not go on from it.
 
 **Sections.** The items under a divider, up to the next one, are its section.
@@ -840,7 +840,15 @@ picture when the console next shows the folder it is in.
 
 **The rundown.** The `rundown.*` commands work the open service, so open one
 first. An `index` past the end adds at the end, but `rundown.move` is refused
-for one that is not in the rundown. `rundown.link` needs two or more.
+for one that is not in the rundown.
+
+**Actions.** An item's actions run in order when it goes live: with Preview
+on, at the take. A divider's run as its section begins. Sections start after
+the other actions. What an action plays does not run its own actions. If it is
+already live it carries on, and a video or sound that is paused or has ended
+plays, unless it waits for `playback.play`. An item cannot play an item or section on its
+own stack, or clear that stack. A divider can play any other item and clear any
+stack, but an action on the stack its first item takes is passed over.
 
 ### What commands answer
 
@@ -1755,21 +1763,16 @@ Choose the stack an item plays on. Scope: `rundown`.
 | `item` | string | yes | The item's id, in the open service. |
 | `stack` | string | yes | The stack's id. Empty for the one its type plays on. |
 
-### `rundown.link`
+### `rundown.setActions`
 
-Link items so they play together. Scope: `rundown`.
-
-| Argument | Type | Required | Meaning |
-| --- | --- | --- | --- |
-| `items` | string[] | yes | The items' ids. |
-
-### `rundown.unlink`
-
-Take an item out of its link. Scope: `rundown`.
+Set what else happens when an item is played. Scope: `rundown`.
 
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `item` | string | yes | The item's id, in the open service. |
+| `actions` | object[] | yes | Its actions, in order, at most 100. Each has either `play` or `clear`. |
+| `actions[].play` | string | no | The id of the item to play. A divider plays its section. |
+| `actions[].clear` | string | no | The id of the stack to clear. |
 <!-- end of commands -->
 
 ## Sections
@@ -1879,7 +1882,9 @@ The open service and its items.
 | `items[].live` | bool | It is live on the tab. |
 | `items[].cued` | bool | It is cued on the tab. |
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
-| `items[].alsoPlay` | string[] | The items that go live with it. |
+| `items[].actions` | object[] | What else happens when it is played, in order. In each, one of `play` and `clear` is set and the other is null. One that cannot run is left out: its stack or item is gone, or is now on the item's own stack. |
+| `items[].actions[].play` | string or null | The id of the item it plays. A divider plays its section. |
+| `items[].actions[].clear` | string or null | The id of the stack it clears. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |
 | `items[].section.playing` | bool | It is being played as a whole. |
@@ -2030,9 +2035,9 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | A section played (`section.play`, or a divider's play button) | `slide.changed` within an item, and `item.live` for each item it goes on to |
 | Anything sent to a stack without a Preview or with `live`, or sent again | `item.live` |
 | The same, sent to a stack with a Preview without `live` | `item.cued` |
-| `rundown.play` | `item.live`, or `item.cued` when it goes to a Preview, with its `item`. Each item that plays with it is `item.live` on its stack, even one showing there already. |
-| `rundown.next`, `rundown.previous` | As `rundown.play`. When it is cued, the items that play with it go live at the take. |
-| `stack.take` | `item.live` for what was cued, and for each item that plays with it and was not showing already; `item.cued` for what went back to the Preview; `stack.blanked` when the two sides' blanks differ |
+| `rundown.play` | `item.live`, or `item.cued` when it goes to a Preview, with its `item`. Live, its actions add `item.live` for each item they play that was not live already, and `stack.cleared` for each stack they clear. |
+| `rundown.next`, `rundown.previous` | As `rundown.play`. When it is cued, its actions run at the take. |
+| `stack.take` | `item.live` for what was cued, and what its actions add, as for `rundown.play`; `item.cued` for what went back to the Preview; `stack.blanked` when the two sides' blanks differ |
 | `stack.take` with nothing cued | `stack.cleared` of the program, then `item.cued` |
 | `stack.clear` | `stack.cleared` of that side; of the program, also `stack.blanked` and `stack.frozen` if they were on |
 | `show.clear` | `stack.cleared` for each side that held something, and the stacks' blanks and freezes lifted |
@@ -2044,7 +2049,7 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | `show.clearBlankFreeze` | one for each output and stack that changed |
 | `service.open`, `service.close`, the open service deleted | `service.opened`, then `stack.cleared` for each side that held something, and the stacks' blanks and freezes lifted |
 | `service.open` of the service already open | no `service.opened`, but the stacks are cleared all the same |
-| The open service's items added, removed, moved, linked or edited, on the console or through the API | `rundown.changed`; a live item edited in place may add `slide.changed` |
+| The open service's items added, removed, moved or edited, on the console or through the API | `rundown.changed`; a live item edited in place may add `slide.changed` |
 | A sync that changed any service, on another computer | the open service is opened again: as `service.open` of the service already open, and `rundown.changed` if its items differ |
 | The library closed, or another opened | `service.opened`, then the clears |
 
@@ -2148,7 +2153,7 @@ Another service is open, or none.
 
 ### `rundown.changed`
 
-The open service's items changed: added, removed, moved, linked or edited, here or on another computer.
+The open service's items changed: added, removed, moved or edited, here or on another computer.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

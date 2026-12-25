@@ -65,6 +65,7 @@
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/platform/tools.hpp>
@@ -3762,6 +3763,8 @@ void hover_divider(OperatorUi& ui, const QString& title)
     QQuickItem* found = find(ui.window()->contentItem());
     REQUIRE(found != nullptr);
     const QPointF at = found->mapToScene(QPointF(found->width() * 0.6, found->height() / 2));
+    // From elsewhere, or a scene after one with the pointer here sees no move.
+    QTest::mouseMove(ui.window(), QPoint(ui.window()->width() / 2, ui.window()->height() - 4));
     QTest::mouseMove(ui.window(), at.toPoint());
 }
 
@@ -3808,6 +3811,46 @@ std::vector<Scene> section_scenes()
                      add_sections(facade, lib);
                      service_column(ui);
                      call(state_of(ui, "ServicePanel", "DividerDialog"), "openToAdd");
+                 }});
+    // Actions on a divider, a song and a picture, the song selected.
+    const auto add_actions = [service_column](F& facade, OperatorUi& ui, const L& lib) {
+        auto& show = facade.library_show();
+        REQUIRE(show.stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("audio")).isEmpty());
+        const seventhslide::model::ClearAction clear_audio{show.session().stack_defs().back().id};
+        REQUIRE(show.stacks()->setStackTypeDefault(QStringLiteral("audio"),
+                                                   QString::fromStdString(clear_audio.stack_id)).isEmpty());
+        add_sections(facade, lib);
+        service_column(ui);
+        const auto& items = show.session().service_items();
+        const auto song = *std::ranges::find(items, "song", &seventhslide::model::ServiceItem::item_type)->item_id;
+        auto& rundown = *show.rundown();
+        CHECK(rundown.set_item_actions(divider_id(facade, "Pre-service"),
+                                       {seventhslide::model::PlayAction{divider_id(facade, "Walk-in music")}}).isEmpty());
+        CHECK(rundown.set_item_actions(song, {clear_audio, seventhslide::model::PlayAction{*items[6].item_id}}).isEmpty());
+        CHECK(rundown.set_item_actions(*items[2].item_id, {clear_audio}).isEmpty());
+        call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(), "selectOnly",
+             QVariant::fromValue<qint64>(song));
+        Shooter::settle(*ui.window());
+    };
+    const auto press = [](OperatorUi& ui, const char* name) {
+        auto* item = component(ui, "ServicePanel")->findChild<QQuickItem*>(QString::fromUtf8(name));
+        REQUIRE(item != nullptr);
+        QTest::mouseClick(ui.window(), Qt::LeftButton, {},
+                          item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    };
+    s.push_back({"actions_rows", [=](F& facade, OperatorUi& ui, const L& lib) {
+                     add_actions(facade, ui, lib);
+                     hover_divider(ui, QStringLiteral("Pre-service"));
+                 }});
+    s.push_back({"actions_menu", [=](F& facade, OperatorUi& ui, const L& lib) {
+                     add_actions(facade, ui, lib);
+                     press(ui, "serviceEditButton");
+                 }});
+    s.push_back({"actions_edit", [=](F& facade, OperatorUi& ui, const L& lib) {
+                     add_actions(facade, ui, lib);
+                     call(component(ui, "ServicePanel"), "openActions");
+                     Shooter::settle(*ui.window());
+                     press(ui, "actionNew");
                  }});
     return s;
 }

@@ -42,8 +42,6 @@ export function renderService() {
   // console's does.
   if (!items.length) return;
 
-  // The other end of a link shows it too, as on the console.
-  const brought = new Set(items.flatMap((item) => item.alsoPlay));
   let selectedStill = false;
   items.forEach((item) => {
     const uid = item.id || '';
@@ -65,11 +63,10 @@ export function renderService() {
     row.setAttribute('aria-selected', String(selected));
 
     const glyphName = TYPE_GLYPH[item.type] || '';
-    const linked = item.alsoPlay.length > 0 || brought.has(uid);
     if (item.number) row.appendChild(el('span', 'row-num', `${item.number}.`));
     if (glyphName) row.appendChild(glyph(glyphName, 'row-ic'));
     row.appendChild(el('span', 'row-title', item.title || item.type));
-    if (linked) row.appendChild(glyph('chain', 'svc-mark'));
+    if (item.actions.length) row.appendChild(glyph('bolt', 'svc-mark'));
     if (item.stack && stackTabsShown()) {
       const badge = stackBadge(item);
       if (badge) row.appendChild(badge);

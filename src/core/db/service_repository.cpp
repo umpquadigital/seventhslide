@@ -6,6 +6,7 @@
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/timer_repository.hpp"
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/model/action.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -121,20 +122,15 @@ std::optional<std::int64_t> ServiceRepository::duplicate_service(std::int64_t id
             copy_of.emplace(*item.item_id, add_item(copy, item.item_type, item.data));
         }
     }
-    // Also play names items by id: the copy's name the copy's own.
+    // Actions name rows by id: the copy's name the copy's own.
     for (auto& item : items) {
-        const auto also = model::service_item_also_play(item);
-        if (!item.item_id || also.empty()) {
-            continue;
+        const bool repointed = model::repoint_plays(item, [&](std::int64_t row) {
+            const auto it = copy_of.find(row);
+            return it != copy_of.end() ? std::optional(it->second) : std::nullopt;
+        });
+        if (item.item_id && repointed) {
+            replace_item_data(copy_of.at(*item.item_id), item.data);
         }
-        std::vector<std::int64_t> ids;
-        for (const auto other : also) {
-            if (const auto it = copy_of.find(other); it != copy_of.end()) {
-                ids.push_back(it->second);
-            }
-        }
-        model::set_service_item_also_play(item, std::move(ids));
-        replace_item_data(copy_of.at(*item.item_id), item.data);
     }
     tx.commit();
     return copy;
@@ -236,8 +232,7 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
 bool ServiceRepository::remove_item(std::int64_t item_id)
 {
     Transaction tx(db_);
-    // Rows of the same service that list this one as a companion forget it,
-    // so no also-play list keeps an id that no longer exists.
+    // Drop the actions of other rows that play this one.
     std::vector<std::pair<std::int64_t, nlohmann::json>> updates;
     {
         const auto sql = QStringLiteral(
@@ -246,25 +241,23 @@ bool ServiceRepository::remove_item(std::int64_t item_id)
         auto q = exec(db_, sql,
                       {static_cast<qint64>(item_id),
                        static_cast<qint64>(item_id)},
-                      "remove item companions");
+                      "find what plays the item");
         while (q.next()) {
             model::ServiceItem row;
             row.data = parse_json_text(q.value(1).toString(), nlohmann::json::object());
-            auto ids = model::service_item_also_play(row);
-            const auto end = std::remove(ids.begin(), ids.end(), item_id);
-            if (end == ids.end()) {
-                continue;
+            const bool played_it = model::repoint_plays(row, [item_id](std::int64_t id) {
+                return id != item_id ? std::optional(id) : std::nullopt;
+            });
+            if (played_it) {
+                updates.emplace_back(q.value(0).toLongLong(), std::move(row.data));
             }
-            ids.erase(end, ids.end());
-            model::set_service_item_also_play(row, std::move(ids));
-            updates.emplace_back(q.value(0).toLongLong(), std::move(row.data));
         }
     }
     if (!updates.empty()) {
         auto upd = prepare(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-                           "forget companion");
+                           "forget the item");
         for (const auto& [id, data] : updates) {
-            exec(upd, {json_to_qstring(data), static_cast<qint64>(id)}, "forget companion");
+            exec(upd, {json_to_qstring(data), static_cast<qint64>(id)}, "forget the item");
         }
     }
 

@@ -196,7 +196,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     song.item = "items/0001.json";
     song.stack_id = "lyrics";
     song.stack_name = "Lyrics";
-    song.also_play = {2};
+    song.actions = {{.play = 2}, {.stack_id = "audio", .stack_name = "Audio"}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -224,7 +224,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     j["rows"][1]["files"] = {"../escape.mp4"};
     CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
     j = ex::to_json(r);
-    j["rows"][0]["also_play"] = {99};
+    j["rows"][0]["actions"] = {{{"play", 99}}};
     CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
     for (const char* kind : {"nothing", "image_folder"}) {
         j = ex::to_json(r);
@@ -643,13 +643,13 @@ TEST_CASE("A rundown row keeps only what its kind holds, of the types it holds",
     r.rows = {video, picture};
     auto j = ex::to_json(r);
     j["rows"][0]["data"] = {{"loop", "yes"}, {"autoplay", false}, {"filename", "../../x"}};
-    j["rows"][0]["also_play"] = {0, 1, 1};
+    j["rows"][0]["actions"] = {{{"play", 0}}, {{"play", 1}}};
     j["rows"][1]["data"] = {{"filename", "../../x"}};
     std::string refusal;
     const auto back = ex::read_rundown(j, m.items, refusal);
     REQUIRE(back);
     CHECK(back->rows[0].data == nlohmann::json{{"autoplay", false}});
-    CHECK(back->rows[0].also_play == std::vector<std::size_t>{1});  // not itself, and once
+    CHECK(back->rows[0].actions == std::vector<ex::RowAction>{{.play = 1}});  // not itself
     CHECK(back->rows[1].data == nlohmann::json::object());
 
     // A media row may come without its file, never with two.

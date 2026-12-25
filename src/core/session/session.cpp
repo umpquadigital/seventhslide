@@ -136,133 +136,70 @@ std::string Session::planned_stack_of(const model::ServiceItem& item) const
     return resolve_planned_stack(item.item_type, model::service_item_stack_id(item));
 }
 
-std::string Session::companion_error(const model::ServiceItem& parent,
-                                     const std::string& parent_stack,
-                                     std::int64_t companion_id,
-                                     const std::vector<std::string>& used) const
+bool Session::takes_action(const model::ServiceItem& item, const model::Action& action) const
 {
-    if (companion_id < 0) {
-        return "No service item";
+    if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+        if (find_stack(clear->stack_id) == nullptr) {
+            return false;
+        }
+    } else {
+        const auto* played = find_service_item(std::get<model::PlayAction>(action).item_id);
+        if (played == nullptr || played->item_id == item.item_id) {
+            return false;
+        }
     }
-    if (parent.item_id && companion_id == *parent.item_id) {
-        return "An item cannot also play itself";
-    }
-    const auto* companion = find_service_item(companion_id);
-    if (!companion) {
-        return "Unknown item";
-    }
-    if (companion->item_type == model::k_item_type_divider) {
-        return "Dividers cannot go live";
-    }
-    const auto stack = planned_stack_of(*companion);
-    if (stack == parent_stack) {
-        return "Also play needs a different stack";
-    }
-    if (std::find(used.begin(), used.end(), stack) != used.end()) {
-        return "Another linked item already uses that stack";
-    }
-    return {};
+    return item.item_type == model::k_item_type_divider || !action_changes(action, planned_stack_of(item));
 }
 
-std::string Session::also_play_list_error(std::int64_t parent_id,
-                                          const std::vector<std::int64_t>& companion_ids) const
+bool Session::action_changes(const model::Action& action, std::string_view stack_id) const
 {
-    if (parent_id < 0) {
-        return "No service item";
+    if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+        return clear->stack_id == stack_id;
     }
-    const auto* parent = find_service_item(parent_id);
-    if (!parent) {
-        return "Unknown item";
+    const auto& played = *find_service_item(std::get<model::PlayAction>(action).item_id);
+    if (played.item_type != model::k_item_type_divider) {
+        return planned_stack_of(played) == stack_id;
     }
-    if (parent->item_type == model::k_item_type_divider) {
-        return "Dividers cannot go live";
-    }
-    const auto parent_stack = planned_stack_of(*parent);
-    std::vector<std::string> used;
-    for (const auto companion_id : companion_ids) {
-        if (auto err = companion_error(*parent, parent_stack, companion_id, used); !err.empty()) {
-            return err;
-        }
-        used.push_back(planned_stack_of(*find_service_item(companion_id)));
-    }
-    return {};
+    const auto first = service_items_.begin() + (&played - service_items_.data()) + 1;
+    const auto last = std::ranges::find(first, service_items_.end(), model::k_item_type_divider,
+                                        &model::ServiceItem::item_type);
+    return std::any_of(first, last, [&](const auto& row) { return planned_stack_of(row) == stack_id; });
 }
 
-std::vector<std::int64_t> Session::also_play_set(std::int64_t item_id) const
+std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, std::string_view own_stack,
+                                               Land land)
 {
-    // The link list lives on whichever item was focused when the set was made,
-    // but the set has no head: walk the links both ways from any member.
-    std::vector<std::int64_t> found{item_id};
-    const auto add = [&](std::int64_t id) {
-        if (std::find(found.begin(), found.end(), id) == found.end()
-            && find_service_item(id) != nullptr) {
-            found.push_back(id);
+    std::vector<std::int64_t> rows;
+    for (const auto& action : model::actions_of(item)) {
+        if (!takes_action(item, action) || action_changes(action, own_stack)) {
+            continue;
         }
-    };
-    for (std::size_t i = 0; i < found.size(); ++i) {
-        const auto id = found[i];
-        for (const auto& other : service_items_) {
-            if (!other.item_id) {
-                continue;
-            }
-            const auto links = model::service_item_also_play(other);
-            if (*other.item_id == id) {
-                for (const auto link : links) {
-                    add(link);
-                }
-            } else if (std::find(links.begin(), links.end(), id) != links.end()) {
-                add(*other.item_id);
-            }
+        if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+            (void)clear_stack(clear->stack_id);
+            continue;
         }
-    }
-    if (found.size() < 2) {
-        return {};
-    }
-    std::vector<std::int64_t> ordered;
-    ordered.reserve(found.size());
-    for (const auto& item : service_items_) {
-        if (item.item_id
-            && std::find(found.begin(), found.end(), *item.item_id) != found.end()) {
-            ordered.push_back(*item.item_id);
+        const auto id = std::get<model::PlayAction>(action).item_id;
+        const auto& played = *find_service_item(id);
+        if (played.item_type == model::k_item_type_divider) {
+            sections_asked_.push_back(id);
+            continue;
         }
+        auto& target = stack_or_focused(planned_stack_of(played));
+        show_service_row(target.id(), static_cast<int>(&played - service_items_.data()), false);
+        if (target.program.service_item_id() != id) {
+            target.program.apply_live_from_service_item(played, build_context());
+            arrive(target.program, StackSide::Program, land);
+        } else if (starts_by_itself(target.program, land)) {
+            (void)target.program.media_play();
+        }
+        rows.push_back(id);
     }
-    return ordered;
+    return rows;
 }
 
-void Session::fire_also_play(const model::ServiceItem& item,
-                             const std::string& item_stack,
-                             Companions showing,
-                             Land land)
+std::vector<std::int64_t> Session::take_sections_asked()
 {
-    if (!item.item_id) {
-        return;
-    }
-    std::vector<std::string> used{item_stack};
-    const auto already = [&](const std::string& id) {
-        return std::find(used.begin(), used.end(), id) != used.end();
-    };
-    for (const auto member_id : also_play_set(*item.item_id)) {
-        if (member_id == *item.item_id) {
-            continue;
-        }
-        const auto* member = find_service_item(member_id);
-        if (!member || member->item_type == model::k_item_type_divider) {
-            continue;
-        }
-        const auto stack = planned_stack_of(*member);
-        if (already(stack)) {
-            continue;
-        }
-        used.push_back(stack);
-        auto& target = stack_or_focused(stack);
-        // The companion is the row its stack shows.
-        show_service_row(target.id(), static_cast<int>(member - service_items_.data()), false);
-        if (showing == Companions::KeepShowing && target.program.service_item_id() == member_id) {
-            continue;
-        }
-        target.program.apply_live_from_service_item(*member, build_context());
-        arrive(target.program, StackSide::Program, land);
-    }
+    return std::exchange(sections_asked_, {});
 }
 
 Stack& Session::stack_or_focused(std::string_view stack_id)
@@ -397,14 +334,15 @@ StackRuntime& landed_on(Stack& stack, StackSide side)
 
 } // namespace
 
-bool Session::starts_by_itself(const StackRuntime& live) const noexcept
+bool Session::starts_by_itself(const StackRuntime& live, Land land) const noexcept
 {
-    return live.playback().autoplay_intent && (autoplay_videos_ || !live.video_mode_active());
+    return live.playback().autoplay_intent
+        && (land == Land::Section || autoplay_videos_ || !live.video_mode_active());
 }
 
 void Session::arrive(StackRuntime& runtime, StackSide side, Land land) const
 {
-    if (side == StackSide::Preview || (land != Land::Section && !starts_by_itself(runtime))) {
+    if (side == StackSide::Preview || !starts_by_itself(runtime, land)) {
         runtime.set_media_playing(false);
     }
 }
@@ -492,17 +430,18 @@ void Session::open_service(std::optional<std::int64_t> service_id,
     service_id_ = service_id;
     service_themes_ = std::move(service_themes);
     service_items_ = std::move(items);
+    sections_asked_.clear();
     clear_all_stacks();
     focused_stack_id_ = stacks_.back().id();
 }
 
-std::optional<Slot> Session::select_service_item(int index, bool focus_target, Land land)
+std::optional<Slot> Session::select_service_item(int index, bool focus_target, Land land, Actions actions)
 {
     if (index < 0 || index >= static_cast<int>(service_items_.size())) {
         return std::nullopt;
     }
     const auto& item = service_items_[static_cast<std::size_t>(index)];
-    return land_service_item(index, stack_or_focused(planned_stack_of(item)), focus_target, land);
+    return land_service_item(index, stack_or_focused(planned_stack_of(item)), focus_target, land, actions);
 }
 
 std::optional<Slot> Session::send_service_item_to(int index, std::string_view stack_id, Land land)
@@ -511,10 +450,11 @@ std::optional<Slot> Session::send_service_item_to(int index, std::string_view st
     if (stack == nullptr || index < 0 || index >= static_cast<int>(service_items_.size())) {
         return std::nullopt;
     }
-    return land_service_item(index, *stack, true, land);
+    return land_service_item(index, *stack, true, land, Actions::Run);
 }
 
-std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool focus_target, Land land)
+std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool focus_target, Land land,
+                                              Actions actions)
 {
     const auto& item = service_items_[static_cast<std::size_t>(index)];
     const auto side = landing_side(stack, land);
@@ -526,7 +466,7 @@ std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool foc
     }
     if (side == StackSide::Preview) {
         // Cued, not live: the selected row is what is live, and the item's
-        // Also play set goes live with it at the take.
+        // actions run at the take.
         lift_preview_blank(stack.id());
         return Slot{stack.id(), side};
     }
@@ -538,7 +478,9 @@ std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool foc
         return Slot{stack.id(), side};
     }
     show_service_row(stack.id(), index, true);
-    fire_also_play(item, stack.id(), Companions::Restart, land);
+    if (actions == Actions::Run) {
+        (void)run_actions(item, stack.id(), land);
+    }
     return Slot{stack.id(), side};
 }
 
@@ -661,7 +603,7 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // Playing, it plays on; paused, it plays from where it stands, as Play
     // would have it (over again, played to its end in Preview), unless it
     // waits for Play.
-    if (live.playback().is_playing || starts_by_itself(live)) {
+    if (live.playback().is_playing || starts_by_itself(live, Land::Live)) {
         (void)live.media_play();
     } else {
         // Played to its end in Preview, it waits at its start.
@@ -672,15 +614,14 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     }
     cued.set_media_playing(false);
 
-    // The selected row is what is live, and its Also play set goes live with
-    // it; a companion already showing carries on, as the item itself does.
+    // The selected row is what is live, and its actions run.
     const auto item_id = live.service_item_id();
     const auto* item = item_id ? find_service_item(*item_id) : nullptr;
     // Where it plans to play is asked now, at the take: a row whose stack
     // is changed while it waits cued is taken by its plan as it then is.
     if (item != nullptr && planned_stack_of(*item) == stack->id()) {
         show_service_row(stack->id(), static_cast<int>(item - service_items_.data()), true);
-        fire_also_play(*item, stack->id(), Companions::KeepShowing, Land::Live);
+        (void)run_actions(*item, stack->id(), Land::Live);
     } else {
         // Content, or a row sent here off its plan (send_service_item_to),
         // which goes alone and leaves the rundown where it was.

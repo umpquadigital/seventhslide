@@ -173,13 +173,12 @@ enum class Command {
     RundownMove,
     RundownReorder,
     RundownSetStack,
-    RundownLink,
-    RundownUnlink,
+    RundownSetActions,
 };
 
 /// How many commands there are: one past the last.
 inline constexpr std::size_t k_command_count =
-    static_cast<std::size_t>(Command::RundownUnlink) + 1;
+    static_cast<std::size_t>(Command::RundownSetActions) + 1;
 
 /// Why the server turned a request down. ``error_name`` is what a client is
 /// told, over HTTP and the WebSocket alike.

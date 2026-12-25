@@ -58,19 +58,20 @@ namespace seventhslide::app {
     }
 }
 
-/// The library's stack that rundown row ``row`` names, by id, else by name;
-/// null when it names none here.
+/// The library's stack that a rundown row or its action names, by ``id``,
+/// else by ``name``; null when it names none here.
 [[nodiscard]] inline const model::StackDef* stack_here(const std::vector<model::StackDef>& stacks,
-                                                       const exchange::RundownRow& row)
+                                                       const std::string& id,
+                                                       const std::string& name)
 {
-    if (row.stack_id.empty()) {
+    if (id.empty()) {
         return nullptr;
     }
-    if (const auto* by_id = model::find_stack(stacks, row.stack_id)) {
+    if (const auto* by_id = model::find_stack(stacks, id)) {
         return by_id;
     }
-    const auto named = std::ranges::find_if(stacks, [&row](const model::StackDef& d) {
-        return !row.stack_name.empty() && util::iequals(d.name, row.stack_name);
+    const auto named = std::ranges::find_if(stacks, [&name](const model::StackDef& d) {
+        return !name.empty() && util::iequals(d.name, name);
     });
     return named != stacks.end() ? &*named : nullptr;
 }

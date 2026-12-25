@@ -15,6 +15,7 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/layout/background_fill.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/render/frame_rate.hpp>
@@ -143,7 +144,7 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Second"));
 }
 
-TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][alsoplay]")
+TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][actions]")
 {
     MemoryFacade facade;
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
@@ -154,7 +155,7 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][als
     ServiceItem song = make_song_item("Hymn", "[V1]\nOne");
     song.item_id = 1;
     song.data["stack_id"] = main.toStdString();
-    song.data["also_play"] = nlohmann::json::array({2});
+    seventhslide::model::set_actions(song, {seventhslide::model::PlayAction{2}});
     ServiceItem notice = make_song_item("Notice", "[V1]\nWelcome");
     notice.item_id = 2;
     notice.data["stack_id"] = lobby.toStdString();
@@ -168,24 +169,17 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][als
         return model->data(model->index(row), seventhslide::app::ServiceItemModel::SelectedRole)
             .toBool();
     };
-    const auto link_set = [&](int row) {
-        return model->data(model->index(row), seventhslide::app::ServiceItemModel::LinkSetRole)
-            .toInt();
-    };
-    CHECK(link_set(0) == 0);
-    CHECK(link_set(1) == 0);
-    CHECK(link_set(2) == -1);
 
-    // Going live on the companion takes the item that holds the link too,
-    // but only the row on the focused stack shows as live.
-    REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
-    CHECK(selected(1));
-    CHECK_FALSE(selected(0));
-
-    facade.library_show().stacks()->setFocusedStackId(main);
+    // The song's action plays the notice, but only the row on the focused
+    // stack shows as live.
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().stacks()->focusedStackId() == main);
     CHECK(selected(0));
     CHECK_FALSE(selected(1));
+
+    facade.library_show().stacks()->setFocusedStackId(lobby);
+    CHECK(selected(1));
+    CHECK_FALSE(selected(0));
 }
 
 TEST_CASE("SessionFacade blank toggles refresh output roles", "[app]")
@@ -3015,7 +3009,7 @@ TEST_CASE("An audio file's own fades bring it in and out through a Preview's tak
     CHECK(playback->leaving_count() == 1);
     REQUIRE(QTest::qWaitFor([&] { return playback->leaving_count() == 0; }, 4000));
 
-    // Played straight to the Program (Also play), the same.
+    // Played straight to the Program, the same.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav"), false, true));
     QTest::qWait(150);
     CHECK(playback->audio_level(stack, main_id) < 0.5f);

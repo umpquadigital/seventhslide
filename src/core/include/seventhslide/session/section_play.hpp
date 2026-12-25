@@ -17,8 +17,13 @@
 // that has anything to play does (``play_next``), or it stops, its last item
 // still showing. A next section that plays already is left to play on. What
 // an earlier item put on another stack stays: music plays on until it ends,
-// is cleared or is replaced. Rows that went live with an item (its Also play
-// set) are passed over until the section starts again.
+// is cleared or is replaced.
+//
+// An item's actions run each time it is played. The divider's run as its
+// section begins, not on each loop. A section started by an action runs no
+// actions, and is left alone if it already plays. A row that an item's action
+// played is passed over until the section starts again, and one that the
+// divider's played for as long as the section plays.
 //
 // Sections play side by side (pictures on one stack, music on another). A
 // section stops when its item is no longer what its stack shows (the
@@ -36,6 +41,7 @@
 // Seam: plain C++20.
 
 #include "seventhslide/session/advance_clock.hpp"
+#include "seventhslide/session/session.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -46,8 +52,6 @@
 
 namespace seventhslide::session {
 
-class Session;
-
 class SectionPlay {
 public:
     /// Plays sections of ``session``, timed by ``timer``; both must outlive it.
@@ -56,7 +60,7 @@ public:
     /// Play the section under divider ``divider_id`` from its first item that
     /// lands, from the start again if it plays. False when there is no such
     /// divider or nothing under it lands; a section that played then stops.
-    bool start(std::int64_t divider_id);
+    bool start(std::int64_t divider_id, Actions actions = Actions::Run);
     /// Stop the section under ``divider_id``, if it plays.
     void stop(std::int64_t divider_id);
     /// The dividers whose sections play, in the order they started.
@@ -65,8 +69,12 @@ public:
     /// The show's advance clock took these steps: note the stacks that ran
     /// out.
     void stepped(const std::vector<StackAdvance>& steps);
-    /// Go on from each item that is done, and stop each section that no
-    /// longer holds its stack. True when anything changed.
+    /// Nothing plays and no section is asked for, so ``check`` has nothing to
+    /// do.
+    [[nodiscard]] bool idle() const;
+    /// Go on from each item that is done, stop each section that no longer
+    /// holds its stack, and play those that actions asked for. True when
+    /// anything changed.
     bool check();
 
 private:
@@ -80,16 +88,18 @@ private:
         AutoAdvanceState pace;
         /// The item is video or sound that plays to its end.
         bool to_end = false;
-        /// Rows that went live with an item since the section began or went
-        /// round again.
-        std::vector<std::int64_t> companions;
+        Actions actions = Actions::Run;
+        /// What the divider's actions played as the section began.
+        std::vector<std::int64_t> played_by_divider;
+        /// What its items' actions played since the section last started.
+        std::vector<std::int64_t> played;
     };
 
     /// Land ``row`` for ``run``, in the section under ``divider_row``.
     /// False when it does not land on a stack that keeps it as its row.
     bool land(Run& run, int row, int divider_row);
     /// Land the first row of ``rows`` that lands, for ``run``, passing over
-    /// those that went live with an earlier item.
+    /// those that actions played.
     bool land_first(Run& run, std::span<const int> rows, int divider_row);
     /// ``run``'s item is done: play its section's next item, or the next
     /// section's first. False when there is none.

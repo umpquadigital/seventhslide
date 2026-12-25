@@ -346,7 +346,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
                             {"live", false},
                             {"cued", false},
                             {"stack", nullptr},
-                            {"alsoPlay", nlohmann::json::array()},
+                            {"actions", nlohmann::json::array()},
                             {"filename", nullptr},
                             {"section", nullptr}});
     // A divider is not counted, and has its section.
@@ -1885,6 +1885,36 @@ TEST_CASE("Bridge: a divider keeps what a change to it leaves out",
           == refusal::service_item_gone());
 }
 
+TEST_CASE("Bridge: an item's action starts a section, at the take when the item is cued",
+          "[app][remote][bridge][sections][actions]")
+{
+    SampleFixture fx;
+    auto& show = fx.facade.library_show();
+    const auto main = QString::fromStdString(show.session().focused_stack_id());
+    REQUIRE(show.stacks()->setStackPreview(main, true).isEmpty());
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    const auto reading = fx.item_id("John 3:16-17");
+    // A section of its own at the end, with the reading in it.
+    REQUIRE(fx.run(Command::RundownAddDivider, {{"title", "Readings"}}));
+    const auto divider = fx.items().back()["id"];
+    REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", lower}}));
+    REQUIRE(fx.run(Command::RundownMove, {{"item", reading}, {"index", fx.items().size() - 1}}));
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", {{{"play", divider}}}}}));
+    const auto playing = [&] { return fx.items()[fx.items().size() - 2]["section"]["playing"] == true; };
+
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+    CHECK_FALSE(QTest::qWaitFor(playing, 100));
+    REQUIRE(show.stacks()->transition(main).isEmpty());
+    CHECK(QTest::qWaitFor(playing, 1000));
+    CHECK(fx.bridge.section_of(lower, Section::Program)["item"] == reading);
+
+    REQUIRE(fx.run(Command::SectionStop, {{"item", divider}}));
+    REQUIRE_FALSE(playing());
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    CHECK(QTest::qWaitFor(playing, 1000));
+}
+
 TEST_CASE("Bridge: section.play plays the items under a divider, and section.stop stops them",
           "[app][remote][bridge][other-clients][sections]")
 {
@@ -2006,7 +2036,7 @@ TEST_CASE("Bridge: rundown.play on another stack than the item's plays it there 
     const auto grace = items[0]["id"];
     const auto picture = items[4]["id"];
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", picture}, {"stack", lobby}}));
-    REQUIRE(fx.run(Command::RundownLink, {{"items", {grace, picture}}}));
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", {{{"play", picture}}}}}));
 
     REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"stack", lower}}));
     CHECK(fx.bridge.tab() == lower);
@@ -2458,7 +2488,7 @@ TEST_CASE("Bridge: a song item's own copy is read and changed, live or not",
     CHECK(fx.bridge.refused(Command::RundownGetSong, {{"item", grace}}) == refusal::no_service_open());
 }
 
-TEST_CASE("Bridge: items are pinned to a stack and linked to play together",
+TEST_CASE("Bridge: items are pinned to a stack and given actions",
           "[app][remote][bridge][other-clients][stacks]")
 {
     SampleFixture fx;
@@ -2470,12 +2500,27 @@ TEST_CASE("Bridge: items are pinned to a stack and linked to play together",
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", lower}}));
     CHECK(fx.items()[3]["stack"] == lower);
 
-    // Together: only items on different stacks.
-    CHECK_FALSE(fx.run(Command::RundownLink, {{"items", {grace, picture}}}));
-    REQUIRE(fx.run(Command::RundownLink, {{"items", {grace, reading}}}));
-    CHECK(fx.items()[0]["alsoPlay"] == nlohmann::json::array({reading}));
-    REQUIRE(fx.run(Command::RundownUnlink, {{"item", grace}}));
-    CHECK(fx.items()[0]["alsoPlay"].empty());
+    const auto act = [&](const nlohmann::json& actions) {
+        return fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", actions}});
+    };
+    const nlohmann::json play_reading{{"play", reading}};
+    REQUIRE(act({{{"clear", lower}}, play_reading}));
+    const nlohmann::json kept = {{{"play", nullptr}, {"clear", lower}}, {{"play", reading}, {"clear", nullptr}}};
+    CHECK(fx.items()[0]["actions"] == kept);
+    // One on its own stack, or that names nothing here, or not one thing.
+    CHECK_FALSE(act({play_reading, {{"play", picture}}}));
+    CHECK_FALSE(act({{{"play", k_unknown_uid}}}));
+    CHECK_FALSE(act({{{"clear", "no such stack"}}}));
+    CHECK_FALSE(act({{{"play", reading}, {"clear", lower}}}));
+    CHECK_FALSE(act(nlohmann::json::array({nlohmann::json::object()})));
+    CHECK(fx.items()[0]["actions"] == kept);
+    // One that cannot run is not listed, and is kept.
+    REQUIRE(fx.run(Command::RundownSetStack, {{"item", grace}, {"stack", lower}}));
+    CHECK(fx.items()[0]["actions"].empty());
+    REQUIRE(fx.run(Command::RundownSetStack, {{"item", grace}, {"stack", ""}}));
+    CHECK(fx.items()[0]["actions"] == kept);
+    REQUIRE(act(nlohmann::json::array()));
+    CHECK(fx.items()[0]["actions"].empty());
 
     // Back to its type's stack.
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
@@ -2785,13 +2830,6 @@ TEST_CASE("Bridge: a list of items with one uid no item has is refused whole",
           "[app][remote][bridge][stacks]")
 {
     SampleFixture fx;
-    const auto grace = fx.item_id("Amazing Grace");
-    const auto reading = fx.item_id("John 3:16-17");
-
-    CHECK(fx.bridge.refused(Command::RundownLink, {{"items", {grace, reading, k_unknown_uid}}})
-          == refusal::items_gone());
-    CHECK(fx.items()[0]["alsoPlay"].empty());
-
     const auto start = fx.titles();
     auto reversed = fx.ids();
     std::ranges::reverse(reversed);
@@ -2824,11 +2862,11 @@ TEST_CASE("Bridge: an item of a service that is not open is refused as gone",
     CHECK(fx.bridge.refused(Command::RundownRemove, {{"item", grace}}) == refusal::service_item_gone());
     CHECK(fx.bridge.refused(Command::RundownSetStack, {{"item", grace}, {"stack", lower}})
           == refusal::service_item_gone());
-    CHECK(fx.bridge.refused(Command::RundownUnlink, {{"item", grace}}) == refusal::service_item_gone());
-    CHECK(fx.bridge.refused(Command::RundownLink, {{"items", {own, reading}}}) == refusal::items_gone());
+    CHECK(fx.bridge.refused(Command::RundownSetActions, {{"item", own}, {"actions", {{{"play", reading}}}}})
+          == refusal::service_item_gone());
     CHECK_FALSE(fx.run(Command::RundownReorder, {{"items", {grace}}}));
     REQUIRE(fx.items().size() == 1);
-    CHECK(fx.items()[0]["alsoPlay"].empty());
+    CHECK(fx.items()[0]["actions"].empty());
 
     // The first service, opened again, is as it was.
     REQUIRE(fx.run(Command::ServiceOpen,
@@ -3793,7 +3831,8 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     const auto grace = fx.item_id("Amazing Grace");
     const auto reading = fx.item_id("John 3:16-17");
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", lower}}));
-    REQUIRE(fx.run(Command::RundownLink, {{"items", {grace, reading}}}));
+    REQUIRE(fx.run(Command::RundownSetActions,
+                   {{"item", grace}, {"actions", {{{"clear", lower}}, {{"play", reading}}}}}));
     const std::string main = fx.facade.library_show().session().focused_stack_id();
     REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
 

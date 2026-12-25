@@ -2121,27 +2121,34 @@
     {
       "args": [
         {
-          "description": "The items' ids.",
-          "name": "items",
-          "required": true,
-          "type": "string[]"
-        }
-      ],
-      "description": "Link items so they play together.",
-      "name": "rundown.link",
-      "scope": "rundown"
-    },
-    {
-      "args": [
-        {
           "description": "The item's id, in the open service.",
           "name": "item",
           "required": true,
           "type": "string"
+        },
+        {
+          "description": "Its actions, in order, at most 100. Each has either `play` or `clear`.",
+          "fields": [
+            {
+              "description": "The id of the item to play. A divider plays its section.",
+              "name": "play",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack to clear.",
+              "name": "clear",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "name": "actions",
+          "required": true,
+          "type": "object[]"
         }
       ],
-      "description": "Take an item out of its link.",
-      "name": "rundown.unlink",
+      "description": "Set what else happens when an item is played.",
+      "name": "rundown.setActions",
       "scope": "rundown"
     }
   ],
@@ -2375,7 +2382,7 @@
       "name": "service.opened"
     },
     {
-      "description": "The open service's items changed: added, removed, moved, linked or edited, here or on another computer.",
+      "description": "The open service's items changed: added, removed, moved or edited, here or on another computer.",
       "fields": [
         {
           "description": "The open service's id.",
@@ -2705,10 +2712,24 @@
               "type": "string"
             },
             {
-              "description": "The items that go live with it.",
-              "name": "alsoPlay",
+              "description": "What else happens when it is played, in order. In each, one of `play` and `clear` is set and the other is null. One that cannot run is left out: its stack or item is gone, or is now on the item's own stack.",
+              "fields": [
+                {
+                  "description": "The id of the item it plays. A divider plays its section.",
+                  "name": "play",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack it clears.",
+                  "name": "clear",
+                  "nullable": true,
+                  "type": "string"
+                }
+              ],
+              "name": "actions",
               "nullable": false,
-              "type": "string[]"
+              "type": "object[]"
             },
             {
               "description": "An image's file.",

@@ -8,6 +8,7 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/music/key.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include "db_test_helpers.hpp"
@@ -423,28 +424,29 @@ TEST_CASE("a database that fails to open leaves no connection behind", "[db]")
     REQUIRE(QSqlDatabase::connectionNames() == before);
 }
 
-TEST_CASE("Removing a rundown row drops it from every also-play list", "[db][core][services]")
+TEST_CASE("Removing a rundown row drops the actions that play it", "[db][core][services]")
 {
+    using seventhslide::model::PlayAction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
     const auto lead = services.add_item(sid, "divider", {{"title", "Lead"}});
-    const auto companion = services.add_item(sid, "divider", {{"title", "Companion"}});
+    const auto played = services.add_item(sid, "divider", {{"title", "Played"}});
     const auto kept = services.add_item(sid, "divider", {{"title", "Kept"}});
 
     auto item = *services.get_item(lead);
-    seventhslide::model::set_service_item_also_play(item, {companion, kept});
+    seventhslide::model::set_actions(item, {PlayAction{played}, PlayAction{kept}});
     services.replace_item_data(lead, item.data);
 
-    REQUIRE(services.remove_item(companion));
+    REQUIRE(services.remove_item(played));
     const auto after = *services.get_item(lead);
-    REQUIRE(seventhslide::model::service_item_also_play(after) == std::vector<std::int64_t>{kept});
-    REQUIRE_FALSE(services.remove_item(companion));
+    REQUIRE(seventhslide::model::actions_of(after) == std::vector<seventhslide::model::Action>{PlayAction{kept}});
+    REQUIRE_FALSE(services.remove_item(played));
 }
 
-TEST_CASE("A service's copy has all it holds, linked among its own rows", "[db][core][services]")
+TEST_CASE("A service's copy has all it holds, its actions playing its own rows", "[db][core][services]")
 {
-    using seventhslide::model::service_item_also_play;
+    using seventhslide::model::PlayAction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
@@ -455,15 +457,15 @@ TEST_CASE("A service's copy has all it holds, linked among its own rows", "[db][
     const auto lead = services.add_item(sid, "song", {{"title", "Lead"}});
     const auto beside = services.add_item(sid, "image", {{"title", "Beside"}, {"stack_id", "lower"}});
     const auto first = services.add_item(sid, "divider", {{"title", "First"}}, 0);
-    auto linked = *services.get_item(lead);
+    auto playing = *services.get_item(lead);
     seventhslide::db::TimerRepository timers(db);
     seventhslide::model::Timer welcome{.service_id = sid, .name = "Welcome", .length_s = 90};
     seventhslide::model::Timer library_own{.name = "Break"};
     timers.create(welcome);
     timers.create(library_own);
-    // One of its links names a row that is gone.
-    seventhslide::model::set_service_item_also_play(linked, {beside, 999});
-    services.replace_item_data(lead, linked.data);
+    // One of its actions names a row that is gone.
+    seventhslide::model::set_actions(playing, {PlayAction{beside}, PlayAction{999}});
+    services.replace_item_data(lead, playing.data);
     const auto before = services.list_items(sid);
 
     const auto copy = services.duplicate_service(sid, "Next Sunday");
@@ -491,7 +493,8 @@ TEST_CASE("A service's copy has all it holds, linked among its own rows", "[db][
     CHECK(rows[2].title() == "Beside");
     CHECK(rows[0].item_type == "divider");
     CHECK(rows[2].data == before[2].data);
-    CHECK(service_item_also_play(rows[1]) == std::vector<std::int64_t>{*rows[2].item_id});
+    CHECK(seventhslide::model::actions_of(rows[1])
+          == std::vector<seventhslide::model::Action>{PlayAction{*rows[2].item_id}});
     const std::vector<std::int64_t> originals{lead, beside, first};
     for (const auto& row : rows) {
         CHECK(std::ranges::find(originals, *row.item_id) == originals.end());

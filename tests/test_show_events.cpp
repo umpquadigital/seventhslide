@@ -405,9 +405,9 @@ struct Feed {
 };
 
 /// A library song, and another, in the service Sunday, open: the second
-/// pinned to Lower thirds and linked to the first, so it plays with it.
+/// pinned to Lower thirds and played by the first's action.
 /// Their items' uids.
-std::vector<std::string> linked_rundown(Feed& fx)
+std::vector<std::string> rundown_with_action(Feed& fx)
 {
     auto& facade = fx.facade;
     const auto hymn = fx.store(demo_song());
@@ -418,7 +418,7 @@ std::vector<std::string> linked_rundown(Feed& fx)
     const auto items = fx.items();
     REQUIRE(items.size() == 2);
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", items[1]}, {"stack", fx.lower}}));
-    REQUIRE(fx.run(Command::RundownLink, {{"items", {items[0], items[1]}}}));
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", items[0]}, {"actions", {{{"play", items[1]}}}}}));
     return items;
 }
 
@@ -461,13 +461,12 @@ TEST_CASE("Feed: the console's next slide is slide.changed, with its label", "[a
           == nlohmann::json{{"stack", fx.main}, {"line", line}, {"step", 0}, {"label", "v2"}});
 }
 
-TEST_CASE("Feed: a library song is item.live with no item; a rundown item names its item, and its "
-          "Also play set goes live with it, again when it is played again, even where a member is "
-          "already showing",
+TEST_CASE("Feed: a library song is item.live with no item; a rundown item names its item, and what "
+          "its action plays goes live with it, but not again while it shows",
           "[app][events]")
 {
     Feed fx;
-    const auto items = linked_rundown(fx);
+    const auto items = rundown_with_action(fx);
     fx.listen();
 
     const auto hymn = fx.store(demo_song());
@@ -479,31 +478,30 @@ TEST_CASE("Feed: a library song is item.live with no item; a rundown item names 
           == nlohmann::json{
               {"stack", fx.main}, {"content", "song"}, {"title", "Test Song"}, {"item", nullptr}});
 
-    // The row and its Also play set, each on its stack; played again, both
-    // again, though the other row is showing.
-    for (int time = 1; time <= 2; ++time) {
-        INFO("played " << time);
-        REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]}}));
-        heard = fx.take();
-        CHECK(fx.said(heard) == Said{"item.live main", "item.live lower"});
-        REQUIRE(heard.size() == 2);
-        CHECK(heard[0].data["item"] == items[0]);
-        CHECK(heard[1].data["item"] == items[1]);
-        CHECK(heard[1].data["title"] == "Notices");
-    }
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]}}));
+    heard = fx.take();
+    CHECK(fx.said(heard) == Said{"item.live main", "item.live lower"});
+    REQUIRE(heard.size() == 2);
+    CHECK(heard[0].data["item"] == items[0]);
+    CHECK(heard[1].data["item"] == items[1]);
+    CHECK(heard[1].data["title"] == "Notices");
+
+    // Played again, what the action plays carries on.
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]}}));
+    CHECK(fx.told() == Said{"item.live main"});
 }
 
 TEST_CASE("Feed: a rundown item played onto a stack with a Preview is item.cued, and at the take "
-          "item.live, its companion already showing carrying on",
+          "item.live, its action run then",
           "[app][events][preview]")
 {
     Feed fx;
-    const auto items = linked_rundown(fx);
+    const auto items = rundown_with_action(fx);
     auto* stacks = fx.facade.library_show().stacks();
     REQUIRE(stacks->setStackPreview(fx.q(fx.main), true).isEmpty());
     fx.listen();
 
-    // Cued, with its Also play set waiting for the take.
+    // Cued, its action waits for the take.
     REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]}}));
     auto heard = fx.take();
     CHECK(fx.said(heard) == Said{"item.cued main"});
@@ -512,8 +510,8 @@ TEST_CASE("Feed: a rundown item played onto a stack with a Preview is item.cued,
     REQUIRE(stacks->transition(fx.q(fx.main)).isEmpty());
     CHECK(fx.told() == Said{"item.live main", "item.live lower"});
 
-    // Again: what was live goes back to be cued, and the companion, already
-    // showing, carries on.
+    // Again: what was live goes back to be cued, and what the action plays,
+    // already showing, carries on.
     REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]}}));
     CHECK(fx.told() == Said{"item.cued main"});
     REQUIRE(stacks->transition(fx.q(fx.main)).isEmpty());

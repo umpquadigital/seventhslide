@@ -14,6 +14,7 @@
 #include "session_facade.hpp"
 #include "show_console.hpp"
 
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/session/session.hpp>
@@ -29,6 +30,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -266,10 +268,29 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                          tr("The service could not be put in that order."));
     case Command::RundownSetStack:
         return from_error(rundown->setItemsStack(one_item(item), stack));
-    case Command::RundownLink:
-        return from_error(rundown->linkItems(item_list(ids, a)));
-    case Command::RundownUnlink:
-        return from_error(rundown->unlinkItem(item));
+    case Command::RundownSetActions: {
+        std::vector<model::Action> actions;
+        for (const auto& action : a.at("actions")) {
+            if (sent(action, "play") == sent(action, "clear")) {
+                return refused(tr("Each action plays an item or clears a stack."));
+            }
+            if (sent(action, "clear")) {
+                auto cleared = json::str_or(action, "clear");
+                if (session.find_stack(cleared) == nullptr) {
+                    return not_found(refusal::stack_gone());
+                }
+                actions.emplace_back(model::ClearAction{std::move(cleared)});
+                continue;
+            }
+            const int row = item_row(ids, items, json::str_or(action, "play"));
+            if (row < 0) {
+                return not_found(refusal::service_item_gone());
+            }
+            actions.emplace_back(
+                model::PlayAction{items[static_cast<std::size_t>(row)].item_id.value_or(-1)});
+        }
+        return from_error(rundown->set_item_actions(item, actions));
+    }
     default:
         break;
     }

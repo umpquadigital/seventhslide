@@ -549,6 +549,16 @@
     </message>
 </context>
 <context>
+    <name>seventhslide::app::RundownController</name>
+    <message numerus="yes">
+        <source>An item can have up to %n action(s).</source>
+        <translation>
+            <numerusform>An item can have up to %n action.</numerusform>
+            <numerusform>An item can have up to %n actions.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>seventhslide::app::SignageMachinesController</name>
     <message numerus="yes">
         <source>%n file(s) the program uses are not on this computer yet: the machine passes over what uses them until they are sent with it.</source>

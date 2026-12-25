@@ -10,12 +10,10 @@
 #include <QHash>
 #include <QList>
 #include <QString>
-#include <QVariantList>
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace seventhslide::app {
@@ -24,8 +22,6 @@ class ServiceItemModel : public QAbstractListModel {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("The session owns its list models; QML reads their roles by name")
-    /// The ids of the items in an Also-play set (``LinkSetRole`` is not -1).
-    Q_PROPERTY(QVariantList linkedIds READ linkedIds NOTIFY linkedIdsChanged)
 
 public:
     enum Roles {
@@ -46,11 +42,8 @@ public:
         MediaKindRole,
         StackIdRole,
         StackIconRole,
-        AlsoPlayIdsRole,
-        AlsoPlayWithRole,
-        /// Which Also-play set the row belongs to, numbered 0, 1, 2... in
-        /// rundown order; -1 when it is not linked.
-        LinkSetRole,
+        /// The row has actions (``model::Action``) that can still run.
+        HasActionsRole,
         /// The focused stack's Preview holds the row: it is cued.
         CuedRole,
         /// The item id of the divider over the row (a divider's own), or
@@ -65,8 +58,6 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    [[nodiscard]] QVariantList linkedIds() const;
-
     /// Re-read the rundown. When the rows are the same items in the same order
     /// (a selection or content change), a row whose content changed is a
     /// ``dataChanged`` of every role, and every other row of the roles that
@@ -79,11 +70,9 @@ public:
     void notify_selection_changed();
 
     /// The roles that follow the stacks (which is focused, what it shows and
-    /// cues, the stacks' icons) rather than the row itself.
-    static inline const QList<int> k_stack_roles{SelectedRole, CuedRole, StackIconRole};
-
-signals:
-    void linkedIdsChanged();
+    /// cues, the stacks' icons, whether they are there to act on) rather than
+    /// the row itself.
+    static inline const QList<int> k_stack_roles{SelectedRole, CuedRole, StackIconRole, HasActionsRole};
 
 private:
     friend struct RowSteps;
@@ -96,10 +85,6 @@ private:
         std::vector<std::int64_t> item_ids;
         /// 1-based ordinal among non-divider rows; 0 for a divider.
         std::vector<int> display_numbers;
-        /// Item id -> title of the row that plays it alongside itself.
-        std::unordered_map<std::int64_t, QString> also_play_with;
-        /// Item id -> its Also-play set's number (see ``LinkSetRole``).
-        std::unordered_map<std::int64_t, int> link_set;
         /// Per row: ``SectionIdRole``.
         std::vector<std::int64_t> section_ids;
         /// Per row: a hash of what its roles show, but for ``k_stack_roles``.

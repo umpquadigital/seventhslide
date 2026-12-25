@@ -469,8 +469,10 @@ json to_json(const Rundown& r)
         if (!row.stack_id.empty() || !row.stack_name.empty()) {
             j["stack"] = {{"id", row.stack_id}, {"name", row.stack_name}};
         }
-        if (!row.also_play.empty()) {
-            j["also_play"] = row.also_play;
+        for (const auto& action : row.actions) {
+            j["actions"].push_back(
+                action.play ? json{{"play", *action.play}}
+                            : json{{"clear", {{"id", action.stack_id}, {"name", action.stack_name}}}});
         }
         rows.push_back(std::move(j));
     }
@@ -585,24 +587,31 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
         if (const json* data = f.object("data")) {
             row.data = row_data(row.kind, *data);
         }
-        if (const json* stack = f.object("stack")) {
-            Fields s(*stack);
-            row.stack_id = s.text("id", false, 200);
-            row.stack_name = s.label("name", false, 200);
+        const auto read_stack = [&f](const json& stack, std::string& id, std::string& name) {
+            Fields s(stack);
+            id = s.text("id", false, 200);
+            name = s.label("name", false, 200);
             if (!s.ok()) {
                 f.fail();
             }
+        };
+        if (const json* stack = f.object("stack")) {
+            read_stack(*stack, row.stack_id, row.stack_name);
         }
-        for (const auto& v : f.list("also_play")) {
-            if (!v.is_number_integer() || v.get<std::int64_t>() < 0
-                || static_cast<std::uint64_t>(v.get<std::int64_t>()) >= rows.size()) {
-                f.fail();
-                break;
+        for (const auto& v : f.list("actions")) {
+            Fields a(v);
+            RowAction action;
+            if (const json* stack = a.object("clear")) {
+                read_stack(*stack, action.stack_id, action.stack_name);
+            } else {
+                action.play = static_cast<std::size_t>(
+                    a.number("play", 0, static_cast<std::int64_t>(rows.size()) - 1));
             }
-            // Another row, each once.
-            const auto other = static_cast<std::size_t>(v.get<std::int64_t>());
-            if (other != r.rows.size() && std::ranges::find(row.also_play, other) == row.also_play.end()) {
-                row.also_play.push_back(other);
+            if (!a.ok()) {
+                f.fail();
+            }
+            if (action.play != r.rows.size()) {
+                row.actions.push_back(std::move(action));
             }
         }
         if (!f.ok()) {

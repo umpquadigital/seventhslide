@@ -61,7 +61,7 @@ json copied(std::string_view type, json data, const std::vector<OutputConfig>& o
 json with_library_fields(json data)
 {
     data["stack_id"] = "lyrics";
-    data["also_play"] = json::array({4, 5});
+    data["actions"] = json::array({json{{"play", 4}}, json{{"clear", "main"}}});
     data["theme_map"] = {{"main", {{"song", "t1"}}}};
     return data;
 }
@@ -78,7 +78,7 @@ TEST_CASE("A song's copy keeps its words and leaves the library's behind", "[sig
     CHECK(copy.at("title") == "Amazing Grace");
     CHECK(copy.at("lyrics") == "[V1]\nline");
     CHECK(copy.at("verse_order") == "v1");
-    for (const char* gone : {"stack_id", "also_play"}) {
+    for (const char* gone : {"stack_id", "actions"}) {
         INFO(gone);
         CHECK_FALSE(copy.contains(gone));
     }

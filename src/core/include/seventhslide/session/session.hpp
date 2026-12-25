@@ -6,6 +6,7 @@
 // plain C++20.
 
 #include "seventhslide/layout/text_measurer.hpp"
+#include "seventhslide/model/action.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
@@ -46,6 +47,9 @@ enum class Land {
     /// the operator's, so its videos start though videos wait for Play.
     Section,
 };
+
+/// Whether a row played runs its actions (model::Action).
+enum class Actions { Run, Skip };
 
 /**
  * Explicit live session - the Sunday-capable command surface for QML / remote.
@@ -137,18 +141,6 @@ public:
     /// Rundown plan: item pin, then type default. Ignores the armed target button.
     [[nodiscard]] std::string resolve_planned_stack(std::string_view item_type,
                                                     std::string_view item_override = {}) const;
-    /// Empty when ``companion_ids`` would be a valid also-play list for
-    /// ``parent_id``; otherwise a short operator-facing reason. Reads the
-    /// candidate list rather than the stored one, so a caller can validate
-    /// before it writes anything.
-    [[nodiscard]] std::string also_play_list_error(
-        std::int64_t parent_id,
-        const std::vector<std::int64_t>& companion_ids) const;
-    /// Every item linked to ``item_id`` by Also play, ``item_id`` included,
-    /// in rundown order; empty when it is not linked. Links are followed both
-    /// ways, so the set is the same whichever member asks.
-    [[nodiscard]] std::vector<std::int64_t> also_play_set(std::int64_t item_id) const;
-
     /// Every stack, in ``stack_defs`` order: paint order, back to front.
     [[nodiscard]] const std::vector<Stack>& stacks() const noexcept { return stacks_; }
     [[nodiscard]] const Stack* find_stack(std::string_view id) const noexcept;
@@ -184,20 +176,40 @@ public:
     /// Select a rundown item onto its resolved stack.
     /// When ``focus_target`` is false, live content still updates but the
     /// operator focus tab is left alone (background auto-advance). Live, it
-    /// is the stack's row and the selected row. Landed in a Preview, it is
-    /// cued: both, and its Also play set, wait for the take. Returns the side
-    /// it landed on; none when ``index`` names no row.
+    /// is the stack's row and the selected row, and its actions run. Landed
+    /// in a Preview, it is cued: all of that waits for the take. Returns the
+    /// side it landed on; none when ``index`` names no row.
     std::optional<Slot> select_service_item(int index,
                                             bool focus_target = true,
-                                            Land land = Land::Cue);
+                                            Land land = Land::Cue,
+                                            Actions actions = Actions::Run);
     /// Send rundown row ``index`` to stack ``stack_id`` once, as
     /// select_service_item does, and focus it. On a stack the row does not
-    /// plan to play on, it goes alone (not its Also play set) and the rundown
+    /// plan to play on, it goes alone (no action runs) and the rundown
     /// keeps its place: the row is not made the selected one, live or at the
     /// take. None when either names nothing.
     std::optional<Slot> send_service_item_to(int index,
                                              std::string_view stack_id,
                                              Land land = Land::Cue);
+    /// Whether ``item`` can have ``action``: the row or stack it names exists,
+    /// and is neither ``item`` itself nor on its stack. A divider is on no
+    /// stack.
+    [[nodiscard]] bool takes_action(const model::ServiceItem& item, const model::Action& action) const;
+    /// Run ``item``'s actions, in order, and return the items they played.
+    /// Those on ``own_stack``, where ``item`` went live, are passed over. What
+    /// an action plays goes live on its own stack, its own actions not run and
+    /// the operator's focus and the selected row left alone. Where it already
+    /// shows it carries on, but media that is paused or ended plays, unless it
+    /// waits for Play. ``land`` is how ``item`` went live. A section is only
+    /// asked for (``take_sections_asked``).
+    std::vector<std::int64_t> run_actions(const model::ServiceItem& item,
+                                          std::string_view own_stack,
+                                          Land land);
+    /// Whether sections are waiting to be taken.
+    [[nodiscard]] bool sections_asked() const noexcept { return !sections_asked_.empty(); }
+    /// Take the dividers whose sections actions asked for, in order.
+    /// SectionPlay plays them.
+    [[nodiscard]] std::vector<std::int64_t> take_sections_asked();
     /// Patch a rundown row's snapshot blob without clearing live stacks.
     bool patch_service_item_data(std::int64_t item_id, nlohmann::json data);
     /// Swap in the open service's rows after an add / remove / reorder / edit.
@@ -246,11 +258,10 @@ public:
     /// first). A blank goes with its side: what was cued blanked goes live
     /// blanked, and what was live blanked comes back blanked; a freeze stays
     /// on the stack's outputs. The stack's row and the selected row follow
-    /// what is live, and the rest of its Also play set goes live with it,
-    /// but for a member already showing, which carries on. An empty Preview
-    /// takes the stack off the air, what was live going back to it, and its
-    /// row is dropped. Refused (false) unless the stack has a Preview and
-    /// one of its sides holds something.
+    /// what is live, and its actions run. An empty Preview takes the stack
+    /// off the air, what was live going back to it, and its row is dropped.
+    /// Refused (false) unless the stack has a Preview and one of its sides
+    /// holds something.
     bool transition(std::string_view stack_id, std::optional<model::Transition> how = std::nullopt);
 
     /// Re-show live content after outputs, themes or settings changed: each
@@ -404,7 +415,7 @@ public:
     /// shows; -1 for none.
     [[nodiscard]] int service_item_index() const;
     /// The row of the open service stack ``stack_id``'s Program shows, as
-    /// selected or taken there, or sent there by Also play; -1 for none.
+    /// selected or taken there, or played there by an action; -1 for none.
     /// Each stack has its own: content sent from the library, a clear or a
     /// take of something else drops it.
     [[nodiscard]] int service_item_index_on(std::string_view stack_id) const;
@@ -541,9 +552,10 @@ private:
     /// focus then: cued, its video or audio waits; live, it drops its row.
     template <class Load>
     Slot send_library(std::string_view item_type, std::string stack_id, Land land, Load load);
-    /// Whether ``live``'s video or audio, going live, starts without Play:
-    /// its item says so, and for a video the library too.
-    [[nodiscard]] bool starts_by_itself(const StackRuntime& live) const noexcept;
+    /// Whether ``live``'s video or audio, going live by ``land``, starts
+    /// without Play: its item says so, and for a video the library too, except
+    /// in a section.
+    [[nodiscard]] bool starts_by_itself(const StackRuntime& live, Land land) const noexcept;
     /// Content has just loaded in ``runtime``, on ``side`` of its stack: cued,
     /// nothing starts by landing there; live, what does not start by itself
     /// waits. Every way into a side but the take's swap comes through here.
@@ -566,28 +578,13 @@ private:
     [[nodiscard]] Stack& stack_or_focused(std::string_view stack_id);
     /// Land rundown row ``index`` (in range) on ``stack``: select_service_item
     /// and send_service_item_to.
-    std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land);
+    std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land, Actions actions);
     [[nodiscard]] const model::ServiceItem* find_service_item(std::int64_t item_id) const noexcept;
     /// The stack ``item`` plays on by plan (its pin, else its type default).
     [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
-    /// Why ``companion_id`` cannot also play with ``parent`` (planned on
-    /// ``parent_stack``) while ``used`` stacks are taken; empty when it can.
-    [[nodiscard]] std::string companion_error(const model::ServiceItem& parent,
-                                              const std::string& parent_stack,
-                                              std::int64_t companion_id,
-                                              const std::vector<std::string>& used) const;
-    /// What ``fire_also_play`` does with a member its stack already shows.
-    enum class Companions {
-        Restart,      ///< shown again from its start, as the item it goes with is
-        KeepShowing,  ///< left as it is (a take, where nothing starts over)
-    };
-    /// Send the rest of this item's Also-play set onto their own stacks, live
-    /// as the item is (``land``). Never steals operator focus or the selected
-    /// rundown row.
-    void fire_also_play(const model::ServiceItem& item,
-                        const std::string& item_stack,
-                        Companions showing,
-                        Land land);
+    /// Whether ``action`` clears stack ``stack_id``, or plays an item planned
+    /// on it, alone or in a section. The row it plays is in the service.
+    [[nodiscard]] bool action_changes(const model::Action& action, std::string_view stack_id) const;
 
     layout::ITextMeasurer& measurer_;
     std::vector<model::OutputConfig> outputs_;
@@ -605,6 +602,7 @@ private:
     /// one, and the web remote's "next" moves it.
     std::string service_stack_id_;
     std::string armed_send_to_;
+    std::vector<std::int64_t> sections_asked_;
     PlayerFor player_for_;
 
     /// By output id.

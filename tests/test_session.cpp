@@ -10,6 +10,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
@@ -1283,7 +1284,7 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     const auto lobby = add_stack(session, "Lobby", "info");
 
     // Three songs, each planned for the main stack; the third plays a
-    // picture with it.
+    // picture too.
     std::vector<ServiceItem> rows;
     for (int i = 1; i <= 3; ++i) {
         ServiceItem song;
@@ -1295,7 +1296,7 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
                      {"stack_id", main_id}};
         rows.push_back(song);
     }
-    rows[2].data["also_play"] = json::array({4});
+    seventhslide::model::set_actions(rows[2], {seventhslide::model::PlayAction{4}});
     ServiceItem picture;
     picture.item_id = 4;
     picture.item_type = "image";
@@ -1305,7 +1306,7 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     REQUIRE(session.select_service_item(0));
     REQUIRE(session.service_item_index() == 0);
 
-    // Off its plan: it goes to the Lobby alone, without its Also play set,
+    // Off its plan: it goes to the Lobby alone, without its actions,
     // and takes the focus; the rundown stays on the first row.
     const auto landed = session.send_service_item_to(2, lobby.id);
     REQUIRE(landed);
@@ -1321,7 +1322,7 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     CHECK(session.service_item_index() == 1);
 
     // Cued in the Lobby's Preview, the take leaves the rundown alone too,
-    // and the row's Also play set stays where it is.
+    // and the row's actions do not run.
     REQUIRE(session.set_preview_stacks({lobby.id}));
     const auto cued = session.send_service_item_to(2, lobby.id);
     REQUIRE(cued);
@@ -1341,88 +1342,6 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
     CHECK_FALSE(session.send_service_item_to(0, "no such stack"));
     CHECK_FALSE(session.send_service_item_to(9, lobby.id));
 }
-
-TEST_CASE("Session also-play fires the whole set from any member", "[session][stacks]")
-{
-    Session session(g_measurer);
-    session.set_outputs({main_output()});
-
-    auto stacks = session.stack_defs();
-    auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
-    REQUIRE(added.ok);
-    auto defaults = session.type_defaults();
-    defaults.for_type("image") = added.id;
-    session.set_stacks(stacks, defaults);
-
-    ServiceItem song;
-    song.item_id = 1;
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"},
-                 {"lyrics", "---[Verse:1]---\nOne\n"},
-                 {"verse_order", "v1"},
-                 {"also_play", json::array({2})}};
-
-    ServiceItem image;
-    image.item_id = 2;
-    image.item_type = "image";
-    image.data = {{"filename", "loop.jpg"}};
-
-    ServiceItem loose;
-    loose.item_id = 3;
-    loose.item_type = "image";
-    loose.data = {{"filename", "other.jpg"}};
-
-    session.open_service(1, {}, {song, image, loose});
-    REQUIRE(session.also_play_set(1) == std::vector<std::int64_t>{1, 2});
-    REQUIRE(session.also_play_set(2) == std::vector<std::int64_t>{1, 2});
-    REQUIRE(session.also_play_set(3).empty());
-    REQUIRE(session.also_play_list_error(1, {2}).empty());
-    REQUIRE_FALSE(session.also_play_list_error(1, {1}).empty());
-
-    // The image holds no link of its own, yet it still takes the song live.
-    REQUIRE(session.select_service_item(1));
-    REQUIRE(session.focused_stack_id() == added.id);
-    REQUIRE(session.runtime({added.id})->service_item_id() == 2);
-    REQUIRE(session.runtime({main_id})->service_item_id() == 1);
-
-    // The song takes the image live too, and the focus goes to the song's stack.
-    session.clear_all_stacks();
-    REQUIRE(session.select_service_item(0));
-    REQUIRE(session.focused_stack_id() == main_id);
-    REQUIRE(session.service_item_index() == 0);
-    REQUIRE(session.runtime({main_id})->occupied());
-    REQUIRE(session.runtime({added.id})->occupied());
-}
-
-TEST_CASE("Session also-play skips a companion that resolves to the same stack", "[session][stacks]")
-{
-    Session session(g_measurer);
-    session.set_outputs({main_output()});
-
-    ServiceItem first;
-    first.item_id = 1;
-    first.item_type = "song";
-    first.data = {{"title", "First"},
-                  {"lyrics", "---[Verse:1]---\nAlpha\n"},
-                  {"verse_order", "v1"},
-                  {"also_play", json::array({2})}};
-
-    ServiceItem second;
-    second.item_id = 2;
-    second.item_type = "song";
-    second.data = {{"title", "Second"},
-                   {"lyrics", "---[Verse:1]---\nBeta\n"},
-                   {"verse_order", "v1"}};
-
-    session.open_service(1, {}, {first, second});
-    REQUIRE_FALSE(session.also_play_list_error(1, {2}).empty());
-    REQUIRE(session.select_service_item(0));
-    REQUIRE(session.occupied_stacks().size() == 1);
-    REQUIRE(session.current_service_item() != nullptr);
-    REQUIRE(session.current_service_item()->title() == "First");
-}
-
-
 
 namespace {
 
@@ -1778,47 +1697,85 @@ TEST_CASE("Each audio stack has its own player, alongside the video", "[session]
     REQUIRE_FALSE(session.focused_stack().program.is_playing());
 }
 
-TEST_CASE("Audio links with other service items through Also play", "[session][stacks][audio]")
+namespace {
+
+ServiceItem song_row(std::int64_t id, const std::vector<seventhslide::model::Action>& actions = {})
 {
+    ServiceItem item{.item_id = id, .item_type = "song", .data = one_line_song().to_json()};
+    seventhslide::model::set_actions(item, actions);
+    return item;
+}
+
+ServiceItem audio_row(std::int64_t id, const std::vector<seventhslide::model::Action>& actions = {})
+{
+    ServiceItem item{.item_id = id, .item_type = "audio",
+                     .data = {{"filename", "track" + std::to_string(id) + ".mp3"}}};
+    seventhslide::model::set_actions(item, actions);
+    return item;
+}
+
+}  // namespace
+
+TEST_CASE("An item's actions run as it goes live, and those of what they play do not", "[session][actions]")
+{
+    using seventhslide::model::ClearAction;
+    using seventhslide::model::PlayAction;
     AudioSession t;
     auto& session = t.session;
+    const auto& main = *session.runtime({main_id});
+    const auto& audio = *session.runtime({t.audio_id});
+    session.open_service(1, {},
+                         {song_row(1, {PlayAction{2}}), audio_row(2, {PlayAction{3}}), song_row(3),
+                          song_row(4, {ClearAction{t.audio_id}}), song_row(5, {PlayAction{2}})});
 
-    ServiceItem song;
-    song.item_id = 1;
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"},
-                 {"lyrics", "---[Verse:1]---\nOne\n"},
-                 {"verse_order", "v1"},
-                 {"also_play", json::array({2})}};
-    ServiceItem bed;
-    bed.item_id = 2;
-    bed.item_type = "audio";
-    bed.data = {{"filename", "bed.mp3"}};
-    ServiceItem prelude;
-    prelude.item_id = 3;
-    prelude.item_type = "audio";
-    prelude.data = {{"filename", "prelude.mp3"}, {"also_play", json::array({1})}};
-    ServiceItem other;
-    other.item_id = 4;
-    other.item_type = "audio";
-    other.data = {{"filename", "other.mp3"}};
-
-    session.open_service(1, {}, {song, bed, prelude, other});
-    REQUIRE(session.also_play_list_error(1, {2}).empty());
-    REQUIRE(session.also_play_list_error(3, {1}).empty());
-    // Two audio items share the audio stack, so one cannot also play the other.
-    REQUIRE_FALSE(session.also_play_list_error(2, {4}).empty());
-
-    // A song that also plays audio: both go live, each on its own stack.
     REQUIRE(session.select_service_item(0));
-    REQUIRE(session.runtime({main_id})->content_kind() == ContentKind::Song);
-    REQUIRE(session.runtime({t.audio_id})->audio_mode_active());
-    REQUIRE(session.runtime({t.audio_id})->playback().filename == "bed.mp3");
+    CHECK(main.service_item_id() == 1);
+    CHECK(audio.service_item_id() == 2);
+    // The operator's focus and row stay with what they played.
+    CHECK(session.focused_stack_id() == main_id);
+    CHECK(session.service_item_index() == 0);
+    CHECK(session.service_item_index_on(t.audio_id) == 1);
 
-    // Audio that also plays a song.
+    // An item without any leaves the music playing, and one that asks for it
+    // again does not start it over.
+    const auto playing = audio.build_id();
     REQUIRE(session.select_service_item(2));
-    REQUIRE(session.runtime({t.audio_id})->playback().filename == "prelude.mp3");
-    REQUIRE(session.runtime({main_id})->content_kind() == ContentKind::Song);
+    REQUIRE(session.select_service_item(4));
+    CHECK(audio.build_id() == playing);
+
+    REQUIRE(session.select_service_item(3));
+    CHECK(main.service_item_id() == 4);
+    CHECK_FALSE(audio.occupied());
+}
+
+TEST_CASE("An action on the item's own stack is not to be had, and does nothing", "[session][actions]")
+{
+    using seventhslide::model::ClearAction;
+    using seventhslide::model::PlayAction;
+    AudioSession t;
+    auto& session = t.session;
+    ServiceItem divider{.item_id = 4, .item_type = "divider", .data = {{"title", "Welcome"}}};
+    ServiceItem songs{.item_id = 5, .item_type = "divider", .data = {{"title", "Songs"}}};
+    const auto item = song_row(1, {PlayAction{2}, PlayAction{5}, ClearAction{main_id}});
+    session.open_service(1, {}, {item, song_row(2), audio_row(3), divider, audio_row(6), songs, audio_row(8), song_row(7)});
+
+    CHECK(session.takes_action(item, PlayAction{3}));
+    CHECK(session.takes_action(item, PlayAction{4}));
+    CHECK(session.takes_action(item, ClearAction{t.audio_id}));
+    CHECK_FALSE(session.takes_action(item, PlayAction{1}));
+    CHECK_FALSE(session.takes_action(item, PlayAction{2}));
+    CHECK_FALSE(session.takes_action(item, PlayAction{99}));
+    CHECK_FALSE(session.takes_action(item, PlayAction{5}));
+    CHECK_FALSE(session.takes_action(item, ClearAction{main_id}));
+    CHECK_FALSE(session.takes_action(item, ClearAction{"no such stack"}));
+    // A divider is on no stack.
+    CHECK(session.takes_action(divider, PlayAction{2}));
+    CHECK(session.takes_action(divider, ClearAction{main_id}));
+    CHECK_FALSE(session.takes_action(divider, PlayAction{4}));
+
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.runtime({main_id})->service_item_id() == 1);
+    CHECK_FALSE(session.sections_asked());
 }
 
 TEST_CASE("Session refresh_freeform updates only stacks playing that library item", "[session][freeform]")

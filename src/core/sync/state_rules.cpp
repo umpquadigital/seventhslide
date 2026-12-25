@@ -552,7 +552,8 @@ json without_names(const RecordId& id, std::string_view field, const json& value
             }
             continue;
         }
-        const std::string member(ref.field.substr(column.size() + 1));
+        const auto path = ref.field.substr(column.size() + 1);
+        const std::string member(path.substr(0, path.find('.')));
         const auto it = parsed->is_object() ? parsed->find(member) : parsed->end();
         if (it == parsed->end()) {
             continue;
@@ -566,22 +567,19 @@ json without_names(const RecordId& id, std::string_view field, const json& value
                     changed = true;
                 }
             }
-        } else if (it->is_array() && ref.in == db::RefIn::JsonList) {
+        } else if (it->is_array() && ref.in == db::RefIn::JsonMembers) {
+            const std::string named(path.substr(member.size() + 1));
+            const auto gone = [&](const json& entry) {
+                return entry.is_object() && entry.contains(named) && !kept(entry[named]);
+            };
             json left = json::array();
-            for (const auto& named : *it) {
-                if (kept(named)) {
-                    left.push_back(named);
-                }
-            }
+            std::ranges::remove_copy_if(*it, std::back_inserter(left), gone);
             changed = changed || left.size() != it->size() || left.empty();
             if (left.empty()) {
                 parsed->erase(it);
             } else {
                 *it = std::move(left);
             }
-        } else if (ref.in == db::RefIn::JsonList && !kept(*it)) {
-            *it = nullptr;
-            changed = true;
         }
     }
     return changed ? json(parsed->dump()) : value;

@@ -204,7 +204,15 @@ std::vector<SectionSpec> build_sections()
                   {"cued", F::Bool, false, "It is cued on the tab."},
                   {"stack", F::String, true,
                    "The stack chosen for it; null when it goes by its type."},
-                  {"alsoPlay", F::StringArray, false, "The items that go live with it."},
+                  {"actions", F::ObjectArray, false,
+                   "What else happens when it is played, in order. In each, one of `play` and "
+                   "`clear` is set and the other is null. One that cannot run is left out: its stack "
+                   "or item is gone, or is now on the item's own stack.",
+                   {
+                       {"play", F::String, true,
+                        "The id of the item it plays. A divider plays its section."},
+                       {"clear", F::String, true, "The id of the stack it clears."},
+                   }},
                   {"filename", F::String, true, "An image's file."},
                   {"section", F::Object, true,
                    "A divider's section, the items under it; null for any other item.",
@@ -291,8 +299,8 @@ std::vector<EventSpec> build_events()
          {{"service", F::String, true, "The service's id; null when none is open."},
           {"name", F::String, true, "Its name; null when none is open."}}},
         {E::RundownChanged,
-         "The open service's items changed: added, removed, moved, linked or edited, here or on "
-         "another computer.",
+         "The open service's items changed: added, removed, moved or edited, here or on another "
+         "computer.",
          {{"service", F::String, false, "The open service's id."}}},
     };
 }
