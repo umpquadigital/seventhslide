@@ -161,13 +161,11 @@ ColumnLayout {
         spacing: 6
 
         SearchField {
-            id: searchField
             objectName: "programSearchField"
             Layout.preferredWidth: Style.fieldLongW
             placeholder: qsTr("Search programs")
             text: page.search
-            onTextChanged: page.search = text
-            onEscaped: searchField.blur()
+            onEdited: function (v) { page.search = v }
         }
         Text {
             visible: !!page.programs && !page.editable && !!page.session && page.session.ready

@@ -615,7 +615,7 @@ Window {
         y: 60
         width: 200
         text: win.query
-        onTextChanged: win.query = text
+        onEdited: function (v) { win.query = v }
     }
 }
 )QML");
@@ -635,8 +635,20 @@ Window {
         }
         return QStringLiteral("<none>");
     };
+    auto* plainField = window->property("plainField").value<QQuickItem*>();
+    REQUIRE(plainField != nullptr);
     CHECK(shown(filterField).isEmpty());
-    CHECK(shown(window->property("plainField").value<QQuickItem*>()).isEmpty());
+    CHECK(shown(plainField).isEmpty());
+
+    // The plain one, with the caret still in it; Escape leaves it.
+    REQUIRE(QMetaObject::invokeMethod(plainField, "focusInput"));
+    type_text(window, QStringLiteral("hymn"));
+    CHECK(window->property("query").toString() == QStringLiteral("hymn"));
+    window->setProperty("query", QString());
+    CHECK(shown(plainField).isEmpty());
+    CHECK(plainField->property("inputFocused").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    CHECK_FALSE(plainField->property("inputFocused").toBool());
 }
 
 // A search fused with a filter button: the I-beam over the search part, the

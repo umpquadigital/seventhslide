@@ -15,10 +15,10 @@ import "../js/InSight.js" as InSight
 // text as it stands, for callers that save a name once rather than per key.
 //
 // ``password`` shows dots, even while it is typed.
-// ``escapeClearsFocus`` (the song editor) makes Escape
-// leave the field so the dialog shell receives the next key, where otherwise
-// Escape goes straight to the dialog. ``stepsKeys`` hands Up and Down to
-// ``stepped`` (-1, 1), for a field that steps through a list under it.
+// ``escapeClearsFocus`` (the song editor, a search) makes Escape leave the
+// field so the dialog shell receives the next key, where otherwise Escape goes
+// straight to the dialog. ``stepsKeys`` hands Up and Down to ``stepped``
+// (-1, 1), for a field that steps through a list under it.
 // ``nextKeys`` names characters that emit ``nextTyped`` rather than being
 // typed, for one of a row of fields (a date's "/" moves on to the next part).
 //
@@ -35,6 +35,8 @@ Rectangle {
     property bool password: false
     /// Fixed words at the field's end, not typed (a file's extension).
     property string suffix: ""
+    /// Where the words start: past what a field draws before them (SearchField).
+    property int leftInset: 9
     property int echoMode: field.password ? TextInput.Password : TextInput.Normal
     property bool escapeClearsFocus: false
     /// Up and Down emit ``stepped`` rather than move the caret.
@@ -79,7 +81,7 @@ Rectangle {
     TextInput {
         id: input
         anchors.fill: parent
-        anchors.leftMargin: 9
+        anchors.leftMargin: field.leftInset
         anchors.rightMargin: field.suffix.length ? suffixText.width + 15 : 9
         verticalAlignment: TextInput.AlignVCenter
         color: Style.text
