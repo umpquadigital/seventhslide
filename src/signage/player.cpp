@@ -255,14 +255,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
         engine.follow_live();
         engine.queue_present();
     });
-
-    std::set<std::string, std::less<>> looping;
-    for (const auto& stack : session.stack_defs()) {
-        if (model::stack_loops(program, stack.id)) {
-            looping.insert(stack.id);
-        }
-    }
-    schedule.set_schedule(zone, entries, std::move(looping), std::move(ready));
+    schedule.set_schedule(program, zone, entries, std::move(ready));
     schedule.start();
     engine.queue_present();
     return {};
