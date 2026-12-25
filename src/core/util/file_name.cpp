@@ -15,10 +15,8 @@ namespace {
     const auto dot = name.find('.');
     const std::string_view base = trim_view(name.substr(0, dot));
     constexpr std::array<std::string_view, 4> plain{"con", "prn", "aux", "nul"};
-    for (const auto word : plain) {
-        if (iequals(base, word)) {
-            return true;
-        }
+    if (std::ranges::any_of(plain, [&](std::string_view word) { return iequals(base, word); })) {
+        return true;
     }
     return base.size() == 4 && (starts_with_ci(base, "com") || starts_with_ci(base, "lpt"))
            && base[3] >= '1' && base[3] <= '9';

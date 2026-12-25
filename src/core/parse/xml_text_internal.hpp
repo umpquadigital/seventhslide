@@ -22,6 +22,9 @@ namespace seventhslide::parse {
                                           unsigned flags,
                                           pugi::xml_encoding encoding);
 
+/// Whether ``name`` is one of ``names``, in any case.
+[[nodiscard]] bool is_one_of(std::initializer_list<std::string_view> names, std::string_view name);
+
 /// The text in ``node`` and in the elements in it, in document order, markup
 /// and all (``King James <hi>Version</hi>``). An element named in ``dropped``
 /// (by local name, in any case) adds ``gap`` in place of its text, and one

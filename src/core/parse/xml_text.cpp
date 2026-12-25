@@ -9,11 +9,6 @@
 namespace seventhslide::parse {
 namespace {
 
-[[nodiscard]] bool named(std::initializer_list<std::string_view> names, std::string_view name)
-{
-    return std::any_of(names.begin(), names.end(), [&](std::string_view n) { return util::iequals(n, name); });
-}
-
 /// Stops where an element is too deep. pugixml's traverse keeps its place
 /// through parent links, not the call stack; ``depth()`` is 0 for the document
 /// element.
@@ -25,6 +20,11 @@ struct DepthCheck : pugi::xml_tree_walker {
 };
 
 }  // namespace
+
+bool is_one_of(std::initializer_list<std::string_view> names, std::string_view name)
+{
+    return std::any_of(names.begin(), names.end(), [&](std::string_view n) { return util::iequals(n, name); });
+}
 
 pugi::xml_document load_xml(std::string_view data, unsigned flags, pugi::xml_encoding encoding)
 {
@@ -56,9 +56,9 @@ std::string xml_text(pugi::xml_node node,
             out += n.value();
         } else if (n.type() == pugi::node_element) {
             const auto name = xml_local_name(n.name());
-            if (named(dropped, name)) {
+            if (is_one_of(dropped, name)) {
                 out += gap;
-            } else if (named(spaces, name)) {
+            } else if (is_one_of(spaces, name)) {
                 out += ' ';
             } else {
                 enter = true;
