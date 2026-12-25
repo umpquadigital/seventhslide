@@ -89,8 +89,8 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
     REQUIRE(model.rowCount() == 3);
     REQUIRE(slide_values(model, FreeformSlideListModel::SlideIdRole)
             == QStringList() << before[0] << before[2] << before[3]);
-    REQUIRE(slide_values(model, FreeformSlideListModel::LabelRole)
-            == QStringList() << QStringLiteral("1") << QStringLiteral("2") << QStringLiteral("3"));
+    REQUIRE(slide_values(model, FreeformSlideListModel::IndexRole)
+            == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
 TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freeform][editor][models]")
@@ -111,8 +111,8 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
     REQUIRE(spy.inserts == 1);
     REQUIRE(spy.removes == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(slide_values(model, FreeformSlideListModel::LabelRole)
-            == QStringList() << QStringLiteral("1") << QStringLiteral("2") << QStringLiteral("3"));
+    REQUIRE(slide_values(model, FreeformSlideListModel::IndexRole)
+            == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
 TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[freeform][editor][models]")

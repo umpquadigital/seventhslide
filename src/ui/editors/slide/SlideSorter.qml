@@ -252,7 +252,6 @@ Rectangle {
                 id: sortRow
                 required property int index
                 required property int slideIndex
-                required property string label
                 required property bool selected
                 required property string kind
                 required property int cueIndex
@@ -482,7 +481,7 @@ Rectangle {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.margins: 4
-                        text: sortRow.label
+                        text: String(sortRow.slideIndex + 1)
                         color: Style.textStrong
                         font.pixelSize: Style.fontCaption
                         font.bold: true
