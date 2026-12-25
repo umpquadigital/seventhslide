@@ -10,7 +10,6 @@
 // Seam: BibleRepository (Qt SQL).
 
 #include "seventhslide/db/bible_repository.hpp"
-#include "seventhslide/model/content.hpp"
 
 #include <cstdint>
 #include <string>
