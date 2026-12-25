@@ -95,6 +95,33 @@ TEST_CASE("MachineStore keeps the machine id this computer was given in each lib
     CHECK(reread.machine_id_in(library) == again);
 }
 
+TEST_CASE("MachineStore forgets a library's machine id with the move under way there", "[library][machine]")
+{
+    const seventhslide::test::TempDir tmp;
+    MachineStore store(tmp.path);
+    store.load();
+    const std::string library(32, 'a');
+    const std::string other(32, 'b');
+    const auto id = seventhslide::library::new_machine_id();
+    REQUIRE(store.set_machine_id_in(library, id));
+    REQUIRE(store.set_machine_id_in(other, id));
+    REQUIRE(store.start_move_in(library, id, seventhslide::library::new_machine_id()));
+
+    REQUIRE(store.forget_machine_id_in(library));
+    MachineStore reread(tmp.path);
+    reread.load();
+    for (const auto* each : {&store, &reread}) {
+        CHECK_FALSE(each->machine_id_in(library).has_value());
+        CHECK_FALSE(each->moving_from(library).has_value());
+        CHECK(each->machine_id_in(other) == id);
+    }
+
+    // Nothing there to forget: nothing is written.
+    std::filesystem::remove(store.file());
+    CHECK(store.forget_machine_id_in(library));
+    CHECK_FALSE(std::filesystem::exists(store.file()));
+}
+
 TEST_CASE("MachineStore never takes a damaged file for a new computer", "[library][machine]")
 {
     const seventhslide::test::TempDir tmp;

@@ -6,8 +6,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <functional>
-#include <map>
 #include <string_view>
 #include <utility>
 
@@ -31,7 +29,7 @@ std::string new_machine_id()
 }
 
 MachineStore::MachineStore(const std::filesystem::path& data_dir)
-    : file_(data_dir / std::string{k_machine_filename})
+    : file_(data_dir / "machine.json")
 {
 }
 
@@ -69,13 +67,10 @@ void MachineStore::load()
         machine_id_.clear();
     }
     const auto refuse = [&](std::string_view found) {
-        machine_id_.clear();
-        machine_ids_.clear();
-        moving_.clear();
-        load_error_ = store_file_refusal(k_what, file(), got,
-                                         "its settings start afresh, and this computer must be invited to its "
-                                         "libraries again",
-                                         found);
+        hold(store_file_refusal(k_what, file(), got,
+                                "its settings start afresh, and this computer must be invited to its "
+                                "libraries again",
+                                found));
     };
     if (got.state != StoreFileRead::State::Read) {
         refuse({});
@@ -163,12 +158,10 @@ bool MachineStore::set_machine_id_in(std::string_view library, std::string machi
 
 bool MachineStore::forget_machine_id_in(std::string_view library)
 {
+    const std::string uid(library);
     auto next = machine_ids_;
     auto moving = moving_;
-    moving.erase(std::string(library));
-    if (const auto it = next.find(library); it != next.end()) {
-        next.erase(it);
-    } else if (moving.size() == moving_.size()) {
+    if (next.erase(uid) + moving.erase(uid) == 0) {
         return true;
     }
     return keep(std::move(next), std::move(moving));
@@ -204,8 +197,7 @@ bool MachineStore::end_move_in(std::string_view library, bool moved)
     return keep(std::move(next), std::move(moving));
 }
 
-bool MachineStore::keep(std::map<std::string, std::string, std::less<>> machine_ids,
-                        std::map<std::string, std::string, std::less<>> moving)
+bool MachineStore::keep(Ids machine_ids, Ids moving)
 {
     if (!write(settings_, machine_ids, moving)) {
         return false;
@@ -226,8 +218,7 @@ bool MachineStore::save_settings(nlohmann::json settings)
 }
 
 bool MachineStore::write(const std::optional<nlohmann::json>& settings,
-                         const std::map<std::string, std::string, std::less<>>& machine_ids,
-                         const std::map<std::string, std::string, std::less<>>& moving) const
+                         const Ids& machine_ids, const Ids& moving) const
 {
     if (machine_id_.empty()) {
         return false;
