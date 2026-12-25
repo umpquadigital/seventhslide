@@ -580,6 +580,58 @@ TEST_CASE("a frozen output holds its video frame on every destination", "[render
     REQUIRE(presenter.revision() != live_revision);
 }
 
+TEST_CASE("the last picture of a background video that stopped is in the change from it, and in no other",
+          "[render][offscreen][fade][video]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::layout::BackgroundType;
+
+    ScenePresenter presenter;
+    const auto show = [&](const std::string& key, const std::string& background, bool fade) {
+        auto frame = make_frame(key, "#ffffff", false, 0, background);
+        if (background.ends_with(".mp4")) {
+            frame.background.type = BackgroundType::Video;
+            frame.background.video = background;
+            frame.background.color = "#00ff00";
+        }
+        frame.background_transition = seventhslide::model::transition_from_fade(fade, 500);
+        presenter.present(seventhslide::scene::share_frame(std::move(frame)));
+    };
+    const auto corner = [&] {
+        return presenter.surface(QSize(k_canvas_w, k_canvas_h), Qt::black).pixelColor(2, 2);
+    };
+    QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::blue);
+
+    show("song", "a.mp4", false);
+    presenter.set_background_video_frame(picture);
+    REQUIRE(corner() == QColor(Qt::blue));
+
+    // Stopped, then the frame without it: again with each frame after.
+    presenter.set_background_video_frame({});
+    show("song", "#ff0000", true);
+    presenter.set_fade_progress_for_test(0.0);
+    CHECK(corner() == QColor(Qt::blue));
+    presenter.set_background_video_frame({});
+    show("next slide", "#ff0000", true);
+    presenter.set_fade_progress_for_test(0.0);
+    CHECK(corner() == QColor(Qt::blue));
+
+    // Over, it is gone: another video shows its color until it has a picture.
+    presenter.set_fade_progress_for_test(1.0);
+    CHECK(corner() == QColor(Qt::red));
+    show("song", "b.mp4", false);
+    CHECK(corner() == QColor(Qt::green));
+
+    // Nor is it shown as a video whose file is missing.
+    presenter.set_background_video_frame(picture);
+    REQUIRE(corner() == QColor(Qt::blue));
+    presenter.set_background_video_frame({});
+    show("song", "missing.mp4", true);
+    presenter.set_fade_progress_for_test(0.5);
+    CHECK(corner().blue() < 30);
+}
+
 TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offscreen][freeze]")
 {
     seventhslide::test::ensure_qt_application();
@@ -660,6 +712,10 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
     const auto still = presenter.revision();
     presenter.set_source_frames(video_picture(clip));
     presenter.set_background_video_frame(motion);
+    REQUIRE(presenter.revision() == still);
+    // Nor its end.
+    presenter.set_background_video_frame({});
+    presenter.present(seventhslide::scene::share_frame(frame));
     REQUIRE(presenter.revision() == still);
 
     // Showing the clip, its next picture moves it, and the background's does not.

@@ -2281,9 +2281,11 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     CHECK(facade.library_show().playback()->background_frame().isNull());
 }
 
-TEST_CASE("A frozen output keeps its background video's picture for the change it thaws with",
-          "[app][video]")
+TEST_CASE("An output keeps its background video's picture for the change from it", "[app][video]")
 {
+    // Or for the one it thaws with, when it is frozen as its theme changes.
+    const bool freeze = GENERATE(false, true);
+    CAPTURE(freeze);
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
@@ -2308,22 +2310,39 @@ TEST_CASE("A frozen output keeps its background video's picture for the change i
         return corner().blue() > 150;
     }, 5000));
 
-    // Frozen, its theme changes to a plain color; thawed, the video stops.
+    // Its theme changes to a plain color: the video stops, once it is thawed.
     const auto frozen = [&] { return output->current_frame()->is_frozen; };
-    REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
-    REQUIRE(QTest::qWaitFor(frozen, 5000));
+    if (freeze) {
+        REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
+        REQUIRE(QTest::qWaitFor(frozen, 5000));
+    }
     seventhslide::test::set_look(main, {{"background_type", "color"},
                                         {"background_color", "#aa0000"}});
     facade.set_outputs({main});
-    REQUIRE(facade.library_show().session().scene_frame("out-main")->background.type
-            == seventhslide::layout::BackgroundType::Video);
-    REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
-    REQUIRE(QTest::qWaitFor([&] { return !frozen(); }, 5000));
+    if (freeze) {
+        REQUIRE(facade.library_show().session().scene_frame("out-main")->background.type
+                == seventhslide::layout::BackgroundType::Video);
+        REQUIRE(facade.library_show().live()->toggleOutputFreeze(main_id));
+        REQUIRE(QTest::qWaitFor([&] { return !frozen(); }, 5000));
+    }
+    REQUIRE(QTest::qWaitFor([&] {
+        return output->current_frame()->background.type
+               == seventhslide::layout::BackgroundType::Color;
+    }, 5000));
     REQUIRE(playback->background_frame().isNull());
 
     // The outputs are given their pictures again: at the start of its change
     // it still shows the video.
     playback->sync_backends();
+    output->set_fade_progress_for_test(0.0);
+    CHECK(corner().blue() > 150);
+
+    // The next item, before that change is over.
+    const auto* before = output->current_frame();
+    auto next = demo_song();
+    next.title = "Next";
+    facade.library_show().live()->play_song(next);
+    REQUIRE(QTest::qWaitFor([&] { return output->current_frame() != before; }, 5000));
     output->set_fade_progress_for_test(0.0);
     CHECK(corner().blue() > 150);
 

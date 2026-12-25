@@ -223,7 +223,9 @@ public:
     void picture_arrived() { bump(); }
     void set_font_faces(const layout::QtFontFaces* faces) noexcept { font_faces_ = faces; }
     /// Frames of the theme's background video. Ignored while the output is
-    /// frozen, so a freeze holds the picture on every destination.
+    /// frozen, so a freeze holds the picture on every destination. Null once
+    /// the video has stopped, before the frame without it is presented: the
+    /// last picture stays until the change from it is over.
     void set_background_video_frame(QImage frame);
     /// The sources' latest pictures (and videos' clocks): every video item's,
     /// web pages', live sources', video objects'. A source a frozen layer
@@ -318,6 +320,9 @@ private:
     /// The pixels would differ: a new revision, and the watchers told.
     void bump(Moved moved = Moved::Anything);
     [[nodiscard]] bool frozen() const noexcept;
+    /// Forget the last picture of a background video that has stopped, once
+    /// no change shows it. Whether the background now in showed it.
+    bool let_background_video_go();
     /// Paint the latest sources' pictures from now on, but for those a frozen
     /// layer shows, which keep theirs; true when a source an unfrozen layer
     /// shows has a different picture.
@@ -342,6 +347,8 @@ private:
     /// thread (``OutputSurfaces::prefetch_static_urls``).
     std::shared_ptr<BackgroundImageCache> cache_ = std::make_shared<BackgroundImageCache>();
     QImage bg_video_frame_;
+    /// The background video has stopped, and ``bg_video_frame_`` is its last.
+    bool bg_video_over_ = false;
     /// The sources' pictures this output paints, and the latest handed in
     /// (which differ only while it is frozen).
     SourceFrames source_frames_;
