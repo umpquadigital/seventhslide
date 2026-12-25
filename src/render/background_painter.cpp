@@ -14,25 +14,28 @@
 #include <iterator>
 
 namespace seventhslide::render {
-namespace {
 
-[[nodiscard]] QSize fit_inside(const QSize& orig, int max_edge)
+QImage read_scaled(const std::filesystem::path& path, const QSize& box)
 {
-    if (orig.width() <= 0 || orig.height() <= 0) {
-        return orig;
+    QImageReader reader(QString::fromStdString(path.string()));
+    reader.setAutoTransform(true);
+    if (!reader.canRead()) {
+        return {};
     }
-    const int long_side = std::max(orig.width(), orig.height());
-    if (long_side <= max_edge) {
-        return orig;
-    }
-    const qreal s = qreal(max_edge) / qreal(long_side);
-    return QSize(std::max(1, int(orig.width() * s)), std::max(1, int(orig.height() * s)));
+    const QSize orig = reader.size();
+    // A format that does not say its size is read at the box's, so that no
+    // decode is larger than was asked for.
+    reader.setScaledSize(orig.isValid()
+                             ? orig.scaled(box.boundedTo(orig), Qt::KeepAspectRatio).expandedTo(QSize(1, 1))
+                             : box);
+    return reader.read();
 }
 
-}  // namespace
-
 BackgroundImageCache::BackgroundImageCache(Decoder decode)
-    : decode_(decode ? std::move(decode) : Decoder(&BackgroundImageCache::read_scaled))
+    : decode_(decode ? std::move(decode) : Decoder([](const std::filesystem::path& path, int edge) {
+          return read_scaled(path, QSize(edge, edge))
+              .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+      }))
 {
 }
 
@@ -50,30 +53,6 @@ void BackgroundImageCache::set_static_root(std::filesystem::path root)
 std::string BackgroundImageCache::cache_key(std::string_view safe_url, int edge)
 {
     return std::string(safe_url) + "@" + std::to_string(edge);
-}
-
-QImage BackgroundImageCache::read_scaled(const std::filesystem::path& path, int edge)
-{
-    QImageReader reader(QString::fromStdString(path.string()));
-    reader.setAutoTransform(true);
-    if (!reader.canRead()) {
-        return {};
-    }
-    const QSize orig = reader.size();
-    if (orig.isValid()) {
-        const QSize scaled = fit_inside(orig, edge);
-        if (scaled != orig) {
-            reader.setScaledSize(scaled);
-        }
-    } else {
-        // Unknown size - bound decode so we never pull a multi‑megapixel buffer blindly.
-        reader.setScaledSize(QSize(edge, edge));
-    }
-    QImage img = reader.read();
-    if (img.isNull()) {
-        return {};
-    }
-    return img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
 void BackgroundImageCache::touch_locked(std::list<Entry>::iterator it)

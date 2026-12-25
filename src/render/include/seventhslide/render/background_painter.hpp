@@ -15,6 +15,7 @@
 #include <QWaitCondition>
 #include <QPainter>
 #include <QRectF>
+#include <QSize>
 
 #include <atomic>
 #include <cstdint>
@@ -28,6 +29,12 @@
 #include <vector>
 
 namespace seventhslide::render {
+
+/// The picture at ``path``, turned upright as its file says, scaled to fit in
+/// ``box`` and never enlarged; null when it cannot be read. The box is held
+/// against the picture as stored, before the turn, and one that does not say
+/// its size is read at the size of the box.
+[[nodiscard]] QImage read_scaled(const std::filesystem::path& path, const QSize& box);
 
 /// Loads and caches ``/static/...`` images under the library media folder.
 /// Decodes at most to the longest side asked for, else to ``k_max_edge``, and
@@ -44,7 +51,7 @@ public:
     /// is above 0. A null image means unreadable.
     using Decoder = std::function<QImage(const std::filesystem::path& path, int edge)>;
 
-    /// ``decode`` defaults to QImageReader; tests pass their own.
+    /// ``decode`` defaults to ``read_scaled``; tests pass their own.
     explicit BackgroundImageCache(Decoder decode = {});
 
     void set_static_root(std::filesystem::path root);
@@ -80,7 +87,6 @@ private:
     };
 
     [[nodiscard]] static std::string cache_key(std::string_view safe_url, int edge);
-    [[nodiscard]] static QImage read_scaled(const std::filesystem::path& path, int edge);
     /// The image for ``url`` at ``edge``: cached, or decoded and cached.
     [[nodiscard]] QImage acquire(std::string_view url, int edge);
     /// The cached decode under ``key``, else a larger one of ``url``
