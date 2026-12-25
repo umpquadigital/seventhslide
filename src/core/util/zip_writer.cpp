@@ -25,7 +25,6 @@ constexpr std::uint16_t k_flag_utf8 = 0x0800;
 constexpr std::uint16_t k_method_stored = 0;
 constexpr std::uint16_t k_zip64_extra_id = 0x0001;
 constexpr std::uint32_t k_ones32 = 0xFFFFFFFFu;
-constexpr std::uint16_t k_ones16 = 0xFFFFu;
 constexpr std::size_t k_chunk = 1 << 20;
 
 void put16(std::string& out, std::uint16_t v)
@@ -46,7 +45,7 @@ void put64(std::string& out, std::uint64_t v)
     put32(out, static_cast<std::uint32_t>(v >> 32));
 }
 
-/// Info-ZIP's Unicode Path extra field: its id, and the bytes before the name.
+/// Info-ZIP's Unicode Path extra field.
 constexpr std::uint16_t k_unicode_path_id = 0x7075;
 
 /// The extra field a non-ASCII ``name`` carries: the name again, in the
@@ -136,7 +135,6 @@ bool ZipWriter::begin_entry(std::string_view name, std::uint64_t size, std::uint
         return fail("Too many files for one archive");
     }
 
-    pending_ = Entry{std::string(name), crc, size, offset_};
     const bool big = size >= zip64_from_;
     std::string extra = big ? zip64_field({size, size}) : std::string();
     extra += unicode_path_field(name);
@@ -164,15 +162,9 @@ bool ZipWriter::begin_entry(std::string_view name, std::uint64_t size, std::uint
     // Closed until the entry is whole: whatever stops it part way (a throw
     // included) leaves a directory that would not match the bytes.
     closed_ = true;
+    names_.emplace(name);
+    entries_.push_back({std::string(name), crc, size, offset_});
     return write(header);
-}
-
-void ZipWriter::end_entry()
-{
-    names_.insert(pending_.name);
-    entries_.push_back(std::move(pending_));
-    pending_ = {};
-    closed_ = false;
 }
 
 bool ZipWriter::add(std::string_view name, std::string_view bytes)
@@ -180,7 +172,7 @@ bool ZipWriter::add(std::string_view name, std::string_view bytes)
     if (!begin_entry(name, bytes.size(), crc32(bytes)) || !write(bytes)) {
         return false;
     }
-    end_entry();
+    closed_ = false;
     return true;
 }
 
@@ -219,7 +211,7 @@ bool ZipWriter::add_file(std::string_view name, const std::filesystem::path& pat
     if (in.peek() != std::ifstream::traits_type::eof() || check.value() != crc) {
         return fail(path.filename().string() + " changed while it was being packed");
     }
-    end_entry();
+    closed_ = false;
     return true;
 }
 
@@ -267,8 +259,7 @@ bool ZipWriter::finish()
     }
     const std::uint64_t directory_size = directory.size();
     const std::uint64_t count = entries_.size();
-    const bool big_end = directory_offset >= zip64_from_ || directory_size >= zip64_from_
-        || count >= k_ones16;
+    const bool big_end = directory_offset >= zip64_from_ || directory_size >= zip64_from_;
     if (big_end) {
         const std::uint64_t zip64_end_offset = directory_offset + directory_size;
         put32(directory, k_zip64_end_sig);
@@ -289,8 +280,8 @@ bool ZipWriter::finish()
     const auto narrow = [&](std::uint64_t v) {
         return big_end && v >= zip64_from_ ? k_ones32 : static_cast<std::uint32_t>(v);
     };
-    const auto narrow_count =
-        count >= k_ones16 ? k_ones16 : static_cast<std::uint16_t>(count);
+    static_assert(k_zip_max_entries < 0xFFFF);  // which would say "see ZIP64"
+    const auto narrow_count = static_cast<std::uint16_t>(count);
     put32(directory, k_end_of_directory_sig);
     put16(directory, 0);  // this disk
     put16(directory, 0);  // the disk the directory starts on

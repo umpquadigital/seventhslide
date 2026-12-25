@@ -89,10 +89,9 @@ private:
 
     [[nodiscard]] bool fail(std::string why);
     [[nodiscard]] bool write(std::string_view bytes);
-    /// Checks ``name`` and writes the local header of an entry of ``size``
-    /// bytes, its CRC ``crc``; the bytes follow.
+    /// Checks ``name``, lists the entry of ``size`` bytes, its CRC ``crc``, and
+    /// writes its local header; the bytes follow. ``closed_`` until they are in.
     [[nodiscard]] bool begin_entry(std::string_view name, std::uint64_t size, std::uint32_t crc);
-    void end_entry();
 
     std::ostream& out_;
     std::uint16_t dos_time_ = 0;
@@ -100,8 +99,6 @@ private:
     std::uint64_t zip64_from_ = k_zip64_from;
     std::vector<Entry> entries_;
     std::unordered_set<std::string> names_;
-    /// The entry whose bytes are being written.
-    Entry pending_;
     /// Bytes written so far.
     std::uint64_t offset_ = 0;
     /// No entry can be begun: one is part written, and may have stopped there,

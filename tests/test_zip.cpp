@@ -326,6 +326,18 @@ TEST_CASE("ZIP64 for an offset alone, empty entries, and a stopped copy", "[zip]
     CHECK_FALSE(fs::exists(tmp.path / "stopped"));
 }
 
+TEST_CASE("ZipWriter takes nothing more after a write that failed", "[zip]")
+{
+    std::ostringstream out(std::ios::binary);
+    ZipWriter zip(out, {});
+    REQUIRE(zip.add("a.txt", "first entry"));
+    out.setstate(std::ios::badbit);
+    CHECK_FALSE(zip.add("b.txt", "second entry"));
+    out.clear();
+    CHECK_FALSE(zip.add("c.txt", "third entry"));
+    CHECK_FALSE(zip.finish());
+}
+
 TEST_CASE("ZipReader refuses two entries of one name", "[zip]")
 {
     seventhslide::test::TempDir tmp;
