@@ -49,9 +49,6 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
 [[nodiscard]] std::string slice_markup_plain_range(std::string_view markup, std::size_t start,
                                                    std::size_t end)
 {
-    if (end < start) {
-        end = start;
-    }
     const auto lines = model::parse_markup_lines(markup);
     std::vector<model::RichLine> out;
     model::RichLine current;
@@ -120,18 +117,16 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
 [[nodiscard]] std::string ref_then_body(parse::VerseRef ref, const model::TextStyle& style,
                                         std::string_view body)
 {
-    const model::RichLine line{
-        model::TextSpan{.text = parse::format_verse_ref(ref), .style = style}};
+    model::RichLine line{model::TextSpan{.text = parse::format_verse_ref(ref), .style = style}};
     if (body.empty()) {
         return model::format_inline_markup(line);
     }
     auto lines = model::parse_markup_lines(body);
-    model::RichLine first = line;
-    model::append_styled(first, " ", first_char_style(body));
+    model::append_styled(line, " ", first_char_style(body));
     for (const auto& run : lines.front()) {
-        model::append_styled(first, run.text, run.style);
+        model::append_styled(line, run.text, run.style);
     }
-    lines.front() = std::move(first);
+    lines.front() = std::move(line);
     return model::format_markup_lines(lines);
 }
 
@@ -409,6 +404,8 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
             }
             ++i;
         }
+        // Where the text goes on, past any line breaks.
+        const std::size_t text_at = std::min(plain.find_first_not_of("\r\n", i), plain.size());
         if (c < span.last_cue) {
             const auto& next = doc.cues[static_cast<std::size_t>(c + 1)];
             // A cue running on from this one is on its line. Between it and the
@@ -418,27 +415,17 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
             if (const auto* flow = deck.flow_of(next); flow != nullptr && flow->runs_on) {
                 std::size_t end = i;
                 if (!need.empty() && space_owed_after(doc, deck, c, span.last_cue)) {
-                    std::size_t j = i;
-                    while (j < plain.size() && (plain[j] == '\n' || plain[j] == '\r')) {
-                        ++j;
-                    }
-                    if (j < plain.size() && plain[j] == ' ') {
-                        end = j;
-                        i = j + 1;
-                    } else if (j == i) {
+                    if (text_at < plain.size() && plain[text_at] == ' ') {
+                        end = text_at;
+                        i = text_at + 1;
+                    } else if (text_at == i) {
                         return EditResult::fail("linked text no longer matches cues");
                     }
                 }
                 keep(cue, start, end);
                 continue;
             }
-            std::size_t nl_run = 0;
-            std::size_t j = i;
-            while (j < plain.size() && (plain[j] == '\n' || plain[j] == '\r')) {
-                ++nl_run;
-                ++j;
-            }
-            if (nl_run < 1) {
+            if (text_at == i) {
                 return EditResult::fail("linked text no longer matches cues");
             }
             // Blank lines after a cue are its own, unless they are the row of a
@@ -447,18 +434,15 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
                                           .empty()
                 && !cue_display_chords(deck, next).empty();
             if (!next_has_row) {
-                i += (nl_run - 1);
+                i = text_at - 1;
             }
             keep(cue, start, i);
             ++i;
         } else {
-            while (i < plain.size() && (plain[i] == '\n' || plain[i] == '\r')) {
-                ++i;
-            }
-            if (i != plain.size()) {
+            if (text_at != plain.size()) {
                 return EditResult::fail("linked text no longer matches cues");
             }
-            keep(cue, start, i);
+            keep(cue, start, text_at);
         }
     }
     return EditResult::success();
@@ -585,11 +569,8 @@ void carry_overlay(const Deck& deck, Object& obj, const Cue& before, const Cue& 
     } else if (number && look_sample(*number) != with_box_flags(obj, look_sample(ref_look(obj)))) {
         obj.cue_ref_looks[before.id] = look_sample(*number);
     }
-    it = obj.cue_overlays.find(before.id);
     if (next == box_cue_markup(deck, obj, after) || !linked_overlay_matches(new_display, next)) {
-        if (it != obj.cue_overlays.end()) {
-            obj.cue_overlays.erase(it);
-        }
+        obj.cue_overlays.erase(before.id);
     } else {
         obj.cue_overlays[before.id] = std::move(next);
     }
