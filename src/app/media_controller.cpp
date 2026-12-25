@@ -577,20 +577,16 @@ QVariantMap MediaController::renameMediaFile(MediaKindQml::Kind kind,
                                              const QString& filename,
                                              const QString& new_stem)
 try {
-    QVariantMap out;
     const auto mk = MediaKindQml::to_db(kind);
     if (!mk) {
-        out.insert(QStringLiteral("error"), refusal::unknown_media_kind());
-        return out;
+        return {{QStringLiteral("error"), refusal::unknown_media_kind()}};
     }
     if (!media_repo_) {
-        out.insert(QStringLiteral("error"), refusal::no_library());
-        return out;
+        return {{QStringLiteral("error"), refusal::no_library()}};
     }
     const auto old_fn = util::leaf_filename(filename.toStdString());
     if (old_fn.empty()) {
-        out.insert(QStringLiteral("error"), refusal::media_file_gone());
-        return out;
+        return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
 
     auto stem = new_stem.trimmed();
@@ -605,14 +601,12 @@ try {
     }
     stem = stem.trimmed();
     if (stem.isEmpty() || stem == QLatin1String(".") || stem == QLatin1String("..")) {
-        out.insert(QStringLiteral("error"), refusal::name_required());
-        return out;
+        return {{QStringLiteral("error"), refusal::name_required()}};
     }
 
     auto file = media_repo_->get_file(*mk, old_fn);
     if (!file) {
-        out.insert(QStringLiteral("error"), refusal::media_file_gone());
-        return out;
+        return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
     // The title keeps its extension; the file keeps its name.
     auto ext = std::filesystem::path(file->title()).extension().string();
@@ -621,8 +615,7 @@ try {
     }
     media_repo_->set_display_name(*mk, old_fn, stem.toStdString() + ext);
     refresh_listing(*mk, Reread::Files);
-    out.insert(QStringLiteral("filename"), QString::fromStdString(old_fn));
-    return out;
+    return {{QStringLiteral("filename"), QString::fromStdString(old_fn)}};
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
 }
