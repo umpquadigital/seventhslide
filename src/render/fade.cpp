@@ -45,7 +45,7 @@ namespace {
 [[nodiscard]] bool same_but_objects(const scene::SceneFrame& a, const scene::SceneFrame& b)
 {
     [[maybe_unused]] const auto& [output_id, output_name, canvas_width, canvas_height, mode,
-                                  slide_index, stack_id, transition_key, is_blank, is_frozen,
+                                  slide_index, stack_id, is_blank, is_frozen,
                                   background, background_blanks, text, overlay, objects, unfilled,
                                   image, video, web, live, media_stand_in, stacked_below,
                                   clock_timers,
@@ -53,7 +53,7 @@ namespace {
     return a.output_id == b.output_id && a.output_name == b.output_name
            && a.canvas_width == b.canvas_width && a.canvas_height == b.canvas_height
            && a.mode == b.mode && a.slide_index == b.slide_index && a.stack_id == b.stack_id
-           && a.transition_key == b.transition_key && a.is_blank == b.is_blank
+           && a.is_blank == b.is_blank
            && same_background(a.background, b.background) && a.text == b.text && a.image == b.image
            && a.video == b.video && a.web == b.web && a.live == b.live
            && a.media_stand_in == b.media_stand_in

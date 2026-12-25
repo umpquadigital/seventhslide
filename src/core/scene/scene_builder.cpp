@@ -1130,7 +1130,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.canvas_height = canvas.height;
     frame.mode = req.mode;
     frame.slide_index = std::max(0, slide_index);
-    frame.transition_key = req.extras.transition_key;
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     const auto* own_background = util::at(rt.slide_bg_overrides, slide_index);

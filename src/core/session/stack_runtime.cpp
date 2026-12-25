@@ -624,39 +624,23 @@ scene::SceneMode StackRuntime::scene_mode_for_frames() const noexcept
     return scene::scene_mode_for(kind_);
 }
 
-std::string_view StackRuntime::transition_key_for_frames() const noexcept
-{
-    if (from_service_ && kind_ != model::ContentKind::Empty) {
-        return model::to_string(kind_);
-    }
-    return scene::to_string(scene_mode_for_frames());
-}
-
-scene::SceneExtras StackRuntime::frame_extras() const
-{
-    auto extras = scene_extras_;
-    extras.transition_key = transition_key_for_frames();
-    return extras;
-}
-
 std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContext& ctx,
                                                           std::string_view only_output_id) const
 {
     if (!has_build_) {
         return {};
     }
-    auto extras = frame_extras();
+    auto extras = scene_extras_;
     extras.message = ctx.message;
     const auto mode = scene_mode_for_frames();
     auto& cache = frame_cache_;
     const auto revision = ctx.measurer.revision();
     if (cache.build_id != build_id_ || cache.measurer != &ctx.measurer
-        || cache.measurer_revision != revision || cache.mode != mode || cache.extras != extras) {
+        || cache.measurer_revision != revision || cache.extras != extras) {
         cache.entries.clear();
         cache.build_id = build_id_;
         cache.measurer = &ctx.measurer;
         cache.measurer_revision = revision;
-        cache.mode = mode;
         cache.extras = std::move(extras);
     }
     std::vector<scene::SceneFrame> frames;
@@ -718,7 +702,7 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
         .canvas_width = canvas.width,
         .canvas_height = canvas.height,
         .slide_index = slide_index,
-        .extras = frame_extras(),
+        .extras = scene_extras_,
         .measurer = &ctx.measurer,
         // A slide's picture is the slide fully built.
         .step = std::numeric_limits<int>::max(),

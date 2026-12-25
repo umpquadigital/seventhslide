@@ -48,7 +48,6 @@ constexpr int k_view_h = 180;
 {
     SceneFrame frame;
     frame.mode = SceneMode::Song;
-    frame.transition_key = "song";
     frame.canvas_width = k_view_w;
     frame.canvas_height = k_view_h;
     frame.background.type = seventhslide::layout::BackgroundType::Color;

@@ -108,11 +108,11 @@ struct StackBuildContext {
 /// The frames ``scene_frames`` built, and what they were built from.
 /// One per runtime, used on the session's thread only.
 struct FrameCache {
-    /// What every output's frame is built from.
+    /// What every output's frame is built from. Content of another kind is
+    /// always another build, so the scene mode needs no field here.
     std::uint64_t build_id = 0;
     const layout::ITextMeasurer* measurer = nullptr;
     std::uint64_t measurer_revision = 0;
-    scene::SceneMode mode = scene::SceneMode::Empty;
     scene::SceneExtras extras;
     /// The canvas and the place in the content one output's frame is for.
     struct Place {
@@ -274,7 +274,6 @@ private:
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
-    [[nodiscard]] std::string_view transition_key_for_frames() const noexcept;
     /// The page content replaced showed, and its tab: what a page arriving
     /// keeps its tab by. Empty when what was replaced was not a page.
     struct ReplacedPage {
@@ -285,7 +284,6 @@ private:
     /// kind. Any other loaded media leaves ``kind_`` as the caller set it.
     /// ``replaced`` is what ``reset_live_blobs`` let go.
     void engage_loaded_media(const ReplacedPage& replaced);
-    [[nodiscard]] scene::SceneExtras frame_extras() const;
     void load_image_playlist_from_media();
     void clear_image_playlist();
     void sync_image_scene_extras();

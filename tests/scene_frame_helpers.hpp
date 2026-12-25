@@ -44,13 +44,11 @@ namespace seventhslide::test {
 
 /// A ``canvas`` output of a big word over ``background``, changing by a Push:
 /// the word scaled with the canvas's height.
-[[nodiscard]] inline scene::SharedSceneFrame pushed_frame(const std::string& key,
-                                                          const std::string& background,
+[[nodiscard]] inline scene::SharedSceneFrame pushed_frame(const std::string& background,
                                                           QSize canvas = QSize(1920, 1080))
 {
     scene::SceneFrame frame;
     frame.mode = scene::SceneMode::Song;
-    frame.transition_key = key;
     frame.canvas_width = canvas.width();
     frame.canvas_height = canvas.height();
     frame.background.type = layout::BackgroundType::Color;

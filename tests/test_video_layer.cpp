@@ -66,12 +66,11 @@ namespace {
 }
 
 /// Boxes, one see-through, over a background video.
-[[nodiscard]] SceneFrame over_background(const std::string& key = "song")
+[[nodiscard]] SceneFrame over_background()
 {
     SceneFrame frame;
     frame.mode = SceneMode::Song;
     frame.stack_id = "top";
-    frame.transition_key = key;
     frame.canvas_width = 320;
     frame.canvas_height = 180;
     frame.background.type = BackgroundType::Video;
@@ -87,7 +86,6 @@ namespace {
     SceneFrame frame;
     frame.mode = SceneMode::Video;
     frame.stack_id = "top";
-    frame.transition_key = source;
     frame.canvas_width = 320;
     frame.canvas_height = 180;
     frame.background.type = BackgroundType::Color;
@@ -172,7 +170,8 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
     }
     SECTION("words may change over a background video, but not the background")
     {
-        const SceneFrame before = over_background("before");
+        SceneFrame before = over_background();
+        before.objects.front() = box(60, 70, 150, 60, "#20ff80");
         ScenePresentation pres = ScenePresentation::still(song);
         pres.outgoing = &before;
         pres.content_progress = 0.5;
@@ -186,7 +185,7 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
     SECTION("not a stack's own video while its content changes")
     {
         const SceneFrame words = [] {
-            SceneFrame f = over_background("words");
+            SceneFrame f = over_background();
             f.background.type = BackgroundType::Color;
             return f;
         }();
@@ -253,15 +252,15 @@ TEST_CASE("The layers together are the composite in one picture", "[render][vide
     }
     SECTION("words changing over a background video")
     {
-        SceneFrame second = over_background("second");
+        SceneFrame second = over_background();
         second.objects.front() = box(60, 70, 150, 60, "#20ff80", 0.8);
         out.presenter.present(share_frame(over_background()));
         out.presenter.set_background_video_frame(picture(160, 90));
         for (const auto type : {seventhslide::model::TransitionType::Fade, seventhslide::model::TransitionType::Push,
                                 seventhslide::model::TransitionType::FadeThroughBlack}) {
-            second.transition_key += "+";
             second.content_transition = {.type = type, .duration_ms = 60'000};
             out.presenter.present(share_frame(second));
+            REQUIRE(out.presenter.is_fading());
             for (const double t : {0.25, 0.5, 0.75}) {
                 out.presenter.set_fade_progress_for_test(t);
                 same("mid-change");
@@ -337,8 +336,8 @@ TEST_CASE("A change over a video that comes during another starts from the pictu
         act(whole);
     };
     const QImage video = picture(160, 90);
-    const auto present = [&](const char* key, const char* color, bool other_background) {
-        SceneFrame frame = over_background(key);
+    const auto present = [&](const char* color, bool other_background) {
+        SceneFrame frame = over_background();
         frame.objects.front() = box(60, 70, 150, 60, color);
         if (other_background) {
             frame.background.type = BackgroundType::Color;
@@ -355,17 +354,17 @@ TEST_CASE("A change over a video that comes during another starts from the pictu
         return !layers.video.isNull();
     };
     both([&](ScenePresenter& p) { p.set_background_video_frame(video); });
-    present("one", "#ffffff", false);
+    present("#ffffff", false);
     CHECK(step(1.0));
-    present("two", "#ff0000", false);
+    present("#ff0000", false);
     CHECK(step(0.5));
-    present("three", "#00ff00", false);
+    present("#00ff00", false);
     CHECK(step(0.3));
     // To another background in the middle of that, and back.
-    present("four", "#0000ff", true);
+    present("#0000ff", true);
     CHECK_FALSE(step(0.4));
     CHECK_FALSE(step(1.0));
-    present("five", "#ffff00", false);
+    present("#ffff00", false);
     CHECK_FALSE(step(0.5));
     CHECK(step(1.0));
 }
@@ -383,7 +382,6 @@ TEST_CASE("Words and the video under them are of one moment", "[render][video_la
     out.presenter.request_layers(*out.seat, out.size, Qt::black, {}, true, &out.context,
                                  [&got](PresentedLayers shown) { got = std::move(shown); });
     SceneFrame next = own_video();
-    next.transition_key = "next";
     next.objects.push_back(box(150, 80, 60, 50, "#00ff00"));
     out.presenter.present(share_frame(next));
     out.show(picture(100, 65, 90));
@@ -469,7 +467,7 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
         out.presenter.set_background_video_frame(slope(160, 90, 90));
         out.presenter.present(share_frame(over_background()));
         CHECK(out.shows_it());
-        SceneFrame still = over_background("still");
+        SceneFrame still = over_background();
         still.background.type = BackgroundType::Color;
         still.background.color = "#405060";
         out.presenter.present(share_frame(still));

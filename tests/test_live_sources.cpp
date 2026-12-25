@@ -394,7 +394,6 @@ TEST_CASE("An output repaints as its live source is lost, its picture the same",
         fading.set_source_frames(lost);
         scene::SceneFrame slide;
         slide.mode = scene::SceneMode::Song;
-        slide.transition_key = "song";
         slide.background_transition = seventhslide::model::transition_from_fade(true, 500);
         fading.present(scene::share_frame(slide));
         REQUIRE(fading.is_fading());

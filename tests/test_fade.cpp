@@ -37,15 +37,13 @@ using seventhslide::test::count_pixels;
 
 namespace {
 
-[[nodiscard]] SceneFrame make_frame(std::string key,
-                                    SceneMode mode,
+[[nodiscard]] SceneFrame make_frame(SceneMode mode,
                                     bool enable_fade,
                                     int duration_ms,
                                     std::string line_text)
 {
     SceneFrame frame;
     frame.mode = mode;
-    frame.transition_key = std::move(key);
     frame.canvas_width = 200;
     frame.canvas_height = 100;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
@@ -88,21 +86,21 @@ TEST_CASE("fade_config_from_spec", "[render]")
 TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 {
     FadePresenter fp;
-    const auto present = [&fp](const char* key, SceneMode mode, bool fade, const char* text) {
-        return fp.present(seventhslide::scene::share_frame(make_frame(key, mode, fade, 300, text)));
+    const auto present = [&fp](SceneMode mode, bool fade, const char* text) {
+        return fp.present(seventhslide::scene::share_frame(make_frame(mode, fade, 300, text)));
     };
 
     SECTION("first present snaps")
     {
-        const auto a = present("song", SceneMode::Song, true, "A");
+        const auto a = present(SceneMode::Song, true, "A");
         REQUIRE(a == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
     }
 
-    SECTION("same key with fade starts crossfade")
+    SECTION("other words of one item cross-fade")
     {
-        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
-        REQUIRE(present("song", SceneMode::Song, true, "B") == FadePresentAction::StartFade);
+        REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        REQUIRE(present(SceneMode::Song, true, "B") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
         REQUIRE(fp.progress() == Catch::Approx(0.0));
         REQUIRE(fp.outgoing() != nullptr);
@@ -120,30 +118,30 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 
     SECTION("another item plays its transition: nothing snaps for the change of kind")
     {
-        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
-        REQUIRE(present("bible", SceneMode::Bible, true, "Jn 1") == FadePresentAction::StartFade);
+        REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        REQUIRE(present(SceneMode::Bible, true, "Jn 1") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
     }
 
     SECTION("a blank comes and goes by the slide's transition")
     {
-        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
-        auto blank = make_frame("song", SceneMode::Song, true, 300, "A");
+        REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        auto blank = make_frame(SceneMode::Song, true, 300, "A");
         seventhslide::scene::apply_scene_blank(blank);
         REQUIRE(fp.present(seventhslide::scene::share_frame(blank)) == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
         REQUIRE(fp.current()->is_blank);
         REQUIRE(fp.outgoing()->text->lines[0].runs[0].text == "A");
         fp.set_progress(1.0);
-        REQUIRE(present("song", SceneMode::Song, true, "B") == FadePresentAction::StartFade);
+        REQUIRE(present(SceneMode::Song, true, "B") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
         REQUIRE(fp.outgoing()->is_blank);
     }
 
     SECTION("a blank of a slide set to cut cuts")
     {
-        REQUIRE(present("song", SceneMode::Song, false, "A") == FadePresentAction::Snap);
-        auto blank = make_frame("song", SceneMode::Song, false, 300, "A");
+        REQUIRE(present(SceneMode::Song, false, "A") == FadePresentAction::Snap);
+        auto blank = make_frame(SceneMode::Song, false, 300, "A");
         blank.builds_end_ms = 800;
         seventhslide::scene::apply_scene_blank(blank);
         REQUIRE(fp.present(seventhslide::scene::share_frame(blank)) == FadePresentAction::Snap);
@@ -152,21 +150,21 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 
     SECTION("fade disabled always snaps")
     {
-        REQUIRE(present("song", SceneMode::Song, false, "A") == FadePresentAction::Snap);
-        REQUIRE(present("song", SceneMode::Song, false, "B") == FadePresentAction::Snap);
+        REQUIRE(present(SceneMode::Song, false, "A") == FadePresentAction::Snap);
+        REQUIRE(present(SceneMode::Song, false, "B") == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
     }
 
     SECTION("identical frame is noop")
     {
-        auto frame = make_frame("song", SceneMode::Song, true, 300, "A");
+        auto frame = make_frame(SceneMode::Song, true, 300, "A");
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Snap);
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Noop);
     }
 
     SECTION("freeze flag-only change is noop")
     {
-        auto frame = make_frame("song", SceneMode::Song, true, 300, "A");
+        auto frame = make_frame(SceneMode::Song, true, 300, "A");
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Snap);
         frame.is_frozen = true;
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Noop);
@@ -313,10 +311,10 @@ TEST_CASE("OutputWindow shows its presenter's frame", "[render]")
 
     // The window keeps no frame of its own: its title follows
     // whatever the output's presenter is showing.
-    presenter.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 200, "One")));
+    presenter.present(seventhslide::scene::share_frame(make_frame(SceneMode::Song, true, 200, "One")));
     win.presentation_changed();
     REQUIRE(win.presenter()->current_frame() != nullptr);
-    REQUIRE(win.presenter()->current_frame()->transition_key == "song");
+    REQUIRE(win.presenter()->current_frame()->mode == SceneMode::Song);
     REQUIRE(win.title().endsWith(QStringLiteral("[song]")));
     win.set_presenter(nullptr);
 }
@@ -382,7 +380,7 @@ TEST_CASE("FadePresenter does not restart a fade as a video plays", "[render][vi
     // The same clip's frame is presented again as it plays. Its pictures come
     // on their own, so the frame is not new content.
     FadePresenter fp;
-    auto playing = make_frame("video", SceneMode::Video, true, 300, "");
+    auto playing = make_frame(SceneMode::Video, true, 300, "");
     playing.video = seventhslide::scene::SceneVideoMedia{};
     playing.video->url = "/static/videos/clip.mp4";
     REQUIRE(fp.present(seventhslide::scene::share_frame(playing)) == FadePresentAction::Snap);
@@ -435,7 +433,6 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
         [](SceneFrame& f) { f.mode = SceneMode::Song; },
         [](SceneFrame& f) { f.slide_index = 2; },
         [](SceneFrame& f) { f.stack_id = "titles"; },
-        [](SceneFrame& f) { f.transition_key = "item:2"; },
         [](SceneFrame& f) { f.is_blank = true; },
         [](SceneFrame& f) { f.is_frozen = true; },
         [](SceneFrame& f) { f.background.color = "#ff0000"; },
@@ -468,13 +465,13 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
         },
         [](SceneFrame& f) {
             f.stacked_below.push_back(seventhslide::scene::share_frame(
-                make_frame("song", SceneMode::Song, true, 300, "Below")));
+                make_frame(SceneMode::Song, true, 300, "Below")));
         },
         [](SceneFrame& f) { f.content_transition.duration_ms = 900; },
         [](SceneFrame& f) { f.builds_end_ms = 700; },
         [](SceneFrame& f) { f.background_transition.duration_ms = 900; },
     };
-    auto base = make_frame("video", SceneMode::Video, true, 300, "Words");
+    auto base = make_frame(SceneMode::Video, true, 300, "Words");
     base.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                       .url = "/static/videos/clip.mp4"};
     // One side changed in one way and the other in up to two: a freeze beside
@@ -509,10 +506,10 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
 
 TEST_CASE("scene_frame_has_clock finds clocks on the frame and stacks below", "[render][clock]")
 {
-    auto frame = make_frame("song", SceneMode::Song, false, 0, "Line");
+    auto frame = make_frame(SceneMode::Song, false, 0, "Line");
     REQUIRE_FALSE(seventhslide::render::scene_frame_has_clock(frame));
 
-    auto lower = make_frame("song", SceneMode::Song, false, 0, "Below");
+    auto lower = make_frame(SceneMode::Song, false, 0, "Below");
     seventhslide::scene::SceneObject clock;
     clock.object = seventhslide::test::scene_clock();
     lower.objects.push_back(clock);
@@ -529,8 +526,8 @@ TEST_CASE("Fade through black shows neither slide at its middle", "[render][tran
     seventhslide::test::ensure_qt_application();
     const auto ink_at = [](seventhslide::model::TransitionType type, double t) {
         seventhslide::render::ScenePresenter presenter;
-        auto first = make_frame("song", SceneMode::Song, true, 400, "One");
-        auto second = make_frame("song", SceneMode::Song, true, 400, "Two");
+        auto first = make_frame(SceneMode::Song, true, 400, "One");
+        auto second = make_frame(SceneMode::Song, true, 400, "Two");
         first.content_transition.type = type;
         second.content_transition.type = type;
         presenter.present(seventhslide::scene::share_frame(first));
@@ -554,9 +551,9 @@ TEST_CASE("Each stack changes by its own transition", "[render][transition][stac
     // Lyrics on the back stack, a title on the front one. The lyrics fade;
     // the title cuts, and it does not change.
     const auto output = [](const char* words) {
-        auto lyrics = make_frame("song", SceneMode::Song, true, 400, words);
+        auto lyrics = make_frame(SceneMode::Song, true, 400, words);
         lyrics.stack_id = "main";
-        auto title = make_frame("song", SceneMode::Song, false, 400, "Title");
+        auto title = make_frame(SceneMode::Song, false, 400, "Title");
         title.stack_id = "titles";
         title.background.type = seventhslide::layout::BackgroundType::Transparent;
         title.stacked_below = {seventhslide::scene::share_frame(lyrics)};
@@ -573,12 +570,12 @@ TEST_CASE("Each stack changes by its own transition", "[render][transition][stac
     CHECK_FALSE(presenter.is_fading());
 
     // A stack that comes or goes cuts.
-    auto alone = make_frame("song", SceneMode::Song, true, 400, "Three");
+    auto alone = make_frame(SceneMode::Song, true, 400, "Three");
     alone.stack_id = "main";
     REQUIRE(presenter.present(seventhslide::scene::share_frame(alone)));
     CHECK(presenter.is_fading());  // the lyrics fade from Two to Three
     presenter.set_fade_progress_for_test(1.0);
-    auto fresh = make_frame("song", SceneMode::Song, true, 400, "Four");
+    auto fresh = make_frame(SceneMode::Song, true, 400, "Four");
     fresh.stack_id = "other";
     REQUIRE(presenter.present(seventhslide::scene::share_frame(fresh)));
     CHECK_FALSE(presenter.is_fading());
@@ -588,10 +585,10 @@ TEST_CASE("Each stack changes by its own transition", "[render][transition][stac
 TEST_CASE("A layered output's stacks are shown as shared, not copied", "[render][stacks]")
 {
     seventhslide::test::ensure_qt_application();
-    auto lyrics = make_frame("song", SceneMode::Song, true, 400, "Words");
+    auto lyrics = make_frame(SceneMode::Song, true, 400, "Words");
     lyrics.stack_id = "main";
     const auto below = seventhslide::scene::share_frame(lyrics);
-    auto title = make_frame("song", SceneMode::Song, false, 400, "Title");
+    auto title = make_frame(SceneMode::Song, false, 400, "Title");
     title.stack_id = "titles";
     title.stacked_below = {below};
     const auto whole = seventhslide::scene::share_frame(std::move(title));
@@ -609,12 +606,12 @@ TEST_CASE("A layered output's stacks are shown as shared, not copied", "[render]
 TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
 {
     seventhslide::test::ensure_qt_application();
-    auto video = make_frame("video", SceneMode::Video, true, 400, "");
+    auto video = make_frame(SceneMode::Video, true, 400, "");
     video.text.reset();
     video.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                        .url = "/static/videos/clip.mp4"};
     video.video->area = {.enabled = true, .x = 0, .y = 0, .width = 200, .height = 100};
-    auto song = make_frame("song", SceneMode::Song, true, 400, "");
+    auto song = make_frame(SceneMode::Song, true, 400, "");
     song.text.reset();
 
     seventhslide::render::ScenePresenter presenter;
@@ -646,7 +643,7 @@ namespace {
 SceneFrame video_frame(const std::string& stack, const std::string& source,
                        seventhslide::scene::SceneMediaArea area)
 {
-    auto frame = make_frame("video", SceneMode::Video, true, 400, "");
+    auto frame = make_frame(SceneMode::Video, true, 400, "");
     frame.text.reset();
     frame.stack_id = stack;
     frame.video = seventhslide::scene::SceneVideoMedia{.source = source,
@@ -721,7 +718,7 @@ TEST_CASE("A change during a change fades from the picture as it stands", "[rend
 {
     seventhslide::test::ensure_qt_application();
     const auto slide = [](const char* words, const char* colour) {
-        auto frame = make_frame("song", SceneMode::Song, true, 400, words);
+        auto frame = make_frame(SceneMode::Song, true, 400, words);
         frame.text->box.color = colour;
         return seventhslide::scene::share_frame(frame);
     };
@@ -750,7 +747,7 @@ TEST_CASE("Moving transitions put each slide where the motion has it", "[render]
     using seventhslide::model::TransitionDirection;
     using seventhslide::model::TransitionType;
     const auto slide = [](const char* colour, TransitionType type) {
-        auto frame = make_frame("song", SceneMode::Song, true, 400, "WWWWWWWWWWWW");
+        auto frame = make_frame(SceneMode::Song, true, 400, "WWWWWWWWWWWW");
         frame.text->box.color = colour;
         frame.content_transition.type = type;
         frame.content_transition.direction = TransitionDirection::Right;
@@ -796,7 +793,7 @@ TEST_CASE("A stage message comes and goes at once, and plays nothing again", "[r
 {
     // A slide with a transition, a build and a message box, showing ``message``.
     const auto slide = [](const char* words, const char* message) {
-        auto frame = make_frame("freeform", SceneMode::Freeform, true, 300, "");
+        auto frame = make_frame(SceneMode::Freeform, true, 300, "");
         frame.text.reset();
         frame.builds_end_ms = 700;
         const auto box = [](const char* text) {

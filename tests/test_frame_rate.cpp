@@ -62,7 +62,6 @@ constexpr QSize k_canvas(160, 90);
 {
     SceneFrame frame;
     frame.output_id = "out-main";
-    frame.transition_key = color;
     frame.canvas_width = k_canvas.width();
     frame.canvas_height = k_canvas.height();
     frame.background.type = seventhslide::layout::BackgroundType::Color;

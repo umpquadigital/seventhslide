@@ -72,7 +72,6 @@ namespace {
 {
     SceneFrame frame;
     frame.mode = SceneMode::Video;
-    frame.transition_key = "video";
     frame.canvas_width = w;
     frame.canvas_height = h;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
@@ -183,9 +182,9 @@ TEST_CASE("a part is its piece of the output partway through a Push", "[render][
 {
     seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
-    presenter.present(pushed_frame("a", "#203040"));
+    presenter.present(pushed_frame("#203040"));
     (void)presenter.surface(QSize(1920, 1080), Qt::black);
-    presenter.present(pushed_frame("b", "#a04010"));
+    presenter.present(pushed_frame("#a04010"));
     presenter.set_fade_progress_for_test(0.5);
     REQUIRE(presenter.is_fading());
 
