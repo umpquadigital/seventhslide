@@ -4,7 +4,7 @@ import QtQuick
 import SeventhSlide
 
 // A service toolbar button: pressing it ends a library field edit.
-IconToolButton {
+AppButton {
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
     /// tools/panel_refs.py checks the names used on it.
     required property var panel // ServicePanel

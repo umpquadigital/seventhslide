@@ -14,7 +14,12 @@ Rectangle {
     id: root
 
     property string label: ""
-    property string iconSource: ""
+    /// A glyph name from Icons, drawn in the button's own ink: ``strokeWidth``
+    /// is the outline weight of a stroke glyph.
+    property string icon: ""
+    property real strokeWidth: 2.5
+    /// The picture drawn, an Icons URL: the glyph's, or one given.
+    property string iconSource: root.icon.length ? Icons.url(root.icon, root.ink, root.strokeWidth) : ""
     /// What the button does, in words: shown in a tip while the pointer rests
     /// on it. For accessibility tools it is the button's name when there is
     /// no label, and describes it when there is. An icon-only button needs one
