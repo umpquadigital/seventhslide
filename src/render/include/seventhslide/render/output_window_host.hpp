@@ -200,8 +200,6 @@ public:
     /// it back from every live sink: call that before the mixer goes. Not
     /// owned.
     void set_audio_mixer(audio::Mixer* mixer);
-    /// The outputs (by id) whose sound a live destination is sending now.
-    [[nodiscard]] QStringList outputs_sending_audio() const;
     /// Display or Window: play the output's mix on sound device ``device_id`` (an
     /// ``audio::playback_devices`` id; empty for none) while its window is
     /// open, taking the device from whatever plays on it. A device that is
@@ -346,12 +344,15 @@ public:
     {
         return surfaces_.source_period();
     }
+
+    // ---- For tests ----------------------------------------------------
+    /// The window of a destination of ``output_id``; null when none is open.
     [[nodiscard]] OutputWindow* window(const QString& output_id) const
     {
         return surfaces_.window_for_output(output_id);
     }
-
-    // ---- For tests ----------------------------------------------------
+    /// The outputs (by id) whose sound a live destination is sending now.
+    [[nodiscard]] QStringList outputs_sending_audio() const;
     /// The sound system sound devices and displays' devices open on: the
     /// system's (the default), or the null device.
     void set_sound_backend(audio::AudioEngine::Backend backend);
