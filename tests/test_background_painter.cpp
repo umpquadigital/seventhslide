@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -12,6 +13,8 @@
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
+#include <QBuffer>
+#include <QByteArray>
 #include <QColor>
 #include <QImage>
 #include <QPainter>
@@ -24,6 +27,7 @@ using seventhslide::render::background_hides_stacks;
 using seventhslide::render::fit_canvas;
 using seventhslide::render::cover_source;
 using seventhslide::render::paint_background;
+using seventhslide::render::read_scaled;
 using seventhslide::render::render_scene_frame_image;
 using seventhslide::render::resolve_static_asset;
 using seventhslide::render::safe_static_url;
@@ -32,6 +36,7 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 
 using seventhslide::test::nearly_rgb;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -202,7 +207,8 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         REQUIRE(cache.ensure("/static/images/big.png", 200));
         const QImage loaded = cache.get("/static/images/big.png", 200);
         REQUIRE_FALSE(loaded.isNull());
-        REQUIRE(std::max(loaded.width(), loaded.height()) <= 200);
+        CHECK(loaded.size() == QSize(200, 150));
+        CHECK(loaded.format() == QImage::Format_ARGB32_Premultiplied);
     }
 
     SECTION("missing image stays transparent")
@@ -239,6 +245,36 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         p2.end();
         REQUIRE(nearly_rgb(dest.pixel(20, 20), 0, 180, 0, 20));
     }
+}
+
+TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it", "[render]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const auto wide = dir.path / "wide.png";
+    QImage picture(300, 200, QImage::Format_RGB32);
+    picture.fill(Qt::blue);
+    REQUIRE(picture.save(QString::fromStdString(wide.string()), "PNG"));
+
+    CHECK(read_scaled(wide, QSize(150, 150)).size() == QSize(150, 100));
+    CHECK(read_scaled(wide, QSize(300, 50)).size() == QSize(75, 50));
+    CHECK(read_scaled(wide, QSize(300, 200)).size() == QSize(300, 200));
+    CHECK(read_scaled(wide, QSize(4000, 4000)).size() == QSize(300, 200));
+    CHECK(read_scaled(dir.path / "missing.png", QSize(150, 150)).isNull());
+
+    // One whose file says it is to be turned comes back upright. The box is
+    // held against it as stored.
+    QByteArray jpeg;
+    QBuffer buffer(&jpeg);
+    REQUIRE(buffer.open(QIODevice::WriteOnly));
+    REQUIRE(picture.save(&buffer, "JPEG"));
+    // An Exif block that says only: a quarter turn to the right.
+    jpeg.insert(2, QByteArray::fromHex("ffe10022457869660000"
+                                       "4d4d002a00000008000101120003000000010006000000000000"));
+    const auto turned = dir.path / "turned.jpg";
+    write_file(turned, jpeg.toStdString());
+    CHECK(read_scaled(turned, QSize(150, 150)).size() == QSize(100, 150));
+    CHECK(read_scaled(turned, QSize(150, 50)).size() == QSize(50, 75));
 }
 
 TEST_CASE("blank keeps background; resolve_static_asset", "[render]")

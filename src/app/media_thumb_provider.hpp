@@ -11,8 +11,6 @@
 
 #include <QImage>
 
-#include <filesystem>
-
 namespace seventhslide::app {
 
 /**
@@ -29,8 +27,6 @@ private:
     /// The thumb ``request`` names (``images/<name>``, ``videos/<name>``), at
     /// the size asked for (clamped); null when there is none.
     [[nodiscard]] QImage draw(const ImageRequest& request);
-    /// ``path`` decoded to fit in ``box``, never enlarged.
-    [[nodiscard]] QImage load_scaled(const std::filesystem::path& path, const QSize& box) const;
 
     const OpenLibrary& library_;
     ImageLruCache cache_{160};

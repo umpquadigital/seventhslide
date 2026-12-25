@@ -4,8 +4,7 @@
 #include "requested_size.hpp"
 
 #include <seventhslide/model/static_media.hpp>
-
-#include <QImageReader>
+#include <seventhslide/render/background_painter.hpp>
 
 #include <algorithm>
 
@@ -15,27 +14,6 @@ MediaThumbProvider::MediaThumbProvider(const OpenLibrary& library)
     : FunctionImageProvider([this](const ImageRequest& r) { return draw(r); })
     , library_(library)
 {
-}
-
-QImage MediaThumbProvider::load_scaled(const std::filesystem::path& path, const QSize& box) const
-{
-    if (path.empty()) {
-        return {};
-    }
-    QImageReader reader(QString::fromStdString(path.string()));
-    reader.setAutoTransform(true);
-    if (!reader.canRead()) {
-        return {};
-    }
-    const QSize orig = reader.size();
-    if (!orig.isValid()) {
-        // Some formats omit size until read - fall back to a bounded decode.
-        reader.setScaledSize(box);
-        return reader.read();
-    }
-    reader.setScaledSize(
-        orig.scaled(box.boundedTo(orig), Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
-    return reader.read();
 }
 
 QImage MediaThumbProvider::draw(const ImageRequest& request)
@@ -71,18 +49,18 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
         // remakes it only if the video has changed since.
         if (ensure_video_thumbs(media_dir, source, filename)) {
             const int tier = media_thumb_tier_for_request(box.width(), box.height());
-            img = load_scaled(video_thumb_path(media_dir, filename, tier), box);
+            img = render::read_scaled(video_thumb_path(media_dir, filename, tier), box);
         }
     } else {
         if (is_image) {
             const int tier = image_thumb_tier_for_request(box.width(), box.height());
             if (ensure_media_thumb(media_dir, source, filename, tier)) {
-                img = load_scaled(media_thumb_path(media_dir, filename, tier), box);
+                img = render::read_scaled(media_thumb_path(media_dir, filename, tier), box);
             }
         }
         if (img.isNull()) {
             // No disk thumb: the original, still no larger than ``box``.
-            img = load_scaled(source, box);
+            img = render::read_scaled(source, box);
         }
     }
     // A large one is read from its disk thumb each time: the cache counts
