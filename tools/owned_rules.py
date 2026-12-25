@@ -160,12 +160,6 @@ RULES = [
          # A deleter's operator() taking an AV..., Sws... or Swr... pointer; a lambda is not seen.
          re.compile(r"\boperator\(\)\s*\(\s*(?:const\s+)?(?:AV|Sws|Swr)\w*\s*(?:const\s*)?\*"),
          CPP),
-    Rule("the name of a file still being written",
-         "library::staging_path and is_staging_name",
-         ("src",),
-         # Its parts, put together by hand: the sweep after a crash finds only staging_path's.
-         re.compile(r"\bk_staging_(?:prefix|suffix)\b"),
-         CPP),
     Rule("how this computer's own files are written",
          "library::StoreFile",
          ("src/core/library",),
@@ -198,10 +192,6 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("FFmpeg's log level and error words", "src/audio/ffmpeg.cpp"): "the one place for them",
     ("the owner of an FFmpeg object", "src/audio/include/seventhslide/audio/ffmpeg.hpp"): "the owners",
     ("the owner of an FFmpeg object", "src/audio/ffmpeg.cpp"): "the owners' code",
-    ("the name of a file still being written", "src/core/include/seventhslide/library/library.hpp"):
-        "the names",
-    ("the name of a file still being written", "src/core/library/library.cpp"):
-        "staging_path and is_staging_name",
     ("how this computer's own files are written", "src/core/library/store_file.cpp"): "StoreFile",
     ("a test of ASCII text", "src/core/sync/member_list.cpp"): "the sync thread's",
 }

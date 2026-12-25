@@ -18,6 +18,10 @@ namespace fs = std::filesystem;
 
 constexpr int k_registry_version = 1;
 
+/// What a staging name starts and ends with.
+constexpr std::string_view k_staging_prefix = ".import-";
+constexpr std::string_view k_staging_suffix = ".part";
+
 /// What ids for a library called ``name`` start from: its slug, or
 /// "library" when nothing of it is left.
 [[nodiscard]] std::string id_slug(std::string_view name)

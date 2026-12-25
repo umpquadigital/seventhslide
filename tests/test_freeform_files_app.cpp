@@ -428,8 +428,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
         int count = 0;
         std::error_code ec;
         for (const auto& entry : fs::directory_iterator(staging, ec)) {
-            count += entry.path().filename().string().starts_with(
-                seventhslide::library::k_staging_prefix) ? 1 : 0;
+            count += seventhslide::library::is_staging_name(entry.path().filename().string()) ? 1 : 0;
         }
         return count;
     };

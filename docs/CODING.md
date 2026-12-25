@@ -102,8 +102,7 @@ computer can be malformed on purpose.
   `library::JsonStoreFile` (`tools/owned_rules.py`). A damaged file is never
   overwritten.
 - Files enter a library through `MediaImporter::place_file`. A file that is
-  still being written uses a name from `library::staging_path`
-  (`tools/owned_rules.py`).
+  still being written uses a name from `library::staging_path`.
 - Media-kind differences belong in `db/media_kind.hpp`. Ask it rather than
   testing for a specific kind.
 
