@@ -6,9 +6,6 @@
   menu); a click still gives a window the keys.
 -->
 <labwc_config>
-  <core>
-    <gap>0</gap>
-  </core>
   <keyboard>
     <keybind key="W-F12">
       <action name="None"/>
