@@ -160,9 +160,10 @@ QtObject {
         if (!state.session || id < 0)
             return
         const place = state.browser.shownIds.indexOf(id)
+        const picked = state.selectedId === id
         const err = state.session.library.deleteService(id)
-        // The one in its place is picked next, so the details stay full.
-        if (state.selectedId === id) {
+        // The one in its place is picked next.
+        if (picked) {
             const shown = state.browser.shownIds
             state.selectedId = shown.length && place >= 0
                                ? shown[Math.min(place, shown.length - 1)] : -1
