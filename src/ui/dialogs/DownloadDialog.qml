@@ -25,6 +25,9 @@ AppDialog {
     property string error: ""
     /// What to get: 0 for the best picture, a height, or "audio".
     property var get: 0
+    /// What to get of a link until another is picked: "audio" when opened
+    /// from Audio, else the best picture.
+    property var defaultGet: 0
     /// Advanced: a video's container, the sound's format.
     property bool advanced: false
     property string container: root.containers.length ? root.containers[0].value : ""
@@ -40,8 +43,11 @@ AppDialog {
     /// session.download.downloadFinished.
     signal started(var requestId)
 
-    /// Forget what was looked up, and what went wrong.
+    /// Forget the link's look-up (an answer still to come is not wanted) and
+    /// what went wrong.
     function forget() {
+        root.looking = false
+        root.lookupId = -1
         root.info = null
         root.error = ""
     }
@@ -49,10 +55,9 @@ AppDialog {
     /// Open empty, getting the sound alone when ``audio`` (from Audio).
     function openDialog(audio) {
         root.url = ""
+        root.defaultGet = audio ? "audio" : 0
+        root.get = root.defaultGet
         root.forget()
-        root.looking = false
-        root.lookupId = -1
-        root.get = audio ? "audio" : 0
         root.advanced = false
         root.container = root.containers.length ? root.containers[0].value : ""
         root.audioFormat = root.audioFormats.length ? root.audioFormats[0].value : ""
@@ -126,8 +131,9 @@ AppDialog {
             placeholder: qsTr("https://")
             onEdited: function (v) {
                 root.url = v
-                // A different link: what was looked up is not its.
+                // A different link: what was looked up, and picked, is not its.
                 root.forget()
+                root.get = root.defaultGet
             }
             onSubmitted: root.lookUp()
         }
