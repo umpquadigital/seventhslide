@@ -366,6 +366,7 @@ try {
     // A copy owns copies of the files, so either can change on its own.
     const auto owner = freeform::new_own_media_owner();
     if (auto doc = freeform::load_document(copy->document, copy->name)) {
+        doc->name = copy->name;
         own_files(*doc, owner);
         copy->document = doc->to_json();
     }

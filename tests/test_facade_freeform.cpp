@@ -233,6 +233,20 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     REQUIRE(rows().contains(QStringLiteral("file:Root Card")));
 }
 
+TEST_CASE("A copy of a Freeform item opens under its own name, and keeps it when it is saved", "[app][freeform]")
+{
+    MemoryFacade facade;
+    auto* library = facade.freeformLibrary();
+    const auto copy = library->duplicateItem(library->createFreeform(QStringLiteral("Welcome")));
+    const auto copied = library->load_freeform_document(copy);
+    REQUIRE(copied);
+    CHECK(copied->name == "Welcome copy");
+    REQUIRE(library->commit_freeform_document(copy, *copied).isEmpty());
+    const auto item = facade.freeform_repo()->get_item(copy);
+    REQUIRE(item);
+    CHECK(item->name == "Welcome copy");
+}
+
 TEST_CASE("A Freeform item named with blanks or tags alone is stored as Untitled", "[app][freeform]")
 {
     MemoryFacade facade;
