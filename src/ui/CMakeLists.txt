@@ -51,7 +51,6 @@ qt_add_qml_module(seventhslide_ui
         operator/ServiceItemList.qml
         operator/ActionsDialog.qml
         operator/DividerDialog.qml
-        operator/ServiceToolButton.qml
         operator/ServiceToolbar.qml
         operator/LibraryPanel.qml
         operator/LibraryTab.qml

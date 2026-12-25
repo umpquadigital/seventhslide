@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 import "../js/Stacks.js" as Stacks

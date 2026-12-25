@@ -21,6 +21,13 @@ Rectangle {
     Layout.preferredHeight: Style.controlH + 16
     color: Style.panelBg
 
+    // One of its buttons: pressing it ends a library field edit.
+    component ServiceToolButton: AppButton {
+        size: "control"
+        strokeWidth: 2
+        onPressed: svcToolbar.panel.interacted()
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -94,7 +101,6 @@ Rectangle {
         ServiceToolButton {
             id: svcEditBtn
             objectName: "serviceEditButton"
-            panel: svcToolbar.panel
             icon: "pen"
             hint: qsTr("Edit")
             menuOpen: svcEditMenu.visible || stackMenu.visible
@@ -153,7 +159,6 @@ Rectangle {
             }
         }
         ServiceToolButton {
-            panel: svcToolbar.panel
             icon: "trash"
             hint: qsTr("Delete")
             enabled: svcToolbar.panel.hasItemSelection
@@ -164,7 +169,6 @@ Rectangle {
             objectName: "entrySettingsButton"
             hint: qsTr("Item settings")
             visible: svcToolbar.panel.scheduleShown
-            panel: svcToolbar.panel
             icon: "clock"
             enabled: svcToolbar.panel.canSetEntry
             onClicked: svcToolbar.panel.toolEntrySettings()
@@ -172,7 +176,6 @@ Rectangle {
         ServiceToolButton {
             objectName: "exitProgramButton"
             visible: svcToolbar.panel.scheduleShown
-            panel: svcToolbar.panel
             icon: "exit"
             hint: qsTr("Close the program")
             onClicked: svcToolbar.panel.session.closeProgram()
@@ -180,7 +183,6 @@ Rectangle {
         ServiceToolButton {
             objectName: "addDividerButton"
             visible: !svcToolbar.panel.scheduleShown
-            panel: svcToolbar.panel
             icon: "divider"
             hint: qsTr("Add divider")
             enabled: svcToolbar.panel.serviceOpen
@@ -190,7 +192,6 @@ Rectangle {
         ServiceToolButton {
             objectName: "serviceSendButton"
             visible: !svcToolbar.panel.scheduleShown
-            panel: svcToolbar.panel
             icon: "broadcast"
             label: qsTr("Live")
             primary: true
