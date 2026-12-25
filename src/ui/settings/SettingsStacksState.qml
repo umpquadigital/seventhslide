@@ -12,7 +12,7 @@ QtObject {
     id: state
 
     /// The show whose stacks these pages edit.
-    property ShowConsole show
+    required property ShowConsole show
 
     /// The stack picked in the list, or "". What Delete and the arrows act
     /// on is ``shownStackId``: this one while it is listed, else the front one.
@@ -30,11 +30,11 @@ QtObject {
 
     // Core stores stacks back-to-front; the list reads front-to-back (top draws
     // on top), so every display index is the mirror of a core index.
-    readonly property var stackRows: (state.show ? state.show.stacks.all || [] : []).slice().reverse()
+    readonly property var stackRows: state.show.stacks.all.slice().reverse()
 
-    readonly property var typeDefaults: state.show ? state.show.stacks.typeDefaults : ({})
+    readonly property var typeDefaults: state.show.stacks.typeDefaults
     /// Where a type goes when no other stack takes it.
-    readonly property string fallbackId: state.show ? state.show.stacks.fallbackId : ""
+    readonly property string fallbackId: state.show.stacks.fallbackId
 
     readonly property string shownStackId: {
         const at = Reorder.shownIndex(state.stackRows.map(row => row.id), state.selectedStackId)
@@ -57,13 +57,13 @@ QtObject {
 
     /// The type keys that play on ``stackId``.
     function receivedKeys(stackId) {
-        const td = state.typeDefaults || {}
+        const td = state.typeDefaults
         return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.key)
     }
 
     /// The glyphs of the types that play on ``stackId``.
     function receivedGlyphs(stackId) {
-        const td = state.typeDefaults || {}
+        const td = state.typeDefaults
         return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.icon)
     }
 
@@ -102,7 +102,7 @@ QtObject {
     /// is nowhere else for it to go.
     function receivesModel(stackId) {
         const fallback = stackId === state.fallbackId
-        const td = state.typeDefaults || {}
+        const td = state.typeDefaults
         return ContentTypes.items.map(function (item) {
             return {
                 id: item.key,
@@ -116,9 +116,7 @@ QtObject {
     /// Tick or untick type ``key`` on ``stackId``: ticking moves it here,
     /// unticking sends it back to the fallback stack.
     function toggleReceives(stackId, key) {
-        if (!state.show)
-            return
-        const td = state.typeDefaults || {}
+        const td = state.typeDefaults
         state.reported(td[key] === stackId
                        ? state.show.stacks.releaseStackTypeDefault(key, stackId)
                        : state.show.stacks.setStackTypeDefault(key, stackId))
@@ -135,8 +133,6 @@ QtObject {
 
     /// Add a stack in front and pick it. Whether it was added.
     function addNewStack() {
-        if (!state.show)
-            return false
         const err = state.show.stacks.addStack(qsTr("Stack"), "layers")
         state.reported(err)
         if (err.length)
@@ -151,21 +147,18 @@ QtObject {
     /// Name stack ``id`` ``value``, when it is a change.
     function renameStack(id, value) {
         const name = String(value || "").trim()
-        if (!state.show || !name.length || name === state.stackName(id))
+        if (!name.length || name === state.stackName(id))
             return
         state.reported(state.show.stacks.renameStack(id, name))
     }
 
     function setStackIcon(id, icon) {
-        if (state.show)
-            state.reported(state.show.stacks.setStackIcon(id, icon))
+        state.reported(state.show.stacks.setStackIcon(id, icon))
     }
 
     /// Give stack ``id`` a Preview, or take it away: asked first when
     /// something is cued in it.
     function setPreview(id, on) {
-        if (!state.show)
-            return
         state.selectedStackId = id
         if (!on && state.show.stacks.previewCued(id)) {
             state.reported("")
@@ -179,14 +172,14 @@ QtObject {
     /// Stack ``id`` goes on from the top of its schedule after its last
     /// entry, or not (a signage program's).
     function setLoop(id, on) {
-        if (!state.show || !id.length)
+        if (!id.length)
             return
         state.selectedStackId = id
         state.reported(state.show.stacks.setStackLoop(id, on))
     }
 
     function performPreviewOff(id) {
-        if (state.show && id.length)
+        if (id.length)
             state.reported(state.show.stacks.setStackPreview(id, false))
     }
 
@@ -200,7 +193,7 @@ QtObject {
     }
 
     function performDeleteStack(id) {
-        if (!state.show || !id.length)
+        if (!id.length)
             return
         state.reported(state.show.stacks.removeStack(id))
     }
@@ -221,7 +214,7 @@ QtObject {
     /// (back-to-front) id list.
     function moveStackTo(id, to) {
         const from = state.stackDisplayIndex(id)
-        if (!state.show || from < 0 || to < 0 || to >= state.stackRows.length || to === from)
+        if (from < 0 || to < 0 || to >= state.stackRows.length || to === from)
             return
         const rows = Reorder.moved(state.stackRows, from, to)
         state.reported(state.show.stacks.reorderStacks(rows.map(row => row.id).reverse()))

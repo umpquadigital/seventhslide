@@ -70,7 +70,7 @@ GroupList {
     SettingRow {
         label: qsTr("Icon")
         IconPickerButton {
-            icons: details.dialog.show ? details.dialog.show.stacks.iconIds() : []
+            icons: details.dialog.show.stacks.iconIds()
             current: details.stack ? details.stack.icon : ""
             onPicked: function (id) { details.dialog.setStackIcon(details.stackId, id) }
         }
