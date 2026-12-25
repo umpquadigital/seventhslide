@@ -45,11 +45,13 @@ export class RemotePage {
 
     // Service
     this.servicePanel = page.locator('#colLeft .left-panel-top');
+    this.serviceTitleBar = this.servicePanel.locator('.dock-title');
     this.serviceList = page.locator('#serviceItems');
     this.serviceRows = this.serviceList.locator('[data-item-id]');
 
     // Library
     this.libraryPanel = page.locator('#colLeft .left-panel-bottom');
+    this.libraryTitleBar = this.libraryPanel.locator('.dock-title');
     this.libraryTabs = page.locator('#libTabs');
     // The strip's arrows; the page out of view is inert, and a click there
     // would wait for ever, so these are clicked only on the page in view.
@@ -235,6 +237,15 @@ export class RemotePage {
   async closeDrawer() {
     await this.drawerButton.click();
     await expect(this.page.locator('body')).not.toHaveClass(/\bdrawer-left-open\b/);
+  }
+
+  // --- The left column -------------------------------------------------------
+
+  /** Where the line between the two panels is, for ``page.mouse``: it has no
+   *  height of its own, so a locator cannot press it. */
+  async panelDivider() {
+    const { x, y, width } = await this.libraryPanel.boundingBox();
+    return { x: x + width / 2, y };
   }
 
   // --- Library ---------------------------------------------------------------

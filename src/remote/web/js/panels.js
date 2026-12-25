@@ -3,28 +3,21 @@
 
 import { $ } from './dom.js';
 
-/* A panel's title bar folds it away, and the other takes the room. */
-function toggleLeftPanel(which) {
-  $('colLeft').classList.toggle(which === 'service' ? 'collapsed-top' : 'collapsed-bottom');
-}
-
 function wireSplitter() {
   const col = $('colLeft');
   const div = $('leftPanelDivider');
-  let dragging = false;
   div.addEventListener('pointerdown', (e) => {
     if (col.classList.contains('collapsed-top') || col.classList.contains('collapsed-bottom')) return;
-    dragging = true;
     col.classList.add('left-resizing');
     div.setPointerCapture(e.pointerId);
   });
   div.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!col.classList.contains('left-resizing')) return;
     const rect = col.getBoundingClientRect();
     const ratio = (e.clientY - rect.top) / rect.height;
     col.style.setProperty('--split-top', String(Math.min(0.85, Math.max(0.15, ratio))));
   });
-  const end = () => { dragging = false; col.classList.remove('left-resizing'); };
+  const end = () => col.classList.remove('left-resizing');
   div.addEventListener('pointerup', end);
   div.addEventListener('pointercancel', end);
 }
@@ -36,8 +29,9 @@ function setDrawer(open) {
 
 export function wirePanels() {
   wireSplitter();
-  $('svcHeader').onclick = () => toggleLeftPanel('service');
-  $('libHeader').onclick = () => toggleLeftPanel('library');
+  // A panel's title bar folds it away, and the other takes the room.
+  $('svcHeader').onclick = () => $('colLeft').classList.toggle('collapsed-top');
+  $('libHeader').onclick = () => $('colLeft').classList.toggle('collapsed-bottom');
   $('btnDrawer').onclick = () => setDrawer(!document.body.classList.contains('drawer-left-open'));
   $('drawerBackdrop').onclick = () => setDrawer(false);
 }
