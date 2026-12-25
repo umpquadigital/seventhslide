@@ -158,8 +158,8 @@ QString SlideAnimationsSession::add(const QString& effect)
     if (!owner_.freeform_mode()) {
         return refusal::nothing_open();
     }
-    return owner_.apply(
-        owner_.freeform_.add_animation(canvas::animation_effect_from_string(effect.toStdString())));
+    return owner_.apply(owner_.freeform_.add_animation(
+        canvas::from_string<canvas::AnimationEffect>(effect.toStdString())));
 }
 
 QString SlideAnimationsSession::set(const QString& object_id, int order, const QString& field,
@@ -179,9 +179,9 @@ QString SlideAnimationsSession::set(const QString& object_id, int order, const Q
     }
     const auto text = value.toString().toStdString();
     if (field == QLatin1String("effect")) {
-        now->effect = canvas::animation_effect_from_string(text);
+        now->effect = canvas::from_string<canvas::AnimationEffect>(text);
     } else if (field == QLatin1String("trigger")) {
-        now->trigger = canvas::animation_trigger_from_string(text);
+        now->trigger = canvas::from_string<canvas::AnimationTrigger>(text);
     } else if (field == QLatin1String("direction")) {
         now->direction = model::transition_direction_from_string(text);
     } else if (field == QLatin1String("duration_ms")) {

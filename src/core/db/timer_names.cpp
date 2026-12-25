@@ -38,7 +38,8 @@ bool looks_for(const json& j, canvas::ClockFollows follows, const QString& key)
         const auto timer = j.find("clock_timer");
         const auto mode = j.find("clock_mode");
         if (timer != j.end() && timer->is_object() && mode != j.end() && mode->is_string()
-            && canvas::clock_mode_from_string(mode->get_ref<const std::string&>()) == canvas::ClockMode::Timer) {
+            && canvas::from_string<canvas::ClockMode>(mode->get_ref<const std::string&>())
+                   == canvas::ClockMode::Timer) {
             const auto clock = timer->get<canvas::ClockTimer>();
             if (clock.follows == follows && timer_name_key(clock.name) == key) {
                 return true;

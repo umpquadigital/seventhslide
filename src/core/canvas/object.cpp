@@ -18,30 +18,6 @@ using seventhslide::json::int_or;
 using seventhslide::json::num_or;
 using seventhslide::json::str_or;
 
-constexpr Named<ObjectType> k_object_types[] = {
-    {ObjectType::Text, "text"},       {ObjectType::Image, "image"},
-    {ObjectType::Video, "video"},     {ObjectType::Shape, "shape"},
-    {ObjectType::Table, "table"},     {ObjectType::Indicator, "indicator"},
-    {ObjectType::Clock, "clock"},
-};
-constexpr Named<IndicatorFallback> k_fallbacks[] = {
-    {IndicatorFallback::Slide, "slide"},
-    {IndicatorFallback::Blank, "blank"},
-};
-constexpr Named<IndicatorShows> k_indicator_shows[] = {
-    {IndicatorShows::All, "all"},
-    {IndicatorShows::Current, "current"},
-    {IndicatorShows::Next, "next"},
-    {IndicatorShows::CurrentNext, "current_next"},
-    {IndicatorShows::Remaining, "remaining"},
-    {IndicatorShows::SlideNumber, "slide_number"},
-};
-constexpr Named<ClockMode> k_clock_modes[] = {
-    {ClockMode::WallClock, "wall_clock"},
-    {ClockMode::Countdown, "countdown"},
-    {ClockMode::Timer, "timer"},
-};
-
 void write_typeface(nlohmann::json& j, const BoxType& t)
 {
     j["font_family"] = t.font_family;
@@ -76,26 +52,6 @@ constexpr std::array k_geometry_fields = {
 
 }  // namespace
 
-std::string_view to_string(ObjectType type) noexcept
-{
-    return name_of(k_object_types, type);
-}
-
-ObjectType object_type_from_string(std::string_view s) noexcept
-{
-    return value_of(k_object_types, s);
-}
-
-std::string_view to_string(ClockMode mode) noexcept
-{
-    return name_of(k_clock_modes, mode);
-}
-
-ClockMode clock_mode_from_string(std::string_view name) noexcept
-{
-    return value_of(k_clock_modes, name);
-}
-
 bool paints_frame(const Object& obj) noexcept
 {
     switch (obj.type) {
@@ -110,26 +66,6 @@ bool paints_frame(const Object& obj) noexcept
         return false;
     }
     return false;
-}
-
-std::string_view to_string(IndicatorFallback fallback) noexcept
-{
-    return name_of(k_fallbacks, fallback);
-}
-
-IndicatorFallback indicator_fallback_from_string(std::string_view s) noexcept
-{
-    return value_of(k_fallbacks, s);
-}
-
-std::string_view to_string(IndicatorShows shows) noexcept
-{
-    return name_of(k_indicator_shows, shows);
-}
-
-IndicatorShows indicator_shows_from_string(std::string_view s) noexcept
-{
-    return value_of(k_indicator_shows, s);
 }
 
 double clamp_indicator_gap(double gap) noexcept
@@ -358,7 +294,7 @@ void keep_proportions_json(nlohmann::json& obj, const BoxRect& before, geom::Can
                            geom::CanvasSize to)
 {
     if (!obj.is_object()
-        || !keeps_proportions(object_type_from_string(json::str_or(obj, "type", "")))) {
+        || !keeps_proportions(from_string<ObjectType>(json::str_or(obj, "type", "")))) {
         return;
     }
     const BoxRect frame = resized_frame(before, from, to);
@@ -531,7 +467,7 @@ void from_json(const nlohmann::json& j, Object& v)
         return;
     }
     v.id = str_or(j, "id");
-    v.type = object_type_from_string(str_or(j, "type", "text"));
+    v.type = from_string<ObjectType>(str_or(j, "type", "text"));
     v.x = within_reach(num_or(j, "x", 0), -k_max_reach);
     v.y = within_reach(num_or(j, "y", 0), -k_max_reach);
     v.w = within_reach(num_or(j, "w", 100));
@@ -557,7 +493,7 @@ void from_json(const nlohmann::json& j, Object& v)
     v.line_height = num_or(j, "line_height", k_default_line_height);
     v.line_gap = int_or(j, "line_gap", 0);
     v.letter_spacing = num_or(j, "letter_spacing", 0);
-    v.text_case = text_case_from_string(str_or(j, "text_case"));
+    v.text_case = from_string<TextCase>(str_or(j, "text_case"));
     v.filename = str_or(j, "filename");
     v.object_fit = str_or(j, "object_fit", "contain");
     v.shape_kind = geom::shape_kind_from_string(str_or(j, "shape_kind", "rectangle"));
@@ -584,7 +520,8 @@ void from_json(const nlohmann::json& j, Object& v)
     const Line default_line;
     // A stored shape without them has a new shape's colours.
     const bool shape = v.type == ObjectType::Shape;
-    v.fill.kind = fill_kind_from_string(str_or(j, "fill_kind", std::string(to_string(default_fill.kind))));
+    v.fill.kind = from_string<FillKind>(
+        str_or(j, "fill_kind", std::string(to_string(default_fill.kind))));
     v.fill.color = str_or(j, "fill", shape ? std::string(k_default_shape_fill) : std::string{});
     json::read_object(j, "gradient", v.fill.gradient);
     if (const auto* p = json::find(j, "fill_picture");
@@ -594,9 +531,12 @@ void from_json(const nlohmann::json& j, Object& v)
     v.line.color =
         str_or(j, "stroke", shape ? std::string(k_default_shape_stroke) : std::string{});
     v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", default_line.width));
-    v.line.dash = line_dash_from_string(str_or(j, "line_dash", std::string(to_string(default_line.dash))));
-    v.line.start = line_end_from_string(str_or(j, "line_start", std::string(to_string(default_line.start))));
-    v.line.end = line_end_from_string(str_or(j, "line_end", std::string(to_string(default_line.end))));
+    v.line.dash = from_string<LineDash>(
+        str_or(j, "line_dash", std::string(to_string(default_line.dash))));
+    v.line.start = from_string<LineEnd>(
+        str_or(j, "line_start", std::string(to_string(default_line.start))));
+    v.line.end = from_string<LineEnd>(
+        str_or(j, "line_end", std::string(to_string(default_line.end))));
     json::read_object(j, "effects", v.effects);
     json::read_object(j, "paragraph", v.paragraph);
     json::read_object(j, "picture", v.picture);
@@ -614,13 +554,13 @@ void from_json(const nlohmann::json& j, Object& v)
         v.table.cells.resize(static_cast<std::size_t>(v.table.rows)
                              * static_cast<std::size_t>(v.table.columns));
     }
-    v.indicator_fallback = indicator_fallback_from_string(str_or(j, "indicator_fallback", "slide"));
-    v.indicator_shows = indicator_shows_from_string(str_or(j, "indicator_shows", "all"));
+    v.indicator_fallback = from_string<IndicatorFallback>(str_or(j, "indicator_fallback", "slide"));
+    v.indicator_shows = from_string<IndicatorShows>(str_or(j, "indicator_shows", "all"));
     v.indicator_label = parse::section_label_from_string(str_or(j, "indicator_label", "code"));
     v.indicator_gap = clamp_indicator_gap(num_or(j, "indicator_gap", k_default_indicator_gap));
     v.clock_24h = bool_or(j, "clock_24h", false);
     v.clock_seconds = bool_or(j, "clock_seconds", false);
-    v.clock_mode = enum_or(j, "clock_mode", k_clock_modes, ClockMode::WallClock);
+    v.clock_mode = enum_or(j, "clock_mode", ClockMode::WallClock);
     if (const auto* timer = json::find(j, "clock_timer"); timer != nullptr && timer->is_object()) {
         v.clock_timer = timer->get<ClockTimer>();
     }

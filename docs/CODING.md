@@ -111,7 +111,9 @@ computer can be malformed on purpose.
 - Test ASCII characters with the helpers in `util/strings.hpp`, not
   `<cctype>`, which depends on the locale (`tools/owned_rules.py`).
 - An enum that is stored or sent by name has a single `util::Named` table
-  (`util/enum_names.hpp`).
+  (`util/enum_names.hpp`). A canvas enum's table stands directly after it, and
+  `canvas::to_string` and `canvas::from_string` read it
+  (`canvas/enum_names.hpp`).
 
 ## App
 

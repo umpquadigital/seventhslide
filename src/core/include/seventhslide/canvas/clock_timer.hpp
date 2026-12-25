@@ -10,6 +10,8 @@
 //
 // Plain C++20 (no Qt).
 
+#include "seventhslide/canvas/enum_names.hpp"
+
 #include <nlohmann/json_fwd.hpp>
 
 #include <cstdint>
@@ -27,6 +29,13 @@ enum class ClockFollows : std::uint8_t {
     Library,
 };
 
+inline constexpr util::Named<ClockFollows> k_clock_follows[] = {
+    {ClockFollows::ServiceStart, "service_start"},
+    {ClockFollows::Service, "service"},
+    {ClockFollows::Library, "library"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ClockFollows) noexcept { return k_clock_follows; }
+
 /// What a clock does once its timer has counted all it had to. The timer
 /// itself counts on, so two clocks on one can each do their own.
 enum class ClockEnd : std::uint8_t {
@@ -38,10 +47,12 @@ enum class ClockEnd : std::uint8_t {
     Hide,
 };
 
-[[nodiscard]] std::string_view to_string(ClockFollows follows) noexcept;
-[[nodiscard]] ClockFollows clock_follows_from_string(std::string_view name) noexcept;
-[[nodiscard]] std::string_view to_string(ClockEnd end) noexcept;
-[[nodiscard]] ClockEnd clock_end_from_string(std::string_view name) noexcept;
+inline constexpr util::Named<ClockEnd> k_clock_ends[] = {
+    {ClockEnd::Stop, "stop"},
+    {ClockEnd::KeepCounting, "keep_counting"},
+    {ClockEnd::Hide, "hide"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ClockEnd) noexcept { return k_clock_ends; }
 
 inline constexpr std::string_view k_clock_over_color = "#ff3b30";
 

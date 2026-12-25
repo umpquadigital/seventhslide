@@ -64,12 +64,12 @@ void check_same_place(Point a, Point b)
 
 } // namespace
 
-TEST_CASE("handle_from_string round-trips the stage names", "[canvas][interact]")
+TEST_CASE("handles go by their stage names, and an unknown one is none", "[canvas][interact]")
 {
-    REQUIRE(seventhslide::canvas::handle_from_string("nw") == Handle::NW);
-    REQUIRE(seventhslide::canvas::handle_from_string("pending") == Handle::Pending);
+    REQUIRE(seventhslide::canvas::from_string<Handle>("nw") == Handle::NW);
+    REQUIRE(seventhslide::canvas::from_string<Handle>("pending") == Handle::Pending);
     REQUIRE(seventhslide::canvas::to_string(Handle::SE) == "se");
-    REQUIRE(seventhslide::canvas::handle_from_string("nope") == Handle::None);
+    REQUIRE(seventhslide::canvas::from_string<Handle>("nope") == Handle::None);
 }
 
 TEST_CASE("hit_handle uses stage pixels of a canvas rect", "[canvas][interact]")

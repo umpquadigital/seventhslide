@@ -53,11 +53,11 @@ void FreeformShapeItem::paint(QPainter* painter)
     adjust.closed = closed_;
 
     canvas::Fill fill;
-    fill.kind = canvas::fill_kind_from_string(fill_kind_.toStdString());
+    fill.kind = canvas::from_string<canvas::FillKind>(fill_kind_.toStdString());
     fill.color = fill_.toStdString();
     fill.picture.file = fill_picture_file_.toStdString();
     fill.picture.fit = fill_picture_fit_.toStdString();
-    fill.gradient.kind = canvas::gradient_kind_from_string(gradient_kind_.toStdString());
+    fill.gradient.kind = canvas::from_string<canvas::GradientKind>(gradient_kind_.toStdString());
     fill.gradient.angle = gradient_angle_;
     fill.gradient.center_x = gradient_center_x_;
     fill.gradient.center_y = gradient_center_y_;
@@ -76,9 +76,9 @@ void FreeformShapeItem::paint(QPainter* painter)
     canvas::Line line;
     line.color = stroke_.toStdString();
     line.width = stroke_width_;
-    line.dash = canvas::line_dash_from_string(dash_.toStdString());
-    line.start = canvas::line_end_from_string(line_start_.toStdString());
-    line.end = canvas::line_end_from_string(line_end_.toStdString());
+    line.dash = canvas::from_string<canvas::LineDash>(dash_.toStdString());
+    line.start = canvas::from_string<canvas::LineEnd>(line_start_.toStdString());
+    line.end = canvas::from_string<canvas::LineEnd>(line_end_.toStdString());
 
     const auto kind = geom::shape_kind_from_string(kind_.toStdString());
     const qreal scale = scale_factor_ > 0 ? scale_factor_ : 1.0;
