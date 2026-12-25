@@ -580,6 +580,10 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     REQUIRE(host.set_destination_name(id, QStringLiteral("  House Left  ")));
     const auto renamed = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
     REQUIRE(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("House Left"));
+    // Cleared, it is called by its kind again.
+    REQUIRE(host.set_destination_name(id, QStringLiteral("  ")));
+    const auto cleared = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
+    REQUIRE(cleared.value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
     REQUIRE(host.set_destination_name(QStringLiteral("missing"), QStringLiteral("X")) == false);
 }
 
