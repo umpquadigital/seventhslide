@@ -36,7 +36,6 @@ using audio::k_block_frames;
 using audio::k_channels;
 using Catch::Approx;
 using seventhslide::test::all_are;
-using seventhslide::test::fade_out;
 using seventhslide::test::k_block_samples;
 using seventhslide::test::mix_block;
 using seventhslide::test::TestSink;
@@ -45,16 +44,61 @@ using seventhslide::test::wait_until;
 
 namespace {
 
-/// Every frame of ``frames`` is ``steady`` plus ``fading`` faded out.
-void require_fading(const std::vector<float>& frames, float steady, float fading)
+/// Every frame of ``frames`` is ``value`` times a gain moving in a straight
+/// line from ``from`` to ``to`` across the block.
+void require_ramp(const std::vector<float>& frames, float value, float from, float to)
 {
     REQUIRE(frames.size() == k_block_samples);
     for (std::size_t f = 0; f < k_block_frames; ++f) {
         CAPTURE(f);
-        REQUIRE(frames[f * k_channels] == Approx(steady + fading * fade_out(f)).margin(1e-6));
-        REQUIRE(frames[f * k_channels + 1] == Approx(steady + fading * fade_out(f)).margin(1e-6));
+        const float g = from + (to - from) * static_cast<float>(f + 1) / static_cast<float>(k_block_frames);
+        REQUIRE(frames[f * k_channels] == Approx(value * g).margin(1e-5));
+        REQUIRE(frames[f * k_channels + 1] == Approx(value * g).margin(1e-5));
     }
 }
+
+/// Every frame of ``frames`` is ``steady`` plus ``fading`` faded out.
+void require_fading(const std::vector<float>& frames, float steady, float fading)
+{
+    require_ramp(frames, 1.0f, steady + fading, steady);
+}
+
+/// Holds the audio thread in a block, inside ``source``'s read, until let go.
+class HeldBlock {
+public:
+    HeldBlock(audio::Mixer& mixer, TestSource& source)
+        : source_(source)
+        , listen_(k_block_samples, 0.0f)
+    {
+        source_.gate = &gate_;
+        thread_ = std::thread([&mixer, this] { mixer.process(listen_.data(), k_block_frames); });
+        const bool held = wait_until([this] { return gate_.inside.load(); });
+        if (!held) {
+            let_go();  // a thread left running would end the test run
+        }
+        REQUIRE(held);
+    }
+    HeldBlock(const HeldBlock&) = delete;
+    HeldBlock& operator=(const HeldBlock&) = delete;
+    ~HeldBlock() { let_go(); }
+
+    /// Lets the block finish; its Listen mix.
+    const std::vector<float>& let_go()
+    {
+        if (thread_.joinable()) {
+            gate_.open = true;
+            thread_.join();
+            source_.gate = nullptr;
+        }
+        return listen_;
+    }
+
+private:
+    TestSource& source_;
+    TestSource::Gate gate_;
+    std::vector<float> listen_;
+    std::thread thread_;
+};
 
 } // namespace
 
@@ -225,11 +269,7 @@ TEST_CASE("Mixer: a change made while a block plays takes effect from the next b
 
         std::atomic<int> plans{0};
         r.mixer.set_planned_hook_for_tests([&plans] { ++plans; });
-        TestSource::Gate gate;
-        r.on_a.gate = &gate;
-        auto held = std::vector<float>(k_block_samples, 0.0f);
-        std::thread audio_thread([&] { r.mixer.process(held.data(), k_block_frames); });
-        REQUIRE(wait_until([&] { return gate.inside.load(); }));
+        HeldBlock block(r.mixer, r.on_a);
         std::atomic<bool> changing{false};
         std::thread window([&] {
             changing = true;
@@ -237,10 +277,8 @@ TEST_CASE("Mixer: a change made while a block plays takes effect from the next b
         });
         // A change that plans has made its plan while the block is held.
         REQUIRE(wait_until([&] { return c.plans ? plans.load() > 0 : changing.load(); }));
-        gate.open = true;
-        audio_thread.join();
+        const auto& held = block.let_go();
         window.join();
-        r.on_a.gate = nullptr;
         r.mixer.set_planned_hook_for_tests({});
         REQUIRE(plans == (c.plans ? 1 : 0));
 
@@ -261,19 +299,6 @@ TEST_CASE("Mixer: a change made while a block plays takes effect from the next b
 
 namespace {
 
-/// Every frame of ``frames`` is ``value`` times a gain moving in a straight
-/// line from ``from`` to ``to`` across the block.
-void require_ramp(const std::vector<float>& frames, float value, float from, float to)
-{
-    REQUIRE(frames.size() == k_block_samples);
-    for (std::size_t f = 0; f < k_block_frames; ++f) {
-        CAPTURE(f);
-        const float g = from + (to - from) * static_cast<float>(f + 1) / static_cast<float>(k_block_frames);
-        REQUIRE(frames[f * k_channels] == Approx(value * g).margin(1e-5));
-        REQUIRE(frames[f * k_channels + 1] == Approx(value * g).margin(1e-5));
-    }
-}
-
 /// Make ``change``, which plans once, and play a block once that plan is made,
 /// before its swap; the block's Listen mix.
 std::vector<float> block_before_swap(audio::Mixer& mixer, const std::function<void()>& change)
@@ -290,43 +315,6 @@ std::vector<float> block_before_swap(audio::Mixer& mixer, const std::function<vo
     REQUIRE(plans == 1);
     return heard;
 }
-
-/// Holds the audio thread in a block, inside ``source``'s read, until let go.
-class HeldBlock {
-public:
-    HeldBlock(audio::Mixer& mixer, TestSource& source)
-        : source_(source)
-        , listen_(k_block_samples, 0.0f)
-    {
-        source_.gate = &gate_;
-        thread_ = std::thread([&mixer, this] { mixer.process(listen_.data(), k_block_frames); });
-        const bool held = wait_until([this] { return gate_.inside.load(); });
-        if (!held) {
-            let_go();  // a thread left running would end the test run
-        }
-        REQUIRE(held);
-    }
-    HeldBlock(const HeldBlock&) = delete;
-    HeldBlock& operator=(const HeldBlock&) = delete;
-    ~HeldBlock() { let_go(); }
-
-    /// Lets the block finish; its Listen mix.
-    const std::vector<float>& let_go()
-    {
-        if (thread_.joinable()) {
-            gate_.open = true;
-            thread_.join();
-            source_.gate = nullptr;
-        }
-        return listen_;
-    }
-
-private:
-    TestSource& source_;
-    TestSource::Gate gate_;
-    std::vector<float> listen_;
-    std::thread thread_;
-};
 
 } // namespace
 
