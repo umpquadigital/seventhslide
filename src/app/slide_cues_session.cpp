@@ -130,7 +130,7 @@ QString SlideCuesSession::setLinked(bool on)
 
 QString SlideCuesSession::setLinkedStyle(const QString& markup)
 {
-    return owner_.apply(owner_.freeform_.set_linked_style(markup.toStdString()));
+    return owner_.apply(owner_.freeform_.set_linked_edit(markup.toStdString(), 0, {}));
 }
 
 QString SlideCuesSession::linkedEditMarkup() const

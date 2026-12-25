@@ -19,6 +19,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -206,6 +207,16 @@ TEST_CASE("A cue's chords stay on their words as the words are changed", "[freef
     ed.select_cue(1);
     REQUIRE(ed.reword_cue("How sweet a sound"));
     CHECK(ed.document().cues[1].text == "How [D]sweet a [G]sound");
+}
+
+TEST_CASE("Restyling a linked box without its chords leaves them on their cues", "[freeform][chords]")
+{
+    auto ed = editor_of(chord_doc());
+    ed.select("t1");
+    const auto cues = ed.document().cues;
+    REQUIRE(ed.set_linked_edit("<b>Amazing</b> grace", 0, {}));
+    CHECK(ed.selected_item()->cue_overlays.at("c1") == "<b>Amazing</b> grace");
+    CHECK(ed.document().cues == cues);
 }
 
 TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]")
@@ -728,6 +739,29 @@ TEST_CASE("Words typed where only chords follow are refused", "[freeform][chords
     std::map<std::string, std::string> overlays;
     CHECK(seventhslide::freeform::split_linked_overlays(doc, deck, 0, deck.slides[0].objects[0], "Words\n", overlays));
     CHECK_FALSE(seventhslide::freeform::split_linked_overlays(doc, deck, 0, deck.slides[0].objects[0], "Words\nExtra", overlays));
+}
+
+TEST_CASE("Blank lines after a cue are its own, unless they are the row of a cue of chords",
+          "[freeform][chords]")
+{
+    std::map<std::string, std::string> overlays;
+    const auto split = [&](std::vector<Cue> cues, std::string_view text) {
+        auto doc = chord_doc();
+        doc.cues = std::move(cues);
+        auto& deck = doc.decks.front();
+        deck.line_to_slide.assign(doc.cues.size(), 0);
+        seventhslide::freeform::normalize(doc);
+        return seventhslide::freeform::split_linked_overlays(
+            doc, deck, 0, deck.slides[0].objects[0], text, overlays);
+    };
+    const Cue one{.id = "c1", .text = "One"};
+    const Cue chords{.id = "c2", .text = "[G]"};
+    const Cue two{.id = "c3", .text = "Two"};
+    REQUIRE(split({one, two}, "One\n\nTwo\n"));
+    CHECK(overlays == std::map<std::string, std::string>{{"c1", "One\n"}, {"c3", "Two\n"}});
+    REQUIRE(split({one, chords, two}, "One\n\nTwo"));
+    CHECK(overlays.empty());
+    CHECK_FALSE(split({one, two}, "OneTwo"));
 }
 
 TEST_CASE("A slide's preview key knows the room between its lines", "[freeform][follow]")

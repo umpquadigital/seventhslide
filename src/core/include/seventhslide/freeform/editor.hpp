@@ -103,12 +103,12 @@ public:
     /// to cues shows the cues' words, and refuses it.
     [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold, bool italic,
                                       bool underline) override;
-    [[nodiscard]] EditResult set_linked_style(std::string markup);
     /// The selected cue-linked box edited as ``linked_edit`` showed it, in one
     /// step: ``markup`` (no chords; the slide's cues, then ``upcoming`` follow
-    /// cues) restyles the slide's cues as ``set_linked_style`` does, and
-    /// ``chords`` (one list per cue shown, from the slide's first, placed as
-    /// ``cue_display_chords`` places them) become those cues' chords. Follow
+    /// cues) becomes the box's styling of the slide's cues
+    /// (``split_linked_overlays``), and ``chords`` (one list per cue shown,
+    /// from the slide's first, placed as ``cue_display_chords`` places them)
+    /// become those cues' chords; a cue without a list keeps its own. Follow
     /// cues keep the upcoming style; only their chords change.
     [[nodiscard]] EditResult set_linked_edit(std::string markup, int upcoming,
                                              std::vector<std::vector<layout::ChordMark>> chords);
@@ -232,14 +232,6 @@ private:
     void clamp_view();
     /// Under line control, the current slide's first cue.
     void pick_current_cue();
-    /// The selected cue-linked text box and the deck it is on, or why the
-    /// linked-text commands have nothing to edit.
-    struct LinkedTextTarget {
-        const Object* box = nullptr;
-        const Deck* deck = nullptr;
-        EditResult error;
-    };
-    [[nodiscard]] LinkedTextTarget linked_text_target() const;
     /// Canvas of the deck being edited, in ``doc``.
     [[nodiscard]] geom::CanvasSize current_canvas(const Document& doc) const;
     [[nodiscard]] std::string_view slide_deck_arg() const noexcept;

@@ -28,34 +28,20 @@ EditResult Editor::edit_cue(Fn&& fn)
     return commit([&](Document& doc) { return fn(doc, index); });
 }
 
-EditResult Editor::set_linked_style(std::string markup)
-{
-    const auto target = linked_text_target();
-    if (!target.box) {
-        return target.error;
-    }
-    const auto* obj = target.box;
-    const auto* deck = target.deck;
-    std::map<std::string, std::string> overlays;
-    const auto split = split_linked_overlays(doc_, *deck, slide_index_, *obj, markup, overlays);
-    if (!split) {
-        return split;
-    }
-    return mutate_selected([&](Object& o) {
-        o.cue_overlays = std::move(overlays);
-        return EditResult::success();
-    });
-}
-
 EditResult Editor::set_linked_edit(std::string markup, int upcoming,
                                    std::vector<std::vector<layout::ChordMark>> chords)
 {
-    const auto target = linked_text_target();
-    if (!target.box) {
-        return target.error;
+    const auto* obj = selected_item();
+    if (!obj) {
+        return EditResult::fail("nothing selected");
     }
-    const auto* obj = target.box;
-    const auto* deck = target.deck;
+    if (obj->type != ObjectType::Text || !obj->cue_linked) {
+        return EditResult::fail("not a cue-linked text box");
+    }
+    const auto* deck = current_deck();
+    if (!deck) {
+        return EditResult::fail("no deck");
+    }
     std::string owned;
     if (const auto cut = owned_linked_markup(doc_, *deck, slide_index_, upcoming, markup, owned);
         !cut) {
@@ -66,14 +52,12 @@ EditResult Editor::set_linked_edit(std::string markup, int upcoming,
         !split) {
         return split;
     }
-    int first_cue = -1;
-    if (const auto span = span_of(doc_, *deck, slide_index_)) {
-        first_cue = std::max(0, span->first_cue);
-    }
+    // The slide has cues: the split just matched the text to them.
+    const int first_cue = span_of(doc_, *deck, slide_index_).value_or(CueSpan{}).first_cue;
     // What the cues' texts become; a cue whose chords did not change keeps
     // its text as it is.
     std::vector<std::pair<std::size_t, std::string>> texts;
-    for (std::size_t i = 0; i < chords.size() && first_cue >= 0; ++i) {
+    for (std::size_t i = 0; i < chords.size(); ++i) {
         const std::size_t c = static_cast<std::size_t>(first_cue) + i;
         if (c >= doc_.cues.size()) {
             break;
@@ -91,29 +75,9 @@ EditResult Editor::set_linked_edit(std::string markup, int upcoming,
         for (auto& [c, text] : texts) {
             doc.cues[c].text = std::move(text);
         }
-        auto* item = selected_item();
-        if (item == nullptr) {
-            return EditResult::fail("nothing selected");
-        }
-        item->cue_overlays = std::move(overlays);
+        selected_item()->cue_overlays = std::move(overlays);
         return EditResult::success();
     });
-}
-
-Editor::LinkedTextTarget Editor::linked_text_target() const
-{
-    const auto* obj = selected_item();
-    if (!obj) {
-        return {.error = EditResult::fail("nothing selected")};
-    }
-    if (obj->type != ObjectType::Text || !obj->cue_linked) {
-        return {.error = EditResult::fail("not a cue-linked text box")};
-    }
-    const auto* deck = current_deck();
-    if (!deck) {
-        return {.error = EditResult::fail("no deck")};
-    }
-    return {.box = obj, .deck = deck};
 }
 
 bool Editor::linked_edit_allowed(std::string_view plain, int upcoming) const
