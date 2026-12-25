@@ -99,7 +99,6 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
         QSignalSpy ran(facade.timers(), &TimersController::runChanged);
         REQUIRE(facade.timers()->start(uid));
         REQUIRE(ran.count() == 1);
-        CHECK(ran.first().first().toString().toStdString() == uid);
         CHECK_FALSE(facade.timers()->start(uid));
         CHECK(ran.count() == 1);
         CHECK(changed.count() == 0);

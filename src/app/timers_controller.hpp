@@ -153,9 +153,8 @@ signals:
     /// The timers changed, or how any number of them run, or another service
     /// is open: read all again.
     void timersChanged();
-    /// Only how timer ``uid`` runs changed; or, for the service's start
-    /// (``model::k_service_start_timer``), what it counts to.
-    void runChanged(const QString& uid);
+    /// Only how a timer runs changed, or what the service's start counts to.
+    void runChanged();
     void listedChanged();
     void shownTabChanged();
     void errorOccurred(const QString& message);
@@ -174,8 +173,8 @@ private:
     /// Tell the operator what a write came to: nothing when it was done, or
     /// when they know already why it is refused.
     void tell(const OffGui<std::optional<QString>>& saved);
-    /// Timer ``uid`` was ``worked``: keep that, and say so. Returns it.
-    bool worked(std::string_view uid, bool worked);
+    /// When a timer was ``worked``, keep how it runs and say so. Returns it.
+    bool worked(bool worked);
 
     OpenLibrary& library_;
     session::TimerBoard board_;
