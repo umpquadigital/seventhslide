@@ -429,6 +429,33 @@ TEST_CASE("Files on their way to a library that has closed are taken back", "[fo
     CHECK(library.rows().list_family("SSFixture Sans").empty());
 }
 
+TEST_CASE("An import's fonts go in without a word to the Fonts page", "[fonts][app]")
+{
+    Library library;
+    auto& fonts = library.fonts();
+    QSignalSpy finished(&fonts, &FontController::addFinished);
+    fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")}, nullptr);
+    SECTION("added")
+    {
+        REQUIRE(wait_until([&] { return !fonts.adding(); }));
+        CHECK(library.rows().list_family("SSFixture Sans").size() == 1);
+        CHECK(library.files_held() == 1);
+    }
+    SECTION("the library closed meanwhile")
+    {
+        fonts.library_opened();
+        REQUIRE(wait_until([&] { return !fonts.adding(); }));
+        CHECK(library.rows().list_family("SSFixture Sans").empty());
+        CHECK(library.files_held() == 0);
+    }
+    CHECK(finished.isEmpty());
+
+    // The page's own, after it, are told of.
+    fonts.addFiles({fixture_path("SSFixtureSans-Bold.ttf")});
+    REQUIRE(wait_until([&] { return !fonts.adding(); }));
+    CHECK(finished.size() == 1);
+}
+
 TEST_CASE("Fonts come out of a library by the face and by the family", "[fonts][app]")
 {
     Library library;
