@@ -657,7 +657,7 @@ TEST_CASE("What a library names and has no font for is missing before anything d
     CHECK(row_of(fonts, QStringLiteral("Carlito")).value(QStringLiteral("named")).toBool());
     CHECK_FALSE(row_of(fonts, QStringLiteral("Lobster")).value(QStringLiteral("named")).toBool());
 
-    // A theme off the font, and it is no longer missing once read again.
+    // Without the song that names it, the font is no longer missing.
     db.exec("DELETE FROM songs");
     fonts.refresh();
     CHECK_FALSE(fonts.missing().contains(QStringLiteral("Freckle Face")));
