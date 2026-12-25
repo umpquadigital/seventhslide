@@ -42,6 +42,7 @@ namespace {
     case SlideBackgroundKind::Video:
         out.type = layout::BackgroundType::Video;
         out.video = model::media_ref_url(model::k_videos_subdir, bg.video).value_or("");
+        out.video_loop_fade_ms = bg.video_loop_fade_ms;
         return out;
     }
     return std::nullopt;

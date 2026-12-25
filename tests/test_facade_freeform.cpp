@@ -655,6 +655,31 @@ TEST_CASE("Freeform editor's background fields show only the kind the slide uses
     CHECK(fields() == QStringList{QStringLiteral("video"), QString(), QString(), QStringLiteral("dusk.mp4")});
 }
 
+TEST_CASE("Another video picked for a Freeform slide's background loops as the one before it",
+          "[app][freeform][bg]")
+{
+    MemoryFacade facade;
+    auto* library = facade.freeformLibrary();
+    const auto id = library->createFreeform(QStringLiteral("Loop"));
+    auto doc = library->load_freeform_document(id);
+    REQUIRE(doc.has_value());
+    auto& stored = doc->decks.front().slides.front().background;
+    stored.kind = seventhslide::freeform::SlideBackgroundKind::Video;
+    stored.video = "dusk.mp4";
+    stored.video_loop_fade_ms = 1200;
+    REQUIRE(library->commit_freeform_document(id, *doc).isEmpty());
+
+    auto& edit = *facade.slideEdit();
+    REQUIRE(edit.openFreeform(id));
+    REQUIRE(edit.slides()->setBackground(QStringLiteral("video"), QStringLiteral("dawn.mp4")).isEmpty());
+    REQUIRE(edit.save().isEmpty());
+    doc = library->load_freeform_document(id);
+    REQUIRE(doc.has_value());
+    const auto& saved = doc->decks.front().slides.front().background;
+    CHECK(saved.video == "dawn.mp4");
+    CHECK(saved.video_loop_fade_ms == 1200);
+}
+
 TEST_CASE("SessionFacade slideEdit.dirty gates Save", "[app][freeform][dirty]")
 {
     MemoryFacade facade;

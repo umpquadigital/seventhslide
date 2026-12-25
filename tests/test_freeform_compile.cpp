@@ -1153,6 +1153,7 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     REQUIRE(add_object(doc, "out-main", 1, text_object("Again")));
     doc.decks[0].slides[2].background.kind = seventhslide::freeform::SlideBackgroundKind::Video;
     doc.decks[0].slides[2].background.video = "clip.mp4";
+    doc.decks[0].slides[2].background.video_loop_fade_ms = 1200;
 
     const auto compiled = compile(doc);
     const auto& second = compiled.decks[0].slides[1];
@@ -1176,6 +1177,7 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     REQUIRE(built.outputs[0].slide_bg_overrides[2]->type
             == seventhslide::layout::BackgroundType::Video);
     CHECK(built.outputs[0].slide_bg_overrides[2]->video == "/static/videos/clip.mp4");
+    CHECK(built.outputs[0].slide_bg_overrides[2]->video_loop_fade_ms == 1200);
     for (int s = 0; s < 3; ++s) {
         const auto frame = frame_at(built, s);
         CAPTURE(s);

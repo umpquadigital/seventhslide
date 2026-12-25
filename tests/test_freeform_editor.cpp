@@ -1046,6 +1046,7 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
     SlideBackground video;
     video.kind = SlideBackgroundKind::Video;
     video.video = "clip.mp4";
+    video.video_loop_fade_ms = 1200;
     REQUIRE(ed.set_background_of(second, video, Transition{TransitionType::Fade, 700}));
     CHECK(ed.current_slide()->background.is_none());
     const auto& slide = ed.document().decks[0].slides[1];
@@ -1070,7 +1071,7 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
     // Stored and read back.
     const auto back = Document::from_json(ed.document().to_json());
     CHECK(back.decks[0].slides[0].transition->type == TransitionType::FadeThroughBlack);
-    CHECK(back.decks[0].slides[1].background.video == "clip.mp4");
+    CHECK(back.decks[0].slides[1].background == video);
 }
 
 TEST_CASE("A background theme gives a slide its colour, file and fade", "[freeform][bg]")

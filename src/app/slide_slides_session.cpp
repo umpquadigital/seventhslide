@@ -135,6 +135,10 @@ QString SlideSlidesSession::setBackground(const QString& kind, const QString& va
     switch (bg.kind) {
     case freeform::SlideBackgroundKind::Video:
         bg.video = v;
+        // Another video loops as the one before it did.
+        if (const auto* now = current_slide_background(owner_.freeform_)) {
+            bg.video_loop_fade_ms = now->video_loop_fade_ms;
+        }
         break;
     case freeform::SlideBackgroundKind::Color:
         // No colour given: keep the slide's, or start on what an empty one paints.

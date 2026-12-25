@@ -274,7 +274,8 @@ inline void set_look(model::OutputConfig& oc, const nlohmann::json& flat)
     if (!oc.bg_themes.empty()) {
         auto& bg = oc.bg_themes.front().style;
         for (const char* key : {"background_type", "background_color", "background_image",
-                                "background_video", "bg_enable_fade", "bg_fade_duration"}) {
+                                "background_video", "background_video_loop_fade",
+                                "bg_enable_fade", "bg_fade_duration"}) {
             if (flat.contains(key)) {
                 bg[key] = flat.at(key);
             }

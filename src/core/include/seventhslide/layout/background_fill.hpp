@@ -43,6 +43,9 @@ struct BackgroundFill {
     /// Empty unless ``type`` is ``Video``: a looping, muted ``/static/...``
     /// URL.
     std::string video;
+    /// How long the video's end crossfades into its start each time it comes
+    /// round; 0 starts it over with a cut.
+    int video_loop_fade_ms = 0;
 
     [[nodiscard]] bool operator==(const BackgroundFill&) const noexcept = default;
 };

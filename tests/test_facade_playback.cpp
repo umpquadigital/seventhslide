@@ -2431,6 +2431,54 @@ TEST_CASE("An output keeps its background video's picture for the change from it
     host.release_presenter(main_id);
 }
 
+TEST_CASE("A background video's end fades into its start each time it comes round",
+          "[app][video][mpv]")
+{
+    // Red, then blue: a picture with both is the end blended into the start.
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    copy_video("red_then_blue_64x36_2s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
+    const auto show_with_fade = [&](int fade_ms) {
+        auto main = make_main();
+        seventhslide::test::set_look(main,
+                                     {{"background_type", "video"},
+                                      {"background_video", "/static/theme_backgrounds/loop.mp4"},
+                                      {"background_video_loop_fade", fade_ms}});
+        facade.set_outputs({main});
+        facade.library_show().live()->play_song(demo_song());
+    };
+    const auto* playback = facade.library_show().playback();
+    const auto colour = [&] {
+        const QImage& frame = playback->background_frame();
+        return frame.isNull() ? QColor() : frame.pixelColor(frame.rect().center());
+    };
+    const auto blended = [&] { return colour().red() > 60 && colour().blue() > 60; };
+    const auto red_alone = [&] { return colour().red() > 200 && colour().blue() < 30; };
+
+    // Long waits: a slow machine may miss a fade, and the next is a lap away.
+    constexpr int k_wait_ms = 30000;
+    // Longer than the video has room for: it takes what it can of it.
+    show_with_fade(5000);
+    REQUIRE(QTest::qWaitFor(red_alone, k_wait_ms));
+    // Twice: the two players take turns.
+    for (int round = 0; round < 2; ++round) {
+        CAPTURE(round);
+        REQUIRE(QTest::qWaitFor(blended, k_wait_ms));
+        // The two together are as bright as either.
+        CHECK(colour().red() + colour().blue() > 200);
+        REQUIRE(QTest::qWaitFor(red_alone, k_wait_ms));
+    }
+
+    // Without the fade it goes on, on one player that loops by itself.
+    REQUIRE_FALSE(playback->background_player()->loop());
+    show_with_fade(0);
+    REQUIRE(QTest::qWaitFor([&] { return playback->background_player()->loop(); }, k_wait_ms));
+    CHECK_FALSE(playback->background_frame().isNull());
+    REQUIRE(QTest::qWaitFor([&] { return colour().blue() > 200; }, k_wait_ms));
+    CHECK(QTest::qWaitFor([&] { return colour().red() > 60; }, k_wait_ms));
+    CHECK(red_alone());
+}
+
 TEST_CASE("A background video plays beside a content video an output leaves out",
           "[app][video][mpv]")
 {

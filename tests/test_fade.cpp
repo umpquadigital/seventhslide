@@ -215,6 +215,16 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         REQUIRE(bp.present(b2, dissolve) == FadePresentAction::Noop);
     }
 
+    SECTION("how its video loops is no change of the background")
+    {
+        const SceneBackground video{.type = seventhslide::layout::BackgroundType::Video,
+                                    .video = "/static/loop.mp4"};
+        SceneBackground faded = video;
+        faded.video_loop_fade_ms = 900;
+        REQUIRE(bp.present(video, dissolve) == FadePresentAction::Snap);
+        CHECK(bp.present(faded, dissolve) == FadePresentAction::Noop);
+    }
+
     SECTION("of two that a blank took, one is not a change from the other")
     {
         SceneBackground gone = a;
@@ -390,13 +400,15 @@ namespace {
 
 /// The reference for what is new content: the whole frame compared with
 /// ``==``, after a copy of one side takes the other's freeze and what does not
-/// paint: whether its background blanks, and ``unfilled``.
+/// paint: whether its background blanks, how its video loops, and
+/// ``unfilled``.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
     SceneFrame probe = b;
     probe.is_frozen = a.is_frozen;
     probe.background_blanks = a.background_blanks;
     probe.unfilled = a.unfilled;
+    probe.background.video_loop_fade_ms = a.background.video_loop_fade_ms;
     return a == probe;
 }
 
@@ -427,6 +439,7 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
         [](SceneFrame& f) { f.is_blank = true; },
         [](SceneFrame& f) { f.is_frozen = true; },
         [](SceneFrame& f) { f.background.color = "#ff0000"; },
+        [](SceneFrame& f) { f.background.video_loop_fade_ms = 900; },
         [](SceneFrame& f) { f.background_blanks = true; },
         [](SceneFrame& f) {
             if (f.text) {

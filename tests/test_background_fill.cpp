@@ -32,6 +32,23 @@ TEST_CASE("background_fill_from_style reads theme fill keys", "[layout][bg]")
     REQUIRE(v.has_value());
     REQUIRE(v->type == BackgroundType::Video);
     REQUIRE(v->video == "/static/theme_backgrounds/loop.mp4");
+    REQUIRE(v->video_loop_fade_ms == 0);
+}
+
+TEST_CASE("a video background's loop fade is a length of time or none", "[layout][bg]")
+{
+    const auto fade_of = [](const char* type, const nlohmann::json& stored) {
+        return background_fill_from_style(nlohmann::json{{"background_type", type},
+                                                         {"background_video", "/b.mp4"},
+                                                         {"background_video_loop_fade", stored}})
+            .value()
+            .video_loop_fade_ms;
+    };
+    REQUIRE(fade_of("video", 1200) == 1200);
+    REQUIRE(fade_of("video", -5) == 0);
+    REQUIRE(fade_of("video", "slow") == 0);
+    // Only a video comes round.
+    REQUIRE(fade_of("color", 1200) == 0);
 }
 
 TEST_CASE("an empty background theme is transparent", "[layout][bg]")
