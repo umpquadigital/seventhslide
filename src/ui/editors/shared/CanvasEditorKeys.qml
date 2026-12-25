@@ -41,15 +41,15 @@ QtObject {
         if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
             if (!keys.hasSelection)
                 return false
-            keys.run(keys.editor.deleteSelected())
+            keys.answered(keys.editor.deleteSelected())
             return true
         }
         if (event.matches(StandardKey.Undo)) {
-            keys.run(keys.editor.undo())
+            keys.answered(keys.editor.undo())
             return true
         }
         if (event.matches(StandardKey.Redo)) {
-            keys.run(keys.editor.redo())
+            keys.answered(keys.editor.redo())
             return true
         }
         if (event.matches(StandardKey.Copy)) {
@@ -96,20 +96,20 @@ QtObject {
         if (dx !== 0 || dy !== 0) {
             // A locked selection stays put without a message for every key repeat.
             if (!keys.editor.selectionLocked)
-                keys.run(keys.editor.nudge(dx, dy))
+                keys.answered(keys.editor.nudge(dx, dy))
             return true
         }
         if (ctrl && event.key === Qt.Key_G) {
-            keys.run(shift ? keys.editor.ungroup() : keys.editor.group())
+            keys.answered(shift ? keys.editor.ungroup() : keys.editor.group())
             return true
         }
         if (ctrl && event.key === Qt.Key_L) {
-            keys.run(keys.editor.setLocked(!keys.editor.selectionLocked))
+            keys.answered(keys.editor.setLocked(!keys.editor.selectionLocked))
             return true
         }
         const order = keys.stackingOp(event)
         if (order >= 0) {
-            keys.run(keys.editor.reorderSelected(order))
+            keys.answered(keys.editor.reorderSelected(order))
             return true
         }
         return false
@@ -129,10 +129,6 @@ QtObject {
         if (up)
             return all ? CanvasOrder.Front : CanvasOrder.Forward
         return all ? CanvasOrder.Back : CanvasOrder.Backward
-    }
-
-    function run(err) {
-        keys.answered(err)
     }
 
     /// A clipboard command's answer, ``message`` saying what it did when it
