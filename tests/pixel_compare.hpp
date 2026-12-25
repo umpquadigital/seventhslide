@@ -8,7 +8,9 @@
 #include <QRect>
 #include <QSize>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 namespace seventhslide::test {
@@ -79,6 +81,25 @@ namespace seventhslide::test {
         }
     }
     return sum / static_cast<double>(n);
+}
+
+/// The largest difference in any channel of any pixel, alpha too; 256 for
+/// pictures of different sizes.
+[[nodiscard]] inline int largest_diff(const QImage& a, const QImage& b)
+{
+    if (a.size() != b.size()) {
+        return 256;
+    }
+    int most = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRgb p = a.pixel(x, y);
+            const QRgb q = b.pixel(x, y);
+            most = std::max({most, std::abs(qRed(p) - qRed(q)), std::abs(qGreen(p) - qGreen(q)),
+                             std::abs(qBlue(p) - qBlue(q)), std::abs(qAlpha(p) - qAlpha(q))});
+        }
+    }
+    return most;
 }
 
 /// How many pixels inside ``rect`` (clipped to image bounds) are wanted:

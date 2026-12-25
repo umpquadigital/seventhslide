@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,6 +39,7 @@ using seventhslide::render::SourceFrames;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::share_frame;
+using seventhslide::test::largest_diff;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -59,19 +59,10 @@ namespace {
 [[nodiscard]] seventhslide::scene::SceneObject box(int x, int y, int w, int h, const std::string& color,
                                                    double opacity = 1.0)
 {
-    seventhslide::scene::SceneObject out;
-    seventhslide::canvas::Object shape;
-    shape.type = seventhslide::canvas::ObjectType::Shape;
-    shape.x = x;
-    shape.y = y;
-    shape.w = w;
-    shape.h = h;
+    auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, x, y, w, h);
     shape.opacity = opacity;
-    shape.fill.kind = seventhslide::canvas::FillKind::Solid;
     shape.fill.color = color;
-    out.object = shape;
-    out.z = 10;
-    return out;
+    return {.z = 10, .object = std::move(shape)};
 }
 
 /// Boxes, one see-through, over a background video.
@@ -119,23 +110,6 @@ namespace {
     }
     painter.drawImage(0, 0, layers.image);
     return out;
-}
-
-[[nodiscard]] int largest_diff(const QImage& a, const QImage& b)
-{
-    if (a.size() != b.size()) {
-        return 256;
-    }
-    int most = 0;
-    for (int y = 0; y < a.height(); ++y) {
-        for (int x = 0; x < a.width(); ++x) {
-            const QRgb p = a.pixel(x, y);
-            const QRgb q = b.pixel(x, y);
-            most = std::max({most, std::abs(qRed(p) - qRed(q)), std::abs(qGreen(p) - qGreen(q)),
-                             std::abs(qBlue(p) - qBlue(q))});
-        }
-    }
-    return most;
 }
 
 /// A presenter asked for layers at one size, as a window asks.
