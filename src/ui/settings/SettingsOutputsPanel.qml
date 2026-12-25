@@ -90,10 +90,6 @@ Item {
             Layout.topMargin: -4
 
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                showHeader: false
-
                 TableHeaderBar {
                     rightInset: Style.scrollGutter(outputList)
 

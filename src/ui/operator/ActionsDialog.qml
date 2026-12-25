@@ -132,10 +132,6 @@ AppDialog {
         Layout.preferredHeight: 220
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
             TableHeaderBar {
                 rightInset: Style.scrollGutter(actionList)
                 TableColumnHead {

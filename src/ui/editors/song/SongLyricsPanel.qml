@@ -377,15 +377,13 @@ Item {
 
             SongVerseList {
                 id: verseListPane
-                Layout.fillHeight: true
+                Layout.fillWidth: false
                 Layout.preferredWidth: Math.max(220, Math.floor(panel.width * 0.4))
                 dialog: panel.dialog
                 panel: panel
             }
             SongVerseEditor {
                 id: verseEditorPane
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 dialog: panel.dialog
                 panel: panel
             }
@@ -399,13 +397,11 @@ Item {
             visible: panel.themesShown
 
             SongThemeChangeList {
-                Layout.fillHeight: true
+                Layout.fillWidth: false
                 Layout.preferredWidth: Math.max(220, Math.floor(panel.width * 0.4))
                 dialog: panel.dialog
             }
             SongThemeScreens {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 dialog: panel.dialog
             }
         }
@@ -418,10 +414,6 @@ Item {
             border.color: rawLyricsEdit.activeFocus ? Style.focusEdge : Style.wellEdge
 
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                showHeader: false
-
                 Flickable {
                     id: rawFlick
                     Layout.fillWidth: true

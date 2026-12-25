@@ -172,7 +172,7 @@ Item {
 
             // ---- The destinations ----
             WellPane {
-                Layout.fillHeight: true
+                Layout.fillWidth: false
                 Layout.preferredWidth: Math.max(190, Math.floor(panel.width * 0.36))
                 title: qsTr("Sending to")
 
@@ -221,6 +221,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 ruleLeft: true
+                showHeader: true
                 // What it is; its name is in the list and the Name field.
                 title: panel.dest ? panel.dialog.destTypeLabel(panel.destType) : ""
 

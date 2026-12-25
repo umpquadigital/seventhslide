@@ -233,11 +233,6 @@ ScrollPage {
         height: panel.wellHeight(authorWell, authorHead, authorList, panel.authorRows)
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            // The columns' names are the well's bar.
-            showHeader: false
-
             TableHeaderBar {
                 id: authorHead
                 rightInset: Style.scrollGutter(authorList)
@@ -458,10 +453,6 @@ ScrollPage {
         height: panel.wellHeight(songbookWell, songbookHead, songbookList, panel.songbookRows)
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
             TableHeaderBar {
                 id: songbookHead
                 rightInset: Style.scrollGutter(songbookList)

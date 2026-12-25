@@ -98,11 +98,6 @@ Item {
             Layout.topMargin: -4
 
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                // The columns' names are the well's bar.
-                showHeader: false
-
                 // The columns' names; Name and Abbreviation sort.
                 TableHeaderBar {
                     rightInset: Style.scrollGutter(bibleList)

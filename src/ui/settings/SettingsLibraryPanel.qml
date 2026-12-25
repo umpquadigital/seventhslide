@@ -41,8 +41,6 @@ Item {
 
                 BrowserColumn {
                     id: librariesColumn
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     title: qsTr("Libraries")
                     iconSource: Icons.url("database", librariesColumn.titleInk, 2)
@@ -81,8 +79,6 @@ Item {
                 }
                 BrowserColumn {
                     id: profilesColumn
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     ruleLeft: true
                     title: qsTr("Profiles")
