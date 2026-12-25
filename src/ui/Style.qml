@@ -187,6 +187,23 @@ QtObject {
     /// drag. Every drag starts at this distance.
     readonly property int dragStart: 6
 
+    /// The stacks as layers (Settings' Stacks page): the colors that tell them
+    /// apart, a layer's face and edge in its color, and its label's face, and
+    /// ink when the label is filled with the color.
+    readonly property var stackColors: ["#2fb3a0", "#e0a43a", "#a084e8", "#e0707e"]
+    readonly property color stackLabelFace: "#1c1c1c"
+    readonly property color stackLabelInk: "#111111"
+    function stackLayerFace(tint, picked, hovered) {
+        const part = picked ? 0.42 : hovered ? 0.3 : 0.22
+        const base = style.wellBg
+        const mix = (a, b) => a + (b - a) * part
+        return Qt.rgba(mix(base.r, tint.r), mix(base.g, tint.g), mix(base.b, tint.b),
+                       picked ? 0.94 : 0.8)
+    }
+    function stackLayerEdge(tint, lit) {
+        return Qt.rgba(tint.r, tint.g, tint.b, lit ? 1 : 0.55)
+    }
+
     /// What ``ink`` becomes on a selected row: a step brighter.
     function selectedInk(ink) {
         if (Qt.colorEqual(ink, style.textCaption) || Qt.colorEqual(ink, style.textMuted))

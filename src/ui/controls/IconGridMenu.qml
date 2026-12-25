@@ -2,9 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The grid of glyphs an icon choice opens (IconPickerButton's, a table's
-// IconPickerCell's), under ``anchorItem`` with its right edge lined up with
-// it. ``icons`` are glyph ids; the ``current`` one is lit. A pick closes it.
+// The grid of glyphs an icon choice opens (IconPickerButton's), under
+// ``anchorItem`` with its right edge lined up with it. ``icons`` are glyph ids;
+// the ``current`` one is lit. A pick closes it.
 AppMenu {
     id: grid
     property var icons: []

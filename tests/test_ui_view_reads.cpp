@@ -2191,53 +2191,180 @@ TEST_CASE("Service Settings: a change that cannot be kept whole keeps none of it
     CHECK(call(settings, "hasChanges").toBool());
 }
 
-TEST_CASE("Settings > Stacks keeps a name being typed when the list changes under it", "[ui][settings]")
+namespace {
+
+/// Whether Settings' Stacks page is up, with its layers placed.
+bool stage_laid_out(QObject* dialog)
+{
+    auto* stage = qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsStackStage"));
+    return stage != nullptr && stage->isVisible() && stage->width() > 0 && stage->height() > 0
+           && !visible_items_of(stage, "QQuickText").isEmpty();
+}
+
+}  // namespace
+
+TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was typed on",
+          "[ui][settings]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    const auto stacks = facade.library_show().stacks()->stacks();
+    auto* controller = facade.library_show().stacks();
+    REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    const auto stacks = controller->stacks();
     const QString lower = stacks.back().toMap().value(QStringLiteral("id")).toString();
     const QString other = stacks.front().toMap().value(QStringLiteral("id")).toString();
+    const auto name_of = [controller](const QString& id) {
+        for (const QVariant& v : controller->stacks()) {
+            if (v.toMap().value(QStringLiteral("id")).toString() == id)
+                return v.toMap().value(QStringLiteral("name")).toString();
+        }
+        return QString();
+    };
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
-    QTest::qWait(50);
+    REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    QObject* panel = need_qml_object(dialog, "SettingsStacksPanel");
+    QObject* state = need_qml_object(dialog, "SettingsStacksState");
+    call(state, "selectStack", lower);
 
-    const auto open_field = [sheet]() -> QQuickItem* {
-        for (QQuickItem* cell : visible_qml_items_of(sheet, "TableTextCell")) {
-            if (cell->property("open").toBool()) {
-                const auto inputs = visible_items_of(cell, "QQuickTextInput");
-                return inputs.isEmpty() ? nullptr : inputs.front();
-            }
-        }
-        return nullptr;
-    };
-    REQUIRE(panel->setProperty("editingId", lower));
-    QTest::qWait(20);
-    QQuickItem* field = open_field();
-    REQUIRE(field != nullptr);
-    CHECK(field->hasActiveFocus());
+    QObject* details = need_qml_object(dialog, "SettingsStackDetails");
+    REQUIRE(QMetaObject::invokeMethod(details, "editName"));
     type_text(ui.window(), QStringLiteral("Kids"));
 
-    // Another stack changes (the remote, say) and the rows are made again:
-    // the name typed so far is kept, as clicking away keeps it, and nothing
-    // is left open.
-    REQUIRE(facade.library_show().stacks()->setStackIcon(other, QStringLiteral("star")).isEmpty());
-    QTest::qWait(20);
-    CHECK(open_field() == nullptr);
-    CHECK(panel->property("editingId").toString().isEmpty());
-    QString name;
-    for (const QVariant& v : facade.library_show().stacks()->stacks()) {
-        if (v.toMap().value(QStringLiteral("id")).toString() == lower) {
-            name = v.toMap().value(QStringLiteral("name")).toString();
+    // Another stack changes (the remote, say): what is typed stays in the
+    // field, not yet kept.
+    REQUIRE(controller->setStackIcon(other, QStringLiteral("star")).isEmpty());
+    CHECK(name_of(lower) == QStringLiteral("Lower thirds"));
+
+    // Picking another keeps it, on the stack it was typed on.
+    QQuickItem* label = visible_text_under(sheet, name_of(other));
+    REQUIRE(label != nullptr);
+    click(ui.window(), centre_of(label));
+    CHECK(state->property("shownStackId").toString() == other);
+    CHECK(wait_until([&] { return name_of(lower) == QStringLiteral("Kids"); }, 5000));
+    CHECK(name_of(other) == stacks.front().toMap().value(QStringLiteral("name")).toString());
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys picking one",
+          "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto* controller = facade.library_show().stacks();
+    REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    REQUIRE(controller->addStack(QStringLiteral("Logos")).isEmpty());
+    const auto names = [controller] {
+        QStringList out;
+        for (const QVariant& s : controller->stacks()) {
+            out.push_back(s.toMap().value(QStringLiteral("name")).toString());
         }
+        return out;
+    };
+    const QStringList before = names();  // back to front
+    REQUIRE(before.size() == 3);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
+    REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
+    auto* sheet = qobject_cast<QQuickItem*>(dialog);
+    QObject* state = need_qml_object(dialog, "SettingsStacksState");
+    auto* stage = qobject_cast<QQuickItem*>(need_qml_object(dialog, "SettingsStackStage"));
+    REQUIRE(stage != nullptr);
+    const auto picked = [&] {
+        return call(state, "stackName", state->property("shownStackId")).toString();
+    };
+
+    // The back one dragged up past both, to the front.
+    QQuickItem* back = visible_text_under(stage, before.front());
+    REQUIRE(back != nullptr);
+    const QPoint from = centre_of(back);
+    const int step = qRound(stage->property("step").toReal());
+    REQUIRE(step > 0);
+    QTest::mousePress(ui.window(), Qt::LeftButton, {}, from);
+    QTest::mouseMove(ui.window(), from - QPoint(0, step));
+    QTest::mouseMove(ui.window(), from - QPoint(0, 2 * step));
+    // Nothing moves until it is let go.
+    CHECK(names() == before);
+    CHECK_FALSE(stage->property("dragId").toString().isEmpty());
+    QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, from - QPoint(0, 2 * step));
+    QStringList expected = before;
+    expected.move(0, 2);
+    CHECK(names() == expected);
+    CHECK(stage->property("dragId").toString().isEmpty());
+    CHECK(picked() == before.front());
+
+    // A press that goes nowhere only picks.
+    // (Once the layers have settled: the one now at the back is where the
+    // dragged one was.)
+    REQUIRE(wait_until(
+        [&] {
+            return std::abs(centre_of(visible_text_under(stage, expected.at(0))).y() - from.y()) <= 1;
+        },
+        5000));
+    click(ui.window(), centre_of(visible_text_under(stage, expected.at(0))));
+    CHECK(names() == expected);
+    CHECK(picked() == expected.at(0));
+
+    // From the label picked, Up picks the next one forward and Home the front.
+    for (QQuickItem* item : visible_items_of(sheet, "QQuickItem")) {
+        if (item->objectName() == QStringLiteral("stackLabel") && item->property("isPicked").toBool())
+            item->forceActiveFocus(Qt::TabFocusReason);
     }
-    CHECK(name == QStringLiteral("Kids"));
+    QTest::keyClick(ui.window(), Qt::Key_Up);
+    CHECK(picked() == expected.at(1));
+    QTest::keyClick(ui.window(), Qt::Key_Home);
+    CHECK(picked() == expected.at(2));
+    QTest::keyClick(ui.window(), Qt::Key_Down);
+    CHECK(picked() == expected.at(1));
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the stack picked",
+          "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto* controller = facade.library_show().stacks();
+    REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    const QString lower = controller->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto on = [controller] {
+        return controller->stackTypeDefaults().value(QStringLiteral("bible")).toString();
+    };
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
+    REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
+    auto* sheet = qobject_cast<QQuickItem*>(dialog);
+    const auto field = [sheet] { return visible_named(sheet, QStringLiteral("stackReceives")); };
+    // Lower thirds, the front one, receives nothing.
+    REQUIRE(field() != nullptr);
+    CHECK(field()->property("text").toString() == QStringLiteral("Nothing"));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(field())));
+    REQUIRE(wait_until([&] { return field()->property("menuOpen").toBool(); }, 5000));
+
+    // Ticked, it comes here, and the list stays open; unticked, it goes back.
+    const auto tick = [&] {
+        for (QQuickItem* item : visible_qml_items_of(ui.window()->contentItem(), "MenuItemRow")) {
+            if (item->property("label").toString() == QStringLiteral("Bibles"))
+                return item;
+        }
+        return static_cast<QQuickItem*>(nullptr);
+    };
+    REQUIRE(tick() != nullptr);
+    click(ui.window(), centre_of(tick()));
+    CHECK(on() == lower);
+    CHECK(field()->property("text").toString() == QStringLiteral("Bibles"));
+    REQUIRE(tick() != nullptr);
+    click(ui.window(), centre_of(tick()));
+    CHECK(on() == QStringLiteral("main"));
     ui.check_no_warnings();
 }
 
