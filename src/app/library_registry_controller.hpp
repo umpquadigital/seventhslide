@@ -91,9 +91,6 @@ signals:
     /// Library ``id`` is off the list: whoever keeps anything for it on this
     /// computer forgets it.
     void libraryRemoved(const QString& id);
-    /// Opening another library changes the profile set; the facade relays
-    /// this to the profile controller.
-    void profilesChanged();
     void errorOccurred(const QString& message);
     /// One library has closed and another is about to open: anything that
     /// caches the outgoing library's media lets go of it.

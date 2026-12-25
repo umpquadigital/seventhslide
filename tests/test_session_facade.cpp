@@ -33,6 +33,7 @@
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
+#include <QStringList>
 #include <QTest>
 
 #include <algorithm>
@@ -1358,6 +1359,35 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
     // And the registry on disk agrees, so the next launch is fine too.
     LibrariesFacade restarted(data_dir);
     REQUIRE(restarted.libraries()->activeLibraryId() == QStringLiteral("default"));
+}
+
+TEST_CASE("A library switch tells of the profiles of the library it ends in", "[app][library]")
+{
+    const seventhslide::test::TempDir tmp;
+    QStringList told;  // the profile in use at each tell
+    LibrariesFacade facade(tmp.path);
+    auto* profiles = facade.profiles();
+    // Every library's first profile has the same name, so this one gets its own.
+    const auto first_name = profiles->activeProfileName();
+    REQUIRE(profiles->renameProfile(profiles->activeProfileId(), QStringLiteral("Sunday")).isEmpty());
+    REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
+    QObject::connect(profiles, &seventhslide::app::ProfileController::profilesChanged,
+                     [&] { told << profiles->activeProfileName(); });
+
+    SECTION("the one asked for")
+    {
+        REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+        CHECK(told == QStringList{first_name});
+    }
+    SECTION("the one before, when the other will not open")
+    {
+        run_sql(facade.open_library().registry()->find("kids")->database_file(),
+                {"CREATE TABLE notes(text TEXT)"});
+        REQUIRE_FALSE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+        // Told first of none, while no library is open.
+        REQUIRE_FALSE(told.isEmpty());
+        CHECK(told.last() == QStringLiteral("Sunday"));
+    }
 }
 
 TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]")
