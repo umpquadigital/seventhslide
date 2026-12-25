@@ -28,9 +28,13 @@ test('a tab shows for each stack live, from the first, and the device follows wh
   await expect(remote.stackTabs).toHaveCount(0);
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.stackTabs).toHaveText(['Main']);
+  // A row's stack is marked while more than one stack is up.
+  const stackMark = remote.serviceRow('John 3:16-17').locator('.svc-mark-img');
+  await expect(stackMark).toHaveCount(0);
   await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveText(['Main', 'Lower thirds']);
+  await expect(stackMark).toHaveCount(1);
   // Sending the reading to Lower thirds took this device's tab there.
   await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
   await expect(remote.lines.first()).toContainText('For God so loved the world');

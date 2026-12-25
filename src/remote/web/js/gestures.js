@@ -8,7 +8,7 @@ let activatedByClick = null;
    double-click already played (the row was selected), the second does not
    play again. The browser's click count (``e.detail``) names the gesture; it
    survives the row being drawn again between the clicks, which a patch
-   arriving between them does. ``key`` names the row. */
+   arriving between them may do. ``key`` names the row. */
 export function selectOrActivate(e, key, isSelected, select, activate) {
   if (e.detail >= 2) {
     if (e.detail === 2 && activatedByClick !== key) activate();
