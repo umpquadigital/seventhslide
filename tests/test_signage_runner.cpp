@@ -346,11 +346,6 @@ TEST_CASE("An entry in trouble for ten seconds fails: it is reported and its tur
     show.looping = {show.main};
     show.entries = {make(1, "web", {{"url", "https://example.invalid/"}}, 0),
                     make(2, "song", song_data(1), 8 * k_second)};
-    show.session.set_stacks(show.session.stack_defs(), [&] {
-        auto d = show.session.type_defaults();
-        d.for_type("web") = show.main;
-        return d;
-    }());
     show.trouble = [&](std::string_view stack) {
         return stack == show.main && show.on(show.main) == 1;
     };

@@ -49,7 +49,7 @@ std::string make_program(OnNetwork& net, const std::string& name)
     return program.uid;
 }
 
-/// The church's row of program ``uid``.
+/// The row of program ``uid`` in ``db``; 0 when it is not there.
 std::int64_t row_of_program(seventhslide::db::Database& db, const std::string& uid)
 {
     for (const auto& row : seventhslide::db::SignageRepository(db).list_programs()) {

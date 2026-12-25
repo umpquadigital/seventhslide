@@ -61,6 +61,17 @@ inline nlohmann::json join(seventhslide::machine::Machine& machine, const std::s
     return *reply;
 }
 
+/// ``host`` joins ``church``'s library as an editor and is in step with it.
+inline void edit_at(link_fixture::Computer& church, server_fixture::ServerHost& host, const crypto::SigningKey& admin)
+{
+    REQUIRE(host.join(church.members().invite(sync::Role::Editor, link_fixture::k_expires, admin, {},
+                                              sync::ComputerAddress{church.me.machine, church.key(), {}}))
+                ["ok"]
+            == true);
+    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
+    REQUIRE(server_fixture::settle_all({&church}, host));
+}
+
 /// The machine's row in ``db``'s library, if it has one.
 inline std::optional<seventhslide::model::SignageMachine> row_of(seventhslide::db::Database& db, const std::string& machine)
 {
@@ -84,20 +95,15 @@ struct OnNetwork {
                        link::AutoSender::Waits auto_send = {.settle_ms = 500, .stand_in_ms = 500})
         : host(true, auto_send), founded(link_fixture::put_online(church))
     {
-        using sync::Role;
-        REQUIRE(host.join(church.members().invite(Role::Editor, link_fixture::k_expires, founded.admin, {},
-                                                  sync::ComputerAddress{church.me.machine, church.key(), {}}))
-                    ["ok"]
-                == true);
-        church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
-        REQUIRE(server_fixture::settle_all({&church}, host));
+        edit_at(church, host, founded.admin);
         auto options = options_in(dir.path / "machine", &hardware);
         options.player = player;
         options.updates = std::move(updates);
         machine = std::make_unique<machine::Machine>(std::move(options));
         host->discovery()->set_targets({{QHostAddress::LocalHost, machine->node().discovery()->port()}});
         machine->node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
-        const auto reply = join(*machine, church.members().invite(Role::Signage, link_fixture::k_expires, founded.admin));
+        const auto reply =
+            join(*machine, church.members().invite(sync::Role::Signage, link_fixture::k_expires, founded.admin));
         INFO(reply.dump());
         REQUIRE(reply.value("ok", false));
         REQUIRE(seventhslide::test::wait_until([&] { return host->node().found_machines(uid()).contains(id()); },
