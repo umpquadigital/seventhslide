@@ -115,7 +115,7 @@ public:
     /// Every codec, with no encoder named: the machine's are not known here.
     [[nodiscard]] QVariantList streamCodecs() const override;
     /// A picture with no width (``sizeOptions``) in a usual output's shape.
-    [[nodiscard]] QVariantMap streamRates(const QString& dest_id, int width, int height) const override;
+    [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
     /// Each usual height, in the shape of whichever output drives it.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
     /// One of the machine's sound outputs, or "".

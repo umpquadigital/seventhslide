@@ -88,7 +88,7 @@ public:
     /// Empty while this computer's encoders are being tried, on a worker
     /// (opening one can take a second).
     [[nodiscard]] QVariantList streamCodecs() const override;
-    [[nodiscard]] QVariantMap streamRates(const QString& dest_id, int width, int height) const override;
+    [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
     /// The output's size, then each usual height under it in the output's
     /// shape.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;

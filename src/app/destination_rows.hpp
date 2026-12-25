@@ -45,10 +45,6 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// this computer's encoders have been tried (stream::known_encoders): it
 /// never waits for that.
 [[nodiscard]] QVariantList stream_codec_rows();
-/// What ``settings`` streams at for a picture ``size``, ``frame_rate`` times a
-/// second: {auto (the bitrate Automatic picks, kb/s)}.
-[[nodiscard]] QVariantMap stream_bitrate_row(const stream::StreamSettings& settings, QSize size,
-                                             double frame_rate);
 
 /// Every kind, in the order the "add destination" menu lists them.
 inline constexpr std::array<render::DestinationKind, 7> k_destination_menu_kinds{
