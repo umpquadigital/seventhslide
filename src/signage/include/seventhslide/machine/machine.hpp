@@ -163,11 +163,11 @@ struct MachineOptions {
     bool discovery = true;
     link::Discovery::Options discovery_options;
     link::Reach::Options reach_options;
-    /// What it has now (``HardwareWatch``); asked when it starts, when
+    /// What it has now (``hardware_screens``); asked when it starts, when
     /// ``refresh_hardware`` says, and every ``k_hardware_look_ms``, on this
     /// thread: its screens and NDI sources, or all of it. And, when given,
-    /// its devices (sound outputs, capture and DeckLink devices), asked off
-    /// this thread, as a listing may take a while.
+    /// its devices (``hardware_devices``: sound outputs, capture and DeckLink
+    /// devices), asked off this thread, as a listing may take a while.
     std::function<model::MachineHardware()> hardware;
     std::function<model::MachineHardware()> devices;
     /// What its platform cannot play, as an entry's content kind names it
