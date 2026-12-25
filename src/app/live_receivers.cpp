@@ -25,6 +25,14 @@ namespace {
 /// How often a receiver with no picture yet looks again at why it has none.
 constexpr int k_watch_ms = 500;
 
+/// What a receiver says of itself, from the reader it receives through.
+template<typename Reader>
+[[nodiscard]] LiveReceiver::Stats stats_of(const Reader& reader)
+{
+    const auto s = reader.stats();
+    return {s.size, s.frame_rate};
+}
+
 /// What the app's receivers share. Pictures arrive on a receiving thread;
 /// each is announced on the GUI thread (at most one announcement waiting at a
 /// time) and kept there, so the last stays when the source stops sending, or
@@ -132,11 +140,7 @@ public:
     }
 
     [[nodiscard]] audio::AudioSource* sound() override { return &receiver_->sound(); }
-    [[nodiscard]] Stats stats() const override
-    {
-        const auto s = receiver_->stats();
-        return {s.size, s.frame_rate};
-    }
+    [[nodiscard]] Stats stats() const override { return stats_of(*receiver_); }
 
 private:
     [[nodiscard]] QImage latest() const override { return receiver_->frame(); }
@@ -179,11 +183,7 @@ public:
 
     /// The same for the receiver's whole life: a stack's strip holds it.
     [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
-    [[nodiscard]] Stats stats() const override
-    {
-        const auto s = input_->stats();
-        return {s.size, s.frame_rate};
-    }
+    [[nodiscard]] Stats stats() const override { return stats_of(*input_); }
 
 private:
     [[nodiscard]] QImage latest() const override { return input_->frame(); }
@@ -228,11 +228,7 @@ public:
     /// The same for the receiver's whole life, whichever card receiver
     /// feeds it: a stack's strip holds it.
     [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
-    [[nodiscard]] Stats stats() const override
-    {
-        const auto s = receiver_->stats();
-        return {s.size, s.frame_rate};
-    }
+    [[nodiscard]] Stats stats() const override { return stats_of(*receiver_); }
 
 private:
     [[nodiscard]] QImage latest() const override { return receiver_->frame(); }
@@ -274,11 +270,7 @@ public:
     ~StreamLiveReceiver() override { input_.reset(); }
 
     [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
-    [[nodiscard]] Stats stats() const override
-    {
-        const auto s = input_->stats();
-        return {s.size, s.frame_rate};
-    }
+    [[nodiscard]] Stats stats() const override { return stats_of(*input_); }
 
 private:
     [[nodiscard]] QImage latest() const override { return input_->frame(); }
