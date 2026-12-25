@@ -570,7 +570,7 @@ TEST_CASE("Fonts come in only where the library has no face in the slot", "[free
     CHECK(kept.empty());
 }
 
-TEST_CASE("Folders that loop are refused, however long the loop", "[freeform-files]")
+TEST_CASE("Folders that loop or nest too deep are refused", "[freeform-files]")
 {
     auto m = sample_manifest();
     const auto refused = [&](std::vector<ex::BundleFolder> folders) {
@@ -587,12 +587,17 @@ TEST_CASE("Folders that loop are refused, however long the loop", "[freeform-fil
     CHECK(refused({{"a", "A", "missing"}}));
     CHECK_FALSE(refused({{"a", "A", ""}, {"b", "B", "a"}, {"c", "C", "b"}}));
 
-    // A long chain is read in one pass, not one walk per folder.
-    std::vector<ex::BundleFolder> chain;
-    for (int i = 0; i < 5000; ++i) {
-        chain.push_back({"k" + std::to_string(i), "F", i == 0 ? std::string() : "k" + std::to_string(i - 1)});
-    }
-    CHECK_FALSE(refused(chain));
+    // One inside another as deep as a file may have them, and one deeper.
+    const auto chain = [](int depth) {
+        std::vector<ex::BundleFolder> folders;
+        for (int i = 0; i < depth; ++i) {
+            folders.push_back({"k" + std::to_string(i), "F", i == 0 ? std::string() : "k" + std::to_string(i - 1)});
+        }
+        return folders;
+    };
+    CHECK_FALSE(refused(chain(ex::k_max_folder_depth)));
+    CHECK(refused(chain(ex::k_max_folder_depth + 1)));
+    CHECK(refused(chain(5000)));
 }
 
 TEST_CASE("A file that holds nothing is refused", "[freeform-files]")
