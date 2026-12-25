@@ -155,7 +155,116 @@ int ask(const SignageCommandLine& cl, const json& request)
 
 /// Run the machine started by ``cl`` until it ends; ``restart``: it is to
 /// start again once it has, and let go of its data folder.
-int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart);
+int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
+{
+    // Listens for NDI sources from here on, so the machine sees them soon
+    // after it starts, and outlives it.
+    const render::NdiFinder ndi;
+    // What plays its programs on its screens and sound outputs.
+    app::PreviewResources previews;
+    audio::AudioEngine audio;
+    // The sound devices plugged in, watched for the run. Before the host and
+    // the player, so it outlives what plays on them.
+    audio::DeviceWatch sound_devices;
+    render::OutputWindowHost host(render::OutputWindowHost::Kind::Unattended);
+    // Its sound-device destinations are found by what the watch lists, and
+    // play again when a device comes back. Told on the watch's thread, so
+    // passed to this one; the watch stops telling before the host goes.
+    host.set_device_watch(&sound_devices);
+    sound_devices.set_on_change([&host] {
+        QMetaObject::invokeMethod(&host, [&host] { host.retry_sounds(); }, Qt::QueuedConnection);
+    });
+    const auto unwatch = qScopeGuard([&sound_devices] { sound_devices.set_on_change({}); });
+    Player::Factories factories;
+    factories.live = app::live_receiver_factory();
+#ifdef SEVENTHSLIDE_HAS_WEBENGINE
+    // What pages store (sign-ins, cookies) is kept with the machine's data.
+    factories.web = app::webengine_renderer_factory(QString::fromStdString((signage_data_folder(cl) / "web").string()));
+#endif
+    Player player(previews, audio, host, std::move(factories));
+    // The mixer's clock, on its timer: no one listens at a signage machine,
+    // so Listen is off, and the outputs' sound and the videos with sound
+    // keep time by it. It stops before the player it reads goes.
+    audio.start_timer();
+    const auto clock = qScopeGuard([&audio] { audio.stop(); });
+    MachineOptions options;
+    options.player = &player;
+    options.data = signage_data_folder(cl);
+    options.port = cl.port;
+    options.name = cl.name;
+    options.hardware = [&ndi] { return hardware_screens(ndi); };
+    options.devices = hardware_devices;
+#ifndef SEVENTHSLIDE_HAS_WEBENGINE
+    options.cannot.emplace_back("web");
+#endif
+    const auto parsed = update::parse_version(version_string());
+    const auto running = parsed.value_or(update::Version{});
+    options.updates.running = running;
+    // A build of no release's version cannot tell what is newer.
+    if (parsed && update_check_enabled()) {
+        options.updates.package_file = package_file();
+    }
+    options.updates.key = update::release_key();
+    options.updates.releases_url = QUrl(QString::fromLatin1(app::AppUpdater::k_releases_url));
+    options.updates.repository = app::AppUpdater::repository();
+    options.updates.file_url = [](const update::Version& version, std::string_view name) {
+        return QUrl(QString::fromStdString(
+            update::release_file_url(app::AppUpdater::repository(), version, name)));
+    };
+#ifdef Q_OS_LINUX
+    ServiceInstaller installer(running);
+    options.updates.installer = &installer;
+#endif
+    std::unique_ptr<Machine> machine;
+    try {
+        machine = std::make_unique<Machine>(std::move(options));
+    } catch (const std::exception& ex) {
+        std::cerr << ex.what() << '\n';
+        return 1;
+    }
+    // mpv readies its libraries on the thread that makes its cores, so the
+    // first video starts as soon as later ones do. Not before this one has the
+    // data folder and is to run: nothing waits for that thread.
+    render::MpvMediaPlayer::warm_up();
+    // Asked by its command, it ends as when the system asks.
+    QObject::connect(machine.get(), &Machine::quit_asked, &app, &QCoreApplication::quit, Qt::QueuedConnection);
+    // Updated, it ends, and the service that keeps it running starts the new
+    // version.
+    QObject::connect(machine.get(), &Machine::updated, &app, &QCoreApplication::quit, Qt::QueuedConnection);
+    // A screen plugged in or taken away is said at once.
+    QObject::connect(&app, &QGuiApplication::screenAdded, machine.get(), &Machine::refresh_hardware);
+    QObject::connect(&app, &QGuiApplication::screenRemoved, machine.get(), &Machine::refresh_hardware);
+    MachineController controller(*machine);
+
+    QQmlApplicationEngine engine;
+    // The controls' glyphs: the one provider of the operator's its screens use.
+    engine.addImageProvider(QStringLiteral("ssicon"), new app::IconImageProvider());
+    QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [](const QList<QQmlError>& errors) {
+        for (const auto& e : errors) {
+            std::cerr << "QML: " << e.toString().toStdString() << '\n';
+        }
+    });
+    engine.setInitialProperties({{QStringLiteral("machine"), QVariant::fromValue(&controller)}});
+    engine.loadFromModule("SeventhSlide.Signage", "SignageWindow");
+    if (engine.rootObjects().isEmpty()) {
+        std::cerr << "The signage machine's screen could not be shown.\n";
+        return 1;
+    }
+    // The status screen over the outputs on its screen, each time it opens.
+    if (auto* status_window = engine.rootObjects().front()->property("statusScreenWindow").value<QWindow*>()) {
+        QObject::connect(status_window, &QWindow::visibleChanged, status_window, [status_window](bool shown) {
+            if (shown) {
+                render::keep_above_outputs(*status_window);
+            }
+        });
+    }
+    // A service stopping it, or Ctrl+C: it puts everything away, as when it
+    // restarts.
+    platform::quit_on_signals();
+    const int status = QGuiApplication::exec();
+    restart = controller.restart_asked();
+    return status;
+}
 
 }  // namespace
 
@@ -269,120 +378,5 @@ int run(int argc, char** argv)
     }
     return status;
 }
-
-namespace {
-
-int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
-{
-    // Listens for NDI sources from here on, so the machine sees them soon
-    // after it starts, and outlives it.
-    const render::NdiFinder ndi;
-    // What plays its programs on its screens and sound outputs.
-    app::PreviewResources previews;
-    audio::AudioEngine audio;
-    // The sound devices plugged in, watched for the run. Before the host and
-    // the player, so it outlives what plays on them.
-    audio::DeviceWatch sound_devices;
-    render::OutputWindowHost host(render::OutputWindowHost::Kind::Unattended);
-    // Its sound-device destinations are found by what the watch lists, and
-    // play again when a device comes back. Told on the watch's thread, so
-    // passed to this one; the watch stops telling before the host goes.
-    host.set_device_watch(&sound_devices);
-    sound_devices.set_on_change([&host] {
-        QMetaObject::invokeMethod(&host, [&host] { host.retry_sounds(); }, Qt::QueuedConnection);
-    });
-    const auto unwatch = qScopeGuard([&sound_devices] { sound_devices.set_on_change({}); });
-    Player::Factories factories;
-    factories.live = app::live_receiver_factory();
-#ifdef SEVENTHSLIDE_HAS_WEBENGINE
-    // What pages store (sign-ins, cookies) is kept with the machine's data.
-    factories.web = app::webengine_renderer_factory(QString::fromStdString((signage_data_folder(cl) / "web").string()));
-#endif
-    Player player(previews, audio, host, std::move(factories));
-    // The mixer's clock, on its timer: no one listens at a signage machine,
-    // so Listen is off, and the outputs' sound and the videos with sound
-    // keep time by it. It stops before the player it reads goes.
-    audio.start_timer();
-    const auto clock = qScopeGuard([&audio] { audio.stop(); });
-    MachineOptions options;
-    options.player = &player;
-    options.data = signage_data_folder(cl);
-    options.port = cl.port;
-    options.name = cl.name;
-    options.hardware = [&ndi] { return hardware_screens(ndi); };
-    options.devices = hardware_devices;
-#ifndef SEVENTHSLIDE_HAS_WEBENGINE
-    options.cannot.emplace_back("web");
-#endif
-    const auto parsed = update::parse_version(version_string());
-    const auto running = parsed.value_or(update::Version{});
-    options.updates.running = running;
-    // A build of no release's version cannot tell what is newer.
-    if (parsed && update_check_enabled()) {
-        options.updates.package_file = package_file();
-    }
-    options.updates.key = update::release_key();
-    options.updates.releases_url = QUrl(QString::fromLatin1(app::AppUpdater::k_releases_url));
-    options.updates.repository = app::AppUpdater::repository();
-    options.updates.file_url = [](const update::Version& version, std::string_view name) {
-        return QUrl(QString::fromStdString(
-            update::release_file_url(app::AppUpdater::repository(), version, name)));
-    };
-#ifdef Q_OS_LINUX
-    ServiceInstaller installer(running);
-    options.updates.installer = &installer;
-#endif
-    std::unique_ptr<Machine> machine;
-    try {
-        machine = std::make_unique<Machine>(std::move(options));
-    } catch (const std::exception& ex) {
-        std::cerr << ex.what() << '\n';
-        return 1;
-    }
-    // mpv readies its libraries on the thread that makes its cores, so the
-    // first video starts as soon as later ones do. Not before this one has the
-    // data folder and is to run: nothing waits for that thread.
-    render::MpvMediaPlayer::warm_up();
-    // Asked by its command, it ends as when the system asks.
-    QObject::connect(machine.get(), &Machine::quit_asked, &app, &QCoreApplication::quit, Qt::QueuedConnection);
-    // Updated, it ends, and the service that keeps it running starts the new
-    // version.
-    QObject::connect(machine.get(), &Machine::updated, &app, &QCoreApplication::quit, Qt::QueuedConnection);
-    // A screen plugged in or taken away is said at once.
-    QObject::connect(&app, &QGuiApplication::screenAdded, machine.get(), &Machine::refresh_hardware);
-    QObject::connect(&app, &QGuiApplication::screenRemoved, machine.get(), &Machine::refresh_hardware);
-    MachineController controller(*machine);
-
-    QQmlApplicationEngine engine;
-    // The controls' glyphs: the one provider of the operator's its screens use.
-    engine.addImageProvider(QStringLiteral("ssicon"), new app::IconImageProvider());
-    QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [](const QList<QQmlError>& errors) {
-        for (const auto& e : errors) {
-            std::cerr << "QML: " << e.toString().toStdString() << '\n';
-        }
-    });
-    engine.setInitialProperties({{QStringLiteral("machine"), QVariant::fromValue(&controller)}});
-    engine.loadFromModule("SeventhSlide.Signage", "SignageWindow");
-    if (engine.rootObjects().isEmpty()) {
-        std::cerr << "The signage machine's screen could not be shown.\n";
-        return 1;
-    }
-    // The status screen over the outputs on its screen, each time it opens.
-    if (auto* status_window = engine.rootObjects().front()->property("statusScreenWindow").value<QWindow*>()) {
-        QObject::connect(status_window, &QWindow::visibleChanged, status_window, [status_window](bool shown) {
-            if (shown) {
-                render::keep_above_outputs(*status_window);
-            }
-        });
-    }
-    // A service stopping it, or Ctrl+C: it puts everything away, as when it
-    // restarts.
-    platform::quit_on_signals();
-    const int status = QGuiApplication::exec();
-    restart = controller.restart_asked();
-    return status;
-}
-
-}  // namespace
 
 }  // namespace seventhslide::machine
