@@ -23,21 +23,20 @@ namespace seventhslide::app {
 namespace {
 
 /// Target key -> the display name of the output a live ``kind`` destination
-/// on it shows.
-[[nodiscard]] QHash<QString, QString> assigned_outputs(const render::OutputWindowHost& host,
+/// on it shows; none with no host.
+[[nodiscard]] QHash<QString, QString> assigned_outputs(const render::OutputWindowHost* host,
                                                        render::DestinationKind kind)
 {
     QHash<QString, QString> out;
-    const auto live = host.live_targets(kind);
+    if (host == nullptr) {
+        return out;
+    }
+    const auto live = host->live_targets(kind);
     for (auto it = live.cbegin(); it != live.cend(); ++it) {
-        out.insert(it.key(), host.registry().output_label(it.value()));
+        out.insert(it.key(), host->registry().output_label(it.value()));
     }
     return out;
 }
-
-}  // namespace
-
-namespace {
 
 /// Each "srt://address:port" a receiver on the local network can open.
 [[nodiscard]] QStringList reach_addresses(int port)
@@ -443,51 +442,38 @@ QVariantList display_rows(const render::OutputWindowHost& host)
     const auto open = host.open_screens();
     QVariantList out;
     for (const auto& s : render::DeviceCatalog::screens()) {
-        QVariantMap m;
-        m.insert(QStringLiteral("key"), s.key);
-        m.insert(QStringLiteral("label"), s.label);
-        const auto it = open.constFind(s.key);
-        m.insert(QStringLiteral("assignedOutput"),
-                 it != open.cend() ? host.registry().output_label(it.value()) : QString{});
-        out.push_back(m);
+        out.push_back(QVariantMap{
+            {QStringLiteral("key"), s.key},
+            {QStringLiteral("label"), s.label},
+            {QStringLiteral("assignedOutput"),
+             open.contains(s.key) ? host.registry().output_label(open.value(s.key)) : QString{}}});
     }
     return out;
 }
 
 QVariantList virtual_camera_rows(const render::OutputWindowHost* host)
 {
-    const auto assigned = host != nullptr
-                              ? assigned_outputs(*host, render::DestinationKind::Vcam)
-                              : QHash<QString, QString>{};
+    const auto assigned = assigned_outputs(host, render::DestinationKind::Vcam);
     QVariantList out;
     for (const auto& info : render::list_virtual_camera_devices()) {
-        QVariantMap m;
-        m.insert(QStringLiteral("key"), info.path);
-        m.insert(QStringLiteral("label"), info.label);
-        if (host != nullptr) {
-            m.insert(QStringLiteral("assignedOutput"), assigned.value(info.path, QString{}));
-        }
-        out.push_back(m);
+        out.push_back(QVariantMap{{QStringLiteral("key"), info.path},
+                                  {QStringLiteral("label"), info.label},
+                                  {QStringLiteral("assignedOutput"), assigned.value(info.path)}});
     }
     return out;
 }
 
 QVariantList blackmagic_device_rows(const render::OutputWindowHost* host)
 {
-    const auto assigned = host != nullptr
-                              ? assigned_outputs(*host, render::DestinationKind::Bmd)
-                              : QHash<QString, QString>{};
+    const auto assigned = assigned_outputs(host, render::DestinationKind::Bmd);
     QVariantList out;
     for (const auto& d : render::bmd_list_devices()) {
-        QVariantMap m;
-        m.insert(QStringLiteral("key"), d.id);
-        m.insert(QStringLiteral("label"), d.label);
-        m.insert(QStringLiteral("supportsInternalKeying"), d.supports_internal_key);
-        m.insert(QStringLiteral("supportsExternalKeying"), d.supports_external_key);
-        if (host != nullptr) {
-            m.insert(QStringLiteral("assignedOutput"), assigned.value(d.id, QString{}));
-        }
-        out.push_back(m);
+        out.push_back(QVariantMap{
+            {QStringLiteral("key"), d.id},
+            {QStringLiteral("label"), d.label},
+            {QStringLiteral("supportsInternalKeying"), d.supports_internal_key},
+            {QStringLiteral("supportsExternalKeying"), d.supports_external_key},
+            {QStringLiteral("assignedOutput"), assigned.value(d.id)}});
     }
     return out;
 }
@@ -496,11 +482,9 @@ QVariantList blackmagic_mode_rows(const QString& device_id)
 {
     QVariantList out;
     for (const auto& mode : render::bmd_list_display_modes(device_id)) {
-        QVariantMap m;
-        m.insert(QStringLiteral("key"), mode.key);
-        m.insert(QStringLiteral("name"), mode.name);
-        m.insert(QStringLiteral("canKey"), mode.can_key);
-        out.push_back(m);
+        out.push_back(QVariantMap{{QStringLiteral("key"), mode.key},
+                                  {QStringLiteral("name"), mode.name},
+                                  {QStringLiteral("canKey"), mode.can_key}});
     }
     return out;
 }
@@ -508,29 +492,21 @@ QVariantList blackmagic_mode_rows(const QString& device_id)
 QVariantMap ndi_runtime_row()
 {
     const bool available = render::ndi_runtime_available();
-    QVariantMap m;
-    m.insert(QStringLiteral("available"), available);
-    m.insert(QStringLiteral("version"), render::ndi_runtime_version());
-    m.insert(QStringLiteral("message"), available ? QString{} : render::ndi_missing_message());
-    return m;
+    return {{QStringLiteral("available"), available},
+            {QStringLiteral("version"), render::ndi_runtime_version()},
+            {QStringLiteral("message"), available ? QString{} : render::ndi_missing_message()}};
 }
 
 QVariantMap bmd_runtime_row()
 {
     const bool available = render::bmd_runtime_available();
-    const int devices = available ? int(render::bmd_list_devices().size()) : 0;
-    QVariantMap m;
-    m.insert(QStringLiteral("available"), available);
-    m.insert(QStringLiteral("installed"),
-             render::bmd_runtime_state() != render::BmdDriverState::Missing);
-    if (!available) {
-        m.insert(QStringLiteral("message"), render::bmd_missing_message());
-    } else if (devices == 0) {
-        m.insert(QStringLiteral("message"), render::bmd_no_device_message());
-    } else {
-        m.insert(QStringLiteral("message"), QString{});
-    }
-    return m;
+    const bool no_device = available && render::bmd_list_devices().empty();
+    return {{QStringLiteral("available"), available},
+            {QStringLiteral("installed"),
+             render::bmd_runtime_state() != render::BmdDriverState::Missing},
+            {QStringLiteral("message"), !available  ? render::bmd_missing_message()
+                                        : no_device ? render::bmd_no_device_message()
+                                                    : QString{}}};
 }
 
 namespace {

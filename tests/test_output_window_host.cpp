@@ -626,7 +626,7 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).isEmpty());
 }
 
-TEST_CASE("Device rows name the output using each device only with a host", "[render][vcam][bmd]")
+TEST_CASE("Device rows always say which output uses each device, and none with no host", "[render][vcam][bmd]")
 {
     seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
@@ -639,7 +639,8 @@ TEST_CASE("Device rows name the output using each device only with a host", "[re
     REQUIRE(without.size() == with_host.size());
     for (qsizetype i = 0; i < without.size(); ++i) {
         CHECK(with_host[i].toMap().contains(key));
-        CHECK_FALSE(without[i].toMap().contains(key));
+        REQUIRE(without[i].toMap().contains(key));
+        CHECK(without[i].toMap().value(key).toString().isEmpty());
         CHECK(without[i].toMap().value(QStringLiteral("key")).toString()
               == cameras[static_cast<std::size_t>(i)].path);
     }
@@ -648,7 +649,8 @@ TEST_CASE("Device rows name the output using each device only with a host", "[re
     const auto bmd = seventhslide::app::blackmagic_device_rows(nullptr);
     REQUIRE(bmd.size() == static_cast<qsizetype>(cards.size()));
     for (const auto& row : bmd) {
-        CHECK_FALSE(row.toMap().contains(key));
+        REQUIRE(row.toMap().contains(key));
+        CHECK(row.toMap().value(key).toString().isEmpty());
     }
     for (const auto& row : seventhslide::app::blackmagic_device_rows(&host)) {
         CHECK(row.toMap().contains(key));
