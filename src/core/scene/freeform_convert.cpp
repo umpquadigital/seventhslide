@@ -463,7 +463,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
     // ``normalize`` below keeps only the marks that part a verse from its
     // repeat; a change of label parts them by itself.
 
-    const auto mode = scene_mode_from_build_kind(built.kind);
+    const auto mode = bible ? SceneMode::Bible : SceneMode::Song;
 
     for (const auto& rt : built.outputs) {
         freeform::Deck deck;

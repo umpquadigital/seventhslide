@@ -38,7 +38,6 @@ using seventhslide::model::ThemeEntry;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
-using seventhslide::scene::scene_mode_from_build_kind;
 using seventhslide::build::BuildKind;
 using seventhslide::session::PlayerController;
 using seventhslide::session::Session;
@@ -127,14 +126,6 @@ OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main"
 }
 
 }  // namespace
-
-TEST_CASE("scene_mode_from_build_kind maps kinds", "[scene]")
-{
-    REQUIRE(scene_mode_from_build_kind(BuildKind::Song) == SceneMode::Song);
-    REQUIRE(scene_mode_from_build_kind(BuildKind::Bible) == SceneMode::Bible);
-    REQUIRE(scene_mode_from_build_kind(BuildKind::Freeform) == SceneMode::Freeform);
-    REQUIRE(scene_mode_from_build_kind(BuildKind::Empty) == SceneMode::Empty);
-}
 
 TEST_CASE("build_scene_frame resolves the clock per design context", "[scene][clock]")
 {
@@ -726,7 +717,7 @@ TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
     REQUIRE(built.outputs.size() == 1);
     const auto frame = build_scene_frame(
         frame_request(built.outputs[0], in.outputs, player, {},
-                      scene_mode_from_build_kind(built.kind), nullptr));
+                      SceneMode::Freeform, nullptr));
     REQUIRE(frame.mode == SceneMode::Freeform);
     REQUIRE_FALSE(frame.text.has_value());
     // Freeform text is an object, so it stacks by z with shapes and images.

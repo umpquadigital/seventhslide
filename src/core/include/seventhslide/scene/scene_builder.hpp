@@ -81,8 +81,6 @@ struct SceneFrameRequest {
     bool keep_live_tokens = false;
 };
 
-[[nodiscard]] SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept;
-
 /// What a design preview says in the box of a picture element with no picture
 /// chosen, sized for ``canvas``.
 struct PictureStandIn {
