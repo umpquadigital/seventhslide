@@ -155,7 +155,7 @@ and FFmpeg to `CMAKE_PREFIX_PATH`.
 - `linux-asan`: the core, media, remote and sync tests, the remote's app side
   and the window with sync on, under AddressSanitizer and UBSan (with
   `float-cast-overflow`), in `build-asan`.
-- `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg`,
+- `ubuntu-26.04-deb`, `ubuntu-24.04-deb`, `fedora-rpm`, `macos-dmg`,
   `windows-exe`: release packages, in `build-package`. All but `windows-exe`
   need Qt WebEngine.
 
@@ -314,8 +314,8 @@ the newest one.
 
 | File | Built with |
 | ---- | ---------- |
-| `seventhslide-ubuntu-24.04-amd64.deb` | `ubuntu-24.04-deb` preset; bundles Qt in `/opt/seventhslide` |
 | `seventhslide-ubuntu-26.04-amd64.deb` | `ubuntu-26.04-deb` preset; uses Ubuntu's Qt and FFmpeg |
+| `seventhslide-ubuntu-24.04-amd64.deb` | `ubuntu-24.04-deb` preset; bundles Qt in `/opt/seventhslide` |
 | `seventhslide-fedora-<N>-x86_64.rpm` | `fedora-rpm` preset, for the two newest Fedora releases |
 | `SeventhSlide-macOS-arm64.dmg` | `macos-dmg` preset and the `macos_app` target |
 | `SeventhSlide-Windows-x64-Setup.exe` | `windows-exe` preset (MSYS2), `packaging/windows/deploy.sh` and Inno Setup |
