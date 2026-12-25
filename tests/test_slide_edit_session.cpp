@@ -136,11 +136,15 @@ int song_transition_ms(SlideEditSession* edit)
         .toInt();
 }
 
-/// Undo then Redo: the edit just made is back as it was made.
-void undo_redo(SlideEditSession* edit)
+/// Undo then Redo the last ``edits`` edits: they are back as they were made.
+void undo_redo(SlideEditSession* edit, int edits = 1)
 {
-    REQUIRE(edit->undo().isEmpty());
-    REQUIRE(edit->redo().isEmpty());
+    for (int i = 0; i < edits; ++i) {
+        REQUIRE(edit->undo().isEmpty());
+    }
+    for (int i = 0; i < edits; ++i) {
+        REQUIRE(edit->redo().isEmpty());
+    }
 }
 
 /// A theme as the library keeps it once saved: everything but its id and
@@ -644,8 +648,11 @@ TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", 
     CHECK(edit->objects()->setText(QStringLiteral("gone"), QStringLiteral("Hi"), false, false, false)
           == QStringLiteral("That object is no longer on the slide."));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    const int revision = edit->revision();
     CHECK(edit->objects()->applyTextAttrs({{QStringLiteral("bold"), true}})
           == QStringLiteral("Only a theme's text box takes a style for the whole box."));
+    CHECK(edit->revision() == revision);
+    CHECK_FALSE(edit->objects()->selection().value(QStringLiteral("bold")).toBool());
 }
 
 TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with its element edits",
@@ -802,10 +809,7 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
             edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#123456"));
             edit->theme()->setContextTransition(QStringLiteral("fade"), 700);
             if (with_undo) {
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
+                undo_redo(edit, 2);
             }
             REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
             if (with_undo) {
@@ -815,12 +819,7 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
             edit->theme()->setTags({QStringLiteral("Advent"), QStringLiteral("Christmas")});
             edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
             if (with_undo) {
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
+                undo_redo(edit, 3);
             }
         };
         const auto direct = save_edited_theme(QStringLiteral("song"),
@@ -837,10 +836,7 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
             edit->theme()->setSetting(QStringLiteral("background_type"), QStringLiteral("color"));
             edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#203040"));
             if (with_undo) {
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->undo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
-                REQUIRE(edit->redo().isEmpty());
+                undo_redo(edit, 2);
             }
             REQUIRE(edit->setName(QStringLiteral("Night")).isEmpty());
             if (with_undo) {
@@ -983,20 +979,6 @@ TEST_CASE("The Fields window's new names and tokens come from the session",
           == QStringLiteral("current-verse"));
     CHECK(verses.front().toMap().value(QStringLiteral("example")).toString()
           == QStringLiteral("Verse 1"));
-}
-
-TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-    const int revision = edit->revision();
-
-    CHECK_FALSE(edit->objects()->applyTextAttrs({{QStringLiteral("bold"), true}}).isEmpty());
-    CHECK(edit->revision() == revision);
-    CHECK_FALSE(edit->objects()->selection().value(QStringLiteral("bold")).toBool());
 }
 
 TEST_CASE("A background theme copy that fails at once is reported to the caller alone",
