@@ -137,11 +137,8 @@ bool Listener::State::make_room(const QString& address)
     return true;
 }
 
-Listener::Listener(const Limits& limits,
-                   std::function<bool(const QHostAddress&)> admits,
-                   QObject* parent)
-    : QTcpServer(parent)
-    , state_(std::make_shared<State>())
+Listener::Listener(const Limits& limits, std::function<bool(const QHostAddress&)> admits)
+    : state_(std::make_shared<State>())
     , admits_(std::move(admits))
 {
     state_->limits = limits;

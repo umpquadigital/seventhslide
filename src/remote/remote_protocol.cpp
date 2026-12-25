@@ -543,13 +543,12 @@ Dispatch dispatch(IRemoteBridge& bridge,
                                     ErrorCode::UnknownCommand),
                 {}};
     }
-    const nlohmann::json effective = args.is_null() ? nlohmann::json::object() : args;
-    if (const std::string problem = validate_args(*spec, effective); !problem.empty()) {
+    if (const std::string problem = validate_args(*spec, args); !problem.empty()) {
         return {CommandResult::fail(problem, ErrorCode::InvalidArgs), {}};
     }
     CommandResult result;
     try {
-        result = bridge.invoke(spec->command, effective, view);
+        result = bridge.invoke(spec->command, args, view);
     } catch (const std::exception& ex) {
         // The client is told in plain words; a database's own stay in the log.
         log_failure(std::string(spec->name).c_str());
