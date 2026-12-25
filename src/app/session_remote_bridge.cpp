@@ -164,9 +164,9 @@ nlohmann::json content_name(model::ContentKind kind)
 
 /// Line ``line``'s label, whole (the line model cuts a long one short, for
 /// the console's narrow column); null for none.
-nlohmann::json line_label(const session::PlayerController& player, int line)
+nlohmann::json line_label(const session::StackRuntime& st, int line)
 {
-    const auto& labels = player.all_line_labels();
+    const auto& labels = st.last_build().player.all_line_labels;
     const auto at = static_cast<std::size_t>(line);
     return at < labels.size() ? or_null(labels[at]) : nlohmann::json();
 }
@@ -483,7 +483,7 @@ nlohmann::json SessionRemoteBridge::slide_text(const SideView& side, int ahead) 
         if (found) {
             text += '\n';
         } else {
-            label = line_label(st->player(), line);
+            label = line_label(*st, line);
         }
         found = true;
         text += line_text(*side.lines(), line);
@@ -517,7 +517,7 @@ nlohmann::json SessionRemoteBridge::side_lines(const SideView& side) const
         const int count = st->image_mode_active() ? 0 : player.total_lines();
         for (int line = 0; line < count; ++line) {
             lines.push_back({{"text", line_text(*side.lines(), line)},
-                             {"label", line_label(player, line)}});
+                             {"label", line_label(*st, line)}});
             next.push_back(or_null(player.find_next_change_line(line, +1).value_or(-1)));
             previous.push_back(
                 or_null(line > 0 ? player.find_next_change_line(line, -1).value_or(0) : -1));
@@ -608,7 +608,7 @@ nlohmann::json SessionRemoteBridge::event_data(const ShowEvent& event) const
                 {"line", line},
                 {"step", side_step(st)},
                 {"label",
-                 st.image_mode_active() ? nlohmann::json() : line_label(st.player(), line)}};
+                 st.image_mode_active() ? nlohmann::json() : line_label(st, line)}};
     }
     case Event::StackCleared:
         return {{"stack", event.stack},

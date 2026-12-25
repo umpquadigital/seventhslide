@@ -27,15 +27,10 @@ void PlayerController::set_line_cursor(int line_index)
     }
 }
 
-void PlayerController::reset_maps(std::vector<OutputNavState> outputs,
-                                  int total_lines,
-                                  std::vector<std::string> all_lines,
-                                  std::vector<std::string> all_line_labels)
+void PlayerController::reset_maps(std::vector<OutputNavState> outputs, int total_lines)
 {
     outputs_ = std::move(outputs);
     total_lines_ = std::max(0, total_lines);
-    all_lines_ = std::move(all_lines);
-    all_line_labels_ = std::move(all_line_labels);
     set_line_cursor(0);
     for (auto& oc : outputs_) {
         oc.step = 0;
@@ -63,10 +58,7 @@ void PlayerController::apply_build_result(const build::SlideBuildResult& built)
         });
     }
 
-    reset_maps(std::move(next),
-               built.player.total_lines(),
-               built.player.all_lines,
-               built.player.all_line_labels);
+    reset_maps(std::move(next), built.player.total_lines());
 }
 
 std::optional<int> PlayerController::find_next_change_line(int start, int direction) const
