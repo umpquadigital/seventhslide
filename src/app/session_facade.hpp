@@ -406,7 +406,6 @@ public:
     Q_INVOKABLE QString openProgram(qint64 id);
     /// Close the program open, and show the library show.
     Q_INVOKABLE void closeProgram();
-    [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] BibleLibraryController* bibles() noexcept { return bibles_.get(); }
     [[nodiscard]] LibraryTabLayout* libraryTabLayout() noexcept { return library_tab_layout_.get(); }
@@ -424,10 +423,6 @@ public:
     /// (main() hands in the windowing system's own; the tests theirs);
     /// without one, it is not held.
     void set_pointer_confinement(std::unique_ptr<PointerConfinement> confinement);
-    [[nodiscard]] PointerConfinement* pointer_confinement() noexcept
-    {
-        return pointer_confinement_.get();
-    }
     [[nodiscard]] ProfileController* profiles() noexcept { return profile_ctl_.get(); }
     [[nodiscard]] LibraryRegistryController* libraries() noexcept { return library_reg_.get(); }
     [[nodiscard]] ServiceThumbs* serviceThumbs() noexcept { return service_thumbs_.get(); }
@@ -452,10 +447,11 @@ public:
     }
 
     // --- App settings ---
-    /// The organization's name, the CCLI licence number, the theme priority
-    /// and whether a blank takes background themes too, with this computer's
-    /// API and web remote settings (each on or off, the PIN, the port) and
-    /// where Listen plays (``listenDevice``, ``listenOff``).
+    /// The organization's name, the CCLI license number, the theme priority,
+    /// whether a blank takes background themes too and whether videos sent
+    /// live start by themselves, with this computer's API and web remote
+    /// settings (each on or off, the PIN, the port) and where Listen plays
+    /// (``listenDevice``, ``listenOff``).
     Q_INVOKABLE QVariantMap getAppSettings();
     /// Persist settings map. Empty return = ok. Where Listen plays changes
     /// at once.
