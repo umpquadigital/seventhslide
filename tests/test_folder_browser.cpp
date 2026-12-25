@@ -131,6 +131,7 @@ TEST_CASE("FolderBrowser folder edits", "[app][folder-browser]")
 
     REQUIRE(browser.rename(hymns, QStringLiteral(" ")) == refusal::name_required());
     REQUIRE(browser.rename(-1, QStringLiteral("X")) == refusal::folder_gone());
+    REQUIRE(browser.rename(hymns + 1, QStringLiteral("X")) == refusal::folder_gone());
     REQUIRE(browser.rename(hymns, QStringLiteral(" Old Hymns ")).isEmpty());
     REQUIRE(repo.folders().get(hymns)->name == "Old Hymns");
 
