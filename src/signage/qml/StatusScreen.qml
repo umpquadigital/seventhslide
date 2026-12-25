@@ -51,13 +51,9 @@ Rectangle {
         if (!asked)
             return
         if (asked.kind === "leave")
-            screen.said(screen.machine.leave())
+            screen.errorText = screen.machine.leave()
         else
-            screen.said(screen.machine.restart())
-    }
-
-    function said(error) {
-        screen.errorText = error
+            screen.errorText = screen.machine.restart()
     }
 
     Column {
@@ -139,9 +135,9 @@ Rectangle {
                 label: screen.machine.hasPin ? qsTr("Unlock") : qsTr("Set PIN")
                 onClicked: {
                     if (screen.machine.hasPin)
-                        screen.said(screen.machine.unlock(screen.pin))
+                        screen.errorText = screen.machine.unlock(screen.pin)
                     else
-                        screen.said(screen.machine.setPin(screen.pin))
+                        screen.errorText = screen.machine.setPin(screen.pin)
                     screen.pin = ""
                 }
             }
@@ -216,7 +212,7 @@ Rectangle {
                 AppButton {
                     label: qsTr("Rename")
                     enabled: screen.draftName.trim().length > 0 && screen.draftName !== screen.machine.name
-                    onClicked: screen.said(screen.machine.rename(screen.draftName))
+                    onClicked: screen.errorText = screen.machine.rename(screen.draftName)
                 }
             }
             Row {
@@ -225,7 +221,7 @@ Rectangle {
                     label: qsTr("New PIN")
                     enabled: screen.pin.length > 0
                     onClicked: {
-                        screen.said(screen.machine.setPin(screen.pin))
+                        screen.errorText = screen.machine.setPin(screen.pin)
                         screen.pin = ""
                     }
                 }

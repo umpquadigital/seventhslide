@@ -18,10 +18,8 @@ Window {
     id: root
 
     required property MachineController machine
-    /// The status screen is open.
-    readonly property bool statusOpen: statusWindow.visible
-    /// Its window, for what the program does to keep it over the outputs
-    /// (run.cpp).
+    /// The status screen's window, for what the program does to keep it over
+    /// the outputs (run.cpp).
     readonly property Window statusScreenWindow: statusWindow
 
     visible: true
@@ -29,9 +27,6 @@ Window {
     color: "black"
     title: qsTr("SeventhSlide Signage")
 
-    function closeStatus() {
-        statusWindow.hide()
-    }
     function openStatus() {
         statusWindow.showFullScreen()
         statusWindow.raise()
@@ -43,8 +38,8 @@ Window {
         sequences: ["Ctrl+Alt+S"]
         context: Qt.ApplicationShortcut
         onActivated: {
-            if (root.statusOpen)
-                root.closeStatus()
+            if (statusWindow.visible)
+                statusWindow.hide()
             else
                 root.openStatus()
         }
@@ -87,7 +82,7 @@ Window {
 
             anchors.fill: parent
             machine: root.machine
-            onCloseAsked: root.closeStatus()
+            onCloseAsked: statusWindow.hide()
         }
     }
 }
