@@ -270,9 +270,7 @@ void RemoteServer::register_routes()
             if (http::bearer_token(request)) {
                 allow_any_origin(response);
             }
-            if (tcp_ != nullptr) {
-                tcp_->answering(request.remoteAddress(), request.remotePort());
-            }
+            tcp_->answering(request.remoteAddress(), request.remotePort());
         });
 }
 
@@ -680,9 +678,7 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     }
     // Answered later: meanwhile the connection waits for the server, and its
     // time to send a request does not run.
-    if (tcp_ != nullptr) {
-        tcp_->answering(request.remoteAddress(), request.remotePort());
-    }
+    tcp_->answering(request.remoteAddress(), request.remotePort());
 
     if (const auto waiting = waiting_.find(key); waiting != waiting_.end()) {
         return add_waiter(waiting->second);  // that encode answers this one too
