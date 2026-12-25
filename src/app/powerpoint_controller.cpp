@@ -4,6 +4,7 @@
 #include "powerpoint_controller.hpp"
 
 #include "entry_error.hpp"
+#include "local_file_path.hpp"
 #include "media_controller.hpp"
 #include "media_importer.hpp"
 #include "open_library.hpp"
@@ -19,7 +20,6 @@
 #include <seventhslide/util/unique_name.hpp>
 
 #include <QMetaObject>
-#include <QUrl>
 #include <QtLogging>
 
 #include <system_error>
@@ -31,19 +31,6 @@ namespace seventhslide::app {
 namespace {
 
 namespace fs = std::filesystem;
-
-/// ``raw`` from QML, a path or a file URL, as a path, read as UTF-16 so a
-/// name in any script survives on every system.
-fs::path path_from_qml(const QString& raw)
-{
-    const QString local = raw.startsWith(QStringLiteral("file:")) ? QUrl(raw).toLocalFile() : raw;
-    return fs::path(local.toStdU16String());
-}
-
-std::string utf8_of(const fs::path& path)
-{
-    return QString::fromStdU16String(path.u16string()).toStdString();
-}
 
 void remove_quietly(const fs::path& path)
 {
@@ -118,21 +105,20 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
     if (!available()) {
         return refuse(tr("PowerPoint is not installed on this computer."));
     }
-    if (library_.media_root().empty() || media_.media_repo() == nullptr
-        || library_.database() == nullptr) {
+    if (library_.media_root().empty() || media_.media_repo() == nullptr) {
         return refuse(refusal::no_library());
     }
     if (library_.read_only()) {
         return refuse(refusal::view_only());
     }
-    const fs::path source = path_from_qml(file);
+    const fs::path source = local_path_from_qml(file);
     std::error_code ec;
     if (source.empty() || !fs::is_regular_file(source, ec)) {
         return refuse(tr("That presentation is not there any more."));
     }
     auto import = std::make_unique<Import>();
     import->id = ++last_id_;
-    import->title = utf8_of(source.filename());
+    import->title = source.filename().string();
     import->source = source;
     if (folderId > 0) {
         import->parent_folder = folderId;
@@ -182,8 +168,7 @@ void PowerPointController::on_exported(qint64 id, const ToolJob& job)
 void PowerPointController::take_in(Import& import)
 {
     const qint64 id = import.id;
-    if (library_.media_root() != import.media_root || library_.database() == nullptr
-        || media_.media_repo() == nullptr) {
+    if (library_.media_root() != import.media_root || media_.media_repo() == nullptr) {
         finish(id, tr("Another library was opened before it finished"));
         return;
     }
@@ -205,7 +190,7 @@ void PowerPointController::take_in(Import& import)
         if (parent && !tree.get(*parent)) {
             parent.reset();
         }
-        const std::string stem = utf8_of(import.source.stem());
+        const std::string stem = import.source.stem().string();
         const std::string name = stem.empty() ? tr("Presentation").toStdString() : stem;
         const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
         folder_id = tree.create(util::unique_name(name, name, taken), parent);
@@ -231,7 +216,6 @@ void PowerPointController::take_in(Import& import)
     // whatever that says.
     try {
         media_.importer().announce_placed(placed);
-        media_.refresh_folders(db::MediaKind::Image);
     } catch (const std::exception& ex) {
         (void)report_entry_error("importSlides refresh", ex);
     }
