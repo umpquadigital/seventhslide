@@ -60,18 +60,15 @@ TEST_CASE("SessionFacade video and preview notifications are their own signals",
     // properties still have to follow ordinary mutations.
     MemoryFacade facade;
 
-    int sessions = 0;
-    int video_states = 0;
-    int previews = 0;
-    QObject::connect(&facade.library_show(), &ShowConsole::sessionChanged, [&] { ++sessions; });
-    QObject::connect(&facade.library_show(), &ShowConsole::mediaStateChanged, [&] { ++video_states; });
-    QObject::connect(&facade.library_show(), &ShowConsole::previewRevisionChanged, [&] { ++previews; });
+    QSignalSpy sessions(&facade.library_show(), &ShowConsole::sessionChanged);
+    QSignalSpy video_states(&facade.library_show(), &ShowConsole::mediaStateChanged);
+    QSignalSpy previews(&facade.library_show(), &ShowConsole::previewRevisionChanged);
 
     facade.library_show().live()->play_song(demo_song());
-    REQUIRE(sessions >= 1);
+    REQUIRE(sessions.count() >= 1);
     // A mutation still refreshes the video properties and the preview URLs.
-    REQUIRE(video_states >= sessions);
-    REQUIRE(previews >= 1);
+    REQUIRE(video_states.count() >= sessions.count());
+    REQUIRE(previews.count() >= 1);
 }
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
@@ -267,12 +264,11 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
 
     // A stack's toggles touch that stack alone, and are seen in the stacks
     // list the tabs and the transport read.
-    int notified = 0;
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::occupiedStacksChanged,
-                     [&] { ++notified; });
+    QSignalSpy notified(facade.library_show().stacks(),
+                        &seventhslide::app::StackController::occupiedStacksChanged);
     REQUIRE(facade.library_show().stacks()->toggleStackBlank(lobby));
     REQUIRE(facade.library_show().stacks()->toggleStackFreeze(lobby));
-    CHECK(notified > 0);
+    CHECK(notified.count() > 0);
     CHECK(facade.library_show().session().stack_is_blank(lobby.toStdString()));
     CHECK(facade.library_show().session().stack_is_frozen(lobby.toStdString()));
     CHECK_FALSE(facade.library_show().session().stack_is_blank(main.toStdString()));
@@ -1206,30 +1202,28 @@ TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app]
     MemoryFacade facade;
     const auto lobby = new_stack(facade, "Lobby", "info");
 
-    int defaults_changed = 0;
-    int stacks_changed = 0;
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::typeDefaultsChanged,
-                     [&] { ++defaults_changed; });
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::stacksChanged,
-                     [&] { ++stacks_changed; });
+    QSignalSpy defaults_changed(facade.library_show().stacks(),
+                                &seventhslide::app::StackController::typeDefaultsChanged);
+    QSignalSpy stacks_changed(facade.library_show().stacks(),
+                              &seventhslide::app::StackController::stacksChanged);
 
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
-    REQUIRE(defaults_changed == 1);
-    REQUIRE(stacks_changed == 0);
+    REQUIRE(defaults_changed.count() == 1);
+    REQUIRE(stacks_changed.count() == 0);
     REQUIRE(facade.library_show().stacks()->property("typeDefaults").toMap().value(QStringLiteral("song")).toString()
             == lobby);
 
     // Pointing a type where it already points changes nothing.
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
-    REQUIRE(defaults_changed == 1);
+    REQUIRE(defaults_changed.count() == 1);
 
     // A rename persists every stack setting but leaves the defaults alone.
     REQUIRE(facade.library_show().stacks()->renameStack(lobby, QStringLiteral("Foyer")).isEmpty());
-    REQUIRE(defaults_changed == 1);
+    REQUIRE(defaults_changed.count() == 1);
 
     // Deleting the stack remaps its types, and that is a change too.
     REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
-    REQUIRE(defaults_changed == 2);
+    REQUIRE(defaults_changed.count() == 2);
     REQUIRE(facade.library_show().stacks()->property("typeDefaults").toMap().value(QStringLiteral("song")).toString()
             == QStringLiteral("main"));
 }
@@ -1394,15 +1388,13 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
     auto* tick = playback->findChild<QTimer*>(QString(), Qt::FindDirectChildrenOnly);
     REQUIRE(tick != nullptr);
     tick->setInterval(std::chrono::hours(1));
-    int previews_told = 0;
-    QObject::connect(playback, &seventhslide::app::PlaybackController::previewChanged,
-                     [&] { ++previews_told; });
+    QSignalSpy previews_told(playback, &seventhslide::app::PlaybackController::previewChanged);
     const auto revision = presenter->revision();
     CHECK(QTest::qWaitFor([&] { return presenter->revision() >= revision + 5; }, 10000));
-    CHECK(previews_told == 0);
+    CHECK(previews_told.count() == 0);
 
     tick->setInterval(1);
-    CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
+    CHECK(QTest::qWaitFor([&] { return previews_told.count() > 0; }, 10000));
 }
 
 // A playing clip moves its clock every tick (about 30 a second). Only the
@@ -1423,17 +1415,13 @@ TEST_CASE("Playback ticks move the position and leave the rest of the media stat
     // Let it load: the length arrives once mpv has opened the file.
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaDurationSec() > 0.0; }, 5000));
 
-    int states = 0;
-    int positions = 0;
-    QObject::connect(facade.library_show().program(), &seventhslide::app::SideView::mediaStateChanged,
-                     [&] { ++states; });
-    QObject::connect(facade.library_show().program(), &seventhslide::app::SideView::mediaPositionChanged,
-                     [&] { ++positions; });
+    QSignalSpy states(facade.library_show().program(), &seventhslide::app::SideView::mediaStateChanged);
+    QSignalSpy positions(facade.library_show().program(), &seventhslide::app::SideView::mediaPositionChanged);
     // Forty ticks, over a second: the state is told once or twice in them,
     // so one told every few ticks shows.
-    CHECK(QTest::qWaitFor([&] { return positions >= 40; }, 10000));
-    INFO("states=" << states << " positions=" << positions);
-    CHECK(states <= 3);
+    CHECK(QTest::qWaitFor([&] { return positions.count() >= 40; }, 10000));
+    INFO("states=" << states.count() << " positions=" << positions.count());
+    CHECK(states.count() <= 3);
 }
 
 TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][signals][stacks]")
@@ -1452,43 +1440,33 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
     REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
     QCoreApplication::processEvents();
 
-    int sessions = 0;
-    int focus_changes = 0;
-    int frames = 0;
-    int previews = 0;
-    int occupied = 0;
-    int output_resets = 0;
-    int line_resets = 0;
-    int service_updates = 0;
-    QObject::connect(&facade.library_show(), &ShowConsole::sessionChanged, [&] { ++sessions; });
-    QObject::connect(&facade.library_show(), &ShowConsole::focusedStackChanged, [&] { ++focus_changes; });
-    QObject::connect(&facade.library_show().engine(), &ShowEngine::framesChanged, [&] { ++frames; });
-    QObject::connect(&facade.library_show(), &ShowConsole::previewRevisionChanged, [&] { ++previews; });
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::occupiedStacksChanged, [&] { ++occupied; });
-    QObject::connect(facade.library_show().outputs(), &QAbstractItemModel::modelReset, [&] { ++output_resets; });
-    QObject::connect(facade.library_show().program()->lines(), &QAbstractItemModel::modelReset, [&] { ++line_resets; });
-    QObject::connect(facade.library_show().rundown()->items(), &QAbstractItemModel::dataChanged,
-                     [&](const QModelIndex&, const QModelIndex&, const QList<int>&) {
-                         ++service_updates;
-                     });
+    QSignalSpy sessions(&facade.library_show(), &ShowConsole::sessionChanged);
+    QSignalSpy focus_changes(&facade.library_show(), &ShowConsole::focusedStackChanged);
+    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
+    QSignalSpy previews(&facade.library_show(), &ShowConsole::previewRevisionChanged);
+    QSignalSpy occupied(facade.library_show().stacks(),
+                        &seventhslide::app::StackController::occupiedStacksChanged);
+    QSignalSpy output_resets(facade.library_show().outputs(), &QAbstractItemModel::modelReset);
+    QSignalSpy line_resets(facade.library_show().program()->lines(), &QAbstractItemModel::modelReset);
+    QSignalSpy service_updates(facade.library_show().rundown()->items(), &QAbstractItemModel::dataChanged);
 
     facade.library_show().stacks()->setFocusedStackId(main_id);
     QCoreApplication::processEvents();
     REQUIRE(facade.library_show().stacks()->focusedStackId() == main_id);
-    REQUIRE(focus_changes == 1);
-    REQUIRE(sessions == 0);
-    REQUIRE(line_resets == 1);
-    REQUIRE(frames == 0);
-    REQUIRE(previews == 0);
-    REQUIRE(occupied == 0);
-    REQUIRE(output_resets == 0);
-    REQUIRE(service_updates == 0);
+    REQUIRE(focus_changes.count() == 1);
+    REQUIRE(sessions.count() == 0);
+    REQUIRE(line_resets.count() == 1);
+    REQUIRE(frames.count() == 0);
+    REQUIRE(previews.count() == 0);
+    REQUIRE(occupied.count() == 0);
+    REQUIRE(output_resets.count() == 0);
+    REQUIRE(service_updates.count() == 0);
 
     // Clicking the tab that is already focused does nothing.
     facade.library_show().stacks()->setFocusedStackId(main_id);
     facade.library_show().stacks()->setFocusedStackId(QStringLiteral("no-such-stack"));
-    REQUIRE(focus_changes == 1);
-    REQUIRE(line_resets == 1);
+    REQUIRE(focus_changes.count() == 1);
+    REQUIRE(line_resets.count() == 1);
 }
 
 TEST_CASE("SessionFacade stack list and armed target notify only on change", "[app][signals][stacks]")
@@ -1496,26 +1474,24 @@ TEST_CASE("SessionFacade stack list and armed target notify only on change", "[a
     MemoryFacade facade;
     const QString lobby = new_stack(facade, "Lobby", "info");
 
-    int occupied = 0;
-    int armed = 0;
-    int sessions = 0;
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::occupiedStacksChanged, [&] { ++occupied; });
-    QObject::connect(facade.library_show().stacks(), &seventhslide::app::StackController::armedSendToChanged, [&] { ++armed; });
-    QObject::connect(&facade.library_show(), &ShowConsole::sessionChanged, [&] { ++sessions; });
+    QSignalSpy occupied(facade.library_show().stacks(),
+                        &seventhslide::app::StackController::occupiedStacksChanged);
+    QSignalSpy armed(facade.library_show().stacks(), &seventhslide::app::StackController::armedSendToChanged);
+    QSignalSpy sessions(&facade.library_show(), &ShowConsole::sessionChanged);
 
     facade.library_show().live()->play_song(demo_song());
-    REQUIRE(occupied == 1);
+    REQUIRE(occupied.count() == 1);
     REQUIRE(facade.library_show().program()->nextSlide());
-    REQUIRE(occupied == 1);
+    REQUIRE(occupied.count() == 1);
 
-    const int sessions_before_arm = sessions;
+    const auto sessions_before_arm = sessions.count();
     facade.library_show().stacks()->armSendTo(lobby);
     facade.library_show().stacks()->armSendTo(lobby);
-    REQUIRE(armed == 1);
-    REQUIRE(sessions == sessions_before_arm);
+    REQUIRE(armed.count() == 1);
+    REQUIRE(sessions.count() == sessions_before_arm);
 
     REQUIRE(facade.library_show().stacks()->toggleStackBlank(QStringLiteral("main")));
-    REQUIRE(occupied == 2);
+    REQUIRE(occupied.count() == 2);
 }
 
 TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signals][stacks]")
@@ -1525,8 +1501,7 @@ TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signa
     REQUIRE(facade.library_show().program()->lines()->rowCount() > 0);
 
     // A reset would scroll the controller's line list back to the top.
-    int line_resets = 0;
-    QObject::connect(facade.library_show().program()->lines(), &QAbstractItemModel::modelReset, [&] { ++line_resets; });
+    QSignalSpy line_resets(facade.library_show().program()->lines(), &QAbstractItemModel::modelReset);
 
     REQUIRE(facade.library_show().stacks()->toggleStackBlank(QStringLiteral("main")));
     REQUIRE(facade.library_show().session().stack_is_blank("main"));
@@ -1534,28 +1509,23 @@ TEST_CASE("Blanking or freezing a stack keeps the line map's rows", "[app][signa
     REQUIRE(facade.library_show().session().stack_is_frozen("main"));
     REQUIRE(facade.library_show().stacks()->toggleStackBlank(QStringLiteral("main")));
     REQUIRE(facade.library_show().stacks()->toggleStackFreeze(QStringLiteral("main")));
-    REQUIRE(line_resets == 0);
+    REQUIRE(line_resets.count() == 0);
 }
 
 TEST_CASE("SessionFacade resets the outputs model only when output rows change", "[app][signals]")
 {
     MemoryFacade facade;
 
-    int resets = 0;
-    int row_updates = 0;
-    QObject::connect(facade.library_show().outputs(), &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(facade.library_show().outputs(), &QAbstractItemModel::dataChanged,
-                     [&](const QModelIndex&, const QModelIndex&, const QList<int>&) {
-                         ++row_updates;
-                     });
+    QSignalSpy resets(facade.library_show().outputs(), &QAbstractItemModel::modelReset);
+    QSignalSpy row_updates(facade.library_show().outputs(), &QAbstractItemModel::dataChanged);
 
     facade.library_show().live()->play_song(demo_song());
     facade.library_show().live()->play_song(demo_song());
-    REQUIRE(resets == 0);
-    REQUIRE(row_updates >= 2);
+    REQUIRE(resets.count() == 0);
+    REQUIRE(row_updates.count() >= 2);
 
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream")).contains(QStringLiteral("name")));
-    REQUIRE(resets == 1);
+    REQUIRE(resets.count() == 1);
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);
 }
 
@@ -2002,25 +1972,13 @@ TEST_CASE("Seeking audio moves only the clock", "[app][audio][signals]")
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaDurationSec() > 0.5; }, 5000));
 
     // Audio has no picture: a scrub repaints nothing and reloads no preview.
-    int previews = 0;
-    int repaints = 0;
-    int positions = 0;
-    const auto a = QObject::connect(facade.library_show().playback(),
-                                    &seventhslide::app::PlaybackController::previewChanged,
-                                    [&] { ++previews; });
-    const auto b = QObject::connect(facade.library_show().playback(),
-                                    &seventhslide::app::PlaybackController::repaintRequested,
-                                    [&] { ++repaints; });
-    const auto c = QObject::connect(facade.library_show().program(),
-                                    &seventhslide::app::SideView::mediaPositionChanged,
-                                    [&] { ++positions; });
+    QSignalSpy previews(facade.library_show().playback(), &seventhslide::app::PlaybackController::previewChanged);
+    QSignalSpy repaints(facade.library_show().playback(), &seventhslide::app::PlaybackController::repaintRequested);
+    QSignalSpy positions(facade.library_show().program(), &seventhslide::app::SideView::mediaPositionChanged);
     REQUIRE(facade.library_show().program()->mediaSeek(0.5));
-    QObject::disconnect(a);
-    QObject::disconnect(b);
-    QObject::disconnect(c);
-    CHECK(previews == 0);
-    CHECK(repaints == 0);
-    CHECK(positions >= 1);
+    CHECK(previews.count() == 0);
+    CHECK(repaints.count() == 0);
+    CHECK(positions.count() >= 1);
     CHECK(facade.library_show().program()->mediaPositionSec() == Catch::Approx(0.5).margin(0.05));
 }
 
@@ -2627,9 +2585,7 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
 
     auto* playback = facade.library_show().playback();
-    int previews_told = 0;
-    QObject::connect(playback, &seventhslide::app::PlaybackController::previewChanged,
-                     [&] { ++previews_told; });
+    QSignalSpy previews_told(playback, &seventhslide::app::PlaybackController::previewChanged);
     REQUIRE(facade.library_show().live()->playFreeform(id));
     REQUIRE(playback->object_player_count() == 1);
     // Saved, the item plays its own copy of the library's clip.
@@ -2644,7 +2600,7 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
         CHECK_FALSE(playback->object_playing(key));
         // That picture is all there is for the ticks, and the previews hear
         // of it.
-        CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
+        CHECK(QTest::qWaitFor([&] { return previews_told.count() > 0; }, 10000));
         // An output shown from now on has it at once: no tick is to come.
         CHECK(first_picture(facade).pixelColor(120, 45).blue() > 150);
         REQUIRE(facade.library_show().program()->nextSlide());

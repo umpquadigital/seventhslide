@@ -1608,16 +1608,13 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     REQUIRE(songs->rowCount() == 3);
 
     // Alpha and Charlie, the first two rows left, go as one run of rows.
-    int resets = 0;
-    int removals = 0;
-    QObject::connect(songs, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(songs, &QAbstractItemModel::rowsRemoved, [&] { ++removals; });
+    RowSignals seen(*songs);
     CHECK(library->deleteSongs({QVariant::fromValue(ids[0]), QVariant::fromValue(ids[1]),
                                 QVariant::fromValue(ids[2])})
               .isEmpty());
     CHECK(songs->rowCount() == 1);
-    CHECK(resets == 0);
-    CHECK(removals == 1);
+    CHECK(seen.resets == 0);
+    CHECK(seen.removes == 1);
     CHECK_FALSE(facade.song_repo()->get(ids[0]).has_value());
     CHECK_FALSE(facade.song_repo()->get(ids[2]).has_value());
     // With none left to delete, they are gone.

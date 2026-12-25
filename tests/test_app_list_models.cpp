@@ -349,19 +349,17 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     REQUIRE(model->rowCount() == 2);
     REQUIRE(model->data(model->index(1), ServiceItemModel::DisplayNumberRole).toInt() == 2);
 
-    int resets = 0;
-    int changes = 0;
-    QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
+    QSignalSpy resets(model, &QAbstractItemModel::modelReset);
+    QSignalSpy changes(model, &QAbstractItemModel::dataChanged);
 
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(resets == 0);
-    REQUIRE(changes >= 1);
+    REQUIRE(resets.count() == 0);
+    REQUIRE(changes.count() >= 1);
     REQUIRE(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
 
     // A different set of rows still resets.
     facade.library_show().rundown()->open_rundown(2, memory_rows({make_song_item("First")}));
-    REQUIRE(resets >= 1);
+    REQUIRE(resets.count() >= 1);
     REQUIRE(model->rowCount() == 1);
 }
 
@@ -386,8 +384,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
         QList<int> roles;
     };
     std::vector<Change> changes;
-    int resets = 0;
-    QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QSignalSpy resets(model, &QAbstractItemModel::modelReset);
     QObject::connect(model, &QAbstractItemModel::dataChanged,
                      [&](const QModelIndex& top, const QModelIndex& bottom, const QList<int>& roles) {
                          changes.push_back({top.row(), bottom.row(), roles});
@@ -409,7 +406,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
     // full, the others for the stacks alone.
     changes.clear();
     open_rows(facade, rundown("Second, again"));
-    CHECK(resets == 0);
+    CHECK(resets.count() == 0);
     std::vector<int> full;
     for (const auto& change : changes) {
         if (change.roles.isEmpty()) {
