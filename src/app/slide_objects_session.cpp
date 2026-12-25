@@ -10,7 +10,6 @@
 #include "canvas_rich_edit.hpp"
 #include "refusals.hpp"
 #include "qvariant_json.hpp"
-#include "rich_line_variant.hpp"
 
 #include <seventhslide/db/timer_names.hpp>
 #include <seventhslide/freeform/compile.hpp>
@@ -19,7 +18,6 @@
 #include <seventhslide/freeform/paint.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/layout/chords.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/theme/element_properties.hpp>
@@ -188,32 +186,6 @@ QString SlideObjectsSession::setTransition(const QString& type, int duration_ms)
     }
     const auto spec = spec_from_qml(type, duration_ms).value_or(model::Transition{});
     return apply(canvas_->set_transition(spec));
-}
-
-QVariantList SlideObjectsSession::parseRichLines(const QString& text, bool bold, bool italic,
-                                                 bool underline) const
-{
-    auto lines = model::parse_markup_lines(text.toStdString());
-    const bool styled = rich_lines_styled(lines);
-    QVariantList out;
-    out.reserve(static_cast<int>(lines.size()));
-    for (auto& line : lines) {
-        if (line.empty()) {
-            model::TextSpan empty;
-            empty.style.bold = styled ? false : bold;
-            empty.style.italic = styled ? false : italic;
-            empty.style.underline = styled ? false : underline;
-            line.push_back(std::move(empty));
-        } else if (!styled) {
-            for (auto& sp : line) {
-                sp.style.bold = bold;
-                sp.style.italic = italic;
-                sp.style.underline = underline;
-            }
-        }
-        out.push_back(rich_line_to_map(line));
-    }
-    return out;
 }
 
 QString SlideObjectsSession::clock_text(const canvas::Object& clock) const

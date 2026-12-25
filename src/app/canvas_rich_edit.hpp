@@ -1,15 +1,16 @@
 #pragma once
 
-// QML facade over the in-canvas rich-text rules. Both editors keep one of these
-// for the box being typed into; HTML generation also works on a passed line list.
+// QML facade over the in-canvas rich-text rules. The slide editor keeps one for
+// the box being typed into, and draws the other boxes' text with it too.
 
 #include <seventhslide/model/rich_text.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QString>
-#include <QVariantList>
 #include <QVariantMap>
+
+#include <vector>
 
 Q_MOC_INCLUDE("font_controller.hpp")
 
@@ -30,8 +31,6 @@ class CanvasRichEdit : public QObject {
 public:
     explicit CanvasRichEdit(QObject* parent = nullptr);
 
-    [[nodiscard]] QVariantList lines() const { return lines_; }
-    void setLines(const QVariantList& lines);
     [[nodiscard]] QString plain() const;
 
     Q_INVOKABLE void loadMarkup(const QString& text, bool bold, bool italic, bool underline);
@@ -45,9 +44,11 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap styleAt(int offset, int boxFontSize,
                                                   const QString& defaultColor,
                                                   const QString& defaultFamily) const;
+    /// The text being edited as the stage draws it, in ``box``'s type.
     Q_INVOKABLE [[nodiscard]] QString html(const QVariantMap& box, qreal scale) const;
-    Q_INVOKABLE [[nodiscard]] QString htmlFor(const QVariantList& lines, const QVariantMap& box,
-                                              qreal scale) const;
+    /// ``text`` (markup), in a box of these flags, drawn the same way.
+    Q_INVOKABLE [[nodiscard]] QString htmlFor(const QString& text, bool bold, bool italic, bool underline,
+                                              const QVariantMap& box, qreal scale) const;
     Q_INVOKABLE [[nodiscard]] QString markup() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap objectFlags() const;
 
@@ -55,7 +56,12 @@ signals:
     void linesChanged();
 
 private:
-    QVariantList lines_;
+    void set_lines(std::vector<model::RichLine> lines);
+    [[nodiscard]] QString html_of(const std::vector<model::RichLine>& lines, const QVariantMap& box,
+                                  qreal scale) const;
+
+    /// Never empty, and no line without a run.
+    std::vector<model::RichLine> lines_{model::RichLine{model::TextSpan{}}};
     FontController* fonts_ = nullptr;
 };
 

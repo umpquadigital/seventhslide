@@ -1268,9 +1268,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
 TEST_CASE("bench: freeform canvas refresh", "[.bench]")
 {
     // A Freeform slide with a clock on it calls refreshCanvas() once a second,
-    // which replaces the whole object list. This is what that replace
-    // costs, and what the per-object rich-text parse behind the stage bindings
-    // costs beside it.
+    // which replaces the whole object list. This is what that replace costs.
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
@@ -1303,15 +1301,6 @@ TEST_CASE("bench: freeform canvas refresh", "[.bench]")
     report("clock tick: canvasObjects() (the full replace)", ms_per_call(200, [&] {
                const auto objs = edit->canvasObjects();
                REQUIRE(objs.size() >= 13);
-           }));
-    report("  parseRichLines() for one box", ms_per_call(200, [&] {
-               const auto lines = edit->parseRichLines(body, false, false, false);
-               REQUIRE(!lines.isEmpty());
-           }));
-    report("  x12, what one stage rebuild re-parses", ms_per_call(50, [&] {
-               for (int i = 0; i < 12; ++i) {
-                   (void)edit->parseRichLines(body, false, false, false);
-               }
            }));
 }
 

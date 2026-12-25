@@ -23,59 +23,12 @@
 #include <QTextCharFormat>
 #include <QTextDocument>
 #include <QTextLayout>
-#include <QVariantList>
 #include <QVariantMap>
 
 #include <string>
 
 using seventhslide::app::CanvasRichEdit;
 using seventhslide::app::TextEditTools;
-
-namespace {
-
-QVariantMap span(const QString& text, bool bold = false, int scale = 100)
-{
-    QVariantMap m;
-    m.insert(QStringLiteral("text"), text);
-    m.insert(QStringLiteral("scale"), scale);
-    m.insert(QStringLiteral("bold"), bold);
-    m.insert(QStringLiteral("italic"), false);
-    m.insert(QStringLiteral("underline"), false);
-    m.insert(QStringLiteral("color"), QString());
-    return m;
-}
-
-QVariantMap line(const QVariantList& spans)
-{
-    QString joined;
-    for (const auto& sp : spans) {
-        joined += sp.toMap().value(QStringLiteral("text")).toString();
-    }
-    QVariantMap m;
-    m.insert(QStringLiteral("text"), joined);
-    m.insert(QStringLiteral("spans"), spans);
-    return m;
-}
-
-QVariantList reconciled(const QVariantList& lines, const QString& text)
-{
-    CanvasRichEdit edit;
-    edit.setLines(lines);
-    edit.reconcile(text);
-    return edit.lines();
-}
-
-QString plain_of(const QVariant& row)
-{
-    return row.toMap().value(QStringLiteral("text")).toString();
-}
-
-QVariantList spans_of(const QVariant& row)
-{
-    return row.toMap().value(QStringLiteral("spans")).toList();
-}
-
-} // namespace
 
 TEST_CASE("TextEditTools.setLineHeight leaves a settled text alone", "[app][rich_edit]")
 {
@@ -124,62 +77,35 @@ TEST_CASE("CanvasRichEdit::reconcile keeps run styling across an edit", "[app][c
 {
     seventhslide::test::ensure_qt_application();
 
-    const QVariantList lines{
-        line({span(QStringLiteral("A Mighty Fortress"), true)}),
-        line({span(QStringLiteral("Hymn #506"))}),
+    const QString lines = QStringLiteral("<b>A Mighty Fortress</b>\nHymn #506");
+    const auto typed = [](const QString& markup, const QString& words) {
+        CanvasRichEdit edit;
+        edit.loadMarkup(markup, false, false, false);
+        edit.reconcile(words);
+        return edit.markup();
     };
 
     SECTION("unchanged text is a no-op")
     {
-        const QVariantList out =
-            reconciled(lines, QStringLiteral("A Mighty Fortress\nHymn #506"));
-        REQUIRE(out.size() == 2);
-        REQUIRE(spans_of(out[0]).first().toMap().value(QStringLiteral("bold")).toBool());
-        REQUIRE_FALSE(spans_of(out[1]).first().toMap().value(QStringLiteral("bold")).toBool());
+        CHECK(typed(lines, QStringLiteral("A Mighty Fortress\nHymn #506")) == lines);
     }
 
     SECTION("inserting a line leaves the later line's styling alone")
     {
-        const QVariantList out = reconciled(
-            lines, QStringLiteral("A Mighty Fortress\nEin feste Burg\nHymn #506"));
-        REQUIRE(out.size() == 3);
-        REQUIRE(plain_of(out[2]) == QStringLiteral("Hymn #506"));
-        REQUIRE(spans_of(out[0]).first().toMap().value(QStringLiteral("bold")).toBool());
-        REQUIRE_FALSE(spans_of(out[2]).first().toMap().value(QStringLiteral("bold")).toBool());
+        CHECK(typed(lines, QStringLiteral("A Mighty Fortress\nEin feste Burg\nHymn #506"))
+              == QStringLiteral("<b>A Mighty Fortress</b>\n<b>Ein feste Burg</b>\nHymn #506"));
     }
 
     SECTION("typing inside a mixed line does not flatten it")
     {
-        const QVariantList mixed{line({
-            span(QStringLiteral("A ")),
-            span(QStringLiteral("Mighty"), true),
-            span(QStringLiteral(" Fortress")),
-        })};
-        const QVariantList out =
-            reconciled(mixed, QStringLiteral("A Migxhty Fortress"));
-        REQUIRE(out.size() == 1);
-        const QVariantList spans = spans_of(out[0]);
-        REQUIRE(spans.size() == 3);
-        REQUIRE(spans[1].toMap().value(QStringLiteral("text")).toString()
-                == QStringLiteral("Migxhty"));
-        REQUIRE(spans[1].toMap().value(QStringLiteral("bold")).toBool());
+        CHECK(typed(QStringLiteral("A <b>Mighty</b> Fortress"), QStringLiteral("A Migxhty Fortress"))
+              == QStringLiteral("A <b>Migxhty</b> Fortress"));
     }
 
-    SECTION("a line carrying its style at the top level still reconciles")
+    SECTION("a line all of one type keeps it as it is typed on to")
     {
-        QVariantMap bare;
-        bare.insert(QStringLiteral("text"), QStringLiteral("Hymn"));
-        bare.insert(QStringLiteral("scale"), 80);
-        bare.insert(QStringLiteral("bold"), true);
-        const QVariantList out =
-            reconciled({bare}, QStringLiteral("Hymn #506"));
-        REQUIRE(out.size() == 1);
-        const QVariantList spans = spans_of(out[0]);
-        REQUIRE(spans.size() == 1);
-        REQUIRE(spans[0].toMap().value(QStringLiteral("text")).toString()
-                == QStringLiteral("Hymn #506"));
-        REQUIRE(spans[0].toMap().value(QStringLiteral("bold")).toBool());
-        REQUIRE(spans[0].toMap().value(QStringLiteral("scale")).toInt() == 80);
+        CHECK(typed(QStringLiteral("<size=80><b>Hymn</b></size>"), QStringLiteral("Hymn #506"))
+              == QStringLiteral("<size=80><b>Hymn #506</b></size>"));
     }
 }
 
@@ -425,6 +351,8 @@ TEST_CASE("A byte order mark at the start of a line is not kept", "[app][canvas_
     edit.applySelection(4, 7, {{QStringLiteral("bold"), true}});
     CHECK(edit.markup() == QStringLiteral("One\n<b>Two</b>"));
     CHECK(edit.objectFlags().value(QStringLiteral("text")).toString() == QStringLiteral("One\n<b>Two</b>"));
+    // Nor drawn, in a box that is not open.
+    CHECK_FALSE(edit.htmlFor(mark + QStringLiteral("One"), false, false, false, {}, 1.0).contains(mark));
 }
 
 TEST_CASE("Editing a box keeps a verse number's gap", "[rich_text][app]")
