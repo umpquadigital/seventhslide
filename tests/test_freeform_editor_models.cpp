@@ -10,7 +10,6 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/editor.hpp>
 
-#include <QAbstractItemModel>
 #include <QAbstractItemModelTester>
 #include <QPersistentModelIndex>
 #include <QString>

@@ -6,7 +6,6 @@
 #include "song_keys.hpp"
 
 #include <QString>
-#include <QVariantList>
 #include <QVariantMap>
 
 using seventhslide::app::SongKeys;

@@ -52,7 +52,6 @@
 #include <QFont>
 #include <QImage>
 #include <QMetaObject>
-#include <QMetaProperty>
 #include <QPainter>
 #include <QSignalSpy>
 #include <QRectF>
@@ -63,7 +62,6 @@
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
-#include <QThread>
 #include <chrono>
 #include <fstream>
 #include <filesystem>

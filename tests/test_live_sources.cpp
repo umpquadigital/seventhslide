@@ -17,7 +17,6 @@
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
 
-#include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/live_source.hpp>

@@ -13,8 +13,6 @@
 #include <QString>
 #include <QStringList>
 
-#include <vector>
-
 namespace {
 
 using seventhslide::app::LiveSourceListModel;

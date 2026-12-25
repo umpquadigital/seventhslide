@@ -7,7 +7,6 @@
 #include <seventhslide/library/timer_run_store.hpp>
 
 #include <filesystem>
-#include <string>
 
 using seventhslide::library::TimerRun;
 using seventhslide::library::TimerRuns;

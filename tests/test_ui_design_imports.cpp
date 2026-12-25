@@ -43,7 +43,6 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <vector>
 
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 

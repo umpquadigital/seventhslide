@@ -27,8 +27,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <string>
-#include <utility>
 
 using seventhslide::canvas::Effects;
 using seventhslide::render::blurred_coverage;

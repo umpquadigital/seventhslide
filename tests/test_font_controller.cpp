@@ -26,14 +26,12 @@
 #include <QFontMetricsF>
 #include <QRawFont>
 #include <QSignalSpy>
-#include <QTest>
 #include <QUrl>
 #include <QVariantMap>
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <set>
 #include <string>
 #include <tuple>
 #include <vector>

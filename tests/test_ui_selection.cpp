@@ -20,12 +20,8 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
-#include <QColor>
-#include <QSet>
 #include <QVariant>
 
-#include <algorithm>
-#include <string>
 #include <vector>
 
 using seventhslide::test::DiskFacade;

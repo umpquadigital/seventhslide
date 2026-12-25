@@ -13,7 +13,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <string>
 #include <vector>
 
 using namespace seventhslide::remote;

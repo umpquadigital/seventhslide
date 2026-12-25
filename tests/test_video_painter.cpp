@@ -14,8 +14,6 @@
 #include <QImage>
 #include <QPainter>
 
-#include <cmath>
-
 using seventhslide::render::media_area_rect;
 using seventhslide::render::paint_source_media;
 using seventhslide::render::SourceClock;

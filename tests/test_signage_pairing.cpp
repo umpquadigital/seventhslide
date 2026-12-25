@@ -20,7 +20,6 @@
 #include <QHostAddress>
 #include <QQuickItem>
 #include <QSignalSpy>
-#include <QTest>
 #include <QVariant>
 
 #include <memory>

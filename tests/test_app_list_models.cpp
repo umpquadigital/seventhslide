@@ -29,7 +29,6 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
-#include <QVariantList>
 #include <QVariantMap>
 
 #include <algorithm>

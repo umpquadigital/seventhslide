@@ -15,11 +15,9 @@
 #include <QColor>
 #include <QSet>
 #include <QImage>
-#include <QQmlEngine>
 #include <QSize>
 #include <QString>
 #include <QStringList>
-#include <QUrl>
 #include <QVariant>
 
 #include <iterator>

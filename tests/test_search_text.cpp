@@ -21,8 +21,6 @@
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <QLocale>
 #include <QStringList>
 

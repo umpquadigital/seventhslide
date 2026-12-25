@@ -20,7 +20,6 @@
 
 #include <QAbstractItemModel>
 #include <QByteArray>
-#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>

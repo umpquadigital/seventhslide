@@ -23,8 +23,6 @@
 #include <QString>
 #include <QVariant>
 
-#include <cstdint>
-
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::after_sync;

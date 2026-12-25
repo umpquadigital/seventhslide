@@ -37,7 +37,6 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QImage>
-#include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>

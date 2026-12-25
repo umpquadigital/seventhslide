@@ -4,7 +4,6 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/theme_keys.hpp>
 
-#include <algorithm>
 #include <iterator>
 #include <span>
 #include <string_view>

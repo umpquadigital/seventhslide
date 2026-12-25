@@ -8,7 +8,6 @@
 
 #include <seventhslide/model/library.hpp>
 
-#include <QAbstractItemModel>
 #include <QAbstractItemModelTester>
 #include <QAbstractListModel>
 #include <QPersistentModelIndex>

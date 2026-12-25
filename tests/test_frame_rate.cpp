@@ -32,11 +32,8 @@
 #include <QSignalSpy>
 #include <QTimer>
 
-#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <string>
-#include <vector>
 
 using namespace std::chrono_literals;
 using seventhslide::render::BeatTimer;

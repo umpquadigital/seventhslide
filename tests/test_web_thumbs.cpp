@@ -11,9 +11,6 @@
 
 #include <seventhslide/model/web_page.hpp>
 
-#include <QDeadlineTimer>
-#include <QTest>
-
 #include <filesystem>
 
 using namespace seventhslide::test::facade;

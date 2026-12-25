@@ -28,7 +28,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <memory>
-#include <string>
 #include <vector>
 
 using seventhslide::render::CanvasRegion;
