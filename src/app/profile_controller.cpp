@@ -26,9 +26,6 @@ QVariantList ProfileController::styleProfiles() const
     }
     const auto active = activeProfileId();
     for (const auto& profile : repo->list_summaries()) {
-        if (!profile.id) {
-            continue;
-        }
         QVariantMap row;
         const auto id = qml_id(profile.id);
         row.insert(QStringLiteral("id"), id);
@@ -56,12 +53,8 @@ QString ProfileController::activeProfileName() const
     if (repo == nullptr || active < 0) {
         return {};
     }
-    for (const auto& profile : repo->list_summaries()) {
-        if (qml_id(profile.id) == active) {
-            return QString::fromStdString(profile.name);
-        }
-    }
-    return {};
+    const auto profile = repo->get(active);
+    return profile ? QString::fromStdString(profile->name) : QString();
 }
 
 QString ProfileController::activateProfile(qint64 id)
@@ -69,9 +62,6 @@ try {
     auto* service = library_.profile_service();
     if (service == nullptr) {
         return refusal::no_library();
-    }
-    if (id < 0) {
-        return refusal::profile_gone();
     }
     if (activeProfileId() == id) {
         return {};
@@ -109,9 +99,6 @@ try {
     if (service == nullptr || repo == nullptr) {
         return refusal::no_library();
     }
-    if (id < 0) {
-        return refusal::profile_gone();
-    }
     auto clean = name.trimmed();
     if (clean.isEmpty()) {
         const auto source = repo->get(id);
@@ -139,7 +126,7 @@ try {
     if (clean.isEmpty()) {
         return refusal::name_required();
     }
-    if (id < 0 || !repo->get(id)) {
+    if (!repo->get(id)) {
         return refusal::profile_gone();
     }
     repo->rename(id, clean.toStdString());
@@ -156,7 +143,7 @@ try {
     if (service == nullptr || repo == nullptr) {
         return refusal::no_library();
     }
-    if (id < 0 || !repo->get(id)) {
+    if (!repo->get(id)) {
         return refusal::profile_gone();
     }
     if (repo->list_summaries().size() <= 1) {
