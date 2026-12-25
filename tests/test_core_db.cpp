@@ -319,7 +319,8 @@ TEST_CASE("services keep tags and a date, and list newest first", "[db][core][se
     CHECK(services.get_service(a)->service_at == noon);
     services.set_service_at(a, "2026-08-17T17:45:00+05:45");
     CHECK(services.get_service(a)->service_at == noon);
-    services.set_service_at(a, "2026-08-17T09:30:00");
+    services.set_service_at(a, "2026-08-17 09:30:00");
+    CHECK(services.get_service(a)->service_at == "2026-08-17T09:30:00");
 
     // Newest first; no date last.
     const auto listed = services.list_services();

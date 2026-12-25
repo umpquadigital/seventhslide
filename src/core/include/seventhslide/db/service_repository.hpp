@@ -23,9 +23,9 @@ namespace seventhslide::db {
 [[nodiscard]] QDateTime service_date(std::string_view service_at);
 
 /// ``text`` as a service is held at (local ``yyyy-MM-ddTHH:mm:ss``), read as
-/// that, as ISO 8601 (one with a time zone becomes this computer's local
-/// time) or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside: "" for none,
-/// nullopt when it is no date and time.
+/// ISO 8601, with a T or a space before the time, spaces round it aside. One
+/// with a time zone becomes this computer's local time. "" for none, nullopt
+/// when it is no date and time.
 [[nodiscard]] std::optional<std::string> service_at_from_text(std::string_view text);
 
 class ServiceRepository {

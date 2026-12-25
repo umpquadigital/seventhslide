@@ -85,13 +85,7 @@ std::optional<std::string> service_at_from_text(std::string_view text)
     if (trimmed.isEmpty()) {
         return std::string();
     }
-    QDateTime dt = QDateTime::fromString(trimmed, k_service_at);
-    if (!dt.isValid()) {
-        dt = QDateTime::fromString(trimmed, Qt::ISODate);
-    }
-    if (!dt.isValid()) {
-        dt = QDateTime::fromString(trimmed, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
-    }
+    const auto dt = QDateTime::fromString(trimmed, Qt::ISODate);
     if (!dt.isValid()) {
         return std::nullopt;
     }
