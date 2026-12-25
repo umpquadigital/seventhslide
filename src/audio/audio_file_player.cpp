@@ -280,7 +280,9 @@ void AudioFilePlayer::Impl::run(const std::string& file)
             if (pass_from_start && duration.load() <= 0.0 && pass_frames > 0) {
                 duration = static_cast<double>(pass_frames) / k_sample_rate;
             }
-            if (loop && pass_frames > 0) {
+            // An empty pass from the start is a file with no sound: it ends.
+            // One from further on was only sent to the end.
+            if (loop && (pass_frames > 0 || !pass_from_start)) {
                 if (marks_count == k_max_loop_marks) {
                     wait_for_room();
                     continue;

@@ -1391,6 +1391,38 @@ TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][play
     REQUIRE_FALSE(player.is_playing());
 }
 
+TEST_CASE("AudioFilePlayer starts a looping file over when it is sent to its end",
+          "[audio][player]")
+{
+    const seventhslide::test::TempDir dir;
+    constexpr std::size_t frames = audio::k_sample_rate / 4;
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
+
+    audio::AudioFilePlayer player;
+    const auto check_starts_over = [&] {
+        const auto heard = read_frames(player, 3 * k_block);
+        CHECK(player.is_playing());
+        CHECK_FALSE(player.ended());
+        // It fades in over the first block.
+        for (std::size_t f = k_block; f < 3 * k_block; ++f) {
+            REQUIRE(heard[f * 2] == ramp_at(f, frames));
+        }
+        CHECK(player.position_sec()
+              == Approx(static_cast<double>(3 * k_block) / audio::k_sample_rate));
+    };
+
+    REQUIRE(player.load(wav.string(), true));
+    REQUIRE(player.wait_buffered(5s));  // the length is known
+    player.play();
+    player.seek(10.0);
+    check_starts_over();
+
+    // Loaded at a place past its end, too.
+    REQUIRE(player.load(wav.string(), true, 10.0));
+    player.play();
+    check_starts_over();
+}
+
 TEST_CASE("AudioFilePlayer stops at the end, and restarts", "[audio][player]")
 {
     constexpr std::size_t frames = audio::k_sample_rate / 4;
