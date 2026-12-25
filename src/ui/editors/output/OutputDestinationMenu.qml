@@ -32,16 +32,11 @@ AppMenu {
     }
 
     function labelOf(target) {
-        // A device may have no name of its own.
-        const name = target.label || target.key
         switch (menu.kind) {
-        case "bmd": {
-            const user = target.assignedOutput
-            return user && user !== menu.dialog.outputName ? name + " \u2014 " + user : name
-        }
         case "bmdmode": return menu.dialog.destBmdModeMenuLabel(menu.destId, target)
         case "sound": return target.key ? target.label : qsTr("None")
-        default: return menu.dialog.destMenuLabel(name, target.assignedOutput)
+        // A device may have no name of its own.
+        default: return menu.dialog.destMenuLabel(target.label || target.key, target.assignedOutput)
         }
     }
 
