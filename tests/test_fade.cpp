@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -32,32 +33,21 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::count_pixels;
+using seventhslide::test::make_line_box;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 
 namespace {
 
 [[nodiscard]] SceneFrame make_frame(SceneMode mode,
                                     bool enable_fade,
                                     int duration_ms,
-                                    std::string line_text)
+                                    const std::string& line_text)
 {
-    SceneFrame frame;
-    frame.mode = mode;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(mode, 200, 100, "#000000");
     frame.content_transition = seventhslide::model::transition_from_fade(enable_fade, duration_ms);
-
-    SceneTextContent text;
-    text.box.width = 200;
-    text.box.height = 100;
-    text.box.font_family = "DejaVu Sans";
-    text.box.font_size = 24;
-    text.box.color = "#ffffff";
-    SceneTextLine line;
-    line.runs = RichLine{TextSpan{std::move(line_text), {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
+    frame.text = make_line_box(
+        {.width = 200, .height = 100, .font_family = "DejaVu Sans", .font_size = 24}, line_text);
     return frame;
 }
 
@@ -335,8 +325,7 @@ TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[rend
     text.lines.push_back(std::move(line));
 
     auto paint_at = [&](qreal outer_opacity) {
-        QImage img(200, 80, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
+        QImage img = solid_image({200, 80}, Qt::black);
         QPainter p(&img);
         p.setRenderHint(QPainter::TextAntialiasing, true);
         p.setOpacity(outer_opacity);
@@ -601,40 +590,6 @@ TEST_CASE("A layered output's stacks are shown as shared, not copied", "[render]
     CHECK(presenter.current_frame() == whole.get());
 }
 
-TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
-{
-    seventhslide::test::ensure_qt_application();
-    auto video = make_frame(SceneMode::Video, true, 400, "");
-    video.text.reset();
-    video.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
-                                                       .url = "/static/videos/clip.mp4"};
-    video.video->area = {.enabled = true, .x = 0, .y = 0, .width = 200, .height = 100};
-    auto song = make_frame(SceneMode::Song, true, 400, "");
-    song.text.reset();
-
-    seventhslide::render::ScenePresenter presenter;
-    QImage red(200, 100, QImage::Format_RGB32);
-    red.fill(QColor(Qt::red));
-    REQUIRE(presenter.present(seventhslide::scene::share_frame(video)));
-    // The video's player hands in its pictures under its own source, and goes
-    // on doing so while it plays out over the change.
-    presenter.set_source_frames({{"content 1", {red, {}}}});
-    // The song comes in.
-    REQUIRE(presenter.present(seventhslide::scene::share_frame(song)));
-    REQUIRE(presenter.is_fading());
-
-    const auto red_at = [&](double t) {
-        presenter.set_fade_progress_for_test(t);
-        const QImage& img = presenter.surface(QSize(200, 100), QColor(Qt::black));
-        return qRed(img.pixel(100, 50));
-    };
-    const int early = red_at(0.25);
-    const int late = red_at(0.75);
-    CHECK(early > 120);
-    CHECK(late < early);
-    CHECK(late > 0);
-}
-
 namespace {
 
 /// A frame of stack ``stack`` showing video item ``source`` in ``area``.
@@ -650,14 +605,41 @@ SceneFrame video_frame(const std::string& stack, const std::string& source,
     return frame;
 }
 
-QImage solid_picture(Qt::GlobalColor colour)
+QImage solid_picture(Qt::GlobalColor color)
 {
-    QImage img(200, 100, QImage::Format_RGB32);
-    img.fill(QColor(colour));
-    return img;
+    return solid_image({200, 100}, QColor(color), QImage::Format_RGB32);
 }
 
 }  // namespace
+
+TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto video = video_frame(
+        "", "content 1", {.enabled = true, .x = 0, .y = 0, .width = 200, .height = 100});
+    auto song = make_frame(SceneMode::Song, true, 400, "");
+    song.text.reset();
+
+    seventhslide::render::ScenePresenter presenter;
+    REQUIRE(presenter.present(seventhslide::scene::share_frame(video)));
+    // The video's player hands in its pictures under its own source, and goes
+    // on doing so while it plays out over the change.
+    presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}}});
+    // The song comes in.
+    REQUIRE(presenter.present(seventhslide::scene::share_frame(song)));
+    REQUIRE(presenter.is_fading());
+
+    const auto red_at = [&](double t) {
+        presenter.set_fade_progress_for_test(t);
+        const QImage& img = presenter.surface(QSize(200, 100), QColor(Qt::black));
+        return qRed(img.pixel(100, 50));
+    };
+    const int early = red_at(0.25);
+    const int late = red_at(0.75);
+    CHECK(early > 120);
+    CHECK(late < early);
+    CHECK(late > 0);
+}
 
 TEST_CASE("Each stack shows its own video, the one below as much as the top",
           "[render][video][stacks]")

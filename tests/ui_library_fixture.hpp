@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "library_controller.hpp"
+#include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
@@ -19,7 +20,6 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
-#include <QImage>
 #include <QPoint>
 #include <QPointF>
 #include <QQuickItem>
@@ -63,11 +63,8 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
                 .toBool());
 
     const auto images = dir / "media" / "images";
-    std::filesystem::create_directories(images);
     for (const char* name : {"a.png", "b.png", "c.png", "d.png"}) {
-        QImage img(32, 18, QImage::Format_RGB32);
-        img.fill(Qt::darkCyan);
-        REQUIRE(img.save(QString::fromStdString((images / name).string())));
+        save_picture(images / name, {32, 18}, Qt::darkCyan);
         facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
     }
     facade.refresh_library();

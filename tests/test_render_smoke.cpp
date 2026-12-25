@@ -35,6 +35,7 @@ namespace {
 
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::oracle_dir;
+using seventhslide::test::solid_image;
 
 struct RenderedSong {
     seventhslide::scene::SceneFrame frame;
@@ -132,11 +133,8 @@ TEST_CASE("Render smoke: blank clears text ink", "[render][render_smoke]")
 TEST_CASE("Render smoke: pixel_compare detects differences", "[render]")
 {
     seventhslide::test::ensure_qt_application();
-    QImage a(64, 64, QImage::Format_RGB32);
-    QImage b(64, 64, QImage::Format_RGB32);
-    a.fill(Qt::black);
-    b.fill(Qt::black);
-    REQUIRE(mean_abs_diff(a, b) == Catch::Approx(0.0));
-    b.fill(Qt::white);
-    REQUIRE(mean_abs_diff(a, b) > 200.0);
+    const QImage black = solid_image({64, 64}, Qt::black, QImage::Format_RGB32);
+    const QImage white = solid_image({64, 64}, Qt::white, QImage::Format_RGB32);
+    REQUIRE(mean_abs_diff(black, black.copy()) == Catch::Approx(0.0));
+    REQUIRE(mean_abs_diff(black, white) > 200.0);
 }

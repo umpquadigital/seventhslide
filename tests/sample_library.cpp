@@ -3,6 +3,7 @@
 #include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
 #include "fixture_files.hpp"
+#include "pixel_compare.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "rundown_controller.hpp"
@@ -19,7 +20,6 @@
 #include <seventhslide/model/content.hpp>
 
 #include <QColor>
-#include <QImage>
 #include <QString>
 
 #include <filesystem>
@@ -34,13 +34,6 @@ namespace seventhslide::test {
 namespace {
 
 namespace fs = std::filesystem;
-
-void write_png(const fs::path& path, const QColor& color, int width, int height)
-{
-    QImage image(width, height, QImage::Format_RGB32);
-    image.fill(color);
-    REQUIRE(image.save(QString::fromStdString(path.string()), "PNG"));
-}
 
 model::Song song(const char* title, const char* lyrics, const char* order)
 {
@@ -94,13 +87,12 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     using db::MediaKind;
     const fs::path images = root / "images";
     const fs::path videos = root / "videos";
-    fs::create_directories(images);
     auto* media = facade.media_repo();
     const char* names[] = {"sunrise.png", "ocean.png", "forest.png", "city.png", "snow.png"};
     const QColor colors[] = {QColor(230, 140, 60), QColor(40, 90, 160), QColor(40, 120, 60),
                              QColor(90, 90, 100), QColor(220, 225, 235)};
     for (int i = 0; i < 5; ++i) {
-        write_png(images / names[i], colors[i], 320, 180);
+        save_picture(images / names[i], {320, 180}, colors[i]);
         media->upsert_file(MediaKind::Image, names[i], names[i]);
     }
     lib.image_folder = media->folders(MediaKind::Image).create("Backgrounds");

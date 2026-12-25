@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
@@ -34,6 +35,8 @@ using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -45,12 +48,7 @@ constexpr int k_view_h = 180;
 /// its middle.
 [[nodiscard]] SceneFrame still(const std::string& background, const std::string& ink = "#ffffff")
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = k_view_w;
-    frame.canvas_height = k_view_h;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = background;
+    auto frame = plain_frame(SceneMode::Song, k_view_w, k_view_h, background);
     seventhslide::scene::SceneObject square;
     auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 120, 50, 80, 80);
     shape.fill.kind = seventhslide::canvas::FillKind::Solid;
@@ -100,8 +98,7 @@ struct Shown {
     [[nodiscard]] QImage composite()
     {
         const QImage picture = presenter.surface(view->pixel_size(), letterbox, view->view());
-        QImage over(picture.size(), QImage::Format_RGB32);
-        over.fill(window.color());
+        QImage over = solid_image(picture.size(), window.color(), QImage::Format_RGB32);
         QPainter painter(&over);
         painter.drawImage(0, 0, picture);
         return over;
@@ -270,14 +267,13 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         video.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                            .url = "/static/videos/clip.mp4"};
         out.presenter.present(seventhslide::scene::share_frame(video));
-        for (const QColor colour : {QColor(Qt::red), QColor(Qt::green), QColor(Qt::blue)}) {
-            QImage picture(k_view_w, k_view_h, QImage::Format_ARGB32_Premultiplied);
-            picture.fill(colour);
+        for (const QColor color : {QColor(Qt::red), QColor(Qt::green), QColor(Qt::blue)}) {
+            QImage picture = solid_image({k_view_w, k_view_h}, color);
             out.presenter.set_source_frames({{"content 1", {picture, {}}}});
-            INFO("picture " << colour.name().toStdString());
+            INFO("picture " << color.name().toStdString());
             REQUIRE(out.shows_it());
-            CHECK(seventhslide::test::nearly_rgb(centre(out.window), colour.red(), colour.green(),
-                                                 colour.blue()));
+            CHECK(seventhslide::test::nearly_rgb(centre(out.window), color.red(), color.green(),
+                                                 color.blue()));
         }
     }
 
@@ -287,13 +283,12 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         moving.background.type = seventhslide::layout::BackgroundType::Video;
         moving.background.video = "/static/videos/motion.mp4";
         out.presenter.present(seventhslide::scene::share_frame(moving));
-        for (const QColor colour : {QColor(Qt::yellow), QColor(Qt::cyan)}) {
-            QImage picture(k_view_w, k_view_h, QImage::Format_RGB32);
-            picture.fill(colour);
+        for (const QColor color : {QColor(Qt::yellow), QColor(Qt::cyan)}) {
+            QImage picture = solid_image({k_view_w, k_view_h}, color, QImage::Format_RGB32);
             out.presenter.set_background_video_frame(picture);
             REQUIRE(out.shows_it());
             const QRgb corner = Shown::shown(out.window).pixel(10, 10);
-            CHECK(seventhslide::test::nearly_rgb(corner, colour.red(), colour.green(), colour.blue()));
+            CHECK(seventhslide::test::nearly_rgb(corner, color.red(), color.green(), color.blue()));
         }
     }
 

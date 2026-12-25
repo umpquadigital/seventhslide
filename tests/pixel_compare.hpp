@@ -3,14 +3,18 @@
 // Image comparisons for render tests, tolerant of anti-aliasing, and pictures
 // to paint and compare.
 
+#include <catch2/catch_test_macros.hpp>
+
 #include <QColor>
 #include <QImage>
 #include <QRect>
 #include <QSize>
+#include <QString>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <vector>
 
 namespace seventhslide::test {
@@ -27,15 +31,30 @@ namespace seventhslide::test {
     return img;
 }
 
+/// A picture all of ``color``.
+[[nodiscard]] inline QImage solid_image(
+    QSize size, const QColor& color, QImage::Format format = QImage::Format_ARGB32_Premultiplied)
+{
+    QImage picture(size, format);
+    picture.fill(color);
+    return picture;
+}
+
+/// Saves a picture all of ``color`` at ``path``, whose folder is made too.
+inline void save_picture(const std::filesystem::path& path, QSize size, const QColor& color)
+{
+    std::filesystem::create_directories(path.parent_path());
+    REQUIRE(solid_image(size, color, QImage::Format_RGB32)
+                .save(QString::fromStdString(path.string())));
+}
+
 /// Eight pictures of ``size``, each filled with a color of its own.
 [[nodiscard]] inline std::vector<QImage> colored_pictures(
     QSize size, QImage::Format format = QImage::Format_ARGB32_Premultiplied)
 {
     std::vector<QImage> pictures;
     for (int i = 0; i < 8; ++i) {
-        QImage picture(size, format);
-        picture.fill(QColor::fromHsv(i * 40, 160, 200));
-        pictures.push_back(picture);
+        pictures.push_back(solid_image(size, QColor::fromHsv(i * 40, 160, 200), format));
     }
     return pictures;
 }

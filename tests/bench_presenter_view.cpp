@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
@@ -39,18 +40,14 @@
 using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
 using seventhslide::test::ms_since;
+using seventhslide::test::plain_frame;
 
 namespace {
 
 [[nodiscard]] seventhslide::scene::SharedSceneFrame still_frame()
 {
-    seventhslide::scene::SceneFrame frame;
-    frame.mode = seventhslide::scene::SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#204080";
-    return seventhslide::scene::share_frame(std::move(frame));
+    return seventhslide::scene::share_frame(
+        plain_frame(seventhslide::scene::SceneMode::Song, 1920, 1080, "#204080"));
 }
 
 }  // namespace
@@ -119,12 +116,7 @@ TEST_CASE("bench: presenter view new pictures", "[.bench]")
     // OpenGL; offscreen, the software one.
     seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
-    seventhslide::scene::SceneFrame frame;
-    frame.mode = seventhslide::scene::SceneMode::Video;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(seventhslide::scene::SceneMode::Video, 1920, 1080, "#000000");
     frame.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                        .url = "/static/videos/clip.mp4"};
     presenter.present(seventhslide::scene::share_frame(std::move(frame)));

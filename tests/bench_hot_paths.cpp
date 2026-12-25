@@ -101,6 +101,8 @@ using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
 using seventhslide::test::ms_since;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
 
 namespace {
@@ -263,8 +265,7 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     REQUIRE(lyrics.has_value());
     lyrics->background.type = seventhslide::layout::BackgroundType::Video;
     lyrics->background.video = "/static/videos/motion.mp4";
-    QImage motion(1920, 1080, QImage::Format_ARGB32_Premultiplied);
-    motion.fill(QColor(20, 40, 90));
+    QImage motion = solid_image({1920, 1080}, QColor(20, 40, 90));
     seventhslide::render::BackgroundImageCache images;
     seventhslide::render::SceneResources over_video;
     over_video.cache = &images;
@@ -400,10 +401,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     seventhslide::fonts::FontRegistry fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
-    sc::SceneFrame frame;
-    frame.mode = sc::SceneMode::Freeform;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#102030";
+    auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#102030");
     sc::SceneObject panel;
     panel.z = 0;
     panel.id = "panel";
@@ -1671,8 +1669,7 @@ QtObject {
               }));
     QSvgRenderer parsed(svg);
     report_us("  of which: draw at 24 px (a kept glyph)", ms_per_call(2000, [&] {
-                  QImage img(24, 24, QImage::Format_ARGB32_Premultiplied);
-                  img.fill(Qt::transparent);
+                  QImage img = solid_image({24, 24}, Qt::transparent);
                   QPainter painter(&img);
                   painter.setRenderHint(QPainter::Antialiasing, true);
                   parsed.render(&painter);
@@ -1723,10 +1720,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     std::printf("\neffects per frame, a 1280x720 video object\n");
     for (const QSize size : sizes) {
         for (const auto& [name, effects] : looks) {
-            sc::SceneFrame frame;
-            frame.mode = sc::SceneMode::Freeform;
-            frame.background.type = seventhslide::layout::BackgroundType::Color;
-            frame.background.color = "#102030";
+            auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#102030");
             sc::SceneObject video;
             video.plays = true;
             video.object.emplace();
@@ -1762,10 +1756,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     }
 
     const auto slide = [&](int tag, const Effects& effects) {
-        sc::SceneFrame frame;
-        frame.mode = sc::SceneMode::Freeform;
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#102030";
+        auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#102030");
         for (int i = 0; i < 12; ++i) {
             sc::SceneObject obj;
             obj.id = "object " + std::to_string(i);
@@ -2334,10 +2325,8 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
     std::printf("\nsink picture conversion\n");
     for (const QSize size : {QSize(1920, 1080), QSize(3840, 2160)}) {
         const std::string at = " (" + std::to_string(size.height()) + "p)";
-        QImage opaque(size, QImage::Format_ARGB32_Premultiplied);
-        opaque.fill(QColor(20, 40, 90));
-        QImage keyed(size, QImage::Format_ARGB32_Premultiplied);
-        keyed.fill(Qt::transparent);
+        QImage opaque = solid_image(size, QColor(20, 40, 90));
+        QImage keyed = solid_image(size, Qt::transparent);
         {
             QPainter p(&keyed);
             p.fillRect(QRect(0, size.height() * 3 / 4, size.width(), size.height() / 4),

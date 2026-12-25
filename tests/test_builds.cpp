@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -41,6 +42,8 @@ using seventhslide::canvas::AnimationEffect;
 using seventhslide::canvas::AnimationTrigger;
 using seventhslide::freeform::ObjectAnimations;
 using seventhslide::freeform::plan_steps;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -617,9 +620,7 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
 TEST_CASE("A video object paints its player's picture in its box", "[builds][video][render]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::scene::SceneFrame frame;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
+    auto frame = plain_frame(seventhslide::scene::SceneMode::Empty, 200, 100);
     seventhslide::scene::SceneObject so;
     so.id = "clip";
     auto clip = seventhslide::test::placed(seventhslide::canvas::ObjectType::Video, 100, 0, 100, 100);
@@ -629,8 +630,7 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     so.plays = true;
     frame.objects = {so};
     const auto paint = [&](const seventhslide::render::PaintContext& ctx) {
-        QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::white);
+        QImage img = solid_image({200, 100}, Qt::white);
         QPainter p(&img);
         seventhslide::render::paint_scene_objects(p, frame, ctx);
         p.end();
@@ -641,8 +641,7 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     CHECK(none.pixelColor(150, 50) == QColor(Qt::black));
     CHECK(none.pixelColor(50, 50) == QColor(Qt::white));
     // Its picture, by its key.
-    QImage red(16, 9, QImage::Format_RGB32);
-    red.fill(Qt::red);
+    QImage red = solid_image({16, 9}, Qt::red, QImage::Format_RGB32);
     seventhslide::render::SourceFrames sources{
         {seventhslide::scene::video_object_key("/static/videos/clip.mp4"), {red, {}}}};
     seventhslide::render::PaintContext ctx;
@@ -714,9 +713,7 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
 TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::scene::SceneFrame frame;
-    frame.canvas_width = 400;
-    frame.canvas_height = 100;
+    auto frame = plain_frame(seventhslide::scene::SceneMode::Empty, 400, 100);
     seventhslide::scene::SceneObject so;
     so.id = "words";
     seventhslide::layout::OverlayBox box{{0, 0, 400, 100}, {.text_align = "left"}};
@@ -727,8 +724,7 @@ TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
                   .start_ms = 0,
                   .duration_ms = 1000}};
     frame.objects = {so};
-    QImage img(400, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image({400, 100}, Qt::black);
     {
         QPainter p(&img);
         seventhslide::render::paint_scene_objects(p, frame, {}, 500.0);

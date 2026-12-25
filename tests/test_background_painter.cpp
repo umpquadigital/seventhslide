@@ -3,6 +3,7 @@
 
 #include "file_test_helpers.hpp"
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -37,6 +38,9 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 
 using seventhslide::test::nearly_rgb;
+using seventhslide::test::plain_frame;
+using seventhslide::test::save_picture;
+using seventhslide::test::solid_image;
 using seventhslide::test::write_file;
 
 namespace {
@@ -44,13 +48,7 @@ namespace {
 /// A red canvas of 320x180, for a stack below.
 SceneFrame lower_red()
 {
-    SceneFrame lower;
-    lower.mode = SceneMode::Image;
-    lower.canvas_width = 320;
-    lower.canvas_height = 180;
-    lower.background.type = seventhslide::layout::BackgroundType::Color;
-    lower.background.color = "#ff0000";
-    return lower;
+    return plain_frame(SceneMode::Image, 320, 180, "#ff0000");
 }
 
 /// A square ``size`` wide filled with ``under``, with ``bg`` painted over all
@@ -58,8 +56,7 @@ SceneFrame lower_red()
 QImage painted(const SceneBackground& bg, int size, const QColor& under, const PaintContext& ctx = {},
                const QImage* video_frame = nullptr)
 {
-    QImage out(size, size, QImage::Format_ARGB32_Premultiplied);
-    out.fill(under);
+    QImage out = solid_image({size, size}, under);
     QPainter p(&out);
     paint_background(p, bg, QRectF(0, 0, size, size), ctx, video_frame);
     p.end();
@@ -156,8 +153,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         const auto dir = root.path / "theme_backgrounds";
         std::filesystem::create_directories(dir);
 
-        QImage src(100, 50, QImage::Format_RGB32);
-        src.fill(QColor(0, 200, 0));
+        QImage src = solid_image({100, 50}, QColor(0, 200, 0), QImage::Format_RGB32);
         // Blue on both outer quarters, which a centered crop into a square leaves out.
         for (int y = 0; y < 50; ++y) {
             for (int x = 0; x < 25; ++x) {
@@ -183,11 +179,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
     {
         const seventhslide::test::TempDir root;
         const auto dir = root.path / "images";
-        std::filesystem::create_directories(dir);
-
-        QImage src(800, 600, QImage::Format_RGB32);
-        src.fill(QColor(10, 20, 30));
-        REQUIRE(src.save(QString::fromStdString((dir / "big.png").string()), "PNG"));
+        save_picture(dir / "big.png", {800, 600}, QColor(10, 20, 30));
 
         BackgroundImageCache cache;
         cache.set_static_root(root.path);
@@ -213,8 +205,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
                                  .video = "/static/theme_backgrounds/loop.mp4"};
         REQUIRE(nearly_rgb(painted(bg, 40, Qt::black).pixel(5, 5), 0, 64, 128, 8));
 
-        QImage frame(80, 40, QImage::Format_RGB32);
-        frame.fill(QColor(0, 180, 0));
+        QImage frame = solid_image({80, 40}, QColor(0, 180, 0), QImage::Format_RGB32);
         REQUIRE(nearly_rgb(painted(bg, 40, Qt::black, {}, &frame).pixel(20, 20), 0, 180, 0, 20));
     }
 }
@@ -224,8 +215,7 @@ TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto wide = dir.path / "wide.png";
-    QImage picture(300, 200, QImage::Format_RGB32);
-    picture.fill(Qt::blue);
+    QImage picture = solid_image({300, 200}, Qt::blue, QImage::Format_RGB32);
     REQUIRE(picture.save(QString::fromStdString(wide.string()), "PNG"));
 
     CHECK(read_scaled(wide, QSize(150, 150)).size() == QSize(150, 100));
@@ -254,21 +244,13 @@ TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
     seventhslide::test::ensure_qt_application();
 
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    QImage src(16, 16, QImage::Format_RGB32);
-    src.fill(QColor(30, 30, 200));
-    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "t.png").string()), "PNG"));
+    save_picture(root.path / "images" / "t.png", {16, 16}, QColor(30, 30, 200));
 
     REQUIRE(resolve_static_asset("/static/images/t.png", root.path).has_value());
     REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root.path).has_value());
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 64;
-    frame.canvas_height = 48;
+    auto frame = plain_frame(SceneMode::Song, 64, 48, "#203040");
     frame.is_blank = true;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#203040";
 
     const QImage out = render_scene_frame_image(frame, 64, 48);
     REQUIRE(nearly_rgb(out.pixel(32, 24), 0x20, 0x30, 0x40, 12));
@@ -296,8 +278,7 @@ TEST_CASE("transparency checkerboard alternates and composites", "[render]")
     REQUIRE(grid.pixel(0, 8) == b);
     REQUIRE(grid.pixel(8, 8) == a);
 
-    QImage overlay(32, 32, QImage::Format_ARGB32_Premultiplied);
-    overlay.fill(Qt::transparent);
+    QImage overlay = solid_image({32, 32}, Qt::transparent);
     {
         QPainter p(&overlay);
         p.fillRect(0, 0, 8, 8, QColor(255, 0, 0));
@@ -320,8 +301,7 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
     }
 
     const auto alone = [](const SceneFrame& frame, const QImage* bg_video) {
-        QImage img(frame.canvas_width, frame.canvas_height, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
+        QImage img = solid_image({frame.canvas_width, frame.canvas_height}, Qt::black);
         QPainter painter(&img);
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -331,10 +311,7 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
         return img;
     };
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Empty;
-    frame.canvas_width = 320;
-    frame.canvas_height = 180;
+    auto frame = plain_frame(SceneMode::Empty, 320, 180);
     const auto exact = fit_canvas(320, 180, 320, 180);
 
     SECTION("video frame")
@@ -378,20 +355,14 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
     seventhslide::test::ensure_qt_application();
 
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    QImage picture(160, 90, QImage::Format_RGB32);
-    picture.fill(QColor(0, 200, 0));
-    REQUIRE(picture.save(QString::fromStdString((root.path / "images" / "bg.png").string()), "PNG"));
+    save_picture(root.path / "images" / "bg.png", {160, 90}, QColor(0, 200, 0));
     BackgroundImageCache cache;
     cache.set_static_root(root.path);
     REQUIRE_FALSE(cache.get("/static/images/bg.png").isNull());
 
     // A 16:9 canvas in a taller viewport: 320x180 centred in 320x240, with
     // bars 30 high above and below.
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 320;
-    frame.canvas_height = 180;
+    auto frame = plain_frame(SceneMode::Song, 320, 180);
     const QColor letterbox(255, 0, 255);
     const auto bars_are = [](const QImage& img, QRgb want) {
         for (const int y : {0, 15, 29, 210, 225, 239}) {
@@ -417,8 +388,7 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
 
     SECTION("a video's frame stays on the canvas")
     {
-        QImage video(160, 90, QImage::Format_RGB32);
-        video.fill(QColor(0, 0, 200));
+        QImage video = solid_image({160, 90}, QColor(0, 0, 200), QImage::Format_RGB32);
         res.background_video_frame = &video;
         frame.background.type = seventhslide::layout::BackgroundType::Video;
         frame.background.color = "#000000";
@@ -477,10 +447,7 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
     const auto over_red = [&](const SceneBackground& bg, bool hides, int width = 320,
                               SceneMode mode = SceneMode::Song) {
         REQUIRE(background_hides_stacks(bg, fit_canvas(320, 180, width, 180), nullptr) == hides);
-        SceneFrame top;
-        top.mode = mode;
-        top.canvas_width = 320;
-        top.canvas_height = 180;
+        auto top = plain_frame(mode, 320, 180);
         top.background = bg;
         top.stacked_below.push_back(seventhslide::scene::share_frame(lower_red()));
         return render_scene_frame_image(top, width, 180, letterbox).pixel(width / 2, 90);

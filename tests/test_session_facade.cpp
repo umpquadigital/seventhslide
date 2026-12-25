@@ -4,6 +4,7 @@
 #include "already_running.hpp"
 #include "destination_rows.hpp"
 #include "fixture_files.hpp"
+#include "pixel_compare.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
 #include "rundown_adds.hpp"
@@ -1557,10 +1558,7 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     SECTION("a library switch drops the media caches")
     {
         const auto images = facade.media_root() / "images";
-        std::filesystem::create_directories(images);
-        QImage pixel(1, 1, QImage::Format_RGB32);
-        pixel.fill(Qt::red);
-        REQUIRE(pixel.save(QString::fromStdString((images / "a.png").string())));
+        seventhslide::test::save_picture(images / "a.png", {1, 1}, Qt::red);
         const auto before = facade.media()->mediaThumbUrl(MediaKindQml::Image,
                                                           QStringLiteral("a.png"));
         REQUIRE_FALSE(before.isEmpty());

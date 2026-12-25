@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -34,14 +35,15 @@ using seventhslide::render::coverage_of;
 using seventhslide::render::paint_with_effects;
 using seventhslide::render::shrunk_to_show;
 using seventhslide::render::tinted_coverage;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 
 namespace {
 
 /// A white square of ``side`` in the middle of a transparent ``size`` image.
 QImage square(int size, int side)
 {
-    QImage img(size, size, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::transparent);
+    QImage img = solid_image({size, size}, Qt::transparent);
     QPainter p(&img);
     const int at = (size - side) / 2;
     p.fillRect(at, at, side, side, Qt::white);
@@ -65,8 +67,7 @@ int grey(const QImage& img, int x, int y) { return qGray(img.pixel(x, y)); }
 /// Paint a white rectangle at (60, 60, 80, 80) on black, with ``effects``.
 QImage painted(const Effects& effects, double turn = 0.0)
 {
-    QImage img(200, 200, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image({200, 200}, Qt::black);
     QPainter p(&img);
     if (turn != 0.0) {
         p.translate(100, 100);
@@ -185,8 +186,7 @@ TEST_CASE("A text outline paints round the glyphs and a text shadow under them",
     box.lines.push_back({seventhslide::model::TextSpan{"HI", {}}});
 
     const auto count = [&box](auto pred) {
-        QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
+        QImage img = solid_image({400, 200}, Qt::black);
         QPainter p(&img);
         seventhslide::render::paint_overlay_box(p, box);
         return seventhslide::test::count_pixels(img, pred);
@@ -230,8 +230,7 @@ TEST_CASE("The effects' reach says how far past the box they paint", "[render][e
 
 TEST_CASE("A picture shrunk for a preview keeps its shape and never grows", "[render][picture]")
 {
-    QImage big(1920, 1080, QImage::Format_ARGB32_Premultiplied);
-    big.fill(Qt::white);
+    QImage big = solid_image({1920, 1080}, Qt::white);
     const QImage small = shrunk_to_show(big, 480, 200);
     CHECK(small.width() == 480);
     CHECK(small.height() == 270);
@@ -264,10 +263,7 @@ Effects every_effect()
 /// A slide with nothing on it but a video with ``effects``.
 sc::SceneFrame video_slide(const Effects& effects)
 {
-    sc::SceneFrame frame;
-    frame.mode = sc::SceneMode::Freeform;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#305070";
+    auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#305070");
     sc::SceneObject video;
     video.plays = true;
     video.object.emplace();
@@ -523,8 +519,7 @@ TEST_CASE("A soft edge under half a pixel leaves a see-through body as it is",
     Effects effects;
     effects.soft_edge = 0.45;
     EffectsCache kept;
-    QImage target(40, 40, QImage::Format_ARGB32_Premultiplied);
-    target.fill(Qt::black);
+    QImage target = solid_image({40, 40}, Qt::black);
     QPainter p(&target);
     paint_with_effects(p, effects, QRectF(10, 10, 20, 20),
                        [](QPainter& q) {
@@ -543,10 +538,7 @@ namespace {
 /// puts them elsewhere, so each changes.
 sc::SceneFrame fading_slide(int tag)
 {
-    sc::SceneFrame frame;
-    frame.mode = sc::SceneMode::Freeform;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#305070";
+    auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#305070");
     const auto add = [&](const char* id, seventhslide::canvas::ObjectType type) -> sc::SceneObject& {
         sc::SceneObject obj;
         obj.id = id;

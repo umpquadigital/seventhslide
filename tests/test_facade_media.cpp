@@ -2,6 +2,7 @@
 
 #include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
+#include "pixel_compare.hpp"
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "test_temp_dir.hpp"
@@ -25,6 +26,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::save_picture;
 using seventhslide::test::write_file;
 namespace refusal = seventhslide::app::refusal;
 
@@ -440,11 +442,9 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
     constexpr int k_images = 24;
     QStringList sources;
     for (int i = 0; i < k_images; ++i) {
-        QImage img(1600, 1600, QImage::Format_RGB32);
-        img.fill(QColor::fromHsv((i * 15) % 360, 200, 200));
-        const auto path = QString::fromStdString((dir.path / ("src_" + std::to_string(i) + ".png")).string());
-        REQUIRE(img.save(path));
-        sources.push_back(path);
+        const auto path = dir.path / ("src_" + std::to_string(i) + ".png");
+        save_picture(path, {1600, 1600}, QColor::fromHsv((i * 15) % 360, 200, 200));
+        sources.push_back(QString::fromStdString(path.string()));
     }
 
     std::filesystem::path thumbs;
@@ -476,10 +476,9 @@ TEST_CASE("A library deleted just after it was left does not come back with a th
     // Large enough that thumbnails are still being made as the library closes.
     QStringList sources;
     for (int i = 0; i < 4; ++i) {
-        QImage img(4000, 4000, QImage::Format_RGB32);
-        img.fill(QColor::fromHsv(i * 90, 200, 200));
-        sources.push_back(QString::fromStdString((dir.path / ("large_" + std::to_string(i) + ".png")).string()));
-        REQUIRE(img.save(sources.back()));
+        const auto path = dir.path / ("large_" + std::to_string(i) + ".png");
+        save_picture(path, {4000, 4000}, QColor::fromHsv(i * 90, 200, 200));
+        sources.push_back(QString::fromStdString(path.string()));
     }
 
     std::filesystem::path kids;
@@ -547,10 +546,7 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
 
     using seventhslide::db::MediaKind;
     const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
-    QImage picture(64, 36, QImage::Format_RGB32);
-    picture.fill(Qt::red);
-    REQUIRE(picture.save(QString::fromStdString((images / "here.png").string())));
+    save_picture(images / "here.png", {64, 36}, Qt::red);
     facade.media_repo()->upsert_file(MediaKind::Image, "here.png", "Here");
     facade.media_repo()->upsert_file(MediaKind::Image, "later.png", "Later");
     facade.refresh_library();
@@ -568,7 +564,7 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
     // One file put there and the other taken away outside SeventhSlide: the
     // registry read again, each row keeps what it showed until they are
     // looked at again.
-    REQUIRE(picture.save(QString::fromStdString((images / "later.png").string())));
+    save_picture(images / "later.png", {64, 36}, Qt::red);
     // Windows refuses to delete a file while the thumbnail maker still reads it.
     REQUIRE(seventhslide::test::wait_until([&] {
         std::error_code error;
@@ -602,11 +598,8 @@ TEST_CASE("Media that arrives after its rows shows in them without reopening",
     REQUIRE(facade.media()->mediaFileUrl(MediaKindQml::Image, QStringLiteral("late.png")).isEmpty());
 
     const auto root = facade.media_root();
-    std::filesystem::create_directories(root / "images");
     seventhslide::test::copy_video("solid_3366cc_64x36.mp4", root / "videos" / "late.mp4");
-    QImage picture(64, 36, QImage::Format_RGB32);
-    picture.fill(Qt::red);
-    REQUIRE(picture.save(QString::fromStdString((root / "images" / "late.png").string())));
+    save_picture(root / "images" / "late.png", {64, 36}, Qt::red);
     QSignalSpy arrived(facade.media(), &seventhslide::app::MediaController::filesArrived);
     const auto revision = facade.media()->filesRevision();
     facade.media_arrived({"videos/late.mp4", "images/late.png"});

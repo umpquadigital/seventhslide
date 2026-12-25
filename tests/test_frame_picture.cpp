@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "frame_picture.hpp"
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -31,9 +32,7 @@ public:
 
     void show(QSize size, const QColor& color)
     {
-        QImage picture(size, QImage::Format_ARGB32_Premultiplied);
-        picture.fill(color);
-        if (picture_.take(picture)) {
+        if (picture_.take(seventhslide::test::solid_image(size, color))) {
             update();
         }
     }

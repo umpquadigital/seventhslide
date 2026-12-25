@@ -2,6 +2,8 @@
 
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
+#include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
@@ -42,20 +44,20 @@ using seventhslide::render::paint_overlay_box;
 using seventhslide::render::paint_scene_objects;
 using seventhslide::render::paint_text_content;
 using seventhslide::render::render_scene_frame_image;
-#include "scene_object_helpers.hpp"
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::count_pixels;
+using seventhslide::test::make_line_box;
+using seventhslide::test::plain_frame;
+using seventhslide::test::solid_image;
 
 namespace {
 
 [[nodiscard]] QImage paint_onto_black(const std::function<void(QPainter&)>& paint, QSize size = {800, 400})
 {
-    QImage img(size, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image(size, Qt::black);
     QPainter p(&img);
     paint(p);
     p.end();
@@ -105,11 +107,6 @@ namespace {
     return sum / n;
 }
 
-[[nodiscard]] SceneTextContent make_line_box(SceneTextBoxStyle box, const std::string& text)
-{
-    return {.box = std::move(box), .lines = {SceneTextLine{.runs = {TextSpan{text, {}}}}}};
-}
-
 /// ``words`` in white from the top left of a box ``width`` by ``height``.
 [[nodiscard]] SceneTextContent sample_text(const std::string& family, int size, bool bold, const std::string& words,
                                            int width, int height)
@@ -132,10 +129,7 @@ namespace {
     clock.y = 10;
     clock.font_size = font_size;
     clock.clock_24h = true;
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
+    auto frame = plain_frame(SceneMode::Freeform, 400, 300);
     frame.objects.push_back({.object = std::move(clock)});
     return frame;
 }
@@ -235,12 +229,7 @@ TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][l
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 400;
-    frame.canvas_height = 200;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Song, 400, 200, "#000000");
     auto text = make_line_box({.x = 40, .y = 40, .width = 320, .height = 120, .font_size = 20}, "Hi");
     text.box.fill.color = "#0000ff";
     text.box.line.color = "#ff0000";
@@ -348,12 +337,7 @@ TEST_CASE("a frame's body paints, and a blank frame's does not", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Song, 400, 300, "#000000");
     frame.text = make_line_box({.width = 400, .height = 300}, "Live");
 
     SECTION("normal frame paints ink")
@@ -389,12 +373,7 @@ TEST_CASE("a themed text element paints in its box", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Bible;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(SceneMode::Bible, 400, 300, "#000000");
 
     OverlayBox box{{10, 220, 380, 70}, {.font_size = 28, .text_align = "left"}};
     box.lines = {RichLine{TextSpan{"John 3:16", {}}}, RichLine{TextSpan{"KJV", {}}}};

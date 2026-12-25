@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -24,7 +25,6 @@
 #include <QTransform>
 
 #include <algorithm>
-#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -40,7 +40,11 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneObject;
 using seventhslide::test::count_pixels;
 using seventhslide::test::count_pixels_in;
+using seventhslide::test::make_line_box;
 using seventhslide::test::nearly_rgb;
+using seventhslide::test::plain_frame;
+using seventhslide::test::save_picture;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -61,17 +65,12 @@ struct Media {
 
     Media()
     {
-        std::filesystem::create_directories(root.path / "images");
-        for (const auto& [name, colour] :
+        for (const auto& [name, color] :
              {std::pair{"red", QColor(255, 0, 0)}, std::pair{"blue", QColor(0, 0, 255)}}) {
-            QImage picture(40, 20, QImage::Format_ARGB32_Premultiplied);
-            picture.fill(colour);
-            REQUIRE(picture.save(
-                QString::fromStdString((root.path / "images" / (std::string(name) + ".png")).string())));
+            save_picture(root.path / "images" / (std::string(name) + ".png"), {40, 20}, color);
         }
         cache.set_static_root(root.path);
-        QImage red(k_w, k_h, QImage::Format_ARGB32_Premultiplied);
-        red.fill(QColor(255, 0, 0));
+        const QImage red = solid_image({k_w, k_h}, QColor(255, 0, 0));
         for (const char* source : {"video", "page", "camera"}) {
             sources[source].image = red;
         }
@@ -101,12 +100,7 @@ struct Media {
 /// being ``picture`` (an Image frame), with a black background.
 [[nodiscard]] SceneFrame media_frame(SceneMode mode, int area_z, const char* picture = "red")
 {
-    SceneFrame frame;
-    frame.mode = mode;
-    frame.canvas_width = k_w;
-    frame.canvas_height = k_h;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
+    auto frame = plain_frame(mode, k_w, k_h, "#000000");
     const seventhslide::scene::SceneMediaArea area{.enabled = true, .z = area_z};
     switch (mode) {
     case SceneMode::Image:
@@ -134,25 +128,9 @@ struct Media {
 /// at ``body_z``.
 [[nodiscard]] SceneFrame song_frame(int body_z)
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = k_w;
-    frame.canvas_height = k_h;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#000000";
-    seventhslide::scene::SceneTextContent text;
-    text.z = body_z;
-    text.box.width = k_w;
-    text.box.height = k_h;
-    text.box.font_family = "Liberation Sans";
-    text.box.font_size = 90;
-    text.box.color = "#ffffff";
-    text.box.align = "center";
-    text.box.valign = "middle";
-    seventhslide::scene::SceneTextLine line;
-    line.runs = seventhslide::model::RichLine{seventhslide::model::TextSpan{"HHHHHH", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
+    auto frame = plain_frame(SceneMode::Song, k_w, k_h, "#000000");
+    frame.text = make_line_box({.width = k_w, .height = k_h, .font_size = 90}, "HHHHHH");
+    frame.text->z = body_z;
     return frame;
 }
 
@@ -259,12 +237,7 @@ TEST_CASE("A design preview's media stand-in paints at its area's place in the s
     CAPTURE(static_cast<int>(mode));
     // The area over the left half, nothing playing in it, on a white canvas.
     const auto stand_in_frame = [&](int shape_z, bool bars = false) {
-        SceneFrame frame;
-        frame.mode = mode;
-        frame.canvas_width = k_w;
-        frame.canvas_height = k_h;
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#ffffff";
+        auto frame = plain_frame(mode, k_w, k_h, "#ffffff");
         const seventhslide::scene::SceneMediaArea area{
             .enabled = true, .x = 0, .y = 0, .width = k_w / 2, .height = k_h, .z = 10};
         switch (mode) {
@@ -323,8 +296,7 @@ TEST_CASE("Colour bars fit an area of any size and shape", "[render][element_ord
     const QRect areas[] = {{10, 20, 700, 300}, {5, 5, 90, 400}, {3, 4, 21, 12}};
     for (const QRect& area : areas) {
         CAPTURE(area.width(), area.height());
-        QImage img(area.right() + 10, area.bottom() + 10, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::transparent);
+        QImage img = solid_image({area.right() + 10, area.bottom() + 10}, Qt::transparent);
         {
             QPainter p(&img);
             seventhslide::render::paint_colour_bars(p, QRectF(area));
@@ -384,8 +356,7 @@ TEST_CASE("Colour bars leave no gap at a fractional place and scale", "[render][
 {
     seventhslide::test::ensure_qt_application();
     // As the compositor paints them: on the canvas, scaled to the output.
-    QImage img(200, 120, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::transparent);
+    QImage img = solid_image({200, 120}, Qt::transparent);
     const QRectF area(3.3, 4.7, 100.2, 60.1);
     const QTransform fit = QTransform::fromTranslate(0.4, 0.3).scale(1.37, 1.37);
     {
@@ -432,10 +403,7 @@ TEST_CASE("A media stand-in's label reads in the middle of its area", "[render][
     constexpr int w = 960;
     constexpr int h = 540;
     const auto paint_stand_in = [&](bool bars) {
-        SceneFrame frame;
-        frame.mode = SceneMode::Image;
-        frame.canvas_width = w;
-        frame.canvas_height = h;
+        auto frame = plain_frame(SceneMode::Image, w, h);
         frame.image = seventhslide::scene::SceneImageMedia{
             .area = {.enabled = true, .x = 0, .y = 0, .width = w, .height = h}};
         auto label = seventhslide::scene::stand_in_label(
@@ -610,8 +578,7 @@ TEST_CASE("A change during a change keeps the incoming side's order", "[render][
     auto incoming = media_frame(SceneMode::Image, 10);
     incoming.objects = {green_shape("te10", 20)};
     const SceneFrame outgoing = song_frame(0);
-    QImage carried(k_w, k_h, QImage::Format_ARGB32_Premultiplied);
-    carried.fill(QColor(0, 0, 255));
+    QImage carried = solid_image({k_w, k_h}, QColor(0, 0, 255));
     ScenePresentation pres = change(outgoing, incoming);
     pres.outgoing_picture = &carried;
 

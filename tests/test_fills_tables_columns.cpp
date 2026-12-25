@@ -1,6 +1,7 @@
 // Gradient fills, tables and text in columns.
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/canvas/object.hpp>
@@ -26,6 +27,7 @@
 
 using seventhslide::freeform::Object;
 using seventhslide::freeform::set_object_property;
+using seventhslide::test::solid_image;
 
 TEST_CASE("A gradient fill runs from its first colour to its last", "[render][fill][gradient]")
 {
@@ -36,8 +38,7 @@ TEST_CASE("A gradient fill runs from its first colour to its last", "[render][fi
     fill.gradient.angle = 0;  // left to right
     fill.gradient.stops = {{0.0, "#ff0000"}, {1.0, "#0000ff"}};
     REQUIRE(seventhslide::canvas::fill_paints(fill));
-    QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image({200, 100}, Qt::black);
     {
         QPainter painter(&img);
         seventhslide::render::paint_shape_outline(painter, seventhslide::geom::ShapeKind::Rectangle, 200,
@@ -106,8 +107,7 @@ TEST_CASE("A table paints its cells, header and borders", "[render][table]")
     table.font_size = 20;
     table.table = {.rows = 2, .columns = 2, .cells = {"", "", "", ""},
                    .border_color = "#00ff00", .border_width = 2, .header = true};
-    QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image({200, 100}, Qt::black);
     {
         QPainter painter(&img);
         seventhslide::render::paint_table_object(painter, table);
@@ -167,8 +167,7 @@ TEST_CASE("A radial gradient starts at its centre", "[render][fill][gradient]")
     fill.gradient.center_x = 0.0;
     fill.gradient.center_y = 0.0;
     fill.gradient.stops = {{0.0, "#ff0000"}, {1.0, "#0000ff"}};
-    QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
+    QImage img = solid_image({200, 100}, Qt::black);
     {
         QPainter painter(&img);
         seventhslide::render::paint_shape_outline(painter, seventhslide::geom::ShapeKind::Rectangle, 200, 100, {},

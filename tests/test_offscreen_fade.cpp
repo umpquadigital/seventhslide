@@ -14,7 +14,6 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/canvas/object.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/offscreen_sink.hpp>
 #include <seventhslide/render/image_painter.hpp>
@@ -33,18 +32,17 @@
 #include <chrono>
 #include <memory>
 
-using seventhslide::model::RichLine;
-using seventhslide::model::TextSpan;
 using seventhslide::render::OffscreenSink;
 using seventhslide::render::ScenePresenter;
 using seventhslide::render::SourceFrames;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneTextContent;
-using seventhslide::scene::SceneTextLine;
 using seventhslide::test::RecordingSink;
+using seventhslide::test::make_line_box;
+using seventhslide::test::plain_frame;
 using seventhslide::test::sans_family;
 using seventhslide::test::run_events_for;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -58,36 +56,21 @@ struct StartedSink : private seventhslide::test::QtBootstrap, public RecordingSi
 
 /// A frame whose only content is one big word in ``color``. Two frames that
 /// differ just in colour paint the same glyphs in the same place, so a single
-/// pixel tells us cleanly what is on screen.
+/// pixel tells us cleanly what is on screen. An empty ``background`` is
+/// see-through.
 [[nodiscard]] SceneFrame make_frame(const std::string& color,
                                     bool enable_fade,
                                     int duration_ms,
                                     const std::string& background = "#000000")
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = k_canvas_w;
-    frame.canvas_height = k_canvas_h;
-    if (background == "transparent") {
-        frame.background.type = seventhslide::layout::BackgroundType::Transparent;
-    } else {
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = background;
-    }
+    auto frame = plain_frame(SceneMode::Song, k_canvas_w, k_canvas_h, background);
     frame.content_transition = seventhslide::model::transition_from_fade(enable_fade, duration_ms);
-
-    SceneTextContent text;
-    text.box.width = k_canvas_w;
-    text.box.height = k_canvas_h;
-    text.box.font_family = sans_family();
-    text.box.font_size = 64;
-    text.box.color = color;
-    text.box.align = "center";
-    text.box.valign = "middle";
-    SceneTextLine line;
-    line.runs = RichLine{TextSpan{"W", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
+    frame.text = make_line_box({.width = k_canvas_w,
+                                .height = k_canvas_h,
+                                .font_family = sans_family(),
+                                .font_size = 64,
+                                .color = color},
+                               "W");
     return frame;
 }
 
@@ -507,8 +490,7 @@ TEST_CASE("republishing the same video frame is not a new picture", "[render][of
     SceneFrame showing = make_frame("#ff0000", false, 0);
     show_video(showing);
     presenter.present(seventhslide::scene::share_frame(showing));
-    QImage a(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
-    a.fill(Qt::red);
+    QImage a = solid_image({k_canvas_w, k_canvas_h}, Qt::red);
 
     const auto start = presenter.revision();
     presenter.set_source_frames(video_picture(a));
@@ -561,8 +543,7 @@ TEST_CASE("a frozen output holds its video frame on every destination", "[render
     frame.is_frozen = true;
     presenter.present(seventhslide::scene::share_frame(frame));
 
-    QImage video(4, 4, QImage::Format_ARGB32_Premultiplied);
-    video.fill(Qt::green);
+    QImage video = solid_image({4, 4}, Qt::green);
     const auto frozen_revision = presenter.revision();
     presenter.set_source_frames(video_picture(video));
     presenter.set_background_video_frame(video);
@@ -597,8 +578,7 @@ TEST_CASE("the last picture of a background video that stopped is in the change 
     const auto corner = [&] {
         return presenter.surface(QSize(k_canvas_w, k_canvas_h), Qt::black).pixelColor(2, 2);
     };
-    QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
-    picture.fill(Qt::blue);
+    QImage picture = solid_image({4, 4}, Qt::blue);
 
     show(0, "a.mp4", false);
     presenter.set_background_video_frame(picture);
@@ -633,10 +613,8 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
 {
     seventhslide::test::ensure_qt_application();
 
-    QImage green(4, 4, QImage::Format_ARGB32_Premultiplied);
-    green.fill(Qt::green);
-    QImage blue(4, 4, QImage::Format_ARGB32_Premultiplied);
-    blue.fill(Qt::blue);
+    QImage green = solid_image({4, 4}, Qt::green);
+    QImage blue = solid_image({4, 4}, Qt::blue);
     const auto pictures = [](const QImage& left, const QImage& right) {
         return SourceFrames{{"content 1", {left, {}}}, {"content 2", {right, {}}}};
     };
@@ -654,7 +632,7 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
     // A video under a lower third that is frozen: the video plays on.
     SceneFrame video = make_frame("#ff0000", false, 0);
     in_half(video, "content 1", 0);
-    SceneFrame third = make_frame("#ff0000", false, 0, "transparent");
+    SceneFrame third = make_frame("#ff0000", false, 0, "");
     third.is_frozen = true;
     third.stacked_below.push_back(seventhslide::scene::share_frame(video));
     ScenePresenter presenter;
@@ -670,7 +648,7 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
     // picture it had when it froze, while the video over it plays on.
     SceneFrame held = make_frame("#ff0000", false, 0);
     in_half(held, "content 1", 0);
-    SceneFrame over = make_frame("#ff0000", false, 0, "transparent");
+    SceneFrame over = make_frame("#ff0000", false, 0, "");
     in_half(over, "content 2", 100);
     over.stacked_below.push_back(seventhslide::scene::share_frame(held));
     ScenePresenter second;
@@ -700,10 +678,8 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
     frame.background.type = BackgroundType::Color;
     presenter.present(seventhslide::scene::share_frame(frame));
 
-    QImage clip(4, 4, QImage::Format_ARGB32_Premultiplied);
-    clip.fill(Qt::green);
-    QImage motion(4, 4, QImage::Format_ARGB32_Premultiplied);
-    motion.fill(Qt::blue);
+    QImage clip = solid_image({4, 4}, Qt::green);
+    QImage motion = solid_image({4, 4}, Qt::blue);
 
     // A song on a plain background paints neither, however they tick.
     const auto still = presenter.revision();
@@ -754,8 +730,7 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
     show_video(showing);
     sink.present(seventhslide::scene::share_frame(showing));
 
-    QImage frame(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
-    frame.fill(Qt::green);
+    QImage frame = solid_image({k_canvas_w, k_canvas_h}, Qt::green);
     sink.set_source_frames(video_picture(frame));
     // A corner, clear of the words in the middle.
     const auto shows = [&](int r, int g, int b) {
@@ -775,8 +750,7 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
     REQUIRE(sink.changed_deliveries() == changed_after_first);
 
     // ...and the clip advancing is still seen.
-    QImage next(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
-    next.fill(Qt::blue);
+    QImage next = solid_image({k_canvas_w, k_canvas_h}, Qt::blue);
     sink.set_source_frames(video_picture(next));
     REQUIRE(seventhslide::test::wait_until([&] { return shows(0, 0, 255); }, 5000));
     CHECK(sink.changed_deliveries() > changed_after_first);
@@ -799,8 +773,7 @@ TEST_CASE("destinations sharing an output are given a video frame once", "[rende
     REQUIRE(a.start(QStringLiteral("a"), QSize(k_canvas_w, k_canvas_h)));
     REQUIRE(b.start(QStringLiteral("b"), QSize(k_canvas_w, k_canvas_h)));
 
-    QImage frame(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
-    frame.fill(Qt::green);
+    QImage frame = solid_image({k_canvas_w, k_canvas_h}, Qt::green);
 
     const auto before = shared.revision();
     a.set_source_frames(video_picture(frame));
@@ -817,8 +790,8 @@ TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[r
     // A canvas narrower than the output leaves real letterbox bars to key.
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w * 2, k_canvas_h)));
 
-    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500, "transparent")));
-    sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500, "transparent")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500, "")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500, "")));
     REQUIRE(sink.is_fading());
     sink.set_fade_progress_for_test(0.5);
 
@@ -847,7 +820,7 @@ TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-throug
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
 
     // Words over a transparent background key over the program.
-    sink.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "transparent")));
+    sink.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "")));
     sink.settle();
     CHECK_FALSE(sink.solid_key());
     CHECK(changes == 0);
