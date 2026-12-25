@@ -25,12 +25,8 @@
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/freeform/limits.hpp>
-#include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
-#include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
-#include <seventhslide/model/web_page.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -48,7 +44,6 @@
 #include <seventhslide/version.hpp>
 
 #include <QBuffer>
-#include <QDir>
 #include <QMetaObject>
 #include <QStandardPaths>
 #include <QUuid>
@@ -70,11 +65,6 @@
 namespace seventhslide::app {
 
 namespace fs = std::filesystem;
-
-[[nodiscard]] QString path_text(const fs::path& path)
-{
-    return QDir::toNativeSeparators(QString::fromStdU16String(path.u16string()));
-}
 
 [[nodiscard]] fs::path staging_path(const fs::path& dir)
 {
@@ -791,8 +781,7 @@ void ExportController::report(qint64 id, const ExportOutcome& outcome)
     --pending_;
     ++reported_;
     running_fraction_ = 0.0;
-    if (pending_ <= 0) {
-        pending_ = 0;
+    if (pending_ == 0) {
         reported_ = 0;
     }
     emit progressChanged();
@@ -1156,16 +1145,14 @@ namespace {
 /// What every Freeform file and package begins with, into ``job``: the
 /// outputs and how they theme, and who made it, read off the session and
 /// the library.
-void fill_header(BundleJob& job, const session::Session& session, OpenLibrary& library)
+void fill_header(BundleJob& job, const session::Session& session, db::Database& db)
 {
     job.outputs = session.outputs();
     job.theme_priority = session.theme_priority();
     job.ccli_licence_number = session.ccli_licence_number();
     job.source.made_by = "SeventhSlide " + std::string(version_string());
     job.source.made_at = sync::now_utc();
-    if (auto* db = library.database()) {
-        job.source.source_library = db::library_uid(*db);
-    }
+    job.source.source_library = db::library_uid(db);
     for (const auto& oc : job.outputs) {
         job.source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
     }
@@ -1194,7 +1181,7 @@ try {
     }
     auto job = std::make_shared<BundleJob>();
     job->file = *path;
-    fill_header(*job, session_, open_library_);
+    fill_header(*job, session_, *db);
     if (job->outputs.empty()) {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
@@ -1327,7 +1314,7 @@ try {
     }
     auto job = std::make_shared<PackageJob>();
     job->file = *path;
-    fill_header(*job, session_, open_library_);
+    fill_header(*job, session_, *db);
     if (job->outputs.empty()) {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
