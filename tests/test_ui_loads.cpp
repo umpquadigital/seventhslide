@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
@@ -22,6 +23,7 @@
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/transition.hpp>
 
@@ -75,6 +77,33 @@ TEST_CASE("The operator UI loads", "[ui][smoke]")
     INFO(ui.warnings());
     REQUIRE(ui.window() != nullptr);
     REQUIRE(ui.warnings().empty());
+}
+
+TEST_CASE("The dialog on a library that does not open comes back after it was closed", "[ui][library]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const auto damaged = seventhslide::library::database_file(dir.path / "libraries" / "default");
+    seventhslide::test::write_file(damaged, "no database");
+    seventhslide::app::SessionFacade facade;
+    REQUIRE_FALSE(facade.init_libraries(dir.path));
+
+    OperatorUi ui(facade);
+    QObject* dialog = dialog_titled(ui.window(), QStringLiteral("Could not open the library"));
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->property("open").toBool());
+    CHECK(dialog->property("blurb").toString() == facade.databaseError());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    REQUIRE_FALSE(dialog->property("open").toBool());
+
+    REQUIRE(facade.open_database(dir.path / "good.db"));
+    CHECK_FALSE(dialog->property("open").toBool());
+    REQUIRE_FALSE(facade.open_database(damaged));
+    CHECK(dialog->property("open").toBool());
+    // Another opened, there is nothing to say.
+    REQUIRE(facade.open_database(dir.path / "good.db"));
+    CHECK_FALSE(dialog->property("open").toBool());
+    ui.check_no_warnings();
 }
 
 // A library may have no outputs: its last deleted, or one joined from another
