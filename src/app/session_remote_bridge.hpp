@@ -18,10 +18,6 @@
 #include <optional>
 #include <string>
 
-namespace seventhslide::session {
-class StackRuntime;
-}
-
 namespace seventhslide::app {
 
 class SessionFacade;
@@ -103,21 +99,16 @@ private:
     [[nodiscard]] nlohmann::json section_mixer() const;
 
     // One side of the tab's stack, as the program sections have what is live
-    // and the preview ones what is cued. ``st`` is the side's runtime: null
-    // for a Preview the stack does not have.
+    // and the preview ones what is cued.
     /// What it holds and where it is: cursor, show text, media, page, source.
-    [[nodiscard]] nlohmann::json side_state(SideView& side,
-                                            const session::StackRuntime* st) const;
+    [[nodiscard]] nlohmann::json side_state(SideView& side) const;
     /// The words of the slide ``ahead`` after the one the primary output
     /// shows, and its label; null for none.
-    [[nodiscard]] nlohmann::json slide_text(const SideView& side,
-                                            const session::StackRuntime* st,
-                                            int ahead) const;
+    [[nodiscard]] nlohmann::json slide_text(const SideView& side, int ahead) const;
     /// Its line map.
-    [[nodiscard]] nlohmann::json side_lines(const SideView& side,
-                                            const session::StackRuntime* st) const;
+    [[nodiscard]] nlohmann::json side_lines(const SideView& side) const;
     /// Its image playlist.
-    [[nodiscard]] static nlohmann::json side_images(const session::StackRuntime* st);
+    [[nodiscard]] static nlohmann::json side_images(const SideView& side);
 
     SessionFacade& facade_;
     /// Counts note_source_frame.

@@ -249,8 +249,6 @@ nlohmann::json SessionRemoteBridge::section(Section s, const remote::View& view)
 nlohmann::json SessionRemoteBridge::section_for(Section s) const
 {
     auto& show = facade_.library_show();
-    const auto& stack = show.session().focused_stack();
-    const auto* cued = stack.side(session::StackSide::Preview);
     switch (s) {
     case Section::Show: return section_show();
     case Section::Stacks: return section_stacks();
@@ -259,12 +257,12 @@ nlohmann::json SessionRemoteBridge::section_for(Section s) const
     case Section::Rundown: return section_rundown();
     case Section::AutoAdvance: return section_auto_advance();
     case Section::Mixer: return section_mixer();
-    case Section::Program: return side_state(*show.program(), &stack.program);
-    case Section::ProgramLines: return side_lines(*show.program(), &stack.program);
-    case Section::ProgramImages: return side_images(&stack.program);
-    case Section::Preview: return side_state(*show.preview(), cued);
-    case Section::PreviewLines: return side_lines(*show.preview(), cued);
-    case Section::PreviewImages: return side_images(cued);
+    case Section::Program: return side_state(*show.program());
+    case Section::ProgramLines: return side_lines(*show.program());
+    case Section::ProgramImages: return side_images(*show.program());
+    case Section::Preview: return side_state(*show.preview());
+    case Section::PreviewLines: return side_lines(*show.preview());
+    case Section::PreviewImages: return side_images(*show.preview());
     }
     return nlohmann::json::object();
 }
@@ -394,10 +392,10 @@ nlohmann::json SessionRemoteBridge::section_auto_advance() const
     return {{"stacks", std::move(stacks)}};
 }
 
-nlohmann::json SessionRemoteBridge::side_state(SideView& side,
-                                               const session::StackRuntime* st) const
+nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
 {
     auto& show = facade_.library_show();
+    const auto* st = side.runtime();
     nlohmann::json slides = nlohmann::json::object();
     if (st != nullptr) {
         for (const auto& oc : st->player().outputs()) {
@@ -420,8 +418,8 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side,
         {"step", side.currentStep()},
         {"stepCount", side.step_count()},
         {"slides", std::move(slides)},
-        {"slideText", slide_text(side, st, 0)},
-        {"nextSlideText", slide_text(side, st, 1)},
+        {"slideText", slide_text(side, 0)},
+        {"nextSlideText", slide_text(side, 1)},
         {"filename", or_null(side.currentImageFilename())},
         {"playback", nullptr},
         {"web", nullptr},
@@ -454,10 +452,9 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side,
     return body;
 }
 
-nlohmann::json SessionRemoteBridge::slide_text(const SideView& side,
-                                               const session::StackRuntime* st,
-                                               int ahead) const
+nlohmann::json SessionRemoteBridge::slide_text(const SideView& side, int ahead) const
 {
+    const auto* st = side.runtime();
     // A gallery's lines are its slides' numbers, and a picture folder's its
     // files: no words.
     if (st == nullptr || side.freeformGallery() || st->image_mode_active()) {
@@ -500,9 +497,9 @@ nlohmann::json SessionRemoteBridge::slide_text(const SideView& side,
     return {{"text", std::move(text)}, {"label", std::move(label)}};
 }
 
-nlohmann::json SessionRemoteBridge::side_lines(const SideView& side,
-                                               const session::StackRuntime* st) const
+nlohmann::json SessionRemoteBridge::side_lines(const SideView& side) const
 {
+    const auto* st = side.runtime();
     // No current / next / visible flags: a client derives them from the
     // cursor and the slide maps, and per-line flags would change this section
     // (and re-send every lyric) on each next/prev.
@@ -539,8 +536,9 @@ nlohmann::json SessionRemoteBridge::side_lines(const SideView& side,
             {"previous", std::move(previous)}};
 }
 
-nlohmann::json SessionRemoteBridge::side_images(const session::StackRuntime* st)
+nlohmann::json SessionRemoteBridge::side_images(const SideView& side)
 {
+    const auto* st = side.runtime();
     if (st == nullptr || !st->image_mode_active()) {
         return {{"folderName", nullptr},
                 {"filenames", nlohmann::json::array()},
