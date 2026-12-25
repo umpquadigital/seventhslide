@@ -577,16 +577,12 @@ try {
     emit errorOccurred(app::report_entry_error(__func__, ex));
 }
 
-model::LiveSource LiveLibraryController::source_of(const QString& kind, const QString& name)
-{
-    return model::live_source_from_item_data(
-        model::live_item_data({kind.toStdString(), name.toStdString(), {}}));
-}
-
 model::LiveSource LiveLibraryController::source_from(const QString& kind, const QString& name) const
 {
     if (kind.toStdString() != model::k_live_kind_stream) {
-        return source_of(kind, name);
+        // Empty for a kind this build does not know, or no name.
+        return model::live_source_from_item_data(
+            model::live_item_data({kind.toStdString(), name.toStdString(), {}}));
     }
     // A stream by its address, under the name it is saved with.
     const auto url = model::stream_url_from_text(name.toStdString());

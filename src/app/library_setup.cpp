@@ -21,23 +21,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-/// Bring ``outputs`` to what the app relies on: no more than a library has, a
-/// stable unique id on each, and Base themes and category defaults. True when
-/// anything changed.
-bool prepare_outputs(std::vector<model::OutputConfig>& outputs)
-{
-    bool changed = model::trim_outputs(outputs);
-    changed = model::ensure_output_ids(outputs) || changed;
-    for (auto& oc : outputs) {
-        changed = theme::seed_default_themes(oc) || changed;
-    }
-    return changed;
-}
-
-}  // namespace
-
 std::vector<model::OutputConfig> LibrarySetup::load_outputs()
 {
     return load_outputs(false);
@@ -61,7 +44,13 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
         }
         changed = true;
     }
-    changed = prepare_outputs(outputs) || changed;
+    // What the app relies on: no more than a library has, a stable unique id
+    // on each, and Base themes and category defaults.
+    changed = model::trim_outputs(outputs) || changed;
+    changed = model::ensure_output_ids(outputs) || changed;
+    for (auto& oc : outputs) {
+        changed = theme::seed_default_themes(oc) || changed;
+    }
     outputs_unwritten_ = changed && library_.read_only();
     if (changed && !outputs_unwritten_) {
         config->save_outputs(outputs);

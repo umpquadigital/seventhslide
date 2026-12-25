@@ -165,7 +165,6 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    [[nodiscard]] static model::LiveSource source_of(const QString& kind, const QString& name);
     /// Each source found, as ``sources`` and ``rows`` show it.
     [[nodiscard]] std::vector<LiveSourceListModel::Row> source_rows() const;
     /// ``rows`` from the sources and the search, as they are now.
