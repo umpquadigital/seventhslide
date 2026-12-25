@@ -33,7 +33,7 @@ TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote]")
 TEST_CASE("Thumbnails: the revision is the cache key", "[remote]")
 {
     ThumbRequest r;
-    r.kind = "preview";
+    r.kind = "output";
     r.name = "Main";
     r.slide_index = 2;
     r.width = 320;
@@ -61,7 +61,7 @@ TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[re
     const std::size_t chunk = ThumbCache::k_max_bytes / 4;
 
     ThumbRequest r;
-    r.kind = "preview";
+    r.kind = "output";
     r.name = "Main";
     r.width = 320;
 
@@ -87,7 +87,7 @@ TEST_CASE("Thumbnails: failed renders are never cached", "[remote]")
 {
     ThumbCache cache;
     ThumbRequest r;
-    r.kind = "preview";
+    r.kind = "output";
     r.name = "Missing";
 
     cache.put(ThumbCache::key_for(r, "1"), ThumbResult{});

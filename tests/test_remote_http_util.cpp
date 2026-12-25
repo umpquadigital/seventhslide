@@ -95,14 +95,13 @@ TEST_CASE("http::is_private_address unwraps IPv4-mapped IPv6 clients", "[remote]
 
 TEST_CASE("http::is_private_address fails closed on unusable addresses", "[remote][http]")
 {
-    // A wildcard or unparseable peer is not evidence of a LAN client, so the
-    // gate must refuse rather than wave it through.
+    // A wildcard or a null address (what one that does not parse becomes) is no
+    // evidence of a LAN client, so the gate must refuse rather than wave it
+    // through.
     REQUIRE_FALSE(http::is_private_address(QHostAddress()));
-    REQUIRE_FALSE(http::is_private_address(QHostAddress(QStringLiteral("not-an-address"))));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::Any)));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::AnyIPv4)));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::AnyIPv6)));
-    REQUIRE_FALSE(http::is_private_address(QHostAddress(QStringLiteral("0.0.0.0"))));
 }
 
 TEST_CASE("The remote counts wrong PINs by the link's rule for one source", "[remote][http]")

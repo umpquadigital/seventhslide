@@ -69,9 +69,7 @@ public:
         if (q.kind == "no-such-list") {
             return std::nullopt;
         }
-        return nlohmann::json{{"total", 1},
-                              {"offset", q.offset},
-                              {"rows", nlohmann::json::array({{{"kind", q.kind},
+        return nlohmann::json{{"rows", nlohmann::json::array({{{"kind", q.kind},
                                                                {"query", q.query},
                                                                {"folder", q.folder},
                                                                {"bible", q.bible},
