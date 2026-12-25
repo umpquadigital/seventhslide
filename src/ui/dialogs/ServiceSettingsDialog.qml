@@ -17,7 +17,7 @@ ModalWindow {
 
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
-    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
+    readonly property ShowConsole libraryShow: root.session.libraryShow
 
     property string errorText: ""
     property string tab: "general" // general | themes | timers | export
@@ -35,8 +35,6 @@ ModalWindow {
     /// The open service's settings, on General (the service toolbar's ⋯ menu),
     /// or on page ``page`` ("themes", "timers", "export").
     function openDialog(page) {
-        if (!root.session)
-            return
         root.openFor(root.libraryShow.rundown.serviceId, false)
         if (page && root.open)
             root.tab = page
@@ -45,7 +43,7 @@ ModalWindow {
     /// Service ``which``'s settings, on General; ``focusTitle`` puts the
     /// cursor in its title (a service just made, to be named).
     function openFor(which, focusTitle) {
-        if (!root.session || which < 0)
+        if (which < 0)
             return
         const details = root.session.library.serviceDetails(which)
         if (details.name === undefined)
@@ -90,7 +88,7 @@ ModalWindow {
 
     /// Keep every change, in one step: a refusal keeps none of them.
     function save() {
-        if (!root.session || !root.serviceUid.length)
+        if (!root.serviceUid.length)
             return
         const change = general.change()
         if (change.error !== undefined) {
@@ -195,7 +193,7 @@ ModalWindow {
                 // with the audio fades beside it.
                 Repeater {
                     id: themeOutRepeater
-                    model: root.libraryShow ? root.libraryShow.outputs : null
+                    model: root.libraryShow.outputs
                     delegate: Item {
                         id: screen
                         required property string outputId

@@ -11,9 +11,9 @@ import "../js/TagPick.js" as TagPick
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
-    readonly property ShowConsole libraryShow: state.session ? state.session.libraryShow : null
+    readonly property ShowConsole libraryShow: state.session.libraryShow
     /// The tags the page narrows to: the services with every one. None, all.
     property var filterTags: []
     property string search: ""
@@ -31,7 +31,7 @@ QtObject {
 
     /// What the page lists: the services by date, and the tags in use.
     readonly property ServiceBrowser browser: ServiceBrowser {
-        services: state.session ? state.session.library.services : null
+        services: state.session.library.services
         filterTags: state.filterTags
         search: state.search
         sortKey: state.sortKey
@@ -68,7 +68,7 @@ QtObject {
     function reset() {
         state.filterTags = []
         state.search = ""
-        state.selectedId = state.libraryShow ? state.libraryShow.rundown.serviceId : -1
+        state.selectedId = state.libraryShow.rundown.serviceId
         state.reported("")
     }
 
@@ -103,7 +103,7 @@ QtObject {
     /// Open service ``id`` in the library show, and show it: a program
     /// open closes.
     function openService(id) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         if (state.libraryShow.rundown.openService(id)) {
             state.session.closeProgram()
@@ -113,7 +113,7 @@ QtObject {
 
     /// A new service, dated now: picked, to be named.
     function createService() {
-        if (!state.session || !state.session.ready)
+        if (!state.session.ready)
             return
         state.search = ""
         state.filterTags = []
@@ -135,7 +135,7 @@ QtObject {
     }
 
     function performDelete(id) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         const place = state.browser.shownIds.indexOf(id)
         const picked = state.selectedId === id
