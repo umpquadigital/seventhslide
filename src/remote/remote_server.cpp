@@ -120,9 +120,7 @@ bool RemoteServer::start(const Config& cfg)
             admitted->at = now;
             admitted_.insert(peer_key(request.remoteAddress(), request.remotePort()),
                              std::move(*admitted));
-            if (tcp_ != nullptr) {
-                tcp_->hand_over(request.remoteAddress(), request.remotePort());
-            }
+            tcp_->hand_over(request.remoteAddress(), request.remotePort());
             return QHttpServerWebSocketUpgradeResponse::accept();
         });
 
@@ -143,17 +141,12 @@ bool RemoteServer::start(const Config& cfg)
     // Out of open files (EMFILE), QTcpServer pauses accepting for good: the
     // remote would stop answering until the app restarts. Try again in a
     // second (the timer goes with the server).
-    QTcpServer* listener = tcp.get();
-    connect(listener, &QTcpServer::acceptError, listener, [listener](QAbstractSocket::SocketError) {
-        QTimer::singleShot(1000, listener, [listener] { listener->resumeAccepting(); });
-    });
     tcp_ = tcp.get();
-    if (!http_->bind(tcp.release())) {
-        last_error_ = tr("Could not bind the HTTP server to port %1.").arg(cfg_.port);
-        tcp_ = nullptr;
-        http_.reset();
-        return false;
-    }
+    connect(tcp_, &QTcpServer::acceptError, tcp_, [this] {
+        QTimer::singleShot(1000, tcp_, &QTcpServer::resumeAccepting);
+    });
+    // It refuses only a server that is not listening.
+    http_->bind(tcp.release());
 
     running_ = true;
     beat_timer_.start(cfg_.limits.ping_interval);
