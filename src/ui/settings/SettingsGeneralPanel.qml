@@ -84,10 +84,6 @@ ScrollPage {
                 + Math.max(0, panel.dialog.priority.length - 1) * prioList.spacing + 2
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
             TableHeaderBar {
                 // The places' column; the rows' inset from the well's edge
                 // with it, so the grooves line up.

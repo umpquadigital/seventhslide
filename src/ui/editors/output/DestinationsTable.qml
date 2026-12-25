@@ -166,8 +166,6 @@ Item {
         }
 
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.topMargin: -4
 
             // ---- The destinations ----
@@ -218,8 +216,6 @@ Item {
 
             // ---- The one selected ----
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 ruleLeft: true
                 showHeader: true
                 // What it is; its name is in the list and the Name field.
