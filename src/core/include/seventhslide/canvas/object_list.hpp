@@ -17,6 +17,7 @@
 #include "seventhslide/canvas/edit_result.hpp"
 #include "seventhslide/canvas/layout.hpp"
 #include "seventhslide/canvas/object.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +25,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -68,6 +70,15 @@ template <class List>
 }
 
 }  // namespace detail
+
+/// The item of ``list`` with ``id``, or null; const when ``list`` is.
+template <class List>
+[[nodiscard]] auto* list_find(List& list, std::string_view id)
+{
+    return util::find_by(list, id, [](const auto& item) -> const std::string& {
+        return object_of(item).id;
+    });
+}
 
 /// Any of ``ids`` is locked.
 template <class List>
@@ -248,19 +259,15 @@ template <class List>
             || !std::isfinite(g.h) || !std::isfinite(g.rotation)) {
             return EditResult::fail("geometry is not a number");
         }
-        Object* found = nullptr;
-        for (auto& item : list) {
-            auto& obj = object_of(item);
-            if (obj.id == g.id) {
-                if (obj.locked) {
-                    return EditResult::fail("selection is locked");
-                }
-                found = &obj;
-                any = true;
-                break;
-            }
+        auto* item = list_find(list, g.id);
+        targets.push_back(item != nullptr ? &object_of(*item) : nullptr);
+        if (item == nullptr) {
+            continue;
         }
-        targets.push_back(found);
+        if (object_of(*item).locked) {
+            return EditResult::fail("selection is locked");
+        }
+        any = true;
     }
     if (!any) {
         return EditResult::fail("object not found");
@@ -310,10 +317,8 @@ template <class List>
     std::vector<canvas::Rect> out;
     out.reserve(ids.size());
     for (const auto& id : ids) {
-        const auto it = std::find_if(list.begin(), list.end(),
-                                     [&](const auto& item) { return object_of(item).id == id; });
-        if (it != list.end()) {
-            out.push_back(rect_of(object_of(*it)));
+        if (const auto* item = list_find(list, id)) {
+            out.push_back(rect_of(object_of(*item)));
         }
     }
     return out;
