@@ -279,7 +279,7 @@ private:
     [[nodiscard]] QHttpServerResponse index_page();
     /// True with no PIN set, or when the request carries a sign-in that is
     /// still good.
-    [[nodiscard]] bool signed_in(const QHttpServerRequest& request);
+    [[nodiscard]] bool signed_in(const QHttpServerRequest& request) const;
     /// Who ``request`` is. A program, by the token it carries, from a network
     /// the server serves; else the web remote: from a network it serves, not
     /// made by another site's page (``http::same_origin``), sent by a name of
