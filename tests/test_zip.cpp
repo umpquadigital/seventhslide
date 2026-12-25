@@ -70,6 +70,41 @@ TEST_CASE("CRC-32 is the same taken at once or in pieces", "[zip]")
     CHECK(pieces.value() == 0xCBF43926u);
 }
 
+TEST_CASE("CRC-32 of any length, from any start, is the one its definition gives", "[zip]")
+{
+    // A bit at a time, as the polynomial says.
+    const auto by_bits = [](std::string_view bytes) {
+        std::uint32_t c = 0xFFFFFFFFu;
+        for (const char ch : bytes) {
+            c ^= static_cast<unsigned char>(ch);
+            for (int k = 0; k < 8; ++k) {
+                c = (c & 1u) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+        }
+        return c ^ 0xFFFFFFFFu;
+    };
+    std::string bytes;
+    std::uint32_t next = 1;
+    for (int i = 0; i < 200; ++i) {
+        next = next * 1103515245u + 12345u;
+        bytes.push_back(static_cast<char>(next >> 16));
+    }
+    const std::string_view all(bytes);
+    for (std::size_t start = 0; start < 9; ++start) {
+        for (std::size_t length = 0; start + length <= all.size(); ++length) {
+            const auto part = all.substr(start, length);
+            const auto expected = by_bits(part);
+            CAPTURE(start, length);
+            REQUIRE(crc32(part) == expected);
+            // In two pieces, most of them split inside a step.
+            seventhslide::util::Crc32 pieces;
+            pieces.update(part.substr(0, length / 3));
+            pieces.update(part.substr(length / 3));
+            REQUIRE(pieces.value() == expected);
+        }
+    }
+}
+
 TEST_CASE("SHA-256 is the same taken at once or in pieces", "[zip]")
 {
     seventhslide::crypto::Sha256 pieces;
