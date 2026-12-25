@@ -35,11 +35,18 @@ void MediaThumbWarmer::cancel()
 {
     cancelled_->store(true);
     pool_.clear();
+    std::erase_if(ending_, [](const auto& batch) { return batch.expired(); });
+    ending_.push_back(cancelled_);
     // Jobs queued from now on belong to a new batch.
     cancelled_ = std::make_shared<std::atomic<bool>>(false);
     queued_.clear();
     const std::lock_guard lock(video_made_mutex_);
     video_made_.clear();
+}
+
+bool MediaThumbWarmer::ending() const
+{
+    return std::ranges::any_of(ending_, [](const auto& batch) { return !batch.expired(); });
 }
 
 void MediaThumbWarmer::warm(db::MediaKind kind, std::vector<std::string> filenames,

@@ -521,6 +521,44 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
     REQUIRE(warmed < k_images);
 }
 
+TEST_CASE("A library deleted just after it was left does not come back with a thumbnail",
+          "[app][media][library]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    // Large enough that thumbnails are still being made as the library closes.
+    QStringList sources;
+    for (int i = 0; i < 4; ++i) {
+        QImage img(4000, 4000, QImage::Format_RGB32);
+        img.fill(QColor::fromHsv(i * 90, 200, 200));
+        sources.push_back(QString::fromStdString((dir.path / ("large_" + std::to_string(i) + ".png")).string()));
+        REQUIRE(img.save(sources.back()));
+    }
+
+    std::filesystem::path kids;
+    {
+        LibrariesFacade facade(dir.path / "data");
+        auto* libraries = facade.libraries();
+        const auto first = libraries->activeLibraryId();
+        REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
+        REQUIRE(libraries->switchLibrary(QStringLiteral("kids")).isEmpty());
+        kids = libraries->active_library_path().toStdString();
+        const auto result = seventhslide::test::wait_for_import(
+            *facade.media(),
+            facade.media()->import_files(seventhslide::db::MediaKind::Image, sources, -1));
+        REQUIRE(result.value(QStringLiteral("filenames")).toStringList().size() == sources.size());
+        REQUIRE(libraries->switchLibrary(first).isEmpty());
+        // Refused while one is being made, with nothing deleted.
+        const auto deleted = [&] {
+            const bool gone = libraries->deleteLibrary(QStringLiteral("kids"), QStringLiteral("Kids")).isEmpty();
+            CHECK(std::filesystem::exists(kids / "seventhslide.db") != gone);
+            return gone;
+        };
+        REQUIRE(seventhslide::test::wait_until(deleted, seventhslide::test::scaled(30000)));
+    }  // the thumbnails still being made are done
+    CHECK_FALSE(std::filesystem::exists(kids));
+}
+
 TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media][thumbs]")
 {
     const seventhslide::test::TempDir dir;

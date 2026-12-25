@@ -666,6 +666,7 @@ void SessionFacade::wire_controllers()
     // The media caches let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
             &MediaController::on_library_switched);
+    library_reg_->set_thumbs_busy([this] { return media_->thumbs_ending(); });
     bibles_->set_may_write([this] { return !open_library_.read_only(); });
     // A font changing under text moves it, so that waits until nothing is
     // live in any show: fonts are the whole program's.

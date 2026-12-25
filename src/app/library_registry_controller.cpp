@@ -254,6 +254,9 @@ try {
         return tr("SeventhSlide did not make this library’s folder, so it will not delete it. "
                   "Remove the library from the list, and delete the folder yourself.");
     }
+    if (thumbs_busy_ && thumbs_busy_()) {
+        return tr("Thumbnails of a library you just left are still being made. Try again in a moment.");
+    }
     const auto folder = entry->root;
     if (auto why = removeLibrary(id); !why.isEmpty()) {
         return why;

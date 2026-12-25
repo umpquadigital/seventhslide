@@ -62,6 +62,9 @@ public:
     /// their file, and tell nothing. Call before the media folder they write
     /// into goes away.
     void cancel();
+    /// Whether a job canceled as it ran is still at its file, or what it had
+    /// to tell is still on its way to the GUI thread.
+    [[nodiscard]] bool ending() const;
 
 signals:
     /// Listed videos whose thumbnails are on disk, made now or before, once
@@ -82,6 +85,8 @@ private:
     /// read it.
     QThreadPool pool_;
     std::shared_ptr<std::atomic<bool>> cancelled_ = std::make_shared<std::atomic<bool>>(false);
+    /// The flags of canceled batches: one lives as long as a job of its batch.
+    std::vector<std::weak_ptr<std::atomic<bool>>> ending_;
     /// Images and videos this library has already queued.
     std::unordered_set<std::string> queued_;
     /// Videos whose thumbs a job has seen made since the last pass over them.
