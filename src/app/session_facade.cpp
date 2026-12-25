@@ -669,10 +669,9 @@ void SessionFacade::wire_controllers()
     // The media caches let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
             &MediaController::on_library_switched);
+    bibles_->set_may_write([this] { return !open_library_.read_only(); });
     // A font changing under text moves it, so that waits until nothing is
     // live in any show: fonts are the whole program's.
-    fonts_->set_may_write([this] { return !open_library_.read_only(); });
-    bibles_->set_may_write([this] { return !open_library_.read_only(); });
     fonts_->set_may_reload([this] { return !anything_live_in_any_show(); });
     // Removing a font still coming says so.
     fonts_->set_on_its_way([this](const std::string& path) { return media_->on_its_way(path); });

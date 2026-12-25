@@ -73,8 +73,6 @@ public:
     FontController(OpenLibrary& library, PreviewResources& previews, QObject* parent = nullptr);
     ~FontController() override;
 
-    /// Whether the library takes writes here (a viewer's does not).
-    void set_may_write(std::function<bool()> may_write) { may_write_ = std::move(may_write); }
     /// Whether the library may take its copy of the shipped fonts here: only
     /// where it was made, not on a computer that joined it, which has the
     /// fonts the others have, no more and no less. Yes when unset.
@@ -206,7 +204,8 @@ private:
     [[nodiscard]] bool missing_file_arrived();
     /// So is one ``faces`` could not load: forgets it, to be loaded again.
     [[nodiscard]] bool failed_preview_arrived();
-    [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
+    /// Whether the library takes writes here (a viewer's does not).
+    [[nodiscard]] bool may_write() const;
     [[nodiscard]] bool may_take_shipped() const;
     [[nodiscard]] bool may_reload() const { return !may_reload_ || may_reload_(); }
     /// Over the open library, when it has a media folder to keep fonts in.
@@ -218,7 +217,6 @@ private:
     mutable std::optional<std::pair<int, QStringList>> families_;
     OpenLibrary& library_;
     PreviewResources& previews_;
-    std::function<bool()> may_write_;
     std::function<bool()> may_take_shipped_;
     std::function<bool()> may_reload_;
     ImportNote import_note_;
