@@ -38,11 +38,9 @@ public:
  * OpenLyrics has no place for a songbook's tune or the hymn meter, so neither
  * is written.
  * ``created_in`` names the program in ``createdIn`` and ``modifiedIn``
- * ("SeventhSlide" when empty), and ``modified_date`` (ISO 8601) is
- * ``modifiedDate``, now when empty.
+ * ("SeventhSlide" when empty); ``modifiedDate`` is the time of writing
+ * (UTC).
  */
-[[nodiscard]] std::string write_song_xml(const model::Song& song,
-                                         std::string_view created_in = {},
-                                         std::string_view modified_date = {});
+[[nodiscard]] std::string write_song_xml(const model::Song& song, std::string_view created_in = {});
 
 }  // namespace seventhslide::parse

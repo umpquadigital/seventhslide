@@ -368,9 +368,7 @@ void write_properties(pugi::xml_node song_node, const model::Song& song)
 
 }  // namespace
 
-std::string write_song_xml(const model::Song& song,
-                           std::string_view created_in,
-                           std::string_view modified_date)
+std::string write_song_xml(const model::Song& song, std::string_view created_in)
 {
     pugi::xml_document doc;
     auto decl = doc.append_child(pugi::node_declaration);
@@ -385,8 +383,7 @@ std::string write_song_xml(const model::Song& song,
                                                    : std::string(created_in);
     song_node.append_attribute("createdIn") = program.c_str();
     song_node.append_attribute("modifiedIn") = program.c_str();
-    song_node.append_attribute("modifiedDate") =
-        (modified_date.empty() ? now_iso8601() : std::string(modified_date)).c_str();
+    song_node.append_attribute("modifiedDate") = now_iso8601().c_str();
     write_properties(song_node, song);
 
     FormatTags formats;
