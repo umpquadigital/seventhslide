@@ -60,7 +60,7 @@ public:
     }
     void start(std::size_t i)
     {
-        runs_ = 0;
+        style_ = nullptr;
         closed_px_ = 0.0;
         add_word(i);
     }
@@ -74,16 +74,10 @@ public:
     }
     [[nodiscard]] double width() const
     {
-        return runs_ == 0 ? closed_px_
-                          : closed_px_ + measure_(open_.text, *open_.style);
+        return style_ == nullptr ? closed_px_ : closed_px_ + measure_(open_, *style_);
     }
 
 private:
-    struct Run {
-        std::string text;
-        const model::TextStyle* style = nullptr;
-    };
-
     void add_word(std::size_t i)
     {
         for (const auto& piece : words_.pieces(i)) {
@@ -92,22 +86,22 @@ private:
     }
     void add(std::string_view text, const model::TextStyle& style)
     {
-        if (runs_ > 0 && *open_.style == style) {
-            open_.text.append(text);
-            return;
+        if (style_ != nullptr) {
+            if (*style_ == style) {
+                open_.append(text);
+                return;
+            }
+            closed_px_ += measure_(open_, *style_);
         }
-        if (runs_ > 0) {
-            closed_px_ += measure_(open_.text, *open_.style);
-        }
-        open_.text.assign(text);
-        open_.style = &style;
-        ++runs_;
+        open_.assign(text);
+        style_ = &style;
     }
 
     const StyledWords& words_;
     const RunMeasurer& measure_;
-    Run open_;
-    std::size_t runs_ = 0;
+    /// The run still open, and its style: none before the row's first piece.
+    std::string open_;
+    const model::TextStyle* style_ = nullptr;
     double closed_px_ = 0.0;
 };
 
@@ -508,12 +502,12 @@ PlainWords PlainWords::cut(const WidthMeasurer& measure, double max_width_px) co
     return out;
 }
 
-std::string PlainWords::text(std::size_t begin, std::size_t end) const
+std::string PlainWords::text(WrapRun run) const
 {
     std::string out;
-    end = std::min(end, size());
-    for (std::size_t i = begin; i < end; ++i) {
-        if (i > begin && !joined_to_previous(i)) {
+    run.end = std::min(run.end, size());
+    for (std::size_t i = run.start; i < run.end; ++i) {
+        if (i > run.start && !joined_to_previous(i)) {
             out.push_back(' ');
         }
         out += plains_[i];
@@ -521,9 +515,10 @@ std::string PlainWords::text(std::size_t begin, std::size_t end) const
     return out;
 }
 
-std::string StyledWords::text(std::size_t begin, std::size_t end) const
+std::string StyledWords::text(WrapRun run) const
 {
-    return model::format_inline_markup(row_pieces(*this, {begin, std::min(end, size())}));
+    run.end = std::min(run.end, size());
+    return model::format_inline_markup(row_pieces(*this, run));
 }
 
 double StyledWords::width(std::size_t begin, std::size_t end, const RunMeasurer& measure) const
@@ -607,7 +602,6 @@ bool has_word_wider_than(const StyledWords& words,
                          const RunMeasurer& measure,
                          double max_width_px)
 {
-    run.end = std::min(run.end, words.size());
     return has_wide_row(wrap_word_runs(words, run.start, run.end, measure, max_width_px),
                         max_width_px,
                         [&](std::size_t i) { return words.width(i, i + 1, measure); });

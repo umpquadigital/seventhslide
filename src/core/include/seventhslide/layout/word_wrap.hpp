@@ -86,9 +86,8 @@ public:
     {
         return !joined_.empty() && joined_[i] != 0;
     }
-    /// Words ``[begin, end)`` as the line shows them.
-    [[nodiscard]] std::string text(std::size_t begin, std::size_t end) const;
-    [[nodiscard]] std::string text(WrapRun run) const { return text(run.start, run.end); }
+    /// Words ``run`` as the line shows them.
+    [[nodiscard]] std::string text(WrapRun run) const;
 
 private:
     /// Lines with cut words: 1 for a piece joined to the word before.
@@ -124,9 +123,8 @@ public:
     /// Whether ``cut`` would cut any word of ``run``.
     [[nodiscard]] bool cuts_a_word(const RunMeasurer& measure, double max_width_px,
                                    WrapRun run) const;
-    /// Words ``[begin, end)`` as the line shows them, as markup.
-    [[nodiscard]] std::string text(std::size_t begin, std::size_t end) const;
-    [[nodiscard]] std::string text(WrapRun run) const { return text(run.start, run.end); }
+    /// Words ``run`` as the line shows them, as markup.
+    [[nodiscard]] std::string text(WrapRun run) const;
 
     /// Width of words ``[begin, end)`` as one row, measured run by run with
     /// adjacent same-style pieces merged (as paint draws them). No markup is
