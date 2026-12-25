@@ -134,7 +134,6 @@ TEST_CASE("A presentation comes in as an image folder named for it, its slides i
     const auto result = lib.import_into(guests);
     INFO(result.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    CHECK(result.value(QStringLiteral("count")).toInt() == 3);
     CHECK(result.value(QStringLiteral("parentId")).toLongLong() == guests);
     const qint64 folder = result.value(QStringLiteral("folderId")).toLongLong();
     auto& repo = *media.media_repo();

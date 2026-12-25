@@ -107,8 +107,7 @@ qint64 PowerPointController::refuse(const QString& why)
             emit importFinished(id, {{QStringLiteral("ok"), false},
                                      {QStringLiteral("error"), why},
                                      {QStringLiteral("folderId"), -1},
-                                     {QStringLiteral("parentId"), -1},
-                                     {QStringLiteral("count"), 0}});
+                                     {QStringLiteral("parentId"), -1}});
         },
         Qt::QueuedConnection);
     return id;
@@ -237,10 +236,10 @@ void PowerPointController::take_in(Import& import)
     } catch (const std::exception& ex) {
         (void)report_entry_error("importSlides refresh", ex);
     }
-    finish(id, {}, folder_id, static_cast<int>(names.size()));
+    finish(id, {}, folder_id);
 }
 
-void PowerPointController::finish(qint64 id, const QString& error, std::int64_t folder_id, int count)
+void PowerPointController::finish(qint64 id, const QString& error, std::int64_t folder_id)
 {
     std::unique_ptr<Import> done = imports_.take(id);
     if (!done) {
@@ -252,8 +251,7 @@ void PowerPointController::finish(qint64 id, const QString& error, std::int64_t 
     emit importFinished(id, {{QStringLiteral("ok"), error.isEmpty()},
                              {QStringLiteral("error"), error},
                              {QStringLiteral("folderId"), static_cast<qint64>(folder_id)},
-                             {QStringLiteral("parentId"), static_cast<qint64>(done->parent_folder.value_or(-1))},
-                             {QStringLiteral("count"), count}});
+                             {QStringLiteral("parentId"), static_cast<qint64>(done->parent_folder.value_or(-1))}});
 }
 
 void PowerPointController::cancelImport(qint64 id)

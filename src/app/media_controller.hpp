@@ -272,7 +272,7 @@ signals:
     void changed();
     void viewModeChanged();
     /// The import MediaImporter returned ``requestId``
-    /// for is over. ``result``: ``{ok, count, errors, filenames}``, where
+    /// for is over. ``result``: ``{ok, errors, filenames}``, where
     /// ``filenames`` are the imported files' names in the library and
     /// ``errors`` reads ``"<source name>: <reason>"``, one per file.
     void importFinished(qint64 requestId, const QVariantMap& result);

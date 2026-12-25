@@ -64,7 +64,7 @@ public:
     /// Bring presentation ``file`` (a path or file URL) in as a new image
     /// folder inside ``folderId`` (-1: the top), named for the file. Returns
     /// a request id; ``importFinished`` reports it once, from the event loop:
-    /// ``{ok, error, folderId, parentId, count}``: the new folder, and the
+    /// ``{ok, error, folderId, parentId}``: the new folder, and the
     /// one it went into (-1: the top, as when the folder asked for was
     /// deleted meanwhile).
     Q_INVOKABLE qint64 importSlides(const QString& file, qint64 folderId);
@@ -111,7 +111,7 @@ private:
     void take_in(Import& import);
     /// Take import ``id`` off the list, its staging folder gone, and report
     /// it: ``error`` empty for one that went in.
-    void finish(qint64 id, const QString& error, std::int64_t folder_id = -1, int count = 0);
+    void finish(qint64 id, const QString& error, std::int64_t folder_id = -1);
     /// An import that cannot start, reported from the event loop.
     qint64 refuse(const QString& why);
 

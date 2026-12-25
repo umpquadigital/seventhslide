@@ -139,7 +139,6 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
 
     const auto result = wait_for_import(media, id);
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    REQUIRE(result.value(QStringLiteral("count")).toInt() == 1);
     const auto names = result.value(QStringLiteral("filenames")).toStringList();
     REQUIRE(names.size() == 1);
     REQUIRE(fs::file_size(root / "videos" / names.front().toStdString()) == k_size);
@@ -258,7 +257,7 @@ TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][
     // from the library it was meant for and never reaches the new one.
     const auto result = wait_for_import(media, id);
     REQUIRE_FALSE(result.value(QStringLiteral("ok")).toBool());
-    REQUIRE(result.value(QStringLiteral("count")).toInt() == 0);
+    REQUIRE(result.value(QStringLiteral("filenames")).toStringList().isEmpty());
     const auto errors = result.value(QStringLiteral("errors")).toStringList();
     REQUIRE(errors.size() == 1);
     REQUIRE(errors.front()
@@ -288,7 +287,7 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose, and ca
 
     const auto result = wait_for_import(media, id);
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    REQUIRE(result.value(QStringLiteral("count")).toInt() == 1);
+    REQUIRE(result.value(QStringLiteral("filenames")).toStringList().size() == 1);
     REQUIRE(media.browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(errors.isEmpty());
 

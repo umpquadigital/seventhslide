@@ -497,7 +497,6 @@ private:
                                                 const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(job.file);
     out.skipped = job.skipped;
     out.notes = job.notes;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
@@ -531,7 +530,6 @@ private:
                                                const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.path = path_text(job.file);
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
                                          job.ccli_licence_number, job.service_themes};
     const auto loose = package_rows(job, ctx, progress, 0.15);
