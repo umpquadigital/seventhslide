@@ -83,7 +83,8 @@ protected:
 
 private:
     /// Give the open device ``size``, or else a usual one, over black;
-    /// false when it takes none. Only while no writer runs.
+    /// false, with its stream off, when it takes none. Only while no writer
+    /// runs.
     bool configure_format(QSize size);
     void writer_loop();
     void fill_black_yuyv();
