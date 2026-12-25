@@ -150,11 +150,11 @@ struct Look {
     int slide,
     seventhslide::layout::ITextMeasurer& measurer)
 {
-    seventhslide::scene::SceneFrameRequest req{.runtime = rt};
-    req.mode = seventhslide::scene::SceneMode::Bible;
-    req.slide_index = slide;
-    req.measurer = &measurer;
-    return seventhslide::scene::build_scene_frame(req).text;
+    return seventhslide::scene::build_scene_frame({.runtime = rt,
+                                                   .mode = seventhslide::scene::SceneMode::Bible,
+                                                   .slide_index = slide,
+                                                   .measurer = &measurer})
+        .text;
 }
 
 struct Totals {
@@ -183,10 +183,7 @@ void check_passage_fits(const seventhslide::build::OutputRuntime& rt,
         for (const auto& row : text->lines) {
             REQUIRE(row.metrics.has_value());
             height += row.metrics->height;
-            std::string shown;
-            for (const auto& run : row.runs) {
-                shown += run.text;
-            }
+            const std::string shown = seventhslide::model::plain_text(row.runs);
             painted += words_only(shown);
             INFO("slide " << s << " row: " << shown << " is " << row.metrics->width);
             // One character or one verse number can be wider than a box;
@@ -244,10 +241,7 @@ void check_converted_passage(const seventhslide::build::OutputRuntime& rt,
         double scene_height = 0.0;
         std::string read_scene;
         for (const auto& row : text->lines) {
-            std::string shown;
-            for (const auto& run : row.runs) {
-                shown += run.text;
-            }
+            const std::string shown = seventhslide::model::plain_text(row.runs);
             scene_rows.push_back(words_only(shown));
             scene_height += row.metrics->height;
             read_scene += shown + " | ";
