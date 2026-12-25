@@ -206,10 +206,9 @@ private:
     /// Keep ``stacks`` as the show's and push them into the session. Empty
     /// when kept; otherwise why not.
     [[nodiscard]] QString persist(const ShowStacks& stacks);
-    /// A stack edit's result for QML: the model's reason when it refused,
-    /// else ``stacks``, as it edited them, kept (and why not, if that failed).
-    [[nodiscard]] QString commit(const model::StackMutationResult& result,
-                                 const ShowStacks& stacks);
+    /// A stack edit's result for QML: ``why`` the model refused it, else
+    /// ``stacks``, as it edited them, kept (and why not, if that failed).
+    [[nodiscard]] QString commit(const std::string& why, const ShowStacks& stacks);
     /// Give the session's stacks the Previews this computer keeps for the
     /// show, forgetting those kept for stacks it no longer has. Without a
     /// console store (an in-memory library in tests) the session's own last

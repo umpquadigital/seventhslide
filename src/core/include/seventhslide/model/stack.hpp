@@ -97,25 +97,28 @@ private:
                                          std::string_view id) noexcept;
 [[nodiscard]] StackDef* find_stack(std::vector<StackDef>& stacks, std::string_view id) noexcept;
 
+/// What ``add_stack`` came to: the added stack's ``id``, or why not.
 struct StackMutationResult {
     bool ok = false;
     std::string message;
-    std::string id; // the added stack's
+    std::string id;
 };
 
 [[nodiscard]] StackMutationResult add_stack(std::vector<StackDef>& stacks,
                                             std::string_view name_in = "Stack",
                                             std::string_view icon = k_default_stack_icon);
 
+// The edits below that can be refused return why, or "" when they are done.
+
 /// Blocks deleting the last stack. Remaps ``defaults`` ids that pointed at it.
-[[nodiscard]] StackMutationResult remove_stack(std::vector<StackDef>& stacks,
-                                               std::string_view id,
-                                               StackTypeDefaults& defaults);
+[[nodiscard]] std::string remove_stack(std::vector<StackDef>& stacks,
+                                       std::string_view id,
+                                       StackTypeDefaults& defaults);
 
 /// Reorder to match ``ids``, which must name every stack exactly once. Any
 /// other list is refused and ``stacks`` is unchanged.
-[[nodiscard]] StackMutationResult reorder_stacks(std::vector<StackDef>& stacks,
-                                                 const std::vector<std::string>& ids);
+[[nodiscard]] std::string reorder_stacks(std::vector<StackDef>& stacks,
+                                         const std::vector<std::string>& ids);
 
 /// Call ``stack``, one of ``stacks``, ``name``: trimmed, capped and made
 /// unique among them.
@@ -127,10 +130,10 @@ void set_stack_icon(StackDef& stack, std::string_view icon);
 /// ``item_type`` no longer plays on stack ``id``: it goes to the fallback
 /// stack. Refused for the fallback stack itself, which has nowhere to send it,
 /// and for a type that is not on ``id``.
-[[nodiscard]] StackMutationResult release_type_default(StackTypeDefaults& defaults,
-                                                       const std::vector<StackDef>& stacks,
-                                                       std::string_view item_type,
-                                                       std::string_view id);
+[[nodiscard]] std::string release_type_default(StackTypeDefaults& defaults,
+                                               const std::vector<StackDef>& stacks,
+                                               std::string_view item_type,
+                                               std::string_view id);
 
 /// Caller supplies ``armed_send_to`` (library / ad-hoc) or leaves it empty
 /// (service rundown plan: item override, then type default).

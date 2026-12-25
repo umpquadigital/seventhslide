@@ -114,8 +114,7 @@ TEST_CASE("output_library add/update/reorder", "[model]")
     edited.exempt_from_global_blank = true;
     edited.blank_backgrounds = true;
     edited.icon = "pulpit";
-    auto upd = update_output_settings(outs, 1, edited);
-    REQUIRE(upd.ok);
+    REQUIRE(update_output_settings(outs, 1, edited).empty());
     REQUIRE(outs[1].name == "Foldback");
     REQUIRE(outs[1].canvas_width == 1280);
     REQUIRE(outs[1].enabled_stack_ids == std::vector<std::string>{"main"});
@@ -126,7 +125,7 @@ TEST_CASE("output_library add/update/reorder", "[model]")
     // Themes preserved
     REQUIRE_FALSE(outs[1].song_themes.empty());
 
-    REQUIRE(reorder_outputs(outs, {"Foldback", "Main"}).ok);
+    REQUIRE(reorder_outputs(outs, {"Foldback", "Main"}).empty());
     REQUIRE(outs[0].name == "Foldback");
     REQUIRE(outs[1].name == "Main");
 }
@@ -174,8 +173,7 @@ TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][o
 
     auto edited = outs[0];
     edited.name = "Stage";
-    const auto renamed = seventhslide::model::update_output_settings(outs, 0, edited);
-    REQUIRE(renamed.ok);
+    REQUIRE(update_output_settings(outs, 0, edited).empty());
     REQUIRE(outs[0].name == "Stage");
     REQUIRE(outs[0].id == added.id);
 
@@ -207,21 +205,15 @@ TEST_CASE("a rejected output reorder leaves the list untouched", "[model][output
 
     SECTION("an unknown name after a known one")
     {
-        const auto r = reorder_outputs(outs, {"Stage", "Typo", "Main"});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Unknown output name");
+        REQUIRE(reorder_outputs(outs, {"Stage", "Typo", "Main"}) == "Unknown output name");
     }
     SECTION("a repeated name")
     {
-        const auto r = reorder_outputs(outs, {"Stage", "stage", "Main"});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Duplicate name in order list");
+        REQUIRE(reorder_outputs(outs, {"Stage", "stage", "Main"}) == "Duplicate name in order list");
     }
     SECTION("too few names")
     {
-        const auto r = reorder_outputs(outs, {"Stage", "Main"});
-        REQUIRE_FALSE(r.ok);
-        REQUIRE(r.message == "Name list must include every output");
+        REQUIRE(reorder_outputs(outs, {"Stage", "Main"}) == "Name list must include every output");
     }
 
     REQUIRE(output_names(outs) == before);
@@ -233,7 +225,7 @@ TEST_CASE("output reorder matches names without regard to case", "[model][output
     std::vector<OutputConfig> outs;
     add_output(outs, "Main");
     add_output(outs, "Stage");
-    REQUIRE(reorder_outputs(outs, {"STAGE", "main"}).ok);
+    REQUIRE(reorder_outputs(outs, {"STAGE", "main"}).empty());
     REQUIRE(output_names(outs) == std::vector<std::string>{"Stage", "Main"});
 }
 
@@ -245,11 +237,11 @@ TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[m
 
     auto edited = outs[0];
     edited.icon = "projector";
-    REQUIRE(update_output_settings(outs, 0, edited).ok);
+    REQUIRE(update_output_settings(outs, 0, edited).empty());
     REQUIRE(OutputConfig::from_dict(outs[0].to_persist_dict()).icon == "projector");
 
     edited.icon = "not-an-icon";
-    REQUIRE(update_output_settings(outs, 0, edited).ok);
+    REQUIRE(update_output_settings(outs, 0, edited).empty());
     REQUIRE(outs[0].icon == seventhslide::model::k_default_output_icon);
 
     auto stored = outs[0].to_persist_dict();

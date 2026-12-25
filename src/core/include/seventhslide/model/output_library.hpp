@@ -69,22 +69,18 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
                                             const std::vector<OutputConfig>& outputs,
                                             std::optional<std::size_t> exclude_index = std::nullopt);
 
-struct OutputMutationResult {
-    bool ok = false;
-    std::string message;
-    std::string name; // the output's name once changed
-};
-
 /// Put ``edited``, a changed copy of the output at ``index``, in its place.
 /// The name is sanitized and made unique; a canvas out of range is refused and
-/// changes nothing; an unknown icon becomes the default.
-[[nodiscard]] OutputMutationResult update_output_settings(std::vector<OutputConfig>& outputs,
-                                                          std::size_t index,
-                                                          OutputConfig edited);
+/// changes nothing; an unknown icon becomes the default. Returns why it was
+/// refused, or "".
+[[nodiscard]] std::string update_output_settings(std::vector<OutputConfig>& outputs,
+                                                 std::size_t index,
+                                                 OutputConfig edited);
 
 /// Reorder to match ``names``, which must name every output exactly once
 /// (case-insensitive). Any other list is refused and ``outputs`` is unchanged.
-[[nodiscard]] OutputMutationResult reorder_outputs(std::vector<OutputConfig>& outputs,
-                                                   const std::vector<std::string>& names);
+/// Returns why it was refused, or "".
+[[nodiscard]] std::string reorder_outputs(std::vector<OutputConfig>& outputs,
+                                          const std::vector<std::string>& names);
 
 } // namespace seventhslide::model

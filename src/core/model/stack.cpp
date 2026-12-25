@@ -202,70 +202,53 @@ StackMutationResult add_stack(std::vector<StackDef>& stacks,
     return r;
 }
 
-StackMutationResult remove_stack(std::vector<StackDef>& stacks,
-                                 std::string_view id,
-                                 StackTypeDefaults& defaults)
+std::string remove_stack(std::vector<StackDef>& stacks, std::string_view id, StackTypeDefaults& defaults)
 {
-    StackMutationResult r;
     if (stacks.size() <= 1) {
-        r.message = "Cannot delete the last stack";
-        return r;
+        return "Cannot delete the last stack";
     }
     const auto it = std::ranges::find(stacks, id, &StackDef::id);
     if (it == stacks.end()) {
-        r.message = "Unknown stack";
-        return r;
+        return "Unknown stack";
     }
     stacks.erase(it);
     defaults = normalize_type_defaults(std::move(defaults), stacks);
-    r.ok = true;
-    return r;
+    return {};
 }
 
-StackMutationResult release_type_default(StackTypeDefaults& defaults,
-                                         const std::vector<StackDef>& stacks,
-                                         std::string_view item_type,
-                                         std::string_view id)
+std::string release_type_default(StackTypeDefaults& defaults,
+                                 const std::vector<StackDef>& stacks,
+                                 std::string_view item_type,
+                                 std::string_view id)
 {
-    StackMutationResult r;
     if (std::ranges::find(k_stack_type_keys, item_type) == k_stack_type_keys.end()) {
-        r.message = "Unknown content type";
-        return r;
+        return "Unknown content type";
     }
     std::string& on = defaults.for_type(item_type);
     if (on != id) {
-        r.message = "That content type does not play on this stack";
-        return r;
+        return "That content type does not play on this stack";
     }
     const std::string fallback = fallback_stack_id(stacks);
     if (fallback == id) {
-        r.message = "Everything not sent to another stack plays here";
-        return r;
+        return "Everything not sent to another stack plays here";
     }
     on = fallback;
-    r.ok = true;
-    return r;
+    return {};
 }
 
-StackMutationResult reorder_stacks(std::vector<StackDef>& stacks,
-                                   const std::vector<std::string>& ids)
+std::string reorder_stacks(std::vector<StackDef>& stacks, const std::vector<std::string>& ids)
 {
-    StackMutationResult r;
     switch (util::reorder_by_key(stacks, ids, [](const StackDef& s) { return s.id; })) {
     case util::ReorderError::None:
-        r.ok = true;
         break;
     case util::ReorderError::WrongCount:
-        r.message = "Id list must include every stack";
-        break;
+        return "Id list must include every stack";
     case util::ReorderError::DuplicateKey:
-        r.message = "Duplicate stack id";
-        break;
+        return "Duplicate stack id";
     case util::ReorderError::UnknownKey:
-        r.message = "Unknown stack";
-        break;
+        return "Unknown stack";
     }
-    return r;
+    return {};
 }
 
 void rename_stack(const std::vector<StackDef>& stacks, StackDef& stack, std::string_view name)

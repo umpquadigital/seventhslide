@@ -73,7 +73,7 @@ seventhslide::model::StackMutationResult add_stack(Session& session, const char*
     auto added = seventhslide::model::add_stack(stacks, name, icon);
     REQUIRE(added.ok);
     if (behind_main) {
-        REQUIRE(seventhslide::model::reorder_stacks(stacks, {added.id, main_id}).ok);
+        REQUIRE(seventhslide::model::reorder_stacks(stacks, {added.id, main_id}).empty());
     }
     session.set_stacks(std::move(stacks), session.type_defaults());
     return added;
@@ -966,7 +966,7 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     // A stack deleted takes its Preview with it.
     auto fewer = session.stack_defs();
     auto defaults = session.type_defaults();
-    REQUIRE(seventhslide::model::remove_stack(fewer, lower.id, defaults).ok);
+    REQUIRE(seventhslide::model::remove_stack(fewer, lower.id, defaults).empty());
     session.set_stacks(fewer, defaults);
     CHECK(session.preview_stack_ids().empty());
 }

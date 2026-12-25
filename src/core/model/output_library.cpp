@@ -133,26 +133,23 @@ std::optional<std::size_t> find_output_index(const std::vector<OutputConfig>& ou
     return static_cast<std::size_t>(oc - outputs.data());
 }
 
-OutputMutationResult update_output_settings(std::vector<OutputConfig>& outputs,
-                                            std::size_t index,
-                                            OutputConfig edited)
+std::string update_output_settings(std::vector<OutputConfig>& outputs,
+                                   std::size_t index,
+                                   OutputConfig edited)
 {
-    OutputMutationResult r;
-    r.message = geom::canvas_size_problem({edited.canvas_width, edited.canvas_height});
-    if (!r.message.empty()) {
-        return r;
+    if (auto problem = geom::canvas_size_problem({edited.canvas_width, edited.canvas_height});
+        !problem.empty()) {
+        return problem;
     }
     edited.name = unique_output_name(edited.name, outputs, index);
     edited.icon = normalize_output_icon(edited.icon);
     edited.audio_fades = AudioFades::from_json(edited.audio_fades.to_json());
     outputs[index] = std::move(edited);
-    r.ok = true;
-    r.name = outputs[index].name;
-    return r;
+    return {};
 }
 
-OutputMutationResult reorder_outputs(std::vector<OutputConfig>& outputs,
-                                     const std::vector<std::string>& names)
+std::string reorder_outputs(std::vector<OutputConfig>& outputs,
+                            const std::vector<std::string>& names)
 {
     // Names match without regard to case, as they are unique that way.
     std::vector<std::string> keys;
@@ -160,23 +157,18 @@ OutputMutationResult reorder_outputs(std::vector<OutputConfig>& outputs,
     for (const auto& name : names) {
         keys.push_back(util::to_lower(name));
     }
-    OutputMutationResult r;
     switch (util::reorder_by_key(outputs, keys,
                                  [](const OutputConfig& oc) { return util::to_lower(oc.name); })) {
     case util::ReorderError::None:
-        r.ok = true;
         break;
     case util::ReorderError::WrongCount:
-        r.message = "Name list must include every output";
-        break;
+        return "Name list must include every output";
     case util::ReorderError::DuplicateKey:
-        r.message = "Duplicate name in order list";
-        break;
+        return "Duplicate name in order list";
     case util::ReorderError::UnknownKey:
-        r.message = "Unknown output name";
-        break;
+        return "Unknown output name";
     }
-    return r;
+    return {};
 }
 
 } // namespace seventhslide::model
