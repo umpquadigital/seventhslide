@@ -434,6 +434,7 @@ seventhslide_add_tests(sync
         test_machine_store.cpp
         test_media_plan.cpp
         test_projection.cpp
+        test_record_json.cpp
         test_replicated_state.cpp
         test_routes.cpp
         test_server.cpp
@@ -444,6 +445,7 @@ seventhslide_add_tests(sync
         sync_world.cpp
         test_state_rules.cpp
         test_state_storage.cpp
+        test_sync_columns.cpp
         test_sync_engine.cpp
         test_sync_laws.cpp
         test_sync_members.cpp
