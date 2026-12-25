@@ -4,10 +4,10 @@
 // Blackmagic, SRT, sound device) and the runtimes behind them, for the output
 // dialog.
 //
-// render::OutputWindowHost owns the sinks; this is its QML adapter. Every
-// change bumps ``changed`` so an open dialog reloads, and asks the application
-// (outputStateChanged, repaintRequested, liveStateChanged) to re-sync and
-// repaint as far as that change needs.
+// render::OutputWindowHost owns the sinks; this is its QML adapter. The host
+// says when a destination changed, and ShowConsole passes it on as
+// ``changed``, so an open dialog reloads. A call made here also asks for what
+// its change needs shown: ``repaintRequested``, ``liveStateChanged``.
 
 #include "destination_editor.hpp"
 
@@ -108,13 +108,7 @@ public:
     /// The DeckLink driver, probed again.
     QVariantMap refreshBmdRuntime() override;
 
-    /// A destination changed outside these calls (the host itself, a restore).
-    void notify_changed();
-
 signals:
-    /// Which outputs are open, and on which screen, may have moved: the
-    /// application pushes that into its output list.
-    void outputStateChanged();
     /// Repaint every output now (a sink was just enabled).
     void repaintRequested();
     /// Live came on: the application opens the enabled destinations.
@@ -128,10 +122,9 @@ private:
     void probe_encoders_soon() const;
 
     /// What a change has to republish afterwards. A rename changes only a
-    /// label; enabling one has to push output state to the sink before
-    /// anything can be painted to it; turning one off pushes state but paints
+    /// label; turning a destination off changes the live state but paints
     /// nothing.
-    enum class Refresh { None, Present, Sync, SyncAndPresent };
+    enum class Refresh { None, LiveState, LiveStateAndRepaint };
     /// The shared body of every set* call: refuse without a host, run
     /// ``apply``, and on failure report the host's own message where it has
     /// one, else ``failure``.

@@ -37,7 +37,7 @@ void ShowConsole::set_output_host(render::OutputWindowHost* host)
     // in the engine or in the controllers reaches for it after.
     QObject::connect(host_, &QObject::destroyed, this, [this]() { hand_out_output_host(nullptr); });
     QObject::connect(host_, &render::OutputWindowHost::changed, this, [this]() {
-        destinations_->notify_changed();
+        emit destinations_->changed();
         sync_output_host_state();
     });
     QObject::connect(host_, &render::OutputWindowHost::destinationsEdited, this,
@@ -183,12 +183,7 @@ void ShowConsole::save_output_destinations()
 
 bool ShowConsole::restore_output_windows()
 {
-    if (!engine_.restore_destinations()) {
-        return false;
-    }
-    destinations_->notify_changed();
-    sync_output_host_state();
-    return true;
+    return engine_.restore_destinations();
 }
 
 }  // namespace seventhslide::app

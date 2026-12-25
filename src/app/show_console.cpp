@@ -132,8 +132,6 @@ void ShowConsole::wire_controllers()
             &ShowConsole::rebuild_after_outputs_edited);
     connect(output_settings_.get(), &OutputSettingsController::outputsSwitched, this,
             &ShowConsole::apply_outputs_on);
-    connect(destinations_.get(), &DestinationsController::outputStateChanged, this,
-            &ShowConsole::sync_output_host_state);
     connect(destinations_.get(), &DestinationsController::repaintRequested, &engine_,
             &ShowEngine::present);
     connect(destinations_.get(), &DestinationsController::restoreRequested, this,
