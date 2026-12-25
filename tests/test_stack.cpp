@@ -130,7 +130,7 @@ std::string added_name(std::vector<StackDef> stacks, std::string_view name)
 std::string set_icon(std::string_view icon)
 {
     auto stacks = normalize_stacks({});
-    REQUIRE(set_stack_icon(stacks, std::string(k_default_stack_id), icon).ok);
+    set_stack_icon(stacks[0], icon);
     return stacks[0].icon;
 }
 
@@ -237,55 +237,30 @@ TEST_CASE("a stack renamed to its own name keeps it", "[model][stacks]")
     // "Main 2" every time the operator opened and closed the rename field.
     auto stacks = normalize_stacks({});
 
-    REQUIRE(rename_stack(stacks, std::string(k_default_stack_id), "Main").ok);
+    rename_stack(stacks, stacks[0], "Main");
     REQUIRE(stacks[0].name == "Main");
     REQUIRE(added_name(stacks, "Main") == "Main 2");
 }
 
-TEST_CASE("rename_stack renames in place and rejects unknown ids", "[model][stacks]")
+TEST_CASE("rename_stack renames in place", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});
     StackDef second{.id = "s2", .name = "Lower Third", .icon = "text"};
     stacks.push_back(second);
 
-    const auto ok = rename_stack(stacks, "s2", "Captions");
-    REQUIRE(ok.ok);
-    REQUIRE(ok.id == "s2");
+    rename_stack(stacks, stacks[1], "Captions");
+    REQUIRE(stacks[1].id == "s2");
     REQUIRE(stacks[1].name == "Captions");
 
     // Renaming onto a taken name is de-duplicated rather than refused.
-    const auto dup = rename_stack(stacks, "s2", "Main");
-    REQUIRE(dup.ok);
+    rename_stack(stacks, stacks[1], "Main");
     REQUIRE(stacks[1].name == "Main 2");
     REQUIRE(stacks[0].name == "Main");
 
     // Re-applying a stack's own name is a no-op, not a bump.
-    const auto same = rename_stack(stacks, "s2", "Main 2");
-    REQUIRE(same.ok);
+    rename_stack(stacks, stacks[1], "Main 2");
     REQUIRE(stacks[1].name == "Main 2");
-
-    const auto missing = rename_stack(stacks, "nope", "Whatever");
-    REQUIRE_FALSE(missing.ok);
-    REQUIRE_FALSE(missing.message.empty());
     REQUIRE(stacks.size() == 2);
-}
-
-TEST_CASE("set_stack_icon normalizes and rejects unknown ids", "[model][stacks]")
-{
-    auto stacks = normalize_stacks({});
-
-    const auto ok = set_stack_icon(stacks, std::string(k_default_stack_id), "video");
-    REQUIRE(ok.ok);
-    REQUIRE(stacks[0].icon == "video");
-
-    // An icon id the tab strip cannot draw is coerced, not stored.
-    const auto coerced = set_stack_icon(stacks, std::string(k_default_stack_id), "bogus");
-    REQUIRE(coerced.ok);
-    REQUIRE(stacks[0].icon == std::string(k_default_stack_icon));
-
-    const auto missing = set_stack_icon(stacks, "nope", "video");
-    REQUIRE_FALSE(missing.ok);
-    REQUIRE_FALSE(missing.message.empty());
 }
 
 TEST_CASE("StackTypeDefaults::for_type reaches every slot", "[model][stacks]")

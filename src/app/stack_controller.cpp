@@ -355,11 +355,12 @@ try {
 QString StackController::renameStack(const QString& stack_id, const QString& name)
 try {
     auto stacks = setup_.stacks();
-    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
+    auto* stack = model::find_stack(stacks.defs, stack_id.toStdString());
+    if (stack == nullptr) {
         return refusal::stack_gone();
     }
-    const auto result = model::rename_stack(stacks.defs, stack_id.toStdString(), name.toStdString());
-    return commit(result, stacks);
+    model::rename_stack(stacks.defs, *stack, name.toStdString());
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -367,12 +368,12 @@ try {
 QString StackController::setStackIcon(const QString& stack_id, const QString& icon)
 try {
     auto stacks = setup_.stacks();
-    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
+    auto* stack = model::find_stack(stacks.defs, stack_id.toStdString());
+    if (stack == nullptr) {
         return refusal::stack_gone();
     }
-    const auto result =
-        model::set_stack_icon(stacks.defs, stack_id.toStdString(), icon.toStdString());
-    return commit(result, stacks);
+    model::set_stack_icon(*stack, icon.toStdString());
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
