@@ -8,10 +8,12 @@ namespace {
 
 namespace fs = std::filesystem;
 
+/// A variable set to nothing counts as not set, as the XDG specification has
+/// it: taken as it is, it would make a data folder in the current one.
 std::optional<std::string> system_getenv(std::string_view name)
 {
     const std::string key{name};
-    if (const char* v = std::getenv(key.c_str())) {
+    if (const char* v = std::getenv(key.c_str()); v != nullptr && *v != '\0') {
         return std::string{v};
     }
     return std::nullopt;
@@ -20,16 +22,16 @@ std::optional<std::string> system_getenv(std::string_view name)
 fs::path system_home_dir()
 {
 #if defined(_WIN32)
-    if (const char* profile = std::getenv("USERPROFILE")) {
-        return fs::path{profile};
+    if (const auto profile = system_getenv("USERPROFILE")) {
+        return fs::path{*profile};
     }
-    if (const char* home = std::getenv("HOME")) {
-        return fs::path{home};
+    if (const auto home = system_getenv("HOME")) {
+        return fs::path{*home};
     }
     return fs::path{"C:/Users/Default"};
 #else
-    if (const char* home = std::getenv("HOME")) {
-        return fs::path{home};
+    if (const auto home = system_getenv("HOME")) {
+        return fs::path{*home};
     }
     return fs::path{"/"};
 #endif

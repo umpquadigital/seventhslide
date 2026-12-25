@@ -23,7 +23,7 @@ inline constexpr std::string_view k_tools_dirname = "tools";
 /// What ``Paths`` asks the system for, all three given: by ``system()`` in the
 /// app, by hand in a unit test.
 struct PathEnvironment {
-    /// Look up an environment variable; empty optional means unset.
+    /// Look up an environment variable; empty optional means unset, or set to nothing.
     std::function<std::optional<std::string>(std::string_view name)> get_env;
 
     /// User home directory (``~`` expansion target).
