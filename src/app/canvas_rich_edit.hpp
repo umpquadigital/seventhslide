@@ -29,13 +29,11 @@ class CanvasRichEdit : public QObject {
     Q_PROPERTY(seventhslide::app::FontController* fonts MEMBER fonts_)
     Q_PROPERTY(QString plain READ plain NOTIFY linesChanged)
 public:
-    explicit CanvasRichEdit(QObject* parent = nullptr);
-
     [[nodiscard]] QString plain() const;
 
     Q_INVOKABLE void loadMarkup(const QString& text, bool bold, bool italic, bool underline);
     Q_INVOKABLE void reconcile(const QString& plain);
-    Q_INVOKABLE bool applySelection(int start, int end, const QVariantMap& attrs);
+    Q_INVOKABLE void applySelection(int start, int end, const QVariantMap& attrs);
     Q_INVOKABLE void applyAll(const QVariantMap& attrs);
     /// A paragraph's own settings on each one the range touches (the caret's
     /// when ``start`` is ``end``): ``align``, ``before``, ``after``, ``indent``

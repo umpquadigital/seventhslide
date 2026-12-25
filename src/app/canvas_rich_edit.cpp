@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -29,6 +30,13 @@ namespace {
         }
     }
     return lines;
+}
+
+/// The range from ``start`` to ``end`` of ``text``, dragged either way, in UTF-8
+/// bytes.
+[[nodiscard]] std::pair<std::size_t, std::size_t> utf8_range(const QString& text, int start, int end)
+{
+    return {utf8_offset(text, std::min(start, end)), utf8_offset(text, std::max(start, end))};
 }
 
 /// A box's type as both editors hand it over (camelCase, the way QML names
@@ -78,11 +86,6 @@ model::SpanAttrs span_attrs_from_qml(const QVariantMap& m)
     return a;
 }
 
-CanvasRichEdit::CanvasRichEdit(QObject* parent)
-    : QObject(parent)
-{
-}
-
 void CanvasRichEdit::set_lines(std::vector<model::RichLine> lines)
 {
     lines = without_marks(std::move(lines));
@@ -108,18 +111,10 @@ void CanvasRichEdit::reconcile(const QString& plain)
     set_lines(model::reconcile_rich_lines(lines_, plain.toStdString()));
 }
 
-bool CanvasRichEdit::applySelection(int start, int end, const QVariantMap& attrs)
+void CanvasRichEdit::applySelection(int start, int end, const QVariantMap& attrs)
 {
-    if (start == end) {
-        return false;
-    }
-    const QString draft = plain();
-    const int n = static_cast<int>(draft.size());
-    const int a = std::clamp(std::min(start, end), 0, n);
-    const int b = std::clamp(std::max(start, end), a, n);
-    set_lines(model::apply_attrs_to_selection(lines_, utf8_offset(draft, a), utf8_offset(draft, b),
-                                              span_attrs_from_qml(attrs)));
-    return true;
+    const auto [from, to] = utf8_range(plain(), start, end);
+    set_lines(model::apply_attrs_to_selection(lines_, from, to, span_attrs_from_qml(attrs)));
 }
 
 void CanvasRichEdit::applyAll(const QVariantMap& attrs)
@@ -129,10 +124,6 @@ void CanvasRichEdit::applyAll(const QVariantMap& attrs)
 
 void CanvasRichEdit::applyParagraph(int start, int end, const QVariantMap& attrs, int boxFontSize)
 {
-    const QString draft = plain();
-    const int n = static_cast<int>(draft.size());
-    const int a = std::clamp(std::min(start, end), 0, n);
-    const int b = std::clamp(std::max(start, end), a, n);
     const double fs = std::max(8, boxFontSize);
     // ``key`` as a percent of ``whole``, held to what a paragraph keeps.
     const auto pct_of = [&](const QString& key, double whole) -> std::optional<int> {
@@ -150,7 +141,8 @@ void CanvasRichEdit::applyParagraph(int start, int end, const QVariantMap& attrs
     format.after_pct = pct_of(QStringLiteral("after"), fs);
     format.indent_pct = pct_of(QStringLiteral("indent"), fs);
     format.line_pct = pct_of(QStringLiteral("lineHeight"), 1.0);
-    set_lines(model::apply_line_format(lines_, utf8_offset(draft, a), utf8_offset(draft, b), format));
+    const auto [from, to] = utf8_range(plain(), start, end);
+    set_lines(model::apply_line_format(lines_, from, to, format));
 }
 
 QVariantMap CanvasRichEdit::styleAt(int offset, int boxFontSize, const QString& defaultColor,
@@ -215,13 +207,10 @@ QString CanvasRichEdit::markup() const
 QVariantMap CanvasRichEdit::objectFlags() const
 {
     const auto formatted = model::format_editor_object(lines_);
-    QVariantMap m;
-    m.insert(QStringLiteral("text"), QString::fromStdString(formatted.text));
-    m.insert(QStringLiteral("bold"), formatted.bold);
-    m.insert(QStringLiteral("italic"), formatted.italic);
-    m.insert(QStringLiteral("underline"), formatted.underline);
-    m.insert(QStringLiteral("mixed"), formatted.mixed);
-    return m;
+    return {{QStringLiteral("text"), QString::fromStdString(formatted.text)},
+            {QStringLiteral("bold"), formatted.bold},
+            {QStringLiteral("italic"), formatted.italic},
+            {QStringLiteral("underline"), formatted.underline}};
 }
 
 } // namespace seventhslide::app
