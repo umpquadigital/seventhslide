@@ -819,10 +819,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
 
 TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[app][freeform]")
 {
-    MemoryFacade facade;
-
-    const seventhslide::test::TempDir tmp;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Aspect Card"));
     REQUIRE(id >= 0);
@@ -857,9 +854,7 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
 TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
           "[app][freeform][thumbs]")
 {
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
     REQUIRE(id >= 0);
@@ -879,9 +874,7 @@ TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
 TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it has",
           "[app][freeform][thumbs]")
 {
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
     REQUIRE(id >= 0);
@@ -909,7 +902,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     const auto slide_before = facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0);
 
     // Another picture arriving: nothing drawn without it, nothing asked for again.
-    std::filesystem::create_directories(tmp.path / "images");
+    std::filesystem::create_directories(facade.media_root() / "images");
     const auto themes_before = facade.previews().theme_revision();
     const auto previews_before = facade.library_show().preview_revision();
     facade.media_arrived({"images/other.png"});
@@ -920,7 +913,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
 
     QImage red(64, 36, QImage::Format_RGB32);
     red.fill(Qt::red);
-    REQUIRE(red.save(QString::fromStdString((tmp.path / "images" / "late.png").string())));
+    REQUIRE(red.save(QString::fromStdString((facade.media_root() / "images" / "late.png").string())));
     facade.media_arrived({"images/late.png"});
 
     // Asked for again, and drawn with it.
