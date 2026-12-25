@@ -369,64 +369,51 @@ Rectangle {
         dragGhost.hide()
     }
 
-    /// Whether ``payload`` (a Library drag's) is one item a stack can take:
-    /// one song, one passage (a run of verses), one source, one file, page
-    /// or Freeform item, or one picture folder. Other folders and batches
-    /// are not.
-    function stackSendable(payload) {
-        if (!payload)
-            return false
+    /// What sends ``payload`` (a Library drag's) to a stack, as a function of
+    /// ``live`` and the stack's id, or null when it is not one item a stack
+    /// can take: one song, one passage (a run of verses), one source, one
+    /// file, page or Freeform item, or one picture folder. Other folders and
+    /// batches are not. It sends as a double-click does: cued in the stack's
+    /// Preview where it has one, unless ``live``; false when it was not taken.
+    function stackSend(payload) {
         const one = list => !!list && list.length === 1
-        switch (String(payload.kind || "")) {
+        const play = root.show.live
+        switch (String(payload?.kind ?? "")) {
         case "songs":
             return one(payload.songIds)
+                    ? (live, stackId) => play.playSong(payload.songIds[0], live, stackId) : null
         case "bible":
             return !payload.ranges
+                    ? (live, stackId) => play.playBible(payload.verseStart, payload.verseEnd, live, stackId) : null
         case "freeform":
             return payload.freeformId !== undefined
+                    ? (live, stackId) => play.playFreeform(payload.freeformId, live, stackId) : null
         case "image":
+            return one(payload.filenames)
+                    ? (live, stackId) => play.playImage(payload.filenames[0], live, stackId) : null
         case "video":
+            return one(payload.filenames)
+                    ? (live, stackId) => play.playVideo(payload.filenames[0], false, live, stackId) : null
         case "audio":
             return one(payload.filenames)
+                    ? (live, stackId) => play.playAudio(payload.filenames[0], false, live, stackId) : null
         case "image_folder":
             return one(payload.folderIds)
+                    ? (live, stackId) => play.playImageFolder(payload.folderIds[0], 0, live, stackId) : null
         case "web":
             return one(payload.pageIds)
+                    ? (live, stackId) => play.playWebPage(payload.pageIds[0], live, stackId) : null
         case "live":
             return one(payload.sources)
+                    ? (live, stackId) => play.playLiveSource(payload.sources[0].kind, payload.sources[0].name,
+                                                             live, stackId) : null
         }
-        return false
+        return null
     }
 
-    /// Send ``payload`` (one item: stackSendable) to stack ``stackId``, as a
-    /// double-click sends it: cued in its Preview where it has one, unless
-    /// ``live``. False when it was not taken.
-    function sendPayloadTo(payload, stackId, live) {
-        if (!root.stackSendable(payload) || !stackId)
-            return false
-        const s = root.show
-        switch (String(payload.kind)) {
-        case "songs":
-            return s.live.playSong(payload.songIds[0], live, stackId)
-        case "bible":
-            return s.live.playBible(payload.verseStart, payload.verseEnd, live, stackId)
-        case "freeform":
-            return s.live.playFreeform(payload.freeformId, live, stackId)
-        case "image":
-            return s.live.playImage(payload.filenames[0], live, stackId)
-        case "video":
-            return s.live.playVideo(payload.filenames[0], false, live, stackId)
-        case "audio":
-            return s.live.playAudio(payload.filenames[0], false, live, stackId)
-        case "image_folder":
-            return s.live.playImageFolder(payload.folderIds[0], 0, live, stackId)
-        case "web":
-            return s.live.playWebPage(payload.pageIds[0], live, stackId)
-        case "live":
-            return s.live.playLiveSource(payload.sources[0].kind, payload.sources[0].name,
-                                         live, stackId)
-        }
-        return false
+    /// Whether ``payload`` is one item a stack can take.
+    function stackSendable(payload) {
+        return root.stackSend(payload) !== null
     }
 
     /// Add what ``payload`` names to the open service as one change, in order
@@ -450,7 +437,7 @@ Rectangle {
         if (!payload)
             return false
         if (stackId.length)
-            return root.sendPayloadTo(payload, stackId, !!live)
+            return root.stackSend(payload)(!!live, stackId)
         if (at < 0)
             return false
         return root.applyLibAddPayload(payload, at)
