@@ -553,7 +553,7 @@ layout::ChordLine parse_chord_line(std::string_view line)
         if (pending_chord) {
             cell.chord = music::chord_label(*pending_chord);
         }
-        result.items.push_back(layout::ChordLineItem::make_cell(std::move(cell)));
+        result.items.push_back({.cell = std::move(cell)});
         pending_chord.reset();
     };
     std::size_t i = 0;
@@ -580,7 +580,7 @@ layout::ChordLine parse_chord_line(std::string_view line)
             if (pending_chord) {
                 emit("", style_at(i));
             }
-            result.items.push_back(layout::ChordLineItem::space());
+            result.items.push_back({.kind = ChordItemKind::Space});
             i = j;
             continue;
         }

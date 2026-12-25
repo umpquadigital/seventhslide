@@ -16,20 +16,6 @@
 namespace seventhslide::layout {
 namespace {
 
-[[nodiscard]] ChordCell make_cell(
-    const std::optional<std::string>& chord,
-    std::string syllable,
-    const model::TextStyle& style)
-{
-    ChordCell cell;
-    cell.syllable = std::move(syllable);
-    cell.style = style;
-    if (chord) {
-        cell.chord = music::chord_label(*chord);
-    }
-    return cell;
-}
-
 /// ``markup``'s plain text as ``ChordMark::at`` counts it: no line breaks.
 [[nodiscard]] std::string marked_plain(std::string_view markup)
 {
@@ -166,50 +152,41 @@ std::vector<WrapRun> wrap_chord_items(std::span<const ChordLineItem> items,
     return rows;
 }
 
-void cut_wide_syllables(std::vector<ChordLineItem>& items,
-                        const FontStyle& lyric,
-                        ITextMeasurer& measurer,
-                        double max_width)
+namespace {
+
+/// ``items`` with every syllable wider than ``max_width`` cut between
+/// characters into cells of their own, the chord on the first. A single
+/// character wider than the box stays whole, as a chord does: there is
+/// nowhere to cut one.
+[[nodiscard]] std::vector<ChordLineItem> cut_wide_syllables(std::vector<ChordLineItem> items,
+                                                            const FontStyle& lyric,
+                                                            ITextMeasurer& measurer,
+                                                            double max_width)
 {
     std::vector<ChordLineItem> out;
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        const auto& item = items[i];
-        std::vector<std::string> pieces;
-        if (item.kind == ChordItemKind::Cell && !item.cell.syllable.empty()) {
-            auto style = item.cell.style;
-            style.size_pct = 100;
-            const auto font = span_font_style(lyric, style);
-            if (measurer.measure_width(item.cell.syllable, font) > max_width) {
-                pieces = cut_text_to_width(
-                    item.cell.syllable,
-                    [&](std::string_view text) { return measurer.measure_width(text, font); },
-                    max_width);
-            }
-        }
-        if (pieces.size() <= 1) {
-            if (!out.empty()) {
-                out.push_back(item);
-            }
+    out.reserve(items.size());
+    for (auto& item : items) {
+        auto& [chord, syllable, style] = item.cell;
+        if (syllable.empty()) {
+            out.push_back(std::move(item));
             continue;
         }
-        if (out.empty()) {
-            out.assign(items.begin(), items.begin() + static_cast<std::ptrdiff_t>(i));
+        auto cell_style = style;
+        cell_style.size_pct = 100;
+        const auto font = span_font_style(lyric, cell_style);
+        const auto width = [&](std::string_view text) { return measurer.measure_width(text, font); };
+        if (width(syllable) <= max_width) {
+            out.push_back(std::move(item));
+            continue;
         }
-        for (std::size_t k = 0; k < pieces.size(); ++k) {
-            ChordCell cell = item.cell;
-            cell.syllable = std::move(pieces[k]);
-            if (k > 0) {
-                cell.chord.reset();
-            }
-            out.push_back(ChordLineItem::make_cell(std::move(cell)));
+        for (auto& piece : cut_text_to_width(syllable, width, max_width)) {
+            out.push_back({.cell = {std::exchange(chord, std::nullopt), std::move(piece), style}});
         }
     }
-    // Nothing was cut unless something is in ``out``: the first cut copies
-    // everything before it, the rest follows.
-    if (!out.empty()) {
-        items = std::move(out);
-    }
+    return out;
 }
+
+}  // namespace
 
 ChordRows wrap_chord_line(ChordLine line,
                           const FontStyle& lyric,
@@ -218,8 +195,7 @@ ChordRows wrap_chord_line(ChordLine line,
                           double max_width)
 {
     ChordRows out;
-    out.line = std::move(line);
-    cut_wide_syllables(out.line.items, lyric, measurer, max_width);
+    out.line.items = cut_wide_syllables(std::move(line.items), lyric, measurer, max_width);
     out.rows = wrap_chord_items(out.line.items, lyric, chord_font(lyric, style), measurer, max_width);
     return out;
 }
@@ -296,10 +272,6 @@ namespace {
 /// of key in it, what the next line's chords are moved from.
 void move_chord_marks(std::string_view text, music::Transposition& t, std::string& out)
 {
-    if (music::pitch_mod(t.semitones) == 0) {
-        out += text;
-        return;
-    }
     music::for_each_chord_mark(
         text, [&](std::string_view words) { out += words; },
         [&](std::string_view marker) {
@@ -547,8 +519,7 @@ ChordLine parse_chord_line(std::string_view line)
     std::optional<std::string> pending_chord;
     auto emit = [&](std::string syllable, const model::TextStyle& style) {
         result.items.push_back(
-            ChordLineItem::make_cell(make_cell(pending_chord, std::move(syllable), style)));
-        pending_chord.reset();
+            {.cell = {std::exchange(pending_chord, std::nullopt), std::move(syllable), style}});
     };
 
     const std::string_view all = text;
@@ -573,7 +544,9 @@ ChordLine parse_chord_line(std::string_view line)
                 if (pending_chord) {
                     emit("", style_at(at));
                 }
-                result.items.push_back(ChordLineItem::space());
+                if (!result.items.empty()) {
+                    result.items.push_back({.kind = ChordItemKind::Space});
+                }
                 i = j;
                 continue;
             }
@@ -591,16 +564,13 @@ ChordLine parse_chord_line(std::string_view line)
         if (pending_chord) {
             emit("", style_at(offset(chord) - 1));
         }
-        pending_chord = std::string(chord);
+        pending_chord = music::chord_label(chord);
     });
 
     if (pending_chord) {
         emit("", text.empty() ? k_plain : style_at(text.size() - 1));
     }
 
-    while (!result.items.empty() && result.items.front().kind == ChordItemKind::Space) {
-        result.items.erase(result.items.begin());
-    }
     while (!result.items.empty() && result.items.back().kind == ChordItemKind::Space) {
         result.items.pop_back();
     }
