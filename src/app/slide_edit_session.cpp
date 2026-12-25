@@ -30,14 +30,13 @@ constexpr std::string_view k_elements = theme::k_elements_key;
 
 }  // namespace
 
-SlideEditSession::SlideEditSession(const session::Session& session,
-                                   PreviewResources& previews,
+SlideEditSession::SlideEditSession(PreviewResources& previews,
                                    IFreeformDocumentStore& documents,
                                    ThemeController& themes,
                                    QObject* parent)
     : QObject(parent)
     , library_themes_(themes)
-    , session_(&session)
+    , session_(&themes.session())
     , previews_(previews)
     , library_documents_(documents)
     , documents_(&documents)

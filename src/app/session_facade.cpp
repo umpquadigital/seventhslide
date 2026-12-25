@@ -136,8 +136,7 @@ SessionFacade::SessionFacade(QObject* parent)
           LibraryTabs{*library_, *bibles_, *freeform_library_, *media_, *web_library_,
                       *live_library_},
           open_library_, this))
-    , slide_edit_(std::make_unique<SlideEditSession>(library_engine_->session(), previews_,
-                                                     *freeform_library_,
+    , slide_edit_(std::make_unique<SlideEditSession>(previews_, *freeform_library_,
                                                      *library_console_->themes(), this))
     , profile_ctl_(std::make_unique<ProfileController>(open_library_, this))
     , library_reg_(std::make_unique<LibraryRegistryController>(open_library_, *this, this))

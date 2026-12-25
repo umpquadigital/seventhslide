@@ -666,10 +666,9 @@ class SlideEditSession : public QObject, public ElementDraftSource {
     Q_PROPERTY(seventhslide::app::ThemeController* themes READ themes NOTIFY documentChanged)
 
 public:
-    /// ``session`` and ``themes`` are the library show's: a Freeform item
-    /// is edited on its outputs.
-    SlideEditSession(const session::Session& session,
-                     PreviewResources& previews,
+    /// ``themes`` are the library show's: a Freeform item is edited on its
+    /// outputs.
+    SlideEditSession(PreviewResources& previews,
                      IFreeformDocumentStore& documents,
                      ThemeController& themes,
                      QObject* parent = nullptr);
