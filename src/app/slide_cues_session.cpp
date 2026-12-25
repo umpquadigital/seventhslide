@@ -273,33 +273,21 @@ int SlideCuesSession::index() const
 
 QVariantMap SlideCuesSession::current() const
 {
-    const auto* cue = owner_.freeform_mode() ? current_cue(owner_.freeform_) : nullptr;
-    if (cue == nullptr) {
-        // No cue: the fields read as a new cue would, so the ribbon shows
-        // nothing of its own.
-        const freeform::Cue none;
-        return {
-            {QStringLiteral("text"), QString()},
-            {QStringLiteral("words"), QString()},
-            {QStringLiteral("verse_type"), QString()},
-            {QStringLiteral("verse_number"), none.verse_number},
-            {QStringLiteral("chapter"), none.chapter},
-            {QStringLiteral("verse"), none.verse},
-            {QStringLiteral("show_ref"), none.show_ref},
-            {QStringLiteral("section_start"), none.section_start},
-            {QStringLiteral("can_start_section"), false},
-        };
-    }
     const auto& editor = owner_.freeform_;
+    const auto* selected = owner_.freeform_mode() ? current_cue(editor) : nullptr;
+    // With no cue the fields read as a new cue would, so the ribbon shows
+    // nothing of its own.
+    const freeform::Cue none;
+    const auto& cue = selected != nullptr ? *selected : none;
     return {
-        {QStringLiteral("text"), QString::fromStdString(cue->text)},
-        {QStringLiteral("words"), cue_words(*cue)},
-        {QStringLiteral("verse_type"), QString::fromStdString(cue->verse_type)},
-        {QStringLiteral("verse_number"), cue->verse_number},
-        {QStringLiteral("chapter"), cue->chapter},
-        {QStringLiteral("verse"), cue->verse},
-        {QStringLiteral("show_ref"), cue->show_ref},
-        {QStringLiteral("section_start"), cue->section_start},
+        {QStringLiteral("text"), QString::fromStdString(cue.text)},
+        {QStringLiteral("words"), cue_words(cue)},
+        {QStringLiteral("verse_type"), QString::fromStdString(cue.verse_type)},
+        {QStringLiteral("verse_number"), cue.verse_number},
+        {QStringLiteral("chapter"), cue.chapter},
+        {QStringLiteral("verse"), cue.verse},
+        {QStringLiteral("show_ref"), cue.show_ref},
+        {QStringLiteral("section_start"), cue.section_start},
         // The cue before has its label: only a mark can part them.
         {QStringLiteral("can_start_section"),
          freeform::can_start_section(editor.document().cues, editor.cue_index())},
