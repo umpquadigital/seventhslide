@@ -114,7 +114,6 @@ Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& 
                        const std::vector<LibraryOutput>& outputs, const OutputMapping& mapping,
                        const std::map<std::string, std::string, std::less<>>& files)
 {
-    Adapted out;
     std::vector<freeform::Deck> decks;
     // An output here takes one deck, whatever the file or the mapping says.
     std::set<std::string, std::less<>> given;
@@ -136,23 +135,19 @@ Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& 
         decks.push_back(std::move(deck));
     }
     if (decks.empty()) {
-        out.refusal = "None of its outputs is imported.";
-        return out;
+        return {std::nullopt, "None of its outputs is imported."};
     }
     doc.decks = std::move(decks);
     point_at_entries(doc, files);
     freeform::normalize(doc);
     const auto stored = doc.to_json();
     if (const auto why = freeform::document_refusal(stored); !why.empty()) {
-        out.refusal = why;
-        return out;
+        return {std::nullopt, why};
     }
     if (stored.dump().size() > db::k_largest_record) {
-        out.refusal = "It is larger than a library item may be.";
-        return out;
+        return {std::nullopt, "It is larger than a library item may be."};
     }
-    out.document = std::move(doc);
-    return out;
+    return {std::move(doc), {}};
 }
 
 }  // namespace seventhslide::exchange

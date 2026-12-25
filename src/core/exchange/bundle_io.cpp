@@ -10,6 +10,8 @@
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/zip_writer.hpp"
 
+#include "exchange_internal.hpp"
+
 #include <algorithm>
 #include <ctime>
 #include <fstream>
@@ -114,9 +116,9 @@ private:
 }
 
 /// Write ``file`` with ``write`` (which fills a ZipWriter), removing it on
-/// anything but success.
+/// anything but success: ``tally`` says when it was stopped.
 template <class Fn>
-WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, Fn&& write)
+WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, const Tally& tally, Fn&& write)
 {
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     if (!out) {
@@ -124,7 +126,8 @@ WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, Fn&& write)
         return outcome;
     }
     util::ZipWriter zip(out, now_local());
-    outcome.ok = write(zip, outcome) && zip.finish();
+    outcome.ok = write(zip) && zip.finish();
+    outcome.stopped = tally.stopped();
     if (!outcome.ok && outcome.error.empty() && !outcome.stopped) {
         outcome.error = zip.error().empty() ? "The file could not be written." : zip.error();
     }
@@ -147,19 +150,20 @@ struct Packed {
     Hashed hash;
 };
 
-/// Add ``packed`` to ``zip`` as ``name``, saying in ``out`` when it was stopped.
-[[nodiscard]] bool pack(util::ZipWriter& zip, Tally& tally, const std::string& name,
-                        const Packed& packed, WriteOutcome& out)
+/// Add ``files`` (pairs of a name and a ``Packed``) to ``zip``; false at the
+/// first that fails.
+template <class Files>
+[[nodiscard]] bool pack_all(util::ZipWriter& zip, Tally& tally, const Files& files)
 {
-    const std::uint64_t before = tally.done();
-    const bool ok = zip.add_file(name, packed.path, packed.hash.size, packed.hash.crc,
-                                 [&](std::uintmax_t copied) {
-                                     return tally.add(before + copied - tally.done());
-                                 });
-    if (!ok && tally.stopped()) {
-        out.stopped = true;
+    for (const auto& [name, packed] : files) {
+        const std::uint64_t before = tally.done();
+        if (!zip.add_file(name, packed.path, packed.hash.size, packed.hash.crc, [&](std::uintmax_t copied) {
+                return tally.add(before + copied - tally.done());
+            })) {
+            return false;
+        }
     }
-    return ok;
+    return true;
 }
 
 }  // namespace
@@ -222,11 +226,13 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         }
         if (entry) {
             entry_of.emplace(ref, *entry);
-        } else if (!media.path.empty()) {
-            outcome.media_unreadable.push_back(media.title.empty() ? std::string(model::media_basename(ref))
-                                                                   : media.title);
+            continue;
+        }
+        auto told = media.title.empty() ? std::string(model::media_basename(ref)) : media.title;
+        if (media.path.empty()) {
+            missing_titles.insert(std::move(told));
         } else {
-            missing_titles.insert(media.title.empty() ? std::string(model::media_basename(ref)) : media.title);
+            outcome.media_unreadable.push_back(std::move(told));
         }
     }
     m.media_not_included.assign(missing_titles.begin(), missing_titles.end());
@@ -280,23 +286,14 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
     }
 
     outcome.media_not_included = m.media_not_included;
-    // The families the library had no face of: one whose faces could not be
-    // read is said as that, not as this.
-    for (const auto& family : m.fonts_not_included) {
-        const bool unreadable = std::ranges::any_of(source.fonts, [&](const FontToPack& f) {
-            return util::iequals(f.font.family, family);
-        });
-        if (!unreadable) {
-            outcome.fonts_not_included.push_back(family);
-        }
-    }
+    // Not the manifest's list: a family whose files could not be read is told
+    // of in font_files_unreadable.
+    outcome.fonts_not_included = source.fonts_not_included;
     for (const auto& title : outcome.media_unreadable) {
         m.media_not_included.push_back(title);
     }
-    outcome.media_files = m.media.size();
-    outcome.font_files = m.fonts.size();
 
-    return write_zip(file, std::move(outcome), [&](util::ZipWriter& zip, WriteOutcome& out) {
+    return write_zip(file, std::move(outcome), tally, [&](util::ZipWriter& zip) {
         if (!zip.add(k_manifest_entry, to_json(m).dump(2))) {
             return false;
         }
@@ -311,15 +308,8 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
                 return false;
             }
         }
-        for (const auto& [entry, p] : packed) {
-            if (!pack(zip, tally, entry, p, out)) {
-                return false;
-            }
-        }
-        for (const auto& [entry, p] : packed_fonts) {
-            if (!pack(zip, tally, entry, p, out)) {
-                return false;
-            }
+        if (!pack_all(zip, tally, packed) || !pack_all(zip, tally, packed_fonts)) {
+            return false;
         }
         if (progress) {
             (void)progress(total, total);
@@ -360,15 +350,8 @@ WriteOutcome write_package(const fs::path& file, std::string_view bundle_name, c
             outcome.media_not_included.push_back(f.name);
         }
     }
-    return write_zip(file, std::move(outcome), [&](util::ZipWriter& zip, WriteOutcome& out) {
-        for (const auto& [name, p] : packed) {
-            if (!pack(zip, tally, name, p, out)) {
-                return false;
-            }
-        }
-        out.media_files = packed.size() - 1;
-        return true;
-    });
+    return write_zip(file, std::move(outcome), tally,
+                     [&](util::ZipWriter& zip) { return pack_all(zip, tally, packed); });
 }
 
 std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& refusal)
@@ -386,17 +369,15 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         const util::ZipEntry* inner = nullptr;
         for (const auto& e : outer->entries()) {
             if (e.name.find('/') == std::string::npos && e.name.size() > k_bundle_extension.size()
-                && util::iequals(std::string_view(e.name).substr(e.name.size() - k_bundle_extension.size()), k_bundle_extension)) {
+                && util::to_lower(e.name).ends_with(k_bundle_extension)) {
                 if (inner != nullptr) {
-                    refusal = std::string(k_not_ours);
-                    return std::nullopt;
+                    return refuse(refusal, k_not_ours);
                 }
                 inner = &e;
             }
         }
         if (inner == nullptr) {
-            refusal = std::string(k_not_ours);
-            return std::nullopt;
+            return refuse(refusal, k_not_ours);
         }
         bundle = util::ZipReader::open_range(outer->path(), outer->base() + inner->data_offset, inner->size,
                                              refusal);
@@ -408,8 +389,7 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
 
     const auto* manifest_entry = bundle->find(k_manifest_entry);
     if (manifest_entry == nullptr) {
-        refusal = std::string(k_not_ours);
-        return std::nullopt;
+        return refuse(refusal, k_not_ours);
     }
     const auto read_json = [&refusal](const util::ZipReader& zip, const util::ZipEntry& e,
                                       std::uint64_t max) -> std::optional<json> {
@@ -432,33 +412,28 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         return std::nullopt;
     }
     if (manifest->freeform_schema_version != freeform::k_schema_version) {
-        refusal = manifest->freeform_schema_version > freeform::k_schema_version
-            ? "The file was made by a newer SeventhSlide. Update SeventhSlide to import it."
-            : "The file was made by an older SeventhSlide, whose Freeform items this one cannot read.";
-        return std::nullopt;
+        return refuse(refusal,
+                      manifest->freeform_schema_version > freeform::k_schema_version
+                          ? "The file was made by a newer SeventhSlide. Update SeventhSlide to import it."
+                          : "The file was made by an older SeventhSlide, whose Freeform items this one cannot read.");
     }
     // Every entry the manifest names is there, at the size it says.
-    for (const auto& m : manifest->media) {
-        const auto* e = bundle->find(m.entry);
-        if (e == nullptr || e->size != m.size) {
-            refusal = "The file is damaged: some of its pictures or videos are missing.";
-            return std::nullopt;
-        }
-    }
-    for (const auto& f : manifest->fonts) {
+    const auto there = [&bundle](const auto& f) {
         const auto* e = bundle->find(f.entry);
-        if (e == nullptr || e->size != f.size) {
-            refusal = "The file is damaged: some of its fonts are missing.";
-            return std::nullopt;
-        }
+        return e != nullptr && e->size == f.size;
+    };
+    if (!std::ranges::all_of(manifest->media, there)) {
+        return refuse(refusal, "The file is damaged: some of its pictures or videos are missing.");
+    }
+    if (!std::ranges::all_of(manifest->fonts, there)) {
+        return refuse(refusal, "The file is damaged: some of its fonts are missing.");
     }
 
     OpenedFile opened{std::move(*bundle), std::move(package), std::move(*manifest), std::nullopt, {}};
     if (opened.manifest.has_rundown) {
         const auto* e = opened.bundle.find(k_rundown_entry);
         if (e == nullptr) {
-            refusal = std::string(k_not_ours);
-            return std::nullopt;
+            return refuse(refusal, k_not_ours);
         }
         const auto j = read_json(opened.bundle, *e, k_max_manifest_bytes);
         if (!j) {
@@ -481,8 +456,8 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         }
     }
     if (documents > k_max_documents_bytes) {
-        refusal = "The file holds more Freeform items than can be imported at once. Export fewer at a time.";
-        return std::nullopt;
+        return refuse(refusal,
+                      "The file holds more Freeform items than can be imported at once. Export fewer at a time.");
     }
     freeform::LoadedSize held;
     for (const auto& item : opened.manifest.items) {
@@ -506,8 +481,8 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
                 held.slides += size.slides;
                 held.objects += size.objects;
                 if (held.slides > k_max_opened_slides || held.objects > k_max_opened_objects) {
-                    refusal = "The file holds more Freeform slides and objects than can be imported at once. Export fewer at a time.";
-                    return std::nullopt;
+                    return refuse(refusal, "The file holds more Freeform slides and objects than can be imported at "
+                                           "once. Export fewer at a time.");
                 }
                 if (auto doc = freeform::load_document(*j, item.name)) {
                     loaded.document = std::move(*doc);
