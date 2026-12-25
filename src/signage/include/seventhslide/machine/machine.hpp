@@ -172,8 +172,6 @@ struct HeldLibrary {
     std::string uid;
     /// As the invite that let it in named it.
     std::string name;
-    /// When it joined: ISO 8601, UTC.
-    std::string since;
 };
 
 class Machine final : public QObject {
@@ -317,10 +315,10 @@ private:
     /// installed, nor after it could not.
     bool shows_ = false;
     /// Each edition made ready to play takes a turn: one whose turn has
-    /// passed by the time it is ready does not play. And the library of the
-    /// one being made ready; empty for none.
+    /// passed by the time it is ready does not play. And whether one is being
+    /// made ready.
     std::uint64_t turn_ = 0;
-    std::string preparing_;
+    bool preparing_ = false;
     /// Why the last program sent did not play; empty when it did.
     std::string problem_;
     QTimer progress_;
