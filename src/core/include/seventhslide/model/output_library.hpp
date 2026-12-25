@@ -72,41 +72,15 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
 struct OutputMutationResult {
     bool ok = false;
     std::string message;
-    std::string name; // resulting / created name
-    std::string id;   // id of the created / updated / removed output
+    std::string name; // the output's name once changed
 };
 
-/// An output's own settings: what the Output window's General page edits.
-struct OutputGeneral {
-    std::string name;
-    int canvas_width = geom::k_reference_canvas.width;
-    int canvas_height = geom::k_reference_canvas.height;
-    /// Empty = every stack shows on this output.
-    std::vector<std::string> enabled_stack_ids;
-    /// Empty = every content type shows on this output.
-    std::vector<std::string> disabled_content_types;
-    bool exempt_from_global_blank = false;
-    bool exempt_from_global_freeze = false;
-    bool blank_backgrounds = false;
-    std::string icon{k_default_output_icon};
-    AudioFades audio_fades{};
-};
-
-/// ``oc``'s general settings, to change and pass back to update_output_settings.
-[[nodiscard]] OutputGeneral output_general(const OutputConfig& oc);
-
-/// Apply ``general`` to ``oc`` (at ``index`` in ``all``), leaving its themes.
-/// The name is sanitised and made unique; a canvas out of range is refused and
+/// Put ``edited``, a changed copy of the output at ``index``, in its place.
+/// The name is sanitized and made unique; a canvas out of range is refused and
 /// changes nothing; an unknown icon becomes the default.
-[[nodiscard]] OutputMutationResult update_output_settings(OutputConfig& oc,
-                                                          const std::vector<OutputConfig>& all,
+[[nodiscard]] OutputMutationResult update_output_settings(std::vector<OutputConfig>& outputs,
                                                           std::size_t index,
-                                                          OutputGeneral general);
-
-/// Remove by index, the last one too: a library may have no outputs. Caller
-/// deletes owned theme assets.
-[[nodiscard]] OutputMutationResult remove_output(std::vector<OutputConfig>& outputs,
-                                                 std::size_t index);
+                                                          OutputConfig edited);
 
 /// Reorder to match ``names``, which must name every output exactly once
 /// (case-insensitive). Any other list is refused and ``outputs`` is unchanged.

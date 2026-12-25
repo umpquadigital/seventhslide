@@ -32,10 +32,10 @@ TEST_CASE("Each canvas preset is its own size and can be an output's canvas",
         CHECK(titles.insert(canvas_preset_title(preset)).second);
         CHECK(find_canvas_preset(preset.size) == &preset);
 
-        auto general = seventhslide::model::output_general(outs.front());
-        general.canvas_width = preset.size.width;
-        general.canvas_height = preset.size.height;
-        CHECK(seventhslide::model::update_output_settings(outs.front(), outs, 0, general).ok);
+        auto edited = outs.front();
+        edited.canvas_width = preset.size.width;
+        edited.canvas_height = preset.size.height;
+        CHECK(seventhslide::model::update_output_settings(outs, 0, edited).ok);
     }
 }
 
@@ -93,10 +93,10 @@ TEST_CASE("A canvas size says why it cannot be saved, and saving refuses it with
 
     std::vector<seventhslide::model::OutputConfig> outs;
     outs.push_back(seventhslide::theme::new_output("Main", outs));
-    auto general = seventhslide::model::output_general(outs.front());
-    general.canvas_width = 9000;
-    const auto refused = seventhslide::model::update_output_settings(outs.front(), outs, 0, general);
+    auto edited = outs.front();
+    edited.canvas_width = 9000;
+    const auto refused = seventhslide::model::update_output_settings(outs, 0, edited);
     CHECK_FALSE(refused.ok);
-    CHECK(refused.message == canvas_size_problem({9000, general.canvas_height}));
+    CHECK(refused.message == canvas_size_problem({9000, edited.canvas_height}));
     CHECK(outs.front().canvas_width == 1920);
 }

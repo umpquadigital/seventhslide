@@ -9,7 +9,6 @@
 #include <vector>
 
 using seventhslide::model::OutputConfig;
-using seventhslide::model::remove_output;
 using seventhslide::model::reorder_outputs;
 using seventhslide::model::sanitize_output_name;
 using seventhslide::model::unique_output_name;
@@ -95,7 +94,7 @@ TEST_CASE("An output name is cut between characters, never inside one", "[model]
     CHECK(seventhslide::util::is_valid_utf8(numbered));
 }
 
-TEST_CASE("output_library add/update/remove/reorder", "[model]")
+TEST_CASE("output_library add/update/reorder", "[model]")
 {
     std::vector<OutputConfig> outs;
     add_output(outs, "Main");
@@ -106,16 +105,16 @@ TEST_CASE("output_library add/update/remove/reorder", "[model]")
     REQUIRE(add_output(outs, "Main").name == "Main 2");
     REQUIRE(outs.size() == 2);
 
-    auto general = seventhslide::model::output_general(outs[1]);
-    general.name = "Foldback";
-    general.canvas_width = 1280;
-    general.canvas_height = 720;
-    general.enabled_stack_ids = {"main"};
-    general.disabled_content_types = {"video", "image"};
-    general.exempt_from_global_blank = true;
-    general.blank_backgrounds = true;
-    general.icon = "pulpit";
-    auto upd = update_output_settings(outs[1], outs, 1, general);
+    auto edited = outs[1];
+    edited.name = "Foldback";
+    edited.canvas_width = 1280;
+    edited.canvas_height = 720;
+    edited.enabled_stack_ids = {"main"};
+    edited.disabled_content_types = {"video", "image"};
+    edited.exempt_from_global_blank = true;
+    edited.blank_backgrounds = true;
+    edited.icon = "pulpit";
+    auto upd = update_output_settings(outs, 1, edited);
     REQUIRE(upd.ok);
     REQUIRE(outs[1].name == "Foldback");
     REQUIRE(outs[1].canvas_width == 1280);
@@ -130,13 +129,6 @@ TEST_CASE("output_library add/update/remove/reorder", "[model]")
     REQUIRE(reorder_outputs(outs, {"Foldback", "Main"}).ok);
     REQUIRE(outs[0].name == "Foldback");
     REQUIRE(outs[1].name == "Main");
-
-    REQUIRE(remove_output(outs, 0).ok);
-    REQUIRE(outs.size() == 1);
-    // The last one too: a library may have no outputs.
-    REQUIRE(remove_output(outs, 0).ok);
-    REQUIRE(outs.empty());
-    REQUIRE_FALSE(remove_output(outs, 0).ok);
 }
 
 TEST_CASE("every output gets a stable id that no other output shares", "[model][outputs]")
@@ -180,9 +172,9 @@ TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][o
     const auto added = add_output(outs, "Main");
     REQUIRE_FALSE(added.id.empty());
 
-    auto general = seventhslide::model::output_general(outs[0]);
-    general.name = "Stage";
-    const auto renamed = seventhslide::model::update_output_settings(outs[0], outs, 0, general);
+    auto edited = outs[0];
+    edited.name = "Stage";
+    const auto renamed = seventhslide::model::update_output_settings(outs, 0, edited);
     REQUIRE(renamed.ok);
     REQUIRE(outs[0].name == "Stage");
     REQUIRE(outs[0].id == added.id);
@@ -251,13 +243,13 @@ TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[m
     add_output(outs, "Stage");
     REQUIRE(outs[0].icon == seventhslide::model::k_default_output_icon);
 
-    auto general = seventhslide::model::output_general(outs[0]);
-    general.icon = "projector";
-    REQUIRE(update_output_settings(outs[0], outs, 0, general).ok);
+    auto edited = outs[0];
+    edited.icon = "projector";
+    REQUIRE(update_output_settings(outs, 0, edited).ok);
     REQUIRE(OutputConfig::from_dict(outs[0].to_persist_dict()).icon == "projector");
 
-    general.icon = "not-an-icon";
-    REQUIRE(update_output_settings(outs[0], outs, 0, general).ok);
+    edited.icon = "not-an-icon";
+    REQUIRE(update_output_settings(outs, 0, edited).ok);
     REQUIRE(outs[0].icon == seventhslide::model::k_default_output_icon);
 
     auto stored = outs[0].to_persist_dict();
