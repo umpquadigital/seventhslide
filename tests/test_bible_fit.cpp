@@ -243,7 +243,7 @@ TEST_CASE("run-on bible verses fit every output's box", "[layout][bible][fit][fl
     REQUIRE(std::any_of(rt.slide_citations.begin(), rt.slide_citations.end(),
                         [](const auto& c) { return c.size() > 1; }));
     for (const auto& out : built.outputs) {
-        REQUIRE(static_cast<int>(out.line_to_slide.size()) == built.player.total_lines);
+        REQUIRE(static_cast<int>(out.line_to_slide.size()) == built.player.total_lines());
     }
     require_every_slide_fits(built, outputs, measurer);
 }
@@ -288,7 +288,7 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     REQUIRE(std::ranges::find(built.player.all_lines, "3:16") != built.player.all_lines.end());
 
     const auto& rt = built.outputs[1];
-    REQUIRE(static_cast<int>(rt.line_to_slide.size()) == built.player.total_lines);
+    REQUIRE(static_cast<int>(rt.line_to_slide.size()) == built.player.total_lines());
     for (const auto& text : rt.slide_texts) {
         INFO(text);
         CHECK(text.find("3:") == std::string::npos);

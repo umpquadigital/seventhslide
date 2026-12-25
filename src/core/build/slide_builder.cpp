@@ -148,11 +148,6 @@ void append_layout_segment(build::LayoutResult& dst, build::LayoutResult src)
     }
 }
 
-void rebuild_line_map(build::LayoutResult& layout)
-{
-    layout.line_to_slide = layout::build_line_to_slide(layout.groups, layout.lines.size());
-}
-
 /// Theme chips layout each run on its own, so follow-lines cannot peek past a
 /// chip. Fill leftover box space with later lines (still follow, not active),
 /// then give the title slides that show them the next lyric group's lines.
@@ -358,7 +353,8 @@ void build_song(SlideBuildResult& result,
             slide_themes.push_back(&a.segment_themes[static_cast<std::size_t>(segment)]);
         }
         extend_follow_across_theme_segments(a.layout, slide_themes, title_mode, measurer);
-        rebuild_line_map(a.layout);
+        a.layout.line_to_slide =
+            layout::build_line_to_slide(a.layout.groups, a.layout.lines.size());
         actives.push_back(std::move(a));
     }
 
@@ -388,8 +384,6 @@ void build_song(SlideBuildResult& result,
         }
     }
 
-    const int total_lines = static_cast<int>(rows);
-    result.player.total_lines = total_lines;
     std::vector<int> row_verse_indices;
     row_verse_indices.reserve(rows);
     result.player.all_lines.reserve(rows);
@@ -482,7 +476,6 @@ void build_bible(SlideBuildResult& result,
                                                measurer);
     const int total_lines = static_cast<int>(plan.plain_lines.size());
 
-    result.player.total_lines = total_lines;
     result.player.all_lines = plan.plain_lines;
     result.player.all_line_labels = plan.line_labels;
 
@@ -521,7 +514,7 @@ void build_bible(SlideBuildResult& result,
             }
             rt.line_to_slide = std::move(slides.line_to_slide);
             pad_line_to_slide(rt.line_to_slide, total_lines,
-                              std::max(0, static_cast<int>(rt.slide_texts.size()) - 1));
+                              static_cast<int>(rt.slide_texts.size()) - 1);
             rt.bible_plan = plan;
         }
     }
@@ -535,7 +528,6 @@ void apply_compiled_playback(SlideBuildResult& result,
                              const std::vector<model::OutputConfig>& outputs,
                              const freeform::CompiledPlayback& compiled)
 {
-    result.player.total_lines = static_cast<int>(compiled.lines.size());
     result.player.all_lines = compiled.lines;
     result.player.all_line_labels = compiled.line_labels;
 
@@ -543,14 +535,14 @@ void apply_compiled_playback(SlideBuildResult& result,
     // A library song or bible retargeted through a Freeform build is resolved
     // as Freeform: it takes no theme. A rundown row keeps its own kind so the
     // service's picks for that kind still apply.
-    if (sel.kind != model::ContentKind::Freeform && !sel.from_service) {
+    if (!sel.from_service) {
         sel.kind = model::ContentKind::Freeform;
     }
     // Freeform fill is per-slide: neither the item's themes nor a song's
     // theme chips apply.
     sel.content_themes = {};
 
-    const int total_lines = result.player.total_lines;
+    const int total_lines = result.player.total_lines();
     for (const auto& base : outputs) {
         OutputRuntime rt = make_runtime_shell(working_output(base, sel));
         const auto* deck =
@@ -562,8 +554,7 @@ void apply_compiled_playback(SlideBuildResult& result,
         }
 
         rt.line_to_slide = deck->line_to_slide;
-        pad_line_to_slide(rt.line_to_slide, total_lines,
-                          std::max(0, static_cast<int>(deck->slides.size()) - 1));
+        pad_line_to_slide(rt.line_to_slide, total_lines, static_cast<int>(deck->slides.size()) - 1);
         if (!compiled.verse_codes.empty()) {
             rt.verse_codes = compiled.verse_codes;
             rt.verse_indices = compiled.verse_indices;
@@ -636,30 +627,14 @@ int OutputRuntime::slide_count() const noexcept
 
 void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx)
 {
-    if (total_lines < 0) {
-        total_lines = 0;
-    }
-    const int last = std::max(0, last_slide_idx);
-    while (static_cast<int>(line_to_slide.size()) < total_lines) {
-        line_to_slide.push_back(last);
-    }
-    if (static_cast<int>(line_to_slide.size()) > total_lines) {
-        line_to_slide.resize(static_cast<std::size_t>(total_lines));
-    }
+    line_to_slide.resize(static_cast<std::size_t>(std::max(0, total_lines)),
+                         std::max(0, last_slide_idx));
 }
 
 void set_empty_slides(OutputRuntime& rt, int total_lines)
 {
-    rt.layout = {};
     rt.slide_texts = {""};
-    rt.slide_citations.clear();
     rt.line_to_slide.assign(static_cast<std::size_t>(std::max(0, total_lines)), 0);
-    rt.verse_codes.clear();
-    rt.verse_indices.clear();
-    rt.slide_bg_overrides.clear();
-    rt.compiled_slides.clear();
-    rt.led_slides.clear();
-    rt.index = 0;
 }
 
 freeform::DeckCanvases output_deck_canvases(const std::vector<model::OutputConfig>& outputs)
@@ -685,12 +660,7 @@ SlideBuildResult build_slides(const SlideBuildInput& input,
 
     switch (input.kind) {
     case BuildKind::Song:
-        if (outputs.empty()) {
-            build_empty(result, input, outputs);
-            result.kind = BuildKind::Song;
-        } else {
-            build_song(result, input, outputs, measurer);
-        }
+        build_song(result, input, outputs, measurer);
         break;
     case BuildKind::Bible:
         build_bible(result, input, outputs, measurer);

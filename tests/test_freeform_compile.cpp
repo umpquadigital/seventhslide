@@ -213,7 +213,7 @@ TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compil
                                  {.id = "out-lt", .name = "Lower Third"},
                                  {.id = "out-fold", .name = "Fold"}});
     REQUIRE(built.kind == BuildKind::Freeform);
-    REQUIRE(built.player.total_lines == 3);
+    REQUIRE(built.player.total_lines() == 3);
     REQUIRE(built.player.all_line_labels == std::vector<std::string>{"1", "2", "3"});
     REQUIRE(built.outputs.size() == 3);
     REQUIRE(built.outputs[0].line_to_slide == std::vector<int>({0, 1, 2}));
@@ -231,7 +231,7 @@ TEST_CASE("build_slides Freeform line-control fortress spans", "[freeform][compi
     const auto built = built_on(load_doc("line_control_fortress.json"),
                                 {{.id = "out-main", .name = "Main"},
                                  {.id = "out-lt", .name = "Lower Third"}});
-    REQUIRE(built.player.total_lines == 8);
+    REQUIRE(built.player.total_lines() == 8);
     REQUIRE(built.player.all_lines.front() == "A mighty fortress is our God,");
     REQUIRE(built.outputs[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
     REQUIRE(built.outputs[1].line_to_slide == std::vector<int>({0, 0, 1, 1, 2, 2, 3, 3}));

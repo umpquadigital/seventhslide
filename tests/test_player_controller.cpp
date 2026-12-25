@@ -108,11 +108,11 @@ TEST_CASE("PlayerController apply_build_result syncs indices and resets the curs
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
-    REQUIRE(built.player.total_lines >= 3);
+    REQUIRE(built.player.total_lines() >= 3);
 
     PlayerController p;
     p.apply_build_result(built);
-    REQUIRE(p.total_lines() == built.player.total_lines);
+    REQUIRE(p.total_lines() == built.player.total_lines());
     REQUIRE(p.line_cursor() == 0);
     REQUIRE(p.outputs().size() == 1);
     REQUIRE(p.outputs()[0].output_id == "out-main");

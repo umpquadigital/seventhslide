@@ -163,7 +163,7 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     auto in = fortress_input();
     const auto built = build_slides(in, measurer);
     REQUIRE(built.kind == BuildKind::Song);
-    REQUIRE(built.player.total_lines > 0);
+    REQUIRE(built.player.total_lines() > 0);
     REQUIRE(built.outputs.size() == 2);
 
     FreeformConvertOptions opts;
@@ -171,7 +171,7 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     const auto doc = document_from_build(built, in.outputs, measurer, opts);
     REQUIRE(doc.line_control);
     REQUIRE(doc.name == "A Mighty Fortress (edit)");
-    REQUIRE(static_cast<int>(doc.cues.size()) == built.player.total_lines);
+    REQUIRE(static_cast<int>(doc.cues.size()) == built.player.total_lines());
     REQUIRE(doc.cues.size() == built.player.all_lines.size());
     for (std::size_t i = 0; i < doc.cues.size(); ++i) {
         REQUIRE(doc.cues[i].text == built.player.all_lines[i]);

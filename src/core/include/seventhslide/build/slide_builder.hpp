@@ -124,12 +124,13 @@ struct OutputRuntime {
 };
 
 struct PlayerLineState {
-    int total_lines = 0;
     std::vector<std::string> all_lines;
     std::vector<std::string> all_line_labels;
     /// Parallel to ``all_lines`` for a song: the line with its chords, or
     /// empty when it has none (or is shown in parts).
     std::vector<std::string> all_line_chords;
+
+    [[nodiscard]] int total_lines() const noexcept { return static_cast<int>(all_lines.size()); }
 };
 
 struct SlideBuildResult {
@@ -148,10 +149,10 @@ struct SlideBuildResult {
                                             const std::vector<model::OutputConfig>& outputs,
                                             layout::ITextMeasurer& measurer);
 
-/// Pad / truncate ``line_to_slide`` to ``total_lines``.
+/// Pad ``line_to_slide`` with ``last_slide_idx``, or cut it, to ``total_lines``.
 void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx);
 
-/// Reset one runtime to a single empty slide with a padded map.
+/// Give a new runtime a single empty slide, for all of ``total_lines``.
 void set_empty_slides(OutputRuntime& rt, int total_lines);
 
 /// Each output's canvas by output id: where every Freeform deck is laid out to paint.

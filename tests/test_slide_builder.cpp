@@ -158,7 +158,7 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
         const auto built = build_slides(in, measurer);
         REQUIRE(built.kind == BuildKind::Song);
         REQUIRE(built.outputs.size() == 1);
-        REQUIRE(built.player.total_lines == oracle.at("player").at("total_lines").get<int>());
+        REQUIRE(built.player.total_lines() == oracle.at("player").at("total_lines").get<int>());
         REQUIRE(built.player.all_lines
                 == oracle.at("player").at("all_lines").get<std::vector<std::string>>());
         REQUIRE(built.player.all_line_labels
@@ -170,7 +170,7 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
             rt.layout,
             overlay_nonempty_flags(rt, seventhslide::layout::song_template_vars(in.song)),
             bg_override_present_flags(rt),
-            built.player.total_lines);
+            built.player.total_lines());
 
         REQUIRE(serialized.at("groups") == oracle.at("outputs").at(0).at("groups"));
         REQUIRE(serialized.at("line_to_slide") == oracle.at("outputs").at(0).at("line_to_slide"));
@@ -208,7 +208,7 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
     REQUIRE(built.outputs[0].theme.song.font_size == 72);
     REQUIRE(built.outputs[0].theme.background.color == "#112233");
     REQUIRE(in.outputs[0].song_themes[0].style.at("font_size") == 72);
-    REQUIRE(built.player.total_lines >= 1);
+    REQUIRE(built.player.total_lines() >= 1);
 }
 
 TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[session][chords]")
@@ -398,7 +398,7 @@ TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.kind == BuildKind::Freeform);
-    REQUIRE(built.player.total_lines == 1);
+    REQUIRE(built.player.total_lines() == 1);
     REQUIRE(built.player.all_line_labels == std::vector<std::string>{"1"});
     REQUIRE(built.outputs.size() == 1);
     REQUIRE(built.outputs[0].slide_count() == 1);
@@ -417,7 +417,7 @@ TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
     ApproxTextMeasurer measurer;
     const auto bible = build_slides(bible_in, measurer);
     REQUIRE(bible.kind == BuildKind::Bible);
-    REQUIRE(bible.player.total_lines >= 1);
+    REQUIRE(bible.player.total_lines() >= 1);
     REQUIRE_FALSE(bible.outputs[0].slide_texts.empty());
     REQUIRE(bible.player.all_line_labels[0] == "3:16");
 
@@ -425,10 +425,19 @@ TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
     empty_in.kind = BuildKind::Empty;
     empty_in.outputs = {oc};
     const auto empty = build_slides(empty_in, measurer);
-    REQUIRE(empty.player.total_lines == 0);
+    REQUIRE(empty.player.total_lines() == 0);
     REQUIRE(empty.outputs[0].slide_count() == 0);
     // An empty build still resolves each output.
     REQUIRE(empty.outputs[0].name == oc.name);
+}
+
+TEST_CASE("A song on no output has no lines to walk", "[session]")
+{
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(song_input("---[Verse:1]---\nOne\n", "v1"), measurer);
+    REQUIRE(built.kind == BuildKind::Song);
+    REQUIRE(built.player.total_lines() == 0);
+    REQUIRE(built.outputs.empty());
 }
 
 TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
@@ -795,7 +804,7 @@ TEST_CASE("Song outputs walk the same rows when one box splits a long line", "[s
 
     // The small box needs the long line in parts, so there are more rows than
     // lyric lines; the big box shows it whole and holds it across those rows.
-    const int rows = built.player.total_lines;
+    const int rows = built.player.total_lines();
     REQUIRE(rows > 5);
     REQUIRE(static_cast<int>(big.line_to_slide.size()) == rows);
     REQUIRE(static_cast<int>(small.line_to_slide.size()) == rows);
@@ -823,7 +832,7 @@ TEST_CASE("A chord-only line keeps its row on outputs that hide chords", "[slide
 
     // The stage shows the instrumental line as its own row; the main screen
     // stays on "First line" for it rather than skipping ahead.
-    REQUIRE(built.player.total_lines == 3);
+    REQUIRE(built.player.total_lines() == 3);
     const auto& main_rt = built.outputs[1];
     REQUIRE(main_rt.line_to_slide.size() == 3);
     REQUIRE(main_rt.layout.lines.size() == 2);
@@ -855,7 +864,7 @@ TEST_CASE("A song output shows the slides of the output it takes its breaks from
 
     // Breaking its own, the narrow stage cuts the long line into parts that
     // the main screen walks too.
-    REQUIRE(own.player.total_lines > alone.player.total_lines);
+    REQUIRE(own.player.total_lines() > alone.player.total_lines());
     CHECK_FALSE(own.outputs[1].follows_breaks(0));
 
     const auto& stage_rt = led.outputs[0];
@@ -989,7 +998,7 @@ TEST_CASE("A song output showing another's slides splits a line where that one d
         const auto built = build_slides(in, measurer);
         const auto& main_rt = built.outputs[0];
         const auto& stage_rt = built.outputs[2];
-        REQUIRE(built.player.total_lines > 5);
+        REQUIRE(built.player.total_lines() > 5);
         REQUIRE(main_rt.layout.lines.size() == 5);
         CHECK(stage_rt.layout.lines.size() == 5);
         CHECK(slide_lines(stage_rt) == slide_lines(main_rt));
@@ -1012,7 +1021,7 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
 
     // The chords-alone line is a row only where an output breaking its own
     // shows it: the band screen leaves it out.
-    CHECK(built.player.total_lines == 2);
+    CHECK(built.player.total_lines() == 2);
     REQUIRE(band_rt.layout.lines.size() == 2);
     CHECK_FALSE(band_rt.layout.lines[0].chords.items.empty());
     CHECK(main_rt.layout.lines[0].chords.items.empty());
@@ -1042,7 +1051,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     const auto led = build_slides(in, measurer);
 
     // Its own way, the small stage box cuts the verses finer, for everyone.
-    REQUIRE(own.player.total_lines > alone.player.total_lines);
+    REQUIRE(own.player.total_lines() > alone.player.total_lines());
     const auto& stage_rt = led.outputs[0];
     const auto& main_rt = led.outputs[1];
     CHECK(led.player.all_lines == alone.player.all_lines);

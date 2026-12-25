@@ -64,7 +64,7 @@ void PlayerController::apply_build_result(const build::SlideBuildResult& built)
     }
 
     reset_maps(std::move(next),
-               built.player.total_lines,
+               built.player.total_lines(),
                built.player.all_lines,
                built.player.all_line_labels);
 }
