@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <iterator>
+#include <ranges>
 
 namespace seventhslide::remote {
 
@@ -43,13 +44,10 @@ static_assert(std::size(k_errors) == static_cast<std::size_t>(ErrorCode::Failed)
 
 const std::vector<Section>& all_sections()
 {
-    static const std::vector<Section> sections{
-        Section::Show,          Section::Stacks,       Section::Outputs,
-        Section::Destinations,  Section::Rundown,      Section::AutoAdvance,
-        Section::Mixer,         Section::Program,      Section::ProgramLines,
-        Section::ProgramImages, Section::Preview,      Section::PreviewLines,
-        Section::PreviewImages,
-    };
+    static const std::vector<Section> sections = [] {
+        const auto values = k_sections | std::views::transform(&util::Named<Section>::value);
+        return std::vector<Section>(values.begin(), values.end());
+    }();
     return sections;
 }
 
