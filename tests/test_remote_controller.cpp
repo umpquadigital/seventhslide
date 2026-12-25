@@ -7,12 +7,11 @@
 // does, and through the server over HTTP.
 
 #include "already_running.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "library_switcher.hpp"
 #include "remote_controller.hpp"
 #include "sample_library.hpp"
 #include "store_file_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -49,6 +48,7 @@
 using seventhslide::app::RemoteController;
 using seventhslide::app::SessionFacade;
 using seventhslide::session::Land;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::demo_song;
 
 namespace {
@@ -89,16 +89,14 @@ void turn_on(SessionFacade& facade, int port, bool web_remote = true)
 
 /// A library in a data folder of its own, with the API on at ``port``.
 struct ApiOn {
-    seventhslide::test::QtBootstrap qt_;
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
+    LibrariesFacade facade{tmp.path};
     const int port = free_port();
     /// Made once the settings are read, as the app makes it.
     std::optional<RemoteController> controller;
 
     ApiOn()
     {
-        REQUIRE(facade.init_libraries(tmp.path));
         turn_on(facade, port);
         controller.emplace(facade);
         REQUIRE(controller->running());
@@ -324,14 +322,12 @@ TEST_CASE("A port that cannot be had is said, and another serves in its place", 
 
 TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "api_tokens.json";
     QString id;
     QString secret;
     {
-        SessionFacade first;
-        REQUIRE(first.init_libraries(tmp.path));
+        LibrariesFacade first(tmp.path);
         RemoteController remote(first);
         secret = remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
         REQUIRE_FALSE(secret.isEmpty());

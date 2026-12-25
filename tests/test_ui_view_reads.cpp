@@ -2020,10 +2020,8 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
 TEST_CASE("Service panel: an open service with nothing in it says so, and no service says nothing",
           "[ui][services]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->serviceId() < 0);
@@ -2533,10 +2531,8 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
 
 TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     const auto first = [&facade] { return QString::fromStdString(facade.library_show().session().outputs().front().name); };
@@ -2586,10 +2582,8 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
 
 TEST_CASE("Settings > Outputs switches an output off, and the main page drops its card", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
@@ -2861,11 +2855,9 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
 TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes and revokes tokens",
           "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
     // With this computer's data folder, which keeps the tokens.
-    REQUIRE(facade.init_libraries(dir.path));
+    LibrariesFacade facade(dir.path);
     OperatorUi ui(facade);
 
     QObject* settings = ui.find_component("AppSettingsDialog");
@@ -2968,10 +2960,8 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
 TEST_CASE("Settings > Remote & API's New token shows the token it makes once, then only closes",
           "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path));
+    LibrariesFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto* store = facade.open_library().api_token_store();
     REQUIRE(store != nullptr);

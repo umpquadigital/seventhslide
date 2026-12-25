@@ -4,11 +4,10 @@
 // shows them, is test_remote_server.cpp's; both together,
 // test_remote_controller.cpp's.
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "sample_library.hpp"
 #include "session_remote_bridge.hpp"
 #include "show_events.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "rundown_adds.hpp"
 
@@ -35,7 +34,6 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::OutputKeys;
-using seventhslide::app::SessionFacade;
 using seventhslide::app::SessionRemoteBridge;
 using seventhslide::app::ShowEvent;
 using seventhslide::app::ShowEventFeed;
@@ -49,8 +47,10 @@ using seventhslide::remote::Event;
 using seventhslide::remote::Section;
 using seventhslide::session::Land;
 using seventhslide::session::StackSide;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::demo_song;
 using seventhslide::test::make_output;
+using seventhslide::test::new_stack;
 using seventhslide::test::record_uid;
 
 namespace {
@@ -307,8 +307,7 @@ struct Heard {
 /// and Lower thirds. The feed's listener wants what ``wanted`` holds, nothing
 /// until ``listen``, and keeps what it is told.
 struct Feed {
-    seventhslide::test::QtBootstrap qt_;
-    SessionFacade facade;
+    MemoryFacade facade;
     SessionRemoteBridge bridge{facade};
     std::set<Event> wanted;
     std::vector<Heard> heard;
@@ -326,14 +325,10 @@ struct Feed {
 
     Feed()
     {
-        REQUIRE(facade.open_memory_database());
         facade.set_outputs({make_output("Main")});
-        auto* stacks = facade.library_show().stacks();
-        REQUIRE(stacks->addStack(QStringLiteral("Lower thirds"), QStringLiteral("info")).isEmpty());
-        const auto& defs = facade.library_show().session().stack_defs();
-        main = defs.front().id;
-        lower = defs.back().id;
-        stacks->setFocusedStackId(QString::fromStdString(main));
+        main = facade.library_show().session().stack_defs().front().id;
+        lower = new_stack(facade, "Lower thirds", "info").toStdString();
+        facade.library_show().stacks()->setFocusedStackId(QString::fromStdString(main));
     }
 
     /// Listen for every event from now on.

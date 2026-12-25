@@ -1170,9 +1170,7 @@ TEST_CASE("Bridge: library_page has no page of a list there is not", "[app][remo
 {
     // Not an empty one: a list a client misnames must not read as a list with
     // nothing in it.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const SessionRemoteBridge bridge{facade};
 
     CHECK_FALSE(bridge.library_page({.kind = "not-a-kind"}));
@@ -1570,9 +1568,8 @@ namespace {
 
 /// The sample library open on disk, with an output, and a remote on it.
 struct SampleFixture {
-    seventhslide::test::QtBootstrap qt_;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    DiskFacade facade{dir.path};
     seventhslide::test::SampleLibrary lib;
     /// What the remote names ``lib``'s records by.
     struct Uids {
@@ -1582,7 +1579,6 @@ struct SampleFixture {
 
     SampleFixture()
     {
-        REQUIRE(facade.open_database(dir.path / "library.db"));
         lib = seventhslide::test::fill_sample_library(facade);
         facade.set_outputs({make_output("Main")});
         uids = {.song = record_uid(facade, "songs", lib.first_song),
@@ -1617,8 +1613,7 @@ struct SampleFixture {
     /// A new stack called ``name``; its id.
     [[nodiscard]] std::string add_stack(const char* name)
     {
-        REQUIRE(facade.library_show().stacks()->addStack(QString::fromUtf8(name)).isEmpty());
-        return facade.library_show().session().stack_defs().back().id;
+        return new_stack(facade, name).toStdString();
     }
 
     [[nodiscard]] bool run(Command command, const nlohmann::json& args = nlohmann::json::object())
@@ -3228,19 +3223,15 @@ namespace {
 /// A facade with one output and a library, whose Main stack has a Preview
 /// and whose Lobby stack, in front of it, has none.
 struct PreviewFixture {
-    seventhslide::test::QtBootstrap qt_;
-    SessionFacade facade;
+    MemoryFacade facade;
     std::string main;
     std::string lobby;
 
     PreviewFixture()
     {
-        REQUIRE(facade.open_memory_database());
         facade.set_outputs({make_output("Main")});
-        REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-        const auto stacks = facade.library_show().stacks()->stacks();
-        main = stacks.front().toMap().value(QStringLiteral("id")).toString().toStdString();
-        lobby = stacks.back().toMap().value(QStringLiteral("id")).toString().toStdString();
+        main = facade.library_show().session().stack_defs().front().id;
+        lobby = new_stack(facade, "Lobby", "info").toStdString();
         REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
         facade.library_show().stacks()->setFocusedStackId(QString::fromStdString(main));
     }
