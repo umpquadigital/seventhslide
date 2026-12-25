@@ -22,14 +22,6 @@ const TYPE_GLYPH = {
   live: 'cast',
 };
 
-/* Mark the item that is live, without drawing the rows again. */
-export function patchServiceChrome() {
-  const { item } = state.program;
-  for (const row of $('serviceItems').querySelectorAll('[data-item-id]')) {
-    row.classList.toggle('playing', !!item && row.dataset.itemId === item);
-  }
-}
-
 export function renderService() {
   const list = $('serviceItems');
   const { service, items } = state.rundown;
@@ -47,7 +39,9 @@ export function renderService() {
       return;
     }
 
-    const row = el('div', 'list-item');
+    // Live on this device's tab, as the rundown plays it: an item sent once to
+    // another stack is not marked there.
+    const row = el('div', 'list-item' + (item.live ? ' playing' : ''));
     row.dataset.itemId = uid;
     row.setAttribute('role', 'option');
 
@@ -64,7 +58,6 @@ export function renderService() {
 
   if (!items.some((item) => item.id === rundown.selected)) rundown.selected = '';
   paintRundownSelection();
-  patchServiceChrome();
 }
 
 function bindServiceRow(row, uid) {
