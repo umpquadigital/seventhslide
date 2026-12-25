@@ -20,6 +20,8 @@
 #include <QSGTexture>
 #include <QSize>
 
+#include <memory>
+
 class QRhi;
 class QRhiResourceUpdateBatch;
 class QRhiTexture;
@@ -55,7 +57,7 @@ private:
     QImage::Format picture_format_;
     /// The texture's size: the picture's, unless the graphics take less.
     QSize size_;
-    QRhiTexture* texture_ = nullptr;
+    std::unique_ptr<QRhiTexture> texture_;
 };
 
 }  // namespace seventhslide::render
