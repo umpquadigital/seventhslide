@@ -11,7 +11,6 @@
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <QCoreApplication>
-#include <QObject>
 
 #include <cstdint>
 #include <memory>
@@ -65,7 +64,6 @@ private:
     [[nodiscard]] std::string shown_stack(const remote::View& view) const;
     /// The primary output's id; empty with no outputs.
     [[nodiscard]] std::string primary_output_id() const;
-    [[nodiscard]] nlohmann::json section_for(remote::Section s) const;
     [[nodiscard]] remote::CommandResult invoke_command(remote::Command command,
                                                        const nlohmann::json& args);
     /// ``invoke_command`` for ``service.*``, ``section.*`` and ``rundown.*``

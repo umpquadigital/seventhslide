@@ -242,13 +242,8 @@ std::string SessionRemoteBridge::shown_stack(const remote::View& view) const
 
 nlohmann::json SessionRemoteBridge::section(Section s, const remote::View& view) const
 {
-    const TabLens lens(facade_.library_show().session(), shown_stack(view));
-    return section_for(s);
-}
-
-nlohmann::json SessionRemoteBridge::section_for(Section s) const
-{
     auto& show = facade_.library_show();
+    const TabLens lens(show.session(), shown_stack(view));
     switch (s) {
     case Section::Show: return section_show();
     case Section::Stacks: return section_stacks();
