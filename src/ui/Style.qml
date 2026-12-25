@@ -124,7 +124,7 @@ QtObject {
     readonly property int settingsWindowW: 758
     readonly property int settingsWindowH: 584
     /// Configure Programs: its rail (Services, Signage), and beside it the
-    /// services' table as wide as it was before the window had a rail.
+    /// services' table.
     readonly property int servicesWindowW: 620 + windowRailW
     /// The Output window while it browses (its theme designer is larger).
     readonly property int outputWindowW: 880
@@ -571,8 +571,8 @@ QtObject {
     readonly property color chipThemeInkFaint: "#7a5a90"
 
     // ------------------------------------------------------------- unified --
-    // The shared look: one dark
-    // well, one field, one control edge, one focus blue and one "on" tint.
+    // The shared look: one dark well, one field, one control edge, one focus
+    // blue and one "on" tint.
 
     /// Control heights. Fields and the buttons beside them; window footer
     /// buttons are btnStandardH, bar buttons btnCompactH, the transport
