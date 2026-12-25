@@ -145,8 +145,7 @@ public:
     void token_revoked(std::string_view id);
 
     /// Note that a section changed. Patches are coalesced and flushed on a
-    /// short timer, so callers may mark freely; a single service open marking
-    /// six sections still produces one broadcast.
+    /// short timer, so callers may mark freely.
     void mark_dirty(Section s);
     void mark_all_dirty();
     /// Send any pending patch immediately, and the events raised since the
