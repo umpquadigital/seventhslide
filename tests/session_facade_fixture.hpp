@@ -209,25 +209,18 @@ inline QString make_bg(SessionFacade& facade, const char* name, const char* colo
 /// for ``category``.
 inline QVariantMap in_category(const QString& category, const QVariantMap& pick)
 {
-    QVariantMap entry;
-    entry.insert(category, pick);
-    return entry;
+    return {{category, pick}};
 }
 
 /// A song theme map with one arrangement whose TH1 chip selects ``chip``.
 inline QVariantMap song_theme_map_with_chip(const QVariantMap& chip)
 {
-    QVariantMap chips;
-    chips.insert(QStringLiteral("TH1"), chip);
-    QVariantMap arrangement;
-    arrangement.insert(QStringLiteral("id"), QStringLiteral("a1"));
-    arrangement.insert(QStringLiteral("name"), QStringLiteral("Default"));
-    arrangement.insert(QStringLiteral("order"), QStringLiteral("TH1 V1"));
-    arrangement.insert(QStringLiteral("chips"), chips);
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("active"), QStringLiteral("a1"));
-    theme_map.insert(QStringLiteral("arrangements"), QVariantList{arrangement});
-    return theme_map;
+    const QVariantMap arrangement{{QStringLiteral("id"), QStringLiteral("a1")},
+                                  {QStringLiteral("name"), QStringLiteral("Default")},
+                                  {QStringLiteral("order"), QStringLiteral("TH1 V1")},
+                                  {QStringLiteral("chips"), QVariantMap{{QStringLiteral("TH1"), chip}}}};
+    return {{QStringLiteral("active"), QStringLiteral("a1")},
+            {QStringLiteral("arrangements"), QVariantList{arrangement}}};
 }
 
 /// The TH1 chip's per-output map in a song theme map as QML receives it.
