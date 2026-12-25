@@ -48,7 +48,7 @@ Flickable {
     /// The glyphs on a layer: as large as lets one that receives every type
     /// show them all.
     readonly property int _glyphGap: 5
-    readonly property int _glyph: Math.min(22, Math.floor((layerW - 18) / dialog.stackTypeItems.length) - _glyphGap)
+    readonly property int _glyph: Math.min(22, Math.floor((layerW - 18) / ContentTypes.items.length) - _glyphGap)
 
     /// From one layer to the next, however many there are: enough to keep
     /// their labels well apart. A pile too tall for the stage scrolls.

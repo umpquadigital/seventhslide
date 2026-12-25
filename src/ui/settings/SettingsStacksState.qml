@@ -28,9 +28,6 @@ QtObject {
     /// performPreviewOff(selectedStackId).
     signal previewOffAsked(string message)
 
-    /// The content types a stack can receive, with their glyphs.
-    readonly property var stackTypeItems: ContentTypes.items
-
     // Core stores stacks back-to-front; the list reads front-to-back (top draws
     // on top), so every display index is the mirror of a core index.
     readonly property var stackRows: (state.show ? state.show.stacks.all || [] : []).slice().reverse()
@@ -61,13 +58,13 @@ QtObject {
     /// The type keys that play on ``stackId``.
     function receivedKeys(stackId) {
         const td = state.typeDefaults || {}
-        return state.stackTypeItems.filter(item => td[item.key] === stackId).map(item => item.key)
+        return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.key)
     }
 
     /// The glyphs of the types that play on ``stackId``.
     function receivedGlyphs(stackId) {
         const td = state.typeDefaults || {}
-        return state.stackTypeItems.filter(item => td[item.key] === stackId).map(item => item.icon)
+        return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.icon)
     }
 
     /// Which of Style's stack colors each stack has, by id: given as a stack
@@ -106,7 +103,7 @@ QtObject {
     function receivesModel(stackId) {
         const fallback = stackId === state.fallbackId
         const td = state.typeDefaults || {}
-        return state.stackTypeItems.map(function (item) {
+        return ContentTypes.items.map(function (item) {
             return {
                 id: item.key,
                 label: item.label,
@@ -205,10 +202,7 @@ QtObject {
     function performDeleteStack(id) {
         if (!state.show || !id.length)
             return
-        const err = state.show.stacks.removeStack(id)
-        state.reported(err)
-        if (!err.length && state.selectedStackId === id)
-            state.selectedStackId = ""
+        state.reported(state.show.stacks.removeStack(id))
     }
 
     /// Whether stack ``id`` can move ``step`` rows (-1 up, toward the front;
