@@ -1,7 +1,6 @@
 #include "canvas_rich_edit.hpp"
 
 #include "font_controller.hpp"
-#include "rich_line_variant.hpp"
 #include "text_offsets.hpp"
 
 #include <seventhslide/layout/editor_html.hpp>
@@ -9,22 +8,27 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace seventhslide::app {
 namespace {
 
-[[nodiscard]] QVariantList maps_from_lines(const std::vector<model::RichLine>& lines)
+/// ``lines`` with no byte order mark at the start of a run: QString drops one,
+/// and the places in the text are QString's.
+[[nodiscard]] std::vector<model::RichLine> without_marks(std::vector<model::RichLine> lines)
 {
-    QVariantList out;
-    out.reserve(static_cast<int>(lines.size()));
-    for (const auto& line : lines) {
-        out.push_back(rich_line_to_map(line));
+    constexpr std::string_view mark = "\xEF\xBB\xBF";
+    for (auto& line : lines) {
+        for (auto& run : line) {
+            while (run.text.starts_with(mark)) {
+                run.text.erase(0, mark.size());
+            }
+        }
     }
-    if (out.isEmpty()) {
-        out.push_back(rich_line_to_map({model::TextSpan{}}));
-    }
-    return out;
+    return lines;
 }
 
 /// A box's type as both editors hand it over (camelCase, the way QML names
@@ -43,16 +47,6 @@ namespace {
     opts.letter_spacing = box.value(QStringLiteral("letterSpacing"), 0).toDouble();
     opts.line_gap = box.value(QStringLiteral("lineGap"), 0).toInt();
     return opts;
-}
-
-/// ``rows`` as lines; none gives one empty line.
-[[nodiscard]] std::vector<model::RichLine> html_lines_from_variant(const QVariantList& rows)
-{
-    auto out = rich_lines_from_variant(rows);
-    if (out.empty()) {
-        out.emplace_back();
-    }
-    return out;
 }
 
 } // namespace
@@ -89,31 +83,29 @@ CanvasRichEdit::CanvasRichEdit(QObject* parent)
 {
 }
 
-void CanvasRichEdit::setLines(const QVariantList& lines)
+void CanvasRichEdit::set_lines(std::vector<model::RichLine> lines)
 {
+    lines = without_marks(std::move(lines));
     if (lines_ == lines) {
         return;
     }
-    lines_ = lines;
+    lines_ = std::move(lines);
     emit linesChanged();
 }
 
 QString CanvasRichEdit::plain() const
 {
-    return QString::fromStdString(model::plain_text_lines(rich_lines_from_variant(lines_)));
+    return QString::fromStdString(model::plain_text_lines(lines_));
 }
 
 void CanvasRichEdit::loadMarkup(const QString& text, bool bold, bool italic, bool underline)
 {
-    setLines(maps_from_lines(
-        model::parse_editor_lines(text.toStdString(), bold, italic, underline)));
+    set_lines(model::parse_editor_lines(text.toStdString(), bold, italic, underline));
 }
 
 void CanvasRichEdit::reconcile(const QString& plain)
 {
-    const auto next =
-        model::reconcile_rich_lines(rich_lines_from_variant(lines_), plain.toStdString());
-    setLines(maps_from_lines(next));
+    set_lines(model::reconcile_rich_lines(lines_, plain.toStdString()));
 }
 
 bool CanvasRichEdit::applySelection(int start, int end, const QVariantMap& attrs)
@@ -125,18 +117,14 @@ bool CanvasRichEdit::applySelection(int start, int end, const QVariantMap& attrs
     const int n = static_cast<int>(draft.size());
     const int a = std::clamp(std::min(start, end), 0, n);
     const int b = std::clamp(std::max(start, end), a, n);
-    auto lines = rich_lines_from_variant(lines_);
-    lines = model::apply_attrs_to_selection(std::move(lines), utf8_offset(draft, a),
-                                            utf8_offset(draft, b), span_attrs_from_qml(attrs));
-    setLines(maps_from_lines(lines));
+    set_lines(model::apply_attrs_to_selection(lines_, utf8_offset(draft, a), utf8_offset(draft, b),
+                                              span_attrs_from_qml(attrs)));
     return true;
 }
 
 void CanvasRichEdit::applyAll(const QVariantMap& attrs)
 {
-    auto lines = rich_lines_from_variant(lines_);
-    lines = model::apply_attrs_to_all(std::move(lines), span_attrs_from_qml(attrs));
-    setLines(maps_from_lines(lines));
+    set_lines(model::apply_attrs_to_all(lines_, span_attrs_from_qml(attrs)));
 }
 
 void CanvasRichEdit::applyParagraph(int start, int end, const QVariantMap& attrs, int boxFontSize)
@@ -146,32 +134,30 @@ void CanvasRichEdit::applyParagraph(int start, int end, const QVariantMap& attrs
     const int a = std::clamp(std::min(start, end), 0, n);
     const int b = std::clamp(std::max(start, end), a, n);
     const double fs = std::max(8, boxFontSize);
-    const auto pct_of = [&](const QString& key) -> std::optional<int> {
+    // ``key`` as a percent of ``whole``, held to what a paragraph keeps.
+    const auto pct_of = [&](const QString& key, double whole) -> std::optional<int> {
         if (!attrs.contains(key)) {
             return std::nullopt;
         }
-        return static_cast<int>(std::lround(std::max(0.0, attrs.value(key).toDouble()) / fs * 100.0));
+        const double pct = std::max(0.0, attrs.value(key).toDouble()) / whole * 100.0;
+        return static_cast<int>(std::lround(std::min<double>(pct, model::k_max_line_format_pct)));
     };
     model::LineFormatAttrs format;
     if (attrs.contains(QStringLiteral("align"))) {
         format.align = attrs.value(QStringLiteral("align")).toString().toStdString();
     }
-    format.before_pct = pct_of(QStringLiteral("before"));
-    format.after_pct = pct_of(QStringLiteral("after"));
-    format.indent_pct = pct_of(QStringLiteral("indent"));
-    if (attrs.contains(QStringLiteral("lineHeight"))) {
-        format.line_pct = static_cast<int>(std::lround(attrs.value(QStringLiteral("lineHeight")).toDouble() * 100.0));
-    }
-    setLines(maps_from_lines(model::apply_line_format(rich_lines_from_variant(lines_), utf8_offset(draft, a),
-                                                      utf8_offset(draft, b), format)));
+    format.before_pct = pct_of(QStringLiteral("before"), fs);
+    format.after_pct = pct_of(QStringLiteral("after"), fs);
+    format.indent_pct = pct_of(QStringLiteral("indent"), fs);
+    format.line_pct = pct_of(QStringLiteral("lineHeight"), 1.0);
+    set_lines(model::apply_line_format(lines_, utf8_offset(draft, a), utf8_offset(draft, b), format));
 }
 
 QVariantMap CanvasRichEdit::styleAt(int offset, int boxFontSize, const QString& defaultColor,
                                     const QString& defaultFamily) const
 {
-    const auto lines = rich_lines_from_variant(lines_);
     const auto at = utf8_offset(plain(), offset);
-    const auto st = model::style_at_offset(lines, at);
+    const auto st = model::style_at_offset(lines_, at);
     const int fs = std::max(8, boxFontSize);
     QVariantMap m;
     m.insert(QStringLiteral("size"),
@@ -186,7 +172,7 @@ QVariantMap CanvasRichEdit::styleAt(int offset, int boxFontSize, const QString& 
              st.font_family.empty() ? defaultFamily : QString::fromStdString(st.font_family));
     m.insert(QStringLiteral("baselineRise"), st.baseline_rise_pct);
     // The paragraph's own settings; "" or -1 where it goes by the box.
-    const auto format = model::line_format_at_offset(lines, at);
+    const auto format = model::line_format_at_offset(lines_, at);
     const auto px_of = [fs](int pct) { return pct < 0 ? -1.0 : pct * fs / 100.0; };
     m.insert(QStringLiteral("align"), QString::fromStdString(format.align));
     m.insert(QStringLiteral("before"), px_of(format.before_pct));
@@ -198,10 +184,17 @@ QVariantMap CanvasRichEdit::styleAt(int offset, int boxFontSize, const QString& 
 
 QString CanvasRichEdit::html(const QVariantMap& box, qreal scale) const
 {
-    return htmlFor(lines_, box, scale);
+    return html_of(lines_, box, scale);
 }
 
-QString CanvasRichEdit::htmlFor(const QVariantList& lines, const QVariantMap& box,
+QString CanvasRichEdit::htmlFor(const QString& text, bool bold, bool italic, bool underline,
+                                const QVariantMap& box, qreal scale) const
+{
+    return html_of(without_marks(model::parse_editor_lines(text.toStdString(), bold, italic, underline)), box,
+                   scale);
+}
+
+QString CanvasRichEdit::html_of(const std::vector<model::RichLine>& lines, const QVariantMap& box,
                                 qreal scale) const
 {
     auto opts = html_opts(box, scale);
@@ -211,17 +204,17 @@ QString CanvasRichEdit::htmlFor(const QVariantList& lines, const QVariantMap& bo
             return fonts->painted(QString::fromStdString(family)).toStdString();
         };
     }
-    return QString::fromStdString(layout::editor_html(html_lines_from_variant(lines), opts));
+    return QString::fromStdString(layout::editor_html(lines, opts));
 }
 
 QString CanvasRichEdit::markup() const
 {
-    return QString::fromStdString(model::format_markup_lines(rich_lines_from_variant(lines_)));
+    return QString::fromStdString(model::format_markup_lines(lines_));
 }
 
 QVariantMap CanvasRichEdit::objectFlags() const
 {
-    const auto formatted = model::format_editor_object(rich_lines_from_variant(lines_));
+    const auto formatted = model::format_editor_object(lines_);
     QVariantMap m;
     m.insert(QStringLiteral("text"), QString::fromStdString(formatted.text));
     m.insert(QStringLiteral("bold"), formatted.bold);

@@ -182,10 +182,6 @@ public:
     Q_INVOKABLE QString applyTextAttrs(const QVariantMap& attrs);
     /// ``type``: cut | fade | fade_through_black.
     Q_INVOKABLE QString setTransition(const QString& type, int duration_ms);
-    /// ``text`` (markup) as styled lines for the canvas editor, each run's
-    /// style explicit.
-    Q_INVOKABLE QVariantList parseRichLines(const QString& text, bool bold, bool italic,
-                                            bool underline) const;
     /// What the clock object ``clock`` (one of ``canvasObjects``) reads now;
     /// a sample when the timer it follows shows nothing.
     Q_INVOKABLE QString clockText(const QVariantMap& clock) const;

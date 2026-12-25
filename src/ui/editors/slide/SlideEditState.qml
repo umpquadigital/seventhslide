@@ -343,9 +343,8 @@ QtObject {
         if (!obj || !state.edit)
             return ""
         const text = obj.type === "clock" ? state.clockText(obj) : (obj.text || "")
-        const lines = state.edit.objects.parseRichLines(text, !!obj.bold, !!obj.italic,
-                                                        !!obj.underline)
-        return state.richEdit.htmlFor(lines, state.boxHtmlStyle(obj), stageScale)
+        return state.richEdit.htmlFor(text, !!obj.bold, !!obj.italic, !!obj.underline,
+                                      state.boxHtmlStyle(obj), stageScale)
     }
 
     // ---- chords in a linked box being edited -----------------------------
