@@ -8,7 +8,9 @@
 
 #include <QDateTime>
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -77,6 +79,10 @@ public:
     /// In order; items with the same number by uid, so every computer that
     /// has the service lists them alike.
     [[nodiscard]] std::vector<model::ServiceItem> list_items(std::int64_t service_id);
+    /// The first ``count`` items of a kind ``wanted`` takes, in order (fewer
+    /// when there are no more): no other item is read whole.
+    [[nodiscard]] std::vector<model::ServiceItem> first_items(
+        std::int64_t service_id, std::size_t count, const std::function<bool(model::ContentKind)>& wanted);
     /// How many items the service holds, as the operator's list numbers
     /// them: its dividers are headings, not items, and do not count.
     [[nodiscard]] int item_count(std::int64_t service_id);

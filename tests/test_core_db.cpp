@@ -424,6 +424,26 @@ TEST_CASE("a database that fails to open leaves no connection behind", "[db]")
     REQUIRE(QSqlDatabase::connectionNames() == before);
 }
 
+TEST_CASE("A service's first items are the first in its order of the kinds asked for", "[db][core][services]")
+{
+    using seventhslide::model::ContentKind;
+    Database db = memory_library();
+    ServiceRepository services(db);
+    const auto sid = services.create_service("Sunday");
+    const auto last = services.add_item(sid, "song", {{"title", "Last"}});
+    (void)services.add_item(sid, "divider", {{"title", "Welcome"}}, 0);
+    const auto first = services.add_item(sid, "image", {{"title", "First"}}, 1);
+    (void)services.add_item(sid, "video", {{"title", "Between"}}, 2);
+    (void)services.add_item(services.create_service("Another"), "song", {{"title", "Not its own"}});
+
+    const auto shown = [](ContentKind kind) { return kind == ContentKind::Song || kind == ContentKind::Image; };
+    const std::vector both{*services.get_item(first), *services.get_item(last)};
+    CHECK(services.first_items(sid, 1, shown) == std::vector{both[0]});
+    CHECK(services.first_items(sid, 2, shown) == both);
+    CHECK(services.first_items(sid, 5, shown) == both);
+    CHECK(services.first_items(sid, 5, [](ContentKind) { return false; }).empty());
+}
+
 TEST_CASE("Removing a rundown row drops the actions that play it", "[db][core][services]")
 {
     using seventhslide::model::PlayAction;
