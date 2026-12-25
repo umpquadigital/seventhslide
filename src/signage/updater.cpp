@@ -8,6 +8,7 @@
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/enum_names.hpp>
 
 #include <QDateTime>
 #include <QLoggingCategory>
@@ -34,29 +35,17 @@ constexpr std::chrono::milliseconds k_package_timeout{120'000};
 /// The list of releases, as the app waits for it.
 constexpr std::chrono::milliseconds k_list_timeout{30'000};
 
-const char* state_name(MachineUpdater::State state)
-{
-    using State = MachineUpdater::State;
-    switch (state) {
-    case State::unknown:
-        return "unknown";
-    case State::current:
-        return "current";
-    case State::available:
-        return "available";
-    case State::downloading:
-        return "downloading";
-    case State::waiting:
-        return "waiting";
-    case State::installing:
-        return "installing";
-    case State::failed:
-        return "failed";
-    case State::cannot:
-        return "cannot";
-    }
-    return "unknown";
-}
+/// What a machine's status says, read by editors of any version.
+constexpr util::Named<MachineUpdater::State> k_state_names[] = {
+    {MachineUpdater::State::unknown, "unknown"},
+    {MachineUpdater::State::current, "current"},
+    {MachineUpdater::State::available, "available"},
+    {MachineUpdater::State::downloading, "downloading"},
+    {MachineUpdater::State::waiting, "waiting"},
+    {MachineUpdater::State::installing, "installing"},
+    {MachineUpdater::State::failed, "failed"},
+    {MachineUpdater::State::cannot, "cannot"},
+};
 
 std::string could_not_reach(const QString& detail)
 {
@@ -177,7 +166,7 @@ void MachineUpdater::set_settings(const update::UpdateSettings& settings)
 
 json MachineUpdater::status() const
 {
-    json out{{"state", state_name(state_)},
+    json out{{"state", std::string(util::name_of(k_state_names, state_))},
              {"version", version()},
              {"why", why_},
              {"channel", std::string(update::channel_name(channel()))},
