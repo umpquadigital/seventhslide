@@ -31,7 +31,6 @@ public:
     [[nodiscard]] bool read_only() const noexcept { return code_ == 8; }
 
 private:
-    DatabaseError(const QSqlError& error, std::string_view context, int code);
     int code_ = -1;
 };
 
@@ -84,7 +83,6 @@ public:
 
     /// Execute a statement that returns no rows. Throws DatabaseError on failure.
     void exec(std::string_view sql);
-
 
     /// ``SELECT`` a single integer column from the first row; ``fallback`` if no row.
     [[nodiscard]] int query_int(std::string_view sql, int fallback = 0);
