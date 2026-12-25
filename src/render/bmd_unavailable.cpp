@@ -159,10 +159,9 @@ void BmdSink::deliver(const QImage& image, bool changed)
     Q_UNUSED(changed);
 }
 
-bool BmdSink::on_resize(QSize size)
+void BmdSink::on_resize(QSize size)
 {
     Q_UNUSED(size);
-    return false;
 }
 
 QSize BmdSink::negotiate_size(QSize want) const

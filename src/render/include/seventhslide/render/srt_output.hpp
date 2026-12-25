@@ -55,7 +55,7 @@ protected:
     bool on_start(QSize size) override;
     void on_stop() override;
     void deliver(const QImage& image, bool changed) override;
-    bool on_resize(QSize size) override;
+    void on_resize(QSize size) override;
     void on_frame_rate() override;
 
 private:

@@ -81,11 +81,10 @@ QSize OffscreenSink::negotiate_size(QSize want) const
             even_dim(want.height() > 0 ? want.height() : geom::k_reference_canvas.height)};
 }
 
-bool OffscreenSink::on_resize(QSize size)
+void OffscreenSink::on_resize(QSize size)
 {
     set_output_size(size);
     mark_dirty();
-    return true;
 }
 
 QSize OffscreenSink::wanted_size() const

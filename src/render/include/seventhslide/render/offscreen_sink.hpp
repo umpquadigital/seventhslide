@@ -200,9 +200,9 @@ protected:
 
     /// Retarget a live transport to a new canvas size. The default accepts any
     /// size (NDI carries per-frame dimensions); sinks that must renegotiate a
-    /// fixed format override this. Returning false keeps the previous size
-    /// rather than dropping the stream.
-    virtual bool on_resize(QSize size);
+    /// fixed format override this. A sink that cannot take ``size`` stays at
+    /// the one it has, without ``set_output_size``, rather than drop the stream.
+    virtual void on_resize(QSize size);
 
     /// The size this sink can actually carry for a requested canvas size.
     [[nodiscard]] virtual QSize negotiate_size(QSize want) const;
