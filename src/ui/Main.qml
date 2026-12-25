@@ -33,10 +33,11 @@ Window {
         controller.clearFieldFocus()
     }
 
-    /// The Controller was worked (a press, or a step through its slides) or
-    /// the window's own space pressed: a library tab or the rundown gives up
-    /// the list keys, so Return there sends nothing again; the library panel
-    /// holds the keys, as when nothing was picked.
+    /// The Controller was worked (a press, a step through its slides, its
+    /// media played or paused) or the window's own space pressed: a library
+    /// tab or the rundown gives up the list keys, so Return there sends
+    /// nothing again; the library panel holds the keys, as when nothing was
+    /// picked.
     function dropListKeys() {
         if (libraryPanel.activeTab.activeFocus || servicePanel.hasListKeys)
             libraryPanel.forceActiveFocus()
@@ -65,6 +66,13 @@ Window {
         sequences: ["Left", "Up", "PgUp"]
         enabled: root.operatorKeysEnabled
         onActivated: controller.navigatePrev()
+    }
+    // Play or pause, once however long it is held.
+    Shortcut {
+        sequence: "Space"
+        autoRepeat: false
+        enabled: root.operatorKeysEnabled
+        onActivated: controller.toggleMedia()
     }
     // Transition: what is cued on the focused stack goes live, and what was
     // live goes back to its Preview, by its theme's transition.

@@ -39,8 +39,7 @@ RowLayout {
         freeze: { label: qsTr("Freeze"), glyph: "", run: () => bar.well.toggleStackFreeze() },
         clear: { label: qsTr("Clear"), glyph: "", run: () => bar.well.clearCue() },
         mediaToggle: { label: bar.playing ? qsTr("Pause") : qsTr("Play"), glyph: bar.playing ? "pause" : "play",
-                       run: () => bar.well.view.mediaPlaying ? bar.well.view.mediaPause()
-                                                             : bar.well.view.mediaPlay() },
+                       run: () => bar.well.toggleMedia() },
         mediaRestart: { label: qsTr("Restart"), glyph: "reset", run: () => bar.well.view.mediaRestart() },
         webReload: { label: qsTr("Reload"), glyph: "reload", run: () => bar.well.view.reloadWeb() },
         webBack: { label: qsTr("Previous"), glyph: "chevronLeft", run: () => bar.well.view.webGoBack() }

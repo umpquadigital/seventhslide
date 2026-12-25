@@ -26,9 +26,9 @@ ColumnLayout {
     property var stackEntry: null
     /// Keep the current line in view as it moves (the Controller's option).
     property bool autoScroll: true
-    /// The arrow keys drive this well (alone, or the one worked beside
-    /// another): its line list marks the next line's row green. The other
-    /// well's does not.
+    /// The arrow keys and Space drive this well (alone, or the one worked
+    /// beside another): its line list marks the next line's row green. The
+    /// other well's does not.
     property bool keyed: false
     /// It shows its gallery: a Freeform's slides, or a folder's images.
     readonly property bool showsGallery: wellFace.slideGallery && !wellFace.singleImagePreview
@@ -208,6 +208,17 @@ ColumnLayout {
 
     function navigatePrev() {
         return well.navigate(function () { return well.view.prevSlide() })
+    }
+
+    /// Play or pause its video or audio; nothing while it shows neither.
+    function toggleMedia() {
+        if (!well.mediaControls)
+            return
+        well.interacted()
+        if (well.view.mediaPlaying)
+            well.view.mediaPause()
+        else
+            well.view.mediaPlay()
     }
 
     /// Give up the keys: the address bar shows where the page is again.
