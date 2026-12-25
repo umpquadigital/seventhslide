@@ -275,18 +275,18 @@ endif()
 # Every rule here is component seventhslide, which is all the packages
 # install: what is fetched (pugixml) has install rules of its own.
 if(SEVENTHSLIDE_BUILD_APP)
+    set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME seventhslide)
     include(GNUInstallDirs)
     # macOS: the bundle goes in /Applications. One to give another Mac is
     # the macos_app target's (src/app/CMakeLists.txt): this one still uses
     # Homebrew's libraries where they are.
     install(TARGETS seventhslide
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT seventhslide
-        BUNDLE DESTINATION /Applications COMPONENT seventhslide
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        BUNDLE DESTINATION /Applications
     )
     # Windows: the server's console program (src/server/console_main.cpp).
     if(TARGET seventhslide_server_console)
-        install(TARGETS seventhslide_server_console RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-            COMPONENT seventhslide)
+        install(TARGETS seventhslide_server_console RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
 
     # Linux desktop launcher + hicolor icons. With its own Qt, the deb's are
@@ -302,17 +302,14 @@ if(SEVENTHSLIDE_BUILD_APP)
         endif()
         install(DIRECTORY "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor"
             DESTINATION "${_ss_share}/icons"
-            COMPONENT seventhslide
         )
         install(FILES "${CMAKE_SOURCE_DIR}/packaging/seventhslide.desktop"
             DESTINATION "${_ss_share}/applications"
-            COMPONENT seventhslide
         )
         # The licence (GPL 3.0 or later) and the notice of its additional
         # permission and of the other software in it.
         install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE.md"
             DESTINATION "${_ss_share}/doc/seventhslide"
-            COMPONENT seventhslide
         )
     endif()
 
@@ -344,12 +341,12 @@ set(_ss_qt_qml \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}\")
 set(_ss_qmlimportscanner \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBEXECS}/qmlimportscanner\")
 include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
 ")
-        install(SCRIPT "${_ss_deploy_script}" COMPONENT seventhslide)
+        install(SCRIPT "${_ss_deploy_script}")
         install(CODE "
             file(MAKE_DIRECTORY \"\$ENV{DESTDIR}/usr/bin\")
             file(CREATE_LINK \"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/seventhslide\"
                 \"\$ENV{DESTDIR}/usr/bin/seventhslide\" SYMBOLIC)
-        " COMPONENT seventhslide)
+        ")
     endif()
 
     # Every deb and rpm: the helper the app installs its own updates with, as
@@ -357,22 +354,22 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
     # prefix as a deb with its own Qt has /opt/seventhslide.
     if(SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
         install(PROGRAMS "${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update"
-            DESTINATION /usr/libexec/seventhslide RENAME install-update COMPONENT seventhslide)
+            DESTINATION /usr/libexec/seventhslide RENAME install-update)
         # And what a computer is set up as a signage machine with, off until
         # it is (docs/SIGNAGE_MACHINE.md): its services, what lets it update
         # itself, and its compositor's settings.
         set(_ss_signage "${CMAKE_SOURCE_DIR}/packaging/linux/signage")
         install(PROGRAMS "${_ss_signage}/signage-trial"
-            DESTINATION /usr/libexec/seventhslide COMPONENT seventhslide)
+            DESTINATION /usr/libexec/seventhslide)
         install(FILES
             "${_ss_signage}/seventhslide-signage.service"
             "${_ss_signage}/seventhslide-signage-update.service"
             "${_ss_signage}/seventhslide-signage-passed.service"
-            DESTINATION /usr/lib/systemd/system COMPONENT seventhslide)
+            DESTINATION /usr/lib/systemd/system)
         install(FILES "${_ss_signage}/seventhslide-signage.rules"
-            DESTINATION /usr/share/polkit-1/rules.d COMPONENT seventhslide)
+            DESTINATION /usr/share/polkit-1/rules.d)
         install(FILES "${_ss_signage}/labwc/rc.xml"
-            DESTINATION /usr/share/seventhslide/signage/labwc COMPONENT seventhslide)
+            DESTINATION /usr/share/seventhslide/signage/labwc)
         # And the server's unit, off until a computer is set up as a server
         # (docs/SERVER.md), in a slice of its own that puts it behind a
         # signage machine's playback on the same computer. Every install
@@ -381,7 +378,7 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
         install(FILES
             "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide-server.service"
             "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide.slice"
-            DESTINATION /usr/lib/systemd/system COMPONENT seventhslide)
+            DESTINATION /usr/lib/systemd/system)
     endif()
 
     # Every deb: an AppArmor profile, for the program and for Qt WebEngine's
@@ -402,7 +399,7 @@ profile seventhslide-webengine ${CMAKE_INSTALL_PREFIX}/libexec/QtWebEngineProces
         configure_file("${CMAKE_SOURCE_DIR}/packaging/linux/apparmor-seventhslide.in"
             "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide" @ONLY)
         install(FILES "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide"
-            DESTINATION /etc/apparmor.d RENAME seventhslide COMPONENT seventhslide)
+            DESTINATION /etc/apparmor.d RENAME seventhslide)
     endif()
 endif()
 
