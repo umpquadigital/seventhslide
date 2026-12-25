@@ -44,14 +44,7 @@ AppDialog {
     signal saved(var result)
 
     function openNew() {
-        root.pageUid = ""
-        root.name = ""
-        root.url = ""
-        root.pageWidth = 1920
-        root.pageHeight = 1080
-        root.zoom = 100
-        root.customSize = false
-        root.open = true
+        root.openFor({ id: -1, uid: "", name: "", url: "", width: 1920, height: 1080, zoom: 1 })
     }
 
     /// Open on ``page`` (session.webLibrary.page's map).
