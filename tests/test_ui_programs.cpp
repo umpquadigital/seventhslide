@@ -757,8 +757,11 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(seventhslide::test::visible_text_under(qobject_cast<QQuickItem*>(send),
                                                  screen.value(QStringLiteral("name")).toString())
           != nullptr);
-    // Nothing on it: nothing to send.
-    send->setProperty("routes", QVariantMap{{dest, QString()}});
+    // Nothing picked for it: nothing to send.
+    auto* output_field = visible_named(qobject_cast<QQuickItem*>(send), "sendDestinationOutput");
+    REQUIRE(output_field != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(output_field, "picked", Q_ARG(QVariant, QString())));
+    CHECK(send->property("routes").toMap() == QVariantMap{{dest, QString()}});
     CHECK_FALSE(send->property("acceptEnabled").toBool());
 
     // Sending in place of what another computer sent: said so first, who
