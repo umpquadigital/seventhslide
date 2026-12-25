@@ -73,8 +73,8 @@ export function makeWell(box, side) {
       const stage = el('div', 'media-preview');
       const fit = el('div', 'media-fit');
       const img = el('img', 'media-preview-img');
-      img.alt = alt;
       img.decoding = 'async';
+      retryPicture(img);
       const note = el('div', 'media-note');
       const address = el('div', 'media-address');
       note.hidden = true;
@@ -83,7 +83,9 @@ export function makeWell(box, side) {
       stage.append(fit, address);
       box.replaceChildren(stage);
     }
-    return box.querySelector('img');
+    const img = box.querySelector('img');
+    img.alt = alt;
+    return img;
   }
 
   function swapImage(img, src) {
@@ -232,10 +234,7 @@ export function makeWell(box, side) {
   function patchThumb(btn, cell) {
     btn.className = 'img-thumb-ctrl' + (cell.active ? ' active' : '');
     const img = btn.querySelector('img');
-    if (img.getAttribute('src') !== cell.src) {
-      img.src = cell.src;
-      img.alt = cell.label;
-    }
+    if (img.getAttribute('src') !== cell.src) img.src = cell.src;
     const num = btn.querySelector('.img-thumb-num');
     if (num.textContent !== cell.label) num.textContent = cell.label;
     btn.onclick = cell.onClick;
@@ -244,7 +243,9 @@ export function makeWell(box, side) {
   function makeThumb(key) {
     const btn = el('button');
     btn.dataset.key = key;
+    // The number under it is what the button is called.
     const img = el('img');
+    img.alt = '';
     img.decoding = 'async';
     img.loading = 'lazy';
     retryPicture(img);
