@@ -624,6 +624,17 @@ TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")
     live->setSearching(true);
     CHECK(live->searching());
     live->setSearching(false);
+
+    // As people read names: case aside, numbers by value. Two alike but for
+    // case keep their places whichever is found first.
+    const auto listed = QStringList{QStringLiteral("altar"), QStringLiteral("Camera 2"), QStringLiteral("camera 10"),
+                                    QStringLiteral("Lobby"), QStringLiteral("lobby")};
+    on_network = {{"ndi", "camera 10"}, {"ndi", "lobby"}, {"ndi", "Lobby"}, {"ndi", "Camera 2"}, {"ndi", "altar"}};
+    live->refresh();
+    CHECK(names() == listed);
+    std::ranges::reverse(on_network);
+    live->refresh();
+    CHECK(names() == listed);
 }
 
 TEST_CASE("The Live tab takes a still of each source each time it shows", "[app][live]")
