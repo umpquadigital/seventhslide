@@ -26,11 +26,7 @@ using seventhslide::render::bmd_unavailable_message;
 using seventhslide::render::bmd_runtime_version;
 using namespace std::chrono_literals;
 
-// Unlike NDI, Blackmagic has THREE states, and all three have to behave:
-//   (a) no driver - CI, and most build machines
-//   (b) driver, no card - a developer box with Desktop Video installed
-//   (c) driver and a card - the only state that can actually send frames
-// Everything below passes in all three.
+// These pass with no driver, with a driver but no card, and with a card.
 
 TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
 {
@@ -44,23 +40,15 @@ TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
         if (bmd_runtime_state() == BmdDriverState::Missing) {
             REQUIRE(bmd_runtime_version().isEmpty());
         }
-        // State (a), or a driver that cannot be used: enumeration must be
-        // empty rather than crash.
+        // No driver, or one that cannot be used: enumeration must be empty
+        // rather than crash.
         REQUIRE(bmd_list_devices().empty());
     }
-}
 
-TEST_CASE("Blackmagic probe is stable across calls and refresh", "[render][bmd]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    const bool first = bmd_runtime_available();
-    REQUIRE(bmd_runtime_available() == first);
-
-    // Refresh must never downgrade a driver already usable, and must not
-    // crash when there is nothing to find.
+    // Looking again finds the same, and must not crash when there is nothing
+    // to find.
     bmd_runtime_refresh();
-    REQUIRE(bmd_runtime_available() >= first);
+    REQUIRE(bmd_runtime_available() == available);
 }
 
 TEST_CASE("Blackmagic messages tell the two failures apart", "[render][bmd]")
@@ -76,7 +64,7 @@ TEST_CASE("enumerated Blackmagic devices are well formed", "[render][bmd]")
 {
     seventhslide::test::ensure_qt_application();
 
-    // In state (b) this is legitimately empty and the loop simply does not run.
+    // With a driver but no card this is empty and the loop does not run.
     QSet<QString> ids;
     for (const auto& d : bmd_list_devices()) {
         REQUIRE_FALSE(d.id.isEmpty());     // the persistence key
@@ -135,8 +123,6 @@ TEST_CASE("A Desktop Video older than 16.0 is refused, and says which it is", "[
     CHECK(bmd_unavailable_message(BmdDriverState::Ready, QStringLiteral("16.6.0")).isEmpty());
 }
 
-// Pure arithmetic, so this is the one piece of mode handling that can be
-// pinned down on a machine with no hardware at all.
 TEST_CASE("a Blackmagic output is fed at its mode's own frame rate", "[render][bmd]")
 {
     BmdDisplayModeInfo p30{.frame_duration = 1001, .time_scale = 30000};

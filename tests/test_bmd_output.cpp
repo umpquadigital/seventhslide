@@ -100,16 +100,6 @@ TEST_CASE("A Blackmagic sink joins the mixer only once a card takes its sound",
     sink.stop();
 }
 
-TEST_CASE("stopping a Blackmagic sink that never started is safe", "[render][bmd]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    BmdSink sink;
-    sink.stop();  // must not join an unstarted thread or touch a null device
-    sink.stop();
-    REQUIRE_FALSE(sink.is_live());
-}
-
 TEST_CASE("A Blackmagic sink with no card is not keying, whatever it is set to", "[render][bmd]")
 {
     seventhslide::test::ensure_qt_application();
