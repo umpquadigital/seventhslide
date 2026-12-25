@@ -224,43 +224,45 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
 
 }
 
-bool ServiceRepository::remove_item(std::int64_t item_id)
+bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
 {
     Transaction tx(db_);
-    // Drop the actions of other rows that play this one.
+    // Drop the actions of the rows that stay that play one of these.
+    const std::unordered_set<std::int64_t> going(item_ids.begin(), item_ids.end());
     std::vector<std::pair<std::int64_t, nlohmann::json>> updates;
     {
         const auto sql = QStringLiteral(
-            "SELECT id, data FROM service_items WHERE id != ? AND service_id = "
-            "(SELECT service_id FROM service_items WHERE id = ?)");
-        auto q = exec(db_, sql,
-                      {static_cast<qint64>(item_id),
-                       static_cast<qint64>(item_id)},
-                      "find what plays the item");
+            "SELECT id, data FROM service_items WHERE id NOT IN %1 AND service_id IN "
+            "(SELECT service_id FROM service_items WHERE id IN %1)").arg(id_in_list(item_ids));
+        auto q = exec(db_, sql, {}, "find what plays the items");
         while (q.next()) {
             model::ServiceItem row;
             row.data = parse_json_text(q.value(1).toString(), nlohmann::json::object());
-            const bool played_it = model::repoint_plays(row, [item_id](std::int64_t id) {
-                return id != item_id ? std::optional(id) : std::nullopt;
+            const bool played_one = model::repoint_plays(row, [&going](std::int64_t id) {
+                return going.contains(id) ? std::nullopt : std::optional(id);
             });
-            if (played_it) {
+            if (played_one) {
                 updates.emplace_back(q.value(0).toLongLong(), std::move(row.data));
             }
         }
     }
     if (!updates.empty()) {
         auto upd = prepare(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-                           "forget the item");
+                           "forget the items");
         for (const auto& [id, data] : updates) {
-            exec(upd, {json_to_qstring(data), static_cast<qint64>(id)}, "forget the item");
+            exec(upd, {json_to_qstring(data), static_cast<qint64>(id)}, "forget the items");
         }
     }
 
-    auto q = exec(db_, QStringLiteral("DELETE FROM service_items WHERE id = ?"),
-                  {static_cast<qint64>(item_id)}, "remove item");
-    const bool removed = q.numRowsAffected() > 0;
+    auto del = prepare(db_, QStringLiteral("DELETE FROM service_items WHERE id = ?"), "remove items");
+    for (const auto id : item_ids) {
+        exec(del, {static_cast<qint64>(id)}, "remove items");
+        if (del.numRowsAffected() == 0) {
+            return false;
+        }
+    }
     tx.commit();
-    return removed;
+    return true;
 }
 
 void ServiceRepository::reorder_items(std::int64_t service_id,
