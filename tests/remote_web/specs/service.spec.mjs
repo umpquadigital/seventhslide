@@ -73,6 +73,14 @@ test.describe('the rundown', () => {
     expect(remote.commands('rundown.play')).toHaveLength(2);
   });
 
+  test('a rundown emptied and opened again has no row selected', async ({ app, remote, observer }) => {
+    await remote.serviceRow('Holy Holy Holy').click();
+    await remote.openServiceFrom(observer, app.fixture.otherServiceId, 'Good Friday');
+    await expect(remote.serviceList).toBeEmpty();
+    await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
+    await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'false');
+  });
+
   test('one row is selected at a time', async ({ remote }) => {
     await remote.serviceRow('Holy Holy Holy').click();
     await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'true');

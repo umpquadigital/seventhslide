@@ -20,7 +20,6 @@ const TYPE_GLYPH = {
   freeform: 'freeform',
   web: 'globe',
   live: 'cast',
-  divider: 'divider',
 };
 
 /* Mark the item that is live, without drawing the rows again. */
@@ -38,18 +37,9 @@ export function renderService() {
   list.setAttribute('aria-label', service?.name || 'Service');
   list.textContent = '';
 
-  // No service open, or an empty one: the well stays empty, as the
-  // console's does.
-  if (!items.length) return;
-
-  let selectedStill = false;
   items.forEach((item) => {
     const uid = item.id || '';
-    const divider = item.type === 'divider';
-    const selected = !!uid && rundown.selected === uid;
-    if (selected) selectedStill = true;
-
-    if (divider) {
+    if (item.type === 'divider') {
       const row = el('div', 'service-divider');
       row.dataset.itemId = uid;
       row.appendChild(el('span', 'divider-label', item.title || 'Section'));
@@ -57,31 +47,24 @@ export function renderService() {
       return;
     }
 
-    const row = el('div', 'list-item' + (selected ? ' marquee-selected' : ''));
+    const row = el('div', 'list-item');
     row.dataset.itemId = uid;
     row.setAttribute('role', 'option');
-    row.setAttribute('aria-selected', String(selected));
 
     const glyphName = TYPE_GLYPH[item.type] || '';
     if (item.number) row.appendChild(el('span', 'row-num', `${item.number}.`));
     if (glyphName) row.appendChild(glyph(glyphName, 'row-ic'));
     row.appendChild(el('span', 'row-title', item.title || item.type));
     if (item.actions.length) row.appendChild(glyph('bolt', 'svc-mark'));
-    if (item.stack && stackTabsShown()) {
-      const badge = stackBadge(item);
-      if (badge) row.appendChild(badge);
-    }
+    const stack = stackTabsShown() && stackEntry(item.stack);
+    if (stack) row.appendChild(picture(stack.iconUrl, 'svc-mark-img'));
     bindServiceRow(row, uid);
     list.appendChild(row);
   });
 
-  if (!selectedStill) rundown.selected = '';
+  if (!items.some((item) => item.id === rundown.selected)) rundown.selected = '';
+  paintRundownSelection();
   patchServiceChrome();
-}
-
-function stackBadge(item) {
-  const url = stackEntry(item.stack)?.iconUrl;
-  return url ? picture(url, 'svc-mark-img') : null;
 }
 
 function bindServiceRow(row, uid) {
