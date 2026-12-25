@@ -327,7 +327,6 @@ ModalWindow {
             shown: root.open && root.tab === "general"
             objectName: "SettingsGeneralPanel"
             sourceComponent: SettingsGeneralPanel {
-                anchors.fill: parent
                 dialog: generalState
             }
         }
@@ -343,7 +342,6 @@ ModalWindow {
             shown: root.open && root.tab === "sync"
             objectName: "SettingsSyncPanel"
             sourceComponent: SettingsSyncPanel {
-                anchors.fill: parent
                 dialog: syncState
             }
         }
@@ -367,7 +365,6 @@ ModalWindow {
             shown: root.open && root.tab === "stacks"
             objectName: "SettingsStacksPanel"
             sourceComponent: SettingsStacksPanel {
-                anchors.fill: parent
                 dialog: stackState
             }
         }
@@ -388,7 +385,6 @@ ModalWindow {
             shown: root.open && root.tab === "remote"
             objectName: "SettingsRemotePanel"
             sourceComponent: SettingsRemotePanel {
-                anchors.fill: parent
                 dialog: remoteState
             }
         }
@@ -412,7 +408,6 @@ ModalWindow {
             shown: root.open && root.tab === "tools"
             objectName: "SettingsToolsPanel"
             sourceComponent: SettingsToolsPanel {
-                anchors.fill: parent
                 session: root.session
                 // Installing closes SeventhSlide, and its outputs with it: never
                 // by surprise during a service.

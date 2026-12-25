@@ -76,7 +76,6 @@ ModalWindow {
 
         ScrollPage {
             id: page
-            anchors.fill: parent
 
             PageHeader {
                 width: page.columnWidth

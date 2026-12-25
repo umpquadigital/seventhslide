@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // A divider, added or edited: its name, and how its section plays from the
@@ -78,8 +77,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Name")
             DialogField {

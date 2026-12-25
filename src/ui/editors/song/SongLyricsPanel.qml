@@ -253,7 +253,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Lyrics")
             text: qsTr("Write the song’s verses here, and set the order they are shown in.")
             tools: [
@@ -271,7 +270,6 @@ Item {
 
         SongTitleOrder {
             id: titleOrder
-            Layout.fillWidth: true
             dialog: panel.dialog
             panel: panel
         }

@@ -527,8 +527,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             visible: !root.makesAudio
             label: qsTr("Size")
@@ -688,7 +686,6 @@ AppDialog {
     }
 
     GroupList {
-        Layout.fillWidth: true
         Layout.topMargin: 4
 
         // One file's new name; several are each named for what changed.

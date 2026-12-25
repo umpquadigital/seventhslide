@@ -140,7 +140,6 @@ ModalWindow {
 
         ScrollPage {
             id: page
-            anchors.fill: parent
             // The window grows and shrinks with its sections: once they fit
             // again, the scrollbar goes.
             stickyGutter: false

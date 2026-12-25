@@ -24,7 +24,6 @@ Item {
         spacing: 14
 
         PageHeader {
-            Layout.fillWidth: true
             title: qsTr("Signage")
             text: qsTr("The signage machines of this library. Set up each machine’s screens and other "
                        + "destinations once; sending a program picks which of its outputs each one shows.")

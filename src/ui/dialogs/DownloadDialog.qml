@@ -161,7 +161,6 @@ AppDialog {
 
     // What the link holds, and what to get of it.
     GroupList {
-        Layout.fillWidth: true
         Layout.topMargin: 4
         visible: !!root.info
 

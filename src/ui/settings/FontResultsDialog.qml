@@ -28,15 +28,10 @@ AppDialog {
 
     ListWell {
         id: resultWell
-        Layout.fillWidth: true
         Layout.preferredHeight: Math.min(300, resultList.contentHeight + resultList.topMargin
                                               + resultList.bottomMargin + 2 * resultWell.edge)
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
             WellList {
                 id: resultList
                 model: root.results

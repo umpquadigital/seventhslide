@@ -95,8 +95,6 @@ AppDialog {
     }))
 
     GroupList {
-        Layout.fillWidth: true
-
         SettingRow {
             label: qsTr("Address")
             DialogField {
