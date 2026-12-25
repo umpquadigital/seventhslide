@@ -99,6 +99,23 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
     CHECK(write_new_file_atomically(dir.path / "missing" / "x.json", "x") == NewFile::Failed);
 }
 
+TEST_CASE("Many new files are each written once, and one already there is left alone", "[util][atomic_file]")
+{
+    using seventhslide::util::NewFile;
+    using seventhslide::util::write_one_of_many_files;
+    TempDir dir;
+    CHECK(write_one_of_many_files(dir.path / "one.xml", "one") == NewFile::Written);
+    CHECK(write_one_of_many_files(dir.path / "two.xml", "two") == NewFile::Written);
+    CHECK(write_one_of_many_files(dir.path / "one.xml", "other") == NewFile::There);
+    CHECK(write_one_of_many_files(dir.path / "missing" / "three.xml", "three") == NewFile::Failed);
+    CHECK(seventhslide::util::flush_folder(dir.path));
+    CHECK(seventhslide::util::flush_folder(dir.path / "missing"));  // nothing there to lose
+    CHECK(read_file(dir.path / "one.xml") == "one");
+    CHECK(read_file(dir.path / "two.xml") == "two");
+    // No temp file is left.
+    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator{}) == 2);
+}
+
 TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[util][atomic_file]")
 {
     TempDir dir;

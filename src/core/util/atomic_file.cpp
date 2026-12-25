@@ -26,6 +26,10 @@
 namespace seventhslide::util {
 namespace {
 
+/// How far a file written is flushed: not at all; so far that nothing written
+/// after it is on the disk before it; or onto the disk.
+enum class Flush { None, InOrder, Full };
+
 #if defined(_WIN32)
 
 /// Flush the file at ``path`` to the disk.
@@ -44,7 +48,7 @@ namespace {
 /// the file takes its folder's rules.
 [[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
                                            std::string_view contents,
-                                           bool sync,
+                                           Flush flush,
                                            FileAccess /*access*/)
 {
     // CREATE_NEW: whatever is at the name already, a link included, is not
@@ -66,7 +70,7 @@ namespace {
         data += written;
         left -= written;
     }
-    ok = ok && (!sync || FlushFileBuffers(file) != 0);
+    ok = ok && (flush == Flush::None || FlushFileBuffers(file) != 0);
     return CloseHandle(file) != 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
 }
 
@@ -125,6 +129,19 @@ using detail::patiently;
     return ::fsync(fd) == 0;
 }
 
+/// Flush ``fd`` before all that is written after it. macOS's F_BARRIERFSYNC
+/// does so without waiting for the drive's cache; elsewhere it takes a flush to
+/// the disk.
+[[nodiscard]] bool order_fd(int fd)
+{
+#if defined(F_BARRIERFSYNC)
+    if (::fcntl(fd, F_BARRIERFSYNC) == 0) {
+        return true;
+    }
+#endif
+    return sync_fd(fd);
+}
+
 /// Flush the file at ``path`` to the disk.
 [[nodiscard]] bool sync_path(const std::filesystem::path& path)
 {
@@ -136,26 +153,25 @@ using detail::patiently;
     return ::close(fd) == 0 && ok;
 }
 
-/// Flush the folder ``path`` is in, where a rename to it lives. The file is in
-/// place either way, so a folder that cannot be opened or flushed is let be.
-void sync_folder_of(const std::filesystem::path& path)
+/// Flush the folder ``dir``, where a rename into it lives. False only when the
+/// disk failed or is full: some filesystems have no flush for a folder.
+[[nodiscard]] bool sync_folder(const std::filesystem::path& dir)
 {
-    auto dir = path.parent_path();
-    if (dir.empty()) {
-        dir = ".";
+    const int dir_fd = ::open(dir.empty() ? "." : dir.c_str(), O_RDONLY | O_CLOEXEC);
+    if (dir_fd < 0) {
+        return true;
     }
-    const int dir_fd = ::open(dir.c_str(), O_RDONLY | O_CLOEXEC);
-    if (dir_fd >= 0) {
-        (void)sync_fd(dir_fd);
-        ::close(dir_fd);
-    }
+    const bool ok =
+        sync_fd(dir_fd) || (errno != EIO && errno != ENXIO && errno != ENOSPC && errno != EDQUOT);
+    ::close(dir_fd);
+    return ok;
 }
 
 /// ``detail::write_fresh_file`` on POSIX. ``OwnerOnly`` is the mode the file
 /// is made with, so it holds before a byte is written.
 [[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
                                            std::string_view contents,
-                                           bool sync,
+                                           Flush flush,
                                            FileAccess access)
 {
     // O_EXCL: whatever is at the name already, a link included, is not
@@ -179,7 +195,7 @@ void sync_folder_of(const std::filesystem::path& path)
             left -= static_cast<std::size_t>(n);
         }
     }
-    ok = ok && (!sync || sync_fd(fd));
+    ok = ok && (flush == Flush::None || (flush == Flush::InOrder ? order_fd(fd) : sync_fd(fd)));
     return ::close(fd) == 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
 }
 
@@ -197,7 +213,7 @@ void sync_folder_of(const std::filesystem::path& path)
         return false;
     }
     if (sync) {
-        sync_folder_of(to);
+        (void)sync_folder(to.parent_path());  // the file is in place either way
     }
     return true;
 }
@@ -303,7 +319,7 @@ void sync_folder_of(const std::filesystem::path& path)
 /// is left then.
 [[nodiscard]] std::optional<std::filesystem::path> write_own_temp(const std::filesystem::path& path,
                                                                   std::string_view contents,
-                                                                  bool sync,
+                                                                  Flush flush,
                                                                   FileAccess access)
 {
     constexpr int k_tries = 8;
@@ -312,7 +328,7 @@ void sync_folder_of(const std::filesystem::path& path)
         if (!temp_path) {
             return std::nullopt;
         }
-        switch (write_contents(*temp_path, contents, sync, access)) {
+        switch (write_contents(*temp_path, contents, flush, access)) {
         case detail::Fresh::Written:
             return temp_path;
         case detail::Fresh::Taken:
@@ -332,7 +348,7 @@ void sync_folder_of(const std::filesystem::path& path)
                                       bool sync,
                                       FileAccess access = FileAccess::Default)
 {
-    const auto temp_path = write_own_temp(path, contents, sync, access);
+    const auto temp_path = write_own_temp(path, contents, sync ? Flush::Full : Flush::None, access);
     if (!temp_path) {
         return false;
     }
@@ -342,6 +358,23 @@ void sync_folder_of(const std::filesystem::path& path)
         return false;
     }
     return true;
+}
+
+/// Write ``contents`` to a temp file and put it at ``path`` unless anything is
+/// there. The move itself is not flushed (Windows always does).
+[[nodiscard]] NewFile write_then_place(const std::filesystem::path& path,
+                                       std::string_view contents,
+                                       Flush flush,
+                                       FileAccess access)
+{
+    const auto temp_path = write_own_temp(path, contents, flush, access);
+    if (!temp_path) {
+        return NewFile::Failed;
+    }
+    const auto placed = place_file(*temp_path, path, detail::Placement::Best);
+    std::error_code ec;
+    std::filesystem::remove(*temp_path, ec);  // gone already, unless it was not placed
+    return placed;
 }
 
 /// The process id in a ``temp_name_beside`` name (``<name>.<pid>-<n>.tmp``),
@@ -420,14 +453,25 @@ bool remove_file(const std::filesystem::path& path)
 
 NewFile write_new_file_atomically(const std::filesystem::path& path, std::string_view contents, FileAccess access)
 {
-    const auto temp_path = write_own_temp(path, contents, true, access);
-    if (!temp_path) {
-        return NewFile::Failed;
+    const auto placed = write_then_place(path, contents, Flush::Full, access);
+    if (placed == NewFile::Written) {
+        (void)flush_folder(path.parent_path());  // the file is in place either way
     }
-    const auto placed = detail::place_new_file(*temp_path, path);
-    std::error_code ec;
-    std::filesystem::remove(*temp_path, ec);  // gone already, unless it was not placed
     return placed;
+}
+
+NewFile write_one_of_many_files(const std::filesystem::path& path, std::string_view contents)
+{
+    return write_then_place(path, contents, Flush::InOrder, FileAccess::Default);
+}
+
+bool flush_folder([[maybe_unused]] const std::filesystem::path& dir)
+{
+#if defined(_WIN32)
+    return true;  // each move has been flushed by itself (see ``place_file``)
+#else
+    return sync_folder(dir);
+#endif
 }
 
 bool write_cache_file(const std::filesystem::path& path, std::string_view contents)
@@ -440,7 +484,7 @@ detail::Fresh detail::write_fresh_file(const std::filesystem::path& path,
                                        bool sync,
                                        FileAccess access)
 {
-    return write_contents(path, contents, sync, access);
+    return write_contents(path, contents, sync ? Flush::Full : Flush::None, access);
 }
 
 NewFile detail::place_new_file(const std::filesystem::path& from,
@@ -448,11 +492,9 @@ NewFile detail::place_new_file(const std::filesystem::path& from,
                                Placement how)
 {
     const auto placed = place_file(from, to, how);
-#if !defined(_WIN32)
     if (placed == NewFile::Written) {
-        sync_folder_of(to);
+        (void)flush_folder(to.parent_path());  // the file is in place either way
     }
-#endif
     return placed;
 }
 
