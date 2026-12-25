@@ -326,7 +326,9 @@ TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote]")
     int sheets = 0;
     for (const auto& match : sheet.globalMatch(QString::fromUtf8(page))) {
         CAPTURE(match.captured(1).toStdString());
-        REQUIRE(get(fx.base() + match.captured(1)).status == 200);
+        const Answer linked = get(fx.base() + match.captured(1));
+        REQUIRE(linked.status == 200);
+        REQUIRE_FALSE(linked.body.isEmpty());
         ++sheets;
     }
     REQUIRE(sheets > 0);
@@ -859,7 +861,7 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
                             Expect{"/api/v1/library/no-such-list", 403, "no-store"},
                             Expect{"/api/v1/thumbs/media/images/a.png?width=160&revision=1", 200,
                                    "private, max-age=31536000, immutable"},
-                            Expect{"/nothing/here", 404, nullptr}}) {
+                            Expect{"/nothing/here", 404, "no-cache"}}) {
         INFO(e.path);
         const auto [status, headers, body] = get(fx.base() + QString::fromLatin1(e.path));
         CHECK(status == e.status);
@@ -872,9 +874,7 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
         CHECK(csp.contains("frame-ancestors 'none'"));
         CHECK(csp.contains("connect-src 'self' ws://127.0.0.1:" + QByteArray::number(fx.server.port())
                            + ";"));
-        if (e.cache != nullptr) {
-            CHECK(headers.value("cache-control") == e.cache);
-        }
+        CHECK(headers.value("cache-control") == e.cache);
         // Only a program's request is answered to any page.
         CHECK_FALSE(headers.contains("access-control-allow-origin"));
     }
@@ -2699,7 +2699,9 @@ TEST_CASE("RemoteServer: with the web remote off, only programs get in", "[remot
     for (const char* path : {"/", "/index.html", "/js/main.js", "/css/base.css", "/favicon.png",
                              "/manifest.webmanifest"}) {
         INFO(path);
-        CHECK(get(fx.base() + QString::fromLatin1(path)).status == 404);
+        const Answer answer = get(fx.base() + QString::fromLatin1(path));
+        CHECK(answer.status == 404);
+        CHECK(answer.headers.value("cache-control") == "no-cache");
     }
     const Answer library = get(fx.base() + "/api/v1/library/songs");
     CHECK(library.status == 403);
