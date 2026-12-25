@@ -362,7 +362,7 @@ try {
     if (theme_mode()) {
         const QString error = themes_->update_theme(
             theme_output_, theme_kind_, theme_id_, name(), style_with_elements(),
-            theme_->tags().join(QStringLiteral(", ")), true);
+            theme_->tags().join(QStringLiteral(", ")));
         if (!error.isEmpty()) {
             return error;
         }

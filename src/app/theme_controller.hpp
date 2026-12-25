@@ -170,14 +170,14 @@ public:
     [[nodiscard]] const model::ThemeEntry* theme_entry(const QString& output_name,
                                                        const QString& kind,
                                                        const QString& theme_id) const;
-    /// Persist name / style / tags. "" when kept, else why not.
+    /// Persist name / style / tags, ``style`` with the theme's elements in it.
+    /// "" when kept, else why not.
     [[nodiscard]] QString update_theme(const QString& output_name,
                                        const QString& kind,
                                        const QString& theme_id,
                                        const QString& name,
                                        nlohmann::json style,
-                                       const QString& tags = {},
-                                       bool apply_tags = true);
+                                       const QString& tags);
     /// Copy a local file into an owned theme asset slot (bg | bg_video) and
     /// point the slot at it. The copy runs off the GUI thread: this returns a
     /// request id at once, and ``assetUploadFinished`` reports that id exactly

@@ -308,8 +308,7 @@ QString ThemeController::update_theme(const QString& output_name,
                                       const QString& theme_id,
                                       const QString& name,
                                       nlohmann::json style,
-                                      const QString& tags,
-                                      bool apply_tags)
+                                      const QString& tags)
 try {
     auto* oc = find_output_mutable(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
@@ -319,33 +318,28 @@ try {
     if (!parsed) {
         return unknown_theme_kind();
     }
-    auto style_json = std::move(style);
-    if (!style_json.is_object()) {
-        style_json = nlohmann::json::object();
+    const bool bg = *parsed == theme::ThemeKind::Bg;
+    const auto id = theme_id.toStdString();
+    if (!style.is_object()) {
+        style = nlohmann::json::object();
     }
     // Put back if the theme cannot be kept yet, or is not saved. What it
     // shared before stays as it was.
     auto before = *oc;
     std::vector<std::string> held;
-    if (*parsed == theme::ThemeKind::Bg) {
-        if (const auto* t = theme::find_theme(*oc, *parsed, theme_id.toStdString())) {
+    if (bg) {
+        if (const auto* t = theme::find_theme(*oc, *parsed, id)) {
             held = theme::shared_assets_not_here(*t, library_.media_root());
         }
     }
-    auto result = theme::update_theme(
-        *oc,
-        *parsed,
-        theme_id.toStdString(),
-        name.toStdString(),
-        style_json,
-        tags.toStdString(),
-        apply_tags);
+    const auto result = theme::update_theme(
+        *oc, *parsed, id, name.toStdString(), style, tags.toStdString());
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
     std::vector<theme::PendingAssetCopy> copies;
-    if (*parsed == theme::ThemeKind::Bg) {
-        if (auto* t = theme::find_theme(*oc, *parsed, theme_id.toStdString())) {
+    if (bg) {
+        if (auto* t = theme::find_theme(*oc, *parsed, id)) {
             if (const auto why = why_still_coming(*t, held); !why.isEmpty()) {
                 *oc = std::move(before);
                 return why;
@@ -353,8 +347,6 @@ try {
             copies = theme::sync_theme_owned_assets(*t, library_.media_root()).copies;
         }
     }
-    const bool bg = *parsed == theme::ThemeKind::Bg;
-    const auto id = theme_id.toStdString();
     auto why = save_or_put_back(*oc, std::move(before));
     // The files the theme does not name can go: saved, those it named before;
     // not saved and put back, those just made for it.
@@ -366,7 +358,7 @@ try {
     }
     emit outputsEdited();
     library_changed();
-    copy_shared_assets(output_name, theme_id.toStdString(), copies);
+    copy_shared_assets(output_name, id, copies);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -899,11 +891,8 @@ void ThemeController::update_draft_preview(const QString& output_name,
 try {
     const auto* oc = find_output(output_name);
     const geom::CanvasSize canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
-    const int cw = canvas.width;
-    const int ch = canvas.height;
-    nlohmann::json draft = std::move(style);
-    if (!draft.is_object()) {
-        draft = nlohmann::json::object();
+    if (!style.is_object()) {
+        style = nlohmann::json::object();
     }
 
     const scene::DraftContext ctx = draft_context_for(kind, context);
@@ -912,15 +901,15 @@ try {
     // bg draft previews its own fill only: the body and every chrome element
     // (clock included) belong to the partner text theme.
     if (kind != QLatin1String("bg")) {
-        draft = scene::isolate_text_preview_style(std::move(draft));
+        style = scene::isolate_text_preview_style(std::move(style));
     }
 
     // The designer sends its draft in the output's pixels.
-    theme::set_elements_canvas(draft, geom::CanvasSize{cw, ch});
+    theme::set_elements_canvas(style, canvas);
 
     const std::string output = oc != nullptr ? oc->name : std::string("preview");
-    nlohmann::json inputs = {{"draft", draft},       {"context", static_cast<int>(ctx)},
-                             {"w", cw},              {"h", ch},
+    nlohmann::json inputs = {{"draft", style},       {"context", static_cast<int>(ctx)},
+                             {"w", canvas.width},    {"h", canvas.height},
                              {"output", output},     {"suppress", suppress_id.toStdString()},
                              {"revision", previews_.theme_revision()}};
     if (inputs == draft_inputs_) {
@@ -928,8 +917,9 @@ try {
     }
     draft_inputs_ = std::move(inputs);
     draft_canvas_ = canvas;
-    draft_frame_ = scene::build_theme_draft_frame(
-        draft, ctx, cw, ch, output, &previews_.measurer(), true, suppress_id.toStdString());
+    draft_frame_ = scene::build_theme_draft_frame(style, ctx, canvas.width, canvas.height, output,
+                                                  &previews_.measurer(), true,
+                                                  suppress_id.toStdString());
     ++draft_revision_;
     emit draftChanged();
     // The layers of a drag are the draft before it: the stage shows the new

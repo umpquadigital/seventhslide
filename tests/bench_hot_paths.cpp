@@ -1471,7 +1471,7 @@ TEST_CASE("bench: theme edits", "[.bench]")
     report("update_theme() (persist + rebuild)", ms_per_call(20, [&] {
                const auto err = facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
                                                    id, QStringLiteral("Renamed %1").arg(++n),
-                                                   nlohmann::json::object(), QString(), false);
+                                                   nlohmann::json::object(), QString());
                REQUIRE(err.isEmpty());
            }));
     report("themes()->list()",

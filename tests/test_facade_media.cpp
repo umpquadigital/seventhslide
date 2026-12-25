@@ -959,7 +959,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     style.insert(QStringLiteral("background_image"),
                  QString::fromStdString("/static/theme_backgrounds/" + picture));
     style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
-    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), bg, QStringLiteral("Bg"), seventhslide::app::to_json(QVariant(style)), {}, false)
+    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), bg, QStringLiteral("Bg"), seventhslide::app::to_json(QVariant(style)), {})
                 .isEmpty());
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
     media->set_arrivals({{"theme_backgrounds/" + picture, {FileArrival::State::Queued, 0, 0}}});

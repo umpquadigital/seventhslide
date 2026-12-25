@@ -327,7 +327,7 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     REQUIRE(facade.library_show().themes()
                 ->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
                          theme.value(QStringLiteral("id")).toString(),
-                         theme.value(QStringLiteral("name")).toString(), seventhslide::app::to_json(QVariant(style)), QString(), false)
+                         theme.value(QStringLiteral("name")).toString(), seventhslide::app::to_json(QVariant(style)), QString())
                 .isEmpty());
     CHECK(painted_for(size));
     CHECK(stored_theme_thumbs(tmp.path) == 2);
@@ -388,7 +388,7 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
         style.insert(QStringLiteral("background_image"), url);
         REQUIRE(facade.library_show().themes()
                     ->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), id,
-                             QStringLiteral("Pictured"), seventhslide::app::to_json(QVariant(style)), QString(), false)
+                             QStringLiteral("Pictured"), seventhslide::app::to_json(QVariant(style)), QString())
                     .isEmpty());
         return facade.library_show().themes()
             ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), id)

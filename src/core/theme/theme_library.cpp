@@ -417,8 +417,7 @@ ThemeMutationResult update_theme(model::OutputConfig& oc,
                                  std::string_view theme_id,
                                  std::string_view name,
                                  const nlohmann::json& style_in,
-                                 const nlohmann::json& tags_in,
-                                 bool apply_tags_flag)
+                                 const nlohmann::json& tags_in)
 {
     if (theme_id.empty()) {
         return ThemeMutationResult::fail("Missing theme id");
@@ -430,9 +429,7 @@ ThemeMutationResult update_theme(model::OutputConfig& oc,
     theme->name = default_theme_name(name);
     theme->style = filter_theme_style(kind, style_in);
     set_elements_canvas(theme->style, model::output_canvas(oc));
-    if (apply_tags_flag) {
-        theme->tags = normalize_theme_tags(tags_in);
-    }
+    theme->tags = normalize_theme_tags(tags_in);
     ThemeMutationResult r;
     r.ok = true;
     r.theme = *theme;

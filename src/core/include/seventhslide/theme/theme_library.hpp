@@ -99,15 +99,14 @@ struct ThemeMutationResult {
                                                const nlohmann::json& tags_in = nlohmann::json(),
                                                std::string_view duplicate_from_id = {});
 
-/// Replace name and style; tags too when ``apply_tags``. As with ``create_theme``,
-/// a text ``style_in``'s elements are in ``oc``'s canvas pixels.
+/// Replace name, style and tags. As with ``create_theme``, a text
+/// ``style_in``'s elements are in ``oc``'s canvas pixels.
 [[nodiscard]] ThemeMutationResult update_theme(model::OutputConfig& oc,
                                                ThemeKind kind,
                                                std::string_view theme_id,
                                                std::string_view name,
                                                const nlohmann::json& style_in,
-                                               const nlohmann::json& tags_in = nlohmann::json(),
-                                               bool apply_tags = false);
+                                               const nlohmann::json& tags_in);
 
 /// Delete theme; blocks last-of-kind; rewires category_defaults. It deletes no
 /// files: the caller deletes a background theme's (``delete_theme_owned_files``)
