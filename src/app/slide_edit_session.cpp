@@ -57,9 +57,11 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
 
 void SlideEditSession::edit_in(ThemeController& themes)
 {
+    // An upload under way was for the show it leaves.
+    disconnect(themes_, nullptr, theme_.get(), nullptr);
     themes_ = &themes;
     session_ = &themes.session();
-    theme_->follow(themes);
+    theme_->follow();
 }
 
 void SlideEditSession::let_go_of(const ThemeController& themes)
@@ -196,7 +198,6 @@ void SlideEditSession::close_document()
     theme_output_.clear();
     theme_kind_.clear();
     theme_id_.clear();
-    theme_context_ = "song";
     slides_->preview_build_ = {};
     slides_->mark_preview_dirty();
     slides_->list_.reload(freeform_);
@@ -282,10 +283,8 @@ try {
     // A text theme opens on its kind's first context (Song, Bible, Picture);
     // a background theme has no elements, and so no context of them.
     std::optional<theme::ElementContext> first;
-    theme_context_ = "bg";
     if (text_theme_mode()) {
         first = theme::primary_context(text_theme_kind());
-        theme_context_ = std::string(theme::to_string(*first));
     }
     theme_editor_.load_theme(std::move(entry.style), entry.name,
                              theme::normalize_theme_tags(nlohmann::json(entry.tags)),
@@ -338,7 +337,6 @@ void SlideEditSession::setContext(const QString& context)
     if (theme::kind_of(ctx) != text_theme_kind()) {
         return;
     }
-    theme_context_ = std::string(theme::to_string(ctx));
     theme_editor_.set_context(ctx);
     objects_->emit_all();
     theme_->repaint_draft();
@@ -479,7 +477,11 @@ QString SlideEditSession::output() const
 
 QString SlideEditSession::context() const
 {
-    return theme_mode() ? QString::fromStdString(theme_context_) : QString();
+    if (!theme_mode()) {
+        return {};
+    }
+    const auto ctx = theme_editor_.context();
+    return ctx ? QString::fromUtf8(theme::to_string(*ctx)) : QStringLiteral("bg");
 }
 
 theme::ThemeKind SlideEditSession::text_theme_kind() const noexcept
