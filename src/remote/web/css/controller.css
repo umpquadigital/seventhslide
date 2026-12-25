@@ -154,7 +154,7 @@
   gap: 10px;
   margin-top: 10px;
 }
-.preview-media .btn { height: 38px; padding: 0 12px; }
+.preview-media .btn { padding: 0 12px; }
 /* The take, between the wells, a little above their middle: two fifths of
    the way down, as the console has it. */
 .take-col {
@@ -167,8 +167,6 @@
 .take-col::after { content: ''; flex: 3; }
 /* Transition and its caret, one button split in two. */
 .take-split { position: relative; display: flex; }
-.take-split > .btn { height: 38px; min-width: 0; padding: 0 8px; }
-.take-split > .btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #btnTransition {
   flex: 1;
   border-right-width: 0;
@@ -200,7 +198,6 @@
   text-align: center;
 }
 @media (pointer: coarse), (max-width: 1024px) {
-  .take-split > .btn, .preview-media .btn { height: var(--remote-touch-h); }
   .stepper .btn { width: var(--remote-touch-h); height: var(--remote-touch-h); }
 }
 /* A phone: the Preview above what is live, and between them Transition
@@ -419,11 +416,6 @@
   margin-top: 10px;
 }
 .transport.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.transport .btn { height: 38px; min-width: 0; padding: 0 8px; }
-.transport .btn > span { overflow: hidden; text-overflow: ellipsis; }
-@media (pointer: coarse), (max-width: 1024px) {
-  .transport .btn { height: var(--remote-touch-h); }
-}
 /* A phone's four buttons share little room, as do the Program's beside a
    Preview: the labels keep it. */
 .wells.has-preview .transport { gap: 6px; }

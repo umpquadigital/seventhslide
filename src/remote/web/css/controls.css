@@ -3,7 +3,7 @@
 
 /* --- Buttons (AppButton) ---------------------------------------------------
    .btn is neutral; -primary, -ghost and -danger are its roles; .is-blank and
-   .is-freeze its lit states; -compact, -control and -command its sizes. */
+   .is-freeze its lit states; -compact and -command its sizes. */
 .btn {
   position: relative;
   display: inline-flex;
@@ -39,10 +39,16 @@
 
 .btn-compact { height: var(--btn-compact-h); min-width: var(--btn-compact-h); padding: 0 10px; font-size: var(--font-small); }
 .btn-compact .ic { width: var(--btn-compact-icon); height: var(--btn-compact-icon); }
-.btn-control { height: var(--control-h); min-width: var(--control-h); padding: 0 10px; }
-.btn-command { height: var(--btn-command-h); padding: 0 16px; font-size: var(--font-ui); font-weight: 700; }
+/* The transport's buttons, the take's and the Preview's Play: a little taller
+   than the app's, a touch target on touch and narrow screens. Each shares its
+   row, so a long label is cut. */
+.btn-command { height: 38px; min-width: 0; padding: 0 8px; font-size: var(--font-ui); font-weight: 700; }
+.btn-command > span { overflow: hidden; text-overflow: ellipsis; }
 .btn-command .ic { width: var(--btn-command-icon); height: var(--btn-command-icon); }
 .btn-icon { padding: 0; }
+@media (pointer: coarse), (max-width: 1024px) {
+  .btn-command { height: var(--remote-touch-h); }
+}
 
 .btn-primary,
 .btn.is-on {

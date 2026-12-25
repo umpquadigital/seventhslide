@@ -162,7 +162,7 @@
     border-bottom: 1px solid var(--border);
     background: var(--header-bg);
   }
-  .mobile-nav-btn { height: 34px; }
+  .mobile-nav-btn { height: 34px; padding: 0 10px; }
   body.drawer-left-open .mobile-nav-btn { color: var(--text-strong); }
   .mobile-nav-title {
     flex: 1;
