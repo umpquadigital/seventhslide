@@ -88,16 +88,10 @@ QtObject {
         function onLayoutChanged() { sel.rowsChanged() }
         function onDataChanged(topLeft, bottomRight, roles) {
             const keyed = sel.keyRoles
-            if (!keyed.length || !roles || !roles.length) {
+            // No roles named: anything may have changed.
+            if (!keyed.length || !roles.length
+                    || Array.from(roles).some(role => keyed.includes(role)))
                 sel.rowsChanged()
-                return
-            }
-            for (let i = 0; i < roles.length; ++i) {
-                if (keyed.indexOf(roles[i]) >= 0) {
-                    sel.rowsChanged()
-                    return
-                }
-            }
         }
     }
 
@@ -186,28 +180,18 @@ QtObject {
     /// Select ``keys`` (duplicates and nulls dropped). ``current`` defaults
     /// to the last key; ``anchor`` is left alone unless given.
     function set(keys, current, anchor) {
-        const next = []
-        const seen = new Set()
-        for (let i = 0; i < keys.length; ++i) {
-            const k = keys[i]
-            if (k !== null && k !== undefined && !seen.has(k)) {
-                seen.add(k)
-                next.push(k)
-            }
-        }
+        const index = new Set(Array.from(keys).filter(k => k !== null && k !== undefined))
+        const next = Array.from(index)
         if (sel.rowOrder) {
             // Keys with no row last.
             const rows = sel.rowsByKey()
-            const rank = k => rows.has(k) ? rows.get(k) : Infinity
-            next.sort(function (a, b) {
-                const ra = rank(a)
-                const rb = rank(b)
-                return ra === rb ? 0 : (ra < rb ? -1 : 1)
-            })
+            const past = sel.rowCount()
+            const rank = k => rows.get(k) ?? past
+            next.sort((a, b) => rank(a) - rank(b))
         }
-        sel.keyIndex = seen
+        sel.keyIndex = index
         sel.keys = next
-        sel.current = (current !== undefined && current !== null && seen.has(current))
+        sel.current = (current !== undefined && current !== null && index.has(current))
                 ? current : (next.length ? next[next.length - 1] : null)
         if (anchor !== undefined)
             sel.anchor = anchor
@@ -292,8 +276,6 @@ QtObject {
         sel.marqueeBase = additive ? sel.keys.slice() : []
         sel.marqueeX1 = p.x
         sel.marqueeY1 = p.y
-        sel.marqueeX2 = p.x
-        sel.marqueeY2 = p.y
         sel.marqueeActive = true
         sel.updateMarquee(item, x, y)
     }
@@ -306,17 +288,10 @@ QtObject {
         sel.marqueeX2 = p.x
         sel.marqueeY2 = p.y
         MultiSelect.autoScrollView(sel.view, item.mapToItem(sel.view, x, y).y)
-        const rows = sel.rowsInBox(sel.marqueeX1, sel.marqueeY1, sel.marqueeX2, sel.marqueeY2)
-        const next = sel.marqueeBase.slice()
-        let last = null
-        for (let i = 0; i < rows.length; ++i) {
-            const k = sel.keyOf(rows[i])
-            if (k === null || k === undefined)
-                continue
-            next.push(k)
-            last = k
-        }
-        sel.set(next, last, last)
+        const found = sel.rowsInBox(sel.marqueeX1, sel.marqueeY1, sel.marqueeX2, sel.marqueeY2)
+                         .map(row => sel.keyOf(row)).filter(k => k !== null && k !== undefined)
+        const last = found.length ? found[found.length - 1] : null
+        sel.set(sel.marqueeBase.concat(found), last, last)
     }
 
     function endMarquee() {

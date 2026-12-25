@@ -39,16 +39,10 @@ MouseArea {
             area.selection.clear()
         area.selection.beginMarquee(area, mouse.x, mouse.y, toggle)
     }
-    onPositionChanged: function (mouse) {
-        if (!area.pressed || !area.selection.marqueeActive)
-            return
-        area.selection.updateMarquee(area, mouse.x, mouse.y)
-    }
+    onPositionChanged: function (mouse) { area.selection.updateMarquee(area, mouse.x, mouse.y) }
     onReleased: function (mouse) {
-        if (area.selection.marqueeActive) {
-            area.selection.updateMarquee(area, mouse.x, mouse.y)
-            area.selection.endMarquee()
-        }
+        area.selection.updateMarquee(area, mouse.x, mouse.y)
+        area.selection.endMarquee()
     }
     onCanceled: area.selection.endMarquee()
     onWheel: function (wheel) { wheel.accepted = false }
