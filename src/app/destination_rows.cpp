@@ -449,7 +449,6 @@ QVariantList display_rows(const render::OutputWindowHost& host)
         QVariantMap m;
         m.insert(QStringLiteral("key"), s.key);
         m.insert(QStringLiteral("label"), s.label);
-        m.insert(QStringLiteral("name"), s.name);
         const auto it = open.constFind(s.key);
         m.insert(QStringLiteral("assignedOutput"),
                  it != open.cend() ? host.registry().output_label(it.value()) : QString{});

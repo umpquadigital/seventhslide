@@ -435,9 +435,4 @@ Rectangle {
             elide: Text.ElideRight
         }
     }
-
-    Component.onCompleted: {
-        if (root.show)
-            root.show.destinations.refreshDisplays()
-    }
 }

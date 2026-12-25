@@ -22,7 +22,6 @@
 // Seam: Qt Core + Qt Sql through db/.
 
 #include "destination_editor.hpp"
-#include "display_list_model.hpp"
 
 #include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/render/destination_registry.hpp>
@@ -79,11 +78,10 @@ public:
     /// told (``changed``) when this machine's did.
     void refresh();
 
-    [[nodiscard]] DisplayListModel* displays() noexcept override { return &displays_; }
+    /// The machine's screens; which of them an output uses is not said.
+    [[nodiscard]] QVariantList displays() const override;
     [[nodiscard]] bool local() const override { return false; }
 
-    /// The machine's screens.
-    void refreshDisplays() override;
     /// ``output_id`` is the machine.
     QVariantList list(const QString& output_id) override;
     /// On a screen, a sound output or a DeckLink device of the machine's
@@ -173,7 +171,6 @@ private:
     render::DestinationRegistry registry_;
     /// ``as_is`` as last told.
     nlohmann::json told_;
-    DisplayListModel displays_;
 };
 
 }  // namespace seventhslide::app

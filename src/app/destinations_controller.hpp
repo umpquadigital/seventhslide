@@ -10,7 +10,6 @@
 // repaint as far as that change needs.
 
 #include "destination_editor.hpp"
-#include "display_list_model.hpp"
 
 #include <seventhslide/session/session.hpp>
 
@@ -54,7 +53,7 @@ public:
     /// Every output's destinations and how they are doing; none with no host.
     [[nodiscard]] std::vector<DestinationState> states() const;
 
-    [[nodiscard]] DisplayListModel* displays() noexcept override { return &displays_; }
+    [[nodiscard]] QVariantList displays() const override;
     [[nodiscard]] bool local() const override { return true; }
     [[nodiscard]] bool liveOn() const;
     [[nodiscard]] bool previewOnly() const;
@@ -65,7 +64,6 @@ public:
     /// Turning Live off now would stop something sending.
     Q_INVOKABLE bool liveOffStops() const;
 
-    void refreshDisplays() override;
     /// Of an output of the session's; none with no host.
     QVariantList list(const QString& output_id) override;
     QVariantMap add(const QString& output_id, const QString& type) override;
@@ -149,7 +147,6 @@ private:
     render::OutputWindowHost* host_ = nullptr;
     /// The host's liveChanged, to ``liveOnChanged``.
     QMetaObject::Connection live_connection_;
-    DisplayListModel displays_;
     /// Encoders are being tried (``probe_encoders_soon``).
     mutable bool probing_encoders_ = false;
 };

@@ -46,7 +46,7 @@ using render::DestinationKind;
 }  // namespace
 
 MachineDestinations::MachineDestinations(OpenLibrary& library, Machines machines, QObject* parent)
-    : DestinationEditor(parent), library_(library), machines_(std::move(machines)), displays_(this)
+    : DestinationEditor(parent), library_(library), machines_(std::move(machines))
 {
 }
 
@@ -188,15 +188,15 @@ bool MachineDestinations::target_taken(const render::Destination& d) const
               });
 }
 
-void MachineDestinations::refreshDisplays()
+QVariantList MachineDestinations::displays() const
 {
-    QVariantList rows;
+    QVariantList out;
     for (const auto& screen : machines_.hardware(machine_.toStdString()).displays) {
-        rows.push_back(QVariantMap{{QStringLiteral("key"), q(screen.key)},
-                                   {QStringLiteral("name"), q(screen.label)},
-                                   {QStringLiteral("label"), q(screen.label)}});
+        out.push_back(QVariantMap{
+            {QStringLiteral("key"), q(screen.key)},
+            {QStringLiteral("label"), q(screen.label.empty() ? screen.key : screen.label)}});
     }
-    displays_.set_displays(rows);
+    return out;
 }
 
 QVariantList MachineDestinations::list(const QString& output_id)

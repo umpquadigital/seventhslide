@@ -11,8 +11,6 @@
 // Rows are destination_rows.hpp's. Each set* call returns why not, or empty
 // when it was kept, and bumps ``changed``.
 
-#include "display_list_model.hpp"
-
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 
@@ -31,8 +29,9 @@ class DestinationEditor : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("A show's destinations, or a signage machine's, are edited")
 
-    /// Screens a display destination can be put on.
-    Q_PROPERTY(seventhslide::app::DisplayListModel* displays READ displays CONSTANT)
+    /// Screens a display destination can be put on ({key, label,
+    /// assignedOutput}).
+    Q_PROPERTY(QVariantList displays READ displays NOTIFY displaysChanged)
     /// The destinations are this computer's, and run here: they follow Live
     /// (``setIgnoreLive``), their NDI sources go by this computer's
     /// transport, and a window of one can be closed.
@@ -48,7 +47,7 @@ class DestinationEditor : public QObject {
 public:
     using QObject::QObject;
 
-    [[nodiscard]] virtual DisplayListModel* displays() = 0;
+    [[nodiscard]] virtual QVariantList displays() const = 0;
     [[nodiscard]] virtual bool local() const = 0;
     [[nodiscard]] static QList<int> frameRates()
     {
@@ -59,7 +58,7 @@ public:
     [[nodiscard]] static int maxSoundDelayMs() { return audio::SoundLayout::k_max_delay_ms; }
 
     /// Read the displays again.
-    Q_INVOKABLE virtual void refreshDisplays() = 0;
+    Q_INVOKABLE void refreshDisplays() { emit displaysChanged(); }
     /// The destinations of output ``output_id``.
     Q_INVOKABLE virtual QVariantList list(const QString& output_id) = 0;
     /// Add a destination of ``type`` (one ``types`` has available) to
@@ -150,6 +149,8 @@ public:
     Q_INVOKABLE virtual QVariantMap refreshBmdRuntime() = 0;
 
 signals:
+    /// ``displays`` may list others, or say other outputs use them.
+    void displaysChanged();
     /// A destination was added, removed or changed: the table reloads.
     void changed();
     /// What a running destination reports changed (receivers, a stream's

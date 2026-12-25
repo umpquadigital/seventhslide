@@ -10,7 +10,6 @@
 #include <nlohmann/json.hpp>
 
 #include "destinations_controller.hpp"
-#include "display_list_model.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
@@ -44,6 +43,7 @@ using seventhslide::test::control_on_row;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::open_on_first_display;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
@@ -508,16 +508,13 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
 
     SECTION("displays: the current one is checked, and a pick closes the menu")
     {
-        const auto* displays = facade.library_show().destinations()->displays();
-        REQUIRE(displays->rowCount() >= 1);
-        const auto at = [displays](const char* role) {
-            const auto roles = displays->roleNames();
-            return displays->data(displays->index(0), roles.key(role)).toString();
-        };
-        const QString key = at("key");
-        const QString title = at("label");  // falls back to the name, then the key
+        const auto displays = facade.library_show().destinations()->displays();
+        REQUIRE_FALSE(displays.isEmpty());
+        const auto display = displays[0].toMap();
+        const QString key = display.value(QStringLiteral("key")).toString();
+        const QString title = display.value(QStringLiteral("label")).toString();
         REQUIRE_FALSE(title.isEmpty());
-        const QString assigned = at("assignedOutput");
+        const QString assigned = display.value(QStringLiteral("assignedOutput")).toString();
         const QString shown = (assigned.isEmpty() || assigned == QStringLiteral("Main"))
                                   ? title
                                   : QStringLiteral("%1 (used by %2)").arg(title, assigned);
@@ -534,8 +531,7 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         open("display");
         CHECK(row(shown)->property("checked").toBool());
 
-        // The menu's face is behind every row, not a sliver above them: it
-        // was once sized from a ``count`` the display model does not have.
+        // The menu's face is behind every row, not a sliver above them.
         const auto* face = DestinationsTab::menu_of(tab.picker("display"))
                                ->property("background").value<QQuickItem*>();
         REQUIRE(face != nullptr);
@@ -611,6 +607,45 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         CHECK_FALSE(tab.menu_open());
         CHECK_FALSE(tab.picker("bmd")->property("open").toBool());
     }
+
+    ui.check_no_warnings();
+}
+
+TEST_CASE("An open display menu follows what uses a display, its check and the keys where they were",
+          "[ui][output-edit][destinations]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    // Another output's window is on the display the menu lists first.
+    const QString foldback = QStringLiteral("Foldback");
+    auto* settings = facade.library_show().outputSettings();
+    REQUIRE_FALSE(settings->createOutput(foldback).contains(QStringLiteral("error")));
+    const QString user = open_on_first_display(
+        host, settings->getOutputSettings(foldback).value(QStringLiteral("id")).toString());
+    const auto display = seventhslide::app::display_rows(host).front().toMap();
+    const QString title = display.value(QStringLiteral("label")).toString();
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    QVariantMap dest = fake("display");
+    dest.insert(QStringLiteral("targetKey"), display.value(QStringLiteral("key")));
+    tab.show({dest}, QStringLiteral("d1"));
+
+    click(ui.window(), centre_of(tab.picker("display")));
+    REQUIRE(tab.menu_open());
+    QTest::keyClick(ui.window(), Qt::Key_Down);
+    // The keys are on the display's row, checked and titled ``shown``.
+    const auto on_row = [&](const QString& shown) {
+        const QQuickItem* row = ui.window()->activeFocusItem();
+        return row != nullptr && is_qml_type(row, "MenuItemRow")
+               && row->property("label").toString() == shown && row->property("checked").toBool();
+    };
+    REQUIRE(QTest::qWaitFor([&] { return on_row(QStringLiteral("%1 (used by %2)").arg(title, foldback)); }));
+
+    REQUIRE(facade.library_show().destinations()->setEnabled(user, false).isEmpty());
+    CHECK(QTest::qWaitFor([&] { return on_row(title); }));
+    CHECK(tab.menu_open());
 
     ui.check_no_warnings();
 }

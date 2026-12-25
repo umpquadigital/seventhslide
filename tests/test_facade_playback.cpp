@@ -682,19 +682,23 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
     stage.id = "out-stage";
     stage.name = "Stage";
     facade.set_outputs({make_main(), stage});
+    QSignalSpy displays_changed(facade.library_show().destinations(),
+                                &seventhslide::app::DestinationEditor::displaysChanged);
     {
         seventhslide::render::OutputWindowHost host;
         facade.set_output_host(&host);
         REQUIRE(facade.library_show().outputPreviews()->output_host() == &host);
-        REQUIRE(facade.library_show().destinations()->displays()->rowCount() >= 1);
+        REQUIRE_FALSE(facade.library_show().destinations()->displays().isEmpty());
+        displays_changed.clear();
     }
     CHECK(facade.library_show().outputPreviews()->output_host() == nullptr);
-    CHECK(facade.library_show().destinations()->displays()->rowCount() == 0);
+    CHECK(facade.library_show().destinations()->displays().isEmpty());
+    CHECK_FALSE(displays_changed.isEmpty());
 
     // Each controller that painted to it goes on without it (under ASan, any
     // that still reached for it would fail here).
     facade.library_show().destinations()->refreshDisplays();
-    CHECK(facade.library_show().destinations()->displays()->rowCount() == 0);
+    CHECK(facade.library_show().destinations()->displays().isEmpty());
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();
     CHECK(facade.library_show().session().has_build());
@@ -958,13 +962,9 @@ TEST_CASE("SessionFacade output strip send/stop + preview", "[app]")
 
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
-    REQUIRE(facade.library_show().destinations()->displays()->rowCount() >= 1);
-
-    REQUIRE_FALSE(facade.library_show().destinations()->displays()
-                      ->data(facade.library_show().destinations()->displays()->index(0),
-                             seventhslide::app::DisplayListModel::KeyRole)
-                      .toString()
-                      .isEmpty());
+    const auto displays = facade.library_show().destinations()->displays();
+    REQUIRE_FALSE(displays.isEmpty());
+    REQUIRE_FALSE(displays[0].toMap().value(QStringLiteral("key")).toString().isEmpty());
 }
 
 // Destinations follow their output by id: renaming the output retitles its
@@ -1040,10 +1040,8 @@ TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinati
     REQUIRE_FALSE(foldback_id.isEmpty());
     auto fold = facade.library_show().destinations()->add(foldback_id, QStringLiteral("display"));
     const auto fold_id = fold.value(QStringLiteral("id")).toString();
-    const auto key = facade.library_show().destinations()->displays()
-                         ->data(facade.library_show().destinations()->displays()->index(0),
-                                seventhslide::app::DisplayListModel::KeyRole)
-                         .toString();
+    const auto displays = facade.library_show().destinations()->displays();
+    const auto key = displays[0].toMap().value(QStringLiteral("key")).toString();
     REQUIRE(facade.library_show().destinations()->setScreen(id, key).isEmpty());
     REQUIRE(facade.library_show().destinations()->setScreen(fold_id, key).isEmpty());
     REQUIRE(facade.library_show().destinations()->setEnabled(fold_id, true).isEmpty());

@@ -44,7 +44,6 @@ void ShowConsole::set_output_host(render::OutputWindowHost* host)
                      &ShowConsole::save_output_destinations);
     QObject::connect(host_, &render::OutputWindowHost::sinkStatusChanged, destinations_.get(),
                      &DestinationsController::statusChanged);
-    destinations_->refreshDisplays();
 }
 
 void ShowConsole::hand_out_output_host(render::OutputWindowHost* host)
@@ -107,8 +106,9 @@ void ShowConsole::apply_outputs_on()
 
 void ShowConsole::sync_output_host_state()
 {
-    destinations_->refreshDisplays();
     engine_.push_output_names();
+    // Each screen's row names the output that uses it.
+    destinations_->refreshDisplays();
     const std::initializer_list<OutputListModel*> models{outputs_model_.get(),
                                                          outputs_on_model_.get()};
     for (const auto& oc : engine_.session().outputs()) {
