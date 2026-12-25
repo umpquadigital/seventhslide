@@ -61,7 +61,6 @@ struct AudioFilePlayer::Impl {
     std::size_t marks_count = 0;
     /// The decoder has written the file's last frame and does not loop.
     bool decoder_ended = false;
-    bool stop = false;
     /// See ``wake``.
     bool room_asked = false;
     /// Times a decoder with a full ring has looked again for room.
@@ -90,8 +89,9 @@ struct AudioFilePlayer::Impl {
     std::atomic<bool> at_end{false};
     std::atomic<bool> loop{false};
     std::atomic<double> duration{0.0};
-    /// Set as the decode thread is stopped: FFmpeg gives up what it waits on.
-    std::atomic<bool> interrupt{false};
+    /// Set, under mu, as the decode thread is stopped: it returns, and FFmpeg
+    /// gives up what it waits on.
+    std::atomic<bool> stop{false};
 
     std::thread thread;
 
@@ -176,7 +176,6 @@ struct AudioFilePlayer::Impl {
             std::lock_guard lock(mu);
             stop = true;
         }
-        interrupt = true;
         wake.notify_all();
         if (thread.joinable()) {
             thread.join();
@@ -197,7 +196,7 @@ void AudioFilePlayer::Impl::run(const std::string& file)
     std::uint64_t done_generation = seek_target > 0.0 ? generation - 1 : generation;
     lock.unlock();
 
-    AudioDecoder decoder(interrupt);
+    AudioDecoder decoder(stop);
     if (!decoder.open(file)) {
         lock.lock();
         has = false;
@@ -349,7 +348,7 @@ bool AudioFilePlayer::do_load(std::string_view path, bool loop, double start_sec
     }
     impl_->loop = loop;
     impl_->has = true;
-    impl_->interrupt = false;
+    impl_->stop = false;
     impl_->thread = std::thread([impl = impl_.get(), file] { impl->run(file); });
     return true;
 }
@@ -419,7 +418,6 @@ void AudioFilePlayer::unload()
     impl_->position_frames = 0;
     impl_->seek_target = 0.0;
     impl_->decoder_ended = false;
-    impl_->stop = false;
     impl_->has = false;
     impl_->playing = false;
     impl_->at_end = false;

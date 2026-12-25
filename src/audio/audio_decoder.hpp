@@ -45,7 +45,7 @@ public:
     /// which may come before the first sound), to the frame where the file
     /// allows. A file that cannot seek is opened
     /// again and decoded up to there. False when it cannot even be opened
-    /// again; then nothing else may be called.
+    /// again; then only another seek may follow, which fails too.
     bool seek(double position_sec);
 
 private:
