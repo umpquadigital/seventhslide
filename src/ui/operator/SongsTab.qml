@@ -26,7 +26,7 @@ LibraryTab {
                     { id: "computer", label: qsTr("From this computer…"), icon: "import" }]
     // Songs leave as files other programs read, as their slides, or as
     // sheets to print.
-    exportChoices: [{ id: "xml", label: qsTr("As markup files…"), icon: "song" },
+    exportChoices: [{ id: "xml", label: qsTr("As markup files…"), icon: ContentTypes.of("song").icon },
                     { id: "images", label: qsTr("As images…"), icon: "image" },
                     { id: "sheets", label: qsTr("As printable pages…"), icon: "list" }]
     offersEdit: true
@@ -204,7 +204,7 @@ LibraryTab {
                 color: Style.thumbWell
                 Image {
                     anchors.centerIn: parent
-                    source: Icons.url("tile/song", Style.textCaption)
+                    source: Icons.url(ContentTypes.of("song").icon, Style.textCaption)
                     sourceSize: Qt.size(18, 18)
                 }
             }

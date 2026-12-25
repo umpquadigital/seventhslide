@@ -74,7 +74,7 @@ QString count_of(std::string_view kind, int n)
 QString glyph_of(std::string_view kind)
 {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 14> k_glyphs{{
-        {"song", "song"},
+        {"song", "tile/song"},
         {"service", "list"},
         {"freeform", "freeform"},
         {"web_page", "globe"},

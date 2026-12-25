@@ -17,7 +17,7 @@ QtObject {
     /// [{key, tab, label, singular, icon, browser}], in the order they are
     /// listed.
     readonly property var items: [
-        { key: "song", tab: "songs", label: qsTr("Songs"), singular: qsTr("Song"), icon: "song" },
+        { key: "song", tab: "songs", label: qsTr("Songs"), singular: qsTr("Song"), icon: "tile/song" },
         { key: "bible", tab: "bibles", label: qsTr("Bibles"), singular: qsTr("Bible"), icon: "bible" },
         {
             key: "freeform", tab: "freeform", label: qsTr("Freeform"), singular: qsTr("Freeform"), icon: "freeform",

@@ -585,6 +585,13 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
         return x;
     };
     CHECK(title_x(0, "Aaron") == title_x(1, "Alpha"));
+    // The rundown draws a song with the same glyph.
+    QVariant in_rundown;
+    REQUIRE(QMetaObject::invokeMethod(ui.find_component("ServicePanel"), "iconUrl",
+                                      Q_RETURN_ARG(QVariant, in_rundown),
+                                      Q_ARG(QVariant, QStringLiteral("song")),
+                                      Q_ARG(QVariant, style->property("textCaption"))));
+    CHECK(in_rundown.toString() == glyph);
 
     REQUIRE(panel->setProperty("tabIndex", 2));
     laid_out(ui.window());
@@ -2919,7 +2926,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("subject").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("detail").toString() == QStringLiteral("Song"));
-    CHECK(ask->property("icon").toString() == QStringLiteral("song"));
+    CHECK(ask->property("icon").toString() == QStringLiteral("tile/song"));
     REQUIRE(QMetaObject::invokeMethod(ask, "close"));
 
     // Sheets to print ask whether to print chords, in which order and, for
