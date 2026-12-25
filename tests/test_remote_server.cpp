@@ -117,6 +117,15 @@ struct Fixture {
     }
 };
 
+/// A Fixture that listens.
+struct Listening : Fixture {
+    explicit Listening(const QString& pin = {},
+                       std::chrono::seconds token_ttl = seventhslide::remote::Auth::k_token_ttl)
+    {
+        REQUIRE(listen(pin, token_ttl));
+    }
+};
+
 using Headers = std::vector<std::pair<QByteArray, QByteArray>>;
 
 /// What a request was answered: status 0 when none ended in time.
@@ -206,6 +215,13 @@ struct Client {
         });
         QObject::connect(&socket, &QWebSocket::disconnected, [this] { ended = true; });
         QObject::connect(&socket, &QWebSocket::errorOccurred, [this] { ended = true; });
+    }
+
+    /// One opened with ``request``, and sent its snapshot.
+    explicit Client(const QNetworkRequest& request)
+        : Client()
+    {
+        REQUIRE(open(request));
     }
 
     /// The first message it was sent of ``type``; null when none was.
@@ -301,9 +317,8 @@ QByteArray open_signed_in(Fixture& fx, Client& client, const QString& pin)
 TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
 
-    REQUIRE(fx.listen());
     REQUIRE(fx.server.running());
     REQUIRE(fx.server.port() > 0);
     REQUIRE(fx.server.last_error().isEmpty());
@@ -339,8 +354,7 @@ TEST_CASE("RemoteServer serves the client's modules and every module they import
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     QStringList bundled;
     for (QDirIterator it(QStringLiteral(":/remote/js"), QDir::Files); it.hasNext();) {
@@ -370,8 +384,7 @@ TEST_CASE("RemoteServer serves the client's modules and every module they import
 TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     const Answer page = get(fx.base() + "/");
     REQUIRE(page.status == 200);
@@ -407,8 +420,7 @@ TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote]")
 TEST_CASE("RemoteServer reports a port it cannot take", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture first;
-    REQUIRE(first.listen());
+    Listening first;
 
     FakeBridge bridge;
     RemoteServer second(bridge);
@@ -423,11 +435,9 @@ TEST_CASE("RemoteServer reports a port it cannot take", "[remote]")
 TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
+    Client client{socket_request(fx)};
     REQUIRE(client.received.size() >= 2);
     REQUIRE(client.received[0].at("type") == "hello");
     REQUIRE(client.received[1].at("type") == "snapshot");
@@ -482,8 +492,7 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
 TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     const auto status_for = [&fx](const QByteArray& host) {
         return get(fx.base() + "/api/v1/hello", {{"Host", host}}).status;
     };
@@ -498,11 +507,9 @@ TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[re
 TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
+    Client client{socket_request(fx)};
     REQUIRE(client.run("slide.next").at("ok") == true);
     REQUIRE(fx.bridge.invoked == std::vector<std::string>{"slide.next"});
 
@@ -550,13 +557,10 @@ TEST_CASE("RemoteServer: a refused command, a read, a library change and a level
 TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's patch", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
-    Client first;
-    REQUIRE(first.open(socket_request(fx)));
-    Client second;
-    REQUIRE(second.open(socket_request(fx)));
+    Client first{socket_request(fx)};
+    Client second{socket_request(fx)};
     first.received.clear();
 
     // A desktop-side change, then the second client resyncs before the
@@ -575,10 +579,11 @@ TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's
 TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     struct Device : Client {
+        using Client::Client;
+
         /// The tab the newest snapshot or patch with the program says.
         [[nodiscard]] std::string tab() const
         {
@@ -594,10 +599,8 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
             return seen;
         }
     };
-    Device phone;
-    Device tablet;
-    REQUIRE(phone.open(socket_request(fx)));
-    REQUIRE(tablet.open(socket_request(fx)));
+    Device phone{socket_request(fx)};
+    Device tablet{socket_request(fx)};
     CHECK(phone.tab() == "console");
     CHECK(tablet.tab() == "console");
 
@@ -609,16 +612,14 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
     CHECK(tablet.tab() == "console");
 
     // A device that reconnects names its tab and gets it back.
-    Device again;
-    REQUIRE(again.open(socket_request(fx, {}, QStringLiteral("?tab=lobby"))));
+    Device again{socket_request(fx, {}, QStringLiteral("?tab=lobby"))};
     CHECK(again.tab() == "lobby");
 }
 
 TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321")));
+    Listening fx{QStringLiteral("4321")};
 
     // Static assets stay open - the gate page is part of the app.
     REQUIRE(get(fx.base() + "/").status == 200);
@@ -653,8 +654,7 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     REQUIRE(by_address.wait_ended());
     CHECK(fx.server.client_count() == 0);
 
-    Client client;
-    REQUIRE(client.open(socket_request(fx, {{"Cookie", cookie}})));
+    Client client{socket_request(fx, {{"Cookie", cookie}})};
     REQUIRE(client.received.front().at("type") == "hello");
 }
 
@@ -662,8 +662,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321")));
+    Listening fx{QStringLiteral("4321")};
 
     struct Route {
         const char* pattern;  // as the server registers it
@@ -795,8 +794,7 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
     // or a device would keep the live state with no PIN for as long as it
     // stayed connected.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
+    Listening fx{QStringLiteral("4321"), std::chrono::seconds(2)};
 
     Client client;
     const QByteArray cookie = open_signed_in(fx, client, QStringLiteral("4321"));
@@ -814,8 +812,7 @@ TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the P
     // With no PIN everyone may connect, so a socket admitted under the old
     // PIN must not be dropped when that PIN's token would have expired.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
+    Listening fx{QStringLiteral("4321"), std::chrono::seconds(2)};
 
     Client client;
     (void)open_signed_in(fx, client, QStringLiteral("4321"));
@@ -830,8 +827,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321")));
+    Listening fx{QStringLiteral("4321")};
     Client client;
     const QByteArray cookie = open_signed_in(fx, client, QStringLiteral("4321"));
 
@@ -849,15 +845,13 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
 TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321")));
+    Listening fx{QStringLiteral("4321")};
     Client first;
     Client second;
     (void)open_signed_in(fx, first, QStringLiteral("4321"));
     const QByteArray cookie = open_signed_in(fx, second, QStringLiteral("4321"));
     // A program's token is not the PIN's.
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token()))));
+    Client program{socket_request(fx, bearer(fx.make_token()))};
     REQUIRE(fx.server.client_count() == 3);
 
     fx.server.set_pin(QStringLiteral("8765"));
@@ -871,13 +865,12 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
 TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     fx.bridge.thumbs = [](const ThumbRequest&) {
         return PendingThumb{[] {
             return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
         }};
     };
-    REQUIRE(fx.listen());
 
     struct Expect {
         const char* path;
@@ -916,8 +909,7 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
 TEST_CASE("RemoteServer: with no PIN set, any sign-in is let in, and given no cookie", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     for (const char* body : {R"({"pin":""})", R"({"pin":"0000"})"}) {
         INFO(body);
         const Answer answer = post(fx.base() + "/api/v1/sign-in", body);
@@ -931,8 +923,7 @@ TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and c
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QString url = fx.base() + "/api/v1/sign-in";
 
     // A browser says which page it sends for.
@@ -958,8 +949,7 @@ TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and c
 TEST_CASE("RemoteServer: a request that fails says why, under its status and its code", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("4321")));
+    Listening fx{QStringLiteral("4321")};
     const Headers signed_in = bearer(fx.make_token());
     const auto api = [&fx](const char* path) -> QString {
         return fx.base() + "/api/v1/" + path;
@@ -1033,12 +1023,10 @@ TEST_CASE("RemoteServer: a command over HTTP runs on the console's tab and moves
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     // A device on another tab, which hears of what the command changed.
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx, {}, QStringLiteral("?tab=lobby"))));
+    Client phone{socket_request(fx, {}, QStringLiteral("?tab=lobby"))};
     CHECK(phone.first("snapshot").at("sections").at("program").at("stack") == "lobby");
     phone.received.clear();
 
@@ -1103,8 +1091,7 @@ TEST_CASE("RemoteServer: the state over HTTP is what a snapshot holds, of the st
 TEST_CASE("RemoteServer: the schema is served as the tables make it", "[remote][schema]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     const Answer answer = get(fx.base() + "/api/v1/schema", bearer(fx.make_token({})));
     CHECK(answer.status == 200);
     CHECK(answer.json() == protocol::schema());
@@ -1118,13 +1105,12 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
     // computer. With no PIN, a picture on another site's page could
     // otherwise make the remote draw.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     fx.bridge.thumbs = [](const ThumbRequest&) {
         return PendingThumb{[] {
             return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
         }};
     };
-    REQUIRE(fx.listen());
 
     const auto status_for = [&fx](const QString& path, const QByteArray& site,
                                   const QByteArray& origin = {}) {
@@ -1179,8 +1165,7 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
 TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     // As a browser's form encoding writes it (URLSearchParams): a space is
     // "+", a "+" is "%2B"; and percent-encoded UTF-8.
@@ -1198,8 +1183,7 @@ TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]
 TEST_CASE("RemoteServer: a library list's own parameters reach the bridge", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     const Headers reader = bearer(fx.make_token({}));
     const auto row_of = [&](const char* asked) {
@@ -1225,13 +1209,12 @@ TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by ui
           "[remote][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     std::vector<std::pair<std::string, std::string>> asked;
     fx.bridge.thumbs = [&asked](const ThumbRequest& r) {
         asked.emplace_back(r.kind, r.name);
         return PendingThumb{};
     };
-    REQUIRE(fx.listen());
 
     // The fake bridge has no such pictures.
     const QString thumbs = fx.base() + "/api/v1/thumbs/";
@@ -1246,11 +1229,9 @@ TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by ui
 TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
+    Client client{socket_request(fx)};
     client.received.clear();
 
     // Each has a field, or the whole message, of the wrong type.
@@ -1269,8 +1250,7 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
           "[remote][limits]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QByteArray deep = QByteArray(32 * 1024 - 64, '[') + QByteArray(32 * 1024 - 64, ']');
 
     // A sign-in body: refused as a wrong PIN.
@@ -1278,10 +1258,8 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
     CHECK(refused.status == 401);
 
     // A message on the socket: refused, and the socket still serves.
-    Fixture no_pin;
-    REQUIRE(no_pin.listen());
-    Client client;
-    REQUIRE(client.open(socket_request(no_pin)));
+    Listening no_pin;
+    Client client{socket_request(no_pin)};
     client.received.clear();
     client.socket.sendTextMessage(QString::fromLatin1(
         R"({"type":"cmd","id":"deep","name":"slide.next","args":{"a":)" + deep + "}}"));
@@ -1300,16 +1278,14 @@ TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal"
     // Each on a server of its own: a wrong PIN locks its sender out a while.
     for (const QByteArray& body : {QByteArray(R"({"pin":123})"), QByteArray("[]"),
                                   QByteArray("5"), QByteArray("{nope")}) {
-        Fixture fx;
-        REQUIRE(fx.listen(QStringLiteral("0123")));
+        Listening fx{QStringLiteral("0123")};
         INFO(body.toStdString());
         REQUIRE(post(fx.base() + "/api/v1/sign-in", body).status == 401);
         // Still up.
         REQUIRE(get(fx.base() + "/api/v1/hello").status == 200);
     }
     // The real PIN, leading zero intact, works.
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("0123")));
+    Listening fx{QStringLiteral("0123")};
     REQUIRE(post(fx.base() + "/api/v1/sign-in", R"({"pin":"0123"})").status == 200);
 }
 
@@ -1317,8 +1293,7 @@ TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and 
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
 
     const QString url = fx.base() + "/api/v1/sign-in";
     REQUIRE(post(url, R"({"pin":"0000"})").status == 401);
@@ -1338,8 +1313,7 @@ TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and 
 TEST_CASE("RemoteServer: a message or frame over 64 KiB closes the socket", "[remote][limits]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
 
     Client client;
     SECTION("in one frame") { client.socket.setOutgoingFrameSize(2 * 1024 * 1024); }
@@ -1466,8 +1440,7 @@ TEST_CASE("RemoteServer: a message over 64 KiB in frames under it closes with 10
     // Read off a raw socket, so that no reset can drop the close frame: the
     // server has taken in all but the last frame before it is sent.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     QTcpSocket raw;
     QByteArray in;
     open_raw(raw, in, fx);
@@ -1501,8 +1474,7 @@ TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before 
     // The message cap alone reads the whole frame first. A frame whose header
     // says 1 MiB, of which a little is sent, is refused at the header.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     QTcpSocket raw;
     QByteArray in;
     open_raw(raw, in, fx);
@@ -1544,8 +1516,7 @@ TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick eac
     Fixture fx;
     REQUIRE(fx.start({.limits = {.ping_interval = std::chrono::milliseconds(300)}}));
     // A QWebSocket answers pings by itself, as a browser does.
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
+    Client client{socket_request(fx)};
     REQUIRE(wait_until([&client] { return client.count("tick") >= 5; }));
     CHECK(client.first("hello").at("tickSec") == 0.3);
     CHECK_FALSE(client.ended);
@@ -1555,8 +1526,7 @@ TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick eac
 TEST_CASE("RemoteServer: a sign-in body over 64 KiB is answered 413", "[remote][limits]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
 
     // Within what a connection may send (a larger one is cut off unread).
     const QByteArray big = R"({"pin":"2468","pad":")" + QByteArray(128 * 1024, 'x') + R"("})";
@@ -1800,8 +1770,7 @@ TEST_CASE("RemoteServer: a resync is a read of the state, and as limited", "[rem
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.start({.limits = {.state_reads_per_second = 2}}));
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Client phone{socket_request(fx)};
     phone.received.clear();
 
     constexpr int k_asked = 12;
@@ -1853,8 +1822,7 @@ TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[re
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::milliseconds(500)}}}));
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
+    Client client{socket_request(fx)};
     // Several times the time an HTTP connection has.
     run_events_for(2000);
     CHECK_FALSE(client.ended);
@@ -1936,10 +1904,9 @@ void require_served(const Fixture& fx, const QString& path, int count)
 TEST_CASE("RemoteServer encodes a thumbnail off the GUI thread and keeps serving", "[remote][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     HeldEncode held;
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
-    REQUIRE(fx.listen());
 
     PendingGet thumb(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=7");
     REQUIRE(wait_until([&] { return held.runs == 1; }));
@@ -1961,10 +1928,9 @@ TEST_CASE("RemoteServer encodes a thumbnail off the GUI thread and keeps serving
 TEST_CASE("RemoteServer shares one encode between requests for the same thumbnail", "[remote][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     HeldEncode held;
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
-    REQUIRE(fx.listen());
 
     const QString url = fx.base() + "/api/v1/thumbs/output/Main?width=640&revision=3";
     PendingGet first(url);
@@ -1990,11 +1956,10 @@ TEST_CASE("RemoteServer shares one encode between requests for the same thumbnai
 TEST_CASE("RemoteServer answers a failed thumbnail encode with 404", "[remote][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     fx.bridge.thumbs = [](const ThumbRequest&) {
         return PendingThumb{[]() -> ThumbResult { throw std::runtime_error("bad pixels"); }};
     };
-    REQUIRE(fx.listen());
     CHECK(get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=1").status == 404);
     // No thumbnail at all is a 404 too.
     fx.bridge.thumbs = nullptr;
@@ -2006,7 +1971,7 @@ TEST_CASE("RemoteServer recovers when rendering a thumbnail throws", "[remote][t
     // A render that throws answers 500, and must leave nothing behind that a
     // later request for the same thumbnail would wait on.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     bool fail = true;
     fx.bridge.thumbs = [&](const ThumbRequest&) -> PendingThumb {
         if (fail) {
@@ -2016,7 +1981,6 @@ TEST_CASE("RemoteServer recovers when rendering a thumbnail throws", "[remote][t
             return ThumbResult{.ok = true, .mime = "image/png", .bytes = "second-try"};
         }};
     };
-    REQUIRE(fx.listen());
     const QString url = fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=5";
     CHECK(get(url).status == 500);
 
@@ -2032,10 +1996,9 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
     // running must not answer a dead request or refill the cache, and the
     // restarted server encodes afresh.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
+    Listening fx;
     HeldEncode held;
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
-    REQUIRE(fx.listen());
     {
         PendingGet thumb(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=9");
         REQUIRE(wait_until([&] { return held.runs == 1; }));
@@ -2292,8 +2255,7 @@ TEST_CASE("RemoteServer: a program's token reads and runs from any page, by any 
           "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QByteArray secret = fx.make_token({"control"});
     const QString state = fx.base() + "/api/v1/state/show";
 
@@ -2380,8 +2342,7 @@ TEST_CASE("RemoteServer: a program's socket is let in by the token on its upgrad
           "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QByteArray reader = fx.make_token({}, "Captions PC");
 
     // From any page: it carries what no page elsewhere has.
@@ -2410,8 +2371,7 @@ TEST_CASE("RemoteServer: a program's socket is let in by the token on its upgrad
 TEST_CASE("RemoteServer: a socket with no token may send one first", "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QByteArray secret = fx.make_token();
 
     // A page on another site, which a browser lets set no header: let in to
@@ -2467,12 +2427,10 @@ TEST_CASE("RemoteServer: a web remote's socket that sends a token is the token's
     // the web remote, and behaves as it would with a PIN set by sending its
     // token.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     const QByteArray planner = fx.make_token({"rundown"}, "Planner");
 
-    Client program;
-    REQUIRE(program.open(socket_request(fx)));
+    Client program{socket_request(fx)};
     CHECK_FALSE(program.first("hello").contains("scopes"));
     program.socket.sendTextMessage(auth_message(planner));
     REQUIRE(wait_until([&program] { return program.count("snapshot") == 2; }));
@@ -2485,8 +2443,7 @@ TEST_CASE("RemoteServer: a web remote's socket that sends a token is the token's
     CHECK(program.run("rundown.addSong", {{"song", "0b1e"}}).at("ok") == true);
 
     // The token may come after other messages.
-    Client later;
-    REQUIRE(later.open(socket_request(fx)));
+    Client later{socket_request(fx)};
     CHECK(later.run("slide.next").at("ok") == true);
     later.socket.sendTextMessage(auth_message(planner));
     REQUIRE(wait_until([&later] { return later.count("snapshot") == 2; }));
@@ -2494,8 +2451,7 @@ TEST_CASE("RemoteServer: a web remote's socket that sends a token is the token's
 
     // A PIN set now ends the web remote's sockets, and not those that became
     // the token's.
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Client phone{socket_request(fx)};
     fx.server.set_pin(QStringLiteral("135790"));
     REQUIRE(phone.wait_ended());
     CHECK_FALSE(program.ended);
@@ -2507,8 +2463,7 @@ TEST_CASE("RemoteServer: a request with a token is the token's, whatever cookie 
 {
     // A token never falls back to the web remote's sign-in beside it.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     const QByteArray cookie = sign_in(fx, QStringLiteral("2468"));
     const QByteArray reader = fx.make_token({});
 
@@ -2526,12 +2481,9 @@ TEST_CASE("RemoteServer: a program is sent every section, and the web remote onl
           "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Listening fx;
+    Client program{socket_request(fx, bearer(fx.make_token({})))};
+    Client phone{socket_request(fx)};
     CHECK(program.first("snapshot").at("sections").size() == all_sections().size());
     CHECK_FALSE(phone.first("snapshot").at("sections").contains("mixer"));
     CHECK_FALSE(phone.first("snapshot").at("sections").contains("destinations"));
@@ -2556,13 +2508,11 @@ TEST_CASE("RemoteServer: a program is sent every section, and the web remote onl
 TEST_CASE("RemoteServer: revoking a token closes its sockets and no others", "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     const QByteArray deck = fx.make_token({"control"}, "Stream Deck");
     const QByteArray captions = fx.make_token({}, "Captions PC");
 
-    Client deck_socket;
-    REQUIRE(deck_socket.open(socket_request(fx, bearer(deck))));
+    Client deck_socket{socket_request(fx, bearer(deck))};
     // And one that sent the token as its first message, as a page elsewhere
     // does.
     Client deck_page(QStringLiteral("http://dashboard.example"));
@@ -2570,10 +2520,8 @@ TEST_CASE("RemoteServer: revoking a token closes its sockets and no others", "[r
     REQUIRE(wait_connected(deck_page));
     deck_page.socket.sendTextMessage(auth_message(deck));
     REQUIRE(deck_page.wait_greeted());
-    Client captions_socket;
-    REQUIRE(captions_socket.open(socket_request(fx, bearer(captions))));
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Client captions_socket{socket_request(fx, bearer(captions))};
+    Client phone{socket_request(fx)};
 
     fx.revoke(deck);
     REQUIRE(deck_socket.wait_ended());
@@ -2593,10 +2541,8 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
     // No PIN: every device on the network is the web remote, and the list
     // is all it may do.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Listening fx;
+    Client phone{socket_request(fx)};
 
     CHECK(phone.run("stack.take", {{"stack", "main"}, {"transition", "cut"}, {"durationMs", 0}})
               .at("ok")
@@ -2635,13 +2581,10 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
 TEST_CASE("RemoteServer: with the web remote off, only programs get in", "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());  // no PIN: open to every device until now
+    Listening fx;  // no PIN: open to every device until now
     const QByteArray secret = fx.make_token();
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(secret))));
+    Client phone{socket_request(fx)};
+    Client program{socket_request(fx, bearer(secret))};
 
     fx.server.set_web_remote(false);
     REQUIRE(phone.wait_ended());
@@ -2687,8 +2630,7 @@ TEST_CASE("RemoteServer: with the web remote off, only programs get in", "[remot
 TEST_CASE("RemoteServer: turning the web remote off ends every sign-in", "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
+    Listening fx{QStringLiteral("2468")};
     Client phone;
     const QByteArray cookie = open_signed_in(fx, phone, QStringLiteral("2468"));
 
@@ -2737,8 +2679,7 @@ TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a cl
     REQUIRE(one_more.wait_ended());
 
     // They take no client's place, and hear nothing: not even a tick.
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Client phone{socket_request(fx)};
     REQUIRE(wait_until([&phone] { return !phone.first("tick").is_null(); }));
     CHECK(fx.server.client_count() == 1);
     for (const auto& w : waiting) {
@@ -2769,12 +2710,9 @@ TEST_CASE("RemoteServer: a client is sent no event until it subscribes, then onl
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client listener;
-    REQUIRE(listener.open(socket_request(fx, bearer(fx.make_token({}, "Captions PC")))));
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({}, "Stream Deck")))));
+    Listening fx;
+    Client listener{socket_request(fx, bearer(fx.make_token({}, "Captions PC")))};
+    Client program{socket_request(fx, bearer(fx.make_token({}, "Stream Deck")))};
     CHECK(listener.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
 
     // Raised while another listens: not this one's.
@@ -2806,10 +2744,8 @@ TEST_CASE("RemoteServer: a subscription replaces the last, and an empty one ends
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
+    Listening fx;
+    Client program{socket_request(fx, bearer(fx.make_token({})))};
 
     CHECK(program.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
     // A name twice is the name once.
@@ -2832,10 +2768,8 @@ TEST_CASE("RemoteServer: a subscription replaces the last, and an empty one ends
 TEST_CASE("RemoteServer: a refused subscription leaves the one before it", "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
+    Listening fx;
+    Client program{socket_request(fx, bearer(fx.make_token({})))};
     CHECK(program.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
 
     const nlohmann::json ack =
@@ -2853,10 +2787,8 @@ TEST_CASE("RemoteServer: a refused subscription leaves the one before it", "[rem
 TEST_CASE("RemoteServer: the web remote may not subscribe", "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client phone;
-    REQUIRE(phone.open(socket_request(fx)));
+    Listening fx;
+    Client phone{socket_request(fx)};
 
     CHECK(phone.subscribe(nlohmann::json::array({"item.live"})).at("code") == "forbidden");
     CHECK(phone.subscribe(nlohmann::json::array()).at("code") == "forbidden");
@@ -2869,10 +2801,8 @@ TEST_CASE("RemoteServer: an event comes after the patch that shows its change, w
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
+    Listening fx;
+    Client program{socket_request(fx, bearer(fx.make_token({})))};
     CHECK(program.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
     program.received.clear();
 
@@ -2913,12 +2843,9 @@ TEST_CASE("RemoteServer: an event raised before a client subscribed is not sent 
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client first;
-    REQUIRE(first.open(socket_request(fx, bearer(fx.make_token({}, "Captions PC")))));
-    Client later;
-    REQUIRE(later.open(socket_request(fx, bearer(fx.make_token({}, "Stream Deck")))));
+    Listening fx;
+    Client first{socket_request(fx, bearer(fx.make_token({}, "Captions PC")))};
+    Client later{socket_request(fx, bearer(fx.make_token({}, "Stream Deck")))};
     CHECK(first.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
 
     // The subscription is on its way as the event is raised, and is read
@@ -2942,10 +2869,8 @@ TEST_CASE("RemoteServer: an event no one listens for is not kept for one who sub
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    Client program;
-    REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
+    Listening fx;
+    Client program{socket_request(fx, bearer(fx.make_token({})))};
 
     fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
     CHECK(program.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
@@ -2957,15 +2882,11 @@ TEST_CASE("RemoteServer: who listens is forgotten as they leave, are revoked or 
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     const QByteArray deck_token = fx.make_token({"control"}, "Stream Deck");
-    Client deck;
-    REQUIRE(deck.open(socket_request(fx, bearer(deck_token))));
-    Client captions;
-    REQUIRE(captions.open(socket_request(fx, bearer(fx.make_token({}, "Captions PC")))));
-    Client lights;
-    REQUIRE(lights.open(socket_request(fx, bearer(fx.make_token({}, "Lights")))));
+    Client deck{socket_request(fx, bearer(deck_token))};
+    Client captions{socket_request(fx, bearer(fx.make_token({}, "Captions PC")))};
+    Client lights{socket_request(fx, bearer(fx.make_token({}, "Lights")))};
     CHECK(deck.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
     CHECK(captions.subscribe(nlohmann::json::array({"slide.changed"})).at("ok") == true);
     CHECK(lights.subscribe(nlohmann::json::array({"media.ended"})).at("ok") == true);
