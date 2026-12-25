@@ -1561,6 +1561,9 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     CHECK(made(themes_page) == themes_made);
 
     const QString output = QString::fromStdString(facade.library_show().session().outputs().front().name);
+    const QQuickItem* output_name = visible_text_under(themes_made, output);
+    REQUIRE(output_name != nullptr);
+    CHECK(output_name->property("textFormat").toInt() == Qt::PlainText);
     const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const auto theme = themes.front().toMap();
@@ -2555,10 +2558,19 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     CHECK_FALSE(up->isEnabled());
     CHECK(down->isEnabled());
 
-    // Pick Stage, the last, and move it to the top.
+    // Pick Stage, the last, and move it to the top. Its name is a step
+    // brighter while it is picked, as the rest of its row.
     QQuickItem* stage = visible_text_under(sheet, QStringLiteral("Stage"));
     REQUIRE(stage != nullptr);
+    auto* style = qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style");
+    REQUIRE(style != nullptr);
+    const auto stage_words = visible_items_of(stage, "QQuickText");
+    REQUIRE(stage_words.size() == 1);
+    const QQuickItem* words = stage_words.front();
+    CHECK(words->property("color") == style->property("textBright"));
+    CHECK(words->property("textFormat").toInt() == Qt::PlainText);
     click(ui.window(), centre_of(stage));
+    CHECK(words->property("color") == style->property("textStrong"));
     CHECK_FALSE(down->isEnabled());
     click(ui.window(), centre_of(up));
     REQUIRE(wait_until(

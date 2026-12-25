@@ -257,6 +257,7 @@ Rectangle {
                             anchors.rightMargin: 4
                             verticalAlignment: Text.AlignVCenter
                             text: cardShell.name
+                            textFormat: Text.PlainText
                             opacity: cardShell.dim
                             color: Style.cardLabel
                             font.pixelSize: Style.fontSmall
@@ -430,6 +431,7 @@ Rectangle {
             anchors.rightMargin: 10
             verticalAlignment: Text.AlignVCenter
             text: outputList.reorder.label
+            textFormat: Text.PlainText
             color: Style.cardLabel
             font.pixelSize: Style.fontCaption
             font.bold: true

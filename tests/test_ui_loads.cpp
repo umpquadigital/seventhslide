@@ -913,6 +913,8 @@ TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
     QQuickItem* second = visible_text_under(column, before[1]);
     REQUIRE(first != nullptr);
     REQUIRE(second != nullptr);
+    // A name with marks in it is shown as it is written.
+    CHECK(first->property("textFormat").toInt() == Qt::PlainText);
     // Down past the middle of the second card: the first goes after it.
     drag(ui.window(), centre_of(first), centre_of(second) + QPoint(0, 120));
     CHECK(names() == (QStringList{before[1], before[0]}));

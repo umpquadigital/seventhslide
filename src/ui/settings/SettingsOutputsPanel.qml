@@ -172,22 +172,12 @@ Item {
                             }
                         }
                         TableGroove {}
-                        Item {
+                        TableTextCell {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            opacity: output.isOn ? 1 : Style.offOpacity
-                            Text {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: output.name
-                                color: Style.textBright
-                                font.pixelSize: Style.fontBody
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
-                            }
+                            text: output.name
+                            ink: Style.textBright
+                            bold: true
+                            dim: !output.isOn
                         }
                         TableGroove {}
                         TableTextCell {
