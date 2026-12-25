@@ -115,6 +115,15 @@ def test_minisign(folder: pathlib.Path) -> None:
     refused = sign_release("sign-file", str(key), "v1.3.0", str(sums))
     expect(refused.returncode == 1, "a tag is not a version")
 
+    # What cannot be used is named, without a traceback.
+    der = folder / "release.der"
+    expect(run("openssl", "pkey", "-in", str(key), "-outform", "DER", "-out", str(der)).returncode == 0,
+           "openssl wrote the key in binary")
+    for pem, signed_file, named in ((der, sums, der), (key, folder / "absent", folder / "absent")):
+        refused = sign_release("sign-file", str(pem), "1.3.0", str(signed_file))
+        expect(refused.returncode == 1 and str(named) in refused.stderr
+               and "Traceback" not in refused.stderr, f"told in a sentence: {refused.stderr}")
+
 
 def test_passphrase(folder: pathlib.Path) -> None:
     key = folder / "locked.pem"

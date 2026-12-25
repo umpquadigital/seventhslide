@@ -85,6 +85,8 @@ class ReleaseKey:
             text = pem.read_text(encoding="ascii")
         except OSError as error:
             raise Failure(f"{pem} cannot be read: {error.strerror}") from error
+        except UnicodeDecodeError as error:
+            raise Failure(f"{pem} is not a PEM file") from error
         self.passphrase: str | None = None
         if "ENCRYPTED" in text:
             if passphrase_fd is not None:
@@ -262,7 +264,7 @@ def main() -> int:
                 print(path)
         else:
             release(key, args.tag, args.gpg_key, args.repo)
-    except Failure as error:
+    except (Failure, OSError) as error:
         print(f"sign_release: {error}", file=sys.stderr)
         return 1
     return 0
