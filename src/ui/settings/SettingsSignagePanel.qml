@@ -15,8 +15,9 @@ Item {
     id: panel
 
     required property SettingsSignageState dialog
-    /// The Sent and State columns.
-    readonly property int columnW: 190
+    /// The Sent and State columns: a program's name, and a sentence.
+    readonly property int sentW: 130
+    readonly property int stateW: 230
 
     ColumnLayout {
         anchors.fill: parent
@@ -80,12 +81,12 @@ Item {
                     }
                     TableGroove {}
                     TableColumnHead {
-                        Layout.preferredWidth: panel.columnW
+                        Layout.preferredWidth: panel.sentW
                         label: qsTr("Sent")
                     }
                     TableGroove {}
                     TableColumnHead {
-                        Layout.preferredWidth: panel.columnW + 6
+                        Layout.preferredWidth: panel.stateW + 6
                         label: qsTr("State")
                     }
                 }
@@ -117,12 +118,12 @@ Item {
                         }
                         TableGroove {}
                         TableTextCell {
-                            Layout.preferredWidth: panel.columnW
+                            Layout.preferredWidth: panel.sentW
                             text: panel.dialog.playsText(machineRow.modelData)
                         }
                         TableGroove {}
                         TableTextCell {
-                            Layout.preferredWidth: panel.columnW
+                            Layout.preferredWidth: panel.stateW
                             text: panel.dialog.stateText(machineRow.modelData)
                         }
                     }

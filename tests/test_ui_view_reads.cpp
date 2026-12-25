@@ -1594,7 +1594,7 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
     };
     const auto outputs = static_cast<qsizetype>(facade.library_show().session().outputs().size());
     REQUIRE(outputs >= 2);
-    // Text and background for songs and for Bible, and text for media.
+    // Text and background for songs and for Bible, and one theme for media.
     REQUIRE(wait_until([&] { return slots_shown().size() == outputs * 5; }, 5000));
 
     bool stage_song = false;

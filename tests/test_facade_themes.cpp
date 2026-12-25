@@ -488,11 +488,13 @@ TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]
         return out;
     };
     const auto service = themes->pickSlots(QStringLiteral("service"));
-    CHECK(service.size() == 3);
+    REQUIRE(service.size() == 3);
     CHECK(names(service)
           == QStringList{QStringLiteral("song.theme@song"), QStringLiteral("song.bg@bg"),
                          QStringLiteral("bible.theme@bible"), QStringLiteral("bible.bg@bg"),
                          QStringLiteral("media.theme@media")});
+    CHECK(service.at(2).toMap().value(QStringLiteral("slots")).toList().front().toMap()
+              .value(QStringLiteral("label")) == QStringLiteral("Theme"));
     CHECK(names(themes->pickSlots(QStringLiteral("song")))
           == QStringList{QStringLiteral("song.theme@song"), QStringLiteral("song.bg@bg")});
     CHECK(themes->pickSlots(QStringLiteral("freeform")).isEmpty());

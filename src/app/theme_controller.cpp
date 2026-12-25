@@ -514,10 +514,14 @@ namespace {
     return {};
 }
 
-[[nodiscard]] QString field_label(theme::ThemeField field)
+/// What a slot is called in its group. A media theme is more than its text.
+[[nodiscard]] QString slot_label(const theme::PickSlot& slot)
 {
-    return field == theme::ThemeField::Bg ? ThemeController::tr("Background")
-                                          : ThemeController::tr("Text");
+    if (slot.field == theme::ThemeField::Bg) {
+        return ThemeController::tr("Background");
+    }
+    return slot.category == theme::ThemeCategory::Media ? ThemeController::tr("Theme")
+                                                        : ThemeController::tr("Text");
 }
 
 [[nodiscard]] QVariantMap slot_map(const theme::PickSlot& slot, QString label)
@@ -555,7 +559,7 @@ QVariantList ThemeController::pickSlots(const QString& scope) const
         }
         auto group = groups.back().toMap();
         auto list = group.value(QStringLiteral("slots")).toList();
-        list.push_back(slot_map(slot, field_label(slot.field)));
+        list.push_back(slot_map(slot, slot_label(slot)));
         group.insert(QStringLiteral("slots"), list);
         groups.back() = group;
     }
