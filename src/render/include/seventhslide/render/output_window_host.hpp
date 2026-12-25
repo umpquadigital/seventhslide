@@ -244,7 +244,7 @@ public:
     /// NDI source name and "used by" labels. Destinations follow their output
     /// by id, so a rename changes only what these show.
     void set_output_names(QHash<QString, QString> names_by_id);
-    /// Drop destinations and windows for a deleted output.
+    /// Drop destinations, windows and the last frame of a deleted output.
     void remove_output(const QString& output_id);
     /// The outputs switched off, by id; the rest are on. Closes what the
     /// newly off ones have open, and opens nothing: ``restore`` does.

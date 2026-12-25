@@ -239,6 +239,25 @@ TEST_CASE("A preview's hold keeps its output's presenter until the last release"
     host.release_presenter(QStringLiteral("out-main"));
 }
 
+TEST_CASE("A deleted output's last frame goes with it, destinations or none", "[render][preview]")
+{
+    seventhslide::test::ensure_qt_application();
+    OutputWindowHost host;
+    const QSignalSpy changed(&host, &OutputWindowHost::changed);
+    const QSignalSpy edited(&host, &OutputWindowHost::destinationsEdited);
+    // Only a preview has shown it.
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#204060")));
+    host.remove_output(QStringLiteral("out-main"));
+
+    auto* held = host.hold_presenter(QStringLiteral("out-main"));
+    REQUIRE(held != nullptr);
+    CHECK(held->current_frame() == nullptr);
+    host.release_presenter(QStringLiteral("out-main"));
+    // No destination went: nothing to list anew, and nothing to save.
+    CHECK(changed.isEmpty());
+    CHECK(edited.isEmpty());
+}
+
 TEST_CASE("An output draws a picture that arrives after it was drawn without it", "[render][preview]")
 {
     seventhslide::test::ensure_qt_application();
