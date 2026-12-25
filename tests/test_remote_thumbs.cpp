@@ -60,7 +60,6 @@ TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[re
         r.slide_index = i;
         cache.put(ThumbCache::key_for(r, "1"), make(chunk));
     }
-    REQUIRE(cache.byte_count() <= ThumbCache::k_max_bytes);
 
     // Touch the oldest so it is no longer the eviction victim.
     r.slide_index = 0;
@@ -69,9 +68,35 @@ TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[re
     r.slide_index = 99;
     cache.put(ThumbCache::key_for(r, "1"), make(chunk));
 
+    // One too many by its bytes: the least recently used went, and no other.
+    for (const int slide : {0, 1, 2, 3, 99}) {
+        INFO("slide " << slide);
+        r.slide_index = slide;
+        CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value() == (slide != 1));
+    }
+
+    // One larger than all the room is not kept, and nothing goes for it.
+    r.slide_index = 100;
+    cache.put(ThumbCache::key_for(r, "1"), make(4 * chunk + 1));
+    CHECK_FALSE(cache.get(ThumbCache::key_for(r, "1")).has_value());
     r.slide_index = 0;
-    REQUIRE(cache.get(ThumbCache::key_for(r, "1")).has_value());
-    REQUIRE(cache.byte_count() <= ThumbCache::k_max_bytes);
+    CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value());
+}
+
+TEST_CASE("Thumbnails: the cache holds only so many, however small", "[remote]")
+{
+    ThumbCache cache;
+    ThumbRequest r{.kind = "output", .name = "Main"};
+    for (int i = 0; i <= ThumbCache::k_max_entries; ++i) {
+        r.slide_index = i;
+        cache.put(ThumbCache::key_for(r, "1"), make(64));
+    }
+    // The first went for the last, and no other.
+    for (const int slide : {0, 1, static_cast<int>(ThumbCache::k_max_entries)}) {
+        INFO("slide " << slide);
+        r.slide_index = slide;
+        CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value() == (slide != 0));
+    }
 }
 
 TEST_CASE("Thumbnails: failed renders are never cached", "[remote]")

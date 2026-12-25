@@ -1,7 +1,8 @@
 #include <seventhslide/remote/remote_thumbs.hpp>
 
-#include <array>
 #include <algorithm>
+#include <array>
+#include <iterator>
 
 namespace seventhslide::remote {
 
@@ -44,12 +45,8 @@ std::string ThumbCache::key_for(const ThumbRequest& r, const std::string& revisi
 
 std::optional<ThumbResult> ThumbCache::get(const std::string& key)
 {
-    const auto it = map_.find(key);
-    if (it == map_.end()) {
-        return std::nullopt;
-    }
-    lru_.splice(lru_.begin(), lru_, it->second);
-    return it->second->value;
+    const ThumbResult* hit = cache_.object(key);
+    return hit != nullptr ? std::optional(*hit) : std::nullopt;
 }
 
 void ThumbCache::put(const std::string& key, const ThumbResult& value)
@@ -57,32 +54,10 @@ void ThumbCache::put(const std::string& key, const ThumbResult& value)
     if (!value.ok) {
         return;
     }
-    if (const auto it = map_.find(key); it != map_.end()) {
-        bytes_ -= it->second->value.bytes.size();
-        lru_.erase(it->second);
-        map_.erase(it);
-    }
-    lru_.push_front(Entry{key, value});
-    map_[key] = lru_.begin();
-    bytes_ += value.bytes.size();
-    evict_if_needed();
-}
-
-void ThumbCache::evict_if_needed()
-{
-    while (!lru_.empty() && (bytes_ > k_max_bytes || map_.size() > k_max_entries)) {
-        const Entry& victim = lru_.back();
-        bytes_ -= victim.value.bytes.size();
-        map_.erase(victim.key);
-        lru_.pop_back();
-    }
-}
-
-void ThumbCache::clear()
-{
-    lru_.clear();
-    map_.clear();
-    bytes_ = 0;
+    // A small one takes an entry's share of the room, so there are never more
+    // than k_max_entries.
+    const qsizetype share = k_max_bytes / k_max_entries;
+    cache_.insert(key, new ThumbResult(value), std::max<qsizetype>(std::ssize(value.bytes), share));
 }
 
 } // namespace seventhslide::remote
