@@ -141,25 +141,16 @@ void StackRuntime::load_image_playlist_from_media()
 
 void StackRuntime::sync_image_scene_extras()
 {
-    if (!image_mode_active()) {
+    if (image_playlist_.empty()) {
         scene_extras_.image = std::nullopt;
         return;
     }
-    scene::SceneImageMedia media;
-    media.index = image_playlist_.index;
-    media.count = image_playlist_.count();
-    if (!image_playlist_.empty() && image_playlist_.index >= 0
-        && image_playlist_.index < image_playlist_.count()) {
-        const auto& fn = image_playlist_.images[static_cast<std::size_t>(image_playlist_.index)];
-        if (const auto url = model::static_media_url(model::k_images_subdir, fn)) {
-            media.url = *url;
-        }
-    }
-    if (media.url.empty() && media.count == 0) {
-        scene_extras_.image = std::nullopt;
-        return;
-    }
-    scene_extras_.image = std::move(media);
+    const auto& filename = image_playlist_.images[static_cast<std::size_t>(image_playlist_.index)];
+    scene_extras_.image = scene::SceneImageMedia{
+        .url = model::static_media_url(model::k_images_subdir, filename).value_or(""),
+        .index = image_playlist_.index,
+        .count = image_playlist_.count(),
+    };
 }
 
 void StackRuntime::load_web_from_media(const ReplacedPage& replaced)
@@ -185,7 +176,6 @@ void StackRuntime::load_live_from_media()
 {
     const auto source = model::live_source_from_item_data(media_.data);
     scene::SceneLiveMedia live;
-    live.name = source.name;
     // A source of a kind this build cannot receive still owns the canvas
     // (black), and names no receiver.
     live.source = model::live_source_key(source);
@@ -229,7 +219,7 @@ void StackRuntime::load_playback_from_media()
         p.instance = next_media_instance();
     }
     playback_ = std::move(p);
-    sync_playback();
+    sync_video_scene_extras();
 }
 
 void StackRuntime::sync_playback()
@@ -241,7 +231,6 @@ void StackRuntime::sync_playback()
             playback_.duration_sec = length;
         }
     }
-    sync_video_scene_extras();
 }
 
 void StackRuntime::sync_video_scene_extras()
@@ -260,8 +249,6 @@ void StackRuntime::sync_video_scene_extras()
         return;
     }
     media.loop = playback_.loop;
-    media.autoplay = playback_.is_playing;
-    media.position_sec = playback_.position_sec;
     scene_extras_.video = std::move(media);
 }
 
@@ -319,7 +306,6 @@ void StackRuntime::set_media_playing(bool playing)
         return;
     }
     playback_.is_playing = playing;
-    sync_video_scene_extras();
 }
 
 bool StackRuntime::media_play()
@@ -463,6 +449,7 @@ bool StackRuntime::refresh_from_service_item(const model::ServiceItem& item,
     if (!playback_.empty()) {
         playback_.loop = json::bool_or(media_.data, "loop", false);
         sync_playback();
+        sync_video_scene_extras();
     }
     refresh(ctx);
     return false;
@@ -655,10 +642,7 @@ bool StackRuntime::image_mode_active() const noexcept
 
 bool StackRuntime::set_image_index(int index)
 {
-    if (!image_mode_active() || image_playlist_.empty()) {
-        return false;
-    }
-    if (index < 0 || index >= image_playlist_.count()) {
+    if (!image_mode_active() || index < 0 || index >= image_playlist_.count()) {
         return false;
     }
     image_playlist_.index = index;
@@ -666,18 +650,10 @@ bool StackRuntime::set_image_index(int index)
     return true;
 }
 
-bool StackRuntime::step_image(int delta)
-{
-    if (!image_mode_active() || image_playlist_.empty()) {
-        return false;
-    }
-    return set_image_index(image_playlist_.index + delta);
-}
-
 bool StackRuntime::next_slide()
 {
     if (image_mode_active()) {
-        return step_image(+1);
+        return set_image_index(image_playlist_.index + 1);
     }
     return player_.next_slide();
 }
@@ -685,7 +661,7 @@ bool StackRuntime::next_slide()
 bool StackRuntime::prev_slide()
 {
     if (image_mode_active()) {
-        return step_image(-1);
+        return set_image_index(image_playlist_.index - 1);
     }
     return player_.prev_slide();
 }

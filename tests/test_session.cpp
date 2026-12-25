@@ -562,12 +562,10 @@ TEST_CASE("Session video extras + play/pause", "[session]")
     REQUIRE(session.focused_stack().program.playback().is_playing);
     REQUIRE(session.focused_stack().program.scene_extras().video.has_value());
     REQUIRE(session.focused_stack().program.scene_extras().video->url == "/static/videos/clip.mp4");
-    REQUIRE(session.focused_stack().program.scene_extras().video->autoplay);
 
     // No decode backend injected - Session still tracks play flags.
     REQUIRE(session.focused_stack().program.media_play());
     REQUIRE(session.focused_stack().program.playback().is_playing);
-    REQUIRE(session.focused_stack().program.scene_extras().video->autoplay);
 
     REQUIRE(session.focused_stack().program.media_pause());
     REQUIRE_FALSE(session.focused_stack().program.playback().is_playing);
@@ -1923,7 +1921,7 @@ TEST_CASE("A stack's frames are built once for what they show, and again when th
     CHECK(measurer.asked > 0);
 }
 
-TEST_CASE("An image folder's place and a video's clock reach the frames at once",
+TEST_CASE("An image folder's place reaches the frames at once, and a video's clock changes none",
           "[session][frames]")
 {
     CountingMeasurer measurer;
@@ -1950,9 +1948,30 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
 
     session.play_media(
         {ContentKind::Video, {{"filename", "clip.mp4"}, {"title", "Clip"}, {"autoplay", true}}});
-    REQUIRE(session.scene_frames().at(0).video->autoplay);
-    REQUIRE(session.focused_stack().program.media_pause());
-    CHECK_FALSE(session.scene_frames().at(0).video->autoplay);
-    REQUIRE(session.focused_stack().program.media_seek(5.0));
-    CHECK(session.scene_frames().at(0).video->position_sec == Catch::Approx(5.0));
+    const auto playing = session.scene_frames();
+    REQUIRE(playing.at(0).video->url == "/static/videos/clip.mp4");
+    REQUIRE(stack.media_pause());
+    CHECK(session.scene_frames() == playing);
+    REQUIRE(stack.media_seek(5.0));
+    CHECK(session.scene_frames() == playing);
+}
+
+TEST_CASE("An edit of whether a playing video loops reaches its frame", "[session][frames]")
+{
+    CountingMeasurer measurer;
+    Session session(measurer);
+    auto oc = main_output();
+    seventhslide::test::set_look(oc, {{"video_enabled", true}});
+    session.set_outputs({oc});
+    ServiceItem row;
+    row.item_id = 7;
+    row.item_type = "video";
+    row.data = {{"filename", "clip.mp4"}, {"loop", false}};
+    session.open_service(1, {}, {row});
+    REQUIRE(session.select_service_item(0));
+    REQUIRE_FALSE(session.scene_frames().at(0).video->loop);
+    row.data["loop"] = true;
+    session.replace_service_items({row});
+    REQUIRE(session.refresh_service_item(7));
+    CHECK(session.scene_frames().at(0).video->loop);
 }

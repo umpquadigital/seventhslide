@@ -895,9 +895,9 @@ void PlaybackController::on_tick()
         return;
     }
     // Windows and sinks already have the new frame images above; the scene
-    // frames themselves only moved in playback position, which is not painted.
-    // Only the frame images moved, and only when a clip actually advanced:
-    // a repeat frame would reload every operator preview for the same pixels.
+    // frames themselves did not change. Only the frame images moved, and only
+    // when a clip actually advanced: a repeat frame would reload every operator
+    // preview for the same pixels.
     if (frame_changed) {
         emit previewChanged();
     }

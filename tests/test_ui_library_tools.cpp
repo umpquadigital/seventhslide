@@ -2845,7 +2845,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     const QPointer<QQuickItem> first_row = row_of(list, 0);
     QTest::mouseDClick(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
     REQUIRE(wait_until([&] { return facade.library_show().program()->liveSourceMode(); }, 5000));
-    CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 2)");
+    CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().source == "ndi:STAGE (Camera 2)");
     // Each row shows its thumbnail.
     const auto thumb_shown = [&](int at_row) {
         QQuickItem* shown_row = nullptr;

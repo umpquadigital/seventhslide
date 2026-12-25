@@ -342,8 +342,8 @@ public:
     /// more is not touched again, so the app may release it after this
     /// returns.
     void attach_players();
-    /// Read every Program's playing file's position back from its player:
-    /// what the outputs' frames say. A Preview's runtime keeps what it was
+    /// Read every Program's playing file's position and state back from its
+    /// player, into its ``playback()``. A Preview's runtime keeps what it was
     /// told (paused where it was cued, or played there); its well reads the
     /// player itself.
     void sync_playback();

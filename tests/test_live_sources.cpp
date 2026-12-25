@@ -111,7 +111,7 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
     frame.canvas_width = 1920;
     frame.canvas_height = 1080;
     frame.mode = seventhslide::scene::SceneMode::Live;
-    frame.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM", .name = "CAM"};
+    frame.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM"};
     // A square picture in the right half of the canvas.
     frame.live->area = {.enabled = true, .x = 960, .y = 0, .width = 960, .height = 1080};
     QImage square(100, 100, QImage::Format_RGB32);
@@ -146,7 +146,7 @@ seventhslide::scene::SceneFrame camera_frame(const std::string& source, bool cle
     frame.mode = scene::SceneMode::Live;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
-    frame.live = scene::SceneLiveMedia{.source = source, .name = source};
+    frame.live = scene::SceneLiveMedia{.source = source};
     frame.live->area = {.enabled = true, .x = 960, .y = 0, .width = 960, .height = 1080};
     frame.live->clear_when_lost = clear;
     return frame;
@@ -960,7 +960,6 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     CHECK(facade.library_show().program()->liveSourceMode());
     CHECK(facade.library_show().session().focused_stack().program.content_kind()
           == seventhslide::model::ContentKind::Live);
-    CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 1)");
     CHECK(facade.library_show().program()->live_source_key() == QStringLiteral("ndi:STAGE (Camera 1)"));
     REQUIRE(receivers.running() == 1);
     CHECK(receivers.last()->source_ == LiveSource{"ndi", "STAGE (Camera 1)"});
@@ -1316,7 +1315,8 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
 
     // Played by its address, under its name; into the service with it.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));
-    CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "Lobby camera");
+    const auto& program = facade.library_show().session().focused_stack().program;
+    CHECK(seventhslide::model::live_source_from_item_data(program.media().data).name == "Lobby camera");
     REQUIRE(receivers.last() != nullptr);
     CHECK(receivers.last()->source_.url == "rtsp://192.168.1.50/stream1");
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));

@@ -144,8 +144,8 @@ public:
     [[nodiscard]] bool has_build() const noexcept { return has_build_; }
     /// Changes with every build, and with ``set_scene_extras``. Unique across
     /// stacks, so it can key cached pictures of built slides. The scene
-    /// extras that playback, an image folder's place and a Bible's chrome
-    /// write do not change it.
+    /// extras that an image folder's place and a Bible's chrome write do not
+    /// change it.
     [[nodiscard]] std::uint64_t build_id() const noexcept { return build_id_; }
     /// Names the content this runtime holds: new each time content is built
     /// from the start here (sent, sent again, cleared), kept by a refresh and
@@ -247,8 +247,7 @@ public:
     /// Its video or audio played to its end and stopped there (never while
     /// it loops). False with none, or before it has a player.
     [[nodiscard]] bool media_ended() const;
-    /// Read the player's position and state back into ``playback()``, and a
-    /// video's into the scene extras the outputs paint from.
+    /// Read the player's position and state back into ``playback()``.
     void sync_playback();
 
     /// What this stack's content looks like on every output at the current
@@ -272,7 +271,6 @@ public:
         int slide_index) const;
 
 private:
-    [[nodiscard]] bool step_image(int delta);
     /// What the item playing has for its theme's tokens, into ``scene_extras_``.
     void sync_values(const StackBuildContext& ctx);
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;

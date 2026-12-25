@@ -190,17 +190,15 @@ struct SceneImageMedia {
     [[nodiscard]] bool operator==(const SceneImageMedia&) const noexcept = default;
 };
 
-/// A field added here is one render's ``same_but_objects`` (fade.cpp) has to be
-/// told of: whether a change to it is new content. It does not compile until
-/// then.
+/// Which video plays and where. Its clock (position, playing) is not here: the
+/// picture arrives on its own as the player makes it, so a change of anything
+/// here is new content.
 struct SceneVideoMedia {
     /// The source its pictures and clock come by: the player of this one
     /// item (``content_video_key``), whatever else shows the same file.
     std::string source;
     std::string url;
     bool loop = false;
-    bool autoplay = true;
-    double position_sec = 0.0;
     SceneMediaArea area;
 
     [[nodiscard]] bool operator==(const SceneVideoMedia&) const noexcept = default;
@@ -231,7 +229,6 @@ struct SceneWebMedia {
 struct SceneLiveMedia {
     /// ``model::live_source_key``: ``ndi:HOST (Camera 1)``.
     std::string source;
-    std::string name;
     SceneMediaArea area;
     /// When set, its picture and the black behind it are not painted once its
     /// signal is lost (the theme's ``LiveSignalLoss::Clear``); otherwise its

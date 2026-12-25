@@ -1606,7 +1606,7 @@ TEST_CASE("A live source's frame takes what it shows once lost from its media th
         in.outputs = {output};
         const auto built = build_slides(in, measurer);
         seventhslide::scene::SceneExtras extras;
-        extras.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM", .name = "CAM"};
+        extras.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM"};
         return build_scene_frame({built.outputs[0], SceneMode::Live, 1920, 1080, 0, extras});
     };
 
