@@ -154,8 +154,8 @@ signals:
     void closeRequested(const QString& destination_id);
     /// A desktop window was moved or resized (OutputWindow::placeChanged).
     void windowPlaceChanged(const QString& destination_id, QRect geometry);
-    /// What ``destination_id``'s sink reports changed on its own.
-    void sinkStatusChanged(const QString& destination_id);
+    /// What a destination's sink reports changed on its own.
+    void sinkStatusChanged();
     /// ``source_period`` changed.
     void sourcePeriodChanged();
 
