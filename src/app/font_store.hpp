@@ -103,7 +103,8 @@ public:
     [[nodiscard]] std::optional<std::vector<std::string>> bundled_to_take();
     /// Write the shipped ``families``' faces to ``media_root``'s fonts, as
     /// ``check_and_write`` does a file's, each in the family its folder names.
-    /// From any thread.
+    /// What it cannot write it says in ``error``; anything thrown is the
+    /// caller's to catch. From any thread.
     [[nodiscard]] static Checked write_bundled(const std::vector<std::string>& families,
                                                const std::filesystem::path& media_root);
     /// Put ``write_bundled``'s faces in the library, and note it has had its copy.
@@ -112,14 +113,12 @@ public:
     // ---- For tests ----------------------------------------------------
     /// ``check_and_write`` and ``add_checked`` in one.
     [[nodiscard]] Added import_file(const std::filesystem::path& path);
-    /// ``bundled_to_take``, ``write_bundled`` and ``take_bundled`` in one.
-    /// ``faces`` is what was copied.
-    [[nodiscard]] Added take_bundled();
 
 private:
     [[nodiscard]] static Checked write_faces(std::vector<fonts::FontFileFace> faces,
                                              const std::filesystem::path& folder);
-    [[nodiscard]] std::string remove_rows(const std::vector<db::LibraryFont>& rows);
+    /// Take ``rows`` out, all or none, then their files. Throws when it cannot.
+    void remove_rows(const std::vector<db::LibraryFont>& rows);
 
     db::Database& db_;
     db::FontRepository fonts_;
