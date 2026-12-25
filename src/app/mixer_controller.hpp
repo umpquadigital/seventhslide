@@ -32,8 +32,6 @@
 #include <QObject>
 #include <QString>
 
-#include <memory>
-#include <string>
 #include <string_view>
 
 class QTimer;
@@ -127,8 +125,8 @@ private:
     /// The setup, when it keeps the show's mixer.
     [[nodiscard]] IShowSetup* kept_in() const;
     void schedule_save();
-    /// Write the show's mixer; false (reported) on failure.
-    bool save_now();
+    /// Write the show's mixer; a failure is reported.
+    void save_now();
 
     const session::Session& session_;
     audio::Mixer& mixer_;
