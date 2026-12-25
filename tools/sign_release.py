@@ -48,15 +48,13 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
 
+from release_version import TAG
+
 SUMS = "SHA2-256SUMS"
-VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?"
-TAG = re.compile(rf"^v({VERSION})$")
-VERSION_ONLY = re.compile(rf"^{VERSION}$")
 # An Ed25519 public key in DER (SubjectPublicKeyInfo): these 12 bytes, then the key.
 SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
@@ -174,7 +172,7 @@ def check_minisign_signature(key: ReleaseKey, data: bytes, text: str, comment: s
 
 def sign_file(key: ReleaseKey, version: str, path: pathlib.Path, gpg_key: str | None) -> list[pathlib.Path]:
     """Write ``path``.sig (and ``path``.asc with ``gpg_key``) and check them."""
-    if not VERSION_ONLY.match(version):
+    if not TAG.match(f"v{version}"):
         raise Failure(f"{version!r} is not a version: 1.3.0 or 1.3.0-beta.2")
     data = path.read_bytes()
     comment = f"SeventhSlide {version}"  # the words the app expects
@@ -203,8 +201,7 @@ def listed_names(sums: str) -> set[str]:
 
 
 def release(key: ReleaseKey, tag: str, gpg_key: str, repo: str | None) -> None:
-    match = TAG.match(tag)
-    if not match:
+    if not TAG.match(tag):
         raise Failure(f"tag {tag!r} is not v1.2.3 or v1.2.3-label")
     where = ["--repo", repo] if repo else []
     shown = json.loads(run(["gh", "release", "view", tag, "--json", "isDraft,assets", *where]))
@@ -226,7 +223,7 @@ def release(key: ReleaseKey, tag: str, gpg_key: str, repo: str | None) -> None:
         if unlisted or missing:
             raise Failure(f"{SUMS} does not list the release's files: not listed "
                           f"{sorted(unlisted)}, listed but not there {sorted(missing)}")
-        made = sign_file(key, match.group(1), sums, gpg_key)
+        made = sign_file(key, tag[1:], sums, gpg_key)
         run(["gh", "release", "upload", tag, *[str(path) for path in made], *where])
     print(f"{tag}: {SUMS} signed and its signatures uploaded. Publish the draft on GitHub.")
 
