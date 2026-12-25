@@ -13,6 +13,7 @@
 #include "rundown_adds.hpp"
 #include "fake_ffmpeg.hpp"
 #include "fake_tool.hpp"
+#include "file_test_helpers.hpp"
 #include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
@@ -30,7 +31,6 @@
 #include <QVariantMap>
 
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -47,8 +47,10 @@ using seventhslide::test::answer_encoders;
 using seventhslide::test::any_staging;
 using seventhslide::test::encoder_listing;
 using seventhslide::test::need_fake_tool;
+using seventhslide::test::read_file;
 using seventhslide::test::wait_for_import;
 using seventhslide::test::wait_for_reply;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -101,7 +103,7 @@ struct Library {
     {
         facade.tools()->set_search(fake_tools(dir.path / "bin", ffmpeg_body, encoders));
         const fs::path src = dir.path / "clip.mp4";
-        std::ofstream{src} << "source bytes";
+        write_file(src, "source bytes");
         clip = one_file(wait_for_import(
             *facade.media(),
             facade.media()->import_files(MediaKind::Video,
@@ -149,10 +151,7 @@ TEST_CASE("A conversion lands beside its source, titled by what changed", "[app]
     // The source is untouched, and nothing is left half made.
     REQUIRE(repo.get_file(MediaKind::Video, lib.clip).has_value());
     CHECK(fs::exists(lib.videos() / lib.clip));
-    std::ifstream in{lib.videos() / made};
-    std::string bytes;
-    in >> bytes;
-    CHECK(bytes == "converted");
+    CHECK(read_file(lib.videos() / made) == "converted");
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK(lib.facade.media()->browser(MediaKind::Video)->rowCount() == 2);
     CHECK(lib.facade.convert()->jobs().isEmpty());
@@ -335,7 +334,7 @@ TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][co
     // standing until then.
     const fs::path answer = lib.dir.path / "bin" / "answer";
     need_fake_tool(lib.dir.path / "bin", "ffmpeg", "cat '" + answer.generic_string() + "'\n");
-    std::ofstream{answer, std::ios::binary} << encoder_listing({"libwebp"});
+    write_file(answer, encoder_listing({"libwebp"}));
     open();
     CHECK(convert.reading_encoders());
     CHECK(convert.missing_encoders() == QStringList{"libx264", "libx265"});
@@ -374,9 +373,7 @@ TEST_CASE("Automatic is made with an encoder ffmpeg has", "[app][convert]")
     const std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("mp4")},
                                                    {QStringLiteral("height"), 720}},
                                                   false));
-    std::ifstream in{lib.videos() / made};
-    std::string args;
-    std::getline(in, args);
+    const std::string args = read_file(lib.videos() / made);
     CHECK(args.find("-c:v libsvtav1") != std::string::npos);
     CHECK(args.find("libx264") == std::string::npos);
     CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, made)->title()

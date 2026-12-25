@@ -5,6 +5,7 @@
 #include "session_facade_fixture.hpp"
 #include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "library_models.hpp"
 #include "refusals.hpp"
 #include "row_signals.hpp"
@@ -85,8 +86,7 @@ QStringList song_list(const SongListModel& songs)
 std::filesystem::path unreadable_pro(const std::filesystem::path& dir)
 {
     const auto file = dir / "Sunday.pro";
-    std::ofstream out(file, std::ios::binary);
-    out.write("\x0a\x05hi\0\x12", 6);
+    seventhslide::test::write_file(file, std::string("\x0a\x05hi\0\x12", 6));
     return file;
 }
 
@@ -1261,7 +1261,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
 
     // A file with no verse says so, and adds nothing.
     const auto empty = dir.path / "empty.xml";
-    std::ofstream(empty) << "<XMLBIBLE biblename=\"Empty\"></XMLBIBLE>";
+    seventhslide::test::write_file(empty, "<XMLBIBLE biblename=\"Empty\"></XMLBIBLE>");
     const auto none = import_bible(*library, QString::fromStdString(empty.string()));
     CHECK(none.contains(QStringLiteral("error")));
     CHECK(library->bibles()->rowCount() == 1);
@@ -1276,9 +1276,8 @@ TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone"
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    std::filesystem::create_directories(tmp / "videos");
     facade.set_media_root(tmp);
-    std::ofstream(tmp / "videos" / "a1b2.mp4") << "v";
+    seventhslide::test::write_file(tmp / "videos" / "a1b2.mp4", "v");
     facade.media_repo()->upsert_file(MediaKind::Video, "a1b2.mp4", "clip.mp4");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
@@ -1310,8 +1309,7 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
     MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
     facade.set_media_root(tmp_dir.path);
-    std::filesystem::create_directories(tmp_dir.path / "videos");
-    std::ofstream(tmp_dir.path / "videos" / "77c1.mp4") << "v";
+    seventhslide::test::write_file(tmp_dir.path / "videos" / "77c1.mp4", "v");
     auto* repo = facade.media_repo();
     repo->upsert_file(MediaKind::Image, "3f2a.png", "Sunrise.png");
     repo->upsert_file(MediaKind::Video, "77c1.mp4", "Countdown.mp4");

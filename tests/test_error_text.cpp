@@ -9,11 +9,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <filesystem>
-#include <fstream>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -80,7 +80,7 @@ TEST_CASE("A database's refusal is said plainly, its own words kept for the log"
     SECTION("a file that is not a database")
     {
         const seventhslide::test::TempDir dir;
-        std::ofstream(dir.path / "notes.db") << std::string(4096, 'x');
+        seventhslide::test::write_file(dir.path / "notes.db", std::string(4096, 'x'));
         const auto ex = refused([&] { (void)Database::open_file(dir.path / "notes.db"); });
         CHECK(ex.code() == 26);  // SQLITE_NOTADB
         CHECK(message_for_people(ex) == "The library's database file is damaged.");

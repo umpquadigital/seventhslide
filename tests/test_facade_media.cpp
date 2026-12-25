@@ -1,5 +1,6 @@
 // Image and video libraries through the facade (MediaController).
 
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
@@ -15,7 +16,6 @@
 #include <QSignalSpy>
 
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <system_error>
 #include <thread>
@@ -25,6 +25,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::write_file;
 namespace refusal = seventhslide::app::refusal;
 
 TEST_CASE("An image folder goes into a service as its images, one by one", "[app]")
@@ -224,21 +225,16 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
 
     const seventhslide::test::TempDir tmp;
     const auto& root = tmp.path;
-    std::filesystem::create_directories(root / "videos");
-    {
-        std::ofstream(root / "videos" / "a.mp4") << "x";
-        std::ofstream(root / "videos" / "b.mp4") << "y";
-        std::ofstream(root / "videos" / "loose.mp4") << "z";
-    }
     facade.set_media_root(root);
 
     using seventhslide::db::MediaKind;
     // Registered under the names they have.
     for (const auto* name : {"a.mp4", "b.mp4", "loose.mp4"}) {
+        write_file(root / "videos" / name, name);
         facade.media_repo()->upsert_file(MediaKind::Video, name, name);
     }
     // In the folder but never imported: not the library's.
-    std::ofstream(root / "videos" / "dropped.mp4") << "d";
+    write_file(root / "videos" / "dropped.mp4", "d");
     const auto folder_id = facade.media_repo()->folders(MediaKind::Video).create("Clips");
     (void)facade.media_repo()->add_folder_item(MediaKind::Video, folder_id, "a.mp4");
     (void)facade.media_repo()->add_folder_item(MediaKind::Video, folder_id, "b.mp4");
@@ -262,16 +258,14 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     const seventhslide::test::TempDir tmp;
     const auto& root = tmp.path;
     const auto audio = root / "audio";
-    std::filesystem::create_directories(audio);
-    for (const auto* name : {"a.mp3", "b.wav", "c.flac", "loose.flac", "notes.txt"}) {
-        std::ofstream(audio / name) << name;
-    }
     facade.set_media_root(root);
 
     using seventhslide::db::MediaKind;
     // Registered under the names they have. notes.txt sits in the folder but
     // was never imported.
+    write_file(audio / "notes.txt", "notes");
     for (const auto* name : {"a.mp3", "b.wav", "c.flac", "loose.flac"}) {
+        write_file(audio / name, name);
         facade.media_repo()->upsert_file(MediaKind::Audio, name, name);
     }
     auto& media = *facade.media();
@@ -433,9 +427,8 @@ TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[ap
     const auto root = tmp.path / "media";
     const auto inside = root / "images" / "in.png";
     const auto outside = tmp.path / "outside.png";
-    std::filesystem::create_directories(inside.parent_path());
-    std::ofstream(inside, std::ios::binary) << "x";
-    std::ofstream(outside, std::ios::binary) << "x";
+    write_file(inside, "x");
+    write_file(outside, "x");
     SessionFacade facade;
     facade.set_media_root(root);
     REQUIRE(facade.open_memory_database());
@@ -567,7 +560,7 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
     using seventhslide::db::MediaKind;
     const auto videos = facade.media_root() / "videos";
     seventhslide::test::copy_video("solid_3366cc_64x36.mp4", videos / "real.mp4");
-    std::ofstream(videos / "junk.mp4") << "not a video";
+    write_file(videos / "junk.mp4", "not a video");
     facade.media_repo()->upsert_file(MediaKind::Video, "real.mp4", "Real");
     facade.media_repo()->upsert_file(MediaKind::Video, "junk.mp4", "Junk");
     facade.refresh_library();
@@ -700,9 +693,8 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
     // Not created yet: nothing resolves, and nothing is remembered for later.
     REQUIRE(library.resolve_media_path("images", "a.png").empty());
 
-    std::filesystem::create_directories(root / "images");
-    std::ofstream(root / "images" / "a.png") << "x";
-    std::ofstream(dir.path / "outside.png") << "x";
+    write_file(root / "images" / "a.png", "x");
+    write_file(dir.path / "outside.png", "x");
     std::error_code ec;
     std::filesystem::create_symlink(dir.path / "outside.png", root / "images" / "link.png", ec);
     const bool linked = !ec;
@@ -726,10 +718,9 @@ TEST_CASE("Media files resolve by name inside the media folder only", "[app][med
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto root = dir.path / "media";
-    std::filesystem::create_directories(root / "videos");
     const auto video = root / "videos" / "Café Intro (1).mp4";
-    std::ofstream(video) << "x";
-    std::ofstream(dir.path / "outside.mp4") << "x";
+    write_file(video, "x");
+    write_file(dir.path / "outside.mp4", "x");
 
     SessionFacade facade;
     facade.set_media_root(root);

@@ -11,6 +11,7 @@
 
 #include "app_updater.hpp"
 #include "file_test_helpers.hpp"
+#include "fixture_files.hpp"
 #include "http_stub.hpp"
 #include "signed_release.hpp"
 #include "test_qt_app.hpp"
@@ -41,10 +42,14 @@ namespace fs = std::filesystem;
 using seventhslide::app::AppUpdater;
 using seventhslide::update::parse_version;
 using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
 const std::string k_deb = "seventhslide-ubuntu-24.04-amd64.deb";
+
+/// GitHub's reply to a check, as saved.
+const fs::path k_releases = seventhslide::test::fixtures_dir("updates") / "releases.json";
 
 /// The packages of each release in fixtures/updates/releases.json.
 const std::vector<std::string> k_packages = {
@@ -70,6 +75,11 @@ std::vector<std::pair<std::string, std::string>> digests(const std::string& tag,
     return out;
 }
 
+QUrl file_url(const fs::path& path)
+{
+    return QUrl::fromLocalFile(QString::fromStdString(path.string()));
+}
+
 QUrl folder_url(const fs::path& dir)
 {
     return QUrl::fromLocalFile(QString::fromStdString(dir.string()) + QStringLiteral("/"));
@@ -88,10 +98,7 @@ struct Fixture {
         }
         updater.set_build(*parse_version(running), std::move(package));
         updater.set_release_key(release_key.key());
-        updater.set_releases_url(QUrl::fromLocalFile(
-            QString::fromStdString((fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates"
-                                    / "releases.json")
-                                       .string())));
+        updater.set_releases_url(file_url(k_releases));
         updater.set_download_base(folder_url(tmp.path / "release"));
         updater.set_download_dir(tmp.path / "updates");
         // The releases a check could offer, signed as the owner signs them.
@@ -132,18 +139,14 @@ struct Fixture {
     /// Release ``tag``'s folder serves ``content`` as ``name``.
     void publish(const std::string& tag, const std::string& name, const std::string& content)
     {
-        fs::create_directories(tmp.path / "release" / tag);
-        std::ofstream{tmp.path / "release" / tag / name, std::ios::binary} << content;
+        write_file(tmp.path / "release" / tag / name, content);
     }
 
     /// Read the releases from ``json``, written to a file.
     void list(const std::string& json)
     {
-        {
-            std::ofstream{tmp.path / "list.json"} << json;
-        }
-        updater.set_releases_url(
-            QUrl::fromLocalFile(QString::fromStdString((tmp.path / "list.json").string())));
+        write_file(tmp.path / "list.json", json);
+        updater.set_releases_url(file_url(tmp.path / "list.json"));
     }
 };
 
@@ -236,18 +239,13 @@ TEST_CASE("A check that fails says so and keeps what was known", "[app-updater]"
     Fixture f;
     REQUIRE(f.check().first);
 
-    f.updater.set_releases_url(QUrl::fromLocalFile(
-        QString::fromStdString((f.tmp.path / "missing.json").string())));
+    f.updater.set_releases_url(file_url(f.tmp.path / "missing.json"));
     auto [ok, message] = f.check();
     CHECK_FALSE(ok);
     CHECK(message.startsWith(QStringLiteral("Could not reach GitHub")));
     CHECK(f.updater.available());
 
-    {
-        std::ofstream{f.tmp.path / "limit.json"} << R"({"message": "API rate limit exceeded"})";
-    }
-    f.updater.set_releases_url(QUrl::fromLocalFile(
-        QString::fromStdString((f.tmp.path / "limit.json").string())));
+    f.list(R"({"message": "API rate limit exceeded"})");
     std::tie(ok, message) = f.check();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("could not be read")));
@@ -305,8 +303,7 @@ TEST_CASE("A download that does not match its digest is not kept", "[app-updater
     Fixture f;
     REQUIRE(f.check().first);
     // An earlier download's leftovers go as the next one starts.
-    fs::create_directories(f.tmp.path / "updates");
-    std::ofstream{f.tmp.path / "updates" / "old.deb"} << "old";
+    write_file(f.tmp.path / "updates" / "old.deb", "old");
 
     f.publish("v1.3.1", k_deb, "something else");
     const auto [ok, message] = f.download();
@@ -460,9 +457,7 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
     f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     REQUIRE(f.download().first);
     // Changed where it waits.
-    {
-        std::ofstream{f.tmp.path / "updates" / k_deb, std::ios::binary} << "something else";
-    }
+    write_file(f.tmp.path / "updates" / k_deb, "something else");
     f.updater.install();
     // Read again off the window's thread, busy meanwhile.
     CHECK(f.updater.busy());
@@ -478,11 +473,8 @@ TEST_CASE("Starting removes what an earlier run downloaded", "[app-updater]")
 {
     Fixture f;
     QSettings().setValue(QStringLiteral("updates/autoCheck"), false);
-    fs::create_directories(f.tmp.path / "updates");
-    {
-        std::ofstream{f.tmp.path / "updates" / k_deb} << "old";
-        std::ofstream{f.tmp.path / "updates" / (k_deb + ".part")} << "half";
-    }
+    write_file(f.tmp.path / "updates" / k_deb, "old");
+    write_file(f.tmp.path / "updates" / (k_deb + ".part"), "half");
     f.updater.start(std::chrono::hours(1));
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
@@ -581,8 +573,7 @@ TEST_CASE("A check that gets no answer gives up", "[app-updater]")
     CHECK(message.startsWith(QStringLiteral("Could not reach GitHub")));
 
     // Nor do its checksums.
-    f.updater.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
-        (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json").string())));
+    f.updater.set_releases_url(file_url(k_releases));
     f.updater.set_download_base(github.url());
     const auto [ok2, message2] = f.check();
     CHECK_FALSE(ok2);

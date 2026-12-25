@@ -3,6 +3,7 @@
 // which a release's checksums carry.
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "signed_release.hpp"
 #include "test_temp_dir.hpp"
 
@@ -12,7 +13,6 @@
 #include <seventhslide/crypto/signing.hpp>
 
 #include <atomic>
-#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -38,10 +38,8 @@ TEST_CASE("A file's SHA-256 is read from the file, and a missing file has none",
     // More than one piece of the read, so the pieces are joined.
     std::string big(200 * 1024, 'x');
     big[100] = 'y';
-    {
-        std::ofstream{tmp.path / "big.bin", std::ios::binary} << big;
-        std::ofstream{tmp.path / "empty.bin", std::ios::binary};
-    }
+    seventhslide::test::write_file(tmp.path / "big.bin", big);
+    seventhslide::test::write_file(tmp.path / "empty.bin", "");
     CHECK(sha256_hex_of_file(tmp.path / "big.bin") == sha256_hex(big));
     CHECK(sha256_hex_of_file(tmp.path / "empty.bin")
           == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");

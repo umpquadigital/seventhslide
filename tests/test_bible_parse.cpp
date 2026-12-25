@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "test_temp_dir.hpp"
 
@@ -12,7 +13,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,6 +29,7 @@ namespace {
 
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
+using seventhslide::test::write_file;
 
 void require_bible_matches_golden(const std::string& stem)
 {
@@ -93,10 +94,7 @@ TEST_CASE("A Bible file larger than any Bible is refused unread", "[parse][bible
 {
     const seventhslide::test::TempDir tmp;
     const auto path = tmp.path / "large.xml";
-    {
-        std::ofstream out(path, std::ios::binary);
-        out << "<XMLBIBLE/>";
-    }
+    write_file(path, "<XMLBIBLE/>");
     std::filesystem::resize_file(path, seventhslide::parse::k_max_bible_file_bytes + 1);
     REQUIRE_THROWS_WITH(parse_bible_file(path), ContainsSubstring("larger than any Bible"));
 }
@@ -134,10 +132,7 @@ TEST_CASE("parse_bible_file OSIS with no osisText has no verses", "[parse][bible
 {
     const seventhslide::test::TempDir tmp;
     const auto path = tmp.path / "empty_osis.xml";
-    {
-        std::ofstream out(path, std::ios::binary);
-        out << R"(<osis><header><work><title>Lost</title></work></header></osis>)";
-    }
+    write_file(path, "<osis><header><work><title>Lost</title></work></header></osis>");
     const auto parsed = parse_bible_file(path);
     REQUIRE(parsed.name == "Unknown Bible");
     REQUIRE(parsed.copyright.empty());
@@ -161,17 +156,14 @@ TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
     const seventhslide::test::TempDir tmp;
     const auto path = tmp.path / "deep.xml";
     const int extra = seventhslide::parse::k_max_xml_depth - 3;
-    {
-        std::ofstream out(path, std::ios::binary);
-        out << R"(<bible><b n="Genesis"><c n="1"><v n="1">In the beginning)";
-        for (int i = 0; i < extra; ++i) {
-            out << "<x>";
-        }
-        for (int i = 0; i < extra; ++i) {
-            out << "</x>";
-        }
-        out << "</v></c></b></bible>";
+    std::string xml = R"(<bible><b n="Genesis"><c n="1"><v n="1">In the beginning)";
+    for (int i = 0; i < extra; ++i) {
+        xml += "<x>";
     }
+    for (int i = 0; i < extra; ++i) {
+        xml += "</x>";
+    }
+    write_file(path, xml + "</v></c></b></bible>");
     REQUIRE_THROWS_AS(parse_bible_file(path), BibleXmlError);
 }
 
@@ -192,10 +184,7 @@ TEST_CASE("A Bible file that cannot be read is reported in words for people", "[
           == "This file is not a Bible SeventhSlide can read.");
 
     const seventhslide::test::TempDir tmp;
-    {
-        std::ofstream out(tmp.path / "damaged.xml", std::ios::binary);
-        out << "<bible><b n=";
-    }
+    write_file(tmp.path / "damaged.xml", "<bible><b n=");
     CHECK(words_for(tmp.path / "damaged.xml") == "This file is not a Bible SeventhSlide can read.");
     CHECK(words_for(fixtures_dir("bibles") / "no_such_bible.xml") == "SeventhSlide could not open that file.");
 }
