@@ -17,6 +17,7 @@ RowLayout {
         Layout.preferredWidth: Math.min(implicitWidth,
                                         Math.max(0, section.width - section.spacing - section.minRule))
         text: section.title.length ? section.title : qsTr("Section")
+        textFormat: Text.PlainText
         color: Style.textCaption
         font.pixelSize: Style.fontCaption
         font.bold: true

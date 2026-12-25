@@ -667,6 +667,7 @@ Item {
     component Note: Text {
         width: parent ? parent.width : 0
         topPadding: 8
+        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         font.pixelSize: Style.fontSmall
     }

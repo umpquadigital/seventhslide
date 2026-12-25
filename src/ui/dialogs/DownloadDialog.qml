@@ -150,6 +150,7 @@ AppDialog {
         Layout.fillWidth: true
         visible: root.error.length > 0
         text: root.error
+        textFormat: Text.PlainText
         color: Style.textDanger
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap
@@ -172,6 +173,7 @@ AppDialog {
                 Text {
                     Layout.fillWidth: true
                     text: root.info ? root.info.title : ""
+                    textFormat: Text.PlainText
                     color: Style.textStrong
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold
@@ -187,6 +189,7 @@ AppDialog {
                             return qsTr("A playlist of %n item(s)", "", root.info.items || 0)
                         return root.info.uploader || ""
                     }
+                    textFormat: Text.PlainText
                     color: Style.textCaption
                     font.pixelSize: Style.fontSmall
                     elide: Text.ElideRight

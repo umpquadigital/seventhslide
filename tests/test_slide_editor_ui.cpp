@@ -55,6 +55,7 @@
 #include <filesystem>
 #include <functional>
 #include <iterator>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1584,6 +1585,11 @@ TEST_CASE("The Fields window's menus are worked while a box is typed into", "[ui
 TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui][slide-editor][fields]")
 {
     EditorWindow w;
+    seventhslide::model::Song song;
+    song.title = "Hymn";
+    song.songbooks = {{"<b>Hymnal", "1", {}}};
+    REQUIRE(w.facade.song_repo()->insert(song) > 0);
+    w.facade.refresh_library();
     w.open_theme("song");
     CHECK_FALSE(w.control("slideEditorFields")->property("visible").toBool());
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
@@ -1593,11 +1599,9 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     CHECK_FALSE(w.control("fieldsNew")->property("visible").toBool());
 
     QObject* list = w.control("fieldsList");
-    // One row per built-in token.
-    REQUIRE(list->property("count").toInt()
-            == static_cast<int>(
-                seventhslide::theme::token_names(seventhslide::theme::ElementContext::Song, {})
-                    .size()));
+    // One row per built-in token, and per token of a songbook.
+    const auto names = seventhslide::theme::token_names(seventhslide::theme::ElementContext::Song, {"<b>Hymnal"});
+    REQUIRE(list->property("count").toInt() == static_cast<int>(names.size()));
     QQuickItem* row = nullptr;
     REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
     REQUIRE(row != nullptr);
@@ -1615,6 +1619,17 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     REQUIRE(plus->property("enabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(plus, "clicked"));
     CHECK(w.state->property("textEditDraft").toString().contains(QStringLiteral("{song-title}")));
+
+    // A songbook's token shows the book's name as it is written.
+    const auto book = std::ranges::find_if(
+        names, [](const std::string& name) { return name.find("<b>Hymnal") != std::string::npos; });
+    REQUIRE(book != names.end());
+    const auto index = static_cast<int>(book - names.begin());
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
+    auto* view = qobject_cast<QQuickItem*>(list);
+    REQUIRE(view != nullptr);
+    CHECK(seventhslide::test::marks_as_written(seventhslide::test::row_of(view, index))
+          == QStringList{QString::fromStdString(*book)});
 }
 
 TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-editor][fields]")

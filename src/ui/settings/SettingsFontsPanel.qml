@@ -221,6 +221,7 @@ Item {
                             anchors.rightMargin: 10
                             y: 6
                             text: String(faceRow.modelData.style)
+                            textFormat: Text.PlainText
                             color: faceRow.selected ? Style.textSoft : Style.textCaption
                             font.pixelSize: Style.fontSmall
                             elide: Text.ElideRight
@@ -277,6 +278,7 @@ Item {
                                 width: parent.width - parent.leftPadding - parent.rightPadding
                                 wrapMode: Text.WordWrap
                                 text: qsTr("No font for %1").arg(panel.family ? String(panel.family.name) : "")
+                                textFormat: Text.PlainText
                                 color: Style.text
                                 font.pixelSize: Style.fontUi
                                 font.bold: true

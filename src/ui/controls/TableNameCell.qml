@@ -27,6 +27,7 @@ Item {
         Text {
             width: parent.width
             text: cell.text
+            textFormat: Text.PlainText
             color: cell.selected && !cell.live ? Style.textStrong : Style.text
             font.pixelSize: Style.fontBody
             font.weight: cell.selected ? Font.DemiBold : Font.Normal

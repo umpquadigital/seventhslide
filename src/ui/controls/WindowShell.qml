@@ -286,6 +286,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: shell.errorText.length ? shell.errorText : shell.note
+                    textFormat: Text.PlainText
                     color: shell.errorText.length ? Style.textDanger : Style.textHint
                     font.pixelSize: Style.fontBody
                     elide: Text.ElideRight

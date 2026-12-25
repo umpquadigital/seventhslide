@@ -8,6 +8,8 @@ import QtQuick
 Text {
     id: label
 
+    textFormat: Text.PlainText
+
     FontMetrics {
         id: metrics
         font: label.font

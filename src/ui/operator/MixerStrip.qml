@@ -49,6 +49,7 @@ MixerChannel {
                 width: Math.min(implicitWidth, heading.width - 10
                                 - (glyph.visible ? glyph.width + parent.spacing : 0))
                 text: strip.name
+                textFormat: Text.PlainText
                 color: Style.cardLabel
                 font.pixelSize: Style.fontSmall
                 font.bold: true

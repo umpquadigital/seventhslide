@@ -383,6 +383,7 @@ Flickable {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, 113)
                     text: tag.row ? tag.row.name : ""
+                    textFormat: Text.PlainText
                     color: words.ink
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold

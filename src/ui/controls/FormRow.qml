@@ -38,6 +38,7 @@ Item {
         Text {
             width: parent.width
             text: row.label
+            textFormat: Text.PlainText
             color: Style.text
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
@@ -46,6 +47,7 @@ Item {
             width: parent.width
             visible: row.hint.length > 0
             text: row.hint
+            textFormat: Text.PlainText
             color: row.hintInk
             font.pixelSize: Style.fontSmall
             wrapMode: Text.WordWrap

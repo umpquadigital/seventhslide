@@ -41,6 +41,7 @@ MixerChannel {
             x: glyph.visible ? glyph.width + 5 : 0
             width: level.x - 8 - x
             text: row.name
+            textFormat: Text.PlainText
             color: Style.cardLabel
             font.pixelSize: Style.fontSmall
             font.bold: true

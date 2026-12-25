@@ -173,6 +173,7 @@ ModalWindow {
             text: songEditState.chipDragActive
                   ? songEditState.chipLabel(songEditState.chipDragCode)
                   : songEditState.verseDragCode
+            textFormat: Text.PlainText
             color: SongText.isThemeCode(songEditState.chipDragCode) ? Style.chipThemeInk
                  : (SongText.isTitleCode(songEditState.chipDragCode) ? Style.chipTitleInk : Style.chipVerseInk)
             font.pixelSize: Style.fontSmall

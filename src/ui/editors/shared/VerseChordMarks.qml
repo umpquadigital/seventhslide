@@ -82,6 +82,7 @@ Item {
             x: Number(modelData.labelX) || 0
             y: Math.max(0, (Number(modelData.y) || 0) - implicitHeight - 2)
             text: String(modelData.label || "")
+            textFormat: Text.PlainText
             color: Qt.lighter(String(modelData.color), 1.35)
             font: labelMetrics.font
         }

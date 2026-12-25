@@ -306,6 +306,7 @@ Rectangle {
             visible: root.scheduled && root.runRefusal.length > 0
             wrapMode: Text.WordWrap
             text: root.runRefusal
+            textFormat: Text.PlainText
             color: Style.textWarning
             font.pixelSize: Style.fontSmall
         }

@@ -268,6 +268,7 @@ LibraryTab {
                 Text {
                     width: parent.width
                     text: row.name
+                    textFormat: Text.PlainText
                     color: row.selected ? Style.textStrong : Style.textBright
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold
@@ -277,6 +278,7 @@ LibraryTab {
                     width: parent.width
                     text: [row.kindLabel, row.detail]
                           .filter(t => t.length).join(", ")
+                    textFormat: Text.PlainText
                     color: row.selected ? Style.textSoft : Style.textCaption
                     font.pixelSize: Style.fontSmall
                     elide: Text.ElideRight

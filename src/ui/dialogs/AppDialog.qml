@@ -175,6 +175,7 @@ Item {
                         Layout.fillWidth: true
                         visible: root.title.length > 0
                         text: root.title
+                        textFormat: Text.PlainText
                         color: Style.dialogTitle
                         font.pixelSize: Style.fontTitle
                         font.bold: true

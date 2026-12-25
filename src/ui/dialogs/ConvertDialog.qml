@@ -400,6 +400,7 @@ AppDialog {
                                  : root.kind === "audio" ? qsTr("%n audio file(s)", "", n)
                                  : qsTr("%n image(s)", "", n)
                         }
+                        textFormat: Text.PlainText
                         color: Style.textStrong
                         font.pixelSize: Style.fontBody
                         font.weight: Font.DemiBold
@@ -441,6 +442,7 @@ AppDialog {
                                 return qsTr("Could not be read: %1").arg(root.probeError)
                             return ""
                         }
+                        textFormat: Text.PlainText
                         color: root.probeError.length ? Style.textDanger : Style.textCaption
                         font.pixelSize: Style.fontSmall
                         wrapMode: Text.Wrap
@@ -516,6 +518,7 @@ AppDialog {
         visible: text.length > 0
         text: root.refusal.length ? root.refusal
               : root.readingEncoders && !root.probing ? qsTr("Checking what ffmpeg can make…") : ""
+        textFormat: Text.PlainText
         color: root.refusal.length ? Style.textDanger : Style.textCaption
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap
@@ -724,6 +727,7 @@ AppDialog {
         Layout.topMargin: 2
         visible: !root.single && root.autoTitle.length > 0
         text: qsTr("Each is named for what changed, like “%1”.").arg(root.autoTitle)
+        textFormat: Text.PlainText
         color: Style.textCaption
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap

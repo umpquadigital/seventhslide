@@ -52,6 +52,7 @@ AppDialog {
                         Text {
                             Layout.fillWidth: true
                             text: resultRow.modelData.file
+                            textFormat: Text.PlainText
                             color: Style.text
                             font.pixelSize: Style.fontBody
                             elide: Text.ElideMiddle
@@ -61,6 +62,7 @@ AppDialog {
                             horizontalAlignment: Text.AlignRight
                             wrapMode: Text.WordWrap
                             text: resultRow.modelData.text
+                            textFormat: Text.PlainText
                             color: resultRow.modelData.ok ? Style.textCaption : Style.textWarning
                             font.pixelSize: Style.fontSmall
                         }
@@ -74,6 +76,7 @@ AppDialog {
         visible: root.note.length > 0
         wrapMode: Text.WordWrap
         text: root.note
+        textFormat: Text.PlainText
         color: Style.textWarning
         font.pixelSize: Style.fontSmall
     }

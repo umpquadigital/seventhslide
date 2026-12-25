@@ -452,6 +452,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 12
                         text: dialog.errorText.length ? dialog.errorText : dialog.statusMessage
+                        textFormat: Text.PlainText
                         color: dialog.errorText.length ? Style.btnDangerInk : Style.textMuted
                         font.pixelSize: Style.fontSmall
                         elide: Text.ElideRight

@@ -17,6 +17,7 @@
 #include <QQuickWindow>
 #include <QSizeF>
 #include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QVariant>
 #include <QWheelEvent>
@@ -104,6 +105,22 @@ inline QList<QQuickItem*> visible_items_of(QQuickItem* root, const char* type)
             out.push_back(item);
         }
         out += visible_items_of(item, type);
+    }
+    return out;
+}
+
+/// The visible texts under ``root`` that hold a "<b>", each checked to show it
+/// as written rather than read it as markup.
+inline QStringList marks_as_written(QQuickItem* root)
+{
+    QStringList out;
+    for (const QQuickItem* words : visible_items_of(root, "QQuickText")) {
+        const QString text = words->property("text").toString();
+        if (text.contains(QStringLiteral("<b>"))) {
+            INFO(text.toStdString());
+            CHECK(words->property("textFormat").toInt() == Qt::PlainText);
+            out << text;
+        }
     }
     return out;
 }

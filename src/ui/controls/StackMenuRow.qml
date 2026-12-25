@@ -50,6 +50,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text: row.label
+            textFormat: Text.PlainText
             color: row.chosen ? Style.textOnAccent : Style.text
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight

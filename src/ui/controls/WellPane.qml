@@ -77,6 +77,7 @@ Item {
                     visible: pane.title.length > 0
                     Layout.fillWidth: true
                     text: pane.title
+                    textFormat: Text.PlainText
                     color: pane.titleInk
                     font.pixelSize: Style.fontBody
                     font.bold: true

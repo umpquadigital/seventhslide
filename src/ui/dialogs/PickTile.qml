@@ -52,6 +52,7 @@ Rectangle {
             Text {
                 width: parent.width
                 text: tile.name
+                textFormat: Text.PlainText
                 color: tile.nameInk
                 font.pixelSize: Style.fontBody
                 font.weight: Font.DemiBold

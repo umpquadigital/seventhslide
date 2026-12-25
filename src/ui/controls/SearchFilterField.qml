@@ -131,6 +131,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 90)
                 text: field.filterLabel
+                textFormat: Text.PlainText
                 color: Style.onInk
                 font.pixelSize: Style.fontBody
                 elide: Text.ElideRight

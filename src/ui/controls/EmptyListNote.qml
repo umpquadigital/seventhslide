@@ -26,6 +26,7 @@ Column {
         wrapMode: Text.WordWrap
         visible: note.hint.length > 0
         text: note.hint
+        textFormat: Text.PlainText
         color: Style.textCaption
         font.pixelSize: Style.fontBody
     }

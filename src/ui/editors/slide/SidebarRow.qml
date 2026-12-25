@@ -32,6 +32,7 @@ Rectangle {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: row.label
+        textFormat: Text.PlainText
         color: Style.text
         font.pixelSize: Style.fontBody
         elide: Text.ElideRight

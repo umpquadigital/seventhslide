@@ -167,6 +167,7 @@ ColumnLayout {
         Layout.bottomMargin: 3
         visible: addressRow.problem.length > 0
         text: addressRow.problem
+        textFormat: Text.PlainText
         color: Style.textDanger
         font.pixelSize: Style.fontSmall
         wrapMode: Text.Wrap

@@ -114,6 +114,7 @@ Item {
                     return ".."
                 return rowWrap.name
             }
+            textFormat: Text.PlainText
             color: row.selected ? Style.textStrong : Style.text
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight

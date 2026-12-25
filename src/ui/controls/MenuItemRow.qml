@@ -114,6 +114,7 @@ Rectangle {
                 id: labelText
                 Layout.fillWidth: true
                 text: entry.label
+                textFormat: Text.PlainText
                 color: entry._ink
                 font.pixelSize: Style.fontBody
                 elide: Text.ElideRight
@@ -132,6 +133,7 @@ Rectangle {
             Layout.topMargin: entry.detail.length
                               ? Math.max(0, Math.round((labelText.implicitHeight - implicitHeight) / 2)) : 0
             text: entry.shortcut
+            textFormat: Text.PlainText
             color: Style.textFaint
             font.pixelSize: Style.fontSmall
         }

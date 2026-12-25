@@ -219,6 +219,7 @@ LibraryTab {
                 Text {
                     width: parent.width
                     text: songDelegate.title
+                    textFormat: Text.PlainText
                     color: songDelegate.chosen ? Style.textStrong : Style.textBright
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold
@@ -229,6 +230,7 @@ LibraryTab {
                     visible: songDelegate.subtitle.length > 0
                     height: visible ? implicitHeight : 0
                     text: songDelegate.subtitle
+                    textFormat: Text.PlainText
                     color: songDelegate.chosen ? Style.textSoft : Style.textCaption
                     font.pixelSize: Style.fontSmall
                     font.italic: songDelegate.matchedLine.length > 0
