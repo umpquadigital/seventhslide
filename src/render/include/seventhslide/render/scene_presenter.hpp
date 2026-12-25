@@ -45,7 +45,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <functional>
 #include <map>
@@ -135,9 +134,8 @@ public:
     /// changed.
     bool present(scene::SharedSceneFrame frame);
 
-    /// Step any running transition onto the current grid position. True when
-    /// progress moved, so callers know to re-deliver even with no new frame.
-    bool advance();
+    /// Step any running transition onto the current grid position.
+    void advance();
 
     /// A seat for a destination, or a preview, that asks through ``request``
     /// every ``period``.
@@ -213,9 +211,9 @@ public:
     /// Settle any transition in flight, keeping the current frame.
     void settle();
 
-    void set_static_root(std::filesystem::path root);
-    /// Draw pictures from ``cache``, shared with other presenters, rather
-    /// than from a cache of this one's own: one decode serves every output.
+    /// Draw pictures from ``cache``, which other presenters may share: one
+    /// decode then serves every output. A library's pictures need this, as
+    /// only the cache knows their folder.
     void share_image_cache(std::shared_ptr<BackgroundImageCache> cache);
     /// A picture its cache had missed has arrived
     /// (``BackgroundImageCache::forget_missing``, asked of the cache once for
