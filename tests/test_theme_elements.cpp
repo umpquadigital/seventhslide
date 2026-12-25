@@ -159,7 +159,6 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     ElementSet set;
     auto text = make_element(ObjectType::Text, ElementBinding::Static, "te1", {1920, 1080});
     text.object.text = "CCLI License #{-ccli-license}";
-    text.label = "Licence";
     text.visibility.rule = SlideRule::Last;
     text.visibility.count = 3;
     auto body = make_element(ObjectType::Text, ElementBinding::Lyrics, "te2", {1920, 1080});

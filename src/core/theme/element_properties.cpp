@@ -31,15 +31,6 @@ struct Property {
 constexpr Range k_count_range{1, 99};
 
 constexpr std::array k_properties = {
-    Property{"label",
-             [](Element& el, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s) {
-                     return EditResult::fail("expected a label");
-                 }
-                 el.label = std::move(*s);
-                 return EditResult::success();
-             }},
     Property{"rule",
              [](Element& el, const json& v) {
                  const auto rule = pv::named(
@@ -143,7 +134,6 @@ json element_property_ranges(const Element& el)
 json element_property_values(const Element& el)
 {
     json values = freeform::object_property_values(el.object);
-    values["label"] = el.label;
     values["rule"] = std::string(to_string(el.visibility.rule));
     values["count"] = el.visibility.count;
     values["conditions"] = conditions_to_json(el.conditions);

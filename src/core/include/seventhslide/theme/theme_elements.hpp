@@ -272,8 +272,6 @@ struct Element {
     ShowConditions conditions;
     /// It stays up when a blank applies (``object_controls`` says which can).
     bool ignore_blank = false;
-    /// Rail caption. Empty -> derived from binding / type / text.
-    std::string label;
     BodyOptions body;
 
     [[nodiscard]] bool operator==(const Element&) const noexcept = default;

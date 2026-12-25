@@ -204,9 +204,6 @@ void to_json(nlohmann::json& j, const Element& v)
     if (v.binding != ElementBinding::Static) {
         j["binding"] = std::string(to_string(v.binding));
     }
-    if (!v.label.empty()) {
-        j["label"] = v.label;
-    }
     if (v.visibility.rule != SlideRule::All) {
         j["slide_rule"] = std::string(to_string(v.visibility.rule));
         j["slide_count"] = v.visibility.count;
@@ -237,7 +234,6 @@ void from_json(const nlohmann::json& j, Element& v)
     }
     freeform::from_json(j, v.object);
     v.binding = element_binding_from_string(str_or(j, "binding", "static"));
-    v.label = str_or(j, "label");
     v.visibility.rule = slide_rule_from_string(str_or(j, "slide_rule", "all"));
     v.visibility.count = std::clamp(int_or(j, "slide_count", 1), 1, 99);
     if (const auto* stored = seventhslide::json::find(j, "conditions")) {
@@ -579,7 +575,6 @@ ElementSet default_elements(geom::CanvasSize canvas)
 
     Element copyright = text_box("te_copyright", at.copyright, 20, "left");
     copyright.object.z = 20;
-    copyright.label = "Copyright";
     copyright.object.text = std::string(k_default_copyright_template);
     copyright.conditions = when_song_shows_copyright();
     set.song.push_back(copyright);
@@ -593,7 +588,6 @@ ElementSet default_elements(geom::CanvasSize canvas)
 
     Element reference = text_box("te_bible_ref", at.reference, 30, "left");
     reference.object.z = 20;
-    reference.label = "Reference";
     reference.object.text = std::string(k_default_bible_ref_template);
     set.bible.push_back(std::move(reference));
 
