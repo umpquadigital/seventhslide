@@ -325,7 +325,7 @@ GroupList {
             Layout.alignment: Qt.AlignTop
             visible: group.dialog.lyricsMode === "guided"
             size: "control"
-            iconSource: Icons.url("plus", ink)
+            icon: "plus"
             onClicked: {
                 group.panel.clearFieldFocus()
                 addMenu.toggle()

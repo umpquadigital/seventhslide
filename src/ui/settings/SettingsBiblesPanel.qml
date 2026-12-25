@@ -78,7 +78,7 @@ Item {
             AppButton {
                 hint: qsTr("Delete")
                 size: "control"
-                iconSource: Icons.url("trash", ink)
+                icon: "trash"
                 enabled: !!panel.bible
                 onClicked: panel.dialog.beginDeleteBible(panel.bible.id)
             }
@@ -86,7 +86,7 @@ Item {
                 size: "control"
                 primary: true
                 label: panel.dialog.importing ? qsTr("Importing…") : qsTr("Import…")
-                iconSource: Icons.url("import", ink)
+                icon: "import"
                 enabled: !!panel.session && panel.session.ready && !panel.dialog.importing
                 onClicked: panel.dialog.openBibleImport()
             }

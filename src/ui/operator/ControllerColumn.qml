@@ -241,7 +241,7 @@ Rectangle {
                 visible: !root.scheduled
                 size: "compact"
                 label: qsTr("Auto")
-                iconSource: Icons.url("advance", ink)
+                icon: "advance"
                 toggled: root.autoAdvance
                 enabled: !!root.show && root.focusedAdvanceId.length > 0
                 Layout.alignment: Qt.AlignVCenter
@@ -254,7 +254,8 @@ Rectangle {
                 size: "compact"
                 label: qsTr("Run")
                 hint: qsTr("Run schedule")
-                iconSource: Icons.url("play", ink, 2)
+                icon: "play"
+                strokeWidth: 2
                 toggled: root.scheduled && root.show.schedule.running
                 toggledKind: "on"
                 Layout.alignment: Qt.AlignVCenter
@@ -288,7 +289,7 @@ Rectangle {
                 z: 20
                 Layout.alignment: Qt.AlignVCenter
                 toggled: ctrlMenu.visible
-                iconSource: Icons.url("more", ink)
+                icon: "more"
                 onPressed: root.interacted()
                 onClicked: ctrlMenu.toggle()
 

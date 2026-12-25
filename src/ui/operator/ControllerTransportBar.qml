@@ -62,7 +62,7 @@ RowLayout {
             Layout.preferredHeight: 38
             size: "command"
             label: act.label
-            iconSource: act.glyph.length ? Icons.url(act.glyph, ink) : ""
+            icon: act.glyph
             iconAfter: transportBtn.action === "next"
             closeUp: bar.squeezed
             readonly property bool stackToggle: transportBtn.action === "blank"

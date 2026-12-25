@@ -179,7 +179,7 @@ ColumnLayout {
             objectName: "programSettingsButton"
             size: "control"
             hint: qsTr("Settings")
-            iconSource: Icons.url("settings", ink)
+            icon: "settings"
             enabled: page.selected !== null && page.editable
             onClicked: page.settingsAsked(page.selectedId, false)
         }
@@ -187,7 +187,7 @@ ColumnLayout {
             objectName: "programDuplicateButton"
             size: "control"
             hint: qsTr("Duplicate")
-            iconSource: Icons.url("copy", ink)
+            icon: "copy"
             enabled: page.selected !== null && page.editable
             onClicked: page.duplicateSelected()
         }
@@ -195,7 +195,7 @@ ColumnLayout {
             objectName: "programDeleteButton"
             size: "control"
             hint: qsTr("Delete")
-            iconSource: Icons.url("trash", ink)
+            icon: "trash"
             enabled: page.selected !== null && page.editable
             onClicked: page.beginDelete()
         }
@@ -204,7 +204,7 @@ ColumnLayout {
             objectName: "programSendButton"
             size: "control"
             hint: qsTr("Send")
-            iconSource: Icons.url("sendTo", ink)
+            icon: "sendTo"
             visible: page.editable
             enabled: page.selected !== null && page.canSend
             toggled: sendMenu.visible
@@ -240,7 +240,7 @@ ColumnLayout {
             size: "control"
             primary: true
             label: qsTr("New")
-            iconSource: Icons.url("plus", ink)
+            icon: "plus"
             enabled: page.editable
             onClicked: page.createProgram()
         }

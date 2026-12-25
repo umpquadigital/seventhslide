@@ -96,7 +96,7 @@ AppDialog {
             objectName: "actionMoveUp"
             hint: qsTr("Move up")
             size: "control"
-            iconSource: Icons.url("up", ink)
+            icon: "up"
             enabled: root.picked > 0
             onClicked: root.movePicked(-1)
         }
@@ -104,7 +104,7 @@ AppDialog {
             objectName: "actionMoveDown"
             hint: qsTr("Move down")
             size: "control"
-            iconSource: Icons.url("down", ink)
+            icon: "down"
             enabled: root.picked >= 0 && root.picked < root.draft.length - 1
             onClicked: root.movePicked(1)
         }
@@ -113,7 +113,7 @@ AppDialog {
             objectName: "actionDelete"
             hint: qsTr("Delete")
             size: "control"
-            iconSource: Icons.url("trash", ink)
+            icon: "trash"
             enabled: root.picked >= 0
             onClicked: root.removePicked()
         }
@@ -122,7 +122,7 @@ AppDialog {
             size: "control"
             primary: true
             label: qsTr("New")
-            iconSource: Icons.url("plus", ink)
+            icon: "plus"
             onClicked: root.add()
         }
     }
