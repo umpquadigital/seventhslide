@@ -30,13 +30,12 @@ void Runner::set_schedule(std::vector<EntryTiming> timings,
         }
         const auto was = timings_.find(*state.playing);
         const auto now = next.find(*state.playing);
-        const auto row = session_.service_row_of(*state.playing);
-        if (was == timings_.end() || now == next.end() || row < 0
+        if (was == timings_.end() || now == next.end()
+            || session_.service_row_of(*state.playing) < 0
             || was->second.speed_ms == now->second.speed_ms) {
             continue;
         }
-        const auto& type = session_.service_items()[static_cast<std::size_t>(row)].item_type;
-        const auto pace = pacing(type, now->second.speed_ms);
+        const auto pace = pacing(now->second.speed_ms);
         const bool was_on = session_.auto_advance(stack_id).enabled;
         session_.set_auto_advance(stack_id, pace);
         if (was_on != pace.enabled) {
@@ -84,12 +83,12 @@ std::vector<PlanEntry> Runner::plan_entries() const
     return out;
 }
 
-session::AutoAdvanceState Runner::pacing(std::string_view item_type, std::int64_t speed_ms)
+session::AutoAdvanceState Runner::pacing(std::int64_t speed_ms)
 {
     // Each step (or the whole of what has none) shows for the speed; the
     // stack runs out after the last, and that is the end of the turn.
     session::AutoAdvanceState state;
-    state.enabled = speed_ms > 0 && pace_of(item_type).has_value();
+    state.enabled = speed_ms > 0;
     state.interval_ms = static_cast<int>(std::clamp<std::int64_t>(speed_ms, k_min_speed_ms,
                                                                   k_max_speed_ms));
     return state;
@@ -125,11 +124,9 @@ bool Runner::turn_over(const std::string& stack_id,
 
 void Runner::land(const std::string& stack_id, std::int64_t id)
 {
-    const auto row = session_.service_row_of(id);
-    (void)session_.select_service_item(row, false, session::Land::Live);
-    const auto& type = session_.service_items()[static_cast<std::size_t>(row)].item_type;
+    (void)session_.select_service_item(session_.service_row_of(id), false, session::Land::Live);
     advance_before_.try_emplace(stack_id, session_.auto_advance(stack_id));
-    session_.set_auto_advance(stack_id, pacing(type, timings_.at(id).speed_ms));
+    session_.set_auto_advance(stack_id, pacing(timings_.at(id).speed_ms));
     timer_.came_in(stack_id);
     trouble_since_.erase(stack_id);
     if (const auto it = problems_.find(id); it != problems_.end() && it->second == EntryProblem::Failed) {
