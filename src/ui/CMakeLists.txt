@@ -27,6 +27,7 @@ qt_add_qml_module(seventhslide_ui
         controls/FocusRing.qml
         controls/HintTip.qml
         controls/AppScrollBar.qml
+        controls/AppSlider.qml
         dialogs/AppDialog.qml
         dialogs/AppPromptDialog.qml
         dialogs/DiscardConfirm.qml

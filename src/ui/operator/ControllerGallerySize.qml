@@ -62,8 +62,7 @@ Row {
         onStepped: size.ask(size.columns + 1)
     }
 
-    Slider {
-        id: slider
+    AppSlider {
         objectName: "gallerySizeSlider"
         visible: !size.compact
         width: 92
@@ -72,51 +71,15 @@ Row {
         // Fewer, so larger, to the right.
         from: size.most
         to: 1
+        shown: size.columns
         stepSize: 1
         snapMode: Slider.SnapAlways
         // The arrow keys stay the slides'.
         focusPolicy: Qt.NoFocus
         Accessible.name: qsTr("Gallery size")
 
-        // Delayed, so a range that grows with the window reaches ``from``
-        // first and the value is not clamped to the old one.
-        Binding {
-            target: slider
-            property: "value"
-            value: size.columns
-            when: !slider.pressed
-            delayed: true
-            restoreMode: Binding.RestoreNone
-        }
         onMoved: size.ask(Math.round(value))
         onPressedChanged: if (pressed) size.interacted()
-
-        background: Rectangle {
-            y: (slider.height - height) / 2
-            width: slider.width
-            height: 4
-            radius: 2
-            color: Style.sliderTrack
-            border.color: Style.sliderTrackEdge
-
-            Rectangle {
-                width: slider.handle.x + slider.handle.width / 2
-                height: parent.height
-                radius: parent.radius
-                color: Style.accent
-            }
-        }
-        handle: Rectangle {
-            x: slider.visualPosition * (slider.width - width)
-            y: (slider.height - height) / 2
-            implicitWidth: 12
-            implicitHeight: 12
-            radius: 6
-            color: slider.pressed ? Style.sliderKnobPressed
-                   : (slider.hovered ? Style.sliderKnobHover : Style.sliderKnob)
-            border.width: 1
-            border.color: Style.sliderKnobEdge
-        }
 
         TapHandler {
             onDoubleTapped: size.session.controllerLayout.galleryColumns = 0
