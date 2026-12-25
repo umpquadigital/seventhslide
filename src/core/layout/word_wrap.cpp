@@ -366,7 +366,7 @@ RunMeasurer bind_run_measurer(ITextMeasurer& measurer, FontStyle box)
 {
     return [&measurer, box = std::move(box)](std::string_view text,
                                               const model::TextStyle& style) {
-        if (!style.has_inline_style()) {
+        if (!style.has_inline_style() && !style.keep_case) {
             return measurer.measure_width(text, box);  // the common case: no copy of the font
         }
         const auto font = span_font_style(box, style);

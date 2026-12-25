@@ -899,3 +899,19 @@ TEST_CASE("A title box wraps as its case shows its words", "[layout][overlay][ca
     REQUIRE_FALSE(upper.rows.front().runs.empty());
     CHECK(upper.rows.front().runs.front().text.starts_with("a mighty"));
 }
+
+TEST_CASE("A word that keeps its case in a box of capitals is measured as it shows",
+          "[layout][overlay][case]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::ShippedFonts fonts;
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+
+    OverlayBox box = box_of({"Bb"}, 600);
+    box.font_family = "Liberation Sans";
+    const double as_typed = lay_out_overlay(box, measurer).rows.at(0).width;
+    box.text_case = seventhslide::canvas::TextCase::Upper;
+    REQUIRE(lay_out_overlay(box, measurer).rows.at(0).width > as_typed + 2);
+    box.lines[0][0].style.keep_case = true;
+    CHECK(lay_out_overlay(box, measurer).rows.at(0).width == as_typed);
+}
