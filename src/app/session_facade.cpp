@@ -878,9 +878,8 @@ void SessionFacade::tell_at_start(const QString& problem)
     if (start_problems_.size() > 1) {
         return;
     }
-    // In one message, as the window shows one at a time; and once the event
-    // loop runs, as at the start nothing listens yet (main loads the window
-    // after the libraries).
+    // In one message, once the event loop runs, as at the start nothing listens
+    // yet (main loads the window after the libraries).
     QMetaObject::invokeMethod(
         this,
         [this]() { emit errorOccurred(std::exchange(start_problems_, {}).join(QStringLiteral("\n\n"))); },

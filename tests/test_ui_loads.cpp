@@ -106,6 +106,28 @@ TEST_CASE("The dialog on a library that does not open comes back after it was cl
     ui.check_no_warnings();
 }
 
+TEST_CASE("Of failures close together, each is shown once until they are closed", "[ui]")
+{
+    MemoryFacade facade;
+    OperatorUi ui(facade);
+    QObject* dialog = dialog_titled(ui.window(), QStringLiteral("That did not work"));
+    REQUIRE(dialog != nullptr);
+    const auto fails = [&facade](const char* why) { emit facade.errorOccurred(QString::fromLatin1(why)); };
+    const auto shown = [dialog] { return dialog->property("blurb").toString(); };
+    fails("The file could not be read.");
+    REQUIRE(dialog->property("open").toBool());
+    CHECK(shown() == QStringLiteral("The file could not be read."));
+    fails("The search failed.");
+    fails("The file could not be read.");
+    CHECK(shown() == QStringLiteral("The file could not be read.\n\nThe search failed."));
+
+    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    fails("The search failed.");
+    CHECK(dialog->property("open").toBool());
+    CHECK(shown() == QStringLiteral("The search failed."));
+    ui.check_no_warnings();
+}
+
 // A library may have no outputs: its last deleted, or one joined from another
 // computer before its outputs have come. Nothing is shown, and the window,
 // the Settings pages and the song editor still work.
