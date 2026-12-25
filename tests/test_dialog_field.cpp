@@ -3,6 +3,7 @@
 #include "test_qml.hpp"
 #include "test_wait.hpp"
 
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
 #include <QUrl>
@@ -58,6 +59,28 @@ Window {
             else
                 win.refused = v
         }
+    }
+}
+)QML";
+
+// A NumberField as the slide editor binds one: ``value`` reads the caller's
+// number and ``commit`` writes it back.
+constexpr const char* k_number_field_qml = R"QML(
+import QtQuick
+import SeventhSlide as Ui
+
+Window {
+    id: win
+    width: 200; height: 60; visible: true
+    property real value: 12
+    property real least: 0
+    property alias field: field
+
+    Ui.NumberField {
+        id: field
+        maxValue: 2000
+        value: win.value
+        onCommit: n => win.value = Math.max(n, win.least)
     }
 }
 )QML";
@@ -195,6 +218,88 @@ TEST_CASE("A dialog field saves what was typed when editing ends", "[ui][dialog-
     w.end_edit();
     CHECK(w.window->property("value").toString() == QStringLiteral("87661"));
     CHECK(typed_text(*w.window) == QStringLiteral("87661"));
+}
+
+TEST_CASE("A number field steps on from the number typed", "[ui][number-field]")
+{
+    FieldWindow w(k_number_field_qml);
+    const auto value = [&] { return w.window->property("value").toDouble(); };
+    const auto click_more = [&] {
+        auto* more = w.field->findChild<QQuickItem*>(QStringLiteral("stepUp"));
+        REQUIRE(more != nullptr);
+        QTest::mouseClick(w.window, Qt::LeftButton, {},
+                          more->mapToScene(QPointF(more->width() / 2, more->height() / 2)).toPoint());
+    };
+    const auto type_over = [&](const char* text) {
+        REQUIRE(QMetaObject::invokeMethod(text_input(*w.window), "selectAll"));
+        type(*w.window, text);
+    };
+    w.focus();
+
+    SECTION("by the arrow keys")
+    {
+        type_over("40");
+        QTest::keyClick(w.window, Qt::Key_Up);
+        CHECK(value() == 41);
+        CHECK(typed_text(*w.window) == QStringLiteral("41"));
+        type_over("7");
+        QTest::keyClick(w.window, Qt::Key_Down);
+        CHECK(value() == 6);
+    }
+    SECTION("by the + beside it")
+    {
+        type_over("40");
+        click_more();
+        CHECK(value() == 41);
+        click_more();
+        CHECK(value() == 42);
+    }
+    SECTION("from its value, where what is typed is no number")
+    {
+        type_over("x");
+        QTest::keyClick(w.window, Qt::Key_Up);
+        CHECK(value() == 13);
+    }
+    SECTION("from the number the caller holds it to")
+    {
+        w.window->setProperty("least", 12);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        CHECK(typed_text(*w.window) == QStringLiteral("12"));
+        QTest::keyClick(w.window, Qt::Key_Up);
+        CHECK(value() == 13);
+    }
+    SECTION("from its whole value, where it shows that rounded")
+    {
+        w.field->setProperty("displayScale", 0.001);
+        w.field->setProperty("decimals", 2);
+        w.field->setProperty("step", 100);
+        w.window->setProperty("value", 1234);
+        CHECK(typed_text(*w.window) == QStringLiteral("1.23"));
+        QTest::keyClick(w.window, Qt::Key_Up);
+        CHECK(value() == 1334);
+    }
+    SECTION("from the value it is held to, where each number typed is committed")
+    {
+        w.field->setProperty("live", true);
+        type_over("5000");
+        CHECK(value() == 2000);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        CHECK(value() == 1999);
+    }
+}
+
+TEST_CASE("A number field shows a change made elsewhere, even mid-edit", "[ui][number-field]")
+{
+    FieldWindow w(k_number_field_qml);
+    w.focus();
+    type(*w.window, "5");
+    // An undo.
+    w.window->setProperty("value", 30);
+    CHECK(typed_text(*w.window) == QStringLiteral("30"));
+    // Leaving the field does not write the stale text back over it.
+    REQUIRE(QMetaObject::invokeMethod(w.field, "forceActiveFocus"));
+    CHECK(w.window->property("value").toDouble() == 30);
 }
 
 // A prompt has one field, so the caret stays in it while the password is

@@ -45,6 +45,13 @@ Row {
     signal cleared()
     signal submitted()
 
+    // Changed elsewhere (an undo) while the caret is here, the new number shows.
+    // In a ``live`` field it is the typing that changes it.
+    onValueChanged: {
+        if (input.activeFocus && !field.live)
+            input.text = field.shown()
+    }
+
     spacing: 6
     height: field.compact ? Style.btnCompactH : Style.ribbonH
     opacity: enabled ? 1 : Style.offOpacity
@@ -56,7 +63,7 @@ Row {
             s = s.replace(/\.?0+$/, "")
         return field.unit.length ? s + " " + field.unit : s
     }
-    /// What the field shows when the caret is elsewhere.
+    /// What the field shows when nothing is typed in it.
     function shown() {
         return field.allowEmpty && field.empty ? "" : field.formatValue(field.value)
     }
@@ -66,8 +73,6 @@ Row {
     }
     function parseValue(text) {
         const v = String(text).replace(field.unit, "").trim()
-        if (!v.length)
-            return NaN
         if (field.displayScale !== 1)
             return parseFloat(v) / field.displayScale
         return field.isFloat ? parseFloat(v) : parseInt(v, 10)
@@ -83,7 +88,13 @@ Row {
         const out = field.isFloat ? Math.round(n * 1000) / 1000 : Math.round(n)
         field.commit(out)
         if (input.activeFocus && !keepText)
-            input.text = field.formatValue(out)
+            input.text = field.shown()
+    }
+    /// ``n`` steps on: from the number typed, when it is not committed yet.
+    function stepBy(n) {
+        const typed = !field.live && input.activeFocus && input.text !== field.shown()
+                    ? field.parseValue(input.text) : NaN
+        field.commitValue((isNaN(typed) ? field.value : typed) + n * field.step)
     }
     /// Test seam: the caret into the field, without a click.
     function focusInput() { input.forceActiveFocus() }
@@ -160,8 +171,8 @@ Row {
                 field.forceActiveFocus()
                 field.submitted()
             }
-            Keys.onUpPressed: field.commitValue(Number(field.value) + field.step)
-            Keys.onDownPressed: field.commitValue(Number(field.value) - field.step)
+            Keys.onUpPressed: field.stepBy(1)
+            Keys.onDownPressed: field.stepBy(-1)
         }
         Text {
             anchors.left: input.left
@@ -198,7 +209,7 @@ Row {
                 Accessible.focusable: false
                 Accessible.onPressAction: {
                     if (field.enabled)
-                        field.commitValue(Number(field.value) + field.step)
+                        field.stepBy(1)
                 }
                 color: plus.containsMouse ? Style.stepperBgHover : "transparent"
                 Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
@@ -215,7 +226,7 @@ Row {
                     hoverEnabled: true
                     enabled: field.enabled
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: field.commitValue(Number(field.value) + field.step)
+                    onClicked: field.stepBy(1)
                 }
             }
             Rectangle {
@@ -226,7 +237,7 @@ Row {
                 Accessible.focusable: false
                 Accessible.onPressAction: {
                     if (field.enabled)
-                        field.commitValue(Number(field.value) - field.step)
+                        field.stepBy(-1)
                 }
                 color: minus.containsMouse ? Style.stepperBgHover : "transparent"
                 Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
@@ -244,7 +255,7 @@ Row {
                     hoverEnabled: true
                     enabled: field.enabled
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: field.commitValue(Number(field.value) - field.step)
+                    onClicked: field.stepBy(-1)
                 }
             }
         }
