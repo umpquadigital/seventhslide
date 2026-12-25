@@ -32,12 +32,11 @@ QtObject {
     /// kind each was started as (``kind`` may have changed since).
     property var _requests: ({})
 
-    /// An export failed: ``text`` says why.
-    signal failureAsked(string text)
-    /// An export finished, but not all as asked: ``text`` says what (a
-    /// picture not on this computer, a row a package could not carry, items
-    /// with no slides left out of images).
-    signal notesAsked(string text)
+    /// An export ended with something to tell: ``title`` says whether it
+    /// failed, ``text`` why, or what is not as asked (a picture not on this
+    /// computer, a row a package could not carry, items with no slides left
+    /// out of images).
+    signal noticeShown(string title, string text)
 
     /// Where the save dialog starts: a ZIP file named for the service, in
     /// the folder the last export went to.
@@ -57,7 +56,7 @@ QtObject {
         const requestId = state.kind === "images"
             ? exporter.exportServiceImages(serviceId, state.themeMap, state.outputId, file)
             : exporter.exportServicePackage(serviceId, state.themeMap, file)
-        state._requests = Object.assign({}, state._requests, { [requestId]: state.kind })
+        state._requests[requestId] = state.kind
     }
 
     /// What a finished export of ``kind`` has to say beyond that it is done,
@@ -74,19 +73,17 @@ QtObject {
     readonly property Connections _finished: Connections {
         target: state.session ? state.session.exporter : null
         function onExportFinished(requestId, result) {
-            if (!(requestId in state._requests))
-                return
             const kind = state._requests[requestId]
-            const requests = Object.assign({}, state._requests)
-            delete requests[requestId]
-            state._requests = requests
+            if (!kind)
+                return
+            delete state._requests[requestId]
             if (!result.ok) {
-                state.failureAsked(result.errors.join("\n"))
+                state.noticeShown(qsTr("Could not export"), result.errors.join("\n"))
                 return
             }
             const notes = state.notesOf(kind, result)
             if (notes.length > 0)
-                state.notesAsked(notes)
+                state.noticeShown(qsTr("Exported"), notes)
         }
     }
 }

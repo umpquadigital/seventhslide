@@ -138,8 +138,10 @@ ModalWindow {
         serviceUid: root.serviceUid
         themeMap: root.themeMap
         serviceName: general.draftName.trim() || general.saved.name || ""
-        onFailureAsked: text => exportError.ask(text)
-        onNotesAsked: text => exportNotes.ask(text)
+        onNoticeShown: function (title, text) {
+            exportNotice.title = title
+            exportNotice.ask(text)
+        }
     }
 
     WindowShell {
@@ -283,17 +285,11 @@ ModalWindow {
         id: confirm
     }
 
-    // How an export ended, over the main window if this one has closed.
+    // How an export ended, over the main window if this one has closed. A
+    // newer one takes the place of one still open.
     AppDialog {
-        id: exportError
-        objectName: "serviceExportError"
-        title: qsTr("Could not export")
-        acknowledge: true
-    }
-    AppDialog {
-        id: exportNotes
-        objectName: "serviceExportNotes"
-        title: qsTr("Exported")
+        id: exportNotice
+        objectName: "serviceExportNotice"
         acknowledge: true
     }
 }
