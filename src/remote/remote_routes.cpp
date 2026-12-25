@@ -396,9 +396,8 @@ void RemoteServer::register_api_routes()
             return http::json_response(nlohmann::json{{"ok", true}});
         }
         const QHostAddress peer = request.remoteAddress();
-        if (!auth_.allow_attempt(peer)) {
-            return ask_again(ErrorCode::TooMany, "too many attempts",
-                             auth_.lockout_remaining(peer));
+        if (const qint64 wait = auth_.lockout_remaining(peer); wait > 0) {
+            return ask_again(ErrorCode::TooMany, "too many attempts", wait);
         }
         // A PIN is a string: a number would silently drop leading zeros.
         const QString pin = QString::fromStdString(
@@ -576,7 +575,7 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
     return answer(run(caller.access, name, args, view));
 }
 
-bool RemoteServer::signed_in(const QHttpServerRequest& request)
+bool RemoteServer::signed_in(const QHttpServerRequest& request) const
 {
     return auth_.open_access() || auth_.valid_token(http::token_from(request));
 }

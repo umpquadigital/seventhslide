@@ -28,7 +28,7 @@ struct Clocked {
     /// A wrong PIN from ``peer``, which must be allowed to try.
     void fail(const QHostAddress& peer)
     {
-        REQUIRE(auth.allow_attempt(peer));
+        REQUIRE(auth.lockout_remaining(peer) == 0);
         auth.note_failure(peer);
     }
 };
@@ -131,7 +131,6 @@ TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the o
 
     // From the first wrong PIN: one second, then two, four ...
     c.fail(peer);
-    CHECK_FALSE(c.auth.allow_attempt(peer));
     CHECK(c.auth.lockout_remaining(peer) == 1);
     c.now += 1s;
     c.fail(peer);
@@ -149,7 +148,6 @@ TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the o
 
     // A correct PIN clears the record so the operator is not left locked out.
     c.auth.note_success(peer);
-    CHECK(c.auth.allow_attempt(peer));
     CHECK(c.auth.lockout_remaining(peer) == 0);
 }
 
@@ -161,10 +159,9 @@ TEST_CASE("Auth: a lockout holds for its whole second", "[remote]")
     // A tenth of the second gone, as when the next guess arrives: still
     // locked, and the client is told to wait one second, not zero.
     c.now += 100ms;
-    REQUIRE_FALSE(c.auth.allow_attempt(peer));
     REQUIRE(c.auth.lockout_remaining(peer) == 1);
     c.now += 900ms;
-    REQUIRE(c.auth.allow_attempt(peer));
+    REQUIRE(c.auth.lockout_remaining(peer) == 0);
 }
 
 TEST_CASE("Auth: backoff is tracked per address", "[remote]")
@@ -177,13 +174,13 @@ TEST_CASE("Auth: backoff is tracked per address", "[remote]")
         }
         c.fail(attacker);
     }
-    REQUIRE_FALSE(c.auth.allow_attempt(attacker));
+    REQUIRE(c.auth.lockout_remaining(attacker) > 0);
     // Another device on the network is not held back by it, nor is the next
     // IPv4 address, which a device could take for itself.
-    REQUIRE(c.auth.allow_attempt(address("192.168.1.20")));
-    REQUIRE(c.auth.allow_attempt(address("192.168.1.100")));
+    REQUIRE(c.auth.lockout_remaining(address("192.168.1.20")) == 0);
+    REQUIRE(c.auth.lockout_remaining(address("192.168.1.100")) == 0);
     // The same address seen through a port that takes IPv6 too.
-    REQUIRE_FALSE(c.auth.allow_attempt(address("::ffff:192.168.1.99")));
+    REQUIRE(c.auth.lockout_remaining(address("::ffff:192.168.1.99")) > 0);
 }
 
 TEST_CASE("Auth: wrong PINs from anywhere in one IPv6 /64 share one backoff", "[remote]")
@@ -194,16 +191,16 @@ TEST_CASE("Auth: wrong PINs from anywhere in one IPv6 /64 share one backoff", "[
     for (int i = 2; i <= 50; ++i) {
         const QHostAddress next(QStringLiteral("fd00:1:2:3::%1").arg(i, 0, 16));
         INFO("address " << next.toString().toStdString());
-        CHECK_FALSE(c.auth.allow_attempt(next));
+        CHECK(c.auth.lockout_remaining(next) > 0);
     }
     c.now += 1s;
     c.fail(address("fd00:1:2:3:abcd::9"));
     CHECK(c.auth.lockout_remaining(address("fd00:1:2:3::50")) == 2);
     // Another /64 is another network.
-    CHECK(c.auth.allow_attempt(address("fd00:1:2:4::1")));
+    CHECK(c.auth.lockout_remaining(address("fd00:1:2:4::1")) == 0);
     // Link-local addresses on every interface are one network.
     c.fail(address("fe80::1"));
-    CHECK_FALSE(c.auth.allow_attempt(address("fe80::2")));
+    CHECK(c.auth.lockout_remaining(address("fe80::2")) > 0);
 }
 
 TEST_CASE("Auth: past the wrong PINs allowed a minute from all addresses, every address waits",
@@ -215,12 +212,11 @@ TEST_CASE("Auth: past the wrong PINs allowed a minute from all addresses, every 
         c.fail(address(QStringLiteral("10.0.%1.1").arg(i).toLatin1().constData()));
     }
     const QHostAddress newcomer = address("10.1.0.1");
-    REQUIRE_FALSE(c.auth.allow_attempt(newcomer));
     CHECK(c.auth.lockout_remaining(newcomer) == 60);
     c.now += 59s;
     CHECK(c.auth.lockout_remaining(newcomer) == 1);
     c.now += 1s;
-    CHECK(c.auth.allow_attempt(newcomer));
+    CHECK(c.auth.lockout_remaining(newcomer) == 0);
 }
 
 TEST_CASE("Auth: past the wrong PINs allowed an hour from all addresses, every address waits",
@@ -228,21 +224,19 @@ TEST_CASE("Auth: past the wrong PINs allowed an hour from all addresses, every a
 {
     Clocked c;
     // Within each minute's allowance, all hour long.
-    int sent = 0;
-    for (int i = 0; sent < Auth::k_failures_per_hour; ++i) {
+    for (int i = 0; i < Auth::k_failures_per_hour; ++i) {
         c.fail(address(QStringLiteral("10.0.%1.%2").arg(i / 200).arg(i % 200 + 1)
                            .toLatin1().constData()));
-        ++sent;
         c.now += 30s;
     }
     const QHostAddress newcomer = address("10.1.0.1");
-    REQUIRE_FALSE(c.auth.allow_attempt(newcomer));
+    REQUIRE(c.auth.lockout_remaining(newcomer) > 0);
     // Until the first of them is an hour old.
     const Auth::Clock::time_point first_at{std::chrono::hours(1000)};
     CHECK(c.auth.lockout_remaining(newcomer)
           == std::chrono::ceil<std::chrono::seconds>(first_at + 1h - c.now).count());
     c.now = first_at + 1h;
-    CHECK(c.auth.allow_attempt(newcomer));
+    CHECK(c.auth.lockout_remaining(newcomer) == 0);
 }
 
 TEST_CASE("Auth: an address whose last wrong PIN is an hour old is forgotten", "[remote]")

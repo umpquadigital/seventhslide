@@ -66,14 +66,12 @@ public:
     [[nodiscard]] QString mint_token();
     /// End every token issued: the web remote was turned off.
     void forget_tokens() { tokens_.clear(); }
-    /// True when the token is known and unexpired. Sweeps expired entries.
-    [[nodiscard]] bool valid_token(const QString& token);
+    /// True when the token is known and has not ended.
+    [[nodiscard]] bool valid_token(const QString& token) const;
     /// How long ``token`` stays valid; nullopt for one that is not valid
     /// (never issued, ended, or dropped).
     [[nodiscard]] std::optional<Clock::duration> token_remaining(const QString& token) const;
 
-    /// False while ``peer`` must wait before it may enter a PIN.
-    [[nodiscard]] bool allow_attempt(const QHostAddress& peer) const;
     void note_failure(const QHostAddress& peer);
     void note_success(const QHostAddress& peer);
     /// Seconds ``peer`` must wait before it may try again, rounded up; 0
@@ -87,8 +85,6 @@ private:
         Clock::time_point locked_until;
     };
 
-    /// Drop the tokens that have ended.
-    void drop_ended_tokens(Clock::time_point now);
     /// When every address may try again; ``now`` or earlier when it may now.
     [[nodiscard]] Clock::time_point all_wait_until(Clock::time_point now) const;
     /// Drop what is older than the rate limit looks back.

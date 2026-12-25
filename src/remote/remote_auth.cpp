@@ -1,10 +1,11 @@
 #include <seventhslide/remote/remote_auth.hpp>
 
+#include <seventhslide/crypto/encoding.hpp>
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/remote/remote_http_util.hpp>
 
 #include <QCryptographicHash>
 #include <QHostAddress>
-#include <QRandomGenerator>
 
 #include <algorithm>
 #include <iterator>
@@ -34,13 +35,6 @@ bool constant_time_equal(const QByteArray& a, const QByteArray& b)
     return diff == 0;
 }
 
-/// Whole seconds from ``now`` until ``until``, rounded up: a wait with part
-/// of a second left still holds, and still tells the client to wait.
-qint64 seconds_until(Auth::Clock::time_point until, Auth::Clock::time_point now)
-{
-    return until > now ? std::chrono::ceil<std::chrono::seconds>(until - now).count() : 0;
-}
-
 } // namespace
 
 Auth::Auth(std::function<Clock::time_point()> now)
@@ -67,16 +61,11 @@ bool Auth::check_pin(const QString& candidate) const
 
 QString Auth::mint_token()
 {
-    QByteArray raw(32, Qt::Uninitialized);
-    QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(raw.data()),
-                                          raw.size() / sizeof(quint32));
-    const QString token = QString::fromLatin1(raw.toHex());
-    const Clock::time_point now = now_();
-    drop_ended_tokens(now);
+    const QString token = QString::fromStdString(crypto::to_hex(crypto::random_bytes(32)));
     if (tokens_.size() >= k_max_tokens) {
         tokens_.erase(std::min_element(tokens_.begin(), tokens_.end()));
     }
-    tokens_.insert(token, now + ttl_);
+    tokens_.insert(token, now_() + ttl_);
     return token;
 }
 
@@ -90,21 +79,9 @@ std::optional<Auth::Clock::duration> Auth::token_remaining(const QString& token)
     return it.value() - now;
 }
 
-bool Auth::valid_token(const QString& token)
+bool Auth::valid_token(const QString& token) const
 {
-    drop_ended_tokens(now_());
-    return !token.isEmpty() && tokens_.contains(token);
-}
-
-void Auth::drop_ended_tokens(Clock::time_point now)
-{
-    tokens_.removeIf(
-        [now](QHash<QString, Clock::time_point>::iterator it) { return it.value() <= now; });
-}
-
-bool Auth::allow_attempt(const QHostAddress& peer) const
-{
-    return lockout_remaining(peer) == 0;
+    return token_remaining(token).has_value();
 }
 
 qint64 Auth::lockout_remaining(const QHostAddress& peer) const
@@ -114,7 +91,9 @@ qint64 Auth::lockout_remaining(const QHostAddress& peer) const
     if (const auto it = attempts_.constFind(http::sender_key(peer)); it != attempts_.cend()) {
         until = std::max(until, it->locked_until);
     }
-    return seconds_until(until, now);
+    // Rounded up: a wait with part of a second left still holds, and still
+    // tells the client to wait.
+    return until > now ? std::chrono::ceil<std::chrono::seconds>(until - now).count() : 0;
 }
 
 Auth::Clock::time_point Auth::all_wait_until(Clock::time_point now) const
