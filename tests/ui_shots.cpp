@@ -3220,6 +3220,28 @@ std::vector<Scene> freeform_editor_scenes()
                      set(state, "editSelEnd", 3);
                      set(state, "editSelTick", state->property("editSelTick").toInt() + 1);
                  }});
+    // The cues one by one: the first, its chords over its words.
+    s.push_back({"freeform_edit_cues", [open_chord_doc](F& facade, OperatorUi& ui, const L&) {
+                     open_chord_doc(facade);
+                     facade.slideEdit()->cues()->select(0);
+                     call(component(ui, "SlideCuesWindow"), "show");
+                 }});
+    // The Cues tab on a cue that starts a repeat.
+    s.push_back({"freeform_cue_repeat", [open_chord_doc](F& facade, OperatorUi& ui, const L&) {
+                     open_chord_doc(facade);
+                     set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
+                         QStringLiteral("cues"));
+                     facade.slideEdit()->cues()->select(1);
+                     REQUIRE(facade.slideEdit()->cues()->setSectionStart(true).isEmpty());
+                 }});
+    // A cue that is a Bible verse: its chapter and verse beside the label.
+    s.push_back({"freeform_cue_bible", [open_chord_doc](F& facade, OperatorUi& ui, const L&) {
+                     open_chord_doc(facade);
+                     set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
+                         QStringLiteral("cues"));
+                     facade.slideEdit()->cues()->select(0);
+                     REQUIRE(facade.slideEdit()->cues()->setScripture(3, 16).isEmpty());
+                 }});
     // A text box with a fill and a dashed line: the Fill and Line sections,
     // and the frame on the stage and in the sorter's thumbnail.
     s.push_back({"freeform_fill_line", [](F& facade, OperatorUi&, const L& lib) {

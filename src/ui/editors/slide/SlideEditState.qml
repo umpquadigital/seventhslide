@@ -142,7 +142,8 @@ QtObject {
     signal mediaFileAsked(string forWhat)
     signal assetAsked(string slot, bool video)
     signal fieldsAsked()
-    signal cueRenameStarted(int row)
+    signal cuesAsked()
+    signal cueShown(int cueIndex)
     signal keyFocusRequested()
     readonly property CanvasRichEdit richEdit: CanvasRichEdit {
         fonts: state.session ? state.session.fonts : null
@@ -351,8 +352,7 @@ QtObject {
     // Where each chord sits, and which one the caret is on, are the cues
     // session's (linked_chords.hpp).
     function editChordPlaces() {
-        // Read as values, as caretStyle's tick: the places follow the chords
-        // moved and the text typed.
+        // Read as values, as caretStyle's tick.
         if (state.editChordsRev < 0 || state.textEditDraft.length < 0 || !state.edit)
             return []
         return state.edit.cues.chordPlaces(state.editCues, state.textEditDraft)
@@ -711,10 +711,10 @@ QtObject {
             return
         state.endTextEdit(true)
         state.edit.cues.select(cueIndex)
-        state.cueInlineRenameDraft = String(state.edit.cues.current.text || "")
+        state.cueInlineRenameDraft = String(state.edit.cues.current.words || "")
         state.cueInlineRenameIndex = cueIndex
         state.cueInlineRenameFocused = true
-        state.cueRenameStarted(cueIndex)
+        state.cueShown(cueIndex)
     }
     function commitCueInlineRename() {
         if (state.cueInlineRenameIndex < 0)
@@ -727,7 +727,7 @@ QtObject {
             return
         if (state.edit.cues.index !== index)
             state.edit.cues.select(index)
-        state.report(state.edit.cues.rename(text))
+        state.report(state.edit.cues.reword(text))
     }
     function cancelCueInlineRename() {
         state.cueInlineRenameIndex = -1

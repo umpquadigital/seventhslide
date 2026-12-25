@@ -66,6 +66,33 @@ namespace {
     return n;
 }
 
+/// Where the chord of character ``at`` of ``cue`` (from ``start`` in the
+/// draft) is: there, or on the space before when ``at`` starts a word and only
+/// the space has one, as a song may write it (``How[E2] deep``).
+[[nodiscard]] int chord_place(const QVariantMap& cue, const QString& draft, int start, int at)
+{
+    const auto has = [&](int place) {
+        const auto chords = chords_of(cue);
+        return std::ranges::any_of(chords, [&](const QVariant& c) { return field(c.toMap(), "at") == place; });
+    };
+    if (has(at)) {
+        return at;
+    }
+    const auto spaced = [&](int place) {
+        const int pos = draft_pos_of_char(draft, start + place);
+        return pos < draft.size() && draft.at(pos).isSpace();
+    };
+    if (spaced(at)) {
+        return at;
+    }
+    for (int place = at - 1; place >= 0 && spaced(place); --place) {
+        if (has(place)) {
+            return place;
+        }
+    }
+    return at;
+}
+
 }  // namespace
 
 int draft_pos(const QVariantList& cues, const QString& draft, int cue, int at)
@@ -108,8 +135,11 @@ std::optional<Slot> slot_at(const QVariantList& cues, const QString& draft, int 
         start += before;
         if (g < start + length || (line_end && g == start + length)) {
             const int at = g - start;
-            if (sel_end != sel_start || at >= length) {
+            if (at >= length) {
                 return Slot{i, at};
+            }
+            if (sel_end != sel_start) {
+                return Slot{i, chord_place(cue, draft, start, at)};
             }
             // A caret inside a word: the word's start, or a chord already
             // between it and the caret.
@@ -124,7 +154,7 @@ std::optional<Slot> slot_at(const QVariantList& cues, const QString& draft, int 
                     slot = c;
                 }
             }
-            return Slot{i, slot};
+            return Slot{i, chord_place(cue, draft, start, slot)};
         }
         start += length;
     }

@@ -2,6 +2,7 @@
 
 #include "slide_edit_session.hpp"
 
+#include "freeform_editor_models.hpp"
 #include "refusals.hpp"
 #include "linked_chords.hpp"
 #include "qvariant_json.hpp"
@@ -10,9 +11,11 @@
 #include <seventhslide/canvas/property_value.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/verse_ref.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <utility>
 
@@ -38,6 +41,14 @@ namespace {
         model::parse_markup_lines(freeform::cue_display_markup(deck, cue))));
     plain.remove(QLatin1Char('\n'));
     return plain;
+}
+
+/// What the cue list has typed over: the cue's words, or the whole of a cue
+/// that is chords alone.
+[[nodiscard]] QString cue_words(const freeform::Cue& cue)
+{
+    const QString words = QString::fromStdString(freeform::cue_text_markup(cue));
+    return words.trimmed().isEmpty() ? QString::fromStdString(cue.text) : words;
 }
 
 }  // namespace
@@ -67,6 +78,16 @@ QString SlideCuesSession::insert(const QString& text)
     return owner_.apply(owner_.freeform_.insert_cue(text.toStdString()));
 }
 
+QString SlideCuesSession::duplicate()
+{
+    return owner_.apply(owner_.freeform_.duplicate_cue());
+}
+
+QString SlideCuesSession::split(const QString& text)
+{
+    return owner_.apply(owner_.freeform_.split_cue(text.toStdString()));
+}
+
 QString SlideCuesSession::remove()
 {
     return owner_.apply(owner_.freeform_.delete_cue());
@@ -75,6 +96,11 @@ QString SlideCuesSession::remove()
 QString SlideCuesSession::rename(const QString& text)
 {
     return owner_.apply(owner_.freeform_.rename_cue(text.toStdString()));
+}
+
+QString SlideCuesSession::reword(const QString& words)
+{
+    return owner_.apply(owner_.freeform_.reword_cue(words.toStdString()));
 }
 
 QString SlideCuesSession::setVerse(const QString& type, int number)
@@ -254,6 +280,7 @@ QVariantMap SlideCuesSession::current() const
         const freeform::Cue none;
         return {
             {QStringLiteral("text"), QString()},
+            {QStringLiteral("words"), QString()},
             {QStringLiteral("verse_type"), QString()},
             {QStringLiteral("verse_number"), none.verse_number},
             {QStringLiteral("chapter"), none.chapter},
@@ -266,6 +293,7 @@ QVariantMap SlideCuesSession::current() const
     const auto& editor = owner_.freeform_;
     return {
         {QStringLiteral("text"), QString::fromStdString(cue->text)},
+        {QStringLiteral("words"), cue_words(*cue)},
         {QStringLiteral("verse_type"), QString::fromStdString(cue->verse_type)},
         {QStringLiteral("verse_number"), cue->verse_number},
         {QStringLiteral("chapter"), cue->chapter},
@@ -276,6 +304,28 @@ QVariantMap SlideCuesSession::current() const
         {QStringLiteral("can_start_section"),
          freeform::can_start_section(editor.document().cues, editor.cue_index())},
     };
+}
+
+QVariantList SlideCuesSession::rows() const
+{
+    QVariantList out;
+    if (!lineControl()) {
+        return out;
+    }
+    for (const auto& cue : owner_.freeform_.document().cues) {
+        const auto taken = layout::take_chord_marks(cue.text);
+        const auto words = model::plain_text_lines(model::parse_markup_lines(taken.markup));
+        out.push_back(QVariantMap{
+            {QStringLiteral("code"),
+             QString::fromStdString(util::to_upper(freeform::cue_label_code(cue)))},
+            {QStringLiteral("words"), QString::fromStdString(words).simplified()},
+            {QStringLiteral("chords"), chords_alone(taken)},
+            {QStringLiteral("text"), QString::fromStdString(cue.text)},
+            {QStringLiteral("chapter"), cue.chapter},
+            {QStringLiteral("verse"), cue.verse},
+        });
+    }
+    return out;
 }
 
 QStringList SlideCuesSession::verseTypes() const
@@ -292,8 +342,8 @@ QVariantMap SlideCuesSession::ranges()
     return to_qvariant(nlohmann::json{
                            {"verse_number",
                             canvas::Range{parse::k_min_verse_number, parse::k_max_verse_number}},
-                           {"chapter", canvas::Range{0, parse::k_max_bible_chapter}},
-                           {"verse", canvas::Range{0, parse::k_max_bible_verse}},
+                           {"chapter", canvas::Range{1, parse::k_max_bible_chapter}},
+                           {"verse", canvas::Range{1, parse::k_max_bible_verse}},
                        })
         .toMap();
 }

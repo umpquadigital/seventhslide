@@ -168,6 +168,19 @@ public:
         group_pushed_ = false;
     }
 
+    /// End the gesture and put ``doc`` back as it was when it began, with
+    /// nothing left to undo or redo of it. False when nothing was edited in it.
+    bool cancel_gesture(Doc& doc)
+    {
+        const bool edited = grouping_ && group_pushed_;
+        if (edited) {
+            rollback(doc);
+            refresh_dirty(doc);
+        }
+        end_gesture();
+        return edited;
+    }
+
 private:
     using Step = std::variant<Doc, Part>;
 

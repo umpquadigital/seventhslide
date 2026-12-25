@@ -146,6 +146,9 @@ QtObject {
     /// The song editor.
     readonly property int songWindowW: 1000
     readonly property int songWindowH: 700
+    /// The cue editor, over the slide editor.
+    readonly property int cuesWindowW: 820
+    readonly property int cuesWindowH: 560
 
     /// Settings-dialog surfaces (Output / App Settings / Song / Services).
     /// Lifted a few steps above the #0d0d0d dimmer so the sheet reads as a card.

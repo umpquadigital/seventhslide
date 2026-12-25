@@ -166,35 +166,6 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.linkedText
-        label: qsTr("Upcoming lines color")
-        SidebarColor {
-            objectName: "sideUpcomingColor"
-            dialog: sec.dialog
-            prop: "upcoming_color"
-            letter: "A"
-            dialogTitle: qsTr("Upcoming lines color")
-        }
-    }
-    SidebarRow {
-        visible: sec.side.linkedText
-        label: qsTr("Upcoming lines size")
-        SidebarNumber {
-            objectName: "sideUpcomingSize"
-            dialog: sec.dialog
-            prop: "upcoming_font_size"
-        }
-    }
-    SidebarRow {
-        visible: sec.side.linkedText
-        label: qsTr("Upcoming lines style")
-        SidebarStyle {
-            objectName: "sideUpcomingStyle"
-            dialog: sec.dialog
-            prefix: "upcoming_"
-        }
-    }
-    SidebarRow {
         visible: sec.side.type === "indicator"
         label: qsTr("Shows")
         SidebarChoice {

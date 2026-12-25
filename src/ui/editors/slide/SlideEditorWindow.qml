@@ -29,6 +29,7 @@ Item {
         show: root.show
         onFlattenAsked: flattenConfirm.open = true
         onFieldsAsked: fieldsWindow.show()
+        onCuesAsked: cuesWindow.show()
         onMediaFileAsked: function (forWhat) {
             mediaFileDialog.forWhat = forWhat
             mediaFileDialog.open()
@@ -89,6 +90,8 @@ Item {
             root.forceActiveFocus()
         } else {
             fieldsWindow.hide()
+            if (cuesWindow.open)
+                cuesWindow.close()
             root.closeOverlays()
             dialog.end()
         }
@@ -573,6 +576,7 @@ Item {
     }
     DiscardConfirm {
         id: discardConfirm
+        objectName: "slideEditorDiscardConfirm"
         onOpenChanged: if (!open) root.forceActiveFocus()
         onAccepted: root.cancelEditor()
     }
@@ -580,6 +584,11 @@ Item {
         id: fieldsWindow
         dialog: dialog
         stage: stage
+    }
+    SlideCuesWindow {
+        id: cuesWindow
+        dialog: dialog
+        returnFocusTo: root
     }
 
     Keys.onEscapePressed: function (event) {

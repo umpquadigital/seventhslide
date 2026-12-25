@@ -6,7 +6,6 @@ import QtQuick.Controls
 import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
 import "../../js/Reorder.js" as Reorder
-import "../../js/ChordLabels.js" as ChordLabels
 
 // Lyrics page of the song editor: Guided / XML on the title line; the title
 // and play order as one form group; then one well split into the verses and
@@ -38,19 +37,10 @@ Item {
     property real orderGhostX: 0
     property real orderGhostY: 0
 
-    // What the verse editor shows about its text: chord badges (painted over
-    // the text at these rectangles) and whether the selection is formatted.
-    property var verseChordMarks: []
+    // Whether the verse editor's selection is formatted.
     property bool verseFmtBold: false
     property bool verseFmtItalic: false
     property bool verseFmtUnderline: false
-
-    // The chord labels' font (SongVerseEditor draws them), to space them out.
-    FontMetrics {
-        id: chordLabelMetrics
-        font.pixelSize: Style.fontCaption
-        font.bold: true
-    }
 
     Connections {
         target: panel.dialog
@@ -74,37 +64,7 @@ Item {
     }
 
     function refreshVerseEditorChrome() {
-        const raw = VerseEditor.chordMarks(verseEditorPane.textEdit) || []
-        const painted = []
-        // Marks come in document order, so a line's labels come left to right.
-        for (let i = 0; i < raw.length; ++i) {
-            const m = raw[i]
-            const pos = Number(m.position) || 0
-            const len = Math.max(1, Number(m.length))
-            const a = verseEditorPane.textEdit.positionToRectangle(pos)
-            // Where the run ends: the start of the character after it.
-            const b = verseEditorPane.textEdit.positionToRectangle(pos + len)
-            const sameLine = Math.abs(a.y - b.y) < 1.5
-            const w = sameLine ? (b.x - a.x) : Math.max(a.width, 8)
-            const h = Math.max(12, Math.min(a.height, 16))
-            const label = String(m.label || m.chord || "")
-            painted.push({
-                label: label,
-                color: m.color,
-                bare: Boolean(m.bare),
-                x: a.x,
-                y: a.y,
-                width: Math.max(6, w),
-                height: h,
-                labelWidth: chordLabelMetrics.advanceWidth(label)
-            })
-        }
-        const labelXs = ChordLabels.place(painted.map(function (p) {
-            return { x: p.x, y: p.y, width: p.labelWidth }
-        }), 4)
-        for (let i = 0; i < painted.length; ++i)
-            painted[i].labelX = labelXs[i]
-        panel.verseChordMarks = painted
+        verseEditorPane.chords.refresh()
         panel.verseFmtBold = VerseEditor.hasFormat(verseEditorPane.textEdit, "b")
         panel.verseFmtItalic = VerseEditor.hasFormat(verseEditorPane.textEdit, "i")
         panel.verseFmtUnderline = VerseEditor.hasFormat(verseEditorPane.textEdit, "u")
@@ -117,7 +77,7 @@ Item {
         panel.dialog.verseEditorLoading = true
         if (!panel.dialog.hasVerseSelection) {
             VerseEditor.load(verseEditorPane.textEdit, "", panel.dialog.verseBreakLabel())
-            panel.verseChordMarks = []
+            verseEditorPane.chords.refresh()
             panel.verseFmtBold = false
             panel.verseFmtItalic = false
             panel.verseFmtUnderline = false

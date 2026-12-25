@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
-import "../../js/ChordLabels.js" as ChordLabels
 
 // The slide editor's sorter: the deck's slides (and cues, under line
 // control) as thumbnails, picked, renamed and dragged into a new order. Shift
@@ -31,13 +30,11 @@ Rectangle {
     /// usual content->gap->bar rhythm instead of a stacked dead column.
     readonly property int sorterListPad: Style.wellPad
 
-    /// How tall a row of the sorter is: ``row`` gives its ``kind`` and
-    /// ``hasChords``. The rows' delegate takes its height from here.
+    /// How tall a row of the sorter is, from its ``kind``. The rows'
+    /// delegate takes its height from here.
     function sorterRowHeight(row) {
-        if (!row)
+        if (!row || row.kind === "cue")
             return 28
-        if (row.kind === "cue")
-            return row.hasChords ? 42 : 28
         const w = Math.max(1, sorter.width - Style.scrollGutter(sorter))
         const scale = (sorterPane.session && sorterPane.dialog.edit.cues.lineControl) ? 0.55 : 1
         return Math.max(36, Math.round(w * sorterPane.dialog.canvasH / Math.max(1, sorterPane.dialog.canvasW) * scale))
@@ -220,8 +217,14 @@ Rectangle {
 
     Connections {
         target: sorterPane.dialog
-        function onCueRenameStarted(row) {
-            sorter.positionViewAtIndex(row, ListView.Contain)
+        /// The cue's row is past the slides before it.
+        function onCueShown(cueIndex) {
+            for (let i = 0; i < sorter.count; ++i) {
+                if (sorter.model.rowAt(i).cueIndex === cueIndex) {
+                    sorter.positionViewAtIndex(i, ListView.Contain)
+                    return
+                }
+            }
         }
     }
 
@@ -256,19 +259,14 @@ Rectangle {
                 required property string kind
                 required property int cueIndex
                 required property string cueText
-                /// The cue's words as the row shows them, without tags.
-                required property string cuePlain
-                /// The cue's chords: ``[{at, label}]`` over ``cuePlain``'s characters.
-                required property var cueChords
+                /// The chords of a cue with no words, shown in their place.
+                required property string cueChords
                 required property bool cueSelected
                 required property string cueIndicator
                 required property string thumbUrl
                 readonly property bool cueHover: !sorterPane.sorterDragging
                                                  && sorterPane.sorterHoverIndex === sortRow.index
-                readonly property bool hasChords: !!sortRow.cueChords && sortRow.cueChords.length > 0
-                /// How far a cue with chords sits its words below the row's
-                /// middle, to make room for the chords over them.
-                readonly property int chordDrop: sortRow.hasChords ? 6 : 0
+                readonly property bool isBlank: !sortRow.cueText.length && !sortRow.cueChords.length
                 width: sorter.width - Style.scrollGutter(sorter)
                 height: sorterPane.sorterRowHeight(sortRow)
                 opacity: (sorterPane.sorterDragging && sortRow.kind === "slide"
@@ -332,78 +330,25 @@ Rectangle {
                                 font.bold: true
                             }
                         }
-                        // The cue's words, and over them its chords like a
-                        // lead sheet's: each at the character it falls on,
-                        // nudged along only where it would run into the one
-                        // before. The words keep their natural spacing.
-                        Item {
+                        // The cue's words; its chords are on the slide, over them.
+                        Text {
                             visible: sorterPane.dialog.cueInlineRenameIndex !== sortRow.cueIndex
                             width: parent.width - (cueIndBox.visible
                                    ? (cueIndBox.width + parent.spacing) : 0)
-                            height: parent.height
-                            Text {
-                                id: cueWords
-                                width: parent.width
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: sortRow.chordDrop
-                                text: sortRow.cueText.length ? sortRow.cueText : qsTr("(empty)")
-                                color: {
-                                    if (sortRow.cueSelected)
-                                        return Style.textOnAccent
-                                    if (sortRow.selected)
-                                        return sortRow.cueHover ? Style.lineInkLitHover : Style.lineInkLit
-                                    if (!sortRow.cueText.length)
-                                        return sortRow.cueHover ? Style.textCaption : Style.textFaint
-                                    return sortRow.cueHover ? Style.lineInkLit : Style.text
-                                }
-                                font.pixelSize: Style.fontBody
-                                elide: Text.ElideRight
-                                font.italic: !sortRow.cueText.length
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: sortRow.isBlank ? qsTr("(empty)") : sortRow.cueChords || sortRow.cueText
+                            color: {
+                                if (sortRow.cueSelected)
+                                    return Style.textOnAccent
+                                if (sortRow.selected)
+                                    return sortRow.cueHover ? Style.lineInkLitHover : Style.lineInkLit
+                                if (sortRow.isBlank)
+                                    return sortRow.cueHover ? Style.textCaption : Style.textFaint
+                                return sortRow.cueHover ? Style.lineInkLit : Style.text
                             }
-                            FontMetrics {
-                                id: cueWordMetrics
-                                font: cueWords.font
-                            }
-                            FontMetrics {
-                                id: cueChordMetrics
-                                font.pixelSize: Style.fontCaption
-                                font.bold: true
-                            }
-                            Item {
-                                visible: sortRow.hasChords
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: cueWords.top
-                                anchors.bottomMargin: -1
-                                height: cueChordMetrics.height
-                                clip: true
-                                Repeater {
-                                    model: {
-                                        if (!sortRow.hasChords)
-                                            return []
-                                        const marks = sortRow.cueChords.map(function (c) {
-                                            return {
-                                                x: cueWordMetrics.advanceWidth(sortRow.cuePlain.slice(0, Number(c.at) || 0)),
-                                                y: 0,
-                                                width: cueChordMetrics.advanceWidth(String(c.label))
-                                            }
-                                        })
-                                        const xs = ChordLabels.place(marks, 5)
-                                        return sortRow.cueChords.map(function (c, i) {
-                                            return { x: xs[i], label: String(c.label) }
-                                        })
-                                    }
-                                    delegate: Text {
-                                        required property var modelData
-                                        x: modelData.x
-                                        text: modelData.label
-                                        // The words' own ink: the chords read as part of the line.
-                                        color: cueWords.color
-                                        font.pixelSize: Style.fontCaption
-                                        font.bold: true
-                                    }
-                                }
-                            }
+                            font.pixelSize: Style.fontBody
+                            elide: Text.ElideRight
+                            font.italic: sortRow.isBlank
                         }
                         TextInput {
                             id: cueRenameInput

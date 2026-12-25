@@ -82,11 +82,21 @@ void normalize(Document& doc);
                                         std::string_view output_id = {});
 
 [[nodiscard]] EditResult insert_cue(Document& doc, int index, std::string text);
+/// Put the cue's double after it, styled as it is in every linked box; a Bible
+/// verse's number stays on the first.
+[[nodiscard]] EditResult duplicate_cue(Document& doc, int index);
+/// Give the cue the first line of ``text`` and put each line past it after it
+/// as a cue of its own, with the same label. The spaces at a line's ends go,
+/// and what a linked box styles stays on its words, whichever cue they are in.
+[[nodiscard]] EditResult split_cue(Document& doc, int index, std::string_view text);
 [[nodiscard]] EditResult delete_cue(Document& doc, int index);
 /// True when ``delete_cue`` would succeed: line control on, not the last cue,
 /// and every slide on every deck still has at least one remaining line.
 [[nodiscard]] bool can_delete_cue(const Document& doc, int index) noexcept;
 [[nodiscard]] EditResult rename_cue(Document& doc, int index, std::string text);
+/// Give the cue new ``words``, typed where its chords are not shown: the
+/// chords stay on their words (``layout::reword_under_chords``).
+[[nodiscard]] EditResult reword_cue(Document& doc, int index, std::string_view words);
 /// Give the cue a song label (``type`` empty = none), dropping any Bible verse.
 [[nodiscard]] EditResult set_cue_verse(Document& doc, int index, std::string type, int number);
 /// Give the cue a Bible verse (clamped into range), dropping any song label.
@@ -195,6 +205,10 @@ void show_deck_verse_refs(Document& doc, Deck& deck);
 /// keeps its style while it is unchanged and resets to the box's when it is
 /// edited, as a retyped cue always has.
 void carry_cue_overlays(Document& doc, const Cue& before, const Cue& after);
+
+/// Style ``to`` in every linked box as ``from`` is there: ``to`` has the same
+/// characters as ``from`` has from its ``at``th on, line breaks not counted.
+void share_cue_overlays(Document& doc, const Cue& from, std::size_t at, const Cue& to);
 
 /// Drop overlay keys that do not name a current cue.
 void prune_cue_overlays(Document& doc);

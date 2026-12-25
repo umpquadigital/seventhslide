@@ -197,6 +197,37 @@ TEST_CASE("EditHistory begin_gesture is re-entrant", "[canvas]")
     REQUIRE(h.push(doc));
 }
 
+TEST_CASE("EditHistory cancel_gesture takes back the gesture alone", "[canvas]")
+{
+    History h;
+    Doc doc{"start"};
+    h.reset(doc);
+    REQUIRE(h.push(doc));
+    doc.text = "before";
+    h.keep();
+    h.refresh_dirty(doc);
+
+    // With nothing edited in it, nothing before it goes.
+    h.begin_gesture();
+    CHECK_FALSE(h.cancel_gesture(doc));
+    CHECK(doc.text == "before");
+
+    h.begin_gesture();
+    for (const char* text : {"one", "two"}) {
+        (void)h.push(doc);
+        doc.text = text;
+        h.keep();
+    }
+    CHECK(h.cancel_gesture(doc));
+    CHECK(doc.text == "before");
+    CHECK(h.dirty());
+    CHECK_FALSE(h.can_redo());
+    // The gesture is over, and the edit before it is still a step.
+    REQUIRE(h.undo(doc));
+    CHECK(doc.text == "start");
+    CHECK_FALSE(h.can_undo());
+}
+
 TEST_CASE("EditHistory rollback restores the document too", "[canvas]")
 {
     History h;

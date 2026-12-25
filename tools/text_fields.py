@@ -28,6 +28,8 @@ ALLOWED = {
         "a cue renamed in place on its row, in the row's ink, with no field face",
     ("src/ui/editors/slide/SlideStage.qml", "stageEdit"):
         "a box's words typed on the slide, in the box's own font and place",
+    ("src/ui/editors/slide/SlideCuesWindow.qml", "words"):
+        "a cue typed as a verse is in the song editor, chords and all",
     ("src/ui/editors/song/SongVerseEditor.qml", "selectedEdit"):
         "a verse typed in its card, chords and all, in the lyrics' own look",
     ("src/ui/editors/song/SongLyricsPanel.qml", "rawLyricsEdit"):

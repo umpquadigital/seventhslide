@@ -440,6 +440,31 @@ void trim_range(const QTextDocument* doc, int& start, int& end)
     }
 }
 
+/// Where a chord on the words round ``start`` to ``end`` stops: past ``end``
+/// when it is on all of them, else ``end``.
+[[nodiscard]] int chord_end_past(const QTextDocument* doc, int start, int end)
+{
+    const auto chord_on = [doc](int at) {
+        const QTextBlock block = doc->findBlock(at);
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment frag = it.fragment();
+            if (at >= frag.position() && at < frag.position() + frag.length()) {
+                return doc->characterAt(at) == k_empty_chord_holder ? QString() : chord_of(frag.charFormat());
+            }
+        }
+        return QString();
+    };
+    const QString chord = start > 0 ? chord_on(start - 1) : QString();
+    if (chord.isEmpty()) {
+        return end;
+    }
+    int at = start;
+    while (chord_on(at) == chord) {
+        ++at;
+    }
+    return std::max(at, end);
+}
+
 /// The empty-chord holder a cursor at ``pos`` in ``block`` is on, else the
 /// one just before it; -1 when neither is. Matches ``verse_chord_at``.
 [[nodiscard]] int chord_holder_at(const QTextDocument* doc, const QTextBlock& block, int pos)
@@ -644,6 +669,7 @@ int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QStrin
     if (end < start) {
         std::swap(start, end);
     }
+    const int rest = chord_end_past(doc, start, end) - end;
     QTextCursor cursor(doc);
     cursor.setPosition(start);
     cursor.setPosition(end, QTextCursor::KeepAnchor);
@@ -676,8 +702,16 @@ int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QStrin
         line.remove(0, lead);
     }
     cursor.insertText(lines.join(QLatin1Char('\n')), fmt);
+    const int after = cursor.position();
+    if (rest > 0) {
+        // Put in the middle of a chord's words: it stays on the first of them.
+        QTextCharFormat none;
+        apply_chord(none, {});
+        cursor.setPosition(after + rest, QTextCursor::KeepAnchor);
+        cursor.mergeCharFormat(none);
+    }
     cursor.endEditBlock();
-    return cursor.position();
+    return after;
 }
 
 void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chord)

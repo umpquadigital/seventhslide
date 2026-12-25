@@ -180,6 +180,34 @@ TEST_CASE("Editing a linked box changes its cues' chords in one step", "[freefor
     CHECK(ed.selected_item()->cue_overlays.empty());
 }
 
+TEST_CASE("A cue's chords stay on their words as the words are changed", "[freeform][chords]")
+{
+    using seventhslide::layout::reword_under_chords;
+    const std::string line = "[G]Amazing [C]grace how [D]sweet[A]";
+    // The same words again: the text as it is, tags and all.
+    CHECK(reword_under_chords("<b>[G]Amazing</b> grace", "<b>Amazing</b> grace") == "<b>[G]Amazing</b> grace");
+    // A letter put right, a word put in, one taken out.
+    CHECK(reword_under_chords(line, "Amazing Grace how sweet") == "[G]Amazing [C]Grace how [D]sweet[A]");
+    CHECK(reword_under_chords(line, "Amazing free grace how sweet")
+          == "[G]Amazing free [C]grace how [D]sweet[A]");
+    CHECK(reword_under_chords("[G]Amazing [C]grace", "Such amazing grace") == "[G]Such amazing [C]grace");
+    CHECK(reword_under_chords(line, "Amazing how sweet") == "[G]Amazing how [D]sweet[A]");
+    // Every word another: each chord on the word in its place, at the same letter.
+    CHECK(reword_under_chords("O[G]h ha[C]ppy day", "My dear") == "M[G]y de[C]ar");
+    CHECK(reword_under_chords("[G]h\xC3\xA9 [C]a", "[G]h\xC3\xA8 a") == "[G]h\xC3\xA8 [C]a");
+    // Chords typed among the words are added, in place of one there.
+    CHECK(reword_under_chords(line, "[Em]Amazing grace [F]how sweet")
+          == "[Em]Amazing [C]grace [F]how [D]sweet[A]");
+    // Chords alone are typed over whole.
+    CHECK(reword_under_chords("[G] [C]", "[G] [D]") == "[G] [D]");
+    CHECK(reword_under_chords("plain", "words") == "words");
+
+    auto ed = editor_of(chord_doc());
+    ed.select_cue(1);
+    REQUIRE(ed.reword_cue("How sweet a sound"));
+    CHECK(ed.document().cues[1].text == "How [D]sweet a [G]sound");
+}
+
 TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]")
 {
     ApproxTextMeasurer measurer;
@@ -712,6 +740,56 @@ TEST_CASE("A slide's preview key knows the room between its lines", "[freeform][
     deck.cue_flow = {{.id = "c4", .gap_above = 30}};
     CHECK(seventhslide::freeform::slide_preview_key(doc, deck, 0)
           != seventhslide::freeform::slide_preview_key(doc, deck, 1));
+}
+
+TEST_CASE("A cue split keeps its chords, its styling and the line after it", "[freeform][edit][chords]")
+{
+    using seventhslide::freeform::CueFlow;
+    auto doc = chord_doc();
+    doc.cues[0].text = "Amazing [G]grace, how [C]sweet";
+    doc.cues[0].verse_type = "Verse";
+    doc.cues[0].verse_number = 2;
+    auto& deck = doc.decks.front();
+    deck.line_to_slide = {0, 0};
+    deck.slides.resize(1);
+    deck.cue_flow = {CueFlow{.id = "c2", .runs_on = true}};
+    auto& overlays = deck.slides[0].objects.front().cue_overlays;
+    overlays["c1"] = "Amazing <color=#ff0000>grace, how</color> \nsweet";
+
+    // Typed over since: "so" is new, in what was one red run.
+    REQUIRE(seventhslide::freeform::split_cue(doc, 0, "Amazing [G]grace, \nso how\n [C]sweet"));
+    REQUIRE(doc.cues.size() == 4);
+    CHECK(doc.cues[0].text == "Amazing [G]grace,");
+    CHECK(doc.cues[1].text == "so how");
+    CHECK(doc.cues[2].text == "[C]sweet");
+    CHECK(doc.cues[2].verse_type == "Verse");
+    CHECK(doc.cues[2].verse_number == 2);
+    CHECK(overlays.at("c1") == "Amazing <color=#ff0000>grace,</color>");
+    CHECK(overlays.at(doc.cues[1].id) == "<color=#ff0000>so how</color>");
+    CHECK_FALSE(overlays.contains(doc.cues[2].id));
+    CHECK(deck.line_to_slide == std::vector<int>{0, 0, 0, 0});
+    REQUIRE(deck.flow_of(doc.cues[3]) != nullptr);
+    CHECK(deck.flow_of(doc.cues[3])->runs_on);
+
+    CHECK_FALSE(seventhslide::freeform::split_cue(doc, 9, "a\nb"));
+
+    // The spaces go from inside a tag too.
+    REQUIRE(seventhslide::freeform::split_cue(
+        doc, 0, "<b>Amazing </b>\n<b> </b> <color=#ff0000> [G]grace</color> "));
+    CHECK(doc.cues[0].text == "<b>Amazing</b>");
+    CHECK(doc.cues[1].text == "<color=#ff0000>[G]grace</color>");
+}
+
+TEST_CASE("A cue's double is styled as it is", "[freeform][edit][chords]")
+{
+    auto doc = chord_doc();
+    auto& overlays = doc.decks.front().slides[0].objects.front().cue_overlays;
+    overlays["c1"] = "<color=#ff0000>Amazing</color> \ngrace";
+    REQUIRE(seventhslide::freeform::duplicate_cue(doc, 0));
+    REQUIRE(doc.cues.size() == 3);
+    CHECK(doc.cues[1].text == "Amazing [G]grace");
+    CHECK(doc.cues[1].id != "c1");
+    CHECK(overlays.at(doc.cues[1].id) == overlays.at("c1"));
 }
 
 TEST_CASE("A cue moved away from the line it ran on from starts a line of its own",

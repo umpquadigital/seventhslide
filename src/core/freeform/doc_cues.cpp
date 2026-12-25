@@ -4,11 +4,15 @@
 
 #include "doc_internal.hpp"
 
+#include "seventhslide/layout/chords.hpp"
+#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/util/find.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::freeform {
 namespace {
@@ -61,6 +65,41 @@ struct CueTarget {
     return {.cue = cue};
 }
 
+/// A line of markup without the spaces at its ends, those inside its tags
+/// too, and how many bytes of its words went from the start.
+struct TrimmedLine {
+    std::string markup;
+    std::size_t lead = 0;
+};
+
+[[nodiscard]] TrimmedLine trim_line(std::string_view markup)
+{
+    auto line = model::parse_inline_markup(markup);
+    std::size_t lead = 0;
+    while (!line.empty()) {
+        std::string& text = line.front().text;
+        const auto spaces = static_cast<std::size_t>(
+            std::ranges::find_if_not(text, util::is_space) - text.begin());
+        lead += spaces;
+        text.erase(0, spaces);
+        if (!text.empty()) {
+            break;
+        }
+        line.erase(line.begin());
+    }
+    while (!line.empty()) {
+        std::string& text = line.back().text;
+        while (!text.empty() && util::is_space(text.back())) {
+            text.pop_back();
+        }
+        if (!text.empty()) {
+            break;
+        }
+        line.pop_back();
+    }
+    return {.markup = model::format_inline_markup(line), .lead = lead};
+}
+
 }  // namespace
 
 EditResult insert_cue(Document& doc, int index, std::string text)
@@ -102,6 +141,62 @@ EditResult insert_cue(Document& doc, int index, std::string text)
         }
     }
     return EditResult::success();
+}
+
+EditResult duplicate_cue(Document& doc, int index)
+{
+    const auto target = cue_to_edit(doc, index);
+    if (!target.cue) {
+        return target.error;
+    }
+    const Cue from = *target.cue;
+    if (const auto put = insert_cue(doc, index + 1, from.text); !put) {
+        return put;
+    }
+    share_cue_overlays(doc, from, 0, doc.cues[static_cast<std::size_t>(index) + 1]);
+    return EditResult::success();
+}
+
+EditResult split_cue(Document& doc, int index, std::string_view text)
+{
+    const auto target = cue_to_edit(doc, index);
+    if (!target.cue) {
+        return target.error;
+    }
+    const auto lines = util::split(text, "\n");
+    std::string whole;
+    for (const auto line : lines) {
+        whole += line;
+    }
+    // As one line first, so what was typed since is styled as the words round
+    // it are before they part.
+    if (const auto typed = rename_cue(doc, index, whole); !typed) {
+        return typed;
+    }
+    const Cue from = doc.cues[static_cast<std::size_t>(index)];
+    std::vector<std::vector<CueFlow>> flows;
+    for (const auto& deck : doc.decks) {
+        flows.push_back(deck.cue_flow);
+    }
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto line = trim_line(lines[i]);
+        const std::string plain = model::plain_text_lines(
+            model::parse_markup_lines(layout::take_chord_marks(lines[i]).markup));
+        if (i > 0) {
+            const int put_at = index + static_cast<int>(i);
+            if (const auto put = insert_cue(doc, put_at, line.markup); !put) {
+                return put;
+            }
+            share_cue_overlays(doc, from, at + line.lead, doc.cues[static_cast<std::size_t>(put_at)]);
+        }
+        at += plain.size();
+    }
+    // The cue after follows the last line as it followed the whole.
+    for (std::size_t d = 0; d < doc.decks.size(); ++d) {
+        doc.decks[d].cue_flow = std::move(flows[d]);
+    }
+    return rename_cue(doc, index, trim_line(lines.front()).markup);
 }
 
 bool can_delete_cue(const Document& doc, int index) noexcept
@@ -173,6 +268,13 @@ EditResult rename_cue(Document& doc, int index, std::string text)
         carry_cue_overlays(doc, before, *cue);
     }
     return EditResult::success();
+}
+
+EditResult reword_cue(Document& doc, int index, std::string_view words)
+{
+    const auto* cue = util::at(doc.cues, index);
+    return rename_cue(doc, index,
+                      cue != nullptr ? layout::reword_under_chords(cue->text, words) : std::string{});
 }
 
 EditResult set_cue_verse(Document& doc, int index, std::string type, int number)

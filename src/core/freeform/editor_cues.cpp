@@ -269,6 +269,27 @@ EditResult Editor::insert_cue(std::string text)
     return r;
 }
 
+EditResult Editor::duplicate_cue()
+{
+    const int index = cue_index_;
+    const auto r = edit_cue(freeform::duplicate_cue);
+    if (r) {
+        select_cue(index + 1);
+    }
+    return r;
+}
+
+EditResult Editor::split_cue(std::string_view text)
+{
+    const int index = cue_index_;
+    const auto cues = doc_.cues.size();
+    const auto r = edit_cue([&](Document& doc, int at) { return freeform::split_cue(doc, at, text); });
+    if (r) {
+        select_cue(index + static_cast<int>(doc_.cues.size() - cues));
+    }
+    return r;
+}
+
 EditResult Editor::delete_cue()
 {
     const int index = cue_index_;
@@ -293,6 +314,11 @@ EditResult Editor::rename_cue(std::string text)
     return edit_cue([&](Document& doc, int index) {
         return freeform::rename_cue(doc, index, std::move(text));
     });
+}
+
+EditResult Editor::reword_cue(std::string_view words)
+{
+    return edit_cue([&](Document& doc, int index) { return freeform::reword_cue(doc, index, words); });
 }
 
 EditResult Editor::set_cue_verse(std::string type, int number)

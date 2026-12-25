@@ -167,9 +167,15 @@ public:
 
     [[nodiscard]] EditResult set_line_control(bool on, bool flatten = false);
     [[nodiscard]] EditResult insert_cue(std::string text = {});
+    /// ``freeform::duplicate_cue``; the double is selected.
+    [[nodiscard]] EditResult duplicate_cue();
+    /// ``freeform::split_cue``; the last of its lines is selected.
+    [[nodiscard]] EditResult split_cue(std::string_view text);
     [[nodiscard]] EditResult delete_cue();
     [[nodiscard]] bool can_delete_cue() const noexcept;
     [[nodiscard]] EditResult rename_cue(std::string text);
+    /// The cue's words changed, its chords kept on them (freeform::reword_cue).
+    [[nodiscard]] EditResult reword_cue(std::string_view words);
     [[nodiscard]] EditResult set_cue_verse(std::string type, int number);
     [[nodiscard]] EditResult set_cue_scripture(int chapter, int verse);
     [[nodiscard]] EditResult set_cue_ref_shown(bool shown);
