@@ -7,10 +7,8 @@
 #include "requested_size.hpp"
 #include "signage_entry_rows.hpp"
 
-#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
-#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/session/session.hpp>
@@ -31,21 +29,8 @@ namespace {
 /// image. Media, pages, live sources and dividers have none.
 [[nodiscard]] bool shows_still(model::ContentKind kind) noexcept
 {
-    switch (kind) {
-    case model::ContentKind::Song:
-    case model::ContentKind::Bible:
-    case model::ContentKind::Freeform:
-    case model::ContentKind::Image:
-        return true;
-    case model::ContentKind::Empty:
-    case model::ContentKind::Video:
-    case model::ContentKind::Audio:
-    case model::ContentKind::Web:
-    case model::ContentKind::Live:
-    case model::ContentKind::Divider:
-        return false;
-    }
-    return false;
+    return kind == model::ContentKind::Song || kind == model::ContentKind::Bible
+           || kind == model::ContentKind::Freeform || kind == model::ContentKind::Image;
 }
 
 }  // namespace
@@ -126,10 +111,7 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::program_source_of(qint64 id)
     }
     src.output = program->outputs.front();
     src.theme_priority = program->theme_priority;
-    if (const auto ccli = db::ConfigRepository(*db).get_setting(model::k_setting_ccli_licence);
-        ccli && ccli->is_string()) {
-        src.ccli_licence_number = ccli->get<std::string>();
-    }
+    src.ccli_licence_number = session_.ccli_licence_number();
     key_source(src, nlohmann::json::object());
     return src;
 }
