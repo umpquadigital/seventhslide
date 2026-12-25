@@ -100,8 +100,7 @@ QString FolderBrowser::rename(qint64 folder_id, const QString& name)
     if (trimmed.isEmpty()) {
         return refusal::name_required();
     }
-    (void)tree_->rename(folder_id, trimmed.toStdString());
-    return {};
+    return tree_->rename(folder_id, trimmed.toStdString()) ? QString() : refusal::folder_gone();
 }
 
 bool FolderBrowser::move(qint64 folder_id, qint64 parent_id)
