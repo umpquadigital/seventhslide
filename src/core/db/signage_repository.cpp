@@ -44,11 +44,8 @@ void read_stacks(const QVariant& stacks_text,
         defs = stacks.get<std::vector<model::StackDef>>();
     }
     program.stacks = model::normalize_stacks(std::move(defs));
-    const auto defaults = parse_json_text(defaults_text.toString(), nlohmann::json::object());
     program.stack_type_defaults = model::normalize_type_defaults(
-        defaults.is_object() ? model::StackTypeDefaults::from_json(defaults)
-                             : model::StackTypeDefaults{},
-        program.stacks);
+        model::StackTypeDefaults::from_json(parse_json_object(defaults_text.toString())), program.stacks);
 }
 
 [[nodiscard]] model::SignageProgram program_from_row(const QSqlQuery& q)
@@ -60,11 +57,10 @@ void read_stacks(const QVariant& stacks_text,
     p.created_at = q.value(3).toString().toStdString();
     p.time_zone = q.value(4).toString().toStdString();
     read_stacks(q.value(5), q.value(6), p);
-    p.stack_loops = model::stack_loops_from_json(parse_json_text(q.value(7).toString(), nlohmann::json::object()));
+    p.stack_loops = model::stack_loops_from_json(parse_json_object(q.value(7).toString()));
     p.theme_priority = model::normalize_theme_priority(
         json::strings_in(parse_json_text(q.value(8).toString(), nlohmann::json::array())));
-    p.mix = library::LibraryMix::from_json(
-        parse_json_text(q.value(9).toString(), nlohmann::json::object()));
+    p.mix = library::LibraryMix::from_json(parse_json_object(q.value(9).toString()));
     p.auto_send = q.value(10).toBool();
     return p;
 }
@@ -86,8 +82,7 @@ void read_stacks(const QVariant& stacks_text,
 [[nodiscard]] model::SignageMachine machine_from_row(const QSqlQuery& q)
 {
     return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-            model::MachineHardware::from_json(
-                parse_json_text(q.value(2).toString(), nlohmann::json::object())),
+            model::MachineHardware::from_json(parse_json_object(q.value(2).toString())),
             q.value(3).toString().toStdString()};
 }
 
@@ -349,8 +344,7 @@ std::vector<model::OutputConfig> SignageRepository::load_outputs(std::int64_t pr
                                  "ORDER BY order_num ASC, uid ASC"),
                   {static_cast<qint64>(program_id)}, "load a program's outputs");
     return rows_of(q, [](const QSqlQuery& row) {
-        auto oc = model::OutputConfig::from_dict(
-            parse_json_text(row.value(1).toString(), nlohmann::json::object()));
+        auto oc = model::OutputConfig::from_dict(parse_json_object(row.value(1).toString()));
         oc.id = row.value(0).toString().toStdString();
         return oc;
     });
@@ -691,7 +685,7 @@ std::map<std::string, nlohmann::json> SignageRepository::load_sources(std::int64
     std::map<std::string, nlohmann::json> out;
     while (q.next()) {
         // A row of no shape (another build's, come by sync) sets nothing.
-        const auto data = parse_json_text(q.value(1).toString(), nlohmann::json());
+        const auto data = parse_json_object(q.value(1).toString());
         auto source = json::str_or(data, "source");
         auto shows = json::object_or_empty(data, "shows");
         if (!shows.empty() && q.value(0).toString().toStdString() == crypto::sha256_hex(source)) {

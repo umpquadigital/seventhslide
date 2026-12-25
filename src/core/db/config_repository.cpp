@@ -69,8 +69,7 @@ std::vector<model::OutputConfig> ConfigRepository::load_outputs()
     };
     auto placed = rows_of(q, [](const QSqlQuery& row) {
         return Placed{row.value(0).toLongLong(),
-                      model::OutputConfig::from_dict(parse_json_text(
-                          row.value(1).toString(), nlohmann::json::object()))};
+                      model::OutputConfig::from_dict(parse_json_object(row.value(1).toString()))};
     });
     // Two computers that each add an output give both one place. Their rows'
     // ids differ between libraries; the outputs' own do not.

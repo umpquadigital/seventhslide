@@ -66,8 +66,7 @@ model::Service service_from_row(QSqlQuery& q)
     s.tags = model::normalize_service_tags(json::strings_in(tags));
     s.created_at = q.value(4).toString().toStdString();
     s.service_at = q.value(5).toString().toStdString();  // NULL: no date
-    s.audio_fades = model::set_service_audio_fades(
-        parse_json_text(q.value(6).toString(), nlohmann::json::object()));
+    s.audio_fades = model::set_service_audio_fades(parse_json_object(q.value(6).toString()));
     return s;
 }
 

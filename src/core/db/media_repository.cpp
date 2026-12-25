@@ -102,7 +102,7 @@ nlohmann::json MediaRepository::audio_fades(std::string_view filename)
     if (!q.next()) {
         return nlohmann::json::object();
     }
-    return model::set_audio_fades(parse_json_text(q.value(0).toString(), nlohmann::json::object()));
+    return model::set_audio_fades(parse_json_object(q.value(0).toString()));
 }
 
 void MediaRepository::set_audio_fades(std::string_view filename, const nlohmann::json& fades)
@@ -120,8 +120,7 @@ std::map<std::string, nlohmann::json, std::less<>> MediaRepository::audio_fades_
                                  "WHERE audio_fades <> '{}'"),
                   {}, "list audio file fades");
     while (q.next()) {
-        auto fades =
-            model::set_audio_fades(parse_json_text(q.value(1).toString(), nlohmann::json::object()));
+        auto fades = model::set_audio_fades(parse_json_object(q.value(1).toString()));
         if (!fades.empty()) {
             out.emplace(q.value(0).toString().toStdString(), std::move(fades));
         }
@@ -255,7 +254,7 @@ void visit_refs(Database& db, MediaKind kind, Visit&& visit)
         auto q = exec(db, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
                       {item_type_of(kind)}, "read media refs");
         while (q.next()) {
-            const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
+            const auto data = parse_json_object(q.value(0).toString());
             if (const auto* name = json::find(data, "filename"); name != nullptr && name->is_string()) {
                 visit(name->get_ref<const std::string&>());
             }
