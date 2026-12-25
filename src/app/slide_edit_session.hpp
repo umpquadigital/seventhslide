@@ -220,9 +220,6 @@ signals:
     /// The selection, or what it can do, changed. A click emits only this.
     void selectionChanged();
     void clipboardChanged();
-    /// A call failed with no return value to say so (see entry_error.hpp);
-    /// SessionFacade forwards it to the shell.
-    void errorOccurred(const QString& message);
     void canvasObjectsChanged();
     /// The timers changed, or the selection.
     void clockTimersChanged();
@@ -551,9 +548,6 @@ public:
                                        const QStringList& songbooks) const;
 
     [[nodiscard]] FreeformFieldListModel* list() noexcept { return &list_; }
-
-signals:
-    void changed();
 
 private:
     friend class SlideEditSession;

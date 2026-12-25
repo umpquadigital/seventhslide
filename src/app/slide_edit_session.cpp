@@ -50,12 +50,9 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
 {
     connect(objects_.get(), &SlideObjectsSession::documentChanged, this,
             &SlideEditSession::emit_document_changed);
-    connect(objects_.get(), &SlideObjectsSession::errorOccurred, this,
-            &SlideEditSession::errorOccurred);
     // The children's values follow the document.
     connect(this, &SlideEditSession::documentChanged, slides_.get(), &SlideSlidesSession::changed);
     connect(this, &SlideEditSession::documentChanged, cues_.get(), &SlideCuesSession::changed);
-    connect(this, &SlideEditSession::documentChanged, fields_.get(), &SlideFieldsSession::changed);
     connect(this, &SlideEditSession::documentChanged, animations_.get(),
             &SlideAnimationsSession::changed);
     // An edit, or another slide picked, stops a preview.
