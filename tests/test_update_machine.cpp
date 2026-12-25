@@ -27,19 +27,9 @@
 
 namespace fs = std::filesystem;
 using nlohmann::json;
+using seventhslide::test::v;
 using seventhslide::test::write_file;
 using namespace seventhslide::update;
-
-namespace {
-
-Version v(const char* text)
-{
-    const auto version = parse_version(text);
-    REQUIRE(version.has_value());
-    return *version;  // NOLINT(bugprone-unchecked-optional-access): just required
-}
-
-}  // namespace
 
 TEST_CASE("Update hours", "[update][signage]")
 {

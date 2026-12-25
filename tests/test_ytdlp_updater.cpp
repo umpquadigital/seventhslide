@@ -84,23 +84,16 @@ struct Fixture {
         }
     }
 
-    /// ``check`` and wait for its outcome.
-    std::pair<bool, QString> check()
+    /// Call ``start`` and wait for its outcome.
+    std::pair<bool, QString> outcome(void (YtdlpUpdater::*start)())
     {
         QSignalSpy finished(&updater, &YtdlpUpdater::finished);
-        updater.check();
+        (updater.*start)();
         REQUIRE(finished.wait(10000));
         return {finished[0][0].toBool(), finished[0][1].toString()};
     }
-
-    /// ``update`` and wait for its outcome.
-    std::pair<bool, QString> update()
-    {
-        QSignalSpy finished(&updater, &YtdlpUpdater::finished);
-        updater.update();
-        REQUIRE(finished.wait(10000));
-        return {finished[0][0].toBool(), finished[0][1].toString()};
-    }
+    std::pair<bool, QString> check() { return outcome(&YtdlpUpdater::check); }
+    std::pair<bool, QString> update() { return outcome(&YtdlpUpdater::update); }
 
     /// Publish ``build``, and install it or update to it.
     void install(const std::string& build)

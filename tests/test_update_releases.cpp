@@ -28,18 +28,12 @@
 #include <vector>
 
 using namespace seventhslide::update;
+using seventhslide::test::v;
 using seventhslide::test::write_file;
 
 namespace {
 
 const Repository k_repo{"umpquadigital", "seventhslide"};
-
-Version v(std::string_view text)
-{
-    const auto parsed = parse_version(text);
-    REQUIRE(parsed);
-    return *parsed;
-}
 
 std::vector<Release> fixture_releases()
 {
@@ -330,6 +324,13 @@ std::vector<NotesBlock> blocks(std::string_view markdown)
     return notes_blocks(markdown, k_repo);
 }
 
+/// The words of notes that are one block.
+std::string text(std::string_view markdown)
+{
+    const auto b = blocks(markdown);
+    return b.size() == 1 ? b.front().text : std::string("<") + std::to_string(b.size()) + " blocks>";
+}
+
 } // namespace
 
 TEST_CASE("Release notes come apart into headings, list items and paragraphs", "[update]")
@@ -383,10 +384,6 @@ TEST_CASE("Release notes come apart into headings, list items and paragraphs", "
 
 TEST_CASE("Release notes keep no Markdown, and the repository's links read short", "[update]")
 {
-    const auto text = [](std::string_view markdown) {
-        const auto b = blocks(markdown);
-        return b.size() == 1 ? b.front().text : std::string("<") + std::to_string(b.size()) + " blocks>";
-    };
     CHECK(text("See [the guide](https://example.com/guide) and ![a picture](x.png).")
           == "See the guide and .");
     CHECK(text("[**Bold** link](u)") == "Bold link");
@@ -419,10 +416,6 @@ TEST_CASE("Release notes keep no Markdown, and the repository's links read short
 
 TEST_CASE("A link's text in release notes is read as a line of its own, however deep", "[update]")
 {
-    const auto text = [](std::string_view markdown) {
-        const auto b = blocks(markdown);
-        return b.size() == 1 ? b.front().text : std::string("<") + std::to_string(b.size()) + " blocks>";
-    };
     CHECK(text("[a [b [c](x) d](y) e](z) f") == "a b c d e f");
     CHECK(text("[see <https://a.b> and **c**](u) done") == "see https://a.b and c done");
     // Nothing in a link's text reaches past it.
