@@ -106,18 +106,6 @@ TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
 
 namespace {
 
-/// The rows of ``browser`` as "kind:name", in order.
-[[nodiscard]] QStringList rows_of(const MediaBrowserModel* browser)
-{
-    QStringList out;
-    for (int row = 0; row < browser->rowCount(); ++row) {
-        const auto idx = browser->index(row);
-        out.push_back(browser->data(idx, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
-                      + browser->data(idx, MediaBrowserModel::NameRole).toString());
-    }
-    return out;
-}
-
 /// The thumbnail ``filename``'s row shows; empty while it has none.
 [[nodiscard]] QString thumb_of(const MediaBrowserModel* browser, const QString& filename)
 {

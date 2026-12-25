@@ -399,16 +399,7 @@ TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
 TEST_CASE("SessionFacade playBible standalone", "[app]")
 {
     MemoryFacade facade;
-
-    using seventhslide::model::BibleVerse;
-    std::vector<BibleVerse> verses{
-        {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved"},
-        {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent not"},
-    };
-    const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
-    facade.refresh_library();
-    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    choose_john_3(facade);
     REQUIRE(facade.library_show().live()->playBible(16, 17));
     REQUIRE(facade.library_show().session().focused_stack().program.bible_mode_active());
     REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
