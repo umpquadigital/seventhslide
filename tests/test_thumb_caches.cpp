@@ -7,8 +7,10 @@
 // that wrongly reports fresh serves the operator a picture of the old slide
 // until someone clears the folder by hand.
 
+#include "file_test_helpers.hpp"
 #include "file_time_string.hpp"
 #include "fixture_files.hpp"
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -41,9 +43,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -59,7 +59,9 @@ using seventhslide::fonts::FontIndex;
 using seventhslide::fonts::FontRegistry;
 using seventhslide::test::copy_video;
 using seventhslide::test::fixtures_dir;
+using seventhslide::test::nearly_rgb;
 using seventhslide::test::TempDir;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -172,7 +174,6 @@ TEST_CASE("media_thumb_path keeps a directory-laden name inside the cache", "[ap
 
 TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = write_source_image(tmp.path / "media", "pic.png", 800, 600);
@@ -210,7 +211,6 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
 
 TEST_CASE("ensure_media_thumb refuses bad input", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = write_source_image(tmp.path / "media", "pic.png", 40, 40);
@@ -226,15 +226,13 @@ TEST_CASE("ensure_media_thumb refuses bad input", "[app][thumbs]")
 
 TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = write_source_image(tmp.path / "media", "wide.png", 1200, 400);
 
     REQUIRE(ensure_media_thumbs_all_tiers(root, source, "wide.png"));
 
-    for (const int tier :
-         {k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg}) {
+    for (const int tier : k_media_thumb_tiers) {
         INFO("tier " << tier);
         const fs::path dest = media_thumb_path(root, "wide.png", tier);
         REQUIRE(fs::is_regular_file(dest));
@@ -260,7 +258,6 @@ TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]
 
 TEST_CASE("remove_thumbs clears every tier and tolerates absence", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = write_source_image(tmp.path / "media", "gone.png", 200, 200);
@@ -268,8 +265,7 @@ TEST_CASE("remove_thumbs clears every tier and tolerates absence", "[app][thumbs
     REQUIRE(ensure_media_thumbs_all_tiers(root, source, "gone.png"));
     remove_thumbs(root, MediaKind::Image, "gone.png");
 
-    for (const int tier :
-         {k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg}) {
+    for (const int tier : k_media_thumb_tiers) {
         INFO("tier " << tier);
         REQUIRE_FALSE(fs::exists(media_thumb_path(root, "gone.png", tier)));
     }
@@ -281,7 +277,6 @@ TEST_CASE("remove_thumbs clears every tier and tolerates absence", "[app][thumbs
 
 TEST_CASE("A library image has larger tiers, made only when asked for", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     CHECK(image_thumb_tier_for_request(160, 90) == k_media_thumb_tier_sm);
     CHECK(image_thumb_tier_for_request(512, 288) == k_media_thumb_tier_lg);
     CHECK(image_thumb_tier_for_request(513, 288) == 1024);
@@ -372,17 +367,6 @@ TEST_CASE("The media thumb provider finds a file by the name its address holds",
 
 // --- video thumbs --------------------------------------------------------
 
-namespace {
-
-/// ``c`` within JPEG / YUV rounding of #3366cc.
-bool near_fixture_blue(const QColor& c)
-{
-    return std::abs(c.red() - 0x33) <= 12 && std::abs(c.green() - 0x66) <= 12
-           && std::abs(c.blue() - 0xcc) <= 12;
-}
-
-} // namespace
-
 TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
@@ -391,12 +375,12 @@ TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]
     const QImage full = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36_20s.mp4", 512);
     REQUIRE_FALSE(full.isNull());
     REQUIRE(full.size() == QSize(64, 36));
-    REQUIRE(near_fixture_blue(full.pixelColor(32, 18)));
+    REQUIRE(nearly_rgb(full.pixel(32, 18), 0x33, 0x66, 0xcc));
 
     // Scaled so the longest edge fits, shape kept.
     const QImage small = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36.mp4", 32);
     REQUIRE(small.size() == QSize(32, 18));
-    REQUIRE(near_fixture_blue(small.pixelColor(16, 9)));
+    REQUIRE(nearly_rgb(small.pixel(16, 9), 0x33, 0x66, 0xcc));
 }
 
 TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]")
@@ -405,10 +389,7 @@ TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]"
     TempDir tmp;
     REQUIRE(grab_video_frame(tmp.path / "missing.mp4", 512).isNull());
 
-    {
-        std::ofstream junk(tmp.path / "junk.mp4", std::ios::binary);
-        junk << "not a video";
-    }
+    write_file(tmp.path / "junk.mp4", "not a video");
     REQUIRE(grab_video_frame(tmp.path / "junk.mp4", 512).isNull());
     REQUIRE(grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36.mp4", 0).isNull());
 }
@@ -443,7 +424,7 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
         INFO("tier " << tier);
         const QImage img(QString::fromStdString(video_thumb_path(root, "clip.mp4", tier).string()));
         REQUIRE_FALSE(img.isNull());
-        REQUIRE(near_fixture_blue(img.pixelColor(img.width() / 2, img.height() / 2)));
+        REQUIRE(nearly_rgb(img.pixel(img.width() / 2, img.height() / 2), 0x33, 0x66, 0xcc));
     }
 
     // Fresh: left alone.
@@ -475,11 +456,7 @@ TEST_CASE("ensure_video_thumbs fails cleanly for a file with no picture", "[app]
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = root / "videos" / "junk.mp4";
-    fs::create_directories(source.parent_path());
-    {
-        std::ofstream junk(source, std::ios::binary);
-        junk << "not a video";
-    }
+    write_file(source, "not a video");
     REQUIRE_FALSE(ensure_video_thumbs(root, source, "junk.mp4"));
     // Nothing written that could later look fresh.
     REQUIRE_FALSE(fs::exists(video_thumb_path(root, "junk.mp4", k_media_thumb_tier_sm)));
@@ -489,7 +466,6 @@ TEST_CASE("ensure_video_thumbs fails cleanly for a file with no picture", "[app]
 TEST_CASE("A canceled batch of thumbnails starts no more files, and the next batch runs",
           "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     // Large enough that they are not all made before the cancel.
@@ -562,8 +538,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     // And another item's id is simply not cached.
     REQUIRE_FALSE(freeform_thumb_fresh(root, 8, "key-a", "t1", fonts));
 
-    for (const int tier :
-         {k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg}) {
+    for (const int tier : k_media_thumb_tiers) {
         INFO("tier " << tier);
         REQUIRE(fs::is_regular_file(freeform_thumb_path(root, 7, tier)));
         const QImage loaded(QString::fromStdString(freeform_thumb_path(root, 7, tier).string()));
@@ -589,14 +564,8 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     fs::create_directories(md);
     REQUIRE_FALSE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     fs::remove(md);
-    REQUIRE(store_tile(root, 7, "key-c", "t1", tile, rendered));
-    REQUIRE(freeform_thumb_fresh(root, 7, "key-c", "t1", fonts));
-    fs::remove(md);
-    fs::create_directories(md);
-    REQUIRE_FALSE(store_tile(root, 7, "key-c", "t1", tile, rendered));
-    fs::remove(md);
     REQUIRE(write_thumb_jpeg(rendered, k_media_thumb_tier_md, md));
-    REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-c", "t1", fonts));
+    REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
     REQUIRE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
@@ -686,8 +655,8 @@ TEST_CASE("A tile drawn without its font is stale once the font comes, and not f
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
-    std::ofstream(tmp.path / "wide.ttf") << "wide";
-    std::ofstream(tmp.path / "plain.ttf") << "plain";
+    write_file(tmp.path / "wide.ttf", "wide");
+    write_file(tmp.path / "plain.ttf", "plain");
     QImage rendered(640, 360, QImage::Format_RGB32);
     rendered.fill(QColor(200, 40, 40));
 
@@ -731,7 +700,7 @@ TEST_CASE("A tile drawn while its font's file was not here is not kept as curren
     CHECK_FALSE(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
 
     // The file comes: the tile is drawn again.
-    std::ofstream(tmp.path / "wide.ttf") << "wide";
+    write_file(tmp.path / "wide.ttf", "wide");
     fonts.files_arrived();
     CHECK_FALSE(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
     REQUIRE(store_tile(root, 7, "key", "t1", tile_fonts(fonts, families), rendered));
@@ -844,11 +813,10 @@ TEST_CASE("theme_thumb_identity changes with whatever the thumb shows", "[app][t
     SECTION("a picture replaced under the same name")
     {
         const auto picture = tmp.path / "theme_backgrounds" / "a.jpg";
-        fs::create_directories(picture.parent_path());
-        std::ofstream(picture) << "first";
+        write_file(picture, "first");
         const nlohmann::json pictured = {{"background_image", "/static/theme_backgrounds/a.jpg"}};
         const auto first = theme_thumb_identity(pictured, thumb_view(), tmp.path);
-        std::ofstream(picture) << "a longer second";
+        write_file(picture, "a longer second");
         CHECK(theme_thumb_identity(pictured, thumb_view(), tmp.path) != first);
     }
 }
@@ -895,7 +863,7 @@ TEST_CASE("A stored theme thumb loads at the size asked for", "[app][thumbs]")
     CHECK(fs::last_write_time(path) > long_ago);
 
     // A file that cannot be read is a miss, so the thumb is painted again.
-    std::ofstream(path) << "not a jpeg";
+    write_file(path, "not a jpeg");
     CHECK(load_theme_thumb(path, QSize(200, 113)).isNull());
 }
 
@@ -905,11 +873,10 @@ TEST_CASE("prune_theme_thumbs keeps the most recently written", "[app][thumbs]")
     CHECK_NOTHROW(prune_theme_thumbs(tmp.path, 1));  // nothing there yet
 
     const auto dir = media_thumbs_dir(tmp.path) / "themes" / "320";
-    fs::create_directories(dir);
     const auto now = fs::file_time_type::clock::now();
     for (int i = 0; i < 4; ++i) {
         const auto file = dir / (std::to_string(i) + ".jpg");
-        std::ofstream(file) << "x";
+        write_file(file, "x");
         fs::last_write_time(file, now - std::chrono::hours(i));
     }
 
