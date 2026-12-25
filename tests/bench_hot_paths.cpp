@@ -893,6 +893,7 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
                                + " line " + std::to_string(l) + " of a long service\n";
             }
         }
+        song.verse_order = "v1 v2 v3 v4 v5 v6";
         session.play_song(song, std::string(seventhslide::model::k_default_stack_id));
         for (int guard = 0; guard < 40; ++guard) {
             const auto frame = session.scene_frame("out-Main");
@@ -919,13 +920,8 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
     };
     std::printf("\npreview text across a service (%zu slides, %zu line runs, scale 0.2)\n",
                 slides.size(), runs);
-    // A full verse from mid-service (title slides carry one line).
-    std::size_t mid = slides.size() / 2;
-    while (mid < slides.size() && slides[mid].lines.size() < 4) {
-        ++mid;
-    }
-    REQUIRE(mid < slides.size());
-    const auto& verse = slides[mid];
+    // A verse from mid-service.
+    const auto& verse = slides[slides.size() / 2];
     paint(verse);
     report("a verse, warm (repainted)", ms_per_call(200, [&] { paint(verse); }));
     std::size_t i = 0;

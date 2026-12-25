@@ -86,6 +86,7 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
         song.lyrics += "A mighty fortress is our God, a bulwark never failing line "
                        + std::to_string(l) + "\n";
     }
+    song.verse_order = "v1";
     session.play_song(song, std::string(seventhslide::model::k_default_stack_id));
     seventhslide::model::BiblePassage bible;
     bible.book = "John";
