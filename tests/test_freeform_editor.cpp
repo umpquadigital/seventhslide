@@ -618,8 +618,7 @@ TEST_CASE("Editor turns line control off only with a flatten", "[freeform][edito
 
 // A line is the document's, not a deck's: another output may put it on
 // another slide. Switching outputs keeps the line and shows the slide that
-// holds it there; the slide number from the last output picked a slide that
-// did not hold the line still marked.
+// holds it there.
 TEST_CASE("Editor keeps the line when the output changes", "[freeform][editor]")
 {
     auto doc = two_outputs();
