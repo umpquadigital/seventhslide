@@ -303,14 +303,14 @@ void RundownController::payload_rows(const QVariantMap& payload,
         });
     } else if (kind == QLatin1String("bible")) {
         const auto ranges = list("ranges");
-        each(ranges.isEmpty() ? QVariantList{payload} : ranges, [this](const QVariant& range) {
-            if (bibles_.selectedBibleId() < 0) {
-                return std::vector<RundownRow>{};
-            }
+        const auto bible = payload.value(QStringLiteral("bibleId"), bibles_.selectedBibleId()).toLongLong();
+        const auto book = payload.value(QStringLiteral("book"), bibles_.selectedBibleBook()).toString();
+        const auto chapter =
+            payload.value(QStringLiteral("chapter"), bibles_.selectedBibleChapter()).toInt();
+        each(ranges.isEmpty() ? QVariantList{payload} : ranges, [&](const QVariant& range) {
             const auto verses = range.toMap();
             const auto passage =
-                bibles_.bible_passage(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
-                                      bibles_.selectedBibleChapter(),
+                bibles_.bible_passage(bible, book, chapter,
                                       verses.value(QStringLiteral("verseStart")).toInt(),
                                       verses.value(QStringLiteral("verseEnd")).toInt());
             if (!passage) {
@@ -402,28 +402,6 @@ bool RundownController::keep_together(const std::vector<std::vector<RundownRow>>
         }
     }
     return kept && reload();
-}
-
-bool RundownController::add_bible_ref(qint64 bible_id,
-                                      const QString& book_name,
-                                      int chapter,
-                                      int verse_start,
-                                      int verse_end,
-                                      int at_index)
-try {
-    if (!rows_) {
-        return false;
-    }
-    added_.clear();
-    const auto passage =
-        bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
-    if (!passage) {
-        return false;
-    }
-    return keep_rows(row_of(model::k_item_type_bible, passage->to_json()), at_index) && reload();
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
 }
 
 bool RundownController::addDivider(const QString& title, int at_index, const QVariantMap& section)

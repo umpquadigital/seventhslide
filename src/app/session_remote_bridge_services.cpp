@@ -202,9 +202,15 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                                  one_item(id_arg(ids, a, "song", "songs")), at_index),
                      tr("The song could not be added to the service."));
     case Command::RundownAddBible:
-        return added(rundown->add_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
-                                            arg_int(a, "chapter"), arg_int(a, "verseStart"),
-                                            arg_int(a, "verseEnd"), at_index),
+        return added(rundown->addPayload(
+                         {{QStringLiteral("kind"), QStringLiteral("bible")},
+                          {QStringLiteral("bibleId"),
+                           static_cast<qint64>(id_arg(ids, a, "bible", "bibles"))},
+                          {QStringLiteral("book"), qs(a, "book")},
+                          {QStringLiteral("chapter"), arg_int(a, "chapter")},
+                          {QStringLiteral("verseStart"), arg_int(a, "verseStart")},
+                          {QStringLiteral("verseEnd"), arg_int(a, "verseEnd")}},
+                         at_index),
                      refusal::passage_not_found());
     case Command::RundownAddFreeform:
         return added(library_add(*rundown, "freeform", "freeformId",
