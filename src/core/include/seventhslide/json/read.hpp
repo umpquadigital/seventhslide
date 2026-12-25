@@ -128,6 +128,13 @@ void read_object(const nlohmann::json& j, std::string_view key, T& out)
     }
 }
 
+/// ``j`` when it is an object, else an empty one. ``object_or_empty`` reads a
+/// key.
+[[nodiscard]] inline nlohmann::json as_object(const nlohmann::json& j)
+{
+    return j.is_object() ? j : nlohmann::json::object();
+}
+
 /// The strings in ``j`` when it is an array, skipping anything else in it;
 /// empty when ``j`` is not an array.
 [[nodiscard]] inline std::vector<std::string> strings_in(const nlohmann::json& j)

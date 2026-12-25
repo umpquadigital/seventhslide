@@ -91,12 +91,6 @@ std::vector<RundownRow> rows_of(std::string_view item_type, std::vector<nlohmann
     return rows;
 }
 
-/// ``data`` as an object, for a field to be set in it.
-nlohmann::json object_of(const nlohmann::json& data)
-{
-    return data.is_object() ? data : nlohmann::json::object();
-}
-
 }  // namespace
 
 RundownController::RundownController(session::Session& session,
@@ -469,7 +463,7 @@ try {
     if (!item || item->item_type != model::k_item_type_divider) {
         return refusal::not_a_divider();
     }
-    auto data = object_of(item->data);
+    auto data = json::as_object(item->data);
     data["title"] = divider_label(title);
     model::set_section(data, section_from(section, model::section_of(*item)));
     rows_->replace_data({{item_id, std::move(data)}});
@@ -594,7 +588,7 @@ try {
     if (const auto err = read_song_words(title, lyrics, verse_order, words)) {
         return *err;
     }
-    auto data = object_of(item->data);
+    auto data = json::as_object(item->data);
     const bool order_changed = words.verse_order != json::str_or(data, "verse_order");
     data["title"] = std::move(words.title);
     data["lyrics"] = std::move(words.lyrics);
@@ -644,7 +638,7 @@ try {
         if (!item) {
             return refusal::items_gone();
         }
-        auto data = object_of(item->data);
+        auto data = json::as_object(item->data);
         if (stack.empty()) {
             data.erase("stack_id");
         } else {
@@ -744,7 +738,7 @@ try {
             return tr("An item cannot play itself or another item on its stack, or clear that stack.");
         }
     }
-    item->data = object_of(item->data);
+    item->data = json::as_object(item->data);
     model::set_actions(*item, actions);
     return persist_item_data({{item_id, std::move(item->data)}});
 } catch (const std::exception& ex) {

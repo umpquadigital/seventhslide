@@ -15,11 +15,6 @@ namespace {
     return std::ranges::any_of(profiles, [&](const auto& p) { return p.id == id; });
 }
 
-[[nodiscard]] nlohmann::json as_object_or_empty(const nlohmann::json& v)
-{
-    return v.is_object() ? v : nlohmann::json::object();
-}
-
 } // namespace
 
 nlohmann::json normalize_profile_data(const nlohmann::json& data)
@@ -45,9 +40,7 @@ nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
 {
     nlohmann::json out = model::StyleProfile::empty_data();
     for (const auto& oc : outputs) {
-        out["outputs"][oc.id] = oc.category_defaults.is_object()
-                                      ? oc.category_defaults
-                                      : nlohmann::json::object();
+        out["outputs"][oc.id] = json::as_object(oc.category_defaults);
     }
     auto verse_orders = nlohmann::json::object();
     for (const auto& song : songs) {
@@ -121,7 +114,7 @@ std::vector<std::pair<std::int64_t, nlohmann::json>> theme_map_deltas(
             continue;
         }
         auto want = json::object_or_empty(snapshot_by_str_id, std::to_string(*song.id));
-        if (as_object_or_empty(song.theme_map) != want) {
+        if (json::as_object(song.theme_map) != want) {
             deltas.emplace_back(*song.id, std::move(want));
         }
     }

@@ -190,9 +190,7 @@ void ServiceRepository::set_service_tags(std::int64_t id, const std::vector<std:
 void ServiceRepository::set_service_theme_map(std::int64_t id, const nlohmann::json& theme_map)
 {
     exec(db_, QStringLiteral("UPDATE services SET theme_map = ? WHERE id = ?"),
-         {json_to_qstring(theme_map.is_object() ? theme_map : nlohmann::json::object()),
-          static_cast<qint64>(id)},
-         "set service theme_map");
+         {json_to_qstring(json::as_object(theme_map)), sql_id(id)}, "set service theme_map");
 }
 
 void ServiceRepository::set_service_audio_fades(std::int64_t id, const nlohmann::json& fades)
