@@ -338,12 +338,6 @@ private:
     /// Rebuild one browser, after reading ``what`` again.
     void refresh_listing(db::MediaKind kind, Reread what);
 
-
-    [[nodiscard]] QString file_url_for_media(db::MediaKind kind,
-                                             const std::string& filename) const;
-
-    [[nodiscard]] QString media_thumb_url_for(db::MediaKind kind,
-                                              const std::string& filename) const;
     /// The thumb URL of ``id`` (a library file's name, or a Freeform's own
     /// file's URL), as it is: whether there is a picture is the caller's.
     [[nodiscard]] QString thumb_url(db::MediaKind kind, const std::string& id) const;
