@@ -198,27 +198,15 @@ TEST_CASE("Only files in the download's own folder are taken in", "[app][downloa
     CHECK(fs::exists(outside));
 }
 
-TEST_CASE("A failure says what yt-dlp said, and suggests an update only for the app's own copy",
-          "[app][download]")
+TEST_CASE("A failure says what yt-dlp said", "[app][download]")
 {
-    const std::string fail =
-        "echo 'WARNING: something minor' >&2\n"
-        "echo 'ERROR: [youtube] abc: Unable to extract uploader id' >&2\nexit 1\n";
-    {
-        Library lib(fake_ytdlp(fail));
-        const auto result = lib.download({});
-        CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
-        CHECK(result.value(QStringLiteral("errors")).toStringList()
-              == QStringList{QStringLiteral("[youtube] abc: Unable to extract uploader id")});
-        CHECK_FALSE(result.value(QStringLiteral("updateSuggested")).toBool());
-        CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
-    }
-    {
-        Library lib(fake_ytdlp(fail), true);
-        REQUIRE(lib.facade.tools()->ytdlp()->installed());
-        const auto result = lib.download({});
-        CHECK(result.value(QStringLiteral("updateSuggested")).toBool());
-    }
+    Library lib(fake_ytdlp("echo 'WARNING: something minor' >&2\n"
+                           "echo 'ERROR: [youtube] abc: Unable to extract uploader id' >&2\nexit 1\n"));
+    const auto result = lib.download({});
+    CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
+    CHECK(result.value(QStringLiteral("errors")).toStringList()
+          == QStringList{QStringLiteral("[youtube] abc: Unable to extract uploader id")});
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }
 
 TEST_CASE("Without yt-dlp, a lookup says so", "[app][download]")
@@ -229,8 +217,7 @@ TEST_CASE("Without yt-dlp, a lookup says so", "[app][download]")
     lib.facade.tools()->set_search(nowhere);
     const auto info = lib.lookup(QStringLiteral("https://v.example/abc"));
     CHECK_FALSE(info.value(QStringLiteral("ok")).toBool());
-    CHECK(info.value(QStringLiteral("missing")).toBool());
-    CHECK(info.value(QStringLiteral("error")).toString().contains(QStringLiteral("Settings")));
+    CHECK(info.value(QStringLiteral("error")).toString().contains(QStringLiteral("Settings › Updates & Tools")));
 }
 
 TEST_CASE("A download can be stopped, and leaves nothing behind", "[app][download]")

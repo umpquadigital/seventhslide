@@ -3,6 +3,7 @@
 #include "test_qml.hpp"
 #include "test_wait.hpp"
 
+#include <QImage>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -99,6 +100,23 @@ Window {
         id: prompt
         title: "Password"
         password: true
+    }
+}
+)QML";
+
+constexpr const char* k_rename_prompt_qml = R"QML(
+import QtQuick
+import SeventhSlide as Ui
+
+Window {
+    id: win
+    width: 900; height: 320; visible: true
+    property alias prompt: prompt
+
+    Ui.AppPromptDialog {
+        id: prompt
+        title: "Rename"
+        suffix: ".mp4"
     }
 }
 )QML";
@@ -322,4 +340,56 @@ TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog
     CHECK(prompt->property("value").toString() == QStringLiteral("secret"));
     CHECK(input->property("activeFocus").toBool());
     CHECK(input->property("displayText").toString() != QStringLiteral("secret"));
+}
+
+TEST_CASE("A rename shows the file's extension in the field and keeps the prompt's width",
+          "[ui][dialog-field]")
+{
+    seventhslide::test::QmlScene scene;
+    auto* window = qobject_cast<QQuickWindow*>(scene.create(
+        k_rename_prompt_qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
+    REQUIRE(window != nullptr);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    QObject* prompt = window->property("prompt").value<QObject*>();
+    REQUIRE(prompt != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(prompt, "ask", Q_ARG(QVariant, QStringLiteral("a"))));
+    auto* input = qobject_cast<QQuickItem*>(text_input(*window));
+    REQUIRE(input != nullptr);
+    QQuickItem* field = input->parentItem();
+    // The name is selected once the prompt has settled; a drawn frame is laid out.
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return input->property("selectedText").toString() == QStringLiteral("a"); }));
+    (void)window->grabWindow();
+    const double width = field->width();
+
+    // The typed text stops before the extension.
+    QQuickItem* suffix = nullptr;
+    for (QQuickItem* item : field->childItems()) {
+        if (item->property("text").toString() == QStringLiteral(".mp4")) {
+            suffix = item;
+        }
+    }
+    REQUIRE(suffix != nullptr);
+    CHECK(input->x() + input->width() <= suffix->x());
+    CHECK(suffix->x() + suffix->width() <= field->width());
+
+    prompt->setProperty("value", QString(200, QLatin1Char('m')));
+    REQUIRE(input->property("text").toString().size() == 200);
+    (void)window->grabWindow();
+    CHECK(field->width() == width);
+    CHECK(input->x() + input->width() <= suffix->x());
+
+    // A click on the extension takes the caret to the end of the name.
+    REQUIRE(QMetaObject::invokeMethod(field, "clearFocus"));
+    QTest::mouseClick(window, Qt::LeftButton, {},
+                      suffix->mapToScene(QPointF(suffix->width() / 2, suffix->height() / 2)).toPoint());
+    CHECK(input->hasActiveFocus());
+    CHECK(input->property("cursorPosition").toInt() == 200);
+
+    // The extension is not part of the answer.
+    REQUIRE(QMetaObject::invokeMethod(prompt, "ask", Q_ARG(QVariant, QString())));
+    input->forceActiveFocus();
+    type(*window, "opener");
+    CHECK(prompt->property("value").toString() == QStringLiteral("opener"));
 }

@@ -128,6 +128,7 @@ AppDialog {
         SettingRow {
             label: qsTr("Size")
             OptionField {
+                implicitWidth: Style.fieldLongW
                 options: root.sizeOptions()
                 value: root.customSize ? "custom" : root.pageWidth + "x" + root.pageHeight
                 onPicked: function (v) {
@@ -176,6 +177,7 @@ AppDialog {
         SettingRow {
             label: qsTr("Zoom")
             OptionField {
+                implicitWidth: Style.fieldLongW
                 options: root.zoomOptions()
                 value: root.zoom
                 onPicked: v => root.zoom = v

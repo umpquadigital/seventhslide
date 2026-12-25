@@ -15,6 +15,8 @@ import sys
 from _check import blank, closing, line_of, report, source_files, unused
 
 ALLOWED = {
+    "src/ui/controls/DialogField.qml":
+        "a click on the fixed words at a field's end puts the caret in it",
     "src/ui/controls/DialogTextArea.qml":
         "a click on a field's empty space puts the caret in it",
     "src/ui/controls/ModalScrim.qml":

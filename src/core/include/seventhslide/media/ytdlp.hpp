@@ -105,10 +105,6 @@ private:
 [[nodiscard]] std::optional<std::pair<std::string, std::filesystem::path>> parse_ytdlp_file(
     std::string_view line);
 
-/// Whether a yt-dlp error reads as the site having changed under it - which a
-/// newer yt-dlp usually fixes - rather than the link or the network.
-[[nodiscard]] bool ytdlp_error_suggests_update(std::string_view error);
-
 /// The release file the app keeps for ``platform_id`` (``linux``, ``macos``,
 /// ``windows``) on CPU ``arch`` (``x86_64``, ``arm64``/``aarch64``): the
 /// standalone build, which needs no Python. Empty where there is none.

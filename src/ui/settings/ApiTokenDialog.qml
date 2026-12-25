@@ -64,32 +64,34 @@ AppDialog {
         }
     }
 
-    FormRow {
+    GroupList {
         Layout.fillWidth: true
-        label: qsTr("Name")
-        DialogField {
-            id: nameField
-            objectName: "tokenName"
-            implicitWidth: Style.fieldLongW
-            placeholder: qsTr("Captions computer")
-            onEdited: function (v) {
-                nameField.text = v
-                card.problem = ""
+
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                id: nameField
+                objectName: "tokenName"
+                implicitWidth: Style.fieldLongW
+                placeholder: qsTr("Captions computer")
+                onEdited: function (v) {
+                    nameField.text = v
+                    card.problem = ""
+                }
+                onSubmitted: card.submit()
             }
-            onSubmitted: card.submit()
         }
-    }
-    Repeater {
-        model: card.scopes
-        delegate: FormRow {
-            id: scopeRow
-            required property var modelData
-            Layout.fillWidth: true
-            label: scopeRow.modelData.label
-            ToggleSwitch {
-                objectName: "tokenScope-" + scopeRow.modelData.name
-                checked: card.granted.includes(scopeRow.modelData.name)
-                onToggled: card.toggleScope(scopeRow.modelData.name)
+        Repeater {
+            model: card.scopes
+            delegate: SettingRow {
+                id: scopeRow
+                required property var modelData
+                label: scopeRow.modelData.label
+                ToggleSwitch {
+                    objectName: "tokenScope-" + scopeRow.modelData.name
+                    checked: card.granted.includes(scopeRow.modelData.name)
+                    onToggled: card.toggleScope(scopeRow.modelData.name)
+                }
             }
         }
     }

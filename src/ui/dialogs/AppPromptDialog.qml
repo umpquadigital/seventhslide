@@ -24,10 +24,7 @@ AppDialog {
     /// What the field holds.
     property string value: ""
     readonly property string trimmedValue: root.value.trim()
-    /// Grow the card to fit the text, from 320 to 640 wide.
-    property bool autoSize: true
-    /// A password: shown as dots, even while it is typed, and the card does not
-    /// grow with it.
+    /// A password: shown as dots, even while it is typed.
     property bool password: false
 
     /// Show with a starting value, pre-selected for overtype.
@@ -64,15 +61,6 @@ AppDialog {
     acceptLabel: qsTr("OK")
     // Nothing typed is nothing to accept, by the button or by Enter.
     acceptEnabled: root.trimmedValue.length > 0
-    cardWidth: root.autoSize && !root.password
-               ? Math.round(Math.max(320, Math.min(640, promptMetrics.width + 60)))
-               : Style.modalWidth
-
-    TextMetrics {
-        id: promptMetrics
-        font.pixelSize: Style.fontBody
-        text: root.value + root.suffix
-    }
 
     Text {
         Layout.fillWidth: true
@@ -83,26 +71,14 @@ AppDialog {
         wrapMode: Text.WordWrap
     }
 
-    RowLayout {
+    DialogField {
+        id: field
         Layout.fillWidth: true
-        spacing: 4
-
-        DialogField {
-            id: field
-            Layout.fillWidth: true
-            text: root.value
-            placeholder: root.placeholder
-            password: root.password
-            onEdited: function (v) { root.value = v }
-            onSubmitted: root.submit()
-        }
-
-        Text {
-            Layout.alignment: Qt.AlignVCenter
-            visible: root.suffix.length > 0
-            text: root.suffix
-            color: Style.textMuted
-            font.pixelSize: Style.fontBody
-        }
+        text: root.value
+        placeholder: root.placeholder
+        password: root.password
+        suffix: root.suffix
+        onEdited: function (v) { root.value = v }
+        onSubmitted: root.submit()
     }
 }

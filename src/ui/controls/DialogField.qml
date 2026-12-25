@@ -33,6 +33,8 @@ Rectangle {
     property int maximumLength: 32767
     /// A secret: shown as dots, even while it is typed.
     property bool password: false
+    /// Fixed words at the field's end, not typed (a file's extension).
+    property string suffix: ""
     property int echoMode: field.password ? TextInput.Password : TextInput.Normal
     property bool escapeClearsFocus: false
     /// Up and Down emit ``stepped`` rather than move the caret.
@@ -78,7 +80,7 @@ Rectangle {
         id: input
         anchors.fill: parent
         anchors.leftMargin: 9
-        anchors.rightMargin: 9
+        anchors.rightMargin: field.suffix.length ? suffixText.width + 15 : 9
         verticalAlignment: TextInput.AlignVCenter
         color: Style.text
         font.pixelSize: Style.fontBody
@@ -138,9 +140,22 @@ Rectangle {
         }
     }
     Text {
-        anchors.fill: parent
-        anchors.leftMargin: 9
+        id: suffixText
+        anchors.right: parent.right
         anchors.rightMargin: 9
+        anchors.verticalCenter: parent.verticalCenter
+        text: field.suffix
+        color: Style.textCaption
+        font.pixelSize: Style.fontBody
+        TapHandler {
+            onTapped: {
+                input.forceActiveFocus()
+                input.cursorPosition = input.length
+            }
+        }
+    }
+    Text {
+        anchors.fill: input
         verticalAlignment: Text.AlignVCenter
         text: field.placeholder
         color: Style.fieldPlaceholder
