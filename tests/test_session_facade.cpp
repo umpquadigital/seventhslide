@@ -904,11 +904,8 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     // One song's chip picks all its themes; one picks its background and
     // leaves its words to what is above it; one picks nothing.
     const auto chip_song = [&](const char* title, nlohmann::json picks) {
-        Song song;
-        song.title = title;
-        song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
-        song.verse_order = "TH1 V1 C1";
-        song.theme_map = song_theme_json_with_chip({{main_id, {{"song", std::move(picks)}}}});
+        Song song{.title = title, .lyrics = "[V1]\nOne\n\n[C1]\nTwo", .verse_order = "TH1 V1 C1",
+                  .theme_map = song_theme_json_with_chip({{main_id, {{"song", std::move(picks)}}}})};
         return facade.song_repo()->insert(song);
     };
     const auto chosen_id = chip_song("Chosen", {{"theme", own_text.toStdString()}, {"bg", own_bg.toStdString()}});
@@ -990,10 +987,8 @@ TEST_CASE("Closing a library writes nothing to its style profile, and the next s
     REQUIRE(sunday >= 0);
     const auto before = stored(sunday);
     // A song with a theme of its own, which the profile does not hold yet.
-    Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nline";
-    song.theme_map = {{"main", {{"song", {{"theme", "t1"}}}}}};
+    Song song{.title = "Amazing Grace", .lyrics = "[V1]\nline",
+              .theme_map = {{"main", {{"song", {{"theme", "t1"}}}}}}};
     const auto sid = facade.song_repo()->insert(song);
 
     // Closed, and opened again: the song keeps its theme, the profile what it
@@ -1836,10 +1831,9 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     auto* stack = restarted.library_show().session().find_stack(main.toStdString());
     REQUIRE(stack != nullptr);
     REQUIRE(stack->preview);
-    seventhslide::model::Song song;
-    song.title = "Be Thou My Vision";
-    song.lyrics = "---[Verse:1]---\nBe thou my vision\n";
-    song.verse_order = "v1";
+    const seventhslide::model::Song song{.title = "Be Thou My Vision",
+                                         .lyrics = "---[Verse:1]---\nBe thou my vision\n",
+                                         .verse_order = "v1"};
     restarted.library_show().session().play_song(song, main.toStdString(), seventhslide::session::Land::Live);
     restarted.library_show().session().play_song(song, main.toStdString());
     CHECK(restarted.library_show().stacks()->previewCued(main));

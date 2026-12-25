@@ -37,9 +37,7 @@ namespace {
 /// lists show it once they are read again.
 [[nodiscard]] qint64 store_freeform(SessionFacade& facade, const char* name, nlohmann::json document)
 {
-    seventhslide::model::FreeformItem item;
-    item.name = name;
-    item.document = std::move(document);
+    seventhslide::model::FreeformItem item{.name = name, .document = std::move(document)};
     return static_cast<qint64>(facade.freeform_repo()->create_item(item));
 }
 
@@ -519,12 +517,8 @@ TEST_CASE("Opening a Freeform item lays its decks out on their outputs' canvases
 TEST_CASE("Freeform editor offers only the outputs that are on", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
-    auto stage = make_main();
-    stage.id = "out-stage";
-    stage.name = "Stage";
-    auto lobby = make_main();
-    lobby.id = "out-lobby";
-    lobby.name = "Lobby";
+    const OutputConfig stage{.id = "out-stage", .name = "Stage"};
+    const OutputConfig lobby{.id = "out-lobby", .name = "Lobby"};
     StoreEditor w({make_main(), stage, lobby});
     REQUIRE(w.facade.library_show().session().set_output_on("out-stage", false));
     auto& edit = *w.edit;
@@ -556,9 +550,7 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
           "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
-    auto stage = make_main();
-    stage.id = "out-stage";
-    stage.name = "Stage";
+    const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     StoreEditor w({make_main(), stage});
     w.host.stored = seventhslide::freeform::make_document("Promo", {"out-main", "out-stage"});
     auto& edit = *w.edit;
@@ -1307,9 +1299,7 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
         return objects;
     };
 
-    auto stage = make_main();
-    stage.id = "out-stage";
-    stage.name = "Stage";
+    const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     facade.set_outputs({make_main(), stage});
     const auto shown = saved_deck_slides();
     REQUIRE_FALSE(shown.empty());
@@ -1395,9 +1385,7 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
           "[app][freeform][paste]")
 {
     MemoryFacade facade;
-    OutputConfig stage = make_main();
-    stage.id = "out-stage";
-    stage.name = "Stage";
+    const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     facade.set_outputs({make_main(), stage});
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Slides"));
     REQUIRE(id >= 0);

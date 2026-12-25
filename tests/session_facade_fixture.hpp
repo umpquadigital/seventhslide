@@ -95,21 +95,13 @@ using seventhslide::test::rundown_row;
 
 inline OutputConfig make_main()
 {
-    OutputConfig oc;
-    oc.id = "out-main";
-    oc.name = "Main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    return oc;
+    return {.id = "out-main", .name = "Main"};
 }
 
-/// Main, and a second output like it called Hall.
+/// Main, and a second output called Hall.
 inline std::vector<OutputConfig> main_and_hall()
 {
-    auto hall = make_main();
-    hall.id = "out-hall";
-    hall.name = "Hall";
-    return {make_main(), std::move(hall)};
+    return {make_main(), {.id = "out-hall", .name = "Hall"}};
 }
 
 /// What building ``outputs`` takes, with no theme picks and no licence number.
@@ -159,24 +151,19 @@ inline QString first_output_id(const SessionFacade& facade)
 
 inline Song demo_song()
 {
-    Song song;
-    song.title = "Test Song";
-    song.lyrics = "[V1]\nPraise to the Lord\nThe Almighty\n\n[V2]\nO my soul praise Him\nFor He is thy health";
-    song.verse_order = "v1 v2";
-    return song;
+    return {
+        .title = "Test Song",
+        .lyrics = "[V1]\nPraise to the Lord\nThe Almighty\n\n[V2]\nO my soul praise Him\nFor He is thy health",
+        .verse_order = "v1 v2"};
 }
 
 inline ServiceItem make_song_item(std::string title, std::string lyrics)
 {
-    ServiceItem item;
-    item.item_type = "song";
-    item.data = nlohmann::json{
-        {"title", title},
-        {"lyrics", lyrics},
-        {"verse_order", "v1"},
-        {"theme_map", nlohmann::json::object()},
-    };
-    return item;
+    return {.item_type = "song",
+            .data = {{"title", title},
+                     {"lyrics", lyrics},
+                     {"verse_order", "v1"},
+                     {"theme_map", nlohmann::json::object()}}};
 }
 
 /// Add a style profile and leave the active one active; its id.
@@ -266,9 +253,7 @@ inline qint64 add_library_freeform(SessionFacade& facade, const std::string& nam
         box.text = name;
         slide.objects.push_back(box);
     }
-    seventhslide::model::FreeformItem item;
-    item.name = name;
-    item.document = doc.to_json();
+    seventhslide::model::FreeformItem item{.name = name, .document = doc.to_json()};
     const auto id = facade.freeform_repo()->create_item(item);
     facade.refresh_library();
     return static_cast<qint64>(id);

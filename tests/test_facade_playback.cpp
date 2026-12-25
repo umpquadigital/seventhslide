@@ -441,11 +441,8 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
 
-    OutputConfig stage;
-    stage.id = "out-stage";
-    stage.name = "Stage";
-    stage.canvas_width = 1280;
-    stage.canvas_height = 720;
+    const OutputConfig stage{.id = "out-stage", .name = "Stage", .canvas_width = 1280,
+                             .canvas_height = 720};
     facade.set_outputs({make_main(), stage});
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -715,9 +712,7 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
-    OutputConfig stage;
-    stage.id = "out-stage";
-    stage.name = "Stage";
+    const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     facade.set_outputs({make_main(), stage});
     QSignalSpy displays_changed(facade.library_show().destinations(),
                                 &seventhslide::app::DestinationEditor::displaysChanged);
@@ -746,12 +741,10 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
 {
     MemoryFacade facade;
 
-    Song lib;
-    lib.title = "Live From Library";
-    lib.lyrics = "[V1]\nPraise Him\nAll ye saints\n\n[V2]\nLift your voice";
-    lib.verse_order = "v1 v2";
-    lib.authors = {"Ada Habershon"};
-    lib.songbooks = {{"Hymnal", "42", {}}};
+    Song lib{.title = "Live From Library",
+             .lyrics = "[V1]\nPraise Him\nAll ye saints\n\n[V2]\nLift your voice",
+             .verse_order = "v1 v2", .authors = {"Ada Habershon"},
+             .songbooks = {{"Hymnal", "42", {}}}};
     const auto song_id = facade.song_repo()->insert(lib);
     facade.library()->refresh_songs();
 
@@ -800,11 +793,9 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
     seventhslide::test::use_design(oc, seventhslide::theme::default_elements());
     auto clocked = seventhslide::theme::default_elements();
     clocked.song.push_back(seventhslide::test::clock_element("te_clock"));
-    seventhslide::model::ThemeEntry chip_theme;
-    chip_theme.id = "clocked";
-    chip_theme.name = "Clocked";
-    chip_theme.style = {{std::string(seventhslide::theme::k_elements_key), clocked.to_json()}};
-    oc.song_themes.push_back(std::move(chip_theme));
+    oc.song_themes.push_back(
+        {.id = "clocked", .name = "Clocked",
+         .style = {{std::string(seventhslide::theme::k_elements_key), clocked.to_json()}}});
     facade.set_outputs({oc});
     auto song = demo_song();
     song.verse_order = "V1 TH1 V2";
@@ -849,9 +840,7 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
     auto design = seventhslide::theme::default_elements();
     design.song.push_back(seventhslide::test::clock_element("te_clock"));
     seventhslide::test::use_design(main_oc, design);
-    auto stage = make_main();
-    stage.id = "out-stage";
-    stage.name = "Stage";
+    OutputConfig stage{.id = "out-stage", .name = "Stage"};
     seventhslide::test::use_design(stage, seventhslide::theme::default_elements());
     facade.set_outputs({main_oc, stage});
 
@@ -1638,11 +1627,10 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
                                           QVariantMap{{QStringLiteral("verse_gap"), 37}});
     const auto theme_id = theme.value(QStringLiteral("id")).toString().toStdString();
     REQUIRE_FALSE(theme_id.empty());
-    seventhslide::model::Song song;
-    song.title = "Hymn";
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "TH1 V1";
-    song.theme_map = song_theme_json_with_chip({{output_id, {{"song", {{"theme", theme_id}}}}}});
+    seventhslide::model::Song song{
+        .title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
+        .verse_order = "TH1 V1",
+        .theme_map = song_theme_json_with_chip({{output_id, {{"song", {{"theme", theme_id}}}}}})};
     const auto song_id = facade.song_repo()->insert(song);
 
     const auto freeform_id = add_library_freeform(facade, "Promo", 1);
@@ -2488,10 +2476,8 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
 
     auto main = make_main();
-    auto thirds = make_main();
-    thirds.id = "out-thirds";
-    thirds.name = "Lower Thirds";
-    thirds.disabled_content_types = {"video"};
+    OutputConfig thirds{.id = "out-thirds", .name = "Lower Thirds",
+                        .disabled_content_types = {"video"}};
     seventhslide::test::set_look(thirds,
                                  {{"background_type", "video"},
                                   {"background_video", "/static/theme_backgrounds/loop.mp4"}});

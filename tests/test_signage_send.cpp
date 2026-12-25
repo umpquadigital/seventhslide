@@ -133,10 +133,9 @@ std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork
                                                                        const std::string& filename,
                                                                        const QString& display)
 {
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = item_type;
-    entry.data = {{"filename", filename}, {"title", filename}};
-    entry.speed_ms = item_type == "image" ? 10000 : 0;
+    const seventhslide::model::SignageEntry entry{.item_type = item_type,
+                                                  .data = {{"filename", filename}, {"title", filename}},
+                                                  .speed_ms = item_type == "image" ? 10000 : 0};
     return program_of(net, machine, entry, display);
 }
 
@@ -398,12 +397,12 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
-    seventhslide::model::SignageEntry song;
-    song.item_type = std::string(seventhslide::model::k_item_type_song);
-    song.data = {{"title", "Notices"},
+    const seventhslide::model::SignageEntry song{
+        .item_type = std::string(seventhslide::model::k_item_type_song),
+        .data = {{"title", "Notices"},
                  {"lyrics", "---[Verse:1]---\nLine 1\n[---][---]\nLine 2\n[---][---]\nLine 3\n"},
-                 {"verse_order", "v1"}};
-    song.speed_ms = 2000;
+                 {"verse_order", "v1"}},
+        .speed_ms = 2000};
     const auto made = program_of(net, net.id(), song, display);
     CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
 
@@ -441,10 +440,9 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
     clock.clock_timer = {.follows = seventhslide::canvas::ClockFollows::Library, .name = "Doors"};
     clock.font_family.clear();  // the tests ship no font, and a named one would keep it off
     slide.decks[0].slides[0].objects.push_back(clock);
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = "freeform";
-    entry.data = {{"title", "Doors"}, {"document", slide.to_json()}};
-    entry.speed_ms = 10000;
+    const seventhslide::model::SignageEntry entry{.item_type = "freeform",
+                                                  .data = {{"title", "Doors"}, {"document", slide.to_json()}},
+                                                  .speed_ms = 10000};
     program.entries = {entry};
     const auto made = program_of(net, net.id(), program, display);
     CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
@@ -471,34 +469,32 @@ TEST_CASE("A song copied into a program plays on a machine with the program's th
     const auto display = seventhslide::test::first_display_key(screens.host);
 
     // The library's Main picks its Dusk; the program has a Dusk of its own.
-    seventhslide::model::OutputConfig library_main;
-    library_main.id = "main";
-    library_main.name = "Main";
-    library_main.bg_themes = {{"lib-dusk", "Dusk", {{"background_type", "color"}, {"background_color", "#ff0000"}}}};
+    const seventhslide::model::OutputConfig library_main{
+        .id = "main", .name = "Main",
+        .bg_themes = {{"lib-dusk", "Dusk", {{"background_type", "color"}, {"background_color", "#ff0000"}}}}};
     auto made = seventhslide::signage::new_program("Lobby", "UTC");
     auto created = seventhslide::theme::create_theme(
         made.outputs.front(), seventhslide::theme::ThemeKind::Bg, "Dusk",
         {{"background_type", "color"}, {"background_color", "#303030"}});
     REQUIRE(created.ok);
 
-    seventhslide::model::Song song;
-    song.title = "Notices";
-    song.lyrics = "---[Verse:1]---\nLine 1\n";
-    song.verse_order = "TH1 v1";
-    song.theme_map = {{"active", "a1"},
-                      {"arrangements",
-                       nlohmann::json::array({{{"id", "a1"},
-                                               {"name", "Default"},
-                                               {"order", "TH1 v1"},
-                                               {"chips", {{"TH1", {{"main", {{"song", {{"bg", "lib-dusk"}}}}}}}}}}})}};
+    const seventhslide::model::Song song{
+        .title = "Notices", .lyrics = "---[Verse:1]---\nLine 1\n",
+        .verse_order = "TH1 v1",
+        .theme_map = {
+            {"active", "a1"},
+            {"arrangements",
+             nlohmann::json::array({{{"id", "a1"},
+                                     {"name", "Default"},
+                                     {"order", "TH1 v1"},
+                                     {"chips", {{"TH1", {{"main", {{"song", {{"bg", "lib-dusk"}}}}}}}}}}})}}};
     auto copy = seventhslide::signage::copy_for_program(
         seventhslide::model::k_item_type_song, song.to_json(),
         {library_main}, made.outputs);
     REQUIRE(copy.data);
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = std::string(seventhslide::model::k_item_type_song);
-    entry.data = std::move(*copy.data);
-    entry.speed_ms = 60000;
+    const seventhslide::model::SignageEntry entry{
+        .item_type = std::string(seventhslide::model::k_item_type_song),
+        .data = std::move(*copy.data), .speed_ms = 60000};
     made.entries = {entry};
     const auto sent = program_of(net, net.id(), made, display);
     CHECK(send_and_wait(net, edition_for(net, sent.first.id, net.id())).empty());
@@ -776,9 +772,8 @@ TEST_CASE("A machine plays a live source as the source set for it, or one named 
     using seventhslide::machine::as_played_here;
     using seventhslide::model::LiveSource;
     const auto live = [](const LiveSource& source) {
-        seventhslide::model::SignageEntry e;
-        e.item_type = std::string(seventhslide::model::k_item_type_live);
-        e.data = seventhslide::model::live_item_data(source);
+        seventhslide::model::SignageEntry e{.item_type = std::string(seventhslide::model::k_item_type_live),
+                                            .data = seventhslide::model::live_item_data(source)};
         e.data["stack_id"] = "main";
         return e;
     };
@@ -801,7 +796,6 @@ TEST_CASE("A machine plays a live source as the source set for it, or one named 
     // A device of another computer, set to nothing here: not ready.
     CHECK_FALSE(as_played_here(live(deck), sources).has_value());
     // Anything else as it is.
-    seventhslide::model::SignageEntry picture;
-    picture.item_type = "image";
+    const seventhslide::model::SignageEntry picture{.item_type = "image"};
     CHECK(as_played_here(picture, sources).has_value());
 }

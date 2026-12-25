@@ -120,9 +120,7 @@ TEST_CASE("freeform overlay HTML wraps at word boundaries", "[app][rich_edit][wr
                                  "    font.pixelSize: 28\n"
                                  "}\n");
 
-    seventhslide::layout::EditorHtmlOptions opts;
-    opts.font_size = 28;
-    opts.stage_scale = 1;
+    const seventhslide::layout::EditorHtmlOptions opts{.font_size = 28};
     edit->setProperty("text",
                       QString::fromStdString(seventhslide::layout::editor_html(
                           {{seventhslide::model::TextSpan{"The Lord is my shepherd I shall not want", {}}}},
@@ -372,9 +370,7 @@ TEST_CASE("A verse number's gap draws as wide while its text is edited", "[app][
     const auto width_with_gap = [](int gap_pct) {
         const auto line = seventhslide::model::parse_inline_markup(
             "<gap=" + std::to_string(gap_pct) + ">3:16</gap> In");
-        seventhslide::layout::EditorHtmlOptions opts;
-        opts.font_size = 40;
-        opts.family = "Liberation Sans";
+        const seventhslide::layout::EditorHtmlOptions opts{.font_size = 40, .family = "Liberation Sans"};
         QTextDocument document;
         document.setDocumentMargin(0);
         document.setHtml(QString::fromStdString(seventhslide::layout::editor_html({line}, opts)));
@@ -396,8 +392,7 @@ TEST_CASE("Editor HTML keeps a family with quotes and brackets whole", "[app][ri
     seventhslide::model::TextStyle style;
     style.font_family = family;
     const seventhslide::model::RichLine line{seventhslide::model::TextSpan{"Hi", style}};
-    seventhslide::layout::EditorHtmlOptions opts;
-    opts.color = "#123456";
+    const seventhslide::layout::EditorHtmlOptions opts{.color = "#123456"};
     QTextDocument document;
     document.setHtml(QString::fromStdString(seventhslide::layout::editor_html({line}, opts)));
     CHECK(document.toPlainText() == QStringLiteral("Hi"));
@@ -413,9 +408,7 @@ TEST_CASE("Editor HTML reads back as its lines, an empty first line included", "
     seventhslide::test::QmlScene scene;
     QObject* edit = scene.create("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }\n");
     TextEditTools tools;
-    seventhslide::layout::EditorHtmlOptions opts;
-    opts.font_size = 48;
-    opts.stage_scale = 1;
+    const seventhslide::layout::EditorHtmlOptions opts{.font_size = 48};
     const auto read_back = [&](const std::string& markup) {
         const auto lines = seventhslide::model::parse_editor_lines(markup, false, false, false);
         edit->setProperty("text", QString::fromStdString(seventhslide::layout::editor_html(lines, opts)));

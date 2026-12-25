@@ -49,21 +49,16 @@ namespace {
 
 ServiceItem make_song_item(std::string title)
 {
-    ServiceItem item;
-    item.item_type = "song";
-    item.data = nlohmann::json{{"title", std::move(title)},
-                               {"lyrics", "[V1]\nOne\nTwo"},
-                               {"verse_order", "v1"},
-                               {"theme_map", nlohmann::json::object()}};
-    return item;
+    return {.item_type = "song",
+            .data = {{"title", std::move(title)},
+                     {"lyrics", "[V1]\nOne\nTwo"},
+                     {"verse_order", "v1"},
+                     {"theme_map", nlohmann::json::object()}}};
 }
 
 ServiceItem make_divider(std::string title)
 {
-    ServiceItem item;
-    item.item_type = "divider";
-    item.data = nlohmann::json{{"title", std::move(title)}};
-    return item;
+    return {.item_type = "divider", .data = {{"title", std::move(title)}}};
 }
 
 bool role_bool(const LineMapModel& model, int row, int role)
@@ -91,14 +86,11 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    Song song;
-    song.title = "Long";
     std::string lyrics = "[V1]\n";
     for (int i = 0; i < 60; ++i) {
         lyrics += "Line " + std::to_string(i) + "\n";
     }
-    song.lyrics = lyrics;
-    song.verse_order = "v1";
+    Song song{.title = "Long", .lyrics = lyrics, .verse_order = "v1"};
     facade.library_show().live()->play_song(std::move(song));
 
     auto* map = facade.library_show().program()->lines();
@@ -123,11 +115,7 @@ TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is",
 {
     MemoryFacade facade;
     facade.set_outputs({make_main()});
-    Song song;
-    song.id = 1;
-    song.title = "Long";
-    song.lyrics = "[V1]\nOne\nTwo\nThree\n";
-    song.verse_order = "v1";
+    Song song{.id = 1, .title = "Long", .lyrics = "[V1]\nOne\nTwo\nThree\n", .verse_order = "v1"};
     facade.library_show().live()->play_song(song);
     auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() > 0);
@@ -235,10 +223,9 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
 
     // The chorus sung twice running is two sections, though its lines and
     // label are the same both times.
-    Song song;
-    song.title = "Sections";
-    song.lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF";
-    song.verse_order = "v1 c1 c1 v2";
+    Song song{.title = "Sections",
+              .lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF",
+              .verse_order = "v1 c1 c1 v2"};
     facade.library_show().live()->play_song(std::move(song));
     auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 8);
@@ -261,10 +248,9 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     for (int i = 0; i < 400; ++i) {
         longest += "word ";
     }
-    Song song;
-    song.title = "Split";
-    song.lyrics = "---[Verse:1]---\nFirst\n" + longest + "\nLast\n\n---[Verse:2]---\nAfter";
-    song.verse_order = "v1 v2";
+    Song song{.title = "Split",
+              .lyrics = "---[Verse:1]---\nFirst\n" + longest + "\nLast\n\n---[Verse:2]---\nAfter",
+              .verse_order = "v1 v2"};
     facade.library_show().live()->play_song(std::move(song));
     auto* map = facade.library_show().program()->lines();
     const int rows = map->rowCount();
@@ -290,10 +276,9 @@ TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    Song song;
-    song.title = "Rock & Roll";
-    song.lyrics = "---[Verse:1]---\n<b>I</b> <3 you\nsay &lt;b> & a < b";
-    song.verse_order = "t1 v1";
+    const Song song{.title = "Rock & Roll",
+                    .lyrics = "---[Verse:1]---\n<b>I</b> <3 you\nsay &lt;b> & a < b",
+                    .verse_order = "t1 v1"};
     facade.library_show().live()->play_song(song);
 
     auto* map = facade.library_show().program()->lines();

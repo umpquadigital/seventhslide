@@ -323,11 +323,8 @@ inline void use_design(model::OutputConfig& oc, const theme::ElementSet& set)
     for (const auto kind : theme::k_theme_kinds) {
         auto& themes = theme::theme_list(oc, kind);
         if (themes.empty()) {
-            model::ThemeEntry entry;
-            entry.id = kind == theme::ThemeKind::Bg ? "design-bg" : "design";
-            entry.name = "Design";
-            entry.style = nlohmann::json::object();
-            themes.push_back(std::move(entry));
+            themes.push_back({.id = kind == theme::ThemeKind::Bg ? "design-bg" : "design",
+                              .name = "Design", .style = nlohmann::json::object()});
         }
     }
     for (const auto& look : look_themes(oc)) {

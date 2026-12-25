@@ -194,9 +194,8 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Long and Short";
-    song.lyrics = "---[Verse:1]---\nA short verse\n---[Verse:2]---\n";
+    seventhslide::model::Song song{.title = "Long and Short",
+                                   .lyrics = "---[Verse:1]---\nA short verse\n---[Verse:2]---\n"};
     for (int line = 1; line <= 60; ++line) {
         song.lyrics += "Line " + std::to_string(line) + "\n";
     }
@@ -385,19 +384,20 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
     const auto song_pick = [](nlohmann::json pick) {
         return nlohmann::json{{"out-x", {{"song", std::move(pick)}}}};
     };
-    seventhslide::model::Song song;
-    song.title = "Changes";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
-    song.verse_order = "TH1 v1 TH2 v2 TH1 c1";
-    song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         nlohmann::json::array({{{"id", "a1"},
-                                 {"name", "Default"},
-                                 {"order", song.verse_order},
-                                 {"chips",
-                                  {{"TH1", song_pick({{"theme", "t-a"}, {"bg", "b-a"}})},
-                                   {"TH2", song_pick({{"theme", "t-b"}})}}}}})}};
+    const std::string play_order = "TH1 v1 TH2 v2 TH1 c1";
+    seventhslide::model::Song song{
+        .title = "Changes",
+        .lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus",
+        .verse_order = play_order,
+        .theme_map = {
+            {"active", "a1"},
+            {"arrangements",
+             nlohmann::json::array({{{"id", "a1"},
+                                     {"name", "Default"},
+                                     {"order", play_order},
+                                     {"chips",
+                                      {{"TH1", song_pick({{"theme", "t-a"}, {"bg", "b-a"}})},
+                                       {"TH2", song_pick({{"theme", "t-b"}})}}}}})}}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -437,9 +437,7 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     constexpr int k_changes = 12;
-    seventhslide::model::Song song;
-    song.title = "Many Changes";
-    song.lyrics = "---[Verse:1]---\nOne";
+    seventhslide::model::Song song{.title = "Many Changes", .lyrics = "---[Verse:1]---\nOne"};
     for (int n = 1; n <= k_changes; ++n)
         song.verse_order += "TH" + std::to_string(n) + " v1 ";
     const auto id = facade.song_repo()->insert(song);
@@ -557,11 +555,11 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Drops";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
-    song.verse_order = "v1 TH1 c1 TH1";
-    song.theme_map = one_chip_theme_map(song.verse_order);
+    const std::string play_order = "v1 TH1 c1 TH1";
+    seventhslide::model::Song song{
+        .title = "Drops",
+        .lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus",
+        .verse_order = play_order, .theme_map = one_chip_theme_map(play_order)};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -695,10 +693,9 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Titles";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
-    song.verse_order = "T1 V1 T1";
+    seventhslide::model::Song song{.title = "Titles",
+                                   .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
+                                   .verse_order = "T1 V1 T1"};
     const auto arrangement = [](const char* id, const char* order) {
         return nlohmann::json{{"id", id}, {"name", id}, {"order", order},
                               {"chips", nlohmann::json::object()}};
@@ -742,11 +739,10 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Moves";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
-    song.verse_order = "v1 TH1 c1 TH1";
-    song.theme_map = one_chip_theme_map(song.verse_order);
+    const std::string play_order = "v1 TH1 c1 TH1";
+    seventhslide::model::Song song{.title = "Moves",
+                                   .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
+                                   .verse_order = play_order, .theme_map = one_chip_theme_map(play_order)};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1044,12 +1040,10 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Credits";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    song.authors = {seventhslide::model::Author("John Newton", {{"words", ""}}),
-                    seventhslide::model::Author("Anon")};
+    seventhslide::model::Song song{.title = "Credits", .lyrics = "---[Verse:1]---\nOne",
+                                   .verse_order = "v1",
+                                   .authors = {seventhslide::model::Author("John Newton", {{"words", ""}}),
+                                               seventhslide::model::Author("Anon")}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1130,11 +1124,9 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Wells";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    song.authors = {seventhslide::model::Author("Ada")};
+    seventhslide::model::Song song{.title = "Wells", .lyrics = "---[Verse:1]---\nOne",
+                                   .verse_order = "v1",
+                                   .authors = {seventhslide::model::Author("Ada")}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1196,11 +1188,8 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Hymnals";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    song.songbooks = {{"Hymnal", "45", "Slane"}};
+    seventhslide::model::Song song{.title = "Hymnals", .lyrics = "---[Verse:1]---\nOne",
+                                   .verse_order = "v1", .songbooks = {{"Hymnal", "45", "Slane"}}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1258,12 +1247,10 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Moved";
-    song.key = "G";
-    // As the editor writes lyrics, so a save with no change keeps them.
-    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
-    song.verse_order = "v1";
+    // Its lyrics as the editor writes them, so a save with no change keeps them.
+    seventhslide::model::Song song{.title = "Moved",
+                                   .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n",
+                                   .verse_order = "v1", .key = "G"};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1335,12 +1322,10 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Moved";
-    song.key = "G";
-    song.transpose = 2;
-    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace\n\n---[Verse:2]---\n[D]How sweet\n";
-    song.verse_order = "v1 v2";
+    seventhslide::model::Song song{
+        .title = "Moved",
+        .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace\n\n---[Verse:2]---\n[D]How sweet\n",
+        .verse_order = "v1 v2", .key = "G", .transpose = 2};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1400,11 +1385,9 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Two names";
-    song.key = "E";
-    song.lyrics = "---[Verse:1]---\n[E]Amazing [A]grace\n";
-    song.verse_order = "v1";
+    seventhslide::model::Song song{.title = "Two names",
+                                   .lyrics = "---[Verse:1]---\n[E]Amazing [A]grace\n",
+                                   .verse_order = "v1", .key = "E"};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1493,12 +1476,9 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Moved";
-    song.key = "G";
-    song.transpose = 2;
-    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
-    song.verse_order = "v1";
+    seventhslide::model::Song song{.title = "Moved",
+                                   .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n",
+                                   .verse_order = "v1", .key = "G", .transpose = 2};
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
@@ -1589,12 +1569,11 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Rows";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.authors = {seventhslide::model::Author("Ada"), seventhslide::model::Author("Bo"),
-                    seventhslide::model::Author("Cy")};
-    song.songbooks = {{"Hymnal", "1", ""}, {"Psalter", "2", ""}};
+    seventhslide::model::Song song{
+        .title = "Rows", .lyrics = "---[Verse:1]---\nOne",
+        .authors = {seventhslide::model::Author("Ada"), seventhslide::model::Author("Bo"),
+                    seventhslide::model::Author("Cy")},
+        .songbooks = {{"Hymnal", "1", ""}, {"Psalter", "2", ""}}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1847,11 +1826,8 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "O Come";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    song.topics = {"Christmas"};
+    seventhslide::model::Song song{.title = "O Come", .lyrics = "---[Verse:1]---\nOne",
+                                   .verse_order = "v1", .topics = {"Christmas"}};
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);

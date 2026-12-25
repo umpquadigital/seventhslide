@@ -533,19 +533,13 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
 {
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Aaron";
-    song.authors = {seventhslide::model::Author("John Newton", {{"words", ""}})};
-    song.lyrics = "[V1]\nLine";
+    seventhslide::model::Song song{.title = "Aaron", .lyrics = "[V1]\nLine",
+                                   .authors = {seventhslide::model::Author("John Newton", {{"words", ""}})}};
     (void)facade.song_repo()->insert(song);
     std::vector<seventhslide::model::BibleVerse> verses;
     for (int n = 9; n <= 11; ++n) {
-        seventhslide::model::BibleVerse v;
-        v.book = "Mark";
-        v.chapter = 1;
-        v.verse_num = n;
-        v.text = n == 11 ? std::string(400, 'w').replace(200, 1, " ") : "Verse";
-        verses.push_back(v);
+        verses.push_back({.book = "Mark", .chapter = 1, .verse_num = n,
+                          .text = n == 11 ? std::string(400, 'w').replace(200, 1, " ") : "Verse"});
     }
     REQUIRE(facade.bibles()->selectBible(facade.bible_repo()->import_bible("Mark", "", verses)));
     REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("Mark 1"))
@@ -1370,11 +1364,8 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
         5000));
     auto* content = ui.window()->contentItem();
 
-    seventhslide::model::BibleVerse verse;
-    verse.book = "John";
-    verse.chapter = 3;
-    verse.verse_num = 16;
-    verse.text = "For God so loved the world";
+    const seventhslide::model::BibleVerse verse{.book = "John", .chapter = 3, .verse_num = 16,
+                                                .text = "For God so loved the world"};
     (void)facade.bible_repo()->import_bible("Test Bible", "", {verse});
     facade.bibles()->refresh_bibles();
     REQUIRE(wait_until(
@@ -2725,9 +2716,7 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     CHECK(empty_notes(ui, list) == 0);
 
     // The same with songs there for the search to pass over.
-    seventhslide::model::Song song;
-    song.title = "Alpha";
-    song.lyrics = "[V1]\nLine";
+    seventhslide::model::Song song{.title = "Alpha", .lyrics = "[V1]\nLine"};
     (void)facade.song_repo()->insert(song);
     facade.refresh_library();
     REQUIRE(tab->setProperty("search", QString()));

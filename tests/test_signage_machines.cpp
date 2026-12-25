@@ -49,12 +49,10 @@ namespace {
 /// Member ``machine`` of ``list``, called ``name``, in ``role``.
 void add_member(seventhslide::sync::Members& list, const std::string& machine, const std::string& name, Role role)
 {
-    seventhslide::sync::Member m;
-    m.machine = machine;
-    m.key = seventhslide::crypto::SigningKey::generate().public_key();
-    m.name = name;
-    m.role = role;
-    list.members.emplace(machine, std::move(m));
+    list.members.emplace(machine, seventhslide::sync::Member{
+                                      .machine = machine,
+                                      .key = seventhslide::crypto::SigningKey::generate().public_key(),
+                                      .name = name, .role = role});
 }
 
 /// The map in ``list`` whose ``key`` is ``value``; empty when there is none.
@@ -175,11 +173,10 @@ TEST_CASE_METHOD(SignagePage,
                  "[app][signage]")
 {
     // Without sync: the rows the library has.
-    seventhslide::model::SignageMachine hall;
-    hall.machine_id = "hall";
-    hall.name = "Hall screen";
-    hall.hardware.displays = {{"serial:H1", "Hall TV", 1920, 1080}};
-    hall.reported_at = "2026-11-30T09:00:00Z";
+    const seventhslide::model::SignageMachine hall{
+        .machine_id = "hall", .name = "Hall screen",
+        .hardware = {.displays = {{"serial:H1", "Hall TV", 1920, 1080}}},
+        .reported_at = "2026-11-30T09:00:00Z"};
     REQUIRE(repo.record_machine(hall));
     machines.refresh();
     REQUIRE(machines.all().size() == 1);
@@ -573,9 +570,9 @@ TEST_CASE_METHOD(Lobby,
     // specific one, and a capture device of another computer's; an NDI
     // source shows itself.
     const auto add_live = [&](std::string_view kind, const std::string& name) {
-        seventhslide::model::SignageEntry live;
-        live.item_type = std::string(seventhslide::model::k_item_type_live);
-        live.data = seventhslide::model::live_item_data({std::string(kind), name, {}});
+        const seventhslide::model::SignageEntry live{
+            .item_type = std::string(seventhslide::model::k_item_type_live),
+            .data = seventhslide::model::live_item_data({std::string(kind), name, {}})};
         (void)repo.add_entry(program, live);
     };
     add_live(seventhslide::model::k_live_kind_device_specific, "Stage camera");
@@ -882,11 +879,10 @@ TEST_CASE_METHOD(SignagePage, "Two machines sent a program since deleted are eac
 TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and an editor tells it when to update",
                  "[app][signage]")
 {
-    seventhslide::model::SignageMachine lobby;
-    lobby.machine_id = "lobby";
-    lobby.name = "Lobby screen";
-    lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
-    lobby.reported_at = "2026-11-30T09:00:00Z";
+    const seventhslide::model::SignageMachine lobby{
+        .machine_id = "lobby", .name = "Lobby screen",
+        .hardware = {.displays = {{"serial:L1", "Lobby TV", 1920, 1080}}},
+        .reported_at = "2026-11-30T09:00:00Z"};
     REQUIRE(repo.record_machine(lobby));
     machines.refresh();
 

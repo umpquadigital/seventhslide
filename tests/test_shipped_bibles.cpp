@@ -174,12 +174,7 @@ struct Held {
 
 [[nodiscard]] seventhslide::model::BibleVerse our_verse()
 {
-    seventhslide::model::BibleVerse verse;
-    verse.book = "Genesis";
-    verse.chapter = 1;
-    verse.verse_num = 1;
-    verse.text = "Our own.";
-    return verse;
+    return {.book = "Genesis", .chapter = 1, .verse_num = 1, .text = "Our own."};
 }
 
 [[nodiscard]] const seventhslide::model::Bible* named(const std::vector<seventhslide::model::Bible>& all,

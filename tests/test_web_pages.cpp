@@ -28,10 +28,7 @@ namespace {
 
 WebPage page(std::string name, std::string url)
 {
-    WebPage p;
-    p.name = std::move(name);
-    p.url = std::move(url);
-    return p;
+    return {.name = std::move(name), .url = std::move(url)};
 }
 
 std::vector<std::string> names(const std::vector<WebPage>& pages)
@@ -138,9 +135,7 @@ TEST_CASE("A web page's item carries a snapshot of the page", "[web]")
     const auto data = seventhslide::model::web_item_data(p);
     CHECK(seventhslide::model::web_page_from_item_data(data) == p);
 
-    seventhslide::model::ServiceItem item;
-    item.item_type = "web";
-    item.data = data;
+    const seventhslide::model::ServiceItem item{.item_type = "web", .data = data};
     CHECK(item.kind() == ContentKind::Web);
     CHECK(item.title() == "Countdown");
 
