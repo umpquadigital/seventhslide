@@ -5,37 +5,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qml.hpp"
+#include "js_probe.hpp"
 
-#include <QMetaObject>
 #include <QString>
-#include <QUrl>
 #include <QVariant>
 #include <QVariantMap>
 
-namespace {
-
-QUrl probe_url()
-{
-    return QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR)
-                               + QStringLiteral("/js/ReorderProbe.qml"));
-}
-
-QVariantMap run(QObject* probe)
-{
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(probe, "run", Q_RETURN_ARG(QVariant, out)));
-    return out.toMap();
-}
-
-}  // namespace
+using seventhslide::test::run_js;
 
 TEST_CASE("Reorder.js: where a dropped row lands", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 QtObject {
     function run() {
         return {
@@ -71,9 +51,7 @@ QtObject {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
 
     CHECK(num("pitchTop") == 0);
@@ -107,10 +85,7 @@ QtObject {
 
 TEST_CASE("Reorder.js: where a row is once a run of rows moved", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 QtObject {
     function run() {
         // a b c d e f; b c to slot 5 (before f): a d e b c f.
@@ -124,9 +99,7 @@ QtObject {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     CHECK(r.value(QStringLiteral("down")).toString() == QStringLiteral("0,3,4,1,2,5"));
     CHECK(r.value(QStringLiteral("up")).toString() == QStringLiteral("0,3,4,1,2,5"));
     CHECK(r.value(QStringLiteral("none")).toInt() == -1);
@@ -134,10 +107,7 @@ QtObject {
 
 TEST_CASE("Reorder.js: rows moved together land as one block", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 QtObject {
     function run() {
         const ids = [1, 2, 3, 4, 5, 6]
@@ -161,9 +131,7 @@ QtObject {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto text = [&](const char* key) { return r.value(QString::fromLatin1(key)).toString(); };
     CHECK(text("down") == QStringLiteral("1,3,5,2,4,6"));
     CHECK(text("up") == QStringLiteral("1,3,5,2,4,6"));
@@ -179,10 +147,7 @@ QtObject {
 
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 ListView {
     id: view
     width: 100
@@ -209,9 +174,7 @@ ListView {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
 
     REQUIRE(num("count") == 4);
@@ -227,10 +190,7 @@ ListView {
 
 TEST_CASE("Reorder.js: the slot under the pointer in a horizontal list", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 ListView {
     id: view
     width: 400
@@ -261,9 +221,7 @@ ListView {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
 
     REQUIRE(num("count") == 3);
@@ -284,10 +242,7 @@ ListView {
 // Qt's estimates do not on every platform.
 TEST_CASE("Reorder.js: the slot above a first row that starts past 0", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "Reorder.js" as Reorder
+    const QVariantMap r = run_js(R"(
 QtObject {
     // 3 rows 20 tall, 4 apart, the first at 13: tops 13, 37, 61. Without
     // ``firstMade``, the first row is not made (only the origin says where
@@ -327,9 +282,7 @@ QtObject {
         }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
 
     CHECK(num("above") == 0);
@@ -348,10 +301,7 @@ QtObject {
 // start at 0 (its origin): here a header above the rows starts it at -100.
 TEST_CASE("MultiSelect.js: a drag's scroll stops at the ends of the content", "[ui][reorder]")
 {
-    seventhslide::test::QmlScene scene;
-    QObject* probe = scene.create(R"(
-import QtQuick
-import "MultiSelect.js" as MultiSelect
+    const QVariantMap r = run_js(R"(
 ListView {
     id: view
     width: 100
@@ -380,9 +330,7 @@ ListView {
         return { start: start, end: end, top: top, bottom: view.contentY }
     }
 }
-)",
-                                  probe_url());
-    const QVariantMap r = run(probe);
+)");
     const auto real = [&r](const char* key) { return r.value(QLatin1String(key)).toReal(); };
 
     INFO("content from " << real("start") << " to " << real("end"));
