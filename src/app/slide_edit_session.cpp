@@ -138,9 +138,9 @@ QString SlideEditSession::copy_background_into(std::string output_id,
         return tr("Background themes cannot be copied here.");
     }
     const auto opened = opened_;
-    // A copy that fails at once (a theme that is gone) is the caller's to
-    // report, through the return; one that fails later reports through
-    // errorOccurred, once this call has returned.
+    // A copy that fails at once (a theme, or its file, that is gone) is the
+    // caller's to report, through the return; one that fails later reports
+    // through errorOccurred, once this call has returned.
     struct Outcome {
         QString failed;
         bool returned = false;

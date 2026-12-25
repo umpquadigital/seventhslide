@@ -1139,4 +1139,24 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     // The theme goes; the item keeps its picture, which is its own.
     REQUIRE(themes->remove(main, bg, dawn).isEmpty());
     CHECK(is_own_file_of(facade, *saved_item(), QString::fromStdString(copied)));
+
+    // A theme whose picture is gone: saved at once with no background, and
+    // said so.
+    const auto lost = themes->create(main, bg, QStringLiteral("Lost"),
+                                     {{QStringLiteral("background_type"), QStringLiteral("image")},
+                                      {QStringLiteral("background_image"),
+                                       QStringLiteral("/static/theme_backgrounds/lost.png")}})
+                          .value(QStringLiteral("id"))
+                          .toString();
+    use(lost);
+    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
+    CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Lost hymn")).isEmpty());
+    CHECK(errors.count() == 1);
+    const auto bare = facade.freeformLibrary()->load_freeform_document(newest_freeform(facade));
+    REQUIRE(bare);
+    CHECK(bare->name == "Lost hymn");
+    REQUIRE_FALSE(bare->decks.empty());
+    for (const auto& slide : bare->decks[0].slides) {
+        CHECK(slide.background.kind == SlideBackgroundKind::None);
+    }
 }

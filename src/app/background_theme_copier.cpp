@@ -6,7 +6,7 @@
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/static_media.hpp>
+#include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_resolver.hpp>
@@ -18,26 +18,6 @@
 
 namespace seventhslide::app {
 namespace {
-
-/// Where the file ``url`` names is on disk: a theme's own background, or a
-/// library picture or video. Empty for anything else.
-[[nodiscard]] std::filesystem::path file_of(const std::filesystem::path& media_root,
-                                            std::string_view url)
-{
-    if (media_root.empty()) {
-        return {};
-    }
-    const auto name = std::string(model::media_basename(url));
-    if (url.starts_with(theme::k_theme_bg_url_prefix)) {
-        return theme::theme_assets_dir(media_root) / name;
-    }
-    for (const auto subdir : {model::k_images_subdir, model::k_videos_subdir}) {
-        if (url.starts_with("/static/" + std::string(subdir) + "/")) {
-            return media_root / std::string(subdir) / name;
-        }
-    }
-    return {};
-}
 
 /// The picture or video a theme owns that ``bg`` names, or null.
 [[nodiscard]] std::string* theme_file_of(freeform::SlideBackground& bg)
@@ -159,13 +139,13 @@ void BackgroundThemeCopier::import_file(const std::string& url, bool video,
                                         const std::string& owner, const std::string& title,
                                         Imported done)
 {
-    const auto path = file_of(library_.media_root(), url);
-    if (path.empty()) {
+    const auto path = render::resolve_static_asset(url, library_.media_root());
+    if (!path) {
         done({}, tr("The background theme's file could not be found"));
         return;
     }
     const qint64 id = media_.importer().import_freeform_media(
-        video ? db::MediaKind::Video : db::MediaKind::Image, {QString::fromStdString(path.string())},
+        video ? db::MediaKind::Video : db::MediaKind::Image, {QString::fromStdString(path->string())},
         owner, title.empty() ? std::string("Background") : title);
     pending_.emplace(id, std::move(done));
 }

@@ -982,12 +982,22 @@ TEST_CASE("The Fields window's new names and tokens come from the session",
 TEST_CASE("A background theme copy that fails at once is reported to the caller alone",
           "[app][slide-edit][freeform]")
 {
-    MemoryFacade facade;
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
     QSignalSpy errors(edit, &SlideEditSession::errorOccurred);
 
     CHECK_FALSE(edit->slides()->copyBackgroundTheme(QStringLiteral("no-such-theme")).isEmpty());
+    // A theme whose picture is not on this computer.
+    const auto gone = facade.library_show().themes()->create(
+        QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Gone"),
+        {{QStringLiteral("background_type"), QStringLiteral("image")},
+         {QStringLiteral("background_image"),
+          QStringLiteral("/static/theme_backgrounds/gone.png")}});
+    const auto why =
+        edit->slides()->copyBackgroundTheme(gone.value(QStringLiteral("id")).toString());
+    CHECK(why == QStringLiteral("The background theme's file could not be found"));
     CHECK(errors.count() == 0);
 }
