@@ -97,9 +97,11 @@ bool is_local_only(const fs::path& relative)
 bool link_or_copy(const fs::path& from, const fs::path& to)
 {
     std::error_code ec;
-    fs::create_hard_link(from, to, ec);
-    if (!ec) {
-        return true;
+    if (!fs::is_symlink(from, ec)) {
+        fs::create_hard_link(from, to, ec);
+        if (!ec) {
+            return true;
+        }
     }
     const auto staging = staging_path(to.parent_path());
     if (util::copy_file_chunked(from, staging, [](std::uintmax_t) { return true; }) != util::CopyOutcome::Copied) {
@@ -119,16 +121,20 @@ bool link_media(const fs::path& from, const fs::path& to)
     std::error_code ec;
     const auto media = media_root(from);
     bool all = true;
-    for (auto it = fs::recursive_directory_iterator(media, ec); !ec && it != fs::end(it); it.increment(ec)) {
-        const auto relative = fs::relative(it->path(), from, ec);
+    for (auto it = fs::recursive_directory_iterator(media, fs::directory_options::follow_directory_symlink, ec);
+         !ec && it != fs::end(it); it.increment(ec)) {
+        // As it is named, not where a link leads: that is outside the library.
+        const auto relative = it->path().lexically_relative(from);
         // Thumbnails are made again; a file sync is still fetching is not whole.
-        if (ec || is_local_only(relative) || it->path().extension() == ".part") {
+        if (is_local_only(relative) || it->path().extension() == ".part") {
             if (it->is_directory(ec)) {
                 it.disable_recursion_pending();
             }
             continue;
         }
-        if (!it->is_regular_file(ec)) {
+        // What cannot be looked at (``none``) is tried, and fails the copy.
+        const auto type = it->status(ec).type();
+        if (type != fs::file_type::regular && type != fs::file_type::none) {
             continue;
         }
         const auto target = to / relative;
