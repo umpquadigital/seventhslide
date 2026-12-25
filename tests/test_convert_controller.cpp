@@ -178,9 +178,9 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     // The new one has its title (with the new extension) and its folder.
     REQUIRE(repo.get_file(MediaKind::Video, made).has_value());
     CHECK(repo.get_file(MediaKind::Video, made)->title() == "clip.webm");
-    const auto items = repo.list_folder_items(MediaKind::Video, folder);
+    const auto items = repo.list_folder_filenames(MediaKind::Video, folder);
     REQUIRE(items.size() == 1);
-    CHECK(items[0].filename == made);
+    CHECK(items[0] == made);
     // The service plays it, in the database and in the open rundown.
     CHECK(repo.referenced_files(MediaKind::Video, {made, lib.clip})
           == std::unordered_set<std::string>{made});
@@ -204,9 +204,9 @@ TEST_CASE("A video made into sound lands in Audio, in the folder given", "[app][
     REQUIRE(repo.get_file(MediaKind::Audio, made).has_value());
     CHECK(repo.get_file(MediaKind::Audio, made)->title() == "clip (M4A).m4a");
     CHECK(fs::exists(lib.facade.media_root() / "audio" / made));
-    const auto items = repo.list_folder_items(MediaKind::Audio, folder);
+    const auto items = repo.list_folder_filenames(MediaKind::Audio, folder);
     REQUIRE(items.size() == 1);
-    CHECK(items[0].filename == made);
+    CHECK(items[0] == made);
     // The video is still there, and only it.
     CHECK(repo.list_files(MediaKind::Video).size() == 1);
 }

@@ -37,13 +37,6 @@ struct Folder {
     [[nodiscard]] bool operator==(const Folder&) const = default;
 };
 
-struct MediaFolderItem {
-    std::optional<std::int64_t> id;
-    std::int64_t folder_id = 0;
-    std::string filename;
-    std::int64_t sort_order = 0;
-};
-
 /// Bytes a Bible's abbreviation may take ("KJV", "NIV 2011").
 inline constexpr std::size_t k_max_bible_abbreviation_bytes = 12;
 

@@ -159,11 +159,11 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     CHECK(freeforms.get_item(promo_id)->document["decks"][0]["slides"][0]["objects"][0]["filename"]
           == "n.webp");
     // Each folder link keeps its place.
-    const auto one = media.list_folder_items(MediaKind::Image, f1);
+    const auto one = media.list_folder_filenames(MediaKind::Image, f1);
     REQUIRE(one.size() == 2);
-    CHECK(one[0].filename == "b.png");
-    CHECK(one[1].filename == "n.webp");
-    CHECK(media.list_folder_items(MediaKind::Image, f2)[0].filename == "n.webp");
+    CHECK(one[0] == "b.png");
+    CHECK(one[1] == "n.webp");
+    CHECK(media.list_folder_filenames(MediaKind::Image, f2)[0] == "n.webp");
     REQUIRE_FALSE(referenced(media, "a.png"));
     REQUIRE(referenced(media, "n.webp"));
 
@@ -189,7 +189,7 @@ TEST_CASE("retarget_file repoints the service items that play a video or audio f
     CHECK(services.get_item(video)->data["title"] == "A");
     CHECK(services.get_item(audio)->data["filename"] == "a.mp4");
     CHECK(media.referenced_files(MediaKind::Video, {"n.webm"}).contains("n.webm"));
-    CHECK(media.list_folder_items(MediaKind::Video, f)[0].filename == "n.webm");
+    CHECK(media.list_folder_filenames(MediaKind::Video, f)[0] == "n.webm");
 }
 
 TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
@@ -207,7 +207,7 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
         const auto grandchild = media.folders(kind).create("Grand", child);
         REQUIRE(media.add_folder_item(kind, grandchild, "a.file") > 0);
         REQUIRE_THROWS(media.add_folder_item(kind, root, "a.file"));
-        REQUIRE(media.list_folder_items(kind, root).size() == 1);
+        REQUIRE(media.list_folder_filenames(kind, root).size() == 1);
 
         // The other kinds see none of it.
         for (const auto other : seventhslide::db::k_media_kinds) {

@@ -413,10 +413,10 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
                              point_in(row_of(list, target), QPointF(40, 3)));
     laid_out(ui.window());
 
-    const auto items = facade.media_repo()->list_folder_items(kind, folder);
+    const auto items = facade.media_repo()->list_folder_filenames(kind, folder);
     REQUIRE(items.size() == 120);
     const auto file_at = [&](int row) {
-        return QString::fromStdString(items[static_cast<std::size_t>(row - 1)].filename);
+        return QString::fromStdString(items[static_cast<std::size_t>(row - 1)]);
     };
     if (above < 0) {
         CHECK(row_text(*model, target, "filename") == moved);

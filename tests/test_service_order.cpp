@@ -162,11 +162,8 @@ TEST_CASE("Folders, Freeform documents and a folder's files move one row at a ti
 
     media.reorder_folder_items(seventhslide::db::MediaKind::Image, folder_ids[0],
                                {files[1], files[0], files[2], files[3]});
-    std::vector<std::string> filed;
-    for (const auto& item : media.list_folder_items(seventhslide::db::MediaKind::Image, folder_ids[0])) {
-        filed.push_back(item.filename);
-    }
-    CHECK(filed == std::vector<std::string>{"b.png", "a.png", "c.png", "d.png"});
+    CHECK(media.list_folder_filenames(seventhslide::db::MediaKind::Image, folder_ids[0])
+          == std::vector<std::string>{"b.png", "a.png", "c.png", "d.png"});
     CHECK(marked_in(db, "image_folder_items") == 1);
 
     freeform.reorder_items(std::nullopt, {documents[2], documents[0], documents[1]});
@@ -204,10 +201,10 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     (void)media.add_folder_item(seventhslide::db::MediaKind::Image, first, "a.png");
     db.exec("UPDATE image_folder_items SET sort_order = " + std::to_string(high));
     (void)media.add_folder_item(seventhslide::db::MediaKind::Image, first, "b.png");
-    const auto filed = media.list_folder_items(seventhslide::db::MediaKind::Image, first);
+    const auto filed = media.list_folder_filenames(seventhslide::db::MediaKind::Image, first);
     REQUIRE(filed.size() == 2);
-    CHECK(filed.back().filename == "b.png");
-    CHECK(filed.back().sort_order > high);
+    CHECK(filed.back() == "b.png");
+    CHECK(db.query_int64("SELECT MAX(sort_order) FROM image_folder_items") > high);
 
     seventhslide::db::FreeformRepository freeform(db);
     seventhslide::model::FreeformItem one;

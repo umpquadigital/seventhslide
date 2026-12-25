@@ -325,20 +325,16 @@ std::int64_t MediaRepository::add_folder_item(MediaKind kind,
     return db_.last_insert_id();
 }
 
-std::vector<model::MediaFolderItem> MediaRepository::list_folder_items(MediaKind kind,
-                                                                       std::int64_t folder_id)
+std::vector<std::string> MediaRepository::list_folder_filenames(MediaKind kind,
+                                                                std::int64_t folder_id)
 {
     const auto t = media_tables(kind);
     const QString sql = QStringLiteral(
-                            "SELECT id, folder_id, filename, sort_order FROM %1 "
+                            "SELECT filename FROM %1 "
                             "WHERE folder_id = ? ORDER BY sort_order ASC, filename ASC")
                             .arg(QLatin1String(t.items));
     auto q = exec(db_, sql, {static_cast<qint64>(folder_id)}, "list folder items");
-    return rows_of(q, [](const QSqlQuery& row) {
-        return model::MediaFolderItem{row_id(row), row.value(1).toLongLong(),
-                                      row.value(2).toString().toStdString(),
-                                      row.value(3).toLongLong()};
-    });
+    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
 }
 
 void MediaRepository::reorder_folder_items(MediaKind kind,

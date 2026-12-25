@@ -337,9 +337,9 @@ std::vector<nlohmann::json> MediaController::folder_items_data(db::MediaKind kin
     if (!media_repo_ || folder_id < 0) {
         return items;
     }
-    for (const auto& item : media_repo_->list_folder_items(kind, folder_id)) {
-        if (!item.filename.empty()) {
-            items.push_back(item_data(kind, item.filename));
+    for (const auto& filename : media_repo_->list_folder_filenames(kind, folder_id)) {
+        if (!filename.empty()) {
+            items.push_back(item_data(kind, filename));
         }
     }
     return items;
@@ -355,9 +355,9 @@ std::optional<nlohmann::json> MediaController::image_folder_data(std::int64_t fo
         return std::nullopt;
     }
     nlohmann::json images = nlohmann::json::array();
-    for (const auto& item : media_repo_->list_folder_items(db::MediaKind::Image, folder_id)) {
-        if (!item.filename.empty()) {
-            images.push_back(item.filename);
+    for (const auto& filename : media_repo_->list_folder_filenames(db::MediaKind::Image, folder_id)) {
+        if (!filename.empty()) {
+            images.push_back(filename);
         }
     }
     return nlohmann::json{

@@ -163,9 +163,9 @@ TEST_CASE("A video lands in Videos, in the folder showing, titled as the site ti
     const auto file = media.media_repo()->get_file(MediaKind::Video, made);
     REQUIRE(file.has_value());
     CHECK(file->title() == "Sunday Highlights.mp4");
-    const auto items = media.media_repo()->list_folder_items(MediaKind::Video, folder);
+    const auto items = media.media_repo()->list_folder_filenames(MediaKind::Video, folder);
     REQUIRE(items.size() == 1);
-    CHECK(items[0].filename == made);
+    CHECK(items[0] == made);
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK(lib.facade.download()->jobs().isEmpty());
 }

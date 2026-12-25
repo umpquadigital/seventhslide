@@ -84,11 +84,11 @@ TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
     reversed << static_cast<qint64>(id_c) << static_cast<qint64>(id_b) << static_cast<qint64>(id_a);
     REQUIRE(facade.media()->library(MediaKindQml::Image)->reorderItems(static_cast<qint64>(folder_id),
                                            reversed));
-    const auto items = facade.media_repo()->list_folder_items(MediaKind::Image, folder_id);
+    const auto items = facade.media_repo()->list_folder_filenames(MediaKind::Image, folder_id);
     REQUIRE(items.size() == 3);
-    REQUIRE(items[0].filename == "c.png");
-    REQUIRE(items[1].filename == "b.png");
-    REQUIRE(items[2].filename == "a.png");
+    REQUIRE(items[0] == "c.png");
+    REQUIRE(items[1] == "b.png");
+    REQUIRE(items[2] == "a.png");
 
     const auto f1 = facade.media_repo()->folders(MediaKind::Image).create("F1");
     const auto f2 = facade.media_repo()->folders(MediaKind::Image).create("F2");

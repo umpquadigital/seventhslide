@@ -1106,8 +1106,8 @@ try {
     std::set<std::int64_t> seen_folders;
     const auto folder_of = [&](const auto& self, const model::Folder& f) -> MediaExportFolder {
         MediaExportFolder out{f.name, {}, {}};
-        for (const auto& item : repo->list_folder_items(*mk, *f.id)) {
-            out.files.push_back(file_of(item.filename));
+        for (const auto& filename : repo->list_folder_filenames(*mk, *f.id)) {
+            out.files.push_back(file_of(filename));
         }
         for (const auto& child : tree.children(*f.id)) {
             if (child.id && seen_folders.insert(*child.id).second) {
