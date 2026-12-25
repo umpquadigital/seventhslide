@@ -674,9 +674,8 @@ QtObject {
         }
         state.imports.start(id, use, objectId)
     }
-    /// The file ``filename`` that ``pending`` ({use, objectId}) was for is
-    /// in: it is used, or, while typing or a drag on the stage is under way
-    /// and it would change the selection, kept until that ends.
+    /// Use the file ``filename``, which is in, for what ``pending`` ({use,
+    /// objectId}) says.
     function useImportedMedia(pending, filename) {
         switch (pending.use) {
         case "background_image":
@@ -686,8 +685,6 @@ QtObject {
             state.report(state.edit.slides.setBackground("video", filename))
             return
         }
-        if (state.imports.hold(pending, filename))
-            return
         if (pending.use === "video") {
             state.insertVideo(filename)
             return

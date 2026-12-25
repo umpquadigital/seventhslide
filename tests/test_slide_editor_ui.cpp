@@ -705,16 +705,25 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     }
 
     // A file landing while a box is typed in waits for the typing to end,
-    // then goes onto its object; the box stays selected.
-    const QVariantMap pending{{QStringLiteral("use"), QStringLiteral("poster")},
-                              {QStringLiteral("objectId"), video},
-                              {QStringLiteral("slideId"), w.edit()->slides()->property("currentId")}};
+    // then goes onto its object; the box stays selected. A background is set
+    // at once.
+    QVariantMap pending{{QStringLiteral("use"), QStringLiteral("poster")},
+                        {QStringLiteral("objectId"), video},
+                        {QStringLiteral("slideId"), w.edit()->slides()->property("currentId")}};
     REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("text")),
                                       Q_ARG(QVariant, QVariant())));
     REQUIRE(w.state->property("textEditing").toBool());
     const auto box = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(QMetaObject::invokeMethod(w.state, "useImportedMedia", Q_ARG(QVariant, pending),
-                                      Q_ARG(QVariant, QStringLiteral("later.png"))));
+    const auto deliver = [&](const QString& filename) {
+        REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
+                                          Q_ARG(QVariant, pending), Q_ARG(QVariant, filename)));
+    };
+    deliver(QStringLiteral("later.png"));
+    pending.insert(QStringLiteral("use"), QStringLiteral("background_image"));
+    deliver(QStringLiteral("back.png"));
+    CHECK(w.edit()->slides()->background().value(QStringLiteral("image")).toString()
+          == QStringLiteral("back.png"));
+    CHECK(w.state->property("textEditing").toBool());
     CHECK(w.selection().value(QStringLiteral("id")).toString() == box);
     REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
     CHECK(w.selection().value(QStringLiteral("id")).toString() == box);
