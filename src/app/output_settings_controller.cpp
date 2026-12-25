@@ -80,68 +80,49 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
 QVariantMap OutputSettingsController::updateOutputSettings(const QString& output_name,
                                                            const QVariantMap& fields)
 try {
-    QVariantMap out;
-    auto& outputs = session_.outputs();
+    // The session takes the change once it is saved.
+    auto outputs = session_.outputs();
     const auto found = model::find_output_index(outputs, output_name.toStdString());
     if (!found) {
-        out.insert(QStringLiteral("error"), refusal::output_gone());
-        return out;
+        return {{QStringLiteral("error"), refusal::output_gone()}};
     }
     const std::size_t index = *found;
     auto edited = outputs[index];
-    const auto field = [&fields](const char* key) { return fields.value(QLatin1String(key)); };
-    if (fields.contains(QStringLiteral("name"))) {
-        edited.name = field("name").toString().toStdString();
-    }
-    if (fields.contains(QStringLiteral("canvasWidth"))) {
-        edited.canvas_width = field("canvasWidth").toInt();
-    }
-    if (fields.contains(QStringLiteral("canvasHeight"))) {
-        edited.canvas_height = field("canvasHeight").toInt();
-    }
-    if (fields.contains(QStringLiteral("enabledStackIds"))) {
-        edited.enabled_stack_ids = ids_from_list(field("enabledStackIds").toStringList());
-    }
-    if (fields.contains(QStringLiteral("disabledContentTypes"))) {
-        edited.disabled_content_types = ids_from_list(field("disabledContentTypes").toStringList());
-    }
-    if (fields.contains(QStringLiteral("exemptFromGlobalBlank"))) {
-        edited.exempt_from_global_blank = field("exemptFromGlobalBlank").toBool();
-    }
-    if (fields.contains(QStringLiteral("exemptFromGlobalFreeze"))) {
-        edited.exempt_from_global_freeze = field("exemptFromGlobalFreeze").toBool();
-    }
-    if (fields.contains(QStringLiteral("blankBackgrounds"))) {
-        edited.blank_backgrounds = field("blankBackgrounds").toBool();
-    }
-    if (fields.contains(QStringLiteral("icon"))) {
-        edited.icon = field("icon").toString().toStdString();
-    }
-    if (fields.contains(QStringLiteral("audioFades"))) {
-        // Each field it sets over the output's own; each clamped.
-        edited.audio_fades =
-            model::override_audio_fades(edited.audio_fades, to_json(field("audioFades")));
-    }
-    // What the session holds until the change is saved: a failure puts it back.
-    auto before = outputs;
-    if (const auto why = model::update_output_settings(outputs, index, std::move(edited)); !why.empty()) {
-        out.insert(QStringLiteral("error"), QString::fromStdString(why));
-        return out;
-    }
-    QString fitted;
-    try {
-        // Saved once: an output whose canvas changed goes with what is laid
-        // out on it, or neither does.
-        if (model::output_canvas(outputs[index]) != model::output_canvas(before[index])) {
-            fitted = fit_to_canvas(outputs, index);
-        } else {
-            save_outputs();
+    const auto set = [&fields](const char* key, const auto& to) {
+        if (const auto it = fields.constFind(QLatin1String(key)); it != fields.constEnd()) {
+            to(*it);
         }
-    } catch (const std::exception&) {
-        outputs = std::move(before);
-        throw;
+    };
+    set("name", [&](const QVariant& v) { edited.name = v.toString().toStdString(); });
+    set("canvasWidth", [&](const QVariant& v) { edited.canvas_width = v.toInt(); });
+    set("canvasHeight", [&](const QVariant& v) { edited.canvas_height = v.toInt(); });
+    set("enabledStackIds",
+        [&](const QVariant& v) { edited.enabled_stack_ids = ids_from_list(v.toStringList()); });
+    set("disabledContentTypes",
+        [&](const QVariant& v) { edited.disabled_content_types = ids_from_list(v.toStringList()); });
+    set("exemptFromGlobalBlank",
+        [&](const QVariant& v) { edited.exempt_from_global_blank = v.toBool(); });
+    set("exemptFromGlobalFreeze",
+        [&](const QVariant& v) { edited.exempt_from_global_freeze = v.toBool(); });
+    set("blankBackgrounds", [&](const QVariant& v) { edited.blank_backgrounds = v.toBool(); });
+    set("icon", [&](const QVariant& v) { edited.icon = v.toString().toStdString(); });
+    // Each field it sets over the output's own; each clamped.
+    set("audioFades", [&](const QVariant& v) {
+        edited.audio_fades = model::override_audio_fades(edited.audio_fades, to_json(v));
+    });
+    if (const auto why = model::update_output_settings(outputs, index, std::move(edited)); !why.empty()) {
+        return {{QStringLiteral("error"), QString::fromStdString(why)}};
     }
-    out.insert(QStringLiteral("name"), QString::fromStdString(outputs[index].name));
+    // Saved once: an output whose canvas changed goes with what is laid out on
+    // it, or neither does.
+    QString fitted;
+    if (model::output_canvas(outputs[index]) != model::output_canvas(session_.outputs()[index])) {
+        fitted = fit_to_canvas(outputs, index);
+    } else {
+        setup_.save_outputs(outputs);
+    }
+    QVariantMap out{{QStringLiteral("name"), QString::fromStdString(outputs[index].name)}};
+    session_.outputs() = std::move(outputs);
     emit outputsEdited();
     if (!fitted.isEmpty()) {
         out.insert(QStringLiteral("fitted"), fitted);
@@ -150,11 +131,6 @@ try {
     return out;
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
-}
-
-void OutputSettingsController::save_outputs() const
-{
-    setup_.save_outputs(session_.outputs());
 }
 
 QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>& outputs,
@@ -238,21 +214,16 @@ QVariantMap OutputSettingsController::describeCanvas(int width, int height) cons
 
 QVariantMap OutputSettingsController::createOutput(const QString& name)
 try {
-    auto& outputs = session_.outputs();
+    // The session takes the new output once it is saved.
+    auto outputs = session_.outputs();
     if (outputs.size() >= model::k_max_outputs) {
         return {{QStringLiteral("error"),
                  tr("There may be at most %n outputs.", nullptr, static_cast<int>(model::k_max_outputs))}};
     }
-    auto before = outputs;
     outputs.push_back(theme::new_output(name.toStdString(), outputs, setup_.new_output_id()));
     const auto created = QString::fromStdString(outputs.back().name);
-    try {
-        save_outputs();
-    } catch (const std::exception& ex) {
-        // Not kept: the outputs stay as they were.
-        outputs = std::move(before);
-        return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
-    }
+    setup_.save_outputs(outputs);
+    session_.outputs() = std::move(outputs);
     emit outputsEdited();
     return {{QStringLiteral("name"), created}};
 } catch (const std::exception& ex) {
@@ -261,7 +232,7 @@ try {
 
 QString OutputSettingsController::deleteOutput(const QString& output_name)
 try {
-    auto& outputs = session_.outputs();
+    auto outputs = session_.outputs();
     const auto found = model::find_output_index(outputs, output_name.toStdString());
     if (!found) {
         return refusal::output_gone();
@@ -279,15 +250,10 @@ try {
     for (const auto& theme : outputs[index].bg_themes) {
         bg_theme_ids.push_back(theme.id);
     }
-    auto before = outputs;
     outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
-    try {
-        save_outputs();
-    } catch (const std::exception& ex) {
-        // Not saved: the output stays, with its windows, destinations and files.
-        outputs = std::move(before);
-        return report_entry_error(__func__, ex);
-    }
+    // Not saved, the output stays, with its windows, destinations and files.
+    setup_.save_outputs(outputs);
+    session_.outputs() = std::move(outputs);
     const auto media_dir = library_.media_root();
     for (const auto& theme_id : bg_theme_ids) {
         theme::delete_theme_owned_files(theme_id, media_dir);
