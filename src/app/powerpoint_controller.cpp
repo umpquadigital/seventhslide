@@ -195,8 +195,7 @@ void PowerPointController::take_in(Import& import)
     }
     auto& repo = *media_.media_repo();
     std::vector<MediaImporter::StagedMedia> staged;
-    std::vector<fs::path> moved;
-    std::vector<std::string> names;
+    std::vector<MediaImporter::Placed> placed;
     std::int64_t folder_id = -1;
     try {
         db::Transaction tx(*library_.database());
@@ -219,11 +218,11 @@ void PowerPointController::take_in(Import& import)
             file.folder_id = folder_id;
             staged.push_back(std::move(file));
         }
-        names = media_.importer().adopt_staged_batch(staged, moved);
+        media_.importer().adopt_staged_batch(staged, placed);
         tx.commit();
     } catch (const std::exception& ex) {
-        for (const auto& path : moved) {
-            remove_quietly(path);
+        for (const auto& file : placed) {
+            remove_quietly(file.path);
         }
         finish(id, report_entry_error("importSlides", ex));
         return;
@@ -231,7 +230,7 @@ void PowerPointController::take_in(Import& import)
     // What shows the new folder is read again; the import has happened
     // whatever that says.
     try {
-        media_.importer().announce_adopted(staged, names);
+        media_.importer().announce_placed(placed);
         media_.refresh_folders(db::MediaKind::Image);
     } catch (const std::exception& ex) {
         (void)report_entry_error("importSlides refresh", ex);

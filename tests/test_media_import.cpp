@@ -41,6 +41,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::MediaController;
+using seventhslide::app::MediaImporter;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::DiskFacade;
@@ -312,17 +313,37 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
     const auto staged = facade.media_root() / "images" / "staged-slide.png";
     write_png(staged);
 
-    std::vector<fs::path> moved;
-    const auto names = media.importer().adopt_staged_batch(
+    std::vector<MediaImporter::Placed> placed;
+    media.importer().adopt_staged_batch(
         {{.kind = MediaKind::Image, .staged = staged, .extension = ".png", .title = "Slide",
           .folder_id = folder}},
-        moved);
+        placed);
 
-    REQUIRE(names.size() == 1);
-    REQUIRE(moved.size() == 1);
-    REQUIRE(fs::exists(moved.front()));
-    REQUIRE(facade.media_repo()->get_file(MediaKind::Image, names.front()));
-    REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(names.front()));
+    REQUIRE(placed.size() == 1);
+    const auto& name = placed.front().filename;
+    REQUIRE(fs::exists(placed.front().path));
+    REQUIRE(facade.media_repo()->get_file(MediaKind::Image, name));
+    REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(name));
+}
+
+TEST_CASE("Of files adopted together, those in before one that fails are there to be removed",
+          "[app][media][import]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto& importer = facade.media()->importer();
+    const auto images = facade.media_root() / "images";
+    fs::create_directories(images);
+    write_png(images / "staged-a.png");
+
+    std::vector<MediaImporter::Placed> placed;
+    REQUIRE_THROWS(importer.adopt_staged_batch(
+        {{.kind = MediaKind::Image, .staged = images / "staged-a.png", .extension = ".png", .title = "A"},
+         {.kind = MediaKind::Image, .staged = images / "gone.png", .extension = ".png", .title = "B"}},
+        placed));
+    REQUIRE(placed.size() == 1);
+    REQUIRE(placed.front().title == "A");
+    REQUIRE(fs::exists(placed.front().path));
 }
 
 TEST_CASE("Every new file the library takes in asks the import note once, and nothing else does", "[app][media][import]")
@@ -380,16 +401,16 @@ TEST_CASE("Every new file the library takes in asks the import note once, and no
     {
         write_png(images / "staged-a.png");
         write_png(images / "staged-b.png");
-        const std::vector<seventhslide::app::MediaImporter::StagedMedia> files{
-            {.kind = MediaKind::Image, .staged = images / "staged-a.png", .extension = ".png", .title = "A"},
-            {.kind = MediaKind::Image, .staged = images / "staged-b.png", .extension = ".png", .title = "B"}};
-        std::vector<fs::path> moved;
-        const auto names = media.importer().adopt_staged_batch(files, moved);
+        std::vector<MediaImporter::Placed> placed;
+        media.importer().adopt_staged_batch(
+            {{.kind = MediaKind::Image, .staged = images / "staged-a.png", .extension = ".png", .title = "A"},
+             {.kind = MediaKind::Image, .staged = images / "staged-b.png", .extension = ".png", .title = "B"}},
+            placed);
         REQUIRE(asked.empty());
-        media.importer().announce_adopted(files, names);
+        media.importer().announce_placed(placed);
         REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("A"), QStringLiteral("B")}});
         REQUIRE(last_bytes
-                == static_cast<std::int64_t>(fs::file_size(moved[0]) + fs::file_size(moved[1])));
+                == static_cast<std::int64_t>(fs::file_size(placed[0].path) + fs::file_size(placed[1].path)));
     }
     SECTION("Not an import that places nothing")
     {
