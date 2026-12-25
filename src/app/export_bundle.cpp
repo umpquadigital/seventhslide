@@ -273,17 +273,6 @@ private:
     std::vector<exchange::LooseFile> files_;
 };
 
-}  // namespace
-
-[[nodiscard]] db::MediaKind media_kind_of(model::ContentKind kind) noexcept
-{
-    return kind == model::ContentKind::Video   ? db::MediaKind::Video
-           : kind == model::ContentKind::Audio ? db::MediaKind::Audio
-                                               : db::MediaKind::Image;
-}
-
-namespace {
-
 /// Worker thread: what one row of a package is in its rundown, into ``row``.
 /// False when it goes nowhere (an item with no slides to carry).
 [[nodiscard]] bool package_row(PackageJob& job, const session::StackBuildContext& ctx, const model::ServiceItem& item,
@@ -326,7 +315,7 @@ namespace {
     case model::ContentKind::Video:
     case model::ContentKind::Audio: {
         const auto filename = text("filename");
-        if (const auto path = loose.here(media_kind_of(row.kind), filename)) {
+        if (const auto path = loose.here(kind_of(row.kind).value_or(db::MediaKind::Image), filename)) {
             row.file = loose.add(*path, place, title_stem(row.title, fs::path(filename).extension().string()));
         } else {
             // The row goes all the same, without its file.

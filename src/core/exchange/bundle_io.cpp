@@ -13,7 +13,6 @@
 #include "exchange_internal.hpp"
 
 #include <algorithm>
-#include <ctime>
 #include <fstream>
 #include <set>
 #include <system_error>
@@ -26,6 +25,7 @@ namespace {
 
 namespace fs = std::filesystem;
 using nlohmann::json;
+using util::now_local;
 
 constexpr std::size_t k_chunk = 1 << 20;
 constexpr std::string_view k_not_ours =
@@ -101,18 +101,6 @@ private:
     std::error_code ec;
     const auto size = fs::file_size(path, ec);
     return ec ? 0 : static_cast<std::uint64_t>(size);
-}
-
-[[nodiscard]] util::ZipTime now_local()
-{
-    const std::time_t t = std::time(nullptr);
-    std::tm tm{};
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    return {tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec};
 }
 
 /// Write ``file`` with ``write`` (which fills a ZipWriter), removing it on

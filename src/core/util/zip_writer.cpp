@@ -4,6 +4,7 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
+#include <ctime>
 #include <fstream>
 #include <utility>
 
@@ -95,6 +96,18 @@ constexpr std::uint16_t k_unicode_path_id = 0x7075;
 }
 
 }  // namespace
+
+ZipTime now_local()
+{
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    return {tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec};
+}
 
 ZipWriter::ZipWriter(std::ostream& out, ZipTime time, std::uint64_t zip64_from)
     : out_(out)

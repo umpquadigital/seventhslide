@@ -191,6 +191,7 @@ void MixerController::sync()
     }
 
     const bool every = std::exchange(set_every_strip_, false);
+    const auto before_outputs = output_ids(routing_);
     bool pruned = false;
     if (!every) {
         // Gone since the last sync, in the same library: deleted (one
@@ -202,7 +203,7 @@ void MixerController::sync()
                 pruned = mix_.stacks.erase(audio::cue_strip_id(id)) > 0 || pruned;
             }
         }
-        for (const auto& id : output_ids(routing_)) {
+        for (const auto& id : before_outputs) {
             if (!contains(outputs_kept, id)) {
                 pruned = mix_.outputs.erase(id) > 0 || pruned;
             }
@@ -212,22 +213,20 @@ void MixerController::sync()
     // The mixer keeps strips by id across shows it has played, and every
     // show has a stack "main": every strip is set when a show opens, the
     // defaults included, and a new one when it first appears.
-    auto& mixer = mixer_;
-    const auto before_outputs = output_ids(routing_);
     for (auto& row : stack_rows) {
         row.mix = mix_.stack(row.id);
         if (every || !contains(row.cue ? routing_.cues : routing_.stacks, row.id)) {
-            mixer.set_strip(audio::StripKind::Stack, row.id, row.mix);
+            mixer_.set_strip(audio::StripKind::Stack, row.id, row.mix);
         }
     }
     for (auto& row : output_rows) {
         row.mix = mix_.output(row.id);
         if (every || !contains(before_outputs, row.id)) {
-            mixer.set_strip(audio::StripKind::Output, row.id, row.mix);
+            mixer_.set_strip(audio::StripKind::Output, row.id, row.mix);
         }
     }
     if (routing != routing_) {
-        mixer.set_routing(routing);
+        mixer_.set_routing(routing);
         routing_ = std::move(routing);
     }
     stacks_->set_rows(std::move(stack_rows));

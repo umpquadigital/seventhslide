@@ -6,13 +6,13 @@
 // and the small helpers both use. Private to src/app.
 
 #include "freeform_import_controller.hpp"
+#include "media_kind_qml.hpp"
 #include "utf8_text.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/document.hpp>
-#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -41,21 +41,6 @@ namespace seventhslide::app {
 [[nodiscard]] inline QString stopped_text()
 {
     return FreeformImportController::tr("The import was stopped.");
-}
-
-/// The media kind a rundown row's files are, or nullopt for a row with none.
-[[nodiscard]] inline std::optional<db::MediaKind> kind_of(model::ContentKind kind) noexcept
-{
-    switch (kind) {
-    case model::ContentKind::Image:
-        return db::MediaKind::Image;
-    case model::ContentKind::Video:
-        return db::MediaKind::Video;
-    case model::ContentKind::Audio:
-        return db::MediaKind::Audio;
-    default:
-        return std::nullopt;
-    }
 }
 
 /// The library's stack that a rundown row or its action names, by ``id``,

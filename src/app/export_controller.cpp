@@ -48,7 +48,6 @@
 #include <seventhslide/version.hpp>
 
 #include <QBuffer>
-#include <QDateTime>
 #include <QDir>
 #include <QImageWriter>
 #include <QMetaObject>
@@ -178,13 +177,6 @@ struct StillsJob {
     fs::path file;
 };
 
-[[nodiscard]] util::ZipTime zip_time_now()
-{
-    const auto now = QDateTime::currentDateTime();
-    return {now.date().year(), now.date().month(), now.date().day(),
-            now.time().hour(), now.time().minute(), now.time().second()};
-}
-
 /// One entry laid out: its stills on every output, in the job's order.
 struct LaidOut {
     const StillEntry* entry = nullptr;
@@ -255,7 +247,7 @@ struct LaidOut {
         return fail(ExportController::tr("Could not write to %1.")
                         .arg(path_text(job.file.parent_path())));
     }
-    util::ZipWriter zip(stream, zip_time_now());
+    util::ZipWriter zip(stream, util::now_local());
 
     // A folder per output when there are several, named as the outputs are.
     std::vector<std::string> folders(job.outputs.size());
@@ -1393,24 +1385,21 @@ try {
     std::vector<std::string> sync_paths;
     for (const auto& item : job->rows) {
         const auto kind = item.kind();
-        const auto add = [&](db::MediaKind media_kind, const nlohmann::json& name) {
-            if (name.is_string() && freeform::is_plain_file_name(name.get<std::string>())) {
-                const auto sync_path = std::string(db::media_subdir(media_kind)) + "/" + name.get<std::string>();
-                std::error_code ec;
-                if (!fs::exists(job->media.media_root / sync_path, ec)) {
-                    sync_paths.push_back(sync_path);
-                }
-            }
-        };
         if (kind == model::ContentKind::Freeform) {
             // A Freeform row's document names its own files, known now.
             if (const auto loaded = session::freeform_row(item).document) {
                 std::map<std::string, exchange::FileToPack, std::less<>> found;
                 find_files(job->media, *loaded, found, &sync_paths);
             }
-        } else if (kind == model::ContentKind::Image || kind == model::ContentKind::Video
-                   || kind == model::ContentKind::Audio) {
-            add(media_kind_of(kind), item.data.value("filename", nlohmann::json()));
+        } else if (const auto files = kind_of(kind)) {
+            const auto name = item.data.value("filename", nlohmann::json());
+            if (name.is_string() && freeform::is_plain_file_name(name.get<std::string>())) {
+                const auto sync_path = std::string(db::media_subdir(*files)) + "/" + name.get<std::string>();
+                std::error_code ec;
+                if (!fs::exists(job->media.media_root / sync_path, ec)) {
+                    sync_paths.push_back(sync_path);
+                }
+            }
         }
     }
     if (const auto coming = still_coming(media_, sync_paths, &job->fonts, job->media.media_root); !coming.isEmpty()) {

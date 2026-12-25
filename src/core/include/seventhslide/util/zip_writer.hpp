@@ -47,6 +47,9 @@ struct ZipTime {
     int second = 0;
 };
 
+/// The time now, as this computer's clock shows it.
+[[nodiscard]] ZipTime now_local();
+
 class ZipWriter {
 public:
     /// Write to ``out`` (opened in binary mode) from where it stands. Every

@@ -4,9 +4,10 @@
 // ``MediaKind.Audio``. MediaController's entry points take one, so a
 // misspelt kind is a qmllint error rather than a refusal at run time. The
 // enum is an int underneath, so any number QML passes is a value of it and
-// to_db can refuse the rest.
+// to_db can refuse the rest. And the kind of a service row's files.
 
 #include <seventhslide/db/media_kind.hpp>
+#include <seventhslide/model/content_kind.hpp>
 
 #include <QObject>
 #include <QtQml/qqmlregistration.h>
@@ -35,3 +36,22 @@ Q_ENUM_NS(Kind)
 }
 
 } // namespace seventhslide::app::MediaKindQml
+
+namespace seventhslide::app {
+
+/// The media kind a rundown row's files are, or nullopt for a row with none.
+[[nodiscard]] inline std::optional<db::MediaKind> kind_of(model::ContentKind kind) noexcept
+{
+    switch (kind) {
+    case model::ContentKind::Image:
+        return db::MediaKind::Image;
+    case model::ContentKind::Video:
+        return db::MediaKind::Video;
+    case model::ContentKind::Audio:
+        return db::MediaKind::Audio;
+    default:
+        return std::nullopt;
+    }
+}
+
+} // namespace seventhslide::app
