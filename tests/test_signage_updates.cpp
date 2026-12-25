@@ -38,7 +38,6 @@
 #include <QTime>
 #include <QUrl>
 
-#include <algorithm>
 #include <filesystem>
 #include <functional>
 #include <memory>
