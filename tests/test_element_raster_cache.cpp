@@ -24,9 +24,7 @@
 #include <QPainter>
 #include <QTime>
 
-#include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <filesystem>
 #include <functional>
 #include <tuple>
@@ -35,6 +33,7 @@ namespace sc = seventhslide::scene;
 using seventhslide::render::ElementRasterCache;
 using seventhslide::render::SceneResources;
 using seventhslide::render::ScenePresentation;
+using seventhslide::test::largest_diff;
 using seventhslide::test::test_pattern;
 
 namespace {
@@ -120,21 +119,6 @@ struct Fixture {
     sc::SceneFrame frame;
 };
 
-/// The largest difference in any channel of any pixel.
-int max_channel_delta(const QImage& a, const QImage& b)
-{
-    int worst = 0;
-    for (int y = 0; y < a.height(); ++y) {
-        for (int x = 0; x < a.width(); ++x) {
-            const QRgb p = a.pixel(x, y);
-            const QRgb q = b.pixel(x, y);
-            worst = std::max({worst, std::abs(qRed(p) - qRed(q)), std::abs(qGreen(p) - qGreen(q)),
-                              std::abs(qBlue(p) - qBlue(q)), std::abs(qAlpha(p) - qAlpha(q))});
-        }
-    }
-    return worst;
-}
-
 }  // namespace
 
 TEST_CASE("A retained composite is pixel-identical to a live one", "[render][retained]")
@@ -166,7 +150,7 @@ TEST_CASE("Translucent paint over itself rounds within two levels", "[render][re
     ElementRasterCache rasters;
     const QImage live = f.composite(1920, 1080, nullptr);
     const QImage retained = f.composite(1920, 1080, &rasters);
-    REQUIRE(max_channel_delta(live, retained) <= 2);
+    REQUIRE(largest_diff(live, retained) <= 2);
     // Only inside the star.
     const QRect star(1440, 680, 420, 420);
     for (int y = 0; y < live.height(); y += 3) {
@@ -209,7 +193,7 @@ TEST_CASE("Effects retain within two levels", "[render][retained][effects]")
         const QImage first = f.composite(w, h, &rasters);
         const QImage second = f.composite(w, h, &rasters);
         REQUIRE(rasters.hits() > 0);
-        CHECK(max_channel_delta(live, first) <= 2);
+        CHECK(largest_diff(live, first) <= 2);
         CHECK(first == second);
     }
 }
