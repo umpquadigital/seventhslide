@@ -3071,6 +3071,35 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     CHECK_FALSE(media->setAudioFileFades(QStringLiteral("nothing.wav"), {}).isEmpty());
 }
 
+TEST_CASE("A service's fades end as its library closes", "[app][audio][service][library]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path);
+    set_output_fades(facade, QStringLiteral("Main"), 0, 900);
+    const auto main_id = output_id(facade, QStringLiteral("Main"));
+    const auto stack = facade.library_show().stacks()->focusedStackId().toStdString();
+    const auto on_main = [&] {
+        return facade.library_show().session().audio_fades_on(stack).at(main_id);
+    };
+    using seventhslide::model::AudioFades;
+    auto* library = facade.library();
+    const auto service = library->createService(QStringLiteral("Sunday"));
+    REQUIRE(service > 0);
+    const QVariantMap fade_in{{QStringLiteral("fade_in_ms"), 500}};
+    REQUIRE(library
+                ->updateService(service, {{QStringLiteral("audioFades"),
+                                           QVariantMap{{QString::fromStdString(main_id), fade_in}}}})
+                .isEmpty());
+    REQUIRE(on_main() == AudioFades{500, 900, 0});
+
+    // The same outputs again, and no service open.
+    auto* libraries = facade.libraries();
+    REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
+    REQUIRE(libraries->switchLibrary(QStringLiteral("kids")).isEmpty());
+    REQUIRE(libraries->switchLibrary(QStringLiteral("default")).isEmpty());
+    CHECK(on_main() == AudioFades{0, 900, 0});
+}
+
 TEST_CASE("An audio file's own fades bring it in and out through a Preview's take",
           "[app][audio][preview][file-fades]")
 {

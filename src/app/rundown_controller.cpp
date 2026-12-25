@@ -194,6 +194,7 @@ void RundownController::clear()
     applied_theme_map_ = nlohmann::json::object();
     applied_audio_fades_ = nlohmann::json::object();
     session_.open_service(std::nullopt, {}, {});
+    session_.set_service_audio_fades(applied_audio_fades_);
     set_name({});
     emit serviceOpened();
 }
