@@ -182,13 +182,7 @@ public:
     [[nodiscard]] const Item* find(std::string_view id) const
     {
         const auto* list = self().stack();
-        if (list == nullptr || id.empty()) {
-            return nullptr;
-        }
-        const auto it = std::find_if(list->begin(), list->end(), [&](const Item& item) {
-            return object_of(item).id == id;
-        });
-        return it != list->end() ? &*it : nullptr;
+        return list != nullptr && !id.empty() ? list_find(*list, id) : nullptr;
     }
 
     [[nodiscard]] Item* find(std::string_view id)
@@ -275,12 +269,11 @@ public:
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
         }
-        const auto ids = selected_ids_;
         const auto r = commit_stack([&](List& list) {
-            if (list_selection_locked(list, ids)) {
+            if (list_selection_locked(list, selected_ids_)) {
                 return EditResult::fail("selection is locked");
             }
-            return list_erase(list, ids);
+            return list_erase(list, selected_ids_);
         });
         if (r) {
             selected_ids_.clear();
@@ -288,10 +281,15 @@ public:
         return r;
     }
 
-    /// Put the selection on the clipboard.
+    /// Put the selection on the clipboard, in selection order.
     [[nodiscard]] EditResult copy_selected() override
     {
-        auto items = selected_items();
+        List items;
+        for (const auto& id : selected_ids_) {
+            if (const Item* item = find(id)) {
+                items.push_back(*item);
+            }
+        }
         if (items.empty()) {
             return EditResult::fail("nothing selected");
         }
@@ -299,14 +297,38 @@ public:
         return EditResult::success();
     }
 
-    /// Copies of the clipboard on top of the stack, where they were. The
-    /// copies become the selection.
+    /// Copies of the clipboard on top of the stack, where they were: fresh
+    /// ids, groups kept together under fresh group ids. The copies become the
+    /// selection.
     [[nodiscard]] EditResult paste() override
     {
         if (clipboard_.empty()) {
             return EditResult::fail("nothing to paste");
         }
-        return land_copies(clipboard_);
+        std::vector<std::string> new_ids;
+        const auto r = commit_stack([&](List& list) {
+            std::map<std::string, std::string> group_remap;
+            for (Item copy : clipboard_) {
+                self().prepare_copy(copy);
+                Object& obj = object_of(copy);
+                obj.id = self().mint_id('o');
+                if (!obj.group_id.empty()) {
+                    auto it = group_remap.find(obj.group_id);
+                    if (it == group_remap.end()) {
+                        it = group_remap.emplace(obj.group_id, self().mint_id('g')).first;
+                    }
+                    obj.group_id = it->second;
+                }
+                obj.z = next_z(list);
+                new_ids.push_back(obj.id);
+                list.push_back(std::move(copy));
+            }
+            return EditResult::success();
+        });
+        if (r) {
+            selected_ids_ = std::move(new_ids);
+        }
+        return r;
     }
 
     [[nodiscard]] bool can_paste() const noexcept override { return !clipboard_.empty(); }
@@ -336,10 +358,8 @@ public:
         if (!list_can_reorder(*current, selected_ids_, op)) {
             return EditResult::success();
         }
-        const auto ids = selected_ids_;
         return commit_stack([&](List& list) {
-            sort_by_z(list);
-            list_reorder(list, ids, op);
+            list_reorder(list, selected_ids_, op);
             renumber_z(list);
             return EditResult::success();
         });
@@ -407,12 +427,11 @@ public:
         }
         const auto geometries =
             geometries_from_rects(canvas::flip_rects(selected_rects(), axis), true);
-        const auto ids = selected_ids_;
         return commit_stack([&](List& list) {
             const auto r = list_set_geometries(list, geometries, Derived::k_units);
             if (r) {
                 for (auto& item : list) {
-                    if (detail::holds_id(ids, object_of(item).id)) {
+                    if (detail::holds_id(selected_ids_, object_of(item).id)) {
                         flip_text_alignment(object_of(item), axis);
                     }
                 }
@@ -425,22 +444,20 @@ public:
 
     [[nodiscard]] EditResult group_selected() override
     {
-        const auto ids = selected_ids_;
         // The id is minted inside the step, so a refused group gives it back.
         return commit_stack(
-            [&](List& list) { return list_group(list, ids, self().mint_id('g')); });
+            [&](List& list) { return list_group(list, selected_ids_, self().mint_id('g')); });
     }
 
     [[nodiscard]] EditResult ungroup_selected() override
     {
-        const auto ids = selected_ids_;
-        return commit_stack([&](List& list) { return list_ungroup(list, ids); });
+        return commit_stack([&](List& list) { return list_ungroup(list, selected_ids_); });
     }
 
     [[nodiscard]] EditResult set_selected_locked(bool locked) override
     {
-        const auto ids = selected_ids_;
-        return commit_stack([&](List& list) { return list_set_locked(list, ids, locked); });
+        return commit_stack(
+            [&](List& list) { return list_set_locked(list, selected_ids_, locked); });
     }
 
     [[nodiscard]] bool selection_locked() const override
@@ -683,14 +700,10 @@ protected:
     /// Bring the dirty flag up to date after editing the document in place.
     void refresh_dirty() { history_.refresh_dirty(doc_); }
 
-    /// ``next_z`` for a stack: one step above its top.
+    /// The z of a new item on top of ``list``, which is in z order.
     [[nodiscard]] static int next_z(const List& list)
     {
-        int top = -Derived::k_z_step;
-        for (const auto& item : list) {
-            top = std::max(top, object_of(item).z);
-        }
-        return top + Derived::k_z_step;
+        return list.empty() ? 0 : object_of(list.back()).z + Derived::k_z_step;
     }
 
     Doc doc_{};
@@ -805,62 +818,10 @@ private:
         std::erase_if(selected_ids_, [&](const std::string& id) { return find(id) == nullptr; });
     }
 
-    /// Copies of the selected items, in selection order.
-    [[nodiscard]] List selected_items() const
-    {
-        List out;
-        for (const auto& id : selected_ids_) {
-            if (const Item* item = find(id)) {
-                out.push_back(*item);
-            }
-        }
-        return out;
-    }
-
     [[nodiscard]] std::vector<canvas::Rect> selected_rects() const
     {
         const auto* list = self().stack();
         return list != nullptr ? list_rects(*list, selected_ids_) : std::vector<canvas::Rect>{};
-    }
-
-    /// ``items`` as new items on top of the stack, where they were: fresh ids,
-    /// groups kept together under fresh group ids. They become the selection.
-    [[nodiscard]] EditResult land_copies(const List& items)
-    {
-        if (items.empty()) {
-            return EditResult::fail("nothing selected");
-        }
-        std::vector<std::string> new_ids;
-        const auto r = commit_stack([&](List& list) {
-            std::map<std::string, std::string> group_remap;
-            for (Item copy : items) {
-                self().prepare_copy(copy);
-                Object& obj = object_of(copy);
-                obj.id = self().mint_id('o');
-                if (!obj.group_id.empty()) {
-                    auto it = group_remap.find(obj.group_id);
-                    if (it == group_remap.end()) {
-                        it = group_remap.emplace(obj.group_id, self().mint_id('g')).first;
-                    }
-                    obj.group_id = it->second;
-                }
-                obj.z = next_z(list);
-                new_ids.push_back(obj.id);
-                list.push_back(std::move(copy));
-            }
-            return EditResult::success();
-        });
-        if (r) {
-            selected_ids_ = std::move(new_ids);
-        }
-        return r;
-    }
-
-    static void sort_by_z(List& list)
-    {
-        std::stable_sort(list.begin(), list.end(), [](const Item& a, const Item& b) {
-            return object_of(a).z < object_of(b).z;
-        });
     }
 
     static void renumber_z(List& list)
