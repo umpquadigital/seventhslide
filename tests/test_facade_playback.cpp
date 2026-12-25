@@ -1110,6 +1110,34 @@ TEST_CASE("Each change to a destination is told once", "[app][destinations]")
     CHECK_FALSE(open());
 }
 
+TEST_CASE("An output host that was replaced tells the destinations nothing", "[app][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+    seventhslide::render::OutputWindowHost first;
+    seventhslide::render::OutputWindowHost second;
+    facade.set_output_host(&first);
+    auto& destinations = *facade.library_show().destinations();
+    QSignalSpy status(&destinations, &seventhslide::app::DestinationEditor::statusChanged);
+    emit first.sinkStatusChanged();
+    CHECK(status.count() == 1);
+
+    facade.set_output_host(&second);
+    status.clear();
+    emit first.sinkStatusChanged();
+    CHECK(status.isEmpty());
+    emit second.sinkStatusChanged();
+    CHECK(status.count() == 1);
+
+    // Taken away and given back, it is heard once, not twice.
+    facade.set_output_host(nullptr);
+    facade.set_output_host(&second);
+    status.clear();
+    emit second.sinkStatusChanged();
+    CHECK(status.count() == 1);
+}
+
 TEST_CASE("A destination's sound device is set as its kind has one", "[app][destinations]")
 {
     seventhslide::test::ensure_qt_application();
