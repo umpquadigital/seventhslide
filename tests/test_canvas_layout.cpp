@@ -106,17 +106,6 @@ TEST_CASE("list_select picks every member of a touched group", "[canvas][layout]
     CHECK(picked({"c"}) == std::vector<std::string>{"c"});
 }
 
-TEST_CASE("geometry_from_drag_many moves the set as a block", "[canvas][layout]")
-{
-    const std::vector<Rect> start{{"a", 100, 80, 40, 40}, {"b", 200, 90, 50, 30}};
-    const auto moved = geometry_from_drag_many(Handle::Move, start, 15, -10, k_canvas);
-    REQUIRE(moved.size() == 2);
-    REQUIRE(moved[0].x == Approx(115));
-    REQUIRE(moved[0].y == Approx(70));
-    REQUIRE(moved[1].x == Approx(215));
-    REQUIRE(moved[1].y == Approx(80));
-}
-
 TEST_CASE("geometry_from_drag_many scales around the union AABB", "[canvas][layout]")
 {
     const std::vector<Rect> start{{"a", 100, 100, 100, 100}, {"b", 300, 100, 100, 100}};
@@ -142,6 +131,8 @@ TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][la
 
     const auto moved = geometry_from_drag_many(Handle::Move, strokes, 15, -10, k_canvas);
     same_sizes(moved);
+    CHECK(moved[0].x == Approx(115));
+    CHECK(moved[0].y == Approx(90));
     CHECK(moved[1].x == Approx(315));
     CHECK(moved[1].y == Approx(94));
 
