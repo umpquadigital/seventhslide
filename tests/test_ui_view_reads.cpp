@@ -2058,28 +2058,27 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     // What the page shows, and does not, is read below.
     seventhslide::test::laid_out(ui.window());
     QObject* state = need_qml_object(settings, "ServiceExportState");
-    QObject* error = settings->findChild<QObject*>(QStringLiteral("serviceExportError"));
-    QObject* notes = settings->findChild<QObject*>(QStringLiteral("serviceExportNotes"));
-    REQUIRE(error != nullptr);
-    REQUIRE(notes != nullptr);
+    QObject* notice = settings->findChild<QObject*>(QStringLiteral("serviceExportNotice"));
+    REQUIRE(notice != nullptr);
     auto* exporter = facade.exporter();
     const auto url_of = [](const std::filesystem::path& file) {
         return QUrl::fromLocalFile(QString::fromStdString(file.string())).toString();
     };
-    // Exports into ``file``; what the "Exported" dialog then says, closing
-    // it, or "" when it stayed closed.
+    // Exports into ``file``, which must not fail; what the notice then says,
+    // closing it, or "" when none came.
     const auto export_to = [&](const std::filesystem::path& file) {
         call(state, "exportTo", url_of(file));
         // Counted in what the bottom bar shows.
         CHECK(exporter->exporting());
         REQUIRE(QTest::qWaitFor([exporter] { return !exporter->exporting(); }, 60000));
         QTest::qWait(30);
-        INFO(error->property("blurb").toString().toStdString());
-        CHECK_FALSE(error->property("open").toBool());
-        if (!notes->property("open").toBool())
+        if (!notice->property("open").toBool())
             return QString();
-        call(notes, "close");
-        return notes->property("blurb").toString();
+        const QString text = notice->property("blurb").toString();
+        INFO(text.toStdString());
+        CHECK(notice->property("title").toString() == QStringLiteral("Exported"));
+        call(notice, "close");
+        return text;
     };
     const auto entries_of = [](const std::filesystem::path& file) {
         std::string why;
@@ -2134,12 +2133,12 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     std::filesystem::create_directory(dir.path / "taken.zip");
     call(state, "exportTo", url_of(dir.path / "taken.zip"));
     call(settings, "close");
-    REQUIRE(QTest::qWaitFor([error] { return error->property("open").toBool(); }, 60000));
+    REQUIRE(QTest::qWaitFor([notice] { return notice->property("open").toBool(); }, 60000));
     CHECK_FALSE(settings->property("open").toBool());
-    CHECK_FALSE(error->property("blurb").toString().isEmpty());
-    CHECK(qobject_cast<QQuickItem*>(error)->isVisible());
-    CHECK_FALSE(notes->property("open").toBool());
-    call(error, "close");
+    CHECK(notice->property("title").toString() == QStringLiteral("Could not export"));
+    CHECK_FALSE(notice->property("blurb").toString().isEmpty());
+    CHECK(qobject_cast<QQuickItem*>(notice)->isVisible());
+    call(notice, "close");
 
     // Opened again, on another service, the kind picked stays.
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
