@@ -28,13 +28,7 @@ namespace {
 /// Elements ``normalize_imported_markup`` turns into formatting or a newline.
 [[nodiscard]] bool is_markup_element(std::string_view name)
 {
-    for (const std::string_view known :
-         {"b", "strong", "i", "em", "u", "sup", "super", "br"}) {
-        if (util::iequals(name, known)) {
-            return true;
-        }
-    }
-    return false;
+    return is_one_of({"b", "strong", "i", "em", "u", "sup", "super", "br"}, name);
 }
 
 /// What a file's ``<format>`` says each ``<tag name="...">`` of its lyrics
