@@ -370,7 +370,9 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             {"cued", shown(ServiceItemModel::CuedRole).toBool()},
             {"stack", or_null(model::service_item_stack_id(row))},
             {"actions", std::move(actions)},
-            {"filename", or_null(shown(ServiceItemModel::ImageFileRole).toString())},
+            {"filename", or_null(row.item_type == model::k_item_type_image
+                                     ? json::str_or(row.data, "filename")
+                                     : std::string())},
             {"section", std::move(section)},
         });
     }
