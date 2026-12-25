@@ -77,6 +77,11 @@ struct SignageProgram {
 /// Whether stack ``stack_id`` of ``program`` loops.
 [[nodiscard]] bool stack_loops(const SignageProgram& program, std::string_view stack_id);
 
+/// ``SignageProgram::stack_loops`` from its JSON: an object of booleans by
+/// stack id. A value that is no boolean is passed over; none for a ``j``
+/// that is no object.
+[[nodiscard]] std::map<std::string, bool, std::less<>> stack_loops_from_json(const nlohmann::json& j);
+
 /// Whether ``id`` can be a program output's id: 32 lower-case hex digits, as
 /// a record's uid is.
 [[nodiscard]] bool is_program_output_id(std::string_view id) noexcept;

@@ -154,12 +154,14 @@ TEST_CASE("An edition carries its program's stacks", "[signage][send]")
     content.program = seventhslide::signage::new_program("Lobby", "UTC");
     content.program.uid = "22222222222222222222222222222222";
     content.program.stacks.push_back({.id = "ticker", .name = "Ticker", .icon = "info"});
+    content.program.stack_loops["ticker"] = false;
     const auto edition = seventhslide::signage::make_edition(content, k_library, k_machine, [](const std::string&) {
         return std::optional<seventhslide::db::MediaDigest>();
     });
     const auto read = seventhslide::signage::read_edition(
         edition.index, [&edition](const std::string& sha256) { return edition.parts.at(sha256); });
     CHECK(read.program.stacks == content.program.stacks);
+    CHECK(read.program.stack_loops == content.program.stack_loops);
 }
 
 TEST_CASE("An edition carries what draws each font of its content, and its file", "[signage][send]")
