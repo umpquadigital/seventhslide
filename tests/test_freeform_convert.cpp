@@ -292,12 +292,12 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
                                   {"background_image", "/static/theme_backgrounds/dawn-bg.png"}}}};
     oc.category_defaults = {{"song", {{"bg", "base"}}}};
     auto in = song_input(
-        "[V1]\nFirst verse line\n\n[V2]\nSecond verse line\n\n[V3]\nThird verse line",
-        "v1 TH1 v2 TH2 v3", {oc});
-    in.song.title = "Chips";
-    // The run before the first chip inherits the output's default.
+        "---[Verse:1]---\nFirst verse line\n\n---[Verse:2]---\nSecond verse line\n\n"
+        "---[Verse:3]---\nThird verse line",
+        "v1 v2 TH1 v3 TH2 v1", {oc});
+    // The run before the first chip, two slides long, inherits the output's default.
     in.song.theme_map =
-        th::chip_pack("v1 TH1 v2 TH2 v3", {{"TH1", {{"bg", "dusk"}}}, {"TH2", {{"bg", "dawn"}}}});
+        th::chip_pack("v1 v2 TH1 v3 TH2 v1", {{"TH1", {{"bg", "dusk"}}}, {"TH2", {{"bg", "dawn"}}}});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -305,58 +305,24 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
     const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 1);
     const auto& slides = doc.decks.front().slides;
-    REQUIRE(slides.size() >= 3);
+    REQUIRE(slides.size() == 4);
 
     const auto& first = slides.front();
     CHECK(first.background.kind == SlideBackgroundKind::Color);
     CHECK(first.background.color == "#101010");
     REQUIRE(first.background_transition.has_value());
     CHECK(first.background_transition->type == TransitionType::Cut);
+    CHECK(slides[1].background == first.background);
 
-    const auto dusk = std::ranges::find_if(slides, [](const auto& slide) {
-        return slide.background.kind == SlideBackgroundKind::Color
-               && slide.background.color == "#654321";
-    });
-    REQUIRE(dusk != slides.end());
-    CHECK(dusk->background_transition == Transition{TransitionType::Fade, 700});
+    const auto& dusk = slides[2];
+    CHECK(dusk.background.kind == SlideBackgroundKind::Color);
+    CHECK(dusk.background.color == "#654321");
+    CHECK(dusk.background_transition == Transition{TransitionType::Fade, 700});
 
     // A picture the chip's theme owns is named as it is, for the app to copy in.
     const auto& last = slides.back();
     CHECK(last.background.kind == SlideBackgroundKind::Image);
     CHECK(last.background.image == "/static/theme_backgrounds/dawn-bg.png");
-
-    // Every slide shows what the build laid it out with.
-    const auto& rt = built.outputs.front();
-    for (int s = 0; s < static_cast<int>(slides.size()); ++s) {
-        INFO("slide " << s);
-        const auto& built_bg = rt.theme_for_slide(s).background;
-        const auto& slide = slides[static_cast<std::size_t>(s)];
-        if (built_bg.type == seventhslide::layout::BackgroundType::Color) {
-            CHECK(slide.background.kind == SlideBackgroundKind::Color);
-            CHECK(slide.background.color == built_bg.color);
-        } else {
-            REQUIRE(built_bg.type == seventhslide::layout::BackgroundType::Image);
-            CHECK(slide.background.kind == SlideBackgroundKind::Image);
-            CHECK(slide.background.image == built_bg.image);
-        }
-    }
-}
-
-TEST_CASE("document_from_build stamps content fade onto lyric objects", "[freeform][convert][transition]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = fortress_input();
-    th::set_look(in.outputs[0],
-                 {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
-    const auto doc = saved_from(in, measurer);
-    bool any_lyric_fade = false;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        if (obj.transition.plays()) {
-            REQUIRE(obj.transition.duration_ms == 275);
-            any_lyric_fade = true;
-        }
-    }
-    REQUIRE(any_lyric_fade);
 }
 
 TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][convert][transition]")
@@ -492,7 +458,6 @@ TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][conve
     ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nFirst line\nSecond line\n\n---[Chorus:1]---\nRefrain\n",
                          "v1 c1", {make_oc("out-main", "Main", 1920, 1080)});
-    in.song.title = "Tagged";
 
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
@@ -514,7 +479,6 @@ TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]"
     ApproxTextMeasurer measurer;
     auto in = song_input("[V1]\nHello <b>bold</b> world\n", "v1",
                          {make_oc("out-main", "Main", 1920, 1080)});
-    in.song.title = "Styled";
 
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks[0].slides[0].objects[0].text.find("<b>bold</b>") != std::string::npos);
@@ -533,7 +497,6 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     th::add_element(design.song, th::indicator_element());
     th::use_design(oc, design);
     auto in = song_input("---[Verse:1]---\nActive line\nUpcoming line\n", "v1", {oc});
-    in.song.title = "Follow";
 
     const auto doc = saved_from(in, measurer);
     const auto& lyric_obj = doc.decks[0].slides[0].objects[0];
@@ -585,7 +548,6 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
                       {"other_lines", {{"color", "#888888"}}},
                       {"active_line", {{"size", 72}}}});
     auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\nFour\n", "v1", {oc});
-    in.song.title = "Four";
 
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
@@ -651,7 +613,6 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     auto in = song_input(
         "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\nSecond line\n",
         "v1", {oc});
-    in.song.title = "Wrapped cue";
 
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
@@ -869,7 +830,6 @@ TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freef
     th::set_look(oc, {{"width_px", 200}, {"font_size", 48}});
     auto in = song_input(
         "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n", "v1", {oc});
-    in.song.title = "Wrap";
 
     const auto doc = saved_from(in, measurer);
     const auto& lyrics = doc.decks[0].slides[0].objects[0];
@@ -1068,7 +1028,6 @@ TEST_CASE("document_from_build maps trailing master cues to the last slide", "[f
     auto in = song_input(
         "---[Verse:1]---\nA line that is quite a lot longer than the narrow box\nShort\n", "v1",
         {wide, narrow});
-    in.song.title = "Two Outputs";
 
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 2);

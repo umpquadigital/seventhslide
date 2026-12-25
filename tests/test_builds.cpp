@@ -149,8 +149,7 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
     session.set_outputs({main});
     auto doc = deck();
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
-    seventhslide::session::LiveFreeformContent live{.name = "Builds", .document = doc};
-    session.play_freeform(std::move(live));
+    session.play_freeform({.name = "Builds", .document = doc});
     auto& stack = session.focused_stack().program;
     const auto& player = stack.player();
     REQUIRE(player.total_lines() == 2);
@@ -243,9 +242,7 @@ TEST_CASE("A blank goes and comes by the slide's transition, its builds as built
         each.slides = deck().decks[0].slides;
         each.slides[0].transition = fade;
     }
-    seventhslide::session::LiveFreeformContent live;
-    live.document = doc;
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = doc});
     auto& stack = session.focused_stack().program;
     const auto frame_on = [&](const char* output_id) {
         const auto frame = session.scene_frame(output_id);
@@ -307,9 +304,7 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
     doc.decks[0].slides[0].transition = Transition{.type = TransitionType::Fade, .duration_ms = 500};
     doc.decks[0].slides[1].background_transition =
         Transition{.type = TransitionType::Wipe, .duration_ms = 300};
-    seventhslide::session::LiveFreeformContent live;
-    live.document = doc;
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = doc});
     const auto& stack = session.focused_stack().program;
     REQUIRE(stack.last_build().outputs.size() == 1);
     const auto& rt = stack.last_build().outputs.front();
@@ -458,9 +453,7 @@ TEST_CASE("A build plays by its own clock within the change", "[builds][render]"
     box.fill.color = "#ff0000";
     box.animations = {anim(1, AnimationEffect::Fade, AnimationTrigger::OnClick, 400, 100)};
     doc.decks[0].slides[0].objects = {box};
-    seventhslide::session::LiveFreeformContent live;
-    live.document = doc;
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = doc});
 
     seventhslide::render::ScenePresenter presenter;
     presenter.present(seventhslide::scene::share_frame(session.scene_frames().front()));
@@ -500,9 +493,7 @@ TEST_CASE("An object plays each of its builds in a step, and an exit stays gone"
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     doc.decks[0].slides[1].transition =
         seventhslide::model::Transition{.type = seventhslide::model::TransitionType::Fade, .duration_ms = 500};
-    seventhslide::session::LiveFreeformContent live;
-    live.document = doc;
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = doc});
     auto& stack = session.focused_stack().program;
     seventhslide::render::ScenePresenter presenter;
     presenter.present(seventhslide::scene::share_frame(session.scene_frames().front()));
@@ -602,9 +593,7 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
     clip.video.start = seventhslide::canvas::VideoStart::OnClick;
     clip.video.loop = true;
     doc.decks[0].slides[0].objects = {clip};
-    seventhslide::session::LiveFreeformContent live;
-    live.document = doc;
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = doc});
     auto& stack = session.focused_stack().program;
     REQUIRE(stack.player().steps_at(0) == 2);
 

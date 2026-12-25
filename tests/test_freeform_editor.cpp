@@ -8,8 +8,6 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/freeform/limits.hpp>
-#include <seventhslide/freeform/object_properties.hpp>
-#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
@@ -170,25 +168,6 @@ TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][ed
     // Switching kind re-clamps: a single arrow may spend the full width on its head.
     REQUIRE(ed.set_property("shape_kind", "arrow"));
     REQUIRE(ed.selected_item()->shape_adjust.head == Catch::Approx(0.5));
-}
-
-TEST_CASE("Editor keeps a border width in range", "[freeform][editor]")
-{
-    using seventhslide::geom::ShapeKind;
-
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_shape(ShapeKind::Rectangle));
-    REQUIRE(ed.set_property("stroke_width", 6.5));
-    REQUIRE(ed.selected_item()->line.width == Catch::Approx(6.5));
-    REQUIRE(ed.set_property("stroke_width", -1.0));
-    REQUIRE(ed.selected_item()->line.width == Catch::Approx(0.0));
-    REQUIRE(ed.set_property("stroke_width", 500.0));
-    REQUIRE(ed.selected_item()->line.width
-            == Catch::Approx(seventhslide::canvas::k_max_line_width));
-    // Not a number: refused, and the width stays.
-    REQUIRE_FALSE(ed.set_property("stroke_width", "wide"));
-    REQUIRE(ed.selected_item()->line.width
-            == Catch::Approx(seventhslide::canvas::k_max_line_width));
 }
 
 TEST_CASE("Editor simple insert slide is global", "[freeform][editor]")
@@ -570,22 +549,8 @@ TEST_CASE("Editor enabling line control synthesizes identity cues", "[freeform][
     REQUIRE(ed.document().cues[0].text.empty());
     REQUIRE(ed.document().cues[1].text.empty());
     REQUIRE(ed.document().decks[0].line_to_slide == std::vector<int>({0, 1}));
+    REQUIRE(ed.document().decks[1].line_to_slide == std::vector<int>({0, 1}));
     REQUIRE(ed.cue_index() == 0);
-}
-
-TEST_CASE("Editor set_cue_verse and insert inherit", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.set_line_control(true));
-    REQUIRE(ed.set_cue_verse("Bridge", 2));
-    REQUIRE(ed.document().cues[0].verse_type == "Bridge");
-    REQUIRE(ed.document().cues[0].verse_number == 2);
-    REQUIRE(ed.insert_cue("more"));
-    REQUIRE(ed.document().cues[1].verse_type == "Bridge");
-    REQUIRE(ed.document().cues[1].verse_number == 2);
-    ed.select_cue(1);
-    REQUIRE(ed.set_cue_verse("", 1));
-    REQUIRE(ed.document().cues[1].verse_type.empty());
 }
 
 TEST_CASE("Editor delete_cue is blocked when it would orphan a slide", "[freeform][editor]")

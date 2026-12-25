@@ -310,8 +310,6 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
 }
 
-// Deleted together, an item and a folder holding another take both items'
-// own files with them.
 TEST_CASE("Items deleted with a folder take their own files with them", "[app][freeform][own-media]")
 {
     MediaFacade facade;

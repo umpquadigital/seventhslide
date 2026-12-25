@@ -8,7 +8,6 @@
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/freeform/tokens.hpp>
-#include <seventhslide/model/content.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -81,14 +80,7 @@ TEST_CASE("JSON round-trip is semantically equal", "[freeform][document]")
 {
     const auto original = load_doc("simple_two_outputs.json");
     const auto again = Document::from_json(original.to_json());
-    REQUIRE(again.name == original.name);
-    REQUIRE(again.line_control == original.line_control);
-    REQUIRE(again.fields.at("title") == "Sunday Worship");
-    REQUIRE(again.decks.size() == 2);
-    REQUIRE(again.decks[0].slides.size() == 3);
-    REQUIRE(again.decks[0].slides[0].objects[0].text == "{title}");
-    REQUIRE(again.decks[1].output_id == "out-lt");
-    REQUIRE(again.decks[1].slides[2].objects[0].text == "LT slot 3");
+    REQUIRE(again == original);
 }
 
 TEST_CASE("visit_document_media names every file, in the model and in the stored JSON",
@@ -789,7 +781,7 @@ TEST_CASE("shape object json round-trips kind, border and adjustments", "[freefo
     obj.line.width = 7.5;
     obj.shape_adjust.points = 9;
     obj.shape_adjust.inner = 0.3;
-    const auto stored = nlohmann::json(obj);
+    auto stored = nlohmann::json(obj);
     CHECK(stored.at("type") == "shape");
     CHECK(stored.at("shape_kind") == "star");
     CHECK(stored.at("stroke_width") == 7.5);
@@ -798,21 +790,13 @@ TEST_CASE("shape object json round-trips kind, border and adjustments", "[freefo
     CHECK_FALSE(stored.contains("shape_head"));
     CHECK_FALSE(stored.contains("shape_corner"));
     CHECK(stored.get<Object>() == obj);
-}
 
-TEST_CASE("shapes saved before the kind existed load as rectangles", "[freeform][document]")
-{
-    using seventhslide::geom::ShapeKind;
-
-    auto doc = make_document("x", {"out-main"});
-    auto stored = nlohmann::json(make_shape_object(doc, ShapeKind::Rectangle, {1920, 1080}));
+    // One that names no kind or width is a rectangle with the default border.
     stored.erase("shape_kind");
     stored.erase("stroke_width");
-
-    const auto back = stored.get<Object>();
-    REQUIRE(back.shape_kind == ShapeKind::Rectangle);
-    // The pre-existing 2px hard-coded border becomes the documented default.
-    REQUIRE(back.line.width == 2.0);
+    const auto bare = stored.get<Object>();
+    CHECK(bare.shape_kind == seventhslide::geom::ShapeKind::Rectangle);
+    CHECK(bare.line.width == 2.0);
 }
 
 namespace {
@@ -1318,17 +1302,6 @@ TEST_CASE("disabling line control requires flatten when counts differ", "[freefo
     REQUIRE(validate(doc).empty());
 }
 
-TEST_CASE("enabling line control synthesizes identity cues", "[freeform][edit]")
-{
-    auto doc = make_document("x", {"out-main", "LT"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(doc.line_control);
-    REQUIRE(doc.cues.size() == 2);
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 1}));
-    REQUIRE(doc.decks[1].line_to_slide == std::vector<int>({0, 1}));
-}
-
 TEST_CASE("left list is cues then the slide they belong to", "[freeform][edit]")
 {
     const auto doc = load_doc("line_control_fortress.json");
@@ -1650,23 +1623,17 @@ TEST_CASE("object transition json round-trips", "[freeform][document][transition
     CHECK(nlohmann::json(obj).get<Object>() == obj);
 }
 
-TEST_CASE("An object's cut is not written, and an old explicit one reads the same",
+TEST_CASE("An object's cut is not written, and one with another length keeps it",
           "[freeform][document]")
 {
-    using seventhslide::model::Transition;
     Object cut;
     cut.id = "o1";
     REQUIRE_FALSE(nlohmann::json(cut).contains("transition"));
 
-    // Files from before kept a chosen cut explicitly.
-    auto old = nlohmann::json(cut);
-    old["transition"] = {{"type", "cut"}, {"duration_ms", 500}};
-    CHECK(old.get<Object>().transition == Transition{});
-
-    // A cut that remembers another length keeps it for when it dissolves again.
+    // Kept for when it dissolves again.
     Object shorter = cut;
     shorter.transition.duration_ms = 300;
-    CHECK(nlohmann::json(shorter).get<Object>().transition.duration_ms == 300);
+    CHECK(nlohmann::json(shorter).get<Object>() == shorter);
 }
 
 TEST_CASE("cue-linked flags round-trip", "[freeform][document]")
@@ -1737,48 +1704,9 @@ TEST_CASE("a cue's Bible verse survives JSON, and one out of range is dropped", 
     REQUIRE(seventhslide::freeform::cue_label_code(cue) == "119:176");
 }
 
-TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
-          "[freeform][cues]")
+TEST_CASE("Each slide's cues are found, whatever the cue map holds", "[freeform][cues]")
 {
-    using seventhslide::freeform::CueSpan;
     using seventhslide::freeform::ListRow;
-    // What a slide's span and the list's rows are, read slide by slide.
-    const auto spans_by_slide = [](const Document& doc, const auto& deck) {
-        const int slides = deck.slide_count();
-        const int cues = static_cast<int>(doc.cues.size());
-        std::vector<int> map = deck.line_to_slide;
-        map.resize(static_cast<std::size_t>(cues), std::max(0, slides - 1));
-        std::vector<CueSpan> out;
-        for (int s = 0; s < slides; ++s) {
-            CueSpan span{cues, -1};
-            for (int c = 0; c < cues; ++c) {
-                if (doc.line_control ? map[static_cast<std::size_t>(c)] == s : c == s) {
-                    span.first_cue = std::min(span.first_cue, c);
-                    span.last_cue = std::max(span.last_cue, c);
-                }
-            }
-            out.push_back(span);
-        }
-        return out;
-    };
-    const auto rows_by_slide = [](const Document& doc, const auto& deck) {
-        const int cues = static_cast<int>(doc.cues.size());
-        std::vector<int> map = deck.line_to_slide;
-        map.resize(static_cast<std::size_t>(cues), std::max(0, deck.slide_count() - 1));
-        std::vector<ListRow> out;
-        for (int s = 0; s < deck.slide_count(); ++s) {
-            for (int c = 0; doc.line_control && c < cues; ++c) {
-                if (map[static_cast<std::size_t>(c)] == s) {
-                    out.push_back({ListRowKind::Cue, c, s});
-                }
-            }
-            out.push_back({ListRowKind::Slide, -1, s});
-        }
-        return out;
-    };
-    const auto same_span = [](const CueSpan& x, const CueSpan& y) {
-        return x.first_cue == y.first_cue && x.last_cue == y.last_cue;
-    };
     const auto same_rows = [](const std::vector<ListRow>& a, const std::vector<ListRow>& b) {
         return std::ranges::equal(a, b, [](const ListRow& x, const ListRow& y) {
             return x.kind == y.kind && x.cue_index == y.cue_index && x.slide_index == y.slide_index;
@@ -1789,26 +1717,43 @@ TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
     auto& deck = doc.decks[0];
     deck.slides.resize(4);
     doc.cues.resize(6);
-    const std::vector<std::vector<int>> maps = {
-        {0, 0, 1, 2, 2, 3},   // in order
-        {0, 2, 1, 1, 3, 0},   // out of order
-        {0, 1},               // shorter than the cues: the rest on the last slide
-        {0, 9, -1, 1, 1, 2},  // slides the deck does not have
-        {},
+    // A cue map, and the cues of each slide it makes.
+    struct Case {
+        std::vector<int> map;
+        std::vector<std::vector<int>> cues;
+    };
+    const std::vector<Case> cases = {
+        // In order, and out of order.
+        {{0, 0, 1, 2, 2, 3}, {{0, 1}, {2}, {3, 4}, {5}}},
+        {{0, 2, 1, 1, 3, 0}, {{0, 5}, {2, 3}, {1}, {4}}},
+        // Shorter than the cues: the rest are on the last slide.
+        {{0, 1}, {{0}, {1}, {}, {2, 3, 4, 5}}},
+        // Slides the deck does not have.
+        {{0, 9, -1, 1, 1, 2}, {{0}, {3, 4}, {5}, {}}},
+        {{}, {{}, {}, {}, {0, 1, 2, 3, 4, 5}}},
     };
     for (const bool line_control : {true, false}) {
         doc.line_control = line_control;
-        for (const auto& map : maps) {
+        for (const auto& [map, cues] : cases) {
             deck.line_to_slide = map;
-            const auto spans = spans_by_slide(doc, deck);
-            CHECK(same_rows(deck_list_rows(doc, deck), rows_by_slide(doc, deck)));
-            for (int s = 0; s < deck.slide_count(); ++s) {
-                const auto one = seventhslide::freeform::span_of(doc, deck, s);
-                REQUIRE(one);
-                CHECK(same_span(*one, spans[static_cast<std::size_t>(s)]));
+            std::vector<ListRow> rows;
+            for (int s = 0; s < 4; ++s) {
+                // Without line control each slide is a cue, and has no rows for it.
+                const auto own = line_control ? cues[static_cast<std::size_t>(s)] : std::vector<int>{s};
+                const auto span = seventhslide::freeform::span_of(doc, deck, s);
+                REQUIRE(span);
+                CHECK(span->first_cue == (own.empty() ? 6 : own.front()));
+                CHECK(span->last_cue == (own.empty() ? -1 : own.back()));
+                for (const int cue : own) {
+                    if (line_control) {
+                        rows.push_back({ListRowKind::Cue, cue, s});
+                    }
+                }
+                rows.push_back({ListRowKind::Slide, -1, s});
             }
+            CHECK(same_rows(deck_list_rows(doc, deck), rows));
             CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, -1));
-            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, deck.slide_count()));
+            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, 4));
         }
     }
 }

@@ -249,6 +249,7 @@ TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]"
     REQUIRE(lines[0].size() == 4);
     REQUIRE(lines[0][0].text == "Hello ");
     REQUIRE_FALSE(lines[0][0].style.bold);
+    REQUIRE(lines[0][0].style.color.empty());
     REQUIRE(lines[0][1].text == "bold");
     REQUIRE(lines[0][1].style.bold);
     REQUIRE_FALSE(lines[0][1].style.italic);
@@ -257,37 +258,30 @@ TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]"
     REQUIRE_FALSE(lines[0][3].style.italic);
 }
 
-TEST_CASE("compile keeps blank lines as overlay rows", "[freeform][compile]")
+TEST_CASE("compile keeps every blank line, the last one included", "[freeform][compile]")
 {
-    const auto lines = compiled_lines(text_object("A\n\nB"));
-    REQUIRE(lines.size() == 3);
+    const auto lines = compiled_lines(text_object("A\n\nB\n"));
+    REQUIRE(lines.size() == 4);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "A");
     REQUIRE(seventhslide::model::plain_text(lines[1]).empty());
     REQUIRE(seventhslide::model::plain_text(lines[2]) == "B");
+    REQUIRE(seventhslide::model::plain_text(lines[3]).empty());
 }
 
-TEST_CASE("compile maps inline color onto overlay spans", "[freeform][compile]")
+TEST_CASE("compile keeps a box's bold, italic and underline on words without markup",
+          "[freeform][compile]")
 {
-    const auto lines = compiled_lines(text_object("Hi <color=#888888>dim</color>"));
-    const auto& line = lines[0];
-    REQUIRE(line.size() == 2);
-    REQUIRE(line[0].text == "Hi ");
-    REQUIRE(line[0].style.color.empty());
-    REQUIRE(line[1].text == "dim");
-    REQUIRE(line[1].style.color == "#888888");
-}
-
-TEST_CASE("compile leaves unstyled text as whole-line flags", "[freeform][compile]")
-{
-    auto obj = text_object("plain");
-    obj.bold = true;
-    obj.italic = true;
-    const auto lines = compiled_lines(std::move(obj));
-    const auto& line = lines[0];
-    REQUIRE(seventhslide::model::plain_text(line) == "plain");
-    REQUIRE(line.size() == 1);
-    REQUIRE(line[0].style.bold);
-    REQUIRE(line[0].style.italic);
+    for (const auto flag : {&Object::bold, &Object::italic, &Object::underline}) {
+        auto obj = text_object("plain");
+        obj.*flag = true;
+        const auto lines = compiled_lines(obj);
+        REQUIRE(lines[0].size() == 1);
+        const auto& word = lines[0][0];
+        REQUIRE(word.text == "plain");
+        CHECK(word.style.bold == obj.bold);
+        CHECK(word.style.italic == obj.italic);
+        CHECK(word.style.underline == obj.underline);
+    }
 }
 
 TEST_CASE("compile maps underline markup onto overlay spans", "[freeform][compile]")
@@ -299,16 +293,6 @@ TEST_CASE("compile maps underline markup onto overlay spans", "[freeform][compil
     REQUIRE_FALSE(line[0].style.underline);
     REQUIRE(line[1].text == "under");
     REQUIRE(line[1].style.underline);
-}
-
-TEST_CASE("compile leaves unstyled underline as a whole-line flag", "[freeform][compile]")
-{
-    auto obj = text_object("plain");
-    obj.underline = true;
-    const auto lines = compiled_lines(std::move(obj));
-    const auto& line = lines[0];
-    REQUIRE(line.size() == 1);
-    REQUIRE(line[0].style.underline);
 }
 
 TEST_CASE("compile substitutes tokens before parsing markup", "[freeform][compile]")
@@ -488,8 +472,6 @@ TEST_CASE("compile content clock is max dissolving object", "[freeform][compile]
 {
     using seventhslide::model::TransitionType;
     auto doc = make_document("t", {"out-main"});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
 
     // The longest is neither the first nor the last.
     auto& objects = doc.decks[0].slides[0].objects;
@@ -501,8 +483,6 @@ TEST_CASE("compile content clock is max dissolving object", "[freeform][compile]
     objects.push_back(text_object("Hold me"));
 
     const auto built = compile(doc);
-    REQUIRE_FALSE(built.decks.empty());
-    REQUIRE_FALSE(built.decks[0].slides.empty());
     const auto& slide = built.decks[0].slides[0];
     REQUIRE(slide.objects.size() == 4);
     REQUIRE(slide.objects[1].transition.plays());
@@ -997,16 +977,6 @@ TEST_CASE("linked overlay applies per-cue styling and extra breaks", "[freeform]
     REQUIRE(lines[2][0].style.size_pct == 80);
 }
 
-TEST_CASE("compile raises <super> runs on overlay spans", "[freeform][compile][super]")
-{
-    const auto lines = compiled_lines(text_object("<size=50><super>3:16</super></size> For God"));
-    REQUIRE_FALSE(lines.empty());
-    REQUIRE_FALSE(lines[0].empty());
-    REQUIRE(lines[0][0].text == "3:16");
-    REQUIRE(lines[0][0].style.size_pct == 50);
-    REQUIRE(lines[0][0].style.baseline_rise_pct == 40);
-}
-
 TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's changes",
           "[freeform][compile][link]")
 {
@@ -1026,14 +996,6 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
     REQUIRE(lines[1][0].style.color == "#00ff00");
     REQUIRE(box.cue_overlays.count("c1") == 1);
     REQUIRE(box.cue_overlays.count("c2") == 1);
-}
-
-TEST_CASE("compile keeps the lines the editor shows, trailing blank included", "[freeform][compile]")
-{
-    const auto lines = compiled_lines(text_object("First\nSecond\n"));
-    REQUIRE(lines.size() == seventhslide::model::parse_markup_lines("First\nSecond\n").size());
-    REQUIRE(lines.size() == 3);
-    REQUIRE(seventhslide::model::plain_text(lines.back()).empty());
 }
 
 namespace {

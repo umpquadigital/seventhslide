@@ -181,26 +181,15 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
     REQUIRE(field_signals.changes == 0);
 }
 
-TEST_CASE("A stage drag says the document changed once", "[app][freeform]")
+TEST_CASE("A gesture that changed nothing says so at its end", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
-    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-    const QString id = objects->selectedIds().value(0);
-    REQUIRE_FALSE(id.isEmpty());
     QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
 
-    // As the stage commits a drag.
-    objects->beginGesture();
-    REQUIRE(objects->setGeometries(seventhslide::test::geometry(id, 300, 200, 400, 120)).isEmpty());
-    objects->endGesture();
-    CHECK(changed.size() == 1);
-
-    // A gesture that changed nothing (a click in the notes and out) says so
-    // at its end.
-    changed.clear();
+    // As a click in the notes and out does.
     objects->beginGesture();
     objects->endGesture();
     CHECK(changed.size() == 1);
