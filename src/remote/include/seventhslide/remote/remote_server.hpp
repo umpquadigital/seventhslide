@@ -325,14 +325,6 @@ private:
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
                                                           std::string_view route,
                                                           ThumbRequest r);
-    /// Encode ``pending`` on encode_pool_; finish_encode gets the result.
-    void start_encode(const std::string& key, const std::string& revision, PendingThumb pending);
-    /// Back on the GUI thread: cache ``thumb`` and answer everyone waiting
-    /// for ``key``.
-    void finish_encode(const std::string& key,
-                      const std::string& revision,
-                      std::uint64_t generation,
-                      const ThumbResult& thumb);
     /// Answer everyone waiting for ``key`` with ``response()``.
     void answer_waiting(const std::string& key,
                         const std::function<QHttpServerResponse()>& response);
@@ -342,8 +334,9 @@ private:
     /// Draw the misses waiting in render_queue_ that the budget allows now,
     /// first asked first.
     void render_waiting();
-    /// Have the bridge draw ``job`` and start its encode, or answer its
-    /// requests if there is nothing to encode or the bridge throws.
+    /// Have the bridge draw ``job`` and encode it on encode_pool_; then, back
+    /// on the GUI thread, cache it and answer its requests. They are answered
+    /// at once if there is nothing to encode or the bridge throws.
     void draw(const ThumbDraw& job);
 
     IRemoteBridge& bridge_;
@@ -375,8 +368,7 @@ private:
     QByteArray index_html_;
     /// Requests waiting on an encode, by cache key. The first one starts the
     /// encode; the rest share it.
-    std::unordered_map<std::string, std::vector<std::shared_ptr<QPromise<QHttpServerResponse>>>>
-        waiting_;
+    std::unordered_map<std::string, std::vector<QPromise<QHttpServerResponse>>> waiting_;
     /// Bumped by stop(), which empties thumbs_: an encode that started
     /// before is not cached after.
     std::uint64_t thumb_generation_ = 0;

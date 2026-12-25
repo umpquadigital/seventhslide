@@ -36,7 +36,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -158,14 +157,13 @@ void add_api_route(QHttpServer& server,
                  });
 }
 
-/// A response that finish_encode will give; it joins ``waiters``.
-QFuture<QHttpServerResponse> add_waiter(
-    std::vector<std::shared_ptr<QPromise<QHttpServerResponse>>>& waiters)
+/// A response that RemoteServer::answer_waiting will give; it joins
+/// ``waiters``.
+QFuture<QHttpServerResponse> add_waiter(std::vector<QPromise<QHttpServerResponse>>& waiters)
 {
-    auto waiter = std::make_shared<QPromise<QHttpServerResponse>>();
-    waiter->start();
-    waiters.push_back(waiter);
-    return waiter->future();
+    QPromise<QHttpServerResponse>& waiter = waiters.emplace_back();
+    waiter.start();
+    return waiter.future();
 }
 
 /// A thumbnail as an HTTP response.
@@ -669,37 +667,14 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
         return QtFuture::makeReadyValueFuture(ask_again(ErrorCode::Busy, "busy", 1));
     }
     QFuture<QHttpServerResponse> answer = add_waiter(waiting_[key]);
+    ThumbDraw job{key, revision, std::move(r)};
     if (budgeted) {
-        render_queue_.push_back(ThumbDraw{key, revision, r});
+        render_queue_.push_back(std::move(job));
         render_waiting();
     } else {
-        draw(ThumbDraw{key, revision, r});
+        draw(job);
     }
     return answer;
-}
-
-void RemoteServer::start_encode(const std::string& key,
-                               const std::string& revision,
-                               PendingThumb pending)
-{
-    encode_pool_.start([this, key, revision, generation = thumb_generation_,
-                        encode = std::move(pending.encode)] {
-        ThumbResult thumb;
-        try {
-            thumb = encode();
-        } catch (...) {
-            log_failure("thumbnail encode");
-        }
-        // Queued to the server's thread. The pool is destroyed before the
-        // server's QObject part, so ``this`` is still a valid receiver; a call
-        // still queued at destruction is dropped with it.
-        QMetaObject::invokeMethod(
-            this,
-            [this, key, revision, generation, thumb = std::move(thumb)] {
-                finish_encode(key, revision, generation, thumb);
-            },
-            Qt::QueuedConnection);
-    });
 }
 
 bool RemoteServer::take_render()
@@ -746,19 +721,29 @@ void RemoteServer::draw(const ThumbDraw& job)
         answer_waiting(job.key, [&job] { return thumb_response(ThumbResult{}, job.revision); });
         return;
     }
-    start_encode(job.key, job.revision, std::move(pending));
-}
-
-void RemoteServer::finish_encode(const std::string& key,
-                                const std::string& revision,
-                                std::uint64_t generation,
-                                const ThumbResult& thumb)
-{
-    if (generation != thumb_generation_) {
-        return;  // stop() dropped the cache and the requests meanwhile
-    }
-    thumbs_.put(key, thumb);
-    answer_waiting(key, [&thumb, &revision] { return thumb_response(thumb, revision); });
+    // By value: ``job`` is gone when these run.
+    encode_pool_.start([this, key = job.key, revision = job.revision,
+                        generation = thumb_generation_, encode = std::move(pending.encode)] {
+        ThumbResult thumb;
+        try {
+            thumb = encode();
+        } catch (...) {
+            log_failure("thumbnail encode");
+        }
+        // Queued to the server's thread. The pool is destroyed before the
+        // server's QObject part, so ``this`` is still a valid receiver; a call
+        // still queued at destruction is dropped with it.
+        QMetaObject::invokeMethod(
+            this,
+            [this, key, revision, generation, thumb = std::move(thumb)] {
+                if (generation != thumb_generation_) {
+                    return;  // stop() dropped the cache and the requests meanwhile
+                }
+                thumbs_.put(key, thumb);
+                answer_waiting(key, [&] { return thumb_response(thumb, revision); });
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 void RemoteServer::answer_waiting(const std::string& key,
@@ -768,11 +753,11 @@ void RemoteServer::answer_waiting(const std::string& key,
     if (waiting == waiting_.end()) {
         return;
     }
-    const auto waiters = std::move(waiting->second);
+    auto waiters = std::move(waiting->second);
     waiting_.erase(waiting);
-    for (const auto& waiter : waiters) {
-        waiter->addResult(response());
-        waiter->finish();
+    for (auto& waiter : waiters) {
+        waiter.addResult(response());
+        waiter.finish();
     }
 }
 
