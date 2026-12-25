@@ -116,12 +116,17 @@ std::optional<std::string> link_to_owned(const std::filesystem::path& src,
     return filename;
 }
 
-/// Delete owned files whose name starts with any of ``prefixes``, except
-/// ``keep`` (a basename; empty keeps nothing).
-void remove_owned_files(const std::filesystem::path& media_dir,
-                        const std::vector<std::string>& prefixes,
-                        std::string_view keep)
+/// Delete this theme/slot's owned files except ``keep`` (a basename; empty
+/// keeps nothing).
+void prune_theme_owned_files(std::string_view theme_id,
+                             std::string_view slot,
+                             const std::filesystem::path& media_dir,
+                             std::string_view keep)
 {
+    if (media_dir.empty() || theme_id.empty()) {
+        return;
+    }
+    const auto prefix = owned_prefix(theme_id, slot);
     const auto dir = theme_assets_dir(media_dir);
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
@@ -133,12 +138,7 @@ void remove_owned_files(const std::filesystem::path& media_dir,
             continue;
         }
         const auto fn = entry.path().filename().string();
-        if (fn == keep) {
-            continue;
-        }
-        const bool owned = std::any_of(prefixes.begin(), prefixes.end(),
-                                       [&](const std::string& p) { return fn.starts_with(p); });
-        if (owned) {
+        if (fn != keep && fn.starts_with(prefix)) {
             // A file that will not go is left behind, not a reason to stop.
             std::filesystem::remove(entry.path(), entry_ec);
         }
@@ -158,19 +158,6 @@ std::optional<std::filesystem::path> static_url_media_path(std::string_view url,
         return std::nullopt;
     }
     return p;
-}
-
-/// Delete this theme/slot's owned files except ``keep_filename`` (a basename;
-/// empty deletes them all).
-void prune_theme_owned_files(std::string_view theme_id,
-                             std::string_view slot,
-                             const std::filesystem::path& media_dir,
-                             std::string_view keep_filename)
-{
-    if (media_dir.empty() || theme_id.empty() || slot.empty()) {
-        return;
-    }
-    remove_owned_files(media_dir, {owned_prefix(theme_id, slot)}, keep_filename);
 }
 
 std::string default_theme_name(std::string_view name)
@@ -494,14 +481,9 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
 
 void delete_theme_owned_files(std::string_view theme_id, const std::filesystem::path& media_dir)
 {
-    if (media_dir.empty() || theme_id.empty()) {
-        return;
-    }
-    std::vector<std::string> prefixes;
     for (const auto& slot : k_slots) {
-        prefixes.push_back(owned_prefix(theme_id, slot.name));
+        prune_theme_owned_files(theme_id, slot.name, media_dir, {});
     }
-    remove_owned_files(media_dir, prefixes, {});
 }
 
 std::filesystem::path theme_assets_dir(const std::filesystem::path& media_dir)
