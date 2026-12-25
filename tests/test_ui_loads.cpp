@@ -1611,6 +1611,9 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
+    REQUIRE(pin_switch != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
     auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
     REQUIRE(pin != nullptr);
     QQuickItem* input = nullptr;

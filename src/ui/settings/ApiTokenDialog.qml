@@ -13,16 +13,13 @@ AppDialog {
     required property SettingsRemoteState dialog
     /// Why the last Make was refused.
     property string problem: ""
-    /// What a token may be given besides reading, as the store names it.
+    /// What a token may be given besides reading, which every token may do.
+    /// ``name`` is the store's.
     readonly property var scopes: [
-        { name: "control", label: qsTr("Control"),
-          hint: qsTr("Run the show: slides, media, sound, blank and freeze.") },
-        { name: "rundown", label: qsTr("Rundown"),
-          hint: qsTr("Change services and what is in them.") },
-        { name: "library", label: qsTr("Library"),
-          hint: qsTr("Make, edit and delete songs and web pages.") },
-        { name: "setup", label: qsTr("Setup"),
-          hint: qsTr("Turn outputs, their destinations and Live on and off.") }
+        { name: "control", label: qsTr("Control the show") },
+        { name: "rundown", label: qsTr("Edit services") },
+        { name: "library", label: qsTr("Edit library items") },
+        { name: "setup", label: qsTr("Turn outputs on and off") }
     ]
     /// The names of those switched on.
     property var granted: []
@@ -55,12 +52,9 @@ AppDialog {
     }
 
     title: qsTr("New token")
-    blurb: qsTr("Each program that uses the API gets a token of its own, so it can be revoked on "
-                + "its own.")
     acceptLabel: qsTr("Make")
     acceptEnabled: nameField.text.trim().length > 0
     closeOnAccept: false
-    cardWidth: Style.modalWideW
     onAccepted: {
         const answer = card.dialog.remote.makeToken(nameField.text, card.granted)
         card.problem = answer.error || ""
@@ -85,15 +79,6 @@ AppDialog {
             onSubmitted: card.submit()
         }
     }
-    FormRow {
-        Layout.fillWidth: true
-        label: qsTr("Read")
-        hint: qsTr("Every token can see the show, the services and the library.")
-        ToggleSwitch {
-            checked: true
-            enabled: false
-        }
-    }
     Repeater {
         model: card.scopes
         delegate: FormRow {
@@ -101,7 +86,6 @@ AppDialog {
             required property var modelData
             Layout.fillWidth: true
             label: scopeRow.modelData.label
-            hint: scopeRow.modelData.hint
             ToggleSwitch {
                 objectName: "tokenScope-" + scopeRow.modelData.name
                 checked: card.granted.includes(scopeRow.modelData.name)

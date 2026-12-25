@@ -2697,6 +2697,49 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and none is saved with it off",
+          "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    const auto open = [settings] {
+        REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("remote"))));
+    };
+    open();
+    QObject* state = qml_object(settings, "SettingsRemoteState");
+    REQUIRE(state != nullptr);
+    auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
+    auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
+    REQUIRE(pin_switch != nullptr);
+    REQUIRE(pin != nullptr);
+    CHECK_FALSE(pin_switch->property("checked").toBool());
+    CHECK_FALSE(pin->isVisible());
+
+    // On with no PIN typed: not saved as none.
+    REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
+    CHECK(pin->isVisible());
+    call(settings, "save");
+    CHECK(settings->property("open").toBool());
+    CHECK_FALSE(settings->property("errorText").toString().isEmpty());
+
+    REQUIRE(state->setProperty("remotePin", QStringLiteral("246810")));
+    call(settings, "save");
+    CHECK_FALSE(settings->property("open").toBool());
+    CHECK(facade.remote_pin() == QStringLiteral("246810"));
+
+    open();
+    CHECK(pin_switch->property("checked").toBool());
+    CHECK(pin->isVisible());
+    REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
+    CHECK_FALSE(pin->isVisible());
+    call(settings, "save");
+    CHECK_FALSE(settings->property("open").toBool());
+    CHECK(facade.remote_pin().isEmpty());
+    ui.check_no_warnings();
+}
+
 TEST_CASE("Settings > Remote & API's New token shows the token it makes once, then only closes",
           "[ui][settings]")
 {

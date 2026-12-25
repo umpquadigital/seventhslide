@@ -23,9 +23,8 @@ ScrollPage {
     PageHeader {
         width: panel.columnWidth
         title: qsTr("Remote & API")
-        text: qsTr("The API lets other programs on your network run the show, each with a token "
-                   + "you make here. The web remote runs the slides from a phone or tablet on the "
-                   + "same Wi-Fi as this computer.")
+        text: qsTr("Run the show from a phone or tablet on the same Wi-Fi, or from other programs "
+                   + "with the API.")
     }
 
     GroupHeading {
@@ -87,16 +86,6 @@ ScrollPage {
             }
         }
     }
-    Text {
-        width: panel.columnWidth
-        topPadding: 12
-        wrapMode: Text.WordWrap
-        text: qsTr("The API is served over plain HTTP on your local network. A program uses it with "
-                   + "a token, and the web remote with the PIN, if one is set. Nothing is "
-                   + "encrypted.")
-        color: Style.noteInk
-        font.pixelSize: Style.fontSmall
-    }
 
     GroupHeading {
         text: qsTr("Web remote")
@@ -108,7 +97,6 @@ ScrollPage {
         // is kept.
         SettingRow {
             label: qsTr("Enabled")
-            hint: panel.dialog.remoteOn ? "" : qsTr("Turn the API on to use the web remote.")
             ToggleSwitch {
                 objectName: "webRemoteSwitch"
                 enabled: panel.dialog.remoteOn
@@ -183,22 +171,31 @@ ScrollPage {
         }
 
         GroupRow {
-            visible: panel.dialog.address.length === 0
+            visible: panel.dialog.address.length === 0 && panel.dialog.remoteAvailable
+                     && panel.dialog.remoteOn && panel.dialog.webRemoteOn
+                     && !panel.remote.lastError.length
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Style.textCaption
                 font.pixelSize: Style.fontBody
-                text: panel.dialog.remoteAvailable && panel.dialog.remoteOn && panel.dialog.webRemoteOn
-                      && !panel.remote.lastError.length
-                      ? qsTr("The address and QR code show here once you save and the web remote is running.")
-                      : qsTr("Turn the API and the web remote on and save to get an address for your phone.")
+                text: qsTr("The address and QR code show here once you save and the web remote is running.")
             }
         }
 
         SettingRow {
+            label: qsTr("Require a PIN")
+            ToggleSwitch {
+                objectName: "remotePinSwitch"
+                checked: panel.dialog.pinOn
+                onToggled: panel.dialog.pinOn = !panel.dialog.pinOn
+            }
+        }
+
+        SettingRow {
+            visible: panel.dialog.pinOn
             label: qsTr("PIN")
-            hint: qsTr("Six digits or more. Leave blank for none.")
+            hint: qsTr("Six digits or more.")
             DialogField {
                 objectName: "remotePin"
                 implicitWidth: Style.fieldShortW
@@ -323,20 +320,11 @@ ScrollPage {
             }
         }
     }
-    Text {
-        width: panel.columnWidth
-        topPadding: 12
-        wrapMode: Text.WordWrap
-        text: qsTr("Tokens work while the API is on. Making or revoking one takes effect at once, "
-                   + "not when you save.")
-        color: Style.noteInk
-        font.pixelSize: Style.fontSmall
-    }
     // Why none can be made or revoked now.
     Text {
         visible: panel.dialog.tokensHeld.length > 0
         width: panel.columnWidth
-        topPadding: 6
+        topPadding: 12
         wrapMode: Text.WordWrap
         text: panel.dialog.tokensHeld
         color: Style.textWarning

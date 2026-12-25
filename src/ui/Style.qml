@@ -282,8 +282,6 @@ QtObject {
     readonly property color menuInk: style.inkGrey80
     /// Drop-down chevrons on destination pickers.
     readonly property color chevronInk: "#aaaaaa"
-    /// Long explanatory notes in settings.
-    readonly property color noteInk: style.inkGrey47
     /// Trademark and licence notes.
     readonly property color legalInk: "#6a6a6a"
     /// Neutral button text under the pointer.

@@ -2481,9 +2481,10 @@ std::vector<Scene> settings_scenes()
                      add_timers(facade, lib);
                      call(component(ui, "AppSettingsDialog"), "openPage", QStringLiteral("timers"));
                  }});
-    // The API's tokens: one used, one not, the second picked. They are kept
-    // in a data folder, which a library opened alone has none of. Made and
-    // used at fixed times, so the shot is the same each day.
+    // The API's tokens: one used, one not, the second picked; and over them a
+    // PIN. The tokens are kept in a data folder, which a library opened alone
+    // has none of. Made and used at fixed times, so the shot is the same each
+    // day.
     s.push_back({"settings_remote_tokens", [](F& facade, OperatorUi& ui, const L&) {
                      facade.load_libraries(fixture_dir() / "data");
                      auto* store = facade.open_library().api_token_store();
@@ -2494,14 +2495,22 @@ std::vector<Scene> settings_scenes()
                      QObject* dialog = component(ui, "AppSettingsDialog");
                      call(dialog, "openDialog");
                      set(dialog, "tab", QStringLiteral("remote"));
-                     set(state_of(ui, "AppSettingsDialog", "SettingsRemoteState"), "selectedTokenId",
-                         QString::fromStdString(store->list().back().id));
+                     QObject* state = state_of(ui, "AppSettingsDialog", "SettingsRemoteState");
+                     set(state, "pinOn", true);
+                     set(state, "remotePin", QStringLiteral("246810"));
+                     set(state, "selectedTokenId", QString::fromStdString(store->list().back().id));
                      // Scrolled to its foot, where the table is.
                      Shooter::settle(*ui.window());
                      QObject* page = seventhslide::test::qml_object(dialog, "SettingsRemotePanel");
                      REQUIRE(page != nullptr);
                      set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
                                                              - page->property("height").toReal()));
+                 }});
+    // New token, as it opens.
+    s.push_back({"settings_remote_new_token", [](F&, OperatorUi& ui, const L&) {
+                     open_settings(ui, "remote");
+                     REQUIRE(QMetaObject::invokeMethod(
+                         state_of(ui, "AppSettingsDialog", "SettingsRemoteState"), "newTokenAsked"));
                  }});
     // A token just made, shown the once. The token is a fixed one, so the
     // shot is the same each run.

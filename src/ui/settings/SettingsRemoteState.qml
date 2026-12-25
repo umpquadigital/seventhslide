@@ -12,7 +12,15 @@ QtObject {
     /// The web remote's own switch: kept as it is while the API is off, when
     /// the page shows it off.
     property bool webRemoteOn: true
+    /// Whether the web remote asks for a PIN, and the PIN typed: kept while
+    /// this is off, so on again before Save it is still there.
+    property bool pinOn: false
     property string remotePin: ""
+    /// The PIN to save: "" is none.
+    readonly property string pinToSave: state.pinOn ? state.remotePin : ""
+    /// Why what is set cannot be saved, or "".
+    readonly property string problem: state.pinOn && !state.remotePin.trim().length
+                                      ? qsTr("The web remote's PIN needs six digits or more.") : ""
     required property SessionFacade session
     property int remotePort: state.session.defaultRemotePort
     property RemoteController remote: null
@@ -50,6 +58,7 @@ QtObject {
         state.remoteOn = !!d.remoteEnabled
         state.webRemoteOn = !!d.webRemoteEnabled
         state.remotePin = d.remotePin || ""
+        state.pinOn = state.remotePin.length > 0
         state.remotePort = d.remotePort
     }
 

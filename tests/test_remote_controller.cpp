@@ -222,11 +222,11 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
         return QString();
     };
     CHECK(access_of({}) == QStringLiteral("Read"));
-    CHECK(access_of({QStringLiteral("rundown")}) == QStringLiteral("Rundown"));
+    CHECK(access_of({QStringLiteral("rundown")}) == QStringLiteral("Services"));
     CHECK(access_of({QStringLiteral("control"), QStringLiteral("rundown")})
-          == QLocale().createSeparatedList({QStringLiteral("Control"), QStringLiteral("Rundown")}));
+          == QLocale().createSeparatedList({QStringLiteral("Control"), QStringLiteral("Services")}));
     CHECK(access_of({QStringLiteral("library")}) == QStringLiteral("Library"));
-    CHECK(access_of({QStringLiteral("setup")}) == QStringLiteral("Setup"));
+    CHECK(access_of({QStringLiteral("setup")}) == QStringLiteral("Outputs"));
 
     // A name a token may not have is refused, in words, and nothing is made.
     for (const QString& name : {QString(), QStringLiteral("stream deck")}) {

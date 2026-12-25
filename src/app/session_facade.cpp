@@ -1263,7 +1263,7 @@ try {
     auto next_machine = model::MachineSettings::from_json(machine);
     const auto& was = open_library_.machine_settings();
     if (next_machine.remote_pin != was.remote_pin && !model::remote_pin_allowed(next_machine.remote_pin)) {
-        return tr("The web remote's PIN needs six digits or more. Leave it blank for none.");
+        return tr("The web remote's PIN needs six digits or more.");
     }
     const bool listen_changed = next_machine.listen_device != was.listen_device
                                 || next_machine.listen_off != was.listen_off;
