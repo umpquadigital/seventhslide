@@ -188,11 +188,11 @@ public:
                                             const QVariant& themeMap,
                                             const QString& file);
 
-    /// Where the save dialog suggests an image export of ``title`` goes: a
-    /// ``.zip`` named for it, in ``lastFolder``.
-    Q_INVOKABLE QUrl suggestedFile(const QString& title) const;
-    /// The same with ``extension`` (".ssff", ".ssfb", ".zip").
-    Q_INVOKABLE QUrl suggestedFileWith(const QString& title, const QString& extension) const;
+    /// Where the save dialog suggests an export of ``title`` goes: a file named
+    /// for it with ``extension`` (".zip", ".pdf", ".ssff", ".ssfb"), in
+    /// ``lastFolder``.
+    Q_INVOKABLE QUrl suggestedFile(const QString& title,
+                                   const QString& extension = QStringLiteral(".zip")) const;
     /// The extension a Freeform file of ``items`` items, and folders or not,
     /// takes: ".ssff" for one item, else ".ssfb".
     Q_INVOKABLE QString freeformFileExtension(int items, bool anyFolder) const;

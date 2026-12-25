@@ -88,7 +88,7 @@ AppDialog {
             folderDialog.currentFolder = root.session.exporter.lastFolder
             folderDialog.open()
         } else {
-            saveDialog.selectedFile = root.session.exporter.suggestedFileWith(root.fileTitle, ".pdf")
+            saveDialog.selectedFile = root.session.exporter.suggestedFile(root.fileTitle, ".pdf")
             saveDialog.open()
         }
     }
