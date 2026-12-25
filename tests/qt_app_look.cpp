@@ -31,8 +31,7 @@ void use_app_look()
     app::collect_qml_garbage_whole();
     QGuiApplication::setFont(app::operator_ui_font());
     app::use_operator_ui_style();
-    // As long as the application, which the tests never delete.
-    static const app::EnglishPlurals plurals;
+    app::install_english_plurals();
 }
 
 }  // namespace seventhslide::test

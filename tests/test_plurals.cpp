@@ -45,6 +45,5 @@ TEST_CASE("A count reads as English says it: one file, three files", "[plurals]"
 TEST_CASE("The plural forms are in the program", "[plurals]")
 {
     seventhslide::test::ensure_qt_application();
-    const seventhslide::app::EnglishPlurals plurals;
-    CHECK(plurals.installed());
+    CHECK(seventhslide::app::install_english_plurals());
 }

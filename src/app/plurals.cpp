@@ -2,24 +2,19 @@
 
 #include <QCoreApplication>
 #include <QString>
+#include <QTranslator>
 #include <QtLogging>
 
 namespace seventhslide::app {
 
-EnglishPlurals::EnglishPlurals()
+bool install_english_plurals()
 {
-    if (!translator_.load(QStringLiteral(":/i18n/seventhslide_en.qm"))) {
+    auto* translator = new QTranslator(QCoreApplication::instance());
+    if (!translator->load(QStringLiteral(":/i18n/seventhslide_en.qm"))) {
         qWarning("The English plural forms are not in the program: counts read \"(s)\"");
-        return;
+        return false;
     }
-    installed_ = QCoreApplication::installTranslator(&translator_);
-}
-
-EnglishPlurals::~EnglishPlurals()
-{
-    if (installed_) {
-        (void)QCoreApplication::removeTranslator(&translator_);
-    }
+    return QCoreApplication::installTranslator(translator);
 }
 
 } // namespace seventhslide::app

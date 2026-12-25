@@ -352,7 +352,7 @@ int run(int argc, char** argv)
     }
 
     QGuiApplication app(argc, argv);
-    const app::EnglishPlurals plurals;
+    app::install_english_plurals();
     app::set_up_interface();
     QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
     QGuiApplication::setOrganizationName(QStringLiteral("SeventhSlide"));

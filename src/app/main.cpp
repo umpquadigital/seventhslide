@@ -129,7 +129,7 @@ int main(int argc, char* argv[])
         return seventhslide::machine::run(argc, argv);
     }
     QGuiApplication app(argc, argv);
-    const seventhslide::app::EnglishPlurals plurals;
+    seventhslide::app::install_english_plurals();
     const QFont ui_font = seventhslide::app::set_up_interface();
     std::unique_ptr<seventhslide::app::StartupCheck> check;
     if (checking) {
