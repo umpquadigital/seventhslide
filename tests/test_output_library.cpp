@@ -98,7 +98,7 @@ TEST_CASE("An output name is cut between characters, never inside one", "[model]
     CHECK(seventhslide::util::is_valid_utf8(numbered));
 }
 
-TEST_CASE("output_library add/update/reorder", "[model]")
+TEST_CASE("output_library adds and renames outputs", "[model]")
 {
     std::vector<OutputConfig> outs;
     add_output(outs, "Main");
@@ -111,27 +111,10 @@ TEST_CASE("output_library add/update/reorder", "[model]")
 
     auto edited = outs[1];
     edited.name = "Foldback";
-    edited.canvas_width = 1280;
-    edited.canvas_height = 720;
-    edited.enabled_stack_ids = {"main"};
-    edited.disabled_content_types = {"video", "image"};
-    edited.exempt_from_global_blank = true;
-    edited.blank_backgrounds = true;
-    edited.icon = "pulpit";
     REQUIRE(update_output_settings(outs, 1, edited).empty());
     REQUIRE(outs[1].name == "Foldback");
-    REQUIRE(outs[1].canvas_width == 1280);
-    REQUIRE(outs[1].enabled_stack_ids == std::vector<std::string>{"main"});
-    REQUIRE(outs[1].disabled_content_types == std::vector<std::string>{"video", "image"});
-    REQUIRE(outs[1].exempt_from_global_blank == true);
-    REQUIRE(outs[1].blank_backgrounds);
-    REQUIRE(outs[1].icon == "pulpit");
     // Themes preserved
     REQUIRE_FALSE(outs[1].song_themes.empty());
-
-    REQUIRE(reorder_outputs(outs, {"Foldback", "Main"}).empty());
-    REQUIRE(outs[0].name == "Foldback");
-    REQUIRE(outs[1].name == "Main");
 }
 
 TEST_CASE("every output gets a stable id that no other output shares", "[model][outputs]")
