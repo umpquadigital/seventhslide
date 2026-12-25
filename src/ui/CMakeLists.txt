@@ -86,7 +86,6 @@ qt_add_qml_module(seventhslide_ui
         operator/OutputsPanel.qml
         operator/DockArea.qml
         operator/DockPanel.qml
-        operator/DockTitleBar.qml
         operator/AppBar.qml
         editors/song/SongEditDialog.qml
         editors/song/SongEditState.qml

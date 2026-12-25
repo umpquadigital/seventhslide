@@ -41,14 +41,10 @@ namespace {
 /// Panel ``panel``'s title bar.
 QQuickItem* title_bar(QQuickItem* panel)
 {
-    for (QQuickItem* item : panel->findChildren<QQuickItem*>()) {
-        if (QString::fromLatin1(item->metaObject()->className())
-                .startsWith(QStringLiteral("DockTitleBar_QMLTYPE_"))) {
-            return item;
-        }
-    }
-    FAIL("no title bar");
-    return nullptr;
+    auto* bar = panel->findChild<QQuickItem*>(QStringLiteral("dockTitleBar"));
+    INFO("the panel's title bar");
+    REQUIRE(bar != nullptr);
+    return bar;
 }
 
 /// Where panel ``id``'s title is, to drag it by.

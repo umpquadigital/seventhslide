@@ -39,15 +39,26 @@ Item {
         color: Style.panelBg
     }
 
-    DockTitleBar {
+    Rectangle {
         id: header
+        objectName: "dockTitleBar"
         // As a strip, turned a quarter clockwise about its top left corner and
         // moved back over the panel: it reads top to bottom.
         x: panel.strip ? panel.width : 0
         width: panel.strip ? panel.height : panel.width
         rotation: panel.strip ? 90 : 0
         transformOrigin: Item.TopLeft
-        hot: titleArea.containsMouse
+        height: Style.dockHeaderH
+        color: titleArea.containsMouse ? Style.dockHeaderHover : Style.dockHeaderBg
+
+        // Ruled off from what is under it.
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            color: Style.border
+        }
 
         Text {
             anchors.left: parent.left
