@@ -2317,6 +2317,30 @@ TEST_CASE("The stage's handles are the one box's, or go round several", "[ui][sl
     CHECK(number(second, "width") == width);
 }
 
+TEST_CASE("A flipped box dragged on the stage stays flipped", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Flip");
+    const auto box = w.add_text(QStringLiteral("Words"));
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
+    REQUIRE(w.objects()->flip(seventhslide::app::CanvasFlipQml::Horizontal).isEmpty());
+    REQUIRE(w.objects()->flip(seventhslide::app::CanvasFlipQml::Vertical).isEmpty());
+    auto* quick = w.exposed();
+    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
+    REQUIRE(canvas != nullptr);
+    const double sc = canvas->width() / 1920.0;
+    const QPoint from = canvas->mapToScene(QPointF(800 * sc, 450 * sc)).toPoint();
+    QTest::mousePress(quick, Qt::LeftButton, {}, from);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(quick, from + QPoint(10 * i, 0));
+    }
+    QTest::mouseRelease(quick, Qt::LeftButton, {}, from + QPoint(80, 0));
+    const auto moved = w.canvas_object(box);
+    CHECK(moved.value(QStringLiteral("x")).toDouble() > 400);
+    CHECK(moved.value(QStringLiteral("flip_h")).toBool());
+    CHECK(moved.value(QStringLiteral("flip_v")).toBool());
+}
+
 TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
 {
     // The stage shows a theme as one picture of the whole design; a move
