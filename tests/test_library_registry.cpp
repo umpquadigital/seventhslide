@@ -259,6 +259,10 @@ TEST_CASE("attach adopts an existing folder once", "[library]")
     REQUIRE_FALSE(registry.attach(other.path, "Archive Again").ok());
     REQUIRE_FALSE(fs::exists(media_root(other.path)));
     REQUIRE_FALSE(registry.attach({}, "Nowhere").ok());
+
+    // Another library of the same name gets an id of its own.
+    TempDir another;
+    CHECK(registry.attach(another.path, "Archive").id == "archive-2");
 }
 
 namespace {

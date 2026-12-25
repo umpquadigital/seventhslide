@@ -10,12 +10,10 @@
 #include "seventhslide/crypto/signing.hpp"
 
 #include <filesystem>
-#include <string_view>
 
 namespace seventhslide::library {
 
-inline constexpr std::string_view k_computer_key_filename = "computer_key.pem";
-
+/// ``computer_key.pem`` in ``data_dir``.
 [[nodiscard]] std::filesystem::path computer_key_file(const std::filesystem::path& data_dir);
 
 /// The key in the file, or, where there is none, a new one written there
