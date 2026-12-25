@@ -207,13 +207,7 @@ try {
         emit errorOccurred(why);
     }
     kept_ = list_entries();
-    std::set<std::string, std::less<>> looping;
-    for (const auto& stack : show_.engine.session().stack_defs()) {
-        if (model::stack_loops(*settings, stack.id)) {
-            looping.insert(stack.id);
-        }
-    }
-    player_.set_schedule(zone_, kept_, std::move(looping), ready_entries());
+    player_.set_schedule(*settings, zone_, kept_, ready_entries());
     if (!running()) {
         refresh_entries();
     }

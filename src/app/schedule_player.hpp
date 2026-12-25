@@ -4,8 +4,8 @@
 // does (signage::Runner), on the wall clock: Run schedule on an operator's
 // computer, and a signage machine itself.
 //
-// It is told the schedule (``set_schedule``: the entries, their times in the
-// program's time zone, the stacks with Loop on, and which entries are
+// It is told the schedule (``set_schedule``: the program whose stacks loop or
+// not, the entries, their times in its time zone, and which entries are
 // ready) and, while it plays, carries the plan out: now, when the plan next
 // changes, when its show's stacks step, when what plays there starts or stops
 // showing or ends, and at least once a minute, as the wall clock may be set or
@@ -23,9 +23,7 @@
 #include <QTimeZone>
 
 #include <cstdint>
-#include <functional>
 #include <set>
-#include <string>
 #include <vector>
 
 class QTimer;
@@ -43,12 +41,13 @@ public:
     explicit SchedulePlayer(ShowEngine& engine, QObject* parent = nullptr);
 
     /// The schedule: ``entries`` (as the rundown has them, by id), their
-    /// times read in ``zone``, the stacks with Loop on, and the entries
-    /// ``ready`` to play (``signage/plan.hpp``). Playing, it follows at
-    /// once.
-    void set_schedule(const QTimeZone& zone,
+    /// times read in ``zone``, and the entries ``ready`` to play
+    /// (``signage/plan.hpp``). Of ``program`` only its stacks' Loop is read:
+    /// its entries are given apart, as they play here. Playing, it follows
+    /// at once.
+    void set_schedule(const model::SignageProgram& program,
+                      const QTimeZone& zone,
                       const std::vector<model::SignageEntry>& entries,
-                      std::set<std::string, std::less<>> looping,
                       std::set<std::int64_t> ready);
     /// The entries ready to play, as files came or went. The same ones
     /// again change nothing.

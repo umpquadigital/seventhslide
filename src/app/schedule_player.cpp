@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <exception>
+#include <functional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -40,15 +42,21 @@ SchedulePlayer::SchedulePlayer(ShowEngine& engine, QObject* parent)
     connect(&engine.live_sources(), &LiveSources::stateChanged, this, changed);
 }
 
-void SchedulePlayer::set_schedule(const QTimeZone& zone,
+void SchedulePlayer::set_schedule(const model::SignageProgram& program,
+                                  const QTimeZone& zone,
                                   const std::vector<model::SignageEntry>& entries,
-                                  std::set<std::string, std::less<>> looping,
                                   std::set<std::int64_t> ready)
 {
     std::vector<signage::EntryTiming> timings;
     timings.reserve(entries.size());
     for (const auto& e : entries) {
         timings.push_back({e.id, instant_in(zone, e.starts_at), instant_in(zone, e.ends_at), e.speed_ms});
+    }
+    std::set<std::string, std::less<>> looping;
+    for (const auto& stack : engine_.session().stack_defs()) {
+        if (model::stack_loops(program, stack.id)) {
+            looping.insert(stack.id);
+        }
     }
     runner_.set_schedule(std::move(timings), std::move(looping));
     ready_ = std::move(ready);
