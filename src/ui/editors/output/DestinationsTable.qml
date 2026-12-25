@@ -9,14 +9,13 @@ import SeventhSlide
 // & Profiles is, for the Output window's Destinations page and a signage
 // machine's destinations (Settings › Signage). Over the well, as Settings'
 // Stacks has them: Up and Down for the one selected, then Remove, which asks
-// first (``removeAsked``, which the window shows), and New, a menu of the
-// types its editor has, saying why one cannot be used. On the left of the
-// well the destinations, each with its type, and a switch to stop sending to
-// it without losing its setup. On the right, under its type, the
-// settings of the one selected (display, NDI, virtual camera, Blackmagic,
-// SRT, sound device), its sound (DestinationSoundRows for one on a device of
-// its own) and its format (the size it is sent at; an NDI source can be sound
-// alone).
+// first, and New, a menu of the types its editor has, saying why one cannot
+// be used. On the left of the well the destinations, each with its type, and
+// a switch to stop sending to it without losing its setup. On the right,
+// under its type, the settings of the one selected (display, NDI, virtual
+// camera, Blackmagic, SRT, sound device), its sound (DestinationSoundRows for
+// one on a device of its own) and its format (the size it is sent at; an NDI
+// source can be sound alone).
 // What only this computer's own have (Live, the NDI transport, a window
 // closed) shows while they are (``dialog.local``).
 //
@@ -78,6 +77,17 @@ Item {
         destList.positionViewAtIndex(panel.dialog.destinationIndex(id), ListView.Contain)
     }
 
+    AppDialog {
+        id: removeConfirm
+        objectName: "destinationRemoveConfirm"
+        /// The destination it asks about.
+        property string destId: ""
+        title: qsTr("Remove destination")
+        acceptLabel: qsTr("Remove")
+        danger: true
+        onAccepted: panel.dialog.removeDestination(removeConfirm.destId)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 14
@@ -110,7 +120,11 @@ Item {
                 hint: qsTr("Remove")
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dest !== null
-                onClicked: panel.dialog.askRemoveDestination(panel.dest.id)
+                onClicked: {
+                    removeConfirm.destId = panel.dest.id
+                    removeConfirm.ask(qsTr("Remove the destination “%1” and its settings?")
+                                      .arg(panel.dialog.destTitle(panel.dest)))
+                }
             }
             AppButton {
                 id: newButton
