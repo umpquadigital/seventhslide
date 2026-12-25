@@ -33,29 +33,6 @@ constexpr QLatin1StringView k_program_columns{
 constexpr QLatin1StringView k_entry_columns{
     "id, uid, item_type, data, starts_at, ends_at, speed_ms"};
 
-[[nodiscard]] nlohmann::json loops_to_json(const std::map<std::string, bool, std::less<>>& loops)
-{
-    auto out = nlohmann::json::object();
-    for (const auto& [stack, loop] : loops) {
-        out[stack] = loop;
-    }
-    return out;
-}
-
-[[nodiscard]] std::map<std::string, bool, std::less<>> loops_from_json(const nlohmann::json& j)
-{
-    std::map<std::string, bool, std::less<>> out;
-    if (!j.is_object()) {
-        return out;
-    }
-    for (const auto& [stack, loop] : j.items()) {
-        if (loop.is_boolean()) {
-            out.emplace(stack, loop.get<bool>());
-        }
-    }
-    return out;
-}
-
 /// The stacks and their type defaults as the library's settings read them.
 void read_stacks(const QVariant& stacks_text,
                  const QVariant& defaults_text,
@@ -83,7 +60,7 @@ void read_stacks(const QVariant& stacks_text,
     p.created_at = q.value(3).toString().toStdString();
     p.time_zone = q.value(4).toString().toStdString();
     read_stacks(q.value(5), q.value(6), p);
-    p.stack_loops = loops_from_json(parse_json_text(q.value(7).toString(), nlohmann::json::object()));
+    p.stack_loops = model::stack_loops_from_json(parse_json_text(q.value(7).toString(), nlohmann::json::object()));
     p.theme_priority = model::normalize_theme_priority(
         json::strings_in(parse_json_text(q.value(8).toString(), nlohmann::json::array())));
     p.mix = library::LibraryMix::from_json(
@@ -157,7 +134,8 @@ model::SignageProgram SignageRepository::create_program(model::SignageProgram pr
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
          {sql_text(program.name), static_cast<qint64>(sort_order), sql_text(program.created_at),
           sql_text(program.time_zone), json_to_qstring(nlohmann::json(program.stacks)),
-          json_to_qstring(program.stack_type_defaults.to_json()), json_to_qstring(loops_to_json(program.stack_loops)),
+          json_to_qstring(program.stack_type_defaults.to_json()),
+          json_to_qstring(nlohmann::json(program.stack_loops)),
           json_to_qstring(nlohmann::json(program.theme_priority)),
           json_to_qstring(program.mix.to_json()), program.auto_send ? 1 : 0},
          "create a program");
@@ -251,7 +229,7 @@ void SignageRepository::set_stacks(std::int64_t id,
 void SignageRepository::set_stack_loops(std::int64_t id,
                                         const std::map<std::string, bool, std::less<>>& loops)
 {
-    set_column(id, "stack_loops", json_to_qstring(loops_to_json(loops)));
+    set_column(id, "stack_loops", json_to_qstring(nlohmann::json(loops)));
 }
 
 void SignageRepository::set_mix(std::int64_t id, const library::LibraryMix& mix)

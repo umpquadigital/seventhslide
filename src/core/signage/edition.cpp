@@ -75,10 +75,6 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
 
 [[nodiscard]] json program_value(const model::SignageProgram& p, const std::string& ccli)
 {
-    json loops = json::object();
-    for (const auto& [id, on] : p.stack_loops) {
-        loops[id] = on;
-    }
     // Which strips this computer listens to is its own.
     auto mix = p.mix;
     for (auto* strips : {&mix.stacks, &mix.outputs}) {
@@ -91,7 +87,7 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
             {"time_zone", p.time_zone},
             {"stacks", p.stacks},
             {"stack_type_defaults", p.stack_type_defaults.to_json()},
-            {"stack_loops", std::move(loops)},
+            {"stack_loops", p.stack_loops},
             {"theme_priority", p.theme_priority},
             {"mix", mix.to_json()},
             {"ccli_licence", ccli}};
@@ -108,12 +104,7 @@ void read_program_value(const json& v, EditionContent& out)
     p.time_zone = text(v, "time_zone");
     p.stacks = model::normalize_stacks(jr::array_or_empty(v, "stacks").get<std::vector<model::StackDef>>());
     p.stack_type_defaults = model::StackTypeDefaults::from_json(jr::object_or_empty(v, "stack_type_defaults"));
-    const auto loops = jr::object_or_empty(v, "stack_loops");
-    for (const auto& [id, on] : loops.items()) {
-        if (on.is_boolean()) {
-            p.stack_loops[id] = on.get<bool>();
-        }
-    }
+    p.stack_loops = model::stack_loops_from_json(jr::object_or_empty(v, "stack_loops"));
     p.theme_priority = model::normalize_theme_priority(jr::strings_or_empty(v, "theme_priority"));
     p.mix = library::LibraryMix::from_json(jr::object_or_empty(v, "mix"));
     out.ccli_licence = jr::str_or(v, "ccli_licence");
