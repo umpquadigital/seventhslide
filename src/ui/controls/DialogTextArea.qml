@@ -110,7 +110,6 @@ FocusScope {
                     return
                 }
                 area.focus = false
-                event.accepted = true
             }
 
             Text {

@@ -74,10 +74,7 @@ Rectangle {
         text: field.text
         activeFocusOnTab: Modals.tabReaches(input)
         onTextChanged: if (text !== field.text) field.edited(text)
-        Keys.onEscapePressed: function (event) {
-            field.escaped()
-            event.accepted = true
-        }
+        Keys.onEscapePressed: field.escaped()
         Text {
             anchors.fill: parent
             verticalAlignment: Text.AlignVCenter

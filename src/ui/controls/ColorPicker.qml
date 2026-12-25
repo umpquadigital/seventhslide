@@ -187,10 +187,7 @@ Item {
         height: visible && parent ? parent.height : 0
         focus: sheet.open
 
-        Keys.onEscapePressed: function (event) {
-            sheet.open = false
-            event.accepted = true
-        }
+        Keys.onEscapePressed: sheet.open = false
 
         ModalScrim {
             anchors.fill: parent

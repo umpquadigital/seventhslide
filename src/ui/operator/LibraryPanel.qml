@@ -397,10 +397,8 @@ Item {
                         Keys.onEnterPressed: function (event) {
                             event.accepted = !ListKeys.isAdd(event) && root.activeTab.searchSubmitted()
                         }
-                        Keys.onEscapePressed: function (event) {
-                            if (root.activeTab.searchEscaped())
-                                event.accepted = true
-                            else
+                        Keys.onEscapePressed: {
+                            if (!root.activeTab.searchEscaped())
                                 root.clearFieldFocus()
                         }
                         Text {

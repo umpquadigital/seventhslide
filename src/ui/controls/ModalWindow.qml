@@ -92,10 +92,7 @@ FocusScope {
             back.forceActiveFocus()
     }
 
-    Keys.onEscapePressed: function (event) {
-        modal.cancel()
-        event.accepted = true
-    }
+    Keys.onEscapePressed: modal.cancel()
 
     ModalScrim {
         anchors.fill: parent

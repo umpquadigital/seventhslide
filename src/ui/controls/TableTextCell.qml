@@ -90,14 +90,8 @@ Item {
             font.pixelSize: Style.fontBody
             selectByMouse: true
             selectionColor: Style.accent
-            Keys.onReturnPressed: function (event) {
-                event.accepted = true
-                cell.committed(input.text)
-            }
-            Keys.onEnterPressed: function (event) {
-                event.accepted = true
-                cell.committed(input.text)
-            }
+            Keys.onReturnPressed: cell.committed(input.text)
+            Keys.onEnterPressed: cell.committed(input.text)
             Keys.onTabPressed: function (event) {
                 event.accepted = cell.tabMoves
                 if (cell.tabMoves)
@@ -108,8 +102,7 @@ Item {
                 if (cell.tabMoves)
                     cell.tabbed(input.text, true)
             }
-            Keys.onEscapePressed: function (event) {
-                event.accepted = true
+            Keys.onEscapePressed: {
                 if (cell.escapeKeeps)
                     cell.committed(input.text)
                 else

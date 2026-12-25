@@ -132,10 +132,7 @@ ColumnLayout {
                 event.accepted = event.key === Qt.Key_Up || event.key === Qt.Key_Down
                                  || event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown
             }
-            Keys.onEscapePressed: function (event) {
-                addressRow.leave()
-                event.accepted = true
-            }
+            Keys.onEscapePressed: addressRow.leave()
         }
         // The first click takes the whole address, as a browser's bar does, so
         // what is typed or pasted replaces it; from then on a press on the text
