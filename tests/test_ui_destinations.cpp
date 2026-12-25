@@ -569,7 +569,7 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
                                      {QStringLiteral("label"), QStringLiteral("DeckLink Mini")},
                                      {QStringLiteral("assignedOutput"), QStringLiteral("Stage")}}}));
         QTest::qWait(20);
-        CHECK(row(QStringLiteral("DeckLink Mini — Stage")) != nullptr);
+        CHECK(row(QStringLiteral("DeckLink Mini (used by Stage)")) != nullptr);
         tab.close_menus();
 
         open("bmdmode");
