@@ -23,7 +23,7 @@ namespace seventhslide::app {
 
 namespace {
 
-/// ``s`` carries ``tag``, by the rule that counts tags (service_tag_counts),
+/// ``s`` carries ``tag``, by the rule that counts tags (db::service_tag_counts),
 /// so a tag lists the services its count counted.
 bool has_tag(const model::Service& s, const std::string& tag)
 {
@@ -181,7 +181,7 @@ void ServiceBrowser::rebuild(Rebuild what)
     std::vector<Row> next;
     if (services_) {
         const auto& all = services_->services();
-        for (const auto& t : model::service_tag_counts(all)) {
+        for (const auto& t : db::service_tag_counts(all)) {
             tags_.push_back(QVariantMap{{QStringLiteral("name"), QString::fromStdString(t.name)},
                                         {QStringLiteral("count"), t.count}});
         }

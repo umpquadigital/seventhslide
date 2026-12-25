@@ -2229,7 +2229,8 @@ has an empty list. A kind that is not in the table gets 404.
   `createdAt` are the computer's local time, as `2026-12-20T10:00:00`. `tag`
   keeps the services with that tag, in any case. `q` searches names and tags.
   `open` marks the open service.
-- **`service-tags`** lists each tag in use, with how many services have it.
+- **`service-tags`** lists each tag in use, by name, with how many services have
+  it.
 
 `revision` is for the row's picture; see below.
 

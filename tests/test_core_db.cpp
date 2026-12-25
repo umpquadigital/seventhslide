@@ -294,14 +294,19 @@ TEST_CASE("services keep tags and a date, and list newest first", "[db][core][se
     CHECK(listed[2].id == c);
 }
 
-TEST_CASE("service tag counts take each tag once, by name", "[model][services]")
+TEST_CASE("service tag counts take each tag once, by name", "[db][services]")
 {
     seventhslide::model::Service one;
     one.tags = {"Youth", "Communion"};
     seventhslide::model::Service two;
     two.tags = {"youth"};
-    const auto counts = seventhslide::model::service_tag_counts({one, two});
-    CHECK(counts == std::vector<seventhslide::model::TagCount>{{"Communion", 1}, {"Youth", 2}});
+    const auto counts = seventhslide::db::service_tag_counts({one, two});
+    CHECK(counts == std::vector<seventhslide::db::TagCount>{{"Communion", 1}, {"Youth", 2}});
+
+    // An accented letter stands with its plain one, and numbers by value.
+    one.tags = {"zion", "set 10", "éclat", "set 2"};
+    CHECK(seventhslide::db::service_tag_counts({one})
+          == std::vector<seventhslide::db::TagCount>{{"éclat", 1}, {"set 2", 1}, {"set 10", 1}, {"zion", 1}});
 }
 
 TEST_CASE("ConfigRepository settings and outputs", "[db][core][config]")

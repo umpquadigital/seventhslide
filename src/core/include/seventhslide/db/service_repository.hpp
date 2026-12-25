@@ -1,6 +1,7 @@
 #pragma once
 
-// Services (tagged) and their items, each a copy of what it plays.
+// Services (tagged) and their items, each a copy of what it plays, and the
+// tags in use.
 // Seam: Qt SQL via Database; domain types from model::*.
 
 #include "seventhslide/db/database.hpp"
@@ -27,6 +28,19 @@ namespace seventhslide::db {
 /// time) or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside: "" for none,
 /// nullopt when it is no date and time.
 [[nodiscard]] std::optional<std::string> service_at_from_text(std::string_view text);
+
+/// A tag and how many services carry it.
+struct TagCount {
+    std::string name;
+    int count = 0;
+
+    [[nodiscard]] bool operator==(const TagCount&) const = default;
+};
+
+/// The tags ``services`` use, in name order (``name_collator``), each once in
+/// the first spelling met: tags that differ only in the case of ASCII letters
+/// are one.
+[[nodiscard]] std::vector<TagCount> service_tag_counts(const std::vector<model::Service>& services);
 
 class ServiceRepository {
 public:
