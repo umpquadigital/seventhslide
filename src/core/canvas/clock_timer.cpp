@@ -11,13 +11,13 @@ void to_json(nlohmann::json& j, const ClockTimer& v)
     static const ClockTimer plain;
     j = nlohmann::json::object();
     if (v.follows != plain.follows) {
-        j["follows"] = std::string(to_string(v.follows));
+        j["follows"] = to_string(v.follows);
     }
     if (!v.name.empty()) {
         j["name"] = v.name;
     }
     if (v.at_end != plain.at_end) {
-        j["at_end"] = std::string(to_string(v.at_end));
+        j["at_end"] = to_string(v.at_end);
     }
     if (v.over_color != plain.over_color) {
         j["over_color"] = v.over_color;

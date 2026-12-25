@@ -25,15 +25,15 @@ namespace {
 nlohmann::json normalize_profile_data(const nlohmann::json& data)
 {
     nlohmann::json out = model::StyleProfile::empty_data();
-    out[std::string{k_profile_key_song_verse_orders}] = nlohmann::json::object();
-    out[std::string{k_profile_key_theme_priority}] = profile_theme_priority(data);
+    out[k_profile_key_song_verse_orders] = nlohmann::json::object();
+    out[k_profile_key_theme_priority] = profile_theme_priority(data);
     if (!data.is_object()) {
         return out;
     }
     for (const auto key : {std::string_view{"outputs"}, std::string_view{"songs"},
                            k_profile_key_song_verse_orders}) {
         if (const auto it = data.find(key); it != data.end() && it->is_object()) {
-            out[std::string{key}] = *it;
+            out[key] = *it;
         }
     }
     return out;
@@ -59,9 +59,8 @@ nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
             verse_orders[std::to_string(id)] = order;
         }
     }
-    out[std::string{k_profile_key_song_verse_orders}] = std::move(verse_orders);
-    out[std::string{k_profile_key_theme_priority}] =
-        model::normalize_theme_priority(live.theme_priority);
+    out[k_profile_key_song_verse_orders] = std::move(verse_orders);
+    out[k_profile_key_theme_priority] = model::normalize_theme_priority(live.theme_priority);
     return out;
 }
 
@@ -72,8 +71,8 @@ nlohmann::json blank_profile_data(const nlohmann::json& live_snapshot)
     return nlohmann::json{
         {"outputs", live["outputs"]},
         {"songs", nlohmann::json::object()},
-        {std::string{k_profile_key_song_verse_orders}, nlohmann::json::object()},
-        {std::string{k_profile_key_theme_priority}, live[std::string{k_profile_key_theme_priority}]},
+        {k_profile_key_song_verse_orders, nlohmann::json::object()},
+        {k_profile_key_theme_priority, live[k_profile_key_theme_priority]},
     };
 }
 
@@ -93,9 +92,7 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 
 std::vector<std::string> profile_theme_priority(const nlohmann::json& data)
 {
-    // The key names a string literal, so ``data()`` is NUL-terminated.
-    return model::normalize_theme_priority(
-        json::strings_or_empty(data, k_profile_key_theme_priority.data()));
+    return model::normalize_theme_priority(json::strings_or_empty(data, k_profile_key_theme_priority));
 }
 
 std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
@@ -171,8 +168,7 @@ void StyleProfileService::apply_snapshot(const nlohmann::json& data)
     const auto live = read_live_state();
     songs_.set_theme_maps(theme_map_deltas(live.song_theme_maps, blob["songs"]));
 
-    auto orders =
-        verse_order_deltas(live.song_verse_orders, blob[std::string{k_profile_key_song_verse_orders}]);
+    auto orders = verse_order_deltas(live.song_verse_orders, blob[k_profile_key_song_verse_orders]);
     // An order naming a verse the song no longer has is not used.
     std::erase_if(orders, [&](const auto& kept) {
         const auto song = songs_.get(kept.first);

@@ -116,7 +116,7 @@ json element_property_ranges(const Element& el)
     json out = freeform::object_property_ranges(el.object);
     for (const auto& property : k_properties) {
         if (property.range) {
-            out[std::string(property.name)] = *property.range;
+            out[property.name] = *property.range;
         }
     }
     // After the object's: an object has chord properties of the same names.
@@ -134,7 +134,7 @@ json element_property_ranges(const Element& el)
 json element_property_values(const Element& el)
 {
     json values = freeform::object_property_values(el.object);
-    values["rule"] = std::string(to_string(el.visibility.rule));
+    values["rule"] = to_string(el.visibility.rule);
     values["count"] = el.visibility.count;
     values["conditions"] = conditions_to_json(el.conditions);
     values["show_when"] = show_when_of(el.conditions);

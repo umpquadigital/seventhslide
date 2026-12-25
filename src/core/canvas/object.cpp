@@ -26,7 +26,7 @@ void write_typeface(nlohmann::json& j, const BoxType& t)
     j["text_align"] = t.text_align;
     j["vertical_align"] = t.vertical_align;
     if (t.text_case != TextCase::None) {
-        j["text_case"] = std::string(to_string(t.text_case));
+        j["text_case"] = to_string(t.text_case);
     }
 }
 
@@ -308,7 +308,7 @@ void to_json(nlohmann::json& j, const Object& v)
 {
     j = nlohmann::json{
         {"id", v.id},
-        {"type", std::string(to_string(v.type))},
+        {"type", to_string(v.type)},
         {"x", v.x},
         {"y", v.y},
         {"w", v.w},
@@ -346,12 +346,12 @@ void to_json(nlohmann::json& j, const Object& v)
         break;
     case ObjectType::Indicator:
         write_typeface(j, v);
-        j["indicator_fallback"] = std::string(to_string(v.indicator_fallback));
+        j["indicator_fallback"] = to_string(v.indicator_fallback);
         if (v.indicator_shows != IndicatorShows::All) {
-            j["indicator_shows"] = std::string(to_string(v.indicator_shows));
+            j["indicator_shows"] = to_string(v.indicator_shows);
         }
         if (v.indicator_label != IndicatorLabel::Code) {
-            j["indicator_label"] = std::string(to_string(v.indicator_label));
+            j["indicator_label"] = to_string(v.indicator_label);
         }
         if (v.indicator_gap != k_default_indicator_gap) {
             j["indicator_gap"] = v.indicator_gap;
@@ -365,7 +365,7 @@ void to_json(nlohmann::json& j, const Object& v)
         j["clock_24h"] = v.clock_24h;
         j["clock_seconds"] = v.clock_seconds;
         if (v.clock_mode != ClockMode::WallClock) {
-            j["clock_mode"] = std::string(to_string(v.clock_mode));
+            j["clock_mode"] = to_string(v.clock_mode);
         }
         if (v.clock_timer != ClockTimer{}) {
             j["clock_timer"] = v.clock_timer;
@@ -382,7 +382,7 @@ void to_json(nlohmann::json& j, const Object& v)
         }
         break;
     case ObjectType::Shape: {
-        j["shape_kind"] = std::string(geom::to_string(v.shape_kind));
+        j["shape_kind"] = geom::to_string(v.shape_kind);
         // Adjustments the kind ignores are dropped so the JSON stays readable
         // and preview keys do not churn on values nothing paints.
         if (geom::uses_corner(v.shape_kind)) {
@@ -429,7 +429,7 @@ void to_json(nlohmann::json& j, const Object& v)
         j["stroke_width"] = v.line.width;
     }
     if (v.fill.kind != default_fill.kind) {
-        j["fill_kind"] = std::string(to_string(v.fill.kind));
+        j["fill_kind"] = to_string(v.fill.kind);
     }
     if (v.fill.gradient != default_fill.gradient) {
         j["gradient"] = v.fill.gradient;
@@ -439,13 +439,13 @@ void to_json(nlohmann::json& j, const Object& v)
         j["fill_picture"] = v.fill.picture;
     }
     if (v.line.dash != default_line.dash) {
-        j["line_dash"] = std::string(to_string(v.line.dash));
+        j["line_dash"] = to_string(v.line.dash);
     }
     if (v.line.start != default_line.start) {
-        j["line_start"] = std::string(to_string(v.line.start));
+        j["line_start"] = to_string(v.line.start);
     }
     if (v.line.end != default_line.end) {
-        j["line_end"] = std::string(to_string(v.line.end));
+        j["line_end"] = to_string(v.line.end);
     }
     if (v.effects != Effects{}) {
         j["effects"] = v.effects;
@@ -520,23 +520,18 @@ void from_json(const nlohmann::json& j, Object& v)
     const Line default_line;
     // A stored shape without them has a new shape's colours.
     const bool shape = v.type == ObjectType::Shape;
-    v.fill.kind = from_string<FillKind>(
-        str_or(j, "fill_kind", std::string(to_string(default_fill.kind))));
-    v.fill.color = str_or(j, "fill", shape ? std::string(k_default_shape_fill) : std::string{});
+    v.fill.kind = from_string<FillKind>(str_or(j, "fill_kind", to_string(default_fill.kind)));
+    v.fill.color = str_or(j, "fill", shape ? k_default_shape_fill : "");
     json::read_object(j, "gradient", v.fill.gradient);
     if (const auto* p = json::find(j, "fill_picture");
         p != nullptr && p->is_object() && v.fill.kind == FillKind::Picture) {
         v.fill.picture = p->get<PictureFill>();
     }
-    v.line.color =
-        str_or(j, "stroke", shape ? std::string(k_default_shape_stroke) : std::string{});
+    v.line.color = str_or(j, "stroke", shape ? k_default_shape_stroke : "");
     v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", default_line.width));
-    v.line.dash = from_string<LineDash>(
-        str_or(j, "line_dash", std::string(to_string(default_line.dash))));
-    v.line.start = from_string<LineEnd>(
-        str_or(j, "line_start", std::string(to_string(default_line.start))));
-    v.line.end = from_string<LineEnd>(
-        str_or(j, "line_end", std::string(to_string(default_line.end))));
+    v.line.dash = from_string<LineDash>(str_or(j, "line_dash", to_string(default_line.dash)));
+    v.line.start = from_string<LineEnd>(str_or(j, "line_start", to_string(default_line.start)));
+    v.line.end = from_string<LineEnd>(str_or(j, "line_end", to_string(default_line.end)));
     json::read_object(j, "effects", v.effects);
     json::read_object(j, "paragraph", v.paragraph);
     json::read_object(j, "picture", v.picture);

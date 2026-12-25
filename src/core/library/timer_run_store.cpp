@@ -103,15 +103,14 @@ bool TimerRunStore::save(std::string_view library_id, const TimerRuns& runs) con
     if (!libraries) {
         return false;
     }
-    const std::string key(library_id);
     if (runs.empty()) {
-        return libraries->erase(key) == 0 || write(std::move(*libraries));
+        return libraries->erase(library_id) == 0 || write(std::move(*libraries));
     }
     auto lib = nlohmann::json::object();
     for (const auto& [uid, run] : runs) {
         lib[uid] = to_json(run);
     }
-    (*libraries)[key] = std::move(lib);
+    (*libraries)[library_id] = std::move(lib);
     return write(std::move(*libraries));
 }
 

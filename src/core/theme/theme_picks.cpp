@@ -52,12 +52,12 @@ ThemePicks ThemePicks::from_json(const nlohmann::json& j, CategorySet allowed, A
         if (!allowed.contains(category)) {
             continue;
         }
-        const auto* raw = json::find(j, std::string(to_string(category)).c_str());
+        const auto* raw = json::find(j, to_string(category));
         if (raw == nullptr) {
             continue;
         }
         for (const auto& f : k_fields) {
-            auto id = util::trim(json::str_or(*raw, std::string(f.name).c_str()));
+            auto id = util::trim(json::str_or(*raw, f.name));
             if (above == AboveMarks::Drop && id == k_inherit_above) {
                 continue;
             }
@@ -78,10 +78,10 @@ nlohmann::json ThemePicks::to_json() const
         nlohmann::json entry = nlohmann::json::object();
         for (const auto& f : k_fields) {
             if (const auto& id = pick.id(f.value); !id.empty()) {
-                entry[std::string(f.name)] = id;
+                entry[f.name] = id;
             }
         }
-        out[std::string(to_string(category))] = std::move(entry);
+        out[to_string(category)] = std::move(entry);
     }
     return out;
 }

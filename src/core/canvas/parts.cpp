@@ -74,7 +74,7 @@ void from_json(const nlohmann::json& j, Crop& v)
 
 void to_json(nlohmann::json& j, const Gradient& v)
 {
-    j = {{"kind", std::string(to_string(v.kind))}, {"angle", v.angle}};
+    j = {{"kind", to_string(v.kind)}, {"angle", v.angle}};
     if (v.center_x != Gradient{}.center_x || v.center_y != Gradient{}.center_y) {
         j["center_x"] = v.center_x;
         j["center_y"] = v.center_y;
@@ -182,7 +182,7 @@ void to_json(nlohmann::json& j, const Paragraph& v)
     const Paragraph d;
     j = nlohmann::json::object();
     if (v.bullets != d.bullets) {
-        j["bullets"] = std::string(to_string(v.bullets));
+        j["bullets"] = to_string(v.bullets);
     }
     if (v.space_before != d.space_before) {
         j["space_before"] = v.space_before;
@@ -241,7 +241,7 @@ void to_json(nlohmann::json& j, const Picture& v)
         j["crop"] = v.crop;
     }
     if (v.recolor != d.recolor) {
-        j["recolor"] = std::string(to_string(v.recolor));
+        j["recolor"] = to_string(v.recolor);
     }
     if (!v.tint.empty()) {
         j["tint"] = v.tint;
@@ -263,7 +263,7 @@ void from_json(const nlohmann::json& j, Picture& v)
 
 void to_json(nlohmann::json& j, const Video& v)
 {
-    j = {{"start", std::string(to_string(v.start))},
+    j = {{"start", to_string(v.start)},
          {"loop", v.loop},
          {"mute", v.mute}};
     if (!v.poster.empty()) {
@@ -353,14 +353,14 @@ void from_json(const nlohmann::json& j, LineType& v)
 void to_json(nlohmann::json& j, const Animation& v)
 {
     j = nlohmann::json{{"order", v.order},
-                       {"effect", std::string(to_string(v.effect))},
-                       {"trigger", std::string(to_string(v.trigger))},
+                       {"effect", to_string(v.effect)},
+                       {"trigger", to_string(v.trigger)},
                        {"duration_ms", v.duration_ms}};
     if (v.delay_ms > 0) {
         j["delay_ms"] = v.delay_ms;
     }
     if (animation_has_direction(v.effect)) {
-        j["direction"] = std::string(model::to_string(v.direction));
+        j["direction"] = model::to_string(v.direction);
     }
 }
 

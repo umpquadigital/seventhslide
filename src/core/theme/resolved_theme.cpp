@@ -200,10 +200,10 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
     const auto number = [&style](const char* key, int& to, const canvas::Range& range) {
         to = range.clamp(json::style_int(style, key, to));
     };
-    if (const auto* stored = json::find(style, k_transitions_key.data());
+    if (const auto* stored = json::find(style, k_transitions_key);
         stored != nullptr && stored->is_object()) {
         for (const auto ctx : k_content_contexts) {
-            if (const auto* one = json::find(*stored, std::string(to_string(ctx)).c_str());
+            if (const auto* one = json::find(*stored, to_string(ctx));
                 one != nullptr && one->is_object()) {
                 behavior.transition(ctx) = one->get<model::Transition>();
             }
@@ -246,9 +246,9 @@ void set_context_transition(nlohmann::json& style,
     behavior.transition(ctx) = spec;
     nlohmann::json all = nlohmann::json::object();
     for (const auto c : k_content_contexts) {
-        all[std::string(to_string(c))] = behavior.transition(c);
+        all[to_string(c)] = behavior.transition(c);
     }
-    style[std::string(k_transitions_key)] = std::move(all);
+    style[k_transitions_key] = std::move(all);
 }
 
 void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id)

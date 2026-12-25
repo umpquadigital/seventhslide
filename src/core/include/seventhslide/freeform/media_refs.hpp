@@ -87,7 +87,7 @@ void visit_document_media(Json& doc, Fn&& fn)
                 if (kind != nullptr && kind->is_string()) {
                     const auto& name = kind->template get_ref<const std::string&>();
                     if (name == "image" || name == "video") {
-                        if (auto* file = json::member(*bg, name.c_str());
+                        if (auto* file = json::member(*bg, name);
                             file != nullptr && file->is_string()) {
                             fn(*file, name == "image" ? MediaRefKind::Picture : MediaRefKind::Video);
                         }

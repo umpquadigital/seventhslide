@@ -48,8 +48,7 @@ const AssetSlot* find_slot(std::string_view slot)
 /// something that is not text (a synced style keeps its keys by name only).
 std::string slot_url(const nlohmann::json& style, const AssetSlot& slot)
 {
-    // The keys name string literals, so ``data()`` is NUL-terminated.
-    return json::str_or(style, slot.url_key.data());
+    return json::str_or(style, slot.url_key);
 }
 
 std::string theme_bg_key(std::string_view theme_id)
@@ -257,8 +256,7 @@ namespace {
 /// design laid out for ``canvas``.
 void use_stock_design(ThemeKind kind, nlohmann::json& style, geom::CanvasSize canvas)
 {
-    style[std::string(k_elements_key)] =
-        own_contexts_only(kind, default_elements(canvas).to_json());
+    style[k_elements_key] = own_contexts_only(kind, default_elements(canvas).to_json());
 }
 
 }  // namespace
@@ -557,8 +555,8 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     if (!theme.style.is_object()) {
         theme.style = nlohmann::json::object();
     }
-    theme.style[std::string(info->url_key)] = theme_bg_url(filename);
-    theme.style[std::string(info->type_key)] = info->is_video ? "video" : "image";
+    theme.style[info->url_key] = theme_bg_url(filename);
+    theme.style[info->type_key] = info->is_video ? "video" : "image";
 
     ThemeMutationResult r;
     r.ok = true;
@@ -593,7 +591,7 @@ AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
         const auto stored = slot_url(theme.style, slot);
         auto url = util::trim(stored);
         if (stored != url) {
-            theme.style[std::string(slot.url_key)] = url;
+            theme.style[slot.url_key] = url;
             out.changed = true;
         }
 
@@ -605,7 +603,7 @@ AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
             if (src && std::filesystem::is_regular_file(*src, ec)) {
                 if (const auto filename = link_to_owned(*src, theme.id, slot.name, media_dir)) {
                     url = theme_bg_url(*filename);
-                    theme.style[std::string(slot.url_key)] = url;
+                    theme.style[slot.url_key] = url;
                     out.changed = true;
                 } else {
                     out.copies.push_back({std::string(slot.name), url, *src});

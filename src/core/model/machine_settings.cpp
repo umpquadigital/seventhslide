@@ -37,38 +37,37 @@ NdiTransport ndi_transport_from_key(std::string_view key) noexcept
 
 nlohmann::json MachineSettings::to_json() const
 {
-    nlohmann::json j = nlohmann::json::object();
-    j[std::string(k_setting_remote_enabled)] = remote_enabled;
-    j[std::string(k_setting_web_remote_enabled)] = web_remote_enabled;
-    j[std::string(k_setting_remote_pin)] = remote_pin;
-    j[std::string(k_setting_remote_port)] = remote_port;
-    j[std::string(k_setting_sync_pause_live)] = sync_pause_live;
-    j[std::string(k_setting_ndi_transport)] = std::string(ndi_transport_key(ndi_transport));
-    j[std::string(k_setting_take_fade_ms)] = take_fade_ms;
-    j[std::string(k_setting_listen_device)] = listen_device;
-    j[std::string(k_setting_listen_device_name)] = listen_device_name;
-    j[std::string(k_setting_listen_off)] = listen_off;
-    return j;
+    return {
+        {k_setting_remote_enabled, remote_enabled},
+        {k_setting_web_remote_enabled, web_remote_enabled},
+        {k_setting_remote_pin, remote_pin},
+        {k_setting_remote_port, remote_port},
+        {k_setting_sync_pause_live, sync_pause_live},
+        {k_setting_ndi_transport, ndi_transport_key(ndi_transport)},
+        {k_setting_take_fade_ms, take_fade_ms},
+        {k_setting_listen_device, listen_device},
+        {k_setting_listen_device_name, listen_device_name},
+        {k_setting_listen_off, listen_off},
+    };
 }
 
 MachineSettings MachineSettings::from_json(const nlohmann::json& j)
 {
     MachineSettings s;
-    // The constants name string literals, so ``data()`` is NUL-terminated.
-    s.remote_enabled = json::bool_or(j, k_setting_remote_enabled.data(), false);
-    s.web_remote_enabled = json::bool_or(j, k_setting_web_remote_enabled.data(), true);
-    s.remote_pin = util::trim(json::str_or(j, k_setting_remote_pin.data()));
+    s.remote_enabled = json::bool_or(j, k_setting_remote_enabled, false);
+    s.web_remote_enabled = json::bool_or(j, k_setting_web_remote_enabled, true);
+    s.remote_pin = util::trim(json::str_or(j, k_setting_remote_pin));
     s.remote_port = normalize_remote_port(
-        json::int_or(j, k_setting_remote_port.data(), k_default_remote_port));
-    s.sync_pause_live = json::bool_or(j, k_setting_sync_pause_live.data(), true);
+        json::int_or(j, k_setting_remote_port, k_default_remote_port));
+    s.sync_pause_live = json::bool_or(j, k_setting_sync_pause_live, true);
     s.ndi_transport =
-        ndi_transport_from_key(util::trim(json::str_or(j, k_setting_ndi_transport.data())));
+        ndi_transport_from_key(util::trim(json::str_or(j, k_setting_ndi_transport)));
     s.take_fade_ms = normalize_take_fade_ms(
-        json::int_or(j, k_setting_take_fade_ms.data(), k_default_take_fade_ms));
+        json::int_or(j, k_setting_take_fade_ms, k_default_take_fade_ms));
     // A device's id is the system's own, kept as it was given.
-    s.listen_device = json::str_or(j, k_setting_listen_device.data());
-    s.listen_device_name = json::str_or(j, k_setting_listen_device_name.data());
-    s.listen_off = json::bool_or(j, k_setting_listen_off.data(), false);
+    s.listen_device = json::str_or(j, k_setting_listen_device);
+    s.listen_device_name = json::str_or(j, k_setting_listen_device_name);
+    s.listen_off = json::bool_or(j, k_setting_listen_off, false);
     return s;
 }
 
