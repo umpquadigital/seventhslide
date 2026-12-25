@@ -108,6 +108,8 @@ Rectangle {
                 height: strip.height
                 enabled: place.page === strip.page
                 title: modelData
+                fontSize: Style.fontSmall
+                sidePad: strip.tabPad
                 active: strip.currentIndex === index
                 onClicked: strip.tabClicked(index)
             }
@@ -134,55 +136,6 @@ Rectangle {
         glyph: "chevronRight"
         hint: qsTr("More tabs")
         onClicked: strip.page = strip.page + 1
-    }
-
-    component TabCell: Item {
-        id: tabBtn
-        property string title
-        property bool active: false
-        signal clicked()
-
-        Accessible.role: Accessible.PageTab
-        Accessible.name: tabBtn.title
-        Accessible.focusable: false
-        Accessible.selectable: true
-        Accessible.selected: tabBtn.active
-        Accessible.onPressAction: {
-            if (tabBtn.enabled)
-                tabBtn.clicked()
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: tabHover.containsMouse && !tabBtn.active ? Style.tabHoverBg : "transparent"
-        }
-        Text {
-            anchors.fill: parent
-            anchors.leftMargin: strip.tabPad
-            anchors.rightMargin: strip.tabPad
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            text: tabBtn.title
-            color: tabBtn.active ? Style.text
-                 : (tabHover.containsMouse ? Style.textHover : Style.textMuted)
-            font.pixelSize: Style.fontSmall
-            font.bold: tabBtn.active
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 2
-            color: tabBtn.active ? Style.accent : "transparent"
-        }
-        MouseArea {
-            id: tabHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tabBtn.clicked()
-        }
     }
 
     // ``›`` / ``‹``: no text, as the strip has no room for more.

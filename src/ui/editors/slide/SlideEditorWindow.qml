@@ -335,40 +335,15 @@ Item {
                     Item { Layout.preferredWidth: 8 }
                     Repeater {
                         model: root.tabs
-                        delegate: Item {
-                            id: tabCell
+                        delegate: TabCell {
                             required property var modelData
-                            readonly property bool active: dialog.ribbonTab === modelData.id
                             objectName: "slideEditorTab_" + modelData.id
                             Layout.fillHeight: true
-                            Layout.preferredWidth: tabText.implicitWidth + 24
-                            Rectangle {
-                                anchors.fill: parent
-                                color: tabHover.containsMouse && !tabCell.active ? Style.tabHoverBg : "transparent"
-                            }
-                            Text {
-                                id: tabText
-                                anchors.centerIn: parent
-                                text: tabCell.modelData.label
-                                color: tabCell.active ? Style.text
-                                     : (tabHover.containsMouse ? Style.textHover : Style.textMuted)
-                                font.pixelSize: Style.fontBody
-                                font.bold: tabCell.active
-                            }
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 2
-                                color: tabCell.active ? Style.accent : "transparent"
-                            }
-                            MouseArea {
-                                id: tabHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: dialog.ribbonTab = tabCell.modelData.id
-                            }
+                            title: modelData.label
+                            active: dialog.ribbonTab === modelData.id
+                            fontSize: Style.fontBody
+                            sidePad: 12
+                            onClicked: dialog.ribbonTab = modelData.id
                         }
                     }
                     Item { Layout.fillWidth: true }
