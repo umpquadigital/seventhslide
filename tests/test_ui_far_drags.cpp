@@ -308,6 +308,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
         setup->outputs.push_back(
             seventhslide::theme::new_output("Screen " + std::to_string(i), setup->outputs));
     }
+    auto& kept = *setup;
     OperatorUi ui(facade);
     auto* show = facade.open_show(std::move(setup));
     REQUIRE(show != nullptr);
@@ -334,6 +335,16 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     CHECK(QTest::qWaitFor([&] { return name_at(0) == last; }, 2000));
     CHECK(on->rowCount() == count);
     CHECK(list->property("currentIndex").toInt() == -1);
+
+    // An order that cannot be kept is told of.
+    kept.refuse = true;
+    const QPoint second = seventhslide::test::point_in(row_of(list, 1), QPointF(20, 12));
+    lift(list, second);
+    drop(list, second, seventhslide::test::point_in(row_of(list, 0), QPointF(20, 4)));
+    QObject* told = seventhslide::test::dialog_titled(ui.window(), QStringLiteral("That did not work"));
+    REQUIRE(told != nullptr);
+    CHECK(told->property("open").toBool());
+    CHECK_FALSE(told->property("blurb").toString().isEmpty());
     ui.check_no_warnings();
 }
 

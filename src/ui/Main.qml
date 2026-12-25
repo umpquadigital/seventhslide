@@ -293,6 +293,7 @@ Window {
                         horizontal: dockLayout.horizontal.indexOf("outputs") >= 0
                         onInteracted: root.blurFields()
                         onOutputSettingsRequested: name => root.outputEditor().openFor(root.show, name)
+                        onFailed: message => operationErrorDialog.ask(message)
                     }
                 }
 
