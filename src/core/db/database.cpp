@@ -141,13 +141,8 @@ void Database::close() noexcept
     if (!active_) {
         return;
     }
-    {
-        // The handle has to be gone before its connection can be removed.
-        QSqlDatabase handle = QSqlDatabase::database(connection_name_);
-        if (handle.isValid() && handle.isOpen()) {
-            handle.close();
-        }
-    }
+    // The handle has to be gone before its connection can be removed.
+    QSqlDatabase::database(connection_name_, /*open=*/false).close();
     QSqlDatabase::removeDatabase(connection_name_);
     active_ = false;
 }

@@ -49,40 +49,6 @@ void note_font_tags(std::string_view text, std::set<std::string>& out)
     }
 }
 
-/// The families in a document's JSON, however it is nested. Not recursive: a row
-/// that came by sync could nest as deep as it likes.
-void note_font_names(const nlohmann::json& document, std::set<std::string>& out)
-{
-    std::vector<const nlohmann::json*> open{&document};
-    while (!open.empty()) {
-        const auto* value = open.back();
-        open.pop_back();
-        if (value->is_string()) {
-            note_font_tags(value->get_ref<const std::string&>(), out);
-        } else if (value->is_array()) {
-            for (const auto& item : *value) {
-                open.push_back(&item);
-            }
-        } else if (value->is_object()) {
-            for (const auto& [key, item] : value->items()) {
-                if ((key == "font_family" || key == "verse_font_family") && item.is_string()) {
-                    if (!item.get_ref<const std::string&>().empty()) {
-                        out.insert(item.get<std::string>());
-                    }
-                    continue;
-                }
-                // A song body's two follow-lines line types name a family each.
-                if ((key == "active_line" || key == "other_lines") && item.is_object()) {
-                    if (auto family = json::str_or(item, "family"); !family.empty()) {
-                        out.insert(std::move(family));
-                    }
-                }
-                open.push_back(&item);
-            }
-        }
-    }
-}
-
 /// What output ``document`` names: each of its themes apart
 /// (``theme(theme, list)``), then what it names outside them
 /// (``output(families)``).
@@ -255,10 +221,38 @@ void for_each_naming(Database& db,
 
 }  // namespace
 
+// Not recursive: a row may nest ``json::k_max_depth`` deep.
 std::set<std::string> font_families_named_in(const nlohmann::json& document)
 {
     std::set<std::string> out;
-    note_font_names(document, out);
+    std::vector<const nlohmann::json*> open{&document};
+    while (!open.empty()) {
+        const auto* value = open.back();
+        open.pop_back();
+        if (value->is_string()) {
+            note_font_tags(value->get_ref<const std::string&>(), out);
+        } else if (value->is_array()) {
+            for (const auto& item : *value) {
+                open.push_back(&item);
+            }
+        } else if (value->is_object()) {
+            for (const auto& [key, item] : value->items()) {
+                if ((key == "font_family" || key == "verse_font_family") && item.is_string()) {
+                    if (!item.get_ref<const std::string&>().empty()) {
+                        out.insert(item.get<std::string>());
+                    }
+                    continue;
+                }
+                // A song body's two follow-lines line types name a family each.
+                if ((key == "active_line" || key == "other_lines") && item.is_object()) {
+                    if (auto family = json::str_or(item, "family"); !family.empty()) {
+                        out.insert(std::move(family));
+                    }
+                }
+                open.push_back(&item);
+            }
+        }
+    }
     return out;
 }
 
