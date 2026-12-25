@@ -85,6 +85,12 @@ struct ThemeMutationResult {
     {
         return {.message = std::move(message)};
     }
+    /// ``theme``: the theme create_theme or update_theme made; the others give
+    /// none.
+    [[nodiscard]] static ThemeMutationResult success(model::ThemeEntry theme = {})
+    {
+        return {.ok = true, .theme = std::move(theme)};
+    }
 };
 
 /// Append a new theme. Optional ``style_in`` is filtered; empty -> snapshot from ``oc``.
