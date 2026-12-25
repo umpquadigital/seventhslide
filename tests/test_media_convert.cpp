@@ -879,6 +879,15 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
                       "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
                       "-shortest", source.string()}));
 
+    // Converts ``from``, whose probe is ``of``, into ``name``, and probes the new file.
+    const auto convert = [&](const ConvertChoice& choice, const MediaProbe& of, const fs::path& from,
+                             const char* name) {
+        INFO(name);
+        const fs::path to = tmp.path / name;
+        REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(choice, of, from, to)));
+        return probed(to);
+    };
+
     const auto probe = probed(source);
     CHECK(probe.has_video);
     CHECK(probe.has_audio);
@@ -889,9 +898,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     video.format = VideoFormat::Mkv;
     video.height = 120;  // above the source, typed in: used as it is
     video.exact_height = true;
-    const fs::path mkv = tmp.path / ".import-mkv.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(video, probe, source, mkv)));
-    const auto converted = probed(mkv);
+    const auto converted = convert(video, probe, source, ".import-mkv.part");
     CHECK(converted.has_video);
     CHECK(converted.has_audio);
     CHECK(converted.height == 120);
@@ -906,33 +913,25 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     CHECK(upright.width == 96);
     CHECK(upright.height == 128);
     VideoConvert smaller{.height = 48, .format = VideoFormat::Mp4};
-    const fs::path turned = tmp.path / ".import-turned.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(smaller, upright, sideways, turned)));
-    const auto made = probed(turned);
+    const auto made = convert(smaller, upright, sideways, ".import-turned.part");
     CHECK(made.width == 48);
     CHECK(made.height == 64);
 
     // A video's sound, as it is, into M4A: no picture, no re-encoding.
     AudioConvert extract{.format = AudioFormat::M4a, .codec = AudioCodec::Copy};
-    const fs::path m4a = tmp.path / ".import-m4a.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(extract, probe, source, m4a)));
-    const auto extracted = probed(m4a);
+    const auto extracted = convert(extract, probe, source, ".import-m4a.part");
     CHECK_FALSE(extracted.has_video);
     CHECK(extracted.has_audio);
     CHECK(extracted.audio_codec == "aac");
 
     AudioConvert audio;
     audio.format = AudioFormat::Wav;
-    const fs::path wav = tmp.path / ".import-wav.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(audio, probe, source, wav)));
-    const auto sound = probed(wav);
+    const auto sound = convert(audio, probe, source, ".import-wav.part");
     CHECK_FALSE(sound.has_video);
     CHECK(sound.has_audio);
 
     ImageConvert image{.format = ImageFormat::Png, .height = 48};
-    const fs::path png = tmp.path / ".import-png.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(image, probe, source, png)));
-    const auto still = probed(png);
+    const auto still = convert(image, probe, source, ".import-png.part");
     CHECK(still.height == 48);
     CHECK(still.width == 64);
 }

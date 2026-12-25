@@ -155,36 +155,27 @@ TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][lib
 
 TEST_CASE("kept_rows keeps as many rows as hold their order", "[app][library-models]")
 {
-    using Keys = std::vector<int>;
-    const auto kept = [](const Keys& before, const Keys& after) {
-        return seventhslide::app::kept_rows(before, after);
-    };
-    const auto marks = [](std::initializer_list<int> list) {
-        std::vector<char> out;
-        for (const int mark : list) {
-            out.push_back(static_cast<char>(mark));
-        }
-        return out;
-    };
+    using seventhslide::app::kept_rows;
+    using Marks = std::vector<char>;
 
     // Rows come and gone around those that stay.
-    auto rows = kept({1, 2, 3}, {0, 1, 3, 4});
+    auto rows = kept_rows<int>({1, 2, 3}, {0, 1, 3, 4});
     REQUIRE(rows.has_value());
-    CHECK(rows->before == marks({1, 0, 1}));
-    CHECK(rows->after == marks({0, 1, 1, 0}));
+    CHECK(rows->before == Marks{1, 0, 1});
+    CHECK(rows->after == Marks{0, 1, 1, 0});
 
     // The row that moved goes, not the many it moved past.
-    rows = kept({1, 2, 3, 4, 5}, {2, 3, 4, 5, 1, 6});
+    rows = kept_rows<int>({1, 2, 3, 4, 5}, {2, 3, 4, 5, 1, 6});
     REQUIRE(rows.has_value());
-    CHECK(rows->before == marks({0, 1, 1, 1, 1}));
-    CHECK(rows->after == marks({1, 1, 1, 1, 0, 0}));
+    CHECK(rows->before == Marks{0, 1, 1, 1, 1});
+    CHECK(rows->after == Marks{1, 1, 1, 1, 0, 0});
 
     // Nothing in common, or keys that repeat: not the same list.
-    CHECK_FALSE(kept({1, 2}, {3, 4}).has_value());
-    CHECK_FALSE(kept({}, {1}).has_value());
-    CHECK_FALSE(kept({1}, {}).has_value());
-    CHECK_FALSE(kept({1, 1, 2}, {1, 2}).has_value());
-    CHECK_FALSE(kept({1, 2}, {1, 2, 2}).has_value());
+    CHECK_FALSE(kept_rows<int>({1, 2}, {3, 4}).has_value());
+    CHECK_FALSE(kept_rows<int>({}, {1}).has_value());
+    CHECK_FALSE(kept_rows<int>({1}, {}).has_value());
+    CHECK_FALSE(kept_rows<int>({1, 1, 2}, {1, 2}).has_value());
+    CHECK_FALSE(kept_rows<int>({1, 2}, {1, 2, 2}).has_value());
 }
 
 TEST_CASE("MediaBrowserModel freeform-shaped entries keep id and thumb", "[app][library-models]")
