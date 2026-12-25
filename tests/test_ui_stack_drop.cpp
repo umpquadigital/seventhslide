@@ -13,20 +13,27 @@
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
+#include "sample_library.hpp"
 #include "stack_controller.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
+#include "web_library_controller.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QQuickItem>
 #include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QVariant>
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <string>
 
@@ -294,6 +301,130 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
           == seventhslide::model::ContentKind::Image);
     CHECK(showing(facade, k_main) == "Bravo");
     CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
+    ui.check_no_warnings();
+}
+
+TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing else does",
+          "[ui][drag][stacks][preview]")
+{
+    using seventhslide::model::ContentKind;
+    const seventhslide::test::TempDir dir;
+    seventhslide::test::DiskFacade facade(dir.path);
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    // The passage is of the chapter looked at.
+    REQUIRE(facade.bibles()->selectBible(lib.bible));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3"))
+                .value(QStringLiteral("success"))
+                .toBool());
+    // A page nobody serves: it is live, and shows nothing.
+    const auto page = facade.webLibrary()
+                          ->savePage(-1, {{QStringLiteral("name"), QStringLiteral("Page")},
+                                          {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:9/")}})
+                          .value(QStringLiteral("id"));
+    REQUIRE(page.toLongLong() > 0);
+
+    const auto lobby = add_lobby(facade);
+    const QString lobby_id = QString::fromStdString(lobby);
+    auto* live = facade.library_show().live();
+    auto* stacks = facade.library_show().stacks();
+    REQUIRE(stacks->setStackPreview(lobby_id, true).isEmpty());
+    REQUIRE(live->playSong(lib.first_song, true, QString::fromStdString(k_main)));
+    REQUIRE(live->playSong(lib.first_song, true, lobby_id));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("ServicePanel");
+
+    // A Library drag of ``payload``, let go on the Lobby's tab.
+    const auto drop = [&](const QVariantMap& payload, bool shift) {
+        const QPoint at = centre_of(tab_of(ui, QStringLiteral("Lobby")));
+        REQUIRE(seventhslide::test::call(panel, "beginLibAddDrag", payload, QStringLiteral("Row"), 0, 0,
+                                         false)
+                    .toBool());
+        return seventhslide::test::call(panel, "finishLibAddDragFrom",
+                                        QVariant::fromValue(ui.window()->contentItem()), at.x(), at.y(),
+                                        shift)
+            .toBool();
+    };
+    const auto lobby_side = [&](StackSide side) {
+        return facade.library_show().session().runtime({lobby, side});
+    };
+    const auto one = [](const QVariant& item) { return QVariantList{item}; };
+
+    struct Kind {
+        QVariantMap payload;
+        ContentKind content;
+        /// How many images it steps through.
+        int images = 0;
+    };
+    const QString kind = QStringLiteral("kind");
+    const QString files = QStringLiteral("filenames");
+    const std::vector<Kind> kinds{
+        {{{kind, QStringLiteral("songs")}, {QStringLiteral("songIds"), one(qint64{lib.first_song + 1})}},
+         ContentKind::Song},
+        {{{kind, QStringLiteral("bible")},
+          {QStringLiteral("verseStart"), 16},
+          {QStringLiteral("verseEnd"), 17}},
+         ContentKind::Bible},
+        {{{kind, QStringLiteral("freeform")}, {QStringLiteral("freeformId"), lib.freeform}},
+         ContentKind::Freeform},
+        {{{kind, QStringLiteral("image")}, {files, one(QStringLiteral("city.png"))}}, ContentKind::Image, 1},
+        {{{kind, QStringLiteral("image_folder")},
+          {QStringLiteral("folderIds"), one(qint64{lib.image_folder})}},
+         ContentKind::Image, 2},
+        {{{kind, QStringLiteral("video")}, {files, one(QStringLiteral("welcome loop.mp4"))}},
+         ContentKind::Video},
+        {{{kind, QStringLiteral("audio")}, {files, one(QStringLiteral("Postlude.flac"))}},
+         ContentKind::Audio},
+        {{{kind, QStringLiteral("web")}, {QStringLiteral("pageIds"), one(page)}}, ContentKind::Web},
+        {{{kind, QStringLiteral("live")},
+          {QStringLiteral("sources"), one(QVariantMap{{kind, QStringLiteral("device")},
+                                                      {QStringLiteral("name"),
+                                                       QStringLiteral("No Such Webcam 9000")}})}},
+         ContentKind::Live},
+    };
+    for (const Kind& k : kinds) {
+        INFO(k.payload.value(kind).toString().toStdString());
+        // Cued in its Preview, what is live left alone; with Shift, live.
+        REQUIRE(stacks->clearPreview(lobby_id).isEmpty());
+        REQUIRE(live->playSong(lib.first_song, true, lobby_id));
+        for (const bool shift : {false, true}) {
+            INFO((shift ? "live" : "cued"));
+            CHECK(drop(k.payload, shift));
+            const auto* side = lobby_side(shift ? StackSide::Program : StackSide::Preview);
+            REQUIRE(side != nullptr);
+            CHECK(side->content_kind() == k.content);
+            CHECK(side->image_playlist().count() == k.images);
+            CHECK(side->image_playlist().index == 0);
+            CHECK_FALSE(side->playback().loop);
+            if (k.content == ContentKind::Song) {
+                CHECK(side->song().title == "Holy Holy Holy");
+            }
+            if (!shift) {
+                CHECK(showing(facade, lobby) == "Amazing Grace");
+            }
+        }
+        CHECK(showing(facade, k_main) == "Amazing Grace");
+    }
+
+    // Several items, or a folder of videos, are not one: the drop is refused.
+    REQUIRE(live->playSong(lib.first_song, true, lobby_id));
+    REQUIRE(stacks->clearPreview(lobby_id).isEmpty());
+    const int rows = facade.library_show().rundown()->items()->rowCount();
+    const std::vector<QVariantMap> refused{
+        {{kind, QStringLiteral("songs")},
+         {QStringLiteral("songIds"), QVariantList{qint64{lib.first_song}, qint64{lib.first_song + 1}}}},
+        {{kind, QStringLiteral("bible")}, {QStringLiteral("ranges"), QVariantList{}}},
+        {{kind, QStringLiteral("image")}, {files, QStringList{QStringLiteral("city.png"), QStringLiteral("snow.png")}}},
+        {{kind, QStringLiteral("video_folder")}, {QStringLiteral("folderIds"), one(1)}},
+        {{kind, QStringLiteral("batch")}, {QStringLiteral("items"), QVariantList{}}},
+        {{files, one(QStringLiteral("city.png"))}},
+    };
+    for (const QVariantMap& payload : refused) {
+        INFO(payload.value(kind).toString().toStdString());
+        CHECK_FALSE(drop(payload, true));
+        CHECK(showing(facade, lobby) == "Amazing Grace");
+        CHECK(facade.library_show().rundown()->items()->rowCount() == rows);
+    }
+    stacks->clearAllStacks();
     ui.check_no_warnings();
 }
 
