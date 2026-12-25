@@ -73,9 +73,7 @@ PowerPointController::PowerPointController(ToolsController& tools,
 PowerPointController::~PowerPointController()
 {
     for (const auto& import : imports_.entries()) {
-        if (import->job_id != 0) {
-            tools_.jobs().cancel(import->job_id);
-        }
+        tools_.jobs().cancel(import->job_id);
         remove_quietly(import->staging);
     }
 }

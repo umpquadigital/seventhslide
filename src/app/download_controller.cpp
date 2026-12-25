@@ -143,9 +143,7 @@ DownloadController::DownloadController(ToolsController& tools,
 DownloadController::~DownloadController()
 {
     for (const auto& download : downloads_.entries()) {
-        if (download->job_id != 0) {
-            tools_.jobs().cancel(download->job_id);
-        }
+        tools_.jobs().cancel(download->job_id);
         std::error_code ec;
         fs::remove_all(download->staging, ec);
     }
