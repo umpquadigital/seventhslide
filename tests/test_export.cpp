@@ -378,6 +378,11 @@ TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")
         exporter, exporter.exportSongXml(QVariantList{QVariant::fromValue<qint64>(id)},
                                          url_of(tmp.path / "missing")));
     CHECK_FALSE(no_folder.value(QStringLiteral("ok")).toBool());
+
+    facade.song_repo()->remove(id);
+    const auto deleted = wait_for_export(
+        exporter, exporter.exportSongXml(QVariantList{QVariant::fromValue<qint64>(id)}, url_of(tmp.path)));
+    CHECK_FALSE(deleted.value(QStringLiteral("ok")).toBool());
     CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 0);
 }
 
