@@ -64,6 +64,7 @@ test.describe('the rundown', () => {
     await remote.apart();
     await remote.serviceRow('Amazing Grace').dblclick();
     await observer.waitFor((s) => s.program.item === grace, 'item 1 live');
+    await expect(remote.serviceRow('Holy Holy Holy')).not.toHaveClass(/\bplaying\b/);
     await remote.letPass(300);
     expect(remote.commands('rundown.play')).toHaveLength(2);
   });
@@ -78,6 +79,26 @@ test.describe('the rundown', () => {
     // Played from the rundown it goes to its own stack, and is marked.
     await remote.serviceRow('Amazing Grace').dblclick();
     await expect(remote.serviceRow('Amazing Grace')).toHaveClass(/\bplaying\b/);
+  });
+
+  test('a rundown changed on the console shows as it is now', async ({ remote, observer }) => {
+    await remote.serviceRow('Welcome').click();
+    const item = await observer.itemId('Holy Holy Holy');
+    await observer.run('rundown.move', { item, index: 0 });
+    await observer.run('rundown.remove', { item: await observer.itemId('sunrise.png') });
+    await expect.poll(() => remote.serviceTitles()).toEqual([
+      '1. Holy Holy Holy', '2. Amazing Grace', 'Scripture', '3. John 3:16-17', '4. ocean.png',
+      '5. forest.png', '6. Welcome',
+    ]);
+    await expect(remote.serviceRow('Welcome')).toHaveAttribute('aria-selected', 'true');
+    await expect(remote.serviceList.locator('.marquee-selected')).toHaveCount(1);
+
+    // A row plays the item it now shows, and the others stay as they are.
+    const other = await remote.serviceRow('Amazing Grace').elementHandle();
+    await remote.serviceRow('Holy Holy Holy').dblclick();
+    await expect(remote.serviceRow('Holy Holy Holy')).toHaveClass(/\bplaying\b/);
+    expect(remote.commands('rundown.play')).toEqual([{ name: 'rundown.play', args: { item } }]);
+    expect(await other.evaluate((row) => row.isConnected)).toBe(true);
   });
 
   test('a rundown emptied and opened again has no row selected', async ({ app, remote, observer }) => {
