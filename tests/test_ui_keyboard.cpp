@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -1211,10 +1212,17 @@ Window {
         REQUIRE(window->setProperty("picked", QString()));
         QTest::keyClick(window, Qt::Key_Down);
         CHECK(is_open());
+        // A button stays lit while its menu is open.
+        if (std::string_view(name) != "dropdown") {
+            CHECK(control->property("menuOpen").toBool());
+        }
         QTest::keyClick(window, Qt::Key_End);
         QTest::keyClick(window, Qt::Key_Return);
         CHECK(picked() == "c");
         CHECK_FALSE(is_open());
+        if (std::string_view(name) != "dropdown") {
+            CHECK_FALSE(control->property("menuOpen").toBool());
+        }
         CHECK(face->hasActiveFocus());
 
         // A press elsewhere closes it, and one click opens it again.
