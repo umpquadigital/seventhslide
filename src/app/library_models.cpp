@@ -133,16 +133,6 @@ void BibleVerseListModel::set_verses(std::vector<model::BibleVerse> verses)
     });
 }
 
-void BibleVerseListModel::clear()
-{
-    if (verses_.empty()) {
-        return;
-    }
-    beginResetModel();
-    verses_.clear();
-    endResetModel();
-}
-
 // --- MediaBrowserModel ---
 
 MediaBrowserModel::MediaBrowserModel(QObject* parent)
@@ -215,20 +205,13 @@ void MediaBrowserModel::set_entries(std::vector<MediaBrowserEntry> entries, cons
         Reordered::Carried);
 }
 
-QVariantList MediaBrowserModel::entryIds(const QString& kind_filter) const
+QVariantList MediaBrowserModel::entryIds(const QString& kind) const
 {
+    using Kind = MediaBrowserEntry::Kind;
+    const auto want = kind == QLatin1String("folder") ? Kind::Folder : Kind::File;
     QVariantList out;
-    const auto want = kind_filter.trimmed().toLower();
     for (const auto& e : entries_) {
-        if (want == QLatin1String("folder")) {
-            if (e.kind != MediaBrowserEntry::Kind::Folder || e.id < 0) {
-                continue;
-            }
-            out.push_back(static_cast<qint64>(e.id));
-        } else if (want == QLatin1String("file")) {
-            if (e.kind != MediaBrowserEntry::Kind::File || e.id < 0) {
-                continue;
-            }
+        if (e.kind == want && e.id >= 0) {
             out.push_back(static_cast<qint64>(e.id));
         }
     }

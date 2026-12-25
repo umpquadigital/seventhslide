@@ -75,9 +75,6 @@ bool LineMapModel::line_is_visible(int line) const
 {
     const auto& player = shown().player();
     for (const auto& oc : player.outputs()) {
-        if (oc.line_to_slide.empty()) {
-            continue;
-        }
         if (line < 0 || static_cast<std::size_t>(line) >= oc.line_to_slide.size()) {
             continue;
         }
@@ -200,14 +197,13 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     case IsVisibleRole:
         return line_is_visible(row) && row != player.line_cursor();
     case IsNextRole:
-        return next_line_ >= 0 && row == next_line_ && row != player.line_cursor();
+        return row == next_line_ && row != player.line_cursor();
     case StepsRole:
         return player.steps_at(row);
     case CurrentStepRole:
         return row == player.line_cursor() ? player.step() : -1;
     case SectionStartRole:
-        return static_cast<std::size_t>(row) < section_starts_.size()
-               && section_starts_[static_cast<std::size_t>(row)];
+        return urow < section_starts_.size() && section_starts_[urow];
     default:
         return {};
     }

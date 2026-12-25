@@ -197,7 +197,7 @@ try {
     selected_bible_abbreviation_.clear();
     selected_bible_book_.clear();
     selected_bible_chapter_ = 0;
-    bible_verses_model_.clear();
+    bible_verses_model_.set_verses({});
     if (!bible_repo_ || bible_id < 0) {
         emit bibleBrowseChanged();
         return false;
@@ -218,7 +218,7 @@ try {
 QVariantMap BibleLibraryController::resolveBibleRef(const QString& reference)
 try {
     const auto fail = [this]() -> QVariantMap {
-        bible_verses_model_.clear();
+        bible_verses_model_.set_verses({});
         return {{QStringLiteral("success"), false}};
     };
 
@@ -247,7 +247,7 @@ try {
     // that does not resolve with books to choose from. A library that cannot
     // be read is not such a reference, so the shell says so, once; the field
     // carries on as for one that did not resolve.
-    bible_verses_model_.clear();
+    bible_verses_model_.set_verses({});
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {{QStringLiteral("success"), false}};
 }
