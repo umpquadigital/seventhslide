@@ -295,11 +295,8 @@ void PlaybackController::settle_leaving_videos()
 
 void PlaybackController::transport(std::uint64_t media_instance, bool play)
 {
-    const auto it = decks_.find(media_instance);
-    if (it == decks_.end() || it->second.video) {
-        return;
-    }
-    auto& deck = it->second;
+    // Only a sound's deck is given a transport, and it goes with its deck.
+    auto& deck = decks_.at(media_instance);
     auto& sound = *deck.sound;
     // Only what the outputs play fades: a Preview's is heard on Listen as it
     // is.
@@ -525,12 +522,8 @@ void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& 
     // A video goes with the take's change on each output: the stack's there,
     // now that it shows what came in. Audio goes as each output's fades said
     // while it was live.
-    session::ByOutput<int> ms;
-    if (deck.video) {
-        ms = session_.content_change_ms_by_output(st.id);
-    } else {
-        ms = each_ms(deck.fades, &model::AudioFades::fade_out_ms);
-    }
+    const auto ms = deck.video ? session_.content_change_ms_by_output(st.id)
+                               : each_ms(deck.fades, &model::AudioFades::fade_out_ms);
     if (longest_ms(ms) <= 0 || deck.strip.empty() || !deck.player().is_playing()) {
         cue(deck, st);
         return;
