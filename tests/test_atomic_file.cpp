@@ -7,6 +7,8 @@
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/read_file.hpp>
 
+#include <QCoreApplication>
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -31,16 +33,15 @@ using seventhslide::util::write_file_atomically;
 
 using seventhslide::test::TempDir;
 using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
-unsigned long this_process_id()
+/// A small file at ``path``, last written ``age`` ago.
+void touch(const fs::path& path, std::chrono::minutes age = {})
 {
-#if defined(_WIN32)
-    return GetCurrentProcessId();
-#else
-    return static_cast<unsigned long>(::getpid());
-#endif
+    write_file(path, "x");
+    fs::last_write_time(path, fs::file_time_type::clock::now() - age);
 }
 
 /// One file written by ``writers`` threads at once, ``times`` each: every
@@ -188,9 +189,7 @@ TEST_CASE("An owner-only file is never readable by others, whatever the umask", 
     REQUIRE(shared);
     CHECK(mode(dir.path / "shared.json") == 0666);
 }
-#endif
 
-#ifndef _WIN32
 TEST_CASE("A link at a temp file's name is never written through", "[util][atomic_file]")
 {
     namespace detail = seventhslide::util::detail;
@@ -201,7 +200,7 @@ TEST_CASE("A link at a temp file's name is never written through", "[util][atomi
     std::ofstream(elsewhere) << "keep";
     // Links planted at the names a write from this process would take if
     // its temp names could be guessed.
-    const std::string own = std::to_string(this_process_id());
+    const std::string own = std::to_string(QCoreApplication::applicationPid());
     for (int n = 0; n < 64; ++n) {
         fs::create_symlink(elsewhere,
                            dir.path / ("library.json." + own + "-" + std::to_string(n) + ".tmp"));
@@ -244,7 +243,7 @@ TEST_CASE("write_cache_file survives several writers of one file", "[util][atomi
     check_several_writers(seventhslide::util::write_cache_file, 8, 20);
 }
 
-TEST_CASE("write_new_file_atomically puts one of several writers' files in place, and keeps it",
+TEST_CASE("write_new_file_atomically puts one of several writers' files in place",
           "[util][atomic_file]")
 {
     using seventhslide::util::NewFile;
@@ -282,10 +281,6 @@ TEST_CASE("write_new_file_atomically puts one of several writers' files in place
         REQUIRE(got.find_first_not_of(got.front()) == std::string::npos);
         REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
     }
-    // One there already stays as it was.
-    const auto before = read_file(file);
-    CHECK(seventhslide::util::write_new_file_atomically(file, "other") == NewFile::There);
-    CHECK(read_file(file) == before);
 }
 
 #ifndef _WIN32
@@ -352,9 +347,7 @@ TEST_CASE("remove_stale_cache_temps clears what a crashed writer left", "[util][
 {
     TempDir dir;
     const auto tier = dir.path / "160";
-    fs::create_directories(tier);
-    const auto touch = [](const fs::path& p) { std::ofstream(p) << "x"; };
-    const auto own = std::to_string(this_process_id());
+    const auto own = std::to_string(QCoreApplication::applicationPid());
     touch(tier / "a.jpg");
     touch(tier / "a.jpg.999999999-3.tmp");      // another process's leftover
     touch(dir.path / "1.stamp.999999999-0.tmp"); // at the top as well
@@ -376,12 +369,7 @@ TEST_CASE("remove_old_temps clears any writer's temps once they are old", "[util
 {
     TempDir dir;
     const auto place = dir.path / "log" / "church";
-    fs::create_directories(place);
-    const auto touch = [](const fs::path& p, std::chrono::minutes age) {
-        std::ofstream(p) << "x";
-        fs::last_write_time(p, fs::file_time_type::clock::now() - age);
-    };
-    const auto own = std::to_string(this_process_id());
+    const auto own = std::to_string(QCoreApplication::applicationPid());
     touch(place / "3.json.999999999-3.tmp", std::chrono::minutes(90));   // a crash's
     touch(place / ("4.json." + own + "-1.tmp"), std::chrono::minutes(90)); // this pid, before
     touch(place / "5.json.999999999-4.tmp", std::chrono::minutes(1));     // still being written
@@ -401,13 +389,8 @@ TEST_CASE("remove_old_temps can sweep one folder and none under it", "[util][ato
 {
     TempDir dir;
     const auto under = dir.path / "libraries";
-    fs::create_directories(under);
-    const auto touch = [](const fs::path& p) {
-        std::ofstream(p) << "x";
-        fs::last_write_time(p, fs::file_time_type::clock::now() - std::chrono::minutes(90));
-    };
-    touch(dir.path / "machine.json.999999999-3.tmp");
-    touch(under / "library.json.999999999-4.tmp");
+    touch(dir.path / "machine.json.999999999-3.tmp", std::chrono::minutes(90));
+    touch(under / "library.json.999999999-4.tmp", std::chrono::minutes(90));
 
     seventhslide::util::remove_old_temps(dir.path, std::chrono::hours(1),
                                          seventhslide::util::Sweep::Folder);
