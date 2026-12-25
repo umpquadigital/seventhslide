@@ -268,7 +268,7 @@ ModalWindow {
 
                 WellPane {
                     id: cuePane
-                    Layout.fillHeight: true
+                    Layout.fillWidth: false
                     Layout.preferredWidth: Math.max(240, Math.floor(parent.width * 0.44))
                     title: qsTr("Cues")
                     WellList {
@@ -298,8 +298,6 @@ ModalWindow {
                     }
                 }
                 WellPane {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
                     ruleLeft: true
                     title: qsTr("Words")
                     Flickable {

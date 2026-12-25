@@ -60,11 +60,7 @@ ListWell {
     visible: list.rows.length > 0
 
     WellPane {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
         // The box that ticks them all is the well's bar.
-        showHeader: false
-
         TableHeaderBar {
             id: bar
 

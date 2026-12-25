@@ -2,16 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// One column of a ListWell: an optional header strip with a title (sentence
-// case, near the left edge) and tools on the right, and under it the content
-// (whatever is declared inside) in a ColumnLayout, sized with Layout.* as in
-// any column. ``ruleLeft`` draws the line between it and the pane before.
+// One column of a ListWell, as wide and high as the well leaves it: a header
+// strip with a title (sentence case, near the left edge) and tools on the
+// right, and under it the content (whatever is declared inside) in a
+// ColumnLayout, sized with Layout.* as in any column. ``ruleLeft`` draws the
+// line between it and the pane before.
 Item {
     id: pane
     property string title: ""
     /// A glyph before the title (an Icons URL); none when empty.
     property string iconSource: ""
-    property bool showHeader: true
+    /// The strip shows with a title; true keeps it while the title is empty.
+    property bool showHeader: pane.title.length > 0
     /// Title ink: Style.textCaption while another column has the focus.
     property color titleInk: Style.textSoft
     property bool ruleLeft: false
@@ -19,6 +21,8 @@ Item {
     property alias tools: toolRow.data
     default property alias content: body.data
 
+    Layout.fillWidth: true
+    Layout.fillHeight: true
     implicitWidth: column.implicitWidth + (pane.ruleLeft ? 1 : 0)
     implicitHeight: column.implicitHeight
 

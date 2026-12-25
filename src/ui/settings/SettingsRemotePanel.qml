@@ -205,9 +205,6 @@ ScrollPage {
 
         WellPane {
             id: tokensPane
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
 
             TableHeaderBar {
                 TableColumnHead {

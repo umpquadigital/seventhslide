@@ -22,10 +22,6 @@ ListWell {
     visible: well.notes.length > 0
 
     WellPane {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        showHeader: false
-
         Flickable {
             id: notesView
             Layout.fillWidth: true

@@ -249,9 +249,6 @@ ModalWindow {
 
                 WellPane {
                     id: addressPane
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    showHeader: false
 
                     TableHeaderBar {
                         TableColumnHead {

@@ -82,10 +82,6 @@ ColumnLayout {
         Layout.fillHeight: true
 
         WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
             WellList {
                 id: buildList
                 objectName: "sideBuildList"

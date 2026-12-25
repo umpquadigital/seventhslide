@@ -91,8 +91,8 @@ Item {
             Layout.topMargin: -4
 
             WellPane {
+                Layout.fillWidth: false
                 Layout.preferredWidth: 250
-                Layout.fillHeight: true
                 title: qsTr("Families")
 
                 WellList {
@@ -142,9 +142,8 @@ Item {
             }
 
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 ruleLeft: true
+                showHeader: true
                 title: panel.family ? String(panel.family.name) : ""
 
                 WellList {
