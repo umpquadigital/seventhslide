@@ -240,11 +240,6 @@ try {
     return -1;
 }
 
-QString WebLibraryController::delete_item(qint64 page_id)
-{
-    return deleteItems({page_id}, {});
-}
-
 QString WebLibraryController::delete_items(const QVariantList& items,
                                            const std::vector<std::int64_t>& folders)
 {

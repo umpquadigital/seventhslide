@@ -77,7 +77,7 @@ CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command comma
 
     const std::int64_t id = id_arg(ids, a, "page", "web_pages");
     if (command == Command::WebPageDelete) {
-        return from_error(web->delete_item(id));
+        return from_error(web->deleteItems({static_cast<qint64>(id)}, {}));
     }
     QVariantMap page = web->page(id);
     if (page.isEmpty()) {

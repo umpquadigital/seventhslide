@@ -83,8 +83,6 @@ public:
     /// ``item_data`` for each page of folder ``folder_id``, in order.
     [[nodiscard]] std::vector<nlohmann::json> folder_items_data(qint64 folder_id) const;
     Q_INVOKABLE qint64 duplicateItem(qint64 page_id);
-    /// Page ``page_id`` (deleteItems).
-    QString delete_item(qint64 page_id);
 
 protected:
     // --- FolderLibrary: pages keyed by id ---
