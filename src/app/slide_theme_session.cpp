@@ -235,11 +235,6 @@ QString SlideThemeSession::kind() const
     return owner_.theme_mode() ? owner_.theme_kind_ : QString();
 }
 
-QString SlideThemeSession::themeId() const
-{
-    return owner_.theme_mode() ? owner_.theme_id_ : QString();
-}
-
 QStringList SlideThemeSession::tags() const
 {
     QStringList out;

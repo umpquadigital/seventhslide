@@ -845,7 +845,8 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
 
     // Only the draft has it: the saved theme is as it was until saved, and a
     // draft let go takes its copy with it.
-    const auto theme_id = theme->themeId();
+    const auto theme_id = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("bg"))
+                              .front().toMap().value(QStringLiteral("id")).toString();
     const auto saved_image = [&] {
         return facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), theme_id)
             .value(QStringLiteral("style")).toMap().value(QStringLiteral("background_image")).toString();

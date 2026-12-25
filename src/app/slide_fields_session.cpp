@@ -40,18 +40,6 @@ QString SlideFieldsSession::sanitize(const QString& raw) const
     return QString::fromStdString(freeform::sanitize_field_name(raw.toStdString()));
 }
 
-QStringList SlideFieldsSession::names() const
-{
-    QStringList out;
-    if (!owner_.freeform_mode()) {
-        return out;
-    }
-    for (const auto& row : owner_.freeform_.field_rows()) {
-        out.push_back(QString::fromStdString(row.name));
-    }
-    return out;
-}
-
 QString SlideFieldsSession::freshName() const
 {
     std::vector<std::string> taken;
