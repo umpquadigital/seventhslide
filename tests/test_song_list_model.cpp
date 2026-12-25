@@ -156,6 +156,9 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     CHECK(removed == std::vector<std::pair<int, int>>{{2, 2}});
     CHECK(inserted == std::vector<std::pair<int, int>>{{0, 0}});
     CHECK(titles(model) == QStringList{"All Hail the Power", "Beulah Land", "Crown Him"});
+    auto ids = model.song_ids();
+    std::ranges::sort(ids);
+    CHECK(ids == std::vector<std::int64_t>{1, 2, 4});
 
     // Renamed so it moves, while another is added: the row goes and comes
     // back, and the others stay.
@@ -381,16 +384,7 @@ TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app
     CHECK(titles(model) == QStringList{"Be Thou My Vision", "Crown Him", "Down to the River"});
     changed.clear();
 
-    // One added and one gone: those rows, and the view kept.
-    model.change_songs({make_song(4, "All Hail the Power")}, {3});
-    CHECK(resets == 0);
-    CHECK(titles(model) == QStringList{"All Hail the Power", "Be Thou My Vision", "Down to the River"});
-    auto ids = model.song_ids();
-    std::ranges::sort(ids);
-    CHECK(ids == std::vector<std::int64_t>{1, 2, 4});
-
     // Nothing changed: nothing said.
-    changed.clear();
     model.change_songs({}, {});
     CHECK(resets == 0);
     CHECK(changed.empty());
