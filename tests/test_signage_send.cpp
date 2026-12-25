@@ -15,7 +15,6 @@
 #include "show_engine.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/editions_in.hpp>
@@ -51,7 +50,6 @@
 
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::link::Peer;
-using seventhslide::link::SyncNode;
 using seventhslide::crypto::SigningKey;
 using seventhslide::signage::Edition;
 using seventhslide::signage::Send;
@@ -158,13 +156,13 @@ std::shared_ptr<const Edition> edition_for(OnNetwork& net, std::int64_t program_
         }));
 }
 
-/// Send ``edition`` from ``node`` (the server's, unless another), and wait
-/// for the machine to play it or say why not: why not, empty when it plays.
-std::string send_and_wait(OnNetwork& net, const std::shared_ptr<const Edition>& edition, SyncNode* node = nullptr)
+/// Send ``edition`` from the server, and wait for the machine to play it or
+/// say why not: why not, empty when it plays.
+std::string send_and_wait(OnNetwork& net, const std::shared_ptr<const Edition>& edition)
 {
     std::optional<std::string> refused;
-    (node != nullptr ? *node : net.host->node())
-        .send(net.uid(), net.id(), edition->index.program, edition, [&](std::string why) { refused = std::move(why); });
+    net.host->node().send(net.uid(), net.id(), edition->index.program, edition,
+                          [&](std::string why) { refused = std::move(why); });
     REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
     REQUIRE(refused->empty());
     REQUIRE(seventhslide::test::wait_until(
@@ -714,7 +712,6 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
         [&] { return net.machine->playing() && net.machine->playing()->edition == edition->hash; }, 60000));
     REQUIRE_FALSE(after.empty());
     CHECK(after.front() == 2 * seventhslide::sync::k_media_piece_bytes);
-    CHECK(net.machine->playing().has_value());
 }
 
 TEST_CASE("A program's transfer goes on when the sender's sync pauses part way", "[signage][machine][send]")

@@ -95,7 +95,7 @@ TEST_CASE("A stack with nothing playing plays the first ready entry at once, and
     s.at(0);
     CHECK_FALSE(s.playing());
     CHECK(s.next_change == 5 * k_minute);
-    // Rule 8: due and the stack clear, it plays at once.
+    // Due and the stack clear, it plays at once.
     s.at(5 * k_minute);
     CHECK(s.playing() == 1);
     CHECK(s.stacks["main"].position == 1);

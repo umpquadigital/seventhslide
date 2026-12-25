@@ -84,12 +84,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     ServerHost host(true);
     const auto founded = put_online(church);
     // The server, an editor here, keeps the library; the church reaches it.
-    REQUIRE(host.join(church.members().invite(Role::Editor, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}}))
-                ["ok"]
-            == true);
-    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
-    REQUIRE(settle_all({&church}, host));
+    edit_at(church, host, founded.admin);
     const auto server_machine = host->node().identity(church.uid).machine;
     REQUIRE(church.list().find(server_machine) != nullptr);
     CHECK(church.list().find(server_machine)->role == Role::Editor);
@@ -238,12 +233,7 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     Computer church{"church", "Church PC"};
     ServerHost host(true);
     const auto founded = put_online(church);
-    REQUIRE(host.join(church.members().invite(Role::Editor, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}}))
-                ["ok"]
-            == true);
-    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
-    REQUIRE(settle_all({&church}, host));
+    edit_at(church, host, founded.admin);
     const seventhslide::test::TempDir dir;
     auto hardware = screens(1);
     Machine machine(options_in(dir.path / "machine", &hardware));
@@ -1051,12 +1041,7 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     Computer church{"church", "Church PC"};
     ServerHost host(true);
     const auto founded = put_online(church);
-    REQUIRE(host.join(church.members().invite(Role::Editor, k_expires, founded.admin, {},
-                                              seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}}))
-                ["ok"]
-            == true);
-    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
-    REQUIRE(settle_all({&church}, host));
+    edit_at(church, host, founded.admin);
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     Machine machine(at_address(dir.path / "machine", &hardware, "192.168.1.40"));

@@ -105,9 +105,9 @@ struct Updating {
         return seventhslide::test::wait_until([&] { return !updater->checking() && !updater->trouble().empty(); }, 10000);
     }
     /// Wait for ``state``; whether it came to it.
-    bool comes_to(State state, int ms = 10000)
+    bool comes_to(State state)
     {
-        return seventhslide::test::wait_until([&] { return updater->state() == state; }, ms);
+        return seventhslide::test::wait_until([&] { return updater->state() == state; }, 10000);
     }
     /// Wait for a list of releases to be read; whether one was.
     bool listed()
@@ -760,9 +760,9 @@ namespace {
 
 /// A program at ``path`` that says what it was run with, in ``path``.said,
 /// and ends with ``status``.
-std::string stub(const fs::path& path, int status, const std::string& also = {})
+std::string stub(const fs::path& path, int status)
 {
-    write_file(path, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.said\"\n" + also + "\nexit " + std::to_string(status) + "\n");
+    write_file(path, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.said\"\nexit " + std::to_string(status) + "\n");
     fs::permissions(path, fs::perms::owner_all);
     return path.string();
 }
