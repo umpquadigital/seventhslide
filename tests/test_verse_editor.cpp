@@ -70,13 +70,6 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
 {
     VerseDoc doc;
 
-    SECTION("bold italic underline")
-    {
-        const QString src = QStringLiteral("<b>Bold</b> <i>em</i> <u>under</u>");
-        doc.load(src);
-        REQUIRE(doc.markup() == src);
-    }
-
     SECTION("chords stay attached")
     {
         const QString src = QStringLiteral("[G]Amazing [C]grace");
@@ -94,22 +87,17 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
                 == QStringLiteral("C"));
     }
 
-    SECTION("later chord lines keep a compact top margin")
+    SECTION("a later chord line has a compact top margin, the first block none")
     {
-        doc.load(QStringLiteral("[G]Hello\n[C]World"));
-        apply_verse_editor_spacing(&doc, 400);
-        REQUIRE(doc.begin().blockFormat().topMargin() == 0);
-        REQUIRE(doc.begin().next().blockFormat().topMargin() >= 12);
-        REQUIRE(doc.begin().next().blockFormat().topMargin() <= 16);
-    }
-
-    SECTION("second-line chord does not pad the first block")
-    {
-        doc.load(QStringLiteral("Amazing grace\n[G]How sweet"));
-        apply_verse_editor_spacing(&doc, 400);
-        REQUIRE(doc.begin().blockFormat().topMargin() == 0);
-        REQUIRE(doc.begin().next().blockFormat().topMargin() >= 12);
-        REQUIRE(doc.begin().next().blockFormat().topMargin() <= 16);
+        for (const QString& src : {QStringLiteral("[G]Hello\n[C]World"),
+                                   QStringLiteral("Amazing grace\n[G]How sweet")}) {
+            INFO(src.toStdString());
+            doc.load(src);
+            apply_verse_editor_spacing(&doc, 400);
+            CHECK(doc.begin().blockFormat().topMargin() == 0);
+            CHECK(doc.begin().next().blockFormat().topMargin() >= 12);
+            CHECK(doc.begin().next().blockFormat().topMargin() <= 16);
+        }
     }
 
     SECTION("leading chord does not insert a space")
@@ -161,14 +149,6 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         REQUIRE(verse_chord_at(&doc, 0) == QStringLiteral("G"));
     }
 
-    SECTION("an unclosed bracket is text")
-    {
-        // A '[' with no ']' after it used to stop the loader in its tracks.
-        const QString src = QStringLiteral("[G]a [b and c");
-        doc.load(src);
-        REQUIRE(doc.markup() == src);
-    }
-
     SECTION("chords with no word are marked bare, labels show accidentals")
     {
         doc.load(QStringLiteral("[F#m7]word[Bb]"));
@@ -201,10 +181,13 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         REQUIRE(doc.markup() == QStringLiteral("Hello\nWorld"));
     }
 
-    SECTION("font, raise, gap and paragraph settings")
+    SECTION("a verse comes back as it was")
     {
         for (const QString& src :
-             {QStringLiteral("<font=Georgia>Amazing</font> grace"),
+             {QStringLiteral("<b>Bold</b> <i>em</i> <u>under</u>"),
+              // A '[' with no ']' after it is text.
+              QStringLiteral("[G]a [b and c"),
+              QStringLiteral("<font=Georgia>Amazing</font> grace"),
               QStringLiteral("<super>1</super>Amazing grace"),
               QStringLiteral("<rise=20>a</rise>b"),
               QStringLiteral("<gap=50>1</gap>Amazing"),
@@ -214,8 +197,9 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
               QStringLiteral("<font=Georgia>[G]Amazing</font> [C]grace"),
               QStringLiteral("<color=#336699><font=Georgia><size=80><super><b>1</b></super>"
                              "</size></font></color>Amazing")}) {
+            INFO(src.toStdString());
             doc.load(src);
-            REQUIRE(doc.markup() == src);
+            CHECK(doc.markup() == src);
         }
     }
 
@@ -359,51 +343,24 @@ TEST_CASE("the chord field changes a chord with no word", "[app][verse_editor]")
 
 TEST_CASE("insert verse break does not add a blank line after the break", "[app][verse_editor]")
 {
-    VerseDoc doc;
-    const auto empty_blocks = [](const QTextDocument& d) {
-        int n = 0;
-        for (QTextBlock b = d.begin(); b.isValid(); b = b.next()) {
-            if (b.text().isEmpty()) {
-                ++n;
-            }
-        }
-        return n;
+    struct Case {
+        const char* verse;
+        int at;
+        const char* second;  // the line after the break
     };
-
-    SECTION("between two lyric lines at end of first")
-    {
-        doc.load(QStringLiteral("Hello\nWorld"));
-        const QTextBlock first = doc.begin();
-        insert_verse_break(&doc, first.position() + first.length() - 1,
-                           QStringLiteral("Slide break"));
-        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
-        REQUIRE(empty_blocks(doc) == 0);
-    }
-
-    SECTION("at the start of the next lyric line")
-    {
-        doc.load(QStringLiteral("Hello\nWorld"));
-        insert_verse_break(&doc, doc.begin().next().position(),
-                           QStringLiteral("Slide break"));
-        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
-        REQUIRE(empty_blocks(doc) == 0);
-    }
-
-    SECTION("on a blank line between lyrics")
-    {
-        doc.load(QStringLiteral("Hello\n\nWorld"));
-        insert_verse_break(&doc, doc.begin().next().position(),
-                           QStringLiteral("Slide break"));
-        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
-        REQUIRE(empty_blocks(doc) == 0);
-    }
-
-    SECTION("mid-line remainder stays on the following block")
-    {
-        doc.load(QStringLiteral("Hello world"));
-        insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
-        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\n world"));
-        REQUIRE(empty_blocks(doc) == 0);
+    for (const Case& c : {
+             Case{"Hello\nWorld", 5, "World"},    // at the end of the first line
+             Case{"Hello\nWorld", 6, "World"},    // at the start of the next line
+             Case{"Hello\n\nWorld", 6, "World"},  // on a blank line between lyrics
+             Case{"Hello world", 5, " world"},    // in a line: the rest goes on after it
+         }) {
+        INFO(c.verse << " at " << c.at);
+        VerseDoc doc;
+        doc.load(QString::fromUtf8(c.verse));
+        insert_verse_break(&doc, c.at, QStringLiteral("Slide break"));
+        const QString second = QString::fromUtf8(c.second);
+        CHECK(doc.markup() == QStringLiteral("Hello\n[---][---]\n") + second);
+        CHECK(doc.toPlainText() == QStringLiteral("Hello\nSlide break\n") + second);
     }
 }
 
