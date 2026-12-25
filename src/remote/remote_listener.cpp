@@ -185,6 +185,9 @@ void Listener::incomingConnection(qintptr descriptor)
     // QHttpServer keeps a request's bytes in the socket until the request is
     // whole; past this the socket reads no more of them.
     socket->setReadBufferSize(state_->limits.request_bytes);
+    // An answer goes out whole at once: the last part of a long one does not
+    // wait for the other side to acknowledge the rest.
+    socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     new Guard(socket, std::move(address), state_);
     addPendingConnection(socket);
 }

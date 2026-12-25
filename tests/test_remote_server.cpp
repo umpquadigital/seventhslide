@@ -1617,6 +1617,18 @@ TEST_CASE("Listener: a connection from an address it does not admit is closed un
     CHECK(handled == 0);
 }
 
+TEST_CASE("Listener: a connection sends what it has without waiting for an acknowledgement",
+          "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::remote::Listener listener({}, [](const QHostAddress&) { return true; });
+    REQUIRE(listener.listen(QHostAddress::LocalHost, 0));
+    QTcpSocket raw;
+    REQUIRE(connect_raw(raw, listener.serverPort()));
+    REQUIRE(wait_until([&listener] { return listener.hasPendingConnections(); }));
+    CHECK(listener.nextPendingConnection()->socketOption(QAbstractSocket::LowDelayOption).toInt() != 0);
+}
+
 TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it opens",
           "[remote][limits]")
 {
