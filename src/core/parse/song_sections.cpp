@@ -150,7 +150,6 @@ void SongBuilder::begin(std::string_view type, int number)
 {
     end();
     open_ = Section{std::string(type), number > 0 ? clamp_verse_number(number) : 0, {}};
-    open_explicit_number_ = number > 0;
 }
 
 void SongBuilder::line(std::string markup)
@@ -160,7 +159,6 @@ void SongBuilder::line(std::string markup)
     }
     if (!open_) {
         open_ = Section{"Verse", 0, {}};
-        open_explicit_number_ = false;
     }
     open_->lines.push_back(std::move(markup));
 }
@@ -186,19 +184,19 @@ void SongBuilder::end()
     if (section.lines.empty()) {
         // A heading alone repeats the section it names.
         const auto named = std::find_if(sections_.begin(), sections_.end(), [&](const Section& s) {
-            return same_type(s) && (!open_explicit_number_ || s.number == section.number);
+            return same_type(s) && (section.number == 0 || s.number == section.number);
         });
         if (named != sections_.end()) {
-            order_.push_back(code_of(*named));
+            order_.push_back(verse_code_from_label(named->type, named->number));
         }
         return;
     }
     const auto same = std::find_if(sections_.begin(), sections_.end(), [&](const Section& s) {
         return same_type(s) && s.lines == section.lines
-            && (!open_explicit_number_ || s.number == section.number);
+            && (section.number == 0 || s.number == section.number);
     });
     if (same != sections_.end()) {
-        order_.push_back(code_of(*same));
+        order_.push_back(verse_code_from_label(same->type, same->number));
         return;
     }
     const auto numbered = [&](int number) {
@@ -216,7 +214,7 @@ void SongBuilder::end()
         std::ranges::move(section.lines, std::back_inserter(last->lines));
         return;
     }
-    order_.push_back(code_of(section));
+    order_.push_back(verse_code_from_label(section.type, section.number));
     sections_.push_back(std::move(section));
 }
 
@@ -245,11 +243,6 @@ SongBuilder::Result SongBuilder::finish()
     }
     out.verse_order = util::join(order_, " ");
     return out;
-}
-
-std::string SongBuilder::code_of(const Section& section) const
-{
-    return verse_code_from_label(section.type, section.number);
 }
 
 void fill_verse_order(std::string& lyrics, std::string& verse_order)
@@ -453,18 +446,12 @@ CcliFooter read_ccli_footer(const std::vector<std::string_view>& lines)
             in_copyright = false;
             continue;
         }
-        if (is_copyright_line(line)) {
-            in_copyright = true;
+        in_copyright = in_copyright || is_copyright_line(line);
+        if (in_copyright || authors_seen) {
             copyright.push_back(line);
-            continue;
-        }
-        if (in_copyright) {
-            copyright.push_back(line);
-        } else if (!authors_seen) {
+        } else {
             out.authors = split_names(line, line.find('|') == std::string_view::npos);
             authors_seen = true;
-        } else {
-            copyright.push_back(line);
         }
     }
     out.copyright = util::join(copyright, "; ");
