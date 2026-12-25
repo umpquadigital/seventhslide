@@ -1,6 +1,6 @@
 #pragma once
 
-// What plays a signage machine's program on its screens (IPlayer): one show
+// What plays a signage machine's program on its screens: one show
 // (app::ShowEngine) set up from the edition alone, its schedule played as Run
 // schedule plays it (app::SchedulePlayer), its outputs sent where the
 // edition says this machine sends them.
@@ -18,10 +18,12 @@
 //
 // Seam: Qt Gui (the output host), the app's show.
 
-#include "seventhslide/machine/machine.hpp"
+#include "seventhslide/signage/edition.hpp"
 
 #include "live_receiver.hpp"
 #include "web_renderer.hpp"
+
+#include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <map>
@@ -51,7 +53,7 @@ namespace seventhslide::machine {
 [[nodiscard]] std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
                                                                 const std::map<std::string, nlohmann::json>& sources);
 
-class Player final : public IPlayer {
+class Player final {
 public:
     /// How web pages are drawn and live sources received.
     struct Factories {
@@ -65,11 +67,14 @@ public:
            audio::AudioEngine& audio,
            render::OutputWindowHost& host,
            Factories factories);
-    ~Player() override;
+    ~Player();
 
-    [[nodiscard]] std::string play(const signage::EditionContent& content,
-                                   const std::filesystem::path& media) override;
-    void stop() override;
+    /// Play ``content``, its files under the media folder ``media``, in
+    /// place of what plays. Empty when it plays; else why not, in words for
+    /// the editor that sent it.
+    [[nodiscard]] std::string play(const signage::EditionContent& content, const std::filesystem::path& media);
+    /// Play nothing: its screens show black.
+    void stop();
 
     /// The show playing; null for none.
     [[nodiscard]] app::ShowEngine* engine() noexcept;

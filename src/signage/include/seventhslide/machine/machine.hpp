@@ -22,7 +22,7 @@
 // its own member list (``Peer::stands``). An edition all here is read
 // from its parts, its files laid out for it by their names in the library
 // (hard links to the folder by digest), and handed to what plays it
-// (``IPlayer``). What it plays is kept (``active.json``), and played again
+// (``Player``). What it plays is kept (``active.json``), and played again
 // when it starts, before it goes on with a Send it had not done as it said
 // when it ended (``EditionsIn::resume``); how it went is in its status.
 //
@@ -96,6 +96,8 @@
 
 namespace seventhslide::machine {
 
+class Player;
+
 /// The name a machine's control socket is made from, where its data folder's
 /// path is too long for one (``link::local_control_name``).
 inline constexpr std::string_view k_control_prefix = "seventhslide-signage";
@@ -108,23 +110,6 @@ inline constexpr int k_progress_ms = 1000;
 inline constexpr int k_play_again_ms = 5 * 60 * 1000;
 /// The shortest PIN taken.
 inline constexpr std::size_t k_shortest_pin = 4;
-
-/// What plays the machine's programs on its screens (``Player``).
-class IPlayer {
-public:
-    IPlayer() = default;
-    virtual ~IPlayer() = default;
-    IPlayer(const IPlayer&) = delete;
-    IPlayer& operator=(const IPlayer&) = delete;
-
-    /// Play ``content``, its files under the media folder ``media``, in
-    /// place of what plays. Empty when it plays; else why not, in words for
-    /// the editor that sent it.
-    [[nodiscard]] virtual std::string play(const signage::EditionContent& content,
-                                           const std::filesystem::path& media) = 0;
-    /// Play nothing: its screens show black.
-    virtual void stop() = 0;
-};
 
 /// The program a machine plays, as it was sent.
 struct Playing {
@@ -173,7 +158,7 @@ struct MachineOptions {
     std::vector<std::string> cannot;
     /// What plays its programs; none plays nothing, and a program sent is
     /// kept as if it played.
-    IPlayer* player = nullptr;
+    Player* player = nullptr;
     /// How it updates itself: ``kept`` and ``busy`` are the machine's own.
     MachineUpdater::Options updates;
     /// How often a library that could not be read is tried again.
