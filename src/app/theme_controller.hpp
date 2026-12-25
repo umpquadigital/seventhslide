@@ -91,7 +91,8 @@ public:
     /// painted or saved. Each is asked; the one with the theme open answers.
     void add_designer(const ElementDraftSource* designer);
 
-    /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``).
+    /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
+    /// by name (``db::name_collator``).
     /// Each map: id, name, tags, createdAt (not the style: ``theme_map`` has it).
     Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind);
     /// The one theme of ``list`` whose id is ``theme_id``, as ``list`` gives

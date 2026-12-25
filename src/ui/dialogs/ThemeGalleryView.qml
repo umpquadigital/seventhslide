@@ -6,11 +6,10 @@ import QtQuick.Controls
 import SeventhSlide
 import "../js/ThemeGallery.js" as ThemeGallery
 
-// A scrolling gallery of theme cards, by name: a search field fused with a
+// A scrolling gallery of theme cards: a search field fused with a
 // tag button (TagFilterMenu, then defaults only) over a dark well of
 // same-size cards, each a preview over its name. The Output window's theme
-// library pages and the theme picker both show this; ThemeGallery.js holds
-// the browsing rules.
+// library pages and the theme picker both show this.
 //
 // The view owns how the owner's themes are browsed (query, tags narrowed to,
 // its menus). The owner supplies the themes and the category defaults and owns
@@ -26,7 +25,7 @@ Item {
 
     /// The show whose outputs' themes it shows.
     required property ShowConsole show
-    /// ``show.themes.list(outputName, kind)``.
+    /// ``show.themes.list(outputName, kind)``, by name.
     property var themes: []
     /// ``show.themes.categoryDefaults(outputName)``: marks the defaults a
     /// card holds (``defaultSlots``) on it.
@@ -132,12 +131,14 @@ Item {
     readonly property var _defaultIds: view.defaultSlots.map(function (slot) {
         return String(((view.defaults[slot.category] || {})[slot.field]) || "")
     })
-    readonly property var matches: ThemeGallery.filterAndSort(view.themes, {
-        query: view.searchText,
-        filterTags: view.filterTags,
-        defaultsOnly: view.defaultsOnly,
-        defaultIds: view._defaultIds,
-        tagsOf: view.tagsOf
+    /// The themes the search, the tags and the defaults let through, in the
+    /// order they come: a search finds a theme by its name or a tag.
+    readonly property var matches: view.themes.filter(function (theme) {
+        if (view.defaultsOnly && !view._defaultIds.includes(theme.id))
+            return false
+        const tags = view.tagsOf(theme)
+        return view.filterTags.every(tag => tags.includes(tag))
+                && [String(theme.name)].concat(tags).some(text => SearchText.matches(text, view.searchText))
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
                                  ? view.inheritTiles.map(function (tile) {

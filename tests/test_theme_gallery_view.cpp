@@ -93,16 +93,19 @@ struct GalleryWindow {
 
 }  // namespace
 
-TEST_CASE("Theme gallery view narrows and orders the owner's themes", "[ui][gallery]")
+TEST_CASE("Theme gallery view narrows the owner's themes and keeps their order", "[ui][gallery]")
 {
     GalleryWindow g;
-    CHECK(g.ids("matches") == QStringLiteral("b,a,c"));
-    CHECK(g.ids("items") == QStringLiteral("b,a,c"));
+    CHECK(g.ids("matches") == QStringLiteral("a,b,c"));
+    CHECK(g.ids("items") == QStringLiteral("a,b,c"));
 
     // Part of a tag, in any case, with spaces around it.
     g.view->setProperty("searchText", QStringLiteral(" STAG "));
     CHECK(g.ids("matches") == QStringLiteral("a"));
     CHECK(g.view->property("filtered").toBool());
+    // A name by the library's search rule: accents and case aside.
+    g.view->setProperty("searchText", QStringLiteral("\u00c0LPH"));
+    CHECK(g.ids("matches") == QStringLiteral("b"));
 
     g.view->setProperty("searchText", QString());
     g.view->setProperty("defaultsOnly", true);
@@ -119,11 +122,11 @@ TEST_CASE("Theme gallery view leads the unfiltered list with the Inherit tiles",
         return QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("caption"), id}};
     };
     g.view->setProperty("inheritTiles", QVariantList{tile(QString())});
-    CHECK(g.ids("items") == QStringLiteral(",b,a,c"));
+    CHECK(g.ids("items") == QStringLiteral(",a,b,c"));
     // Each tile picks its own id, in the order given.
     g.view->setProperty("inheritTiles",
                         QVariantList{tile(QString()), tile(QStringLiteral("@above"))});
-    CHECK(g.ids("items") == QStringLiteral(",@above,b,a,c"));
+    CHECK(g.ids("items") == QStringLiteral(",@above,a,b,c"));
 
     // A search hides it: it is not a match for anything.
     g.view->setProperty("searchText", QStringLiteral("a"));
@@ -166,7 +169,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     seventhslide::test::click(window, centre_of(live));
     QTest::qWait(30);
     CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("live")});
-    CHECK(g.ids("matches") == QStringLiteral("b,a"));
+    CHECK(g.ids("matches") == QStringLiteral("a,b"));
     CHECK(g.view->property("menuOpen").toBool());
     auto* chips = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips")));
     REQUIRE(chips != nullptr);
@@ -204,7 +207,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("stage")});
     REQUIRE(QMetaObject::invokeMethod(g.view, "reset"));
     CHECK(g.view->property("filterTags").toStringList().isEmpty());
-    CHECK(g.ids("matches") == QStringLiteral("b,a,c"));
+    CHECK(g.ids("matches") == QStringLiteral("a,b,c"));
 
     // A tag no theme carries any more is no longer narrowed to.
     toggle("stage");
