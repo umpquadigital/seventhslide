@@ -39,8 +39,9 @@ Item {
         case "theme": return "themes"
         case "output": return "display"
         case "profile": return "sliders"
-        case "song": return "song"
-        case "freeform": return "freeform"
+        case "song":
+        case "freeform":
+            return ContentTypes.of(use.kind).icon
         case "service": {
             const type = String(use.type)
             if (type === "divider")

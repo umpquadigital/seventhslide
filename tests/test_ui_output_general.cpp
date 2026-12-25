@@ -508,7 +508,7 @@ TEST_CASE("Each theme library's page in the output window has its own content's 
     // A text theme's library has the icon its content has in the library.
     CHECK(icons == std::vector<std::pair<std::string, std::string>>{
                        {"general", "settings"},
-                       {"song", "song"},
+                       {"song", "tile/song"},
                        {"bible", "bible"},
                        {"media", "video"},
                        {"bg", "image"},

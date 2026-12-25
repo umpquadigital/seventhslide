@@ -90,7 +90,9 @@ ModalWindow {
         // output previewed here only has none of. A text theme's library has
         // its content's icon (ContentTypes); Media's is the video one,
         // Backgrounds keeping the picture.
-        readonly property var kindIcons: ({ song: "song", bible: "bible", media: "video", bg: "image" })
+        readonly property var kindIcons: ({ song: ContentTypes.of("song").icon,
+                                            bible: ContentTypes.of("bible").icon,
+                                            media: "video", bg: "image" })
         pages: [{ id: "general", label: qsTr("General"), icon: "settings" }]
                .concat(outputEditState.themeKinds.map(function (k) {
                    return { id: k.kind, label: k.label, icon: modalBox.kindIcons[k.kind] }

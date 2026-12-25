@@ -17,15 +17,15 @@ function tableNames() {
 /** Each glyph name the client uses, with where. */
 function clientNames() {
   const used = [];
-  for (const m of read('src/remote/web/index.html').matchAll(/#ic-([\w]+)/g)) {
+  for (const m of read('src/remote/web/index.html').matchAll(/#ic-([\w/]+)/g)) {
     used.push({ name: m[1], where: 'index.html' });
   }
   for (const { file, text } of clientFiles('js')) {
-    for (const m of text.matchAll(/\b(?:glyph|thumbBox|arrowButton)\(\s*'(\w+)'/g)) {
+    for (const m of text.matchAll(/\b(?:glyph|thumbBox|arrowButton)\(\s*'([\w/]+)'/g)) {
       used.push({ name: m[1], where: file });
     }
     for (const block of text.matchAll(/_GLYPHS?\s*=\s*\{([^}]*)\}/g)) {
-      for (const m of block[1].matchAll(/:\s*'(\w+)'/g)) used.push({ name: m[1], where: file });
+      for (const m of block[1].matchAll(/:\s*'([\w/]+)'/g)) used.push({ name: m[1], where: file });
     }
   }
   return used;

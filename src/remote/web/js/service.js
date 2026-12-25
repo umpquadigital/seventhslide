@@ -12,7 +12,7 @@ const rundown = { selected: '' };
 
 // Each item type's glyph, as the console's rundown draws it.
 const TYPE_GLYPH = {
-  song: 'song',
+  song: 'tile/song',
   bible: 'bible',
   video: 'video',
   audio: 'audio',
