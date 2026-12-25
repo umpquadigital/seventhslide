@@ -76,6 +76,11 @@ public:
     /// finishes it (see preview_job.hpp). GUI thread.
     [[nodiscard]] PreviewJob prepare_library_thumb(qint64 freeform_id, const QSize& size);
 
+    /// Changes, in this run, whenever the thumbs of items that did not change
+    /// themselves may: with the outputs, their themes, a picture that arrived
+    /// and the library's fonts.
+    [[nodiscard]] std::string thumbs_revision() const;
+
     /// Times the browser has been built with a library open (tests).
     [[nodiscard]] std::uint64_t browser_builds() const noexcept { return browser_builds_; }
 

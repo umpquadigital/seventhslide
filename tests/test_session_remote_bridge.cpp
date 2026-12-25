@@ -1466,6 +1466,48 @@ TEST_CASE("Bridge: a stale Freeform tile is painted and stored on the worker",
     CHECK(std::filesystem::exists(tile));
 }
 
+TEST_CASE("Bridge: a Freeform item's revision changes when its picture does", "[app][remote][bridge]")
+{
+    MemoryFacade facade;
+    facade.set_outputs({make_output("Main")});
+    Remote bridge{facade};
+    seventhslide::model::FreeformItem item;
+    item.name = "Notices";
+    item.document = seventhslide::freeform::make_document("Notices", {"out-Main"}).to_json();
+    item.id = facade.freeform_repo()->create_item(item);
+
+    const auto revision = [&] {
+        return bridge.library_page({.kind = "freeform"})["rows"][0]["revision"].get<std::string>();
+    };
+    const auto first = revision();
+    CHECK(revision() == first);
+    item.name = "Notices this week";
+    facade.freeform_repo()->update_item(item);
+    CHECK(revision() == first);
+
+    // Its first slide edited.
+    auto doc = seventhslide::freeform::make_document("Notices", {"out-Main"});
+    doc.decks[0].slides[0].background.kind = seventhslide::freeform::SlideBackgroundKind::Color;
+    doc.decks[0].slides[0].background.color = "#336699";
+    item.document = doc.to_json();
+    facade.freeform_repo()->update_item(item);
+    const auto edited = revision();
+    CHECK(edited != first);
+
+    // Drawn for another output.
+    doc.decks[0].output_id = "out-Lobby";
+    item.document = doc.to_json();
+    facade.freeform_repo()->update_item(item);
+    const auto moved = revision();
+    CHECK(moved != edited);
+
+    // The outputs changed.
+    auto output = make_output("Main");
+    output.canvas_width = 1024;
+    facade.set_outputs({output});
+    CHECK(revision() != moved);
+}
+
 TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][remote][bridge]")
 {
     // Each command, with ids, names and indexes that match nothing.

@@ -429,7 +429,8 @@ function songRow(row) {
 
 function freeformRow(row) {
   return makeRow({
-    thumb: thumbBox('freeform', `/api/v1/thumbs/freeform/${row.id}?width=160`),
+    thumb: thumbBox('freeform',
+      `/api/v1/thumbs/freeform/${row.id}?width=160&revision=${state.boot}-${encodeURIComponent(row.revision)}`),
     title: row.name,
     key: `freeform:${row.id}`,
     activate: () => send('freeform.play', { freeform: row.id }),

@@ -34,6 +34,19 @@ test('a deck plays as its slides, and a slide clicked goes live', async ({ remot
   await observer.waitFor((s) => s.program.line === 1, 'the second slide live');
 });
 
+test('an item whose picture changed is asked for anew', async ({ remote }) => {
+  await remote.page.route(/\/api\/v1\/library\/freeform\?/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const row of body.rows) row.revision = 'edited & new';
+    await route.fulfill({ response, json: body });
+  });
+  await remote.showLibrary('Songs');
+  await remote.showLibrary('Freeform');
+  await expect(remote.libraryRow('Welcome').locator('img'))
+    .toHaveAttribute('src', /\?width=160&revision=[^&]+-edited%20%26%20new$/);
+});
+
 test('each deck\'s slides are its own pictures', async ({ remote }) => {
   // Slide 1 of one deck is another picture from slide 1 of the next.
   await remote.libraryRow('Three slides').dblclick();
@@ -52,6 +65,11 @@ test('each deck\'s slides are its own pictures', async ({ remote }) => {
 const busy = { status: 503, headers: { 'Retry-After': '1' }, contentType: 'application/json',
   body: '{"error":"busy","code":"busy"}' };
 
+/** The path of a library row's picture, without the revision it is asked for with. */
+async function picturePath(row) {
+  return (await row.locator('img').getAttribute('src')).split('?')[0];
+}
+
 test('a slide the server was too busy to draw is asked for again', async ({ remote }) => {
   const asked = [];
   await remote.page.route(/\/api\/v1\/thumbs\/output\/.*[?&]slide=1&/, (route) => {
@@ -67,9 +85,9 @@ test('a slide the server was too busy to draw is asked for again', async ({ remo
 
 test('an item\'s picture the server was too busy to draw is asked for again', async ({ remote }) => {
   // Shown again from the start, with Welcome's picture turned away once.
-  const welcome = await remote.libraryRow('Welcome').locator('img').getAttribute('src');
+  const welcome = await picturePath(remote.libraryRow('Welcome'));
   const asked = [];
-  await remote.page.route((url) => url.pathname + url.search === welcome, (route) => {
+  await remote.page.route((url) => url.pathname === welcome, (route) => {
     asked.push(route.request().url());
     return asked.length === 1 ? route.fulfill(busy) : route.fallback();
   });
@@ -81,8 +99,8 @@ test('an item\'s picture the server was too busy to draw is asked for again', as
 });
 
 test('an item\'s picture refused twice leaves its glyph', async ({ remote }) => {
-  const welcome = await remote.libraryRow('Welcome').locator('img').getAttribute('src');
-  await remote.page.route((url) => url.pathname + url.search === welcome,
+  const welcome = await picturePath(remote.libraryRow('Welcome'));
+  await remote.page.route((url) => url.pathname === welcome,
     (route) => route.fulfill(busy));
   await remote.page.reload();
   await remote.waitForSnapshot();
