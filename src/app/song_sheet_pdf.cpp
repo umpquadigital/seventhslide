@@ -260,11 +260,7 @@ private:
         std::vector<Row> rows;
         const double room = right() - words_left();
         for (const auto& line : section.lines) {
-            auto wrapped = layout::wrap_chord_line(line, lyric_, chord_style(), measure_, room);
-            if (wrapped.rows.empty()) {
-                wrapped.line = line;
-                wrapped.rows.push_back({0, line.items.size()});
-            }
+            const auto wrapped = layout::wrap_chord_line(line, lyric_, chord_style(), measure_, room);
             for (const auto& run : wrapped.rows) {
                 Row row;
                 row.items = layout::chord_line_part(wrapped.line, run);
