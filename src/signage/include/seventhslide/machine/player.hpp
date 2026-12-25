@@ -10,9 +10,8 @@
 // library's fonts it names, and this machine's destinations and sources.
 // Its files are the edition's, laid out by their names in the library, so a
 // picture is found where the library keeps it. An entry is ready when every
-// file and font it uses is there, and a live source when this machine shows
-// something for it: the source set for it here, or an NDI source or a stream
-// itself (``signage/plan.hpp``). A live entry plays the source set for it.
+// file and font it uses is there, and a live source when ``as_played_here``
+// has something to show for it.
 //
 // A new program takes the place of the one playing, all at once. With none,
 // its screens show black.

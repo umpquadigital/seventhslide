@@ -26,14 +26,12 @@
 // when it starts, before it goes on with a Send it had not done as it said
 // when it ended (``EditionsIn::resume``); how it went is in its status.
 //
-// It updates itself from SeventhSlide's releases on GitHub, on a release
-// channel of its own (``MachineUpdater``), whatever the computers of its
-// library run. Update Now, how its updates are set and when to check for one
-// are an editor's to say (``Peer::update_asked``, ``update_settings_set``,
-// ``update_check_asked``), the first from its own network alone, whatever
-// protocol that editor speaks. While an update is installed it plays
-// nothing; installed, the program ends, for the service that keeps it
-// running to start the new one, which plays what this one did.
+// It updates itself (``MachineUpdater``). Update Now, how its updates are set
+// and when to check for one are an editor's to say (``Peer::update_asked``,
+// ``update_settings_set``, ``update_check_asked``), the first from its own
+// network alone, whatever protocol that editor speaks. While an update is
+// installed it plays nothing; installed, the program ends, for the service
+// that keeps it running to start the new one, which plays what this one did.
 //
 // Its data folder holds:
 //

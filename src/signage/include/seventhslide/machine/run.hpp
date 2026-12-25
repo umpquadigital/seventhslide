@@ -1,22 +1,13 @@
 #pragma once
 
 // ``seventhslide --signage ...``: where ``main`` goes when asked for a signage
-// machine (``--signage`` as the first argument), after the steps every renderer needs and
-// before the operator window exists. Without a command it makes a
-// ``QGuiApplication`` and runs the machine with its screens; ``join``,
+// machine (``--signage`` as the first argument), after the steps every
+// renderer needs and before the operator window exists. Without a command it
+// makes a ``QGuiApplication`` and runs the machine with its screens; ``join``,
 // ``status``, ``leave`` and ``quit`` ask the one running with the same data
-// folder, over its control socket, under a ``QCoreApplication``. ``quit``
-// waits until that process has ended: what a service stopping it runs.
-//
-//   seventhslide --signage [--data DIR] [--port N] [--name NAME]
-//   seventhslide --signage join CODE [--data DIR]
-//   seventhslide --signage status [--data DIR]
-//   seventhslide --signage leave [--data DIR]
-//   seventhslide --signage quit [--data DIR]
-//
-// Its data folder is ``--data``, else ``signage-machine`` in this user's
-// SeventhSlide folder: never the operator's own, whose libraries are another
-// computer's say.
+// folder (``--data``, which they take too), over its control socket, under a
+// ``QCoreApplication``. ``quit`` waits until that process has ended: what a
+// service stopping it runs.
 //
 // Seam: Qt Gui, Qt Qml.
 
@@ -43,7 +34,9 @@ struct SignageCommandLine {
 /// in words for the person typing, for what is not a command line.
 [[nodiscard]] SignageCommandLine read_signage_command_line(const std::vector<std::string>& args);
 
-/// The folder a machine keeps its data in, as the command line says.
+/// The folder a machine keeps its data in: ``--data``, else
+/// ``signage-machine`` in this user's SeventhSlide folder, never the
+/// operator's own, whose libraries are another computer's say.
 [[nodiscard]] std::filesystem::path signage_data_folder(const SignageCommandLine& cl);
 
 /// The exit status: 0 for done, 1 for not done (why is printed), 2 for a
