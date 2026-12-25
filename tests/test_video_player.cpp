@@ -32,6 +32,7 @@ TEST_CASE("format_video_countdown counts down with a minus sign", "[media]")
 {
     REQUIRE(format_video_countdown(10.0, 70.0) == "-01:00");
     REQUIRE(format_video_countdown(65.0, 70.0) == "-00:05");
+    REQUIRE(format_video_countdown(70.0, 70.0) == "00:00");
     REQUIRE(format_video_countdown(0.0, 0.0).empty());
     REQUIRE(format_video_countdown(5.0, -1.0).empty());
     // A file that claims an endless length: the most a clock holds.

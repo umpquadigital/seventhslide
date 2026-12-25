@@ -39,11 +39,7 @@ std::string format_video_countdown(double position_sec, double duration_sec)
     const int minutes = total / 60;
     const int seconds = total % 60;
     char buf[16];
-    if (delta < 0.0) {
-        std::snprintf(buf, sizeof(buf), "-%02d:%02d", minutes, seconds);
-    } else {
-        std::snprintf(buf, sizeof(buf), "%02d:%02d", minutes, seconds);
-    }
+    std::snprintf(buf, sizeof(buf), "%s%02d:%02d", delta < 0.0 ? "-" : "", minutes, seconds);
     return std::string(buf);
 }
 
