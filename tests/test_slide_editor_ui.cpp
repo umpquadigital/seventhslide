@@ -2614,6 +2614,48 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     CHECK(w.selection().value(QStringLiteral("x")).toInt() > 400);
 }
 
+// The words typed are kept first, for Undo to bring back with the box; a
+// picture that waited for the typing to end lands after it, and stays.
+TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Delete typed in");
+    const auto box = w.add_text(QStringLiteral("Words"));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("More words")));
+
+    SECTION("undone, it is back as it was typed")
+    {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        CHECK_FALSE(w.state->property("textEditing").toBool());
+        CHECK(w.objects()->canvasObjects().isEmpty());
+        CHECK(w.state->property("errorText").toString().isEmpty());
+        REQUIRE(w.objects()->undo().isEmpty());
+        CHECK(w.canvas_object(box).value(QStringLiteral("text")).toString() == QStringLiteral("More words"));
+    }
+    SECTION("a locked box stays, and is still typed in")
+    {
+        REQUIRE(w.objects()->setLocked(true).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        CHECK(w.objects()->canvasObjects().size() == 1);
+        CHECK(w.state->property("textEditing").toBool());
+        CHECK_FALSE(w.state->property("errorText").toString().isEmpty());
+    }
+    SECTION("with a picture waiting")
+    {
+        const QVariantMap entry{{QStringLiteral("use"), QStringLiteral("object")},
+                                {QStringLiteral("slideId"), w.edit()->slides()->currentId()},
+                                {QStringLiteral("objectId"), QString()}};
+        REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
+                                          Q_ARG(QVariant, entry), Q_ARG(QVariant, QStringLiteral("late.png"))));
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonDelete"), "clicked"));
+        CHECK_FALSE(w.state->property("textEditing").toBool());
+        REQUIRE(w.objects()->canvasObjects().size() == 1);
+        CHECK(w.objects()->canvasObjects().front().toMap().value(QStringLiteral("type")).toString()
+              == QStringLiteral("image"));
+    }
+}
+
 // The footer's Cancel asks before unsaved work goes, as Escape does.
 TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
 {

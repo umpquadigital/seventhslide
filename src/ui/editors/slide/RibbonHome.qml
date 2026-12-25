@@ -287,7 +287,16 @@ Row {
                 objectName: "ribbonDelete"
                 icon: "trash"
                 hint: qsTr("Delete")
-                onClicked: tab.dialog.report(tab.objects.deleteSelected())
+                // The words typed are kept first, so Undo brings them back with
+                // the box. The typing ends once the box is gone: ended before,
+                // it would select a picture that waits for it, and that would
+                // be deleted.
+                onClicked: {
+                    if (tab.dialog.textEditing)
+                        tab.dialog.commitEditLines()
+                    if (tab.dialog.report(tab.objects.deleteSelected()))
+                        tab.dialog.endTextEdit(false)
+                }
             }
         ]
     }
