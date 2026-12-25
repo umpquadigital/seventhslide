@@ -127,9 +127,8 @@ REPLY_WHAT = re.compile(r'(?:"error"\s*(?:,|\]\s*=)|\b(?:failure|refused)\s*\()\
 
 
 def reply_problems(rel: str, text: str) -> list[str]:
-    lines = text.split("\n")
-    ns = [line_of(text, m.start()) for m in REPLY_WHAT.finditer(blank(text, strings=False))]
-    return [f"{rel}:{n}: {lines[n - 1].strip()} (what() is for the log: message_for_people)" for n in ns]
+    return [f"{problem_at(rel, text, m.start())} (what() is for the log: message_for_people)"
+            for m in REPLY_WHAT.finditer(blank(text, strings=False))]
 
 
 # --- refusals ---------------------------------------------------------------

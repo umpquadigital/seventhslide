@@ -81,8 +81,6 @@ def rename(font, family, style, typographic, weight):
 
 def subset_options():
     options = subset.Options()
-    options.name_IDs = ["*"]
-    options.name_languages = ["*"]
     options.layout_features = ["*"]
     options.notdef_outline = True
     return options
