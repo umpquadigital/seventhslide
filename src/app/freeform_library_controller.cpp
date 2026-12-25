@@ -512,14 +512,10 @@ bool FreeformLibraryController::reorder_items(std::optional<std::int64_t> folder
 
 std::optional<nlohmann::json> FreeformLibraryController::item_data(qint64 freeform_id) const
 {
-    if (!repo_ || freeform_id < 0) {
-        return std::nullopt;
+    if (const auto item = repo_ ? repo_->get_item(freeform_id) : std::nullopt) {
+        return model::freeform_item_data(*item);
     }
-    const auto item = repo_->get_item(freeform_id);
-    if (!item) {
-        return std::nullopt;
-    }
-    return model::freeform_item_data(*item);
+    return std::nullopt;
 }
 
 std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 folder_id) const

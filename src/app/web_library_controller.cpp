@@ -46,31 +46,9 @@ WebLibraryController::WebLibraryController(const OpenLibrary& library, QObject* 
         return root.empty() || !repo_ ? std::filesystem::path() : media_thumbs_dir(root) / "web";
     })
 {
-    // One rebuild for however many thumbnails land before it runs.
-    connect(&thumbs_, &WebThumbs::made, this, [this] {
-        if (thumbs_posted_) {
-            return;
-        }
-        thumbs_posted_ = true;
-        QMetaObject::invokeMethod(
-            this,
-            [this] {
-                thumbs_posted_ = false;
-                rebuild_browser();
-            },
+    // Queued: ``made`` comes before WebThumbs has let go of the page it drew.
+    connect(&thumbs_, &WebThumbs::made, this, &WebLibraryController::rebuild_browser,
             Qt::QueuedConnection);
-    });
-}
-
-WebLibraryController::~WebLibraryController()
-{
-    // Renderers go before the session and library they were made for.
-    thumbs_.stop();
-}
-
-void WebLibraryController::set_renderer_factory(const WebRendererFactory& factory)
-{
-    thumbs_.set_factory(factory);
 }
 
 void WebLibraryController::attach(db::Database& db)
@@ -199,14 +177,10 @@ try {
 
 std::optional<nlohmann::json> WebLibraryController::item_data(qint64 page_id) const
 {
-    if (!repo_ || page_id < 0) {
-        return std::nullopt;
+    if (const auto page = repo_ ? repo_->get_item(page_id) : std::nullopt) {
+        return model::web_item_data(*page);
     }
-    const auto page = repo_->get_item(page_id);
-    if (!page) {
-        return std::nullopt;
-    }
-    return model::web_item_data(*page);
+    return std::nullopt;
 }
 
 std::vector<nlohmann::json> WebLibraryController::folder_items_data(qint64 folder_id) const

@@ -698,7 +698,7 @@ void SessionFacade::set_audience_outputs_enabled(bool on)
 
 void SessionFacade::set_web_renderer_factory(WebRendererFactory factory)
 {
-    web_library_->set_renderer_factory(factory);
+    web_library_->thumbs().set_factory(factory);
     resources_.set_web_renderer_factory(std::move(factory));
     for (auto* show : shows()) {
         show->engine().follow_factories();

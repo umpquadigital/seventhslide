@@ -12,7 +12,6 @@
 #include "folder_library.hpp"
 #include "library_models.hpp"
 #include "qml_ids.hpp"
-#include "web_renderer.hpp"
 #include "web_thumbs.hpp"
 
 #include <seventhslide/db/database.hpp>
@@ -48,10 +47,7 @@ class WebLibraryController : public FolderLibrary {
 public:
     /// The pages' thumbnails are kept in ``library``'s thumbs folder.
     explicit WebLibraryController(const OpenLibrary& library, QObject* parent = nullptr);
-    ~WebLibraryController() override;
 
-    /// How pages are drawn for their thumbnails.
-    void set_renderer_factory(const WebRendererFactory& factory);
     [[nodiscard]] WebThumbs& thumbs() noexcept { return thumbs_; }
 
     void attach(db::Database& db);
@@ -104,8 +100,6 @@ private:
     db::Database* db_ = nullptr;
     std::unique_ptr<db::WebPageRepository> repo_;
     WebThumbs thumbs_;
-    /// A rebuild for new thumbnails is queued.
-    bool thumbs_posted_ = false;
 };
 
 } // namespace seventhslide::app
