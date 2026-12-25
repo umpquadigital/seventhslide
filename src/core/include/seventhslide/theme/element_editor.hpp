@@ -102,10 +102,6 @@ private:
     }
     [[nodiscard]] std::optional<ElementContext> here() const noexcept { return ctx_; }
     [[nodiscard]] geom::CanvasSize canvas() const noexcept { return doc_.elements.canvas; }
-    [[nodiscard]] static freeform::EditResult writable() noexcept
-    {
-        return freeform::EditResult::success();
-    }
     /// A context holds at most as many elements as a stored theme keeps
     /// (``k_max_elements``); a theme without elements is always within it.
     [[nodiscard]] freeform::EditResult within_limits() const;

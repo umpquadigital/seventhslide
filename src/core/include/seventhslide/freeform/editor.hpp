@@ -210,7 +210,6 @@ private:
     [[nodiscard]] std::optional<SlidePlace> here() const;
     /// Canvas of the deck being edited.
     [[nodiscard]] geom::CanvasSize canvas() const { return current_canvas(doc_); }
-    [[nodiscard]] static EditResult writable() noexcept { return EditResult::success(); }
     /// ``limits_refusal`` of the document: an edit never takes it past what
     /// a stored document may hold.
     [[nodiscard]] EditResult within_limits() const;
@@ -225,8 +224,7 @@ private:
     /// ``commit_here`` with ``fn(slide)`` on the current slide; refused with none.
     template <class Fn>
     [[nodiscard]] EditResult edit_slide(Fn&& fn);
-    /// ``commit_document`` with ``fn(doc, index)`` on the selected cue; refused
-    /// with none.
+    /// ``commit`` with ``fn(doc, index)`` on the selected cue; refused with none.
     template <class Fn>
     [[nodiscard]] EditResult edit_cue(Fn&& fn);
 

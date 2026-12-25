@@ -25,7 +25,7 @@ EditResult Editor::edit_cue(Fn&& fn)
         return EditResult::fail("no cue selected");
     }
     const int index = cue_index_;
-    return commit_document([&](Document& doc) { return fn(doc, index); });
+    return commit([&](Document& doc) { return fn(doc, index); });
 }
 
 EditResult Editor::set_linked_style(std::string markup)
@@ -183,7 +183,7 @@ EditResult Editor::set_field(std::string name, std::string value)
     if (is_live_token(doc_, name)) {
         return EditResult::fail(std::string(k_live_token_taken));
     }
-    return commit_document([&](Document& doc) {
+    return commit([&](Document& doc) {
         doc.fields[std::move(name)] = std::move(value);
         return EditResult::success();
     });
@@ -200,7 +200,7 @@ EditResult Editor::add_field(std::string name)
     if (is_live_token(doc_, name)) {
         return EditResult::fail(std::string(k_live_token_taken));
     }
-    return commit_document([&](Document& doc) {
+    return commit([&](Document& doc) {
         doc.fields[std::move(name)] = std::string{};
         return EditResult::success();
     });
@@ -220,7 +220,7 @@ EditResult Editor::rename_field(std::string from, std::string to)
     if (is_live_token(doc_, to)) {
         return EditResult::fail(std::string(k_live_token_taken));
     }
-    return commit_document([&](Document& doc) {
+    return commit([&](Document& doc) {
         std::string value;
         const auto it = doc.fields.find(from);
         if (it != doc.fields.end()) {
@@ -238,7 +238,7 @@ EditResult Editor::delete_field(std::string name)
     if (!is_valid_field_name(name)) {
         return EditResult::fail("invalid field name");
     }
-    return commit_document([&](Document& doc) {
+    return commit([&](Document& doc) {
         doc.fields.erase(name);
         rewrite_field_token(doc, name, {});
         return EditResult::success();
@@ -247,7 +247,7 @@ EditResult Editor::delete_field(std::string name)
 
 EditResult Editor::set_line_control(bool on, bool flatten)
 {
-    const auto r = commit_document([&](Document& doc) {
+    const auto r = commit([&](Document& doc) {
         return freeform::set_line_control(doc, on, flatten, output_id_);
     });
     if (r) {
@@ -262,7 +262,7 @@ EditResult Editor::insert_cue(std::string text)
 {
     const int at = cue_index_ < 0 ? static_cast<int>(doc_.cues.size()) : cue_index_ + 1;
     const auto r =
-        commit_document([&](Document& doc) { return freeform::insert_cue(doc, at, std::move(text)); });
+        commit([&](Document& doc) { return freeform::insert_cue(doc, at, std::move(text)); });
     if (r) {
         select_cue(at);
     }
