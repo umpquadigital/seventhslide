@@ -4,7 +4,6 @@
 #include "seventhslide/freeform/editor.hpp"
 
 #include "seventhslide/freeform/object_properties.hpp"
-#include "seventhslide/layout/background_fill.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -48,31 +47,11 @@ EditResult Editor::set_slide_background(SlideBackground background)
     if (!current_slide()) {
         return EditResult::fail("unknown slide");
     }
-    switch (background.kind) {
-    case SlideBackgroundKind::None:
-        background = {};
-        break;
-    case SlideBackgroundKind::Color:
-        background.image.clear();
-        background.video.clear();
-        if (background.color.empty()) {
-            background.color = layout::k_default_fill_color;
-        }
-        break;
-    case SlideBackgroundKind::Image:
-        background.color.clear();
-        background.video.clear();
-        if (background.image.empty()) {
-            return EditResult::fail("image filename required");
-        }
-        break;
-    case SlideBackgroundKind::Video:
-        background.color.clear();
-        background.image.clear();
-        if (background.video.empty()) {
-            return EditResult::fail("video filename required");
-        }
-        break;
+    if (background.kind == SlideBackgroundKind::Image && background.image.empty()) {
+        return EditResult::fail("image filename required");
+    }
+    if (background.kind == SlideBackgroundKind::Video && background.video.empty()) {
+        return EditResult::fail("video filename required");
     }
     return edit_slide([&](Slide& slide) {
         slide.background = std::move(background);

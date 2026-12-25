@@ -120,7 +120,8 @@ public:
     [[nodiscard]] EditResult set_cue_linked(bool on);
     [[nodiscard]] EditResult set_show_upcoming(bool on);
 
-    /// The current slide's background: None, a colour, a picture or a video.
+    /// The current slide's background, stored as given: the caller fills in only
+    /// what its kind has. A picture or a video without its file is refused.
     /// A background theme is not linked; it is copied in with
     /// ``set_background_of``.
     [[nodiscard]] EditResult set_slide_background(SlideBackground background);
