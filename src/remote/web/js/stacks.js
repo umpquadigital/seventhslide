@@ -57,8 +57,7 @@ let stackOverflow = [];
 
 /// Decide which stacks get a tab and which go behind "+N more". The fit reads
 /// the strip's width and stack order only, never focus, so focusing a tab
-/// restyles it without moving anything. Tab widths already reserve their
-/// semibold names, so no focus state can change the result.
+/// restyles it without moving anything.
 function layoutStackTabs() {
   const strip = $('stackStrip');
   const more = $('stackMore');
