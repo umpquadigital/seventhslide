@@ -1567,6 +1567,22 @@ TEST_CASE("Syncing waits while something is live, when the operator wants that",
     CHECK_FALSE(laptop.sync->link().paused());
 }
 
+TEST_CASE("A service changed elsewhere leaves what is live here, with no pause during services", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    REQUIRE(laptop.sync->setPauseDuringServices(false).isEmpty());
+    auto& show = laptop.facade.library_show();
+    REQUIRE(show.rundown()->openService(std::stoll(laptop.text("SELECT id FROM services"))));
+    REQUIRE(show.live()->selectServiceItem(0, true));
+
+    church.db().exec("INSERT INTO service_items (service_id, order_num, item_type) "
+                     "SELECT id, 5, 'divider' FROM services");
+    REQUIRE(wait_until([&] { return show.rundown()->items()->rowCount() == 2; }));
+    CHECK(show.live()->current_title() == QStringLiteral("Amazing Grace"));
+    CHECK(show.live()->service_item_index() == 0);
+}
+
 TEST_CASE("The bar's Collaboration button has a dot for a message not read, even after a restart", "[syncapp]")
 {
     Joined pair;

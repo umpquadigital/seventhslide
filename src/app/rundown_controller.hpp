@@ -101,6 +101,10 @@ public:
     /// Service ``service_id`` changed in the library (its name, theme picks
     /// or audio fades): when it is the one open, what shows them follows.
     void service_changed(std::int64_t service_id);
+    /// A sync may have changed the open service, now ``service_id`` (one taken
+    /// out and brought back has another id): its rows, name, theme picks and
+    /// audio fades are read again. What is live, or cued, stays as it was sent.
+    void service_synced(std::int64_t service_id);
     /// What holds the open rundown changed (its name, theme picks or audio
     /// fades): what shows them follows.
     void follow_header();
@@ -188,7 +192,8 @@ public:
 
 signals:
     void nameChanged();
-    /// A rundown opened or closed: a service, or a schedule.
+    /// A rundown opened or closed (a service, or a schedule), or the service
+    /// open has another id (``service_synced``).
     void serviceOpened();
     /// The rundown or what is live around it changed: the application
     /// reloads what follows it and repaints (ShowConsole::after_mutation).

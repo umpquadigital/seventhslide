@@ -69,6 +69,57 @@ TEST_CASE_METHOD(LibraryOpen, "The rundown open is found again when its service 
     CHECK(facade.service_repo()->list_items(service + k_returned_by).size() == 1);
 }
 
+TEST_CASE_METHOD(LibraryOpen, "What is live from the rundown stays when a sync changes its service",
+                 "[app][library][sync]")
+{
+    const auto song = insert_song(facade, "Doxology", "---[Verse:1]---\nPraise God\nPraise Him\n");
+    const auto service = facade.library()->createService(QStringLiteral("Sunday"));
+    REQUIRE(service > 0);
+    auto& show = facade.library_show();
+    auto& rundown = *show.rundown();
+    REQUIRE(add_song(rundown, song));
+    const auto live_item = facade.service_repo()->list_items(service).front().item_id.value();
+    REQUIRE(show.live()->selectServiceItem(0, true));
+    REQUIRE(show.program()->jumpToLine(1));
+
+    auto& services = *facade.service_repo();
+    int row = 0;  // the live song's now; -1 for none
+    int rows = 1;
+    SECTION("a row added above it, and the service renamed")
+    {
+        (void)services.add_item(service, seventhslide::model::k_item_type_divider, {{"title", "Welcome"}}, 0);
+        services.rename_service(service, "Sunday morning");
+        after_sync(facade, {"services", "service_items"});
+        CHECK(rundown.name() == QStringLiteral("Sunday morning"));
+        row = 1;
+        rows = 2;
+    }
+    SECTION("its own row deleted")
+    {
+        REQUIRE(services.remove_item(live_item));
+        after_sync(facade, {"service_items"});
+        row = -1;
+        rows = 0;
+    }
+    SECTION("the service deleted")
+    {
+        (void)take_records(db(), {{"services", service}});
+        after_sync(facade, {"services", "service_items"});
+    }
+    SECTION("the service taken out and brought back under another id")
+    {
+        const auto taken = take_records(db(), {{"services", service}, {"service_items", live_item}});
+        bring_back(db(), taken);
+        after_sync(facade, {"services", "service_items"});
+        CHECK(rundown.serviceId() == service + k_returned_by);
+        row = -1;
+    }
+    CHECK(show.live()->current_title() == QStringLiteral("Doxology"));
+    CHECK(show.program()->lineCursor() == 1);
+    CHECK(show.live()->service_item_index() == row);
+    CHECK(rundown.items()->rowCount() == rows);
+}
+
 TEST_CASE_METHOD(LibraryOpen, "The folder shown is found again when it comes back", "[app][library][sync]")
 {
     auto& web = *facade.webLibrary();

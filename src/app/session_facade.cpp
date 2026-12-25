@@ -1092,7 +1092,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         library_->refresh_services();
         // The rundown open, as it is now (unless it went).
         if (const auto open = library_->open_service_now()) {
-            library_console_->rundown()->openService(*open);
+            library_console_->rundown()->service_synced(*open);
         }
     }
     // A service deleted takes its own timers with it.

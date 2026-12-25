@@ -161,6 +161,26 @@ void RundownController::service_changed(std::int64_t service_id)
     }
 }
 
+void RundownController::service_synced(std::int64_t service_id)
+try {
+    const bool returned = this->service_id() != service_id;
+    if (returned) {
+        auto rows = library_.service_rows(service_id);
+        if (!rows) {
+            return;
+        }
+        rows_ = std::move(rows);
+        session_.set_service_id(service_id);
+    }
+    (void)reload();
+    follow_header();
+    if (returned) {
+        emit serviceOpened();
+    }
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+}
+
 void RundownController::follow_header()
 {
     const auto header = rows_ ? rows_->header() : std::nullopt;

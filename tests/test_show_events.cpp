@@ -678,18 +678,17 @@ TEST_CASE("Feed: the rundown read again unchanged is no rundown.changed", "[app]
     Q_EMIT facade.media()->filesReplaced();
     CHECK(fx.heard.empty());
 
-    // A sync of rows that leaves the open service's as they were: it is
-    // opened again, which clears the stacks, and that is all.
+    // A sync of rows that leaves the open service's as they were: nothing,
+    // and what is live stays.
     show.live()->play_song(song("Opening", 2), Land::Live, fx.main);
     CHECK(fx.told() == Said{"item.live main"});
     seventhslide::sync::Changed changed;
     changed.add_all("service_items");
     facade.reload_after_sync(changed);
-    CHECK(fx.told() == Said{"stack.cleared main program"});
+    CHECK(fx.heard.empty());
 
-    // The open service opened again by a command: the same.
-    show.live()->play_song(song("Opening", 2), Land::Live, fx.main);
-    CHECK(fx.told() == Said{"item.live main"});
+    // The open service opened again by a command clears the stacks, and that
+    // is all.
     REQUIRE(fx.run(Command::ServiceOpen, {{"service", record_uid(facade, "services", sunday)}}));
     CHECK(fx.told() == Said{"stack.cleared main program"});
 }
