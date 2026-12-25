@@ -95,8 +95,6 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
-
 using seventhslide::app::SessionFacade;
 using seventhslide::app::finish_preview;
 using seventhslide::model::OutputConfig;
@@ -126,6 +124,14 @@ void report(const char* what, double ms)
 void report_us(const char* what, double ms)
 {
     std::printf("  %-44s %9.3f us\n", what, ms * 1000.0);
+}
+
+/// Saves a test_pattern of ``w`` by ``h`` as the picture ``name`` of the media
+/// folder ``root``.
+void save_pattern(const std::filesystem::path& root, const char* name, int w, int h)
+{
+    std::filesystem::create_directories(root / "images");
+    REQUIRE(test_pattern(w, h).save(QString::fromStdString((root / "images" / name).string())));
 }
 
 /// ``pres`` composited over black at ``size``, into ``target``.
@@ -458,9 +464,8 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    REQUIRE(test_pattern(1280, 720).save(QString::fromStdString((root.path / "images" / "bg.png").string())));
-    REQUIRE(test_pattern(1600, 1067).save(QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_pattern(root.path, "bg.png", 1280, 720);
+    save_pattern(root.path, "photo.png", 1600, 1067);
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
 
@@ -529,19 +534,14 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    REQUIRE(test_pattern(1280, 720).save(QString::fromStdString((root.path / "images" / "bg.png").string())));
-    REQUIRE(test_pattern(1600, 1067).save(QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_pattern(root.path, "bg.png", 1280, 720);
+    save_pattern(root.path, "photo.png", 1600, 1067);
 
     auto video = seventhslide::test::full_slide(measurer);
     video.background.type = seventhslide::layout::BackgroundType::Video;
     video.background.video = "/static/videos/motion.mp4";
     // Two video frames taken in turn, so every frame is a new picture.
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-    const QImage motion[2] = {test_pattern(1920, 1080), test_pattern(1920, 1080).flipped(Qt::Vertical)};
-#else
-    const QImage motion[2] = {test_pattern(1920, 1080), test_pattern(1920, 1080).mirrored()};
-#endif
+    const QImage motion[2] = {test_pattern(1920, 1080), test_pattern(1920, 1080).rgbSwapped()};
     int tick = 0;
 
     seventhslide::render::ScenePresenter presenter;
@@ -798,8 +798,7 @@ TEST_CASE("bench: background image cache", "[.bench]")
     // is not retained for, from the GUI and render threads.
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    REQUIRE(test_pattern(1600, 1067).save(QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_pattern(root.path, "photo.png", 1600, 1067);
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
     REQUIRE(!images.get("/static/images/photo.png").isNull());
@@ -1018,8 +1017,8 @@ TEST_CASE("bench: library refresh", "[.bench]")
     }
 
     std::printf("\nlibrary (300 songs, 300 images in 20 folders, 60 Freeform items)\n");
-    report("refreshLibrary()", ms_per_call(10, [&] { facade.refresh_library(); }));
-    report("refreshSongs()", ms_per_call(10, [&] { facade.library()->refresh_songs(); }));
+    report("refresh_library()", ms_per_call(10, [&] { facade.refresh_library(); }));
+    report("refresh_songs()", ms_per_call(10, [&] { facade.library()->refresh_songs(); }));
     const QStringList queries{QStringLiteral("s"), QStringLiteral("so"), QStringLiteral("son"),
                               QStringLiteral("song 1"), QString()};
     int keystroke = 0;
@@ -1038,11 +1037,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
     std::printf("\nwindow thread load\n");
 
     // Encoders: the first look opens every candidate.
-    {
-        const auto start = std::chrono::steady_clock::now();
-        seventhslide::stream::probe_encoders();
-        report("first encoder probe", ms_since(start));
-    }
+    report("first encoder probe", ms_per_call(1, [] { seventhslide::stream::probe_encoders(); }));
 
     // Songs: a large church library's worth.
     {
@@ -1239,7 +1234,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
 
     edit->beginGesture();
     double x = 100;
-    report("drag move: setGeometry", ms_per_call(200, [&] {
+    report("drag move: setGeometries", ms_per_call(200, [&] {
                edit->setGeometries(seventhslide::test::geometry(first, x += 1, 200, 400, 200));
            }));
     report("  + reading objects (what the stage binding does)", ms_per_call(200, [&] {
@@ -1249,11 +1244,11 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
            }));
     edit->endGesture();
 
-    report("live-preview tick: updateThemeDraftPreview", ms_per_call(50, [&] {
+    report("live-preview tick: update_draft_preview", ms_per_call(50, [&] {
                facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                               QStringLiteral("song"), style, QString());
            }));
-    report("  + render_theme_draft_preview (the raster QML asks for)", ms_per_call(50, [&] {
+    report("  + prepare_preview and finish_preview (the raster QML asks for)", ms_per_call(50, [&] {
                facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                               QStringLiteral("song"), style, QString());
                REQUIRE(!finish_preview(
@@ -1345,7 +1340,7 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
     report("keyboard nudge", ms_per_call(100, [&] {
                REQUIRE(edit->nudge((++n % 2) ? 1.0 : -1.0, 0.0).isEmpty());
            }));
-    report("ribbon setGeometry", ms_per_call(100, [&] {
+    report("ribbon setGeometries", ms_per_call(100, [&] {
                REQUIRE(edit->setGeometries(seventhslide::test::geometry(id, 100 + (++n % 7), 100, 600, 200))
                            .isEmpty());
            }));
@@ -1358,7 +1353,7 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
     report("align left (for scale)", ms_per_call(100, [&] {
                REQUIRE(edit->setGeometries(seventhslide::test::geometry(id, 300, 100, 600, 200))
                            .isEmpty());
-               REQUIRE(edit->align(CanvasAlignQml::Left).isEmpty());
+               REQUIRE(edit->align(seventhslide::app::CanvasAlignQml::Left).isEmpty());
            }));
 }
 
@@ -1476,13 +1471,13 @@ TEST_CASE("bench: theme edits", "[.bench]")
 
     std::printf("\ntheme edits (3 outputs, 60 text themes each)\n");
     int n = 0;
-    report("updateTheme() (persist + rebuild)", ms_per_call(20, [&] {
+    report("update_theme() (persist + rebuild)", ms_per_call(20, [&] {
                const auto err = facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
                                                    id, QStringLiteral("Renamed %1").arg(++n),
                                                    nlohmann::json::object(), QString(), false);
                REQUIRE(err.isEmpty());
            }));
-    report("listThemes()",
+    report("themes()->list()",
            ms_per_call(50, [&] { (void)facade.library_show().themes()->list(QStringLiteral("Main"),
                                                          QStringLiteral("song")); }));
 }
@@ -1691,9 +1686,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    REQUIRE(test_pattern(1600, 1067).save(
-        QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_pattern(root.path, "photo.png", 1600, 1067);
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
     const QSize sizes[] = {QSize(1920, 1080), QSize(3840, 2160)};
@@ -2164,13 +2157,10 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
     for (const char* name : {"bg.png", "bg0.png", "bg1.png"}) {
-        REQUIRE(test_pattern(1280, 720).save(
-            QString::fromStdString((root.path / "images" / name).string())));
+        save_pattern(root.path, name, 1280, 720);
     }
-    REQUIRE(test_pattern(1600, 1067).save(
-        QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_pattern(root.path, "photo.png", 1600, 1067);
 
     struct Sent {
         QSize size;
@@ -2242,14 +2232,11 @@ TEST_CASE("bench: transition frames", "[.bench]")
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
     for (const char* name : {"bg.png", "bg0.png", "bg1.png"}) {
-        REQUIRE(test_pattern(1280, 720).save(
-            QString::fromStdString((root.path / "images" / name).string())));
+        save_pattern(root.path, name, 1280, 720);
     }
     for (const char* name : {"photo.png", "photo0.png", "photo1.png"}) {
-        REQUIRE(test_pattern(1600, 1067).save(
-            QString::fromStdString((root.path / "images" / name).string())));
+        save_pattern(root.path, name, 1600, 1067);
     }
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
