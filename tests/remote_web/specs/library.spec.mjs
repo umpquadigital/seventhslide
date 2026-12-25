@@ -69,7 +69,7 @@ test('a search finds what the console finds: more than one word, and lyrics', as
   // Found by a lyric line, the row shows the line.
   await remote.librarySearch.fill('saved a wretch');
   await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
-  await expect(remote.libraryRows.locator('.row-sub.is-lyric')).toHaveText('That saved a wretch like me');
+  await expect(remote.libraryRows.locator('.row-sub.is-lyric')).toHaveText('“That saved a wretch like me”');
 });
 
 test('a live source shows its still, and its glyph while its picture is lost', async ({ remote }) => {
