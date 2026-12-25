@@ -43,10 +43,8 @@ QString SlideFieldsSession::sanitize(const QString& raw) const
 QString SlideFieldsSession::freshName() const
 {
     std::vector<std::string> taken;
-    if (owner_.freeform_mode()) {
-        for (const auto& row : owner_.freeform_.field_rows()) {
-            taken.push_back(row.name);
-        }
+    for (const auto& row : owner_.freeform_.field_rows()) {
+        taken.push_back(row.name);
     }
     return QString::fromStdString(freeform::fresh_field_name(taken));
 }
@@ -72,9 +70,6 @@ QVariantList SlideFieldsSession::verseTokens()
 
 int SlideFieldsSession::usage(const QString& name) const
 {
-    if (!owner_.freeform_mode()) {
-        return 0;
-    }
     return freeform::count_field_usage(owner_.freeform_.document(), name.toStdString());
 }
 

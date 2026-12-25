@@ -312,6 +312,96 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
     }
 }
 
+TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "[app][slide-edit]")
+{
+    MemoryFacade facade;
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    REQUIRE(edit->slides()->insert().isEmpty());
+    REQUIRE(edit->slides()->setNotes(QStringLiteral("Pause here.")).isEmpty());
+    REQUIRE(edit->slides()->setBackground(QStringLiteral("color"), QStringLiteral("#102030")).isEmpty());
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(edit->fields()->add(QStringLiteral("field-1")).isEmpty());
+    REQUIRE(edit->objects()->setText(edit->objects()->selectedIds().front(), QStringLiteral("{field-1}"),
+                                     false, false, false).isEmpty());
+    REQUIRE(edit->cues()->setLineControl(true).isEmpty());
+    // A second line for the second slide, so either of its two can go.
+    edit->slides()->select(1);
+    REQUIRE(edit->cues()->insert(QStringLiteral("Amazing grace")).isEmpty());
+    const int line = edit->cues()->index();
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    const QString box = edit->objects()->selectedIds().front();
+    REQUIRE(edit->cues()->setLinked(true).isEmpty());
+    REQUIRE(edit->animations()->add(QStringLiteral("fade")).isEmpty());
+    REQUIRE(edit->objects()->insert(QStringLiteral("shape")).isEmpty());
+    REQUIRE(edit->undo().isEmpty());
+    edit->cues()->select(line);
+    edit->objects()->selectObject(box);
+
+    // Everything looked for below is there to begin with.
+    REQUIRE(edit->slides()->count() == 2);
+    REQUIRE(edit->slides()->index() == 1);
+    REQUIRE(edit->slides()->selectedCount() == 1);
+    REQUIRE_FALSE(edit->slides()->currentId().isEmpty());
+    REQUIRE(edit->slides()->notes() == QStringLiteral("Pause here."));
+    REQUIRE_FALSE(edit->slides()->deckOutputs().isEmpty());
+    REQUIRE(edit->slides()->background().value(QStringLiteral("kind")).toString() == QStringLiteral("color"));
+    REQUIRE(edit->cues()->lineControl());
+    REQUIRE(edit->cues()->canDelete());
+    REQUIRE(edit->cues()->current().value(QStringLiteral("text")).toString() == QStringLiteral("Amazing grace"));
+    REQUIRE_FALSE(edit->cues()->linkedEditMarkup().isEmpty());
+    REQUIRE_FALSE(edit->cues()->linkedEditInfo().isEmpty());
+    REQUIRE(edit->animations()->list().size() == 1);
+    REQUIRE(edit->fields()->usage(QStringLiteral("field-1")) == 1);
+    REQUIRE(edit->fields()->freshName() != QStringLiteral("field-1"));
+    REQUIRE(edit->objects()->canvasObjects().size() == 2);
+    REQUIRE(edit->objects()->chordRoom() > 0);
+    REQUIRE(edit->dirty());
+    REQUIRE(edit->canUndo());
+    REQUIRE(edit->canRedo());
+
+    const auto check_no_item = [edit] {
+        CHECK(edit->slides()->count() == 0);
+        CHECK(edit->slides()->index() == 0);
+        CHECK(edit->slides()->selectedCount() == 0);
+        CHECK(edit->slides()->currentId().isEmpty());
+        CHECK(edit->slides()->notes().isEmpty());
+        CHECK(edit->slides()->deckOutputs().isEmpty());
+        CHECK(edit->slides()->background().value(QStringLiteral("kind")).toString() == QStringLiteral("inherit"));
+        CHECK_FALSE(edit->cues()->lineControl());
+        CHECK(edit->cues()->index() == -1);
+        CHECK_FALSE(edit->cues()->canDelete());
+        CHECK(edit->cues()->current().value(QStringLiteral("text")).toString().isEmpty());
+        CHECK(edit->cues()->linkedEditMarkup().isEmpty());
+        CHECK(edit->cues()->linkedEditInfo().isEmpty());
+        CHECK(edit->animations()->list().isEmpty());
+        CHECK(edit->fields()->usage(QStringLiteral("field-1")) == 0);
+        CHECK(edit->fields()->freshName() == QStringLiteral("field-1"));
+        CHECK_FALSE(edit->dirty());
+        CHECK_FALSE(edit->canUndo());
+        CHECK_FALSE(edit->canRedo());
+    };
+    SECTION("a text theme")
+    {
+        open_new_theme(facade, QStringLiteral("song"));
+        check_no_item();
+    }
+    SECTION("a background theme")
+    {
+        open_new_theme(facade, QStringLiteral("bg"));
+        check_no_item();
+        CHECK(edit->objects()->canvasObjects().isEmpty());
+        CHECK(edit->objects()->chordRoom() == 0);
+    }
+    SECTION("nothing")
+    {
+        edit->cancel();
+        check_no_item();
+        CHECK(edit->objects()->canvasObjects().isEmpty());
+        CHECK(edit->objects()->chordRoom() == 0);
+    }
+}
+
 // QML hears documentChanged before any C++ slot, so a binding on ``revision``
 // reads it as the signal goes: it must be counted by then.
 TEST_CASE("A QML binding on the slide editor's revision reads the new count",

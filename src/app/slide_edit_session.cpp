@@ -427,20 +427,17 @@ bool SlideEditSession::active() const
 
 bool SlideEditSession::dirty() const
 {
-    if (freeform_mode()) {
-        return freeform_.dirty();
-    }
-    return theme_mode() && theme_editor_.dirty();
+    return freeform_.dirty() || theme_editor_.dirty();
 }
 
 bool SlideEditSession::canUndo() const
 {
-    return freeform_mode() ? freeform_.can_undo() : theme_mode() && theme_editor_.can_undo();
+    return freeform_.can_undo() || theme_editor_.can_undo();
 }
 
 bool SlideEditSession::canRedo() const
 {
-    return freeform_mode() ? freeform_.can_redo() : theme_mode() && theme_editor_.can_redo();
+    return freeform_.can_redo() || theme_editor_.can_redo();
 }
 
 QString SlideEditSession::name() const

@@ -810,6 +810,9 @@ private:
     ThemeController* themes_;
 
     SlideEditMode mode_ = SlideEditMode::None;
+    /// The editor of each kind of document. ``close_document`` empties both,
+    /// so one the open document does not use reads as nothing open: only what
+    /// writes, or would answer otherwise of an empty document, asks the mode.
     freeform::Editor freeform_;
     theme::Editor theme_editor_;
     qint64 item_id_ = -1;

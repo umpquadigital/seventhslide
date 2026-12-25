@@ -86,7 +86,7 @@ void SlideSlidesSession::selectAll()
 
 int SlideSlidesSession::selectedCount() const
 {
-    if (!owner_.freeform_mode() || owner_.freeform_.slide_count() <= 0) {
+    if (owner_.freeform_.slide_count() <= 0) {
         return 0;
     }
     return owner_.freeform_.slide_range_last() - owner_.freeform_.slide_range_first() + 1;
@@ -165,7 +165,7 @@ QString SlideSlidesSession::setBackgroundTransition(const QString& type, int dur
 
 QString SlideSlidesSession::copyBackgroundTheme(const QString& theme_id)
 {
-    const auto* slide = owner_.freeform_mode() ? owner_.freeform_.current_slide() : nullptr;
+    const auto* slide = owner_.freeform_.current_slide();
     if (slide == nullptr || theme_id.isEmpty()) {
         return tr("There is no slide to copy the background onto.");
     }
@@ -186,9 +186,6 @@ QString SlideSlidesSession::setSlideTransition(const QString& type, int duration
 QStringList SlideSlidesSession::deckOutputs() const
 {
     QStringList out;
-    if (!owner_.freeform_mode()) {
-        return out;
-    }
     const auto& current = owner_.freeform_.output_id();
     const auto& on = owner_.session_->outputs_on();
     for (const auto& oc : owner_.session_->outputs()) {
@@ -203,23 +200,23 @@ QStringList SlideSlidesSession::deckOutputs() const
 
 QString SlideSlidesSession::currentId() const
 {
-    const auto* slide = owner_.freeform_mode() ? owner_.freeform_.current_slide() : nullptr;
+    const auto* slide = owner_.freeform_.current_slide();
     return slide ? QString::fromStdString(slide->id) : QString();
 }
 
 int SlideSlidesSession::index() const
 {
-    return owner_.freeform_mode() ? owner_.freeform_.slide_index() : 0;
+    return owner_.freeform_.slide_index();
 }
 
 int SlideSlidesSession::count() const
 {
-    return owner_.freeform_mode() ? owner_.freeform_.slide_count() : 0;
+    return owner_.freeform_.slide_count();
 }
 
 QString SlideSlidesSession::notes() const
 {
-    const auto* slide = owner_.freeform_mode() ? owner_.freeform_.current_slide() : nullptr;
+    const auto* slide = owner_.freeform_.current_slide();
     return slide ? QString::fromStdString(slide->notes) : QString();
 }
 
@@ -231,13 +228,13 @@ QString SlideSlidesSession::setNotes(const QString& notes)
 QVariantMap SlideSlidesSession::background() const
 {
     QVariantMap m;
-    const auto* bg = owner_.freeform_mode() ? current_slide_background(owner_.freeform_) : nullptr;
+    const auto* bg = current_slide_background(owner_.freeform_);
     m.insert(QStringLiteral("kind"),
              bg ? QString::fromUtf8(freeform::to_string(bg->kind)) : QStringLiteral("inherit"));
     m.insert(QStringLiteral("color"), bg ? QString::fromStdString(bg->color) : QString());
     m.insert(QStringLiteral("image"), bg ? QString::fromStdString(bg->image) : QString());
     m.insert(QStringLiteral("video"), bg ? QString::fromStdString(bg->video) : QString());
-    const auto* slide = owner_.freeform_mode() ? owner_.freeform_.current_slide() : nullptr;
+    const auto* slide = owner_.freeform_.current_slide();
     // Unset is a cut: nothing of a theme's reaches a Freeform.
     const auto tr = slide && slide->background_transition ? *slide->background_transition
                                                           : model::Transition{};
