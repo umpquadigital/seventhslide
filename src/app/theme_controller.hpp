@@ -27,7 +27,6 @@
 
 #include <QtQml/qqmlregistration.h>
 
-#include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QString>
@@ -36,7 +35,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>

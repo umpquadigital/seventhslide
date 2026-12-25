@@ -29,12 +29,15 @@
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
+#include <QImage>
 #include <QMetaObject>
 #include <QPainter>
+#include <QScopeGuard>
 #include <QUrl>
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -710,14 +713,10 @@ QString ThemeController::commit_asset(const QString& output_name,
     // Theme uploads and shared-file copies are one file per batch.
     const auto& file = batch.files.front();
     // Whatever happens below, the staged file does not outlive this call.
-    struct DiscardStaged {
-        std::filesystem::path path;
-        ~DiscardStaged()
-        {
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
-        }
-    } staged{file.staged};
+    auto discard = qScopeGuard([&file] {
+        std::error_code ec;
+        std::filesystem::remove(file.staged, ec);
+    });
     if (!file.error.empty()) {
         return asset_not_imported(file, file.error);
     }
@@ -745,7 +744,7 @@ QString ThemeController::commit_asset(const QString& output_name,
     if (ec) {
         return asset_not_imported(file, import_not_copied());
     }
-    staged.path.clear();
+    discard.dismiss();
     if (drafted != nullptr) {
         *drafted = std::string(theme::k_theme_bg_url_prefix) + filename;
         return {};
