@@ -163,11 +163,7 @@ void list_media(Listing& l, db::MediaKind kind)
     }
     // As the console's browser lists it, search and all.
     const auto listing = db::list_media(*repo, kind, folder.id, l.q.query);
-    for (const auto& child : listing.folders) {
-        if (child.id && l.rows.take()) {
-            l.rows.add_folder(l.ids.uid(table, child.id), child.name);
-        }
-    }
+    add_folders(l, table, listing.folders);
     for (const auto& file : listing.files) {
         if (l.rows.take()) {
             l.rows.add_item({{"filename", file.filename}, {"title", file.title}});

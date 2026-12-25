@@ -824,19 +824,17 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
     if (where == Where::NoStack) {
         return invoke_command(command, a);
     }
+    // A command that works a stack runs on the one it names, and leaves the
+    // client's tab. Every other runs on that tab, which content sent to
+    // another stack takes with it. The console's focus, and every other
+    // client's tab, stay where they were.
+    const bool on_named = !named.empty() && where == Where::Stack;
+    std::string stack = on_named ? named : shown_stack(view);
     CommandResult result = CommandResult::good();
-    // Another stack named: work that one, and leave the client's tab.
-    if (!named.empty() && where == Where::Stack) {
-        std::string stack = named;
-        facade_.library_show().run_in_view(stack, [&] { result = invoke_command(command, a); });
-        return result;
-    }
-    // Everything else runs against the client's tab and leaves the console's
-    // focus, and every other client's tab, where it was. Content sent to
-    // another stack takes this client's tab with it.
-    std::string stack = shown_stack(view);
     facade_.library_show().run_in_view(stack, [&] { result = invoke_command(command, a); });
-    view.stack = std::move(stack);
+    if (!on_named) {
+        view.stack = std::move(stack);
+    }
     return result;
 }
 
@@ -1108,18 +1106,10 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
     if (r.kind == "output") {
         const QString output_id =
             QString::fromStdString(r.name.empty() ? primary_output_id() : r.name);
-        // Take the aspect from the output's own canvas rather than assuming 16:9.
-        int height = r.width * 9 / 16;
-        if (const auto* oc =
-                model::find_output_by_id(facade_.library_show().session().outputs(), output_id.toStdString());
-            oc != nullptr && oc->canvas_width > 0) {
-            height = r.width * oc->canvas_height / oc->canvas_width;
-        }
         // A slide is one of its stack's deck: the stack the request names,
         // else the console's; and of its Program's, unless it names the
         // Preview, whose picture without a slide is its current slide's.
-        const bool named = !r.stack.empty() && facade_.library_show().session().find_stack(r.stack) != nullptr;
-        const TabLens lens(facade_.library_show().session(), named ? r.stack : std::string());
+        const TabLens lens(facade_.library_show().session(), r.stack);
         const auto side =
             r.side == "preview" ? session::StackSide::Preview : session::StackSide::Program;
         int slide = r.slide_index;
@@ -1131,8 +1121,9 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
                                               : nullptr;
             slide = nav != nullptr ? nav->index : 0;
         }
-        return pending(facade_.library_show().outputPreviews()->prepare_output_preview(
-                           output_id, QSize(r.width, height), slide, side),
+        const auto* previews = facade_.library_show().outputPreviews();
+        return pending(previews->prepare_output_preview(
+                           output_id, previews->preview_size(output_id, r.width), slide, side),
                        /*photographic=*/false);
     }
 
