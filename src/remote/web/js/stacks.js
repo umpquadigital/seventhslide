@@ -151,5 +151,5 @@ export function wireStacks() {
   // an orientation flip, the tools growing a chip. Watching the box itself
   // catches all of them, and the fit only toggles what's inside it, so no loop.
   new ResizeObserver(layoutStackTabs).observe($('stackStrip'));
-  wireMenu($('stackMoreBtn'), $('stackMoreMenu'), { onOpen: fillStackMoreMenu });
+  wireMenu($('stackMoreBtn'), $('stackMoreMenu'), fillStackMoreMenu);
 }

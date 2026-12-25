@@ -195,12 +195,10 @@ export function wireController() {
   };
 
   // The Stacks section shows while the strip does.
-  wireMenu($('ctrlSettingsBtn'), $('ctrlDropdown'), {
-    onOpen: () => {
-      $('ctrlMenuStacks').hidden = !stackTabsShown();
-      const stack = focusedEntry();
-      $('menuClearStack').disabled = !(stack && stack.live);
-    },
+  wireMenu($('ctrlSettingsBtn'), $('ctrlDropdown'), () => {
+    $('ctrlMenuStacks').hidden = !stackTabsShown();
+    const stack = focusedEntry();
+    $('menuClearStack').disabled = !(stack && stack.live);
   });
 
   // Clear stack clears what is live on this device's stack.

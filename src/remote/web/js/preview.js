@@ -125,7 +125,7 @@ export function previewKeydown(e) {
 
 export function wirePreview() {
   $('btnTransition').onclick = () => take();
-  wireMenu($('btnTakeMenu'), $('takeMenu'), { onOpen: () => renderFade(fadeMs()) });
+  wireMenu($('btnTakeMenu'), $('takeMenu'), () => renderFade(fadeMs()));
   $('takeCut').onclick = () => take('cut');
   $('takeFade').onclick = () => take('fade');
   $('takeFadeLess').onclick = () => setFade(fadeMs() - FADE_STEP_MS);
