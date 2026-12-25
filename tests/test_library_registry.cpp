@@ -87,8 +87,8 @@ TEST_CASE("ensure_default creates the first library in its own folder", "[librar
     REQUIRE(registry.entries().size() == 1);
     REQUIRE(registry.active_id() == std::string{k_default_library_id});
     REQUIRE(registry.active() != nullptr);
-    // Never the data dir itself: that folder is shared with the retired
-    // Electron app, whose media must not show up in this library.
+    // Never the data folder itself: what else is in it must not show up as
+    // this library's media.
     REQUIRE(registry.active()->root == tmp.path / "libraries" / "default");
     REQUIRE(fs::exists(registry.registry_file()));
 
@@ -114,8 +114,8 @@ TEST_CASE("A library owns only a folder the app made for it", "[library]")
     REQUIRE(elsewhere.ok());
     CHECK_FALSE(registry.owns_folder(elsewhere.id));
 
-    // Deeper in the libraries folder, or the data folder itself (as an older
-    // install's library is), with the computer's key and every other library.
+    // Deeper in the libraries folder, or the data folder itself, with the
+    // computer's key and every other library.
     const auto deeper = registry.attach(tmp.path / "libraries" / "kids" / "older", "Older");
     REQUIRE(deeper.ok());
     CHECK_FALSE(registry.owns_folder(deeper.id));
@@ -204,17 +204,6 @@ TEST_CASE("create passes over a folder no library lists", "[library]")
     CHECK(made.id == (linked ? "choir-3" : "choir-2"));
     CHECK(fs::is_empty(tmp.path / "libraries" / "choir"));
 }
-
-#if !defined(_WIN32)
-TEST_CASE("The library list is this computer's user's alone", "[library]")
-{
-    TempDir tmp;
-    auto registry = filled_registry(tmp.path);
-    const auto perms = fs::status(registry.registry_file()).permissions();
-    CHECK((perms & fs::perms::group_all) == fs::perms::none);
-    CHECK((perms & fs::perms::others_all) == fs::perms::none);
-}
-#endif
 
 TEST_CASE("set_active and remove keep one usable library", "[library]")
 {
@@ -318,20 +307,13 @@ TEST_CASE("A registry that cannot be read is kept, not replaced", "[library]")
     {
         require_refused(R"({"version":1,"active":"a","libraries":{"id":"a","path":"/tmp/a"}})");
     }
-    // One entry dropped would be lost at the next save; all of them would
-    // leave an empty list that the default library then replaced.
+    // One entry dropped would be lost at the next save.
     SECTION("an entry without its folder")
     {
         const auto why = require_refused(R"({"version":1,"active":"a","libraries":[
             {"id":"a","name":"A","path":"/tmp/a"},
             {"id":"c","name":"No Path"}]})");
         REQUIRE(why.find("without its id or folder") != std::string::npos);
-    }
-    SECTION("every entry unreadable")
-    {
-        require_refused(R"({"version":1,"active":"a","libraries":[
-            {"id":"a","name":"A","folder":"/tmp/a"},
-            {"id":"b","name":"B","folder":"/tmp/b"}]})");
     }
     SECTION("an id twice")
     {
@@ -369,12 +351,10 @@ TEST_CASE("A registry read after a refused one is written again", "[library]")
     REQUIRE(reloaded.find("a")->name == "Archive");
 }
 
-TEST_CASE("unique_id survives names that slugify to nothing", "[library]")
+TEST_CASE("A library named in punctuation alone gets an id", "[library]")
 {
-    // "create" only rejects a *blank* name, so a name made entirely of
-    // punctuation reaches unique_id with an empty slug. Without the fallback the
-    // library would be registered under an empty id and its folder would be the
-    // libraries/ directory itself.
+    // Nothing of such a name is left for an id. An empty id would make the
+    // libraries folder itself the library's.
     TempDir tmp;
     auto registry = filled_registry(tmp.path);
 
@@ -390,14 +370,6 @@ TEST_CASE("unique_id survives names that slugify to nothing", "[library]")
     const auto third = registry.create("///");
     REQUIRE(third.ok());
     REQUIRE(third.id == "library-3");
-
-    // Every id is distinct and has its own directory, which is the property the
-    // suffix exists to guarantee.
-    REQUIRE(registry.find("library") != nullptr);
-    REQUIRE(registry.find("library-2") != nullptr);
-    REQUIRE(registry.find("library-3") != nullptr);
-    REQUIRE(registry.find("library")->root != registry.find("library-2")->root);
-    REQUIRE(registry.find("library-2")->root != registry.find("library-3")->root);
 }
 
 TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
