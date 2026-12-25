@@ -235,26 +235,9 @@ QString identity_key(const QString& identity, const QString& bounds, bool shared
 
 QString key_bounds(const QString& key)
 {
-    if (!identity_prefixed(key)) {
-        return {};
-    }
-    const qsizetype at = key.lastIndexOf(QLatin1Char('@'));
-    if (at < 0) {
-        return {};
-    }
-    const QString bounds = key.mid(at + 1);
-    const auto parts = bounds.split(QLatin1Char(','));
-    if (parts.size() != 4) {
-        return {};
-    }
-    for (const QString& part : parts) {
-        bool ok = false;
-        (void)part.toInt(&ok);
-        if (!ok) {
-            return {};
-        }
-    }
-    return bounds;
+    static const QRegularExpression at_end(
+        QStringLiteral("@(-?\\d+,-?\\d+,-?\\d+,-?\\d+)\\z"));
+    return identity_prefixed(key) ? at_end.match(key).captured(1) : QString();
 }
 
 QString key_identity(const QString& key)
@@ -274,27 +257,20 @@ int match_screen_index(const Destination& d, const std::vector<ScreenFacts>& scr
         return i;
     }
     if (const QString identity = key_identity(key); !identity.isEmpty()) {
-        std::vector<int> same;
-        for (std::size_t i = 0; i < screens.size(); ++i) {
-            if (screens[i].identity == identity) {
-                same.push_back(static_cast<int>(i));
-            }
-        }
+        const int first =
+            first_screen(screens, [&](const ScreenFacts& s) { return s.identity == identity; });
         // Its monitor is here, maybe twice: only it will do, so a twin's
         // output never moves onto the other twin's screen.
-        if (!same.empty()) {
-            QString bounds = key_bounds(key);
-            const bool qualified = !bounds.isEmpty();
-            if (!qualified) {
-                bounds = d.bounds;
-            }
-            for (const int i : same) {
-                if (!bounds.isEmpty() && screens[static_cast<std::size_t>(i)].bounds == bounds) {
-                    return i;
-                }
-            }
+        if (first >= 0) {
+            const QString own = key_bounds(key);
+            const QString& bounds = own.isEmpty() ? d.bounds : own;
             // A record that never kept where it was (a signage machine's).
-            return !qualified && bounds.isEmpty() ? same.front() : -1;
+            if (bounds.isEmpty()) {
+                return first;
+            }
+            return first_screen(screens, [&](const ScreenFacts& s) {
+                return s.identity == identity && s.bounds == bounds;
+            });
         }
     }
     if (const QString model = key_model(key); !model.isEmpty()) {
@@ -335,16 +311,17 @@ bool adopt_identity_keys(QVector<Destination>& dests, const std::vector<ScreenFa
     bool changed = false;
     for (Destination& d : dests) {
         const QString identity = key_identity(d.target_key);
-        if (d.kind != DestinationKind::Display || identity.isEmpty()
-            || std::any_of(screens.cbegin(), screens.cend(),
-                           [&d](const ScreenFacts& s) { return s.key == d.target_key; })) {
+        if (d.kind != DestinationKind::Display || identity.isEmpty()) {
             continue;
         }
         const int i = match_screen_index(d, screens);
-        if (i < 0 || screens[static_cast<std::size_t>(i)].identity != identity) {
+        if (i < 0) {
             continue;
         }
         const ScreenFacts& s = screens[static_cast<std::size_t>(i)];
+        if (s.key == d.target_key || s.identity != identity) {
+            continue;
+        }
         d.target_key = s.key;
         d.bounds = s.bounds;
         d.label = s.name;
@@ -430,23 +407,18 @@ QScreen* DeviceCatalog::screen_by_key(const QString& key)
 namespace {
 
 /// The operator's window, to tell its screen from the audience's.
-QPointer<QWindow>& operator_window_ref()
-{
-    static QPointer<QWindow> window;
-    return window;
-}
+QPointer<QWindow> g_operator_window;
 
 }  // namespace
 
 void DeviceCatalog::set_operator_window(QWindow* window)
 {
-    operator_window_ref() = window;
+    g_operator_window = window;
 }
 
 QScreen* DeviceCatalog::operator_screen()
 {
-    QWindow* window = operator_window_ref().data();
-    return window != nullptr ? window->screen() : nullptr;
+    return g_operator_window != nullptr ? g_operator_window->screen() : nullptr;
 }
 
 QScreen* DeviceCatalog::audience_screen()
@@ -541,8 +513,9 @@ DeviceCatalog::Snapshot& DeviceCatalog::snapshot() const
     return *snapshot_;
 }
 
-QString DeviceCatalog::bmd_label_for(const Destination& dest, Snapshot& devices) const
+QString DeviceCatalog::bmd_label_for(const Destination& dest) const
 {
+    Snapshot& devices = snapshot();
     const auto* card = util::find_by(devices.bmd_devices(), dest.target_key, &BmdDeviceInfo::id);
     QString device = card != nullptr ? card->label : QString();
     if (device.isEmpty()) {
@@ -569,7 +542,7 @@ QString DeviceCatalog::target_label(const Destination& d) const
     case DestinationKind::Ndi:
         return d.target_key;
     case DestinationKind::Bmd:
-        return bmd_label_for(d, snapshot());
+        return bmd_label_for(d);
     case DestinationKind::Vcam:
         if (d.target_key.isEmpty()) {
             return d.label;

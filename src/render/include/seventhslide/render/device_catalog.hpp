@@ -112,7 +112,7 @@ private:
      */
     struct Snapshot;
     [[nodiscard]] Snapshot& snapshot() const;
-    [[nodiscard]] QString bmd_label_for(const Destination& dest, Snapshot& devices) const;
+    [[nodiscard]] QString bmd_label_for(const Destination& dest) const;
 
     mutable std::unique_ptr<Snapshot> snapshot_;
     const audio::DeviceWatch* device_watch_ = nullptr;
