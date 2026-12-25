@@ -29,8 +29,8 @@ constexpr qint64 k_look_ms = 60'000;
 
 }  // namespace
 
-SchedulePlayer::SchedulePlayer(ShowEngine& engine, QObject* parent)
-    : QObject(parent), engine_(engine), runner_(engine.session(), engine.advance()), wake_(new QTimer(this))
+SchedulePlayer::SchedulePlayer(ShowEngine& engine)
+    : engine_(engine), runner_(engine.session(), engine.advance()), wake_(new QTimer(this))
 {
     wake_->setSingleShot(true);
     wake_->setTimerType(Qt::PreciseTimer);

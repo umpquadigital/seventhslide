@@ -90,12 +90,8 @@ namespace {
 
 }  // namespace
 
-ScheduleController::ScheduleController(Show show,
-                                       std::string program,
-                                       Sources sources,
-                                       QObject* parent)
-    : QObject(parent)
-    , show_(show)
+ScheduleController::ScheduleController(Show show, std::string program, Sources sources)
+    : show_(show)
     , program_uid_(std::move(program))
     , sources_(std::move(sources))
     , player_(show.engine)

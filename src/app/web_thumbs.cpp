@@ -15,9 +15,8 @@
 
 namespace seventhslide::app {
 
-WebThumbs::WebThumbs(ThumbsDir dir, QObject* parent)
-    : QObject(parent)
-    , dir_(std::move(dir))
+WebThumbs::WebThumbs(ThumbsDir dir)
+    : dir_(std::move(dir))
 {
     settle_.setSingleShot(true);
     give_up_.setSingleShot(true);

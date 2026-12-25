@@ -66,7 +66,7 @@ public:
     /// How long unlocked controls stay unlocked with nothing done.
     static constexpr int k_relock_ms = 5 * 60 * 1000;
 
-    explicit MachineController(Machine& machine, QObject* parent = nullptr);
+    explicit MachineController(Machine& machine);
 
     [[nodiscard]] QString name() const;
     [[nodiscard]] QStringList hosts() const;

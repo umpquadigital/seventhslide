@@ -43,7 +43,7 @@ public:
         SectionStartRole,
     };
 
-    LineMapModel(session::Session& session, session::StackSide side, QObject* parent = nullptr);
+    LineMapModel(session::Session& session, session::StackSide side);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;

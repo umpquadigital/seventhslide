@@ -93,7 +93,7 @@ public:
 
     /// The schedule of the program of uid ``program``, played by ``show``,
     /// whose parts outlive it.
-    ScheduleController(Show show, std::string program, Sources sources, QObject* parent = nullptr);
+    ScheduleController(Show show, std::string program, Sources sources);
 
     [[nodiscard]] ThemeController* themes() const noexcept { return &show_.themes; }
     [[nodiscard]] QVariantMap entries() const { return entries_; }

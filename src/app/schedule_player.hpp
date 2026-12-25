@@ -38,7 +38,7 @@ class SchedulePlayer final : public QObject {
 public:
     /// Plays the rundown of ``engine``'s show, the schedule. ``engine``
     /// outlives it.
-    explicit SchedulePlayer(ShowEngine& engine, QObject* parent = nullptr);
+    explicit SchedulePlayer(ShowEngine& engine);
 
     /// The schedule: ``entries`` (as the rundown has them, by id), their
     /// times read in ``zone``, and the entries ``ready`` to play

@@ -45,9 +45,8 @@ void drop_leading_bytes(model::RichLine& spans, std::size_t bytes)
 
 }  // namespace
 
-LineMapModel::LineMapModel(session::Session& session, session::StackSide side, QObject* parent)
-    : QAbstractListModel(parent)
-    , session_(session)
+LineMapModel::LineMapModel(session::Session& session, session::StackSide side)
+    : session_(session)
     , side_(side)
 {
 }

@@ -52,7 +52,7 @@ std::string could_not_reach(const QString& detail)
 
 }  // namespace
 
-MachineUpdater::MachineUpdater(Options options, QObject* parent) : QObject(parent), options_(std::move(options)), kept_(options_.kept)
+MachineUpdater::MachineUpdater(Options options) : options_(std::move(options)), kept_(options_.kept)
 {
     hashing_.setMaxThreadCount(1);
     if (const auto got = kept_.read(); got.state != library::StoreFileRead::State::Missing) {

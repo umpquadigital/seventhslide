@@ -37,7 +37,7 @@ class MediaThumbWarmer final : public QObject {
     Q_OBJECT
 
 public:
-    explicit MediaThumbWarmer(const OpenLibrary& library, QObject* parent = nullptr);
+    explicit MediaThumbWarmer(const OpenLibrary& library);
     /// Cancels, then waits for the jobs running, so teardown never waits on a
     /// backlog.
     ~MediaThumbWarmer() override;
