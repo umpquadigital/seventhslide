@@ -12,6 +12,7 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
@@ -189,11 +190,20 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     CHECK_FALSE(host.sink_status(id).encoder.isEmpty());
     CHECK(row_of(host, id).value(QStringLiteral("bitrateKbps")).toInt() > 0);
 
-    // Another frame rate starts the stream again, at that.
+    // Another canvas or frame rate starts the stream again, at that.
+    seventhslide::scene::SceneFrame white{
+        .output_id = "out-main", .canvas_width = 640, .canvas_height = 360};
+    white.background.type = seventhslide::layout::BackgroundType::Color;
+    white.background.color = "#ffffff";
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(white));
     REQUIRE(host.set_destination_frame_rate(id, 60));
     seventhslide::test::SrtTestReceiver again;
     REQUIRE(again.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
     CHECK(again.info().frame_rate == 60);
+    CHECK(again.info().width == 640);
+    CHECK(again.info().height == 360);
+    // And the output's picture is on it.
+    CHECK(wait_until([&] { return again.first_picture_luma(5s).value_or(0) > 200; }));
 
     // Another SRT destination waiting on the same port takes it.
     const QString other = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
