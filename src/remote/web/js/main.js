@@ -16,7 +16,7 @@ import {
 } from './controller.js';
 import { wireStacks } from './stacks.js';
 import { wirePreview } from './preview.js';
-import { patchServiceChrome, renderService } from './service.js';
+import { renderService } from './service.js';
 import { loadLibraryIfEmpty, renderLibTabs, wireLibrary } from './library.js';
 import { wireBible } from './bible.js';
 import { menuKeydown, wireMenus } from './menus.js';
@@ -32,7 +32,6 @@ function renderAll() {
 function renderPatched(keys) {
   const any = (...sections) => sections.some((s) => keys.includes(s));
   if (any('rundown', 'stacks')) renderService();
-  else if (any('program')) patchServiceChrome();
   // All but the rundown show in the controller.
   if (keys.some((key) => key !== 'rundown')) renderLive();
   if (any('autoAdvance', 'stacks', 'program')) renderAdvance();

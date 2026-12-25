@@ -68,6 +68,18 @@ test.describe('the rundown', () => {
     expect(remote.commands('rundown.play')).toHaveLength(2);
   });
 
+  test('an item sent once to another stack is not marked there', async ({ app, remote, observer }) => {
+    const item = await observer.itemId('Amazing Grace');
+    await observer.run('rundown.play', { item, stack: app.fixture.secondStack.id });
+    await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
+    await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
+    await expect(remote.serviceRow('Amazing Grace')).not.toHaveClass(/\bplaying\b/);
+
+    // Played from the rundown it goes to its own stack, and is marked.
+    await remote.serviceRow('Amazing Grace').dblclick();
+    await expect(remote.serviceRow('Amazing Grace')).toHaveClass(/\bplaying\b/);
+  });
+
   test('a rundown emptied and opened again has no row selected', async ({ app, remote, observer }) => {
     await remote.serviceRow('Holy Holy Holy').click();
     await remote.openServiceFrom(observer, app.fixture.otherServiceId, 'Good Friday');
