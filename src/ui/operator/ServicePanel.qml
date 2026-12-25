@@ -157,7 +157,7 @@ Rectangle {
     }
 
     function stackName(id) {
-        return Stacks.displayName(Stacks.findById(root.show.stacks.all, id)) || id || ""
+        return Stacks.findById(root.show.stacks.all, id)?.name ?? id
     }
 
     function typeDefaultLabel(itemType) {
@@ -246,9 +246,8 @@ Rectangle {
     property bool libAddServiceAsked: false
     /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
     property string stackDropId: ""
-    readonly property string stackDropName: root.stackDropId.length
-            ? Stacks.displayName(Stacks.findById(root.show.stacks.occupied, root.stackDropId))
-            : ""
+    readonly property string stackDropName:
+        Stacks.findById(root.show.stacks.occupied, root.stackDropId)?.name ?? ""
     /// Some stack has a tab a row could be dropped on.
     readonly property bool stackTabsShown: !!(root.controllerColumn
                                               && root.show.stacks.occupied.length > 0)

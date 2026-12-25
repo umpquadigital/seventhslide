@@ -49,7 +49,7 @@ Item {
     /// can't widen a tab and nudge its neighbours.
     function nameWidth(stack) {
         return Math.min(stripWrap.nameCap,
-                        Math.ceil(tabMetrics.advanceWidth(Stacks.displayName(stack))))
+                        Math.ceil(tabMetrics.advanceWidth(stack.name)))
     }
 
     /// The name, and around it the padding, the 12px icon and the gap before the name.
@@ -106,6 +106,13 @@ Item {
             moreMenu.close()
     }
 
+    // The focused stack's face: its tab's, or "+N more" while it is in there.
+    Gradient {
+        id: lifted
+        GradientStop { position: 0; color: Style.btnNeutralTop }
+        GradientStop { position: 1; color: Style.btnNeutralBot }
+    }
+
     FontMetrics {
         id: tabMetrics
         font.pixelSize: Style.fontSmall
@@ -138,18 +145,12 @@ Item {
                 opacity: modelData.blank ? 0.55 : 1
                 // Focused: neutral button face. Idle: bare until hovered.
                 // Under a drag: the hover face, edged in the accent.
-                gradient: stackTab.active ? tabFace : null
+                gradient: stackTab.active ? lifted : null
                 color: (!stackTab.active && (stackTab.hovered || stackTab.dropTarget))
                        ? Style.ghostHover : "transparent"
                 border.width: 1
                 border.color: stackTab.dropTarget ? Style.accent
                               : (stackTab.active ? Style.btnEdge : "transparent")
-
-                Gradient {
-                    id: tabFace
-                    GradientStop { position: 0; color: Style.btnNeutralTop }
-                    GradientStop { position: 1; color: Style.btnNeutralBot }
-                }
 
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
@@ -172,7 +173,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: stripWrap.nameWidth(stackTab.modelData)
-                        text: Stacks.displayName(stackTab.modelData)
+                        text: stackTab.modelData.name
                         textFormat: Text.PlainText
                         color: stackTab.active ? Style.textStrong
                                : (stackTab.hovered ? Style.textHover : Style.stackTabInk)
@@ -247,17 +248,11 @@ Item {
             width: stripWrap.moreWidth
             height: 26
             radius: Style.btnRadius
-            gradient: moreBtn.lit ? moreFace : null
+            gradient: moreBtn.lit ? lifted : null
             color: (!moreBtn.lit && moreBtn.hovered)
                    ? Style.ghostHover : "transparent"
             border.width: 1
             border.color: moreBtn.lit ? Style.btnEdge : "transparent"
-
-            Gradient {
-                id: moreFace
-                GradientStop { position: 0; color: Style.btnNeutralTop }
-                GradientStop { position: 1; color: Style.btnNeutralBot }
-            }
 
             Row {
                 anchors.centerIn: parent
@@ -325,7 +320,7 @@ Item {
                     delegate: StackMenuRow {
                         id: overflowRow
                         required property var modelData
-                        label: Stacks.displayName(overflowRow.modelData)
+                        label: overflowRow.modelData.name
                         chosen: stripWrap.column.show.stacks.focusedId === overflowRow.modelData.id
                         advancing: stripWrap.column.advancingStackIds.indexOf(overflowRow.modelData.id) >= 0
                         blank: !!overflowRow.modelData.blank

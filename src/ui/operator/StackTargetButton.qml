@@ -23,7 +23,7 @@ Item {
 
     AppButton {
         id: btn
-        hint: root.armedStack ? qsTr("Send to %1").arg(Stacks.displayName(root.armedStack)) : qsTr("Send to")
+        hint: root.armedStack ? qsTr("Send to %1").arg(root.armedStack.name) : qsTr("Send to")
         size: "compact"
         toggled: root.armedId.length > 0
         menuOpen: targetMenu.visible
