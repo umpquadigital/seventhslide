@@ -139,21 +139,55 @@ Item {
                                ? qsTr("Nothing found for “%1”.").arg(panel.dialog.bibleSearchText.trim())
                                : qsTr("Use Import to add a Zefania, OSIS or OpenSong XML file.")
 
-                    delegate: BibleTableRow {
+                    delegate: TableRow {
                         id: bibleRow
                         required property var modelData
-                        name: bibleRow.modelData.name
-                        abbreviation: bibleRow.modelData.abbreviation || ""
-                        on: !!bibleRow.modelData.enabled
+                        readonly property string name: bibleRow.modelData.name
+                        readonly property string abbreviation: bibleRow.modelData.abbreviation
+                        readonly property bool on: bibleRow.modelData.enabled
+                        /// The cell being edited: "", "name" or "abbreviation".
+                        readonly property string editing: panel.editingId === bibleRow.modelData.id
+                                                          ? panel.editingField : ""
                         selected: !!panel.bible && bibleRow.modelData.id === panel.bible.id
-                        editing: panel.editingId === bibleRow.modelData.id ? panel.editingField : ""
-                        abbreviationW: panel.abbreviationW
-                        onW: panel.onW
                         onClicked: panel.dialog.selectBible(bibleRow.modelData.id)
-                        onEditAsked: function (field) { panel.beginEdit(bibleRow.modelData.id, field) }
-                        onEdited: function (field, text) { panel.endEdit(true, text) }
-                        onEditCanceled: panel.endEdit(false, "")
-                        onToggled: panel.dialog.setEnabled(bibleRow.modelData.id, !bibleRow.on)
+                        onDoubleClicked: function (x) {
+                            panel.beginEdit(bibleRow.modelData.id,
+                                            x >= abbreviationCell.x ? "abbreviation" : "name")
+                        }
+
+                        TableTextCell {
+                            Layout.fillWidth: true
+                            text: bibleRow.name
+                            open: bibleRow.editing === "name"
+                            dim: !bibleRow.on
+                            bold: bibleRow.selected
+                            onCommitted: function (text) { panel.endEdit(true, text) }
+                            onCanceled: panel.endEdit(false, "")
+                        }
+                        TableGroove {}
+                        TableTextCell {
+                            id: abbreviationCell
+                            Layout.preferredWidth: panel.abbreviationW
+                            text: bibleRow.abbreviation
+                            open: bibleRow.editing === "abbreviation"
+                            dim: !bibleRow.on
+                            maxLength: 12
+                            ink: Style.textSoft
+                            onCommitted: function (text) { panel.endEdit(true, text) }
+                            onCanceled: panel.endEdit(false, "")
+                        }
+                        TableGroove {}
+                        Item {
+                            Layout.preferredWidth: panel.onW
+                            Layout.fillHeight: true
+                            ToggleSwitch {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: bibleRow.on
+                                onToggled: panel.dialog.setEnabled(bibleRow.modelData.id, !bibleRow.on)
+                            }
+                        }
                     }
                 }
             }

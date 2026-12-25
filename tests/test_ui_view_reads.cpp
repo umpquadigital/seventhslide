@@ -2692,11 +2692,11 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     call(state, "setEnabled", id, false);
     REQUIRE(wait_until(
         [&] {
-            const auto shown_rows = visible_qml_items_of(sheet, "BibleTableRow");
+            const auto shown_rows = visible_qml_items_of(sheet, "TableRow");
             return shown_rows.size() == 1 && !shown_rows.front()->property("on").toBool();
         },
         5000));
-    const auto rows = visible_qml_items_of(sheet, "BibleTableRow");
+    const auto rows = visible_qml_items_of(sheet, "TableRow");
     REQUIRE(rows.size() == 1);
     CHECK_FALSE(rows.front()->property("on").toBool());
     CHECK_FALSE(facade.bible_repo()->get(lib.bible)->enabled);
@@ -2723,20 +2723,20 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     REQUIRE(wait_until(
-        [&] { return visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "BibleTableRow").size() == 2; },
+        [&] { return visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "TableRow").size() == 2; },
         5000));
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
     auto* sheet = qobject_cast<QQuickItem*>(settings);
 
     const auto names = [&]() {
         QStringList out;
-        for (auto* item : visible_qml_items_of(sheet, "BibleTableRow")) {
+        for (auto* item : visible_qml_items_of(sheet, "TableRow")) {
             out << item->property("name").toString();
         }
         return out;
     };
     const auto row = [&](const QString& name) -> QQuickItem* {
-        for (auto* item : visible_qml_items_of(sheet, "BibleTableRow")) {
+        for (auto* item : visible_qml_items_of(sheet, "TableRow")) {
             if (item->property("name").toString() == name) {
                 return item;
             }
