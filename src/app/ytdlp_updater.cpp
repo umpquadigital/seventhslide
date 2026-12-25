@@ -31,6 +31,21 @@ const QString k_checked_key = QStringLiteral("tools/ytdlpChecked");
 const QString k_newer_key = QStringLiteral("tools/ytdlpNewer");
 const QString k_newer_version_key = QStringLiteral("tools/ytdlpNewerVersion");
 
+/// Keep what a check found: a newer build (``digest``, ``version``), or none
+/// (both empty).
+void remember(const std::string& digest, const QString& version)
+{
+    QSettings settings;
+    settings.setValue(k_checked_key, QDateTime::currentDateTimeUtc());
+    if (digest.empty()) {
+        settings.remove(k_newer_key);
+        settings.remove(k_newer_version_key);
+    } else {
+        settings.setValue(k_newer_key, QString::fromStdString(digest));
+        settings.setValue(k_newer_version_key, version);
+    }
+}
+
 /// The release's tag in an address that /releases/latest/download/ leads
 /// to: /<owner>/<repo>/releases/download/<tag>/<file>.
 QString release_tag(const QUrl& url)
@@ -111,19 +126,6 @@ void YtdlpUpdater::setAutoCheck(bool on)
 QDateTime YtdlpUpdater::lastChecked() const
 {
     return QSettings().value(k_checked_key).toDateTime();
-}
-
-void YtdlpUpdater::remember(const std::string& digest, const QString& version)
-{
-    QSettings settings;
-    settings.setValue(k_checked_key, QDateTime::currentDateTimeUtc());
-    if (digest.empty()) {
-        settings.remove(k_newer_key);
-        settings.remove(k_newer_version_key);
-    } else {
-        settings.setValue(k_newer_key, QString::fromStdString(digest));
-        settings.setValue(k_newer_version_key, version);
-    }
 }
 
 QUrl YtdlpUpdater::url_of(const QString& name) const
