@@ -75,12 +75,13 @@ AppDialog {
     readonly property bool keepsPicture: root.makesVideo && root.videoCodec === "copy"
     /// The source is known to have no sound.
     readonly property bool silent: root.single && !root.probing && root.probe.hasAudio === false
-    /// The codecs it is made with: ``auto`` for the format's own, and another
-    /// where that cannot be made and Automatic stands for it.
-    readonly property string madeVideoCodec: root.videoCodec === "auto"
-        ? ConvertText.automaticVideoCodec(root.format, root.missingEncoders) : root.videoCodec
-    readonly property string madeAudioCodec: root.audioCodec === "auto"
-        ? ConvertText.automaticAudioCodec(root.format, root.missingEncoders) : root.audioCodec
+    /// What Automatic stands for: ``auto`` for the format's own codec, or the
+    /// codec made where that cannot be.
+    readonly property string automaticVideo: ConvertText.automaticVideoCodec(root.format, root.missingEncoders)
+    readonly property string automaticAudio: ConvertText.automaticAudioCodec(root.format, root.missingEncoders)
+    /// The codecs it is made with.
+    readonly property string madeVideoCodec: root.videoCodec === "auto" ? root.automaticVideo : root.videoCodec
+    readonly property string madeAudioCodec: root.audioCodec === "auto" ? root.automaticAudio : root.audioCodec
     /// The sound's bit rate matters: a lossy codec, chosen or the format's
     /// own.
     readonly property bool soundIsLossy: ConvertText.soundIsLossy(root.format, root.madeAudioCodec)
@@ -101,7 +102,6 @@ AppDialog {
 
     /// Both answers are in: the menus hold only what can be made.
     readonly property bool settled: !root.probing && !root.readingEncoders
-    readonly property bool choiceOffered: root.isOffered()
     /// Why nothing can be converted; empty when something can, or before it
     /// is known.
     readonly property string refusal: {
@@ -135,8 +135,7 @@ AppDialog {
                                                              root.first.filename, root.choice,
                                                              root.probe,
                                                              root.replaceOriginal && root.sameKind)
-    readonly property string autoName: root.autoTitle.length >= root.extension.length
-                                       && root.autoTitle.endsWith(root.extension)
+    readonly property string autoName: root.autoTitle.endsWith(root.extension)
                                        ? root.autoTitle.slice(0, root.autoTitle.length
                                                                  - root.extension.length)
                                        : root.autoTitle
@@ -278,10 +277,8 @@ AppDialog {
         for (const h of ConvertText.heights) {
             if (root.sourceShort > 0 && h >= root.sourceShort)
                 continue
-            let label = qsTr("%1p").arg(h)
-            if (root.kind === "image")
-                label = ConvertText.scaledSize(h, root.probe) || qsTr("%1p").arg(h)
-            out.push({ value: h, label: label })
+            const size = root.kind === "image" ? ConvertText.scaledSize(h, root.probe) : ""
+            out.push({ value: h, label: size || qsTr("%1p").arg(h) })
         }
         out.push({ value: -1, label: qsTr("Custom…") })
         return out
@@ -311,12 +308,6 @@ AppDialog {
         return out
     }
 
-    /// ``keys`` as a codec menu's options; ``automatic`` is what Automatic
-    /// stands for, named where it is not the format's own.
-    function codecOptions(keys, automatic) {
-        return ConvertText.codecOptions(keys, automatic)
-    }
-
     title: {
         const many = root.sources.length
         if (root.kind === "video")
@@ -328,7 +319,7 @@ AppDialog {
     cardWidth: Style.modalWideW
     acceptLabel: qsTr("Convert")
     acceptEnabled: root.settled && !root.probeError.length && !root.refusal.length
-                   && root.choiceOffered && root.extension.length > 0
+                   && root.isOffered() && root.extension.length > 0
                    && (!root.single || root.shownName.trim().length > 0)
                    && (!root.customSize || root.customHeight >= 16)
     onAccepted: root.convertRequested(root.choice, root.replaceOriginal && root.sameKind,
@@ -636,9 +627,7 @@ AppDialog {
             visible: root.advanced && root.makesVideo
             label: qsTr("Video codec")
             OptionField {
-                options: root.codecOptions(root.videoCodecs(root.format),
-                                           ConvertText.automaticVideoCodec(root.format,
-                                                                           root.missingEncoders))
+                options: ConvertText.codecOptions(root.videoCodecs(root.format), root.automaticVideo)
                 value: root.videoCodec
                 onPicked: function (v) {
                     root.videoCodec = v
@@ -654,9 +643,7 @@ AppDialog {
             visible: root.advanced && root.kind !== "image"
             label: root.makesVideo ? qsTr("Audio codec") : qsTr("Codec")
             OptionField {
-                options: root.codecOptions(root.audioCodecs(root.format),
-                                           ConvertText.automaticAudioCodec(root.format,
-                                                                           root.missingEncoders))
+                options: ConvertText.codecOptions(root.audioCodecs(root.format), root.automaticAudio)
                 value: root.audioCodec
                 onPicked: v => root.audioCodec = v
             }

@@ -115,7 +115,6 @@ TEST_CASE("Convert offers Keep at the source's frame rate, then each rate", "[ui
 namespace {
 
 const QString k_value = QStringLiteral("value");
-const QString k_label = QStringLiteral("label");
 const QString k_kind_video = QStringLiteral("video");
 
 QVariantMap video_with_sound()
@@ -193,11 +192,6 @@ TEST_CASE("Convert leaves out what an ffmpeg without libx264 cannot make", "[ui]
     CHECK(choice_of(dialog).value(QStringLiteral("videoCodec")) == QStringLiteral("av1"));
     CHECK(dialog->property("autoTitle").toString() == QStringLiteral("Sunrise (MP4, AV1).mp4"));
     CHECK(dialog->property("acceptEnabled").toBool());
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(dialog, "codecOptions", Q_RETURN_ARG(QVariant, out),
-                                      Q_ARG(QVariant, QStringList({"auto", "copy", "av1"})),
-                                      Q_ARG(QVariant, QStringLiteral("av1"))));
-    CHECK(strings(out.toList(), k_label) == QStringList{"Automatic (AV1)", "Keep as is", "AV1"});
     set_format(dialog, "mov");
     CHECK(codecs(dialog, "videoCodecs") == QStringList{"auto", "copy", "prores"});
     CHECK(dialog->property("automaticNote").toString().isEmpty());
