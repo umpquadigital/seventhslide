@@ -1093,8 +1093,8 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
 }
 
 // The controller's ⋯ menu (an AppMenu): it opens under its button, a toggle
-// in it changes the focused stack's auto-advance and leaves it open, and
-// Escape closes it.
+// in it changes the focused stack's auto-advance and leaves it open, its
+// interval field takes up to an hour, and Escape closes it.
 TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][controller]")
 {
     const seventhslide::test::TempDir dir;
@@ -1119,6 +1119,22 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     QTest::qWait(20);
     CHECK(loop());
     CHECK(menu->property("visible").toBool());  // a toggle leaves it open
+
+    // An hour, the longest interval: a longer one is cut to it. Only the digits
+    // are taken.
+    QObject* field = seventhslide::test::control_on_row(w->contentItem(), "Interval", "DialogField");
+    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    const auto interval = [&] {
+        return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("intervalSec")).toInt();
+    };
+    type_text(w, QStringLiteral("1,800"));
+    QTest::keyClick(w, Qt::Key_Return);
+    CHECK(interval() == 1800);
+    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    type_text(w, QStringLiteral("5000"));
+    QTest::keyClick(w, Qt::Key_Return);
+    CHECK(interval() == 3600);
 
     QTest::keyClick(w, Qt::Key_Escape);
     QTest::qWait(20);
