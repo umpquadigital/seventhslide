@@ -929,7 +929,7 @@ std::vector<Scene> main_window_scenes()
     // outputs: the confirm asks first.
     s.push_back({"main_live_off_confirm", [](F& facade, OperatorUi& ui, const L&) {
                      auto& host = *facade.library_show().engine().output_host();
-                     facade.set_audience_outputs_enabled(true);
+                     facade.enable_audience_outputs();
                      auto* outputs = facade.library_show().outputSettings();
                      REQUIRE(outputs->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
                      const auto id_of = [outputs](const QString& name) {

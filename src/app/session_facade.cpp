@@ -686,9 +686,9 @@ void SessionFacade::wire_controllers()
     });
 }
 
-void SessionFacade::set_audience_outputs_enabled(bool on)
+void SessionFacade::enable_audience_outputs()
 {
-    library_console_->set_audience_outputs_enabled(on);
+    library_console_->enable_audience_outputs();
 }
 
 void SessionFacade::set_web_renderer_factory(WebRendererFactory factory)

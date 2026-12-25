@@ -61,15 +61,10 @@ void ShowConsole::hand_out_output_host(render::OutputWindowHost* host)
     }
 }
 
-void ShowConsole::set_audience_outputs_enabled(bool on)
+void ShowConsole::enable_audience_outputs()
 {
-    if (engine_.audience_outputs_enabled() == on) {
-        return;
-    }
-    engine_.set_audience_outputs_enabled(on);
-    if (on) {
-        restore_output_windows();
-    }
+    engine_.enable_audience_outputs();
+    restore_output_windows();
 }
 
 void ShowConsole::rebuild_after_outputs_edited()

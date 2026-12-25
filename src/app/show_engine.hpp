@@ -108,11 +108,7 @@ public:
     [[nodiscard]] render::OutputWindowHost* output_host() const noexcept;
     /// Open the host's destinations once asked to (``restore_destinations``);
     /// until then they are kept, not opened.
-    void set_audience_outputs_enabled(bool on) noexcept { audience_outputs_enabled_ = on; }
-    [[nodiscard]] bool audience_outputs_enabled() const noexcept
-    {
-        return audience_outputs_enabled_;
-    }
+    void enable_audience_outputs() noexcept { audience_outputs_enabled_ = true; }
     /// Open every destination the host keeps on and present to them. False,
     /// and nothing opens, before audience outputs are enabled or with no
     /// host.

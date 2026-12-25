@@ -193,8 +193,8 @@ public:
     /// destinations. A host destroyed while held is let go of.
     void set_output_host(render::OutputWindowHost* host);
     /// Open the destinations kept for the show's outputs from now on
-    /// (``ShowEngine::set_audience_outputs_enabled``), and open them.
-    void set_audience_outputs_enabled(bool on);
+    /// (``ShowEngine::enable_audience_outputs``), and open them.
+    void enable_audience_outputs();
 
     /// Live content or the rundown changed: the engine follows what is live,
     /// the models that follow it reload (``rebuild_models``: rows may have

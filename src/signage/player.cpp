@@ -246,7 +246,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     engine.media_root_changed();
     engine.push_output_names();
     engine.push_outputs_off();
-    engine.set_audience_outputs_enabled(true);
+    engine.enable_audience_outputs();
     (void)engine.restore_destinations();
 
     auto& schedule = show_->schedule;
