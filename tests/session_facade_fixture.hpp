@@ -122,7 +122,7 @@ inline session::StackBuildContext build_context(layout::ITextMeasurer& measurer,
 }
 
 /// Objects on the slide the slide editor is showing.
-inline int edited_object_count(const SessionFacade& facade)
+inline int edited_object_count(SessionFacade& facade)
 {
     const auto& editor = facade.slideEdit()->freeform_editor();
     const auto& doc = editor.document();
