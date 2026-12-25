@@ -7,6 +7,7 @@
 #include "db_test_helpers.hpp"
 #include "library_models.hpp"
 #include "refusals.hpp"
+#include "row_signals.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -23,7 +24,6 @@
 #include <QSignalSpy>
 
 #include <fstream>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +35,7 @@ namespace {
 
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
+using seventhslide::test::RowSignals;
 using seventhslide::test::wait_for_reply;
 
 /// ``importSongs``, waited for: what it came to.
@@ -622,19 +623,6 @@ TEST_CASE("SessionFacade library song CRUD", "[app]")
 
 namespace {
 
-/// How many times ``model`` has said anything of its rows changed.
-std::shared_ptr<int> count_changes(QAbstractItemModel* model)
-{
-    auto n = std::make_shared<int>(0);
-    const auto bump = [n] { ++*n; };
-    QObject::connect(model, &QAbstractItemModel::modelReset, bump);
-    QObject::connect(model, &QAbstractItemModel::dataChanged, bump);
-    QObject::connect(model, &QAbstractItemModel::rowsInserted, bump);
-    QObject::connect(model, &QAbstractItemModel::rowsRemoved, bump);
-    QObject::connect(model, &QAbstractItemModel::layoutChanged, bump);
-    return n;
-}
-
 std::string first_text(SessionFacade& facade, const QString& sql)
 {
     QSqlQuery q(facade.open_library().database()->handle());
@@ -669,7 +657,7 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
                      [&](const QModelIndex& from, const QModelIndex& to) {
                          rows.emplace_back(from.row(), to.row());
                      });
-    const auto song_changes = count_changes(songs);
+    RowSignals song_changes(*songs);
 
     // Saved here: its row alone.
     REQUIRE(library
@@ -678,7 +666,7 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
                              QStringLiteral("v1"))
                 .isEmpty());
     CHECK(rows == std::vector<std::pair<int, int>>{{1, 1}});
-    CHECK(*song_changes == 1);
+    CHECK(song_changes.total() == 1);
 
     // Sync wrote other computers' changes on its own connection.
     db.exec("UPDATE songs SET lyrics = '---[Verse:1]---\nThe crowns upon His head' WHERE id = "
@@ -688,7 +676,7 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
     rows.clear();
     facade.reload_after_sync(one_song);
     CHECK(rows == std::vector<std::pair<int, int>>{{2, 2}});
-    CHECK(*song_changes == 2);
+    CHECK(song_changes.total() == 2);
 
     // A song gone and one come: read by uid, the gone one by its absence.
     const auto amazing_uid = song_uid(facade, amazing);
@@ -727,12 +715,18 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     REQUIRE(media->browser(MediaKind::Audio)->rowCount() == 1);
     REQUIRE(facade.webLibrary()->browser()->rowCount() == 1);
 
-    const auto songs = count_changes(facade.library()->songs());
-    const auto images = count_changes(media->browser(MediaKind::Image));
-    const auto videos = count_changes(media->browser(MediaKind::Video));
-    const auto audio = count_changes(media->browser(MediaKind::Audio));
-    const auto freeform = count_changes(facade.freeformLibrary()->browser());
-    const auto web = count_changes(facade.webLibrary()->browser());
+    RowSignals songs(*facade.library()->songs());
+    RowSignals images(*media->browser(MediaKind::Image));
+    RowSignals videos(*media->browser(MediaKind::Video));
+    RowSignals audio(*media->browser(MediaKind::Audio));
+    RowSignals freeform(*facade.freeformLibrary()->browser());
+    RowSignals web(*facade.webLibrary()->browser());
+    // How often each has said anything: songs, images, videos, audio, Freeform
+    // items, web pages.
+    const auto told = [&] {
+        return std::vector<int>{songs.total(), images.total(),   videos.total(),
+                                audio.total(), freeform.total(), web.total()};
+    };
 
     // A setting: only the Freeform tiles, drawn in the outputs' themes, are
     // built again (once). The CCLI number is not in them: none is redrawn.
@@ -741,12 +735,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     const auto built = facade.freeformLibrary()->browser_builds();
     facade.reload_after_sync(setting);
     CHECK(facade.freeformLibrary()->browser_builds() == built + 1);
-    CHECK(*songs == 0);
-    CHECK(*images == 0);
-    CHECK(*videos == 0);
-    CHECK(*audio == 0);
-    CHECK(*freeform == 0);
-    CHECK(*web == 0);
+    CHECK(told() == std::vector<int>{0, 0, 0, 0, 0, 0});
 
     // The theme priority, which the tiles are drawn by: the tile is redrawn,
     // in one change.
@@ -767,12 +756,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     order.add("app_settings", seventhslide::model::k_setting_theme_priority);
     facade.reload_after_sync(order);
     CHECK(tile() != drawn);
-    CHECK(*freeform == 1);
-    CHECK(*songs == 0);
-    CHECK(*images == 0);
-    CHECK(*videos == 0);
-    CHECK(*audio == 0);
-    CHECK(*web == 0);
+    CHECK(told() == std::vector<int>{0, 0, 0, 0, 1, 0});
 
     // A setting and a Freeform item together: the tiles are still built once.
     seventhslide::sync::Changed both;
@@ -781,7 +765,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     const auto builds = facade.freeformLibrary()->browser_builds();
     facade.reload_after_sync(both);
     CHECK(facade.freeformLibrary()->browser_builds() == builds + 1);
-    const int freeform_now = *freeform;
+    const int freeform_now = freeform.total();
 
     // A video folder: the video list alone.
     db.exec("INSERT INTO video_folders (name) VALUES ('Clips')");
@@ -789,12 +773,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     folder.add("video_folders", first_text(facade, QStringLiteral("SELECT uid FROM video_folders")));
     facade.reload_after_sync(folder);
     CHECK(media->browser(MediaKind::Video)->rowCount() == 1);
-    CHECK(*videos == 1);
-    CHECK(*songs == 0);
-    CHECK(*images == 0);
-    CHECK(*audio == 0);
-    CHECK(*freeform == freeform_now);
-    CHECK(*web == 0);
+    CHECK(told() == std::vector<int>{0, 0, 1, 0, freeform_now, 0});
 }
 
 TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
