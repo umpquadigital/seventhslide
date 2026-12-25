@@ -413,8 +413,8 @@ struct StoreEditor {
     {
         REQUIRE(facade.open_memory_database());
         facade.set_outputs(std::move(outputs));
-        edit = std::make_unique<seventhslide::app::SlideEditSession>(facade.library_show().session(), facade.previews(),
-                                                                     host, *facade.library_show().themes());
+        edit = std::make_unique<seventhslide::app::SlideEditSession>(facade.previews(), host,
+                                                                     *facade.library_show().themes());
     }
 };
 
