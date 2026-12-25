@@ -114,6 +114,8 @@ function step(dir) {
    as on the console (B / F every output, Shift with them this device's
    stack, Shift+Esc lifts them all), and T, the take. */
 export function controllerKeydown(e) {
+  // A browser's own shortcut.
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (previewKeydown(e)) return;
   const key = e.key.toLowerCase();
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {

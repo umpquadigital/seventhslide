@@ -69,8 +69,11 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
 
 test('T takes what is cued, and what was live goes back to the Preview', async ({ app, remote, observer }) => {
   await cueGrace(app, remote, observer);
+  // With Ctrl it is the browser's.
+  await remote.page.keyboard.press('Control+t');
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
+  expect(remote.commands('stack.take')).toHaveLength(1);
 
   await remote.apart();
   await remote.serviceRow('Holy Holy Holy').dblclick();

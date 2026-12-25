@@ -150,6 +150,21 @@ test('Blank and Freeze act on every output and show it', async ({ remote, observ
     'nothing blank or frozen');
 });
 
+test('a browser\'s own shortcuts leave the outputs alone', async ({ remote, observer }) => {
+  await remote.playFromLibrary('Songs', 'Amazing Grace');
+  await expect(remote.currentWords).toHaveText(GRACE[0]);
+  for (const shortcut of ['Control+f', 'Control+b', 'Meta+f', 'Meta+b', 'Alt+ArrowRight']) {
+    await remote.page.keyboard.press(shortcut);
+  }
+  // The page sends in order, so once this F is done, so is all it sent before.
+  await remote.page.keyboard.press('f');
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.frozen && !o.blank),
+    'every output frozen, none blank');
+  expect(remote.commands('show.freeze')).toHaveLength(1);
+  expect(remote.commands('show.blank')).toEqual([]);
+  expect(remote.commands('slide.next')).toEqual([]);
+});
+
 test('a command while the app is away says so, and nothing moves', async ({ app, remote }) => {
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await expect(remote.currentWords).toHaveText(GRACE[0]);
