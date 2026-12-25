@@ -112,7 +112,6 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
 TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is", "[app][line_map]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     Song song{.id = 1, .title = "Long", .lyrics = "[V1]\nOne\nTwo\nThree\n", .verse_order = "v1"};
     facade.library_show().live()->play_song(song);
     auto* map = facade.library_show().program()->lines();

@@ -861,7 +861,6 @@ TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][medi
 TEST_CASE("What is live says what of it is still on its way", "[app][media][sync]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(MediaKind::Image, "a.png", "A");
     facade.media_repo()->upsert_file(MediaKind::Image, "b.png", "B");

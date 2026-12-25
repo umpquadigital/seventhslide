@@ -115,7 +115,6 @@ TEST_CASE("A slot shows the face added last, on every computer alike", "[fonts][
 
 TEST_CASE("A font added is a file named for its content, and a row", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -158,7 +157,6 @@ TEST_CASE("A font added is a file named for its content, and a row", "[fonts][ap
 
 TEST_CASE("Another version of a font takes its place, and its file goes", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -180,7 +178,6 @@ TEST_CASE("Another version of a font takes its place, and its file goes", "[font
 
 TEST_CASE("A face or a family comes out with every file in its slots", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -212,7 +209,6 @@ TEST_CASE("A face or a family comes out with every file in its slots", "[fonts][
 
 TEST_CASE("A collection comes in as a file per face the font engine opens", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -229,7 +225,6 @@ TEST_CASE("A collection comes in as a file per face the font engine opens", "[fo
 
 TEST_CASE("A font refused leaves nothing behind", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -250,7 +245,6 @@ TEST_CASE("A font refused leaves nothing behind", "[fonts][app]")
 
 TEST_CASE("A library takes a copy of what is shipped once, and its own stay", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -281,7 +275,6 @@ TEST_CASE("A library takes a copy of what is shipped once, and its own stay", "[
 
 TEST_CASE("A library that could not take its copy tries again", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontRepository fonts(db);
@@ -300,7 +293,6 @@ TEST_CASE("A library that could not take its copy tries again", "[fonts][app]")
 
 TEST_CASE("Every shipped font is what its folder says, and a library takes it", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -337,7 +329,6 @@ TEST_CASE("Every shipped font is what its folder says, and a library takes it", 
 TEST_CASE("EB Garamond ships as EB Garamond 08's Regular and Italic, by the folder's name",
           "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -369,7 +360,6 @@ TEST_CASE("EB Garamond ships as EB Garamond 08's Regular and Italic, by the fold
 
 TEST_CASE("A font's name from a row never reaches outside the fonts folder", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);
@@ -415,7 +405,6 @@ TEST_CASE("What is shipped is known by its folders and file names alone", "[font
 
 TEST_CASE("A library's faces are what text can show, and no name reaches outside", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     auto db = memory_library();
     FontStore store(db, dir.path);

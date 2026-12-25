@@ -63,7 +63,6 @@ TEST_CASE("format_reference covers chapter, verse and range", "[bible][lookup]")
 
 TEST_CASE("a verse, a range and a whole chapter each resolve", "[bible][lookup]")
 {
-    seventhslide::test::ensure_qt_application();
     Fixture f;
 
     const auto one = resolve_reference(f.bibles, f.id, "John 3:16");
@@ -92,7 +91,6 @@ TEST_CASE("a verse, a range and a whole chapter each resolve", "[bible][lookup]"
 
 TEST_CASE("half-typed references still resolve", "[bible][lookup]")
 {
-    seventhslide::test::ensure_qt_application();
     Fixture f;
 
     // Trailing punctuation is what a reference looks like mid-keystroke.
@@ -111,7 +109,6 @@ TEST_CASE("half-typed references still resolve", "[bible][lookup]")
 
 TEST_CASE("in a single-chapter book a bare number is the verse", "[bible][lookup]")
 {
-    seventhslide::test::ensure_qt_application();
     Fixture f;
 
     const auto jude = resolve_reference(f.bibles, f.id, "Jude 4");
@@ -130,7 +127,6 @@ TEST_CASE("in a single-chapter book a bare number is the verse", "[bible][lookup
 
 TEST_CASE("a range past the end of the chapter is clamped, not refused", "[bible][lookup]")
 {
-    seventhslide::test::ensure_qt_application();
     Fixture f;
 
     const auto got = resolve_reference(f.bibles, f.id, "John 4:3-99");
@@ -143,7 +139,6 @@ TEST_CASE("a range past the end of the chapter is clamped, not refused", "[bible
 
 TEST_CASE("refusals say what is wrong", "[bible][lookup]")
 {
-    seventhslide::test::ensure_qt_application();
     Fixture f;
 
     REQUIRE(resolve_reference(f.bibles, 99999, "John 3:16").message

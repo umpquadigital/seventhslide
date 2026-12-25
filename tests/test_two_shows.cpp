@@ -122,7 +122,6 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
         CHECK(output_names(next->session().outputs()) == std::vector<std::string>{"Stage"});
         CHECK(live_title(library) == "Test Song");
     }
-    host.release_presenter(main_id);
 }
 
 TEST_CASE("A second show's outputs are previewed only, and its sound reaches no device",

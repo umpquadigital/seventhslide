@@ -347,8 +347,6 @@ TEST_CASE("A view shows no more pictures than its frame rate", "[render][window]
     CHECK(painted <= beats + 3);
     // And the count of its wakes sees them, so none counted is none made.
     CHECK(wakes.wakes > 0);
-
-    view->set_presenter(nullptr);
 }
 
 TEST_CASE("A view woken again within a picture's time waits for its beat",
@@ -375,7 +373,6 @@ TEST_CASE("A view woken again within a picture's time waits for its beat",
     next_picture(presenter, 1);
     // Set for its beat, rather than a look queued for the first pass.
     CHECK(timer->is_active());
-    view->set_presenter(nullptr);
 }
 
 TEST_CASE("A destination's frame rate is kept with it, and checked by its kind",
@@ -456,7 +453,6 @@ TEST_CASE("Sources follow the destinations that are running", "[render][window][
     CHECK(host.source_period() == frame_period(30));
     REQUIRE(host.set_destination_enabled(dest, true));
     CHECK(host.source_period() == frame_period(50));
-    host.shutdown();
 }
 
 TEST_CASE("Sources follow a sink only while it sends pictures", "[render][destinations][frame-rate]")
