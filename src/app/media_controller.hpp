@@ -77,8 +77,8 @@ class MediaController : public QObject {
 
 public:
     explicit MediaController(OpenLibrary& library, QObject* parent = nullptr);
-    /// Stops thumbnail warming: queued jobs are dropped and a running one
-    /// stops after its current file, so teardown never waits on a backlog.
+    /// Stops thumbnail warming: queued jobs are dropped and those running
+    /// finish their file, so teardown never waits on a backlog.
     /// Imports stop the same way (see FileImporter).
     ~MediaController() override;
 
@@ -261,9 +261,8 @@ public:
     /// token. Does not rebuild
     /// browsers; the caller does that with ``refresh`` after the new root is set.
     void on_library_switched();
-    /// Drop queued thumbnail jobs and stop the running one after its current
-    /// file (MediaThumbWarmer::cancel). Call before the media folder they
-    /// write into goes away.
+    /// Drop queued thumbnail jobs (MediaThumbWarmer::cancel). Call before the
+    /// media folder they write into goes away.
     void cancel_thumb_warmers();
 
 

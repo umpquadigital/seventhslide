@@ -5,7 +5,9 @@
 #include <seventhslide/freeform/own_media.hpp>
 
 #include <QMetaObject>
+#include <QThread>
 
+#include <algorithm>
 #include <filesystem>
 #include <utility>
 
@@ -15,9 +17,12 @@ MediaThumbWarmer::MediaThumbWarmer(const OpenLibrary& library, QObject* parent)
     : QObject(parent)
     , library_(library)
 {
-    // One warmer at a time: the work is mostly disk, and a pool sized to the
-    // CPU only competes with the UI for it.
-    pool_.setMaxThreadCount(1);
+    // Two cores are left for what is live, where there are more than two, and
+    // four large pictures at once are memory enough.
+    pool_.setMaxThreadCount(std::clamp(QThread::idealThreadCount() - 2, 1, 4));
+    // Low, not idle: Qt's own threads take the priority of whichever thread
+    // first has them scale a picture, and a live picture may be next.
+    pool_.setThreadPriority(QThread::LowPriority);
 }
 
 MediaThumbWarmer::~MediaThumbWarmer()
@@ -28,8 +33,8 @@ MediaThumbWarmer::~MediaThumbWarmer()
 
 void MediaThumbWarmer::cancel()
 {
-    pool_.clear();
     cancelled_->store(true);
+    pool_.clear();
     // Jobs queued from now on belong to a new batch.
     cancelled_ = std::make_shared<std::atomic<bool>>(false);
     queued_.clear();
@@ -54,23 +59,22 @@ void MediaThumbWarmer::warm(db::MediaKind kind, std::vector<std::string> filenam
         return;
     }
     // Queued, not dropped, until cancel: closing a library cancels its batch,
-    // so a job never writes into an outgoing library's media folder past the
-    // file it is on. ``this`` outlives every job: the destructor waits for
-    // the pool. A Freeform's own files are in its owner's folder; their
-    // thumbnails are kept by name with the library's, as their names are
-    // unique too.
+    // so no job starts to write into an outgoing library's media folder.
+    // ``this`` outlives every job: the destructor waits for the pool. A
+    // Freeform's own files are in its owner's folder; their thumbnails are kept
+    // by name with the library's, as their names are unique too.
     const auto dir = owner.empty() ? media_dir / db::media_subdir(kind)
                                    : freeform::own_media_dir(media_dir, owner);
-    pool_.start([this, media_dir, dir, kind, own = !owner.empty(),
-                 filenames = std::move(filenames), cancelled = cancelled_] {
-        for (const auto& fn : filenames) {
+    for (auto& fn : filenames) {
+        pool_.start([this, media_dir, dir, kind, own = !owner.empty(), fn = std::move(fn),
+                     cancelled = cancelled_] {
             if (cancelled->load()) {
                 return;
             }
             const auto source = dir / fn;
             if (kind == db::MediaKind::Image) {
                 ensure_media_thumbs_all_tiers(media_dir, source, fn);
-                continue;
+                return;
             }
             // A listed video's row is told its thumbs are there, made now
             // or before; a Freeform's own only when they are new.
@@ -78,8 +82,8 @@ void MediaThumbWarmer::warm(db::MediaKind kind, std::vector<std::string> filenam
             if (ensure_video_thumbs(media_dir, source, fn) && !had) {
                 post_video_thumbs_made(cancelled, fn, own);
             }
-        }
-    });
+        });
+    }
 }
 
 void MediaThumbWarmer::post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled,

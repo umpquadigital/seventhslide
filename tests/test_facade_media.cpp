@@ -533,7 +533,7 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
             *facade.media(),
             facade.media()->import_files(seventhslide::db::MediaKind::Image, sources, -1));
         REQUIRE(result.value(QStringLiteral("filenames")).toStringList().size() == k_images);
-    }  // teardown: the queued batch is cancelled, the running job stops early
+    }  // teardown: the queued jobs are canceled, those running finish their file
 
     int warmed = 0;
     std::error_code ec;

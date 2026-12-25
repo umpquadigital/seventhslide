@@ -113,10 +113,9 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
     if (!decoder || avcodec_parameters_to_context(decoder.get(), stream->codecpar) < 0) {
         return {};
     }
-    // Slices, not frames: frame threads hold back the first picture until
-    // each has one.
-    decoder->thread_count = 0;
-    decoder->thread_type = FF_THREAD_SLICE;
+    // Several videos' frames are taken at a time (MediaThumbWarmer): each keeps
+    // to its own thread.
+    decoder->thread_count = 1;
     if (avcodec_open2(decoder.get(), codec, nullptr) < 0) {
         return {};
     }
