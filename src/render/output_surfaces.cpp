@@ -50,8 +50,8 @@ OutputSurfaces::~OutputSurfaces()
     // Whoever listens may be going too.
     blockSignals(true);
     close_all();
-    // Held ones too: a preview still holding one hears of it from its host's
-    // destroyed().
+    // Those still here are held: a preview holding one hears of it from its
+    // host's destroyed().
     qDeleteAll(presenters_);
     presenters_.clear();
     // Outside any event handling now, so windows still waiting on deleteLater
@@ -121,7 +121,9 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
     set_format(*sink, dest);
     if (!sink->start(dest.target_key, size)) {
         error = sink->last_error();
+        // The sink first: it draws from the presenter.
         delete sink;
+        release_presenter_if_unused(dest.output_id);
         return false;
     }
     if (picture) {
@@ -181,15 +183,6 @@ void OutputSurfaces::close_all()
     const auto sink_ids = sinks_.keys();
     for (const QString& id : sink_ids) {
         close_sink(id);
-    }
-    // A preview holding a presenter still draws it; it goes with the release.
-    for (auto it = presenters_.begin(); it != presenters_.end();) {
-        if (holds_.value(it.key()) > 0) {
-            ++it;
-            continue;
-        }
-        delete it.value();
-        it = presenters_.erase(it);
     }
 }
 
@@ -346,9 +339,6 @@ void OutputSurfaces::restack()
 void OutputSurfaces::forget_output(const QString& output_id)
 {
     last_frames_.remove(output_id);
-    if (holds_.value(output_id) == 0) {
-        delete presenters_.take(output_id);
-    }
 }
 
 ScenePresenter* OutputSurfaces::hold_presenter(const QString& output_id)
