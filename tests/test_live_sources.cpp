@@ -409,8 +409,7 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
     MemoryFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     const auto main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
     set_signal_loss(facade, main, QStringLiteral("clear"));
@@ -474,8 +473,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
           "[app][live][theme]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("CAM"),
                                                          /*live=*/true));
     REQUIRE(receivers.running() == 1);
@@ -527,8 +525,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
 TEST_CASE("Each output's theme says what a lost live source shows there", "[app][live][theme]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     const auto main = QString::fromStdString(facade.library_show().session().primary_output()->name);
@@ -562,8 +559,7 @@ TEST_CASE("A live source shown clear lets the stack beneath it show on the outpu
           "[app][live][theme]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Upper")).isEmpty());
     // The first stack is beneath the one added after it.
     const auto lower = QString::fromStdString(facade.library_show().session().stack_defs().front().id);
@@ -629,8 +625,7 @@ TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")
 TEST_CASE("The Live tab takes a still of each source each time it shows", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     std::vector<LiveSource> on_network = two_cameras();
     live->set_finder([&] { return on_network; });
@@ -722,8 +717,7 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
 TEST_CASE("A source lost while it is live is looked at again once it is off", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] { return std::vector<LiveSource>{{"ndi", "STAGE (Camera 1)"}}; });
     live->setSearching(true);
@@ -816,9 +810,8 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
 TEST_CASE("A capture device's preview stream lets go of it before it goes live", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
+    FakeLiveReceivers receivers{facade};
     receivers.on = false;
-    facade.set_live_receiver_factory(receivers.factory());
     auto* live = facade.liveLibrary();
     live->set_finder([] { return std::vector<LiveSource>{{"device", "Webcam"}}; });
     live->setSearching(true);
@@ -850,8 +843,7 @@ TEST_CASE("A capture device's preview stream lets go of it before it goes live",
 TEST_CASE("A capture device's quality is its preview stream's", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] { return std::vector<LiveSource>{{"device", "Webcam"}}; });
     live->setSearching(true);
@@ -952,9 +944,8 @@ public:
 TEST_CASE("A live source plays, received once, and shows where its frame does", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
+    FakeLiveReceivers receivers{facade};
     receivers.on = false;
-    facade.set_live_receiver_factory(receivers.factory());
 
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("STAGE (Camera 1)")));
     CHECK(facade.library_show().program()->liveSourceMode());
@@ -1003,8 +994,7 @@ TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Live svc")) > 0);
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
 
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("ndi"),
                                                      QStringLiteral("STAGE (Camera 2)")));
@@ -1060,8 +1050,7 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
           "[app][live][preview]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto stack = main.toStdString();
@@ -1107,8 +1096,7 @@ TEST_CASE("A source live on one stack and cued on another is received once, hear
           "[app][live][preview]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, true).isEmpty());
     auto* sources = facade.library_show().live_sources();
@@ -1283,8 +1271,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Streams")) > 0);
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] { return std::vector<LiveSource>{{"ndi", "STAGE (Camera 1)"}}; });
 

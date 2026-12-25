@@ -4,6 +4,7 @@
 // the page's size, at once, and counts what it is asked to do. The real one
 // (Qt WebEngine) needs a GPU and its set-up before the application exists.
 
+#include "session_facade.hpp"
 #include "web_renderer.hpp"
 
 #include <seventhslide/audio/stream_source.hpp>
@@ -144,6 +145,14 @@ public:
 /// Makes FakeWebRenderers and keeps a weak pointer to each, so a test can
 /// see which are running.
 struct FakeWebRenderers {
+    FakeWebRenderers() = default;
+    /// ``facade`` draws its pages with these from here on: one it has live
+    /// or cued is drawn at once, before a test can set ``draw_on_load``.
+    explicit FakeWebRenderers(app::SessionFacade& facade)
+    {
+        facade.set_web_renderer_factory(factory());
+    }
+
     std::vector<QPointer<FakeWebRenderer>> made;
     /// False: each page stays loading until the test draws it.
     bool draw_on_load = true;

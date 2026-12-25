@@ -1973,10 +1973,8 @@ TEST_CASE("Bridge: a play with live goes past the Preview, and one without is cu
           "[app][remote][bridge][other-clients][preview]")
 {
     SampleFixture fx;
-    seventhslide::test::FakeWebRenderers renderers;
-    fx.facade.set_web_renderer_factory(renderers.factory());
-    seventhslide::test::FakeLiveReceivers receivers;
-    fx.facade.set_live_receiver_factory(receivers.factory());
+    seventhslide::test::FakeWebRenderers renderers{fx.facade};
+    seventhslide::test::FakeLiveReceivers receivers{fx.facade};
     auto& show = fx.facade.library_show();
     const std::string main = show.session().focused_stack_id();
     REQUIRE(show.stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
@@ -2529,8 +2527,7 @@ TEST_CASE("Bridge: a command that names a stack works it without moving any tab"
           "[app][remote][bridge][other-clients][stacks]")
 {
     SampleFixture fx;
-    seventhslide::test::FakeWebRenderers renderers;
-    fx.facade.set_web_renderer_factory(renderers.factory());
+    seventhslide::test::FakeWebRenderers renderers{fx.facade};
     const std::string lower = fx.add_stack("Lower thirds");
     const std::string lobby = fx.add_stack("Lobby");
     REQUIRE(fx.run(Command::RundownPlay, {{"item", fx.item_id("Amazing Grace")}}));
@@ -3032,8 +3029,7 @@ TEST_CASE("Bridge: the live sources are the library's with a signage program ope
 {
     MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    seventhslide::test::FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] {
         return std::vector<seventhslide::model::LiveSource>{{"device", "Webcam", ""},
@@ -3063,10 +3059,8 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
 {
     MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
-    seventhslide::test::FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    seventhslide::test::FakeWebRenderers renderers{facade};
+    seventhslide::test::FakeLiveReceivers receivers{facade};
     facade.liveLibrary()->set_finder([] {
         return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)", ""}};
     });
@@ -3126,8 +3120,7 @@ TEST_CASE("Bridge: a stream's passphrase is never sent, and its id still names i
           "[app][remote][bridge][live]")
 {
     SampleFixture fx;
-    seventhslide::test::FakeLiveReceivers receivers;
-    fx.facade.set_live_receiver_factory(receivers.factory());
+    seventhslide::test::FakeLiveReceivers receivers{fx.facade};
     auto* live = fx.facade.liveLibrary();
     live->set_finder([] { return std::vector<seventhslide::model::LiveSource>{}; });
     const std::string address = "srt://stage.local:9000?passphrase=first-phrase";
@@ -3160,8 +3153,7 @@ TEST_CASE("Bridge: a live source's still and a web page's are thumbnails",
           "[app][remote][bridge][live]")
 {
     MemoryFacade facade;
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    seventhslide::test::FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] {
         return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)", ""}};
@@ -3749,11 +3741,9 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     // The reference clients are written from is made of that table, so a field
     // the bridge adds, drops or sends as another type is a lie in it.
     SampleFixture fx;
-    seventhslide::test::FakeWebRenderers renderers;
-    fx.facade.set_web_renderer_factory(renderers.factory());
-    seventhslide::test::FakeLiveReceivers receivers;
+    seventhslide::test::FakeWebRenderers renderers{fx.facade};
+    seventhslide::test::FakeLiveReceivers receivers{fx.facade};
     receivers.on = false;  // it waits for its source: the problem it says
-    fx.facade.set_live_receiver_factory(receivers.factory());
 
     // A stream that cannot run, for the problem it says: no encoder works.
     seventhslide::render::OutputWindowHost host;

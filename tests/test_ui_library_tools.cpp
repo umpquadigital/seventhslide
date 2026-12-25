@@ -2192,9 +2192,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // Opened (a double-click), the page goes live, and the Controller shows
     // it, its address above the buttons, and Reload and Previous in place of
     // the slide steps.
-    seventhslide::test::FakeWebRenderers renderers;
     facade.webLibrary()->thumbs().set_settle_ms(0);
-    facade.set_web_renderer_factory(renderers.factory());
+    seventhslide::test::FakeWebRenderers renderers{facade};
 
     // The page has its thumbnail in the list once drawn.
     const auto thumb_of = [&] {
@@ -2447,8 +2446,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
 {
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
-    seventhslide::test::FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    seventhslide::test::FakeWebRenderers renderers{facade};
     const auto countdown = save_page(facade, QStringLiteral("example.com/countdown"));
     const auto welcome = save_page(facade, QStringLiteral("example.com/welcome"));
 
@@ -2621,8 +2619,7 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
 {
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
-    seventhslide::test::FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    seventhslide::test::FakeWebRenderers renderers{facade};
     const auto live_id = save_page(facade, QStringLiteral("example.com/live"));
     const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"));
     const auto stack = facade.library_show().stacks()->focusedStackId();

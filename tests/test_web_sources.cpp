@@ -56,8 +56,7 @@ public:
 TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app][web]")
 {
     MemoryFacade facade;
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com/clock"), 1280, 720, 1.25);
 
     REQUIRE(facade.library_show().live()->playWebPage(id));
@@ -113,8 +112,7 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Web svc")) > 0);
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("https://example.com/welcome"));
     REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"),
                                                 QStringLiteral("https://example.com/welcome")},
@@ -192,8 +190,7 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
     CHECK(facade.library_show().program()->webGoTo(QStringLiteral("example.org"))
               .contains(QStringLiteral("cannot be shown")));
 
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     REQUIRE(renderers.running() == 1);
     auto* page = renderers.last();
 
@@ -257,8 +254,7 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
 TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[app][web]")
 {
     MemoryFacade facade;
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com"));
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Second")).isEmpty());
     const auto first = facade.library_show().session().stack_defs().front().id;
@@ -293,8 +289,7 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
 TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
 {
     MemoryFacade facade;
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com"));
     const auto other = save_page(facade, QStringLiteral("example.org"));
 
@@ -324,8 +319,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
           "[app][web][preview]")
 {
     MemoryFacade facade;
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto live_id = save_page(facade, QStringLiteral("example.com/live"), 1280, 720);
@@ -386,8 +380,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
 TEST_CASE("A page replaced on the air keeps its last picture for the change", "[app][web]")
 {
     MemoryFacade facade;
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto id = save_page(facade, QStringLiteral("example.com"));
@@ -469,8 +462,7 @@ TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app
     seventhslide::render::OutputWindowHost host;
     MemoryFacade facade;
     facade.set_output_host(&host);
-    FakeWebRenderers renderers;
-    facade.set_web_renderer_factory(renderers.factory());
+    FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com/clock"), 640, 360);
     const auto out_id =
         QString::fromStdString(facade.library_show().session().primary_output()->id);
