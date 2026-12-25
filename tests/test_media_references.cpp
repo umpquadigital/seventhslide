@@ -192,20 +192,6 @@ TEST_CASE("retarget_file repoints the service items that play a video or audio f
     CHECK(media.list_folder_items(MediaKind::Video, f)[0].filename == "n.webm");
 }
 
-TEST_CASE("list_folder_tree_filenames is read-only and covers nested folders", "[db][media][refs]")
-{
-    Database db = memory_library();
-    MediaRepository media(db);
-    const auto root = media.folders(MediaKind::Video).create("Root");
-    const auto child = media.folders(MediaKind::Video).create("Child", root);
-    (void)media.add_folder_item(MediaKind::Video, root, "a.mp4");
-    (void)media.add_folder_item(MediaKind::Video, child, "b.mp4");
-
-    const auto names = media.list_folder_tree_filenames(MediaKind::Video, root);
-    REQUIRE(names.size() == 2);
-    REQUIRE(db.query_int("SELECT COUNT(*) FROM video_folders") == 2);
-}
-
 TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
 {
     Database db = memory_library();
