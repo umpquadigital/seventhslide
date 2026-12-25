@@ -158,11 +158,8 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    seventhslide::model::Song song;
-    song.title = "Three lines";
-    song.lyrics = "[V1]\nOne\nTwo\nThree\n";
-    song.verse_order = "v1";
-    REQUIRE(add_song(*facade.library_show().rundown(), facade.song_repo()->insert(song)));
+    REQUIRE(add_song(*facade.library_show().rundown(),
+                     insert_song(facade, "Three lines", "[V1]\nOne\nTwo\nThree\n")));
     REQUIRE(facade.library_show().stacks()->setStackPreview(facade.library_show().stacks()->focusedStackId(), true).isEmpty());
 
     auto* rows = facade.library_show().rundown()->items();

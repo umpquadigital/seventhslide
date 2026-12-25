@@ -79,6 +79,7 @@ using seventhslide::test::call;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::insert_song;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
@@ -721,11 +722,7 @@ TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][set
 TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][controller]")
 {
     MemoryFacade facade;
-    seventhslide::model::Song song;
-    song.title = "Two Verses";
-    song.lyrics = "[V1]\nOne\n\n[V2]\nTwo";
-    song.verse_order = "v1 v2";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Two Verses", "[V1]\nOne\n\n[V2]\nTwo", "v1 v2");
     facade.refresh_library();
 
     OperatorUi ui(facade);

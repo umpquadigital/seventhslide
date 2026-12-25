@@ -70,6 +70,7 @@
 using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 
 using seventhslide::app::SessionFacade;
@@ -1080,11 +1081,7 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
     const auto amazing_id = facade.song_repo()->insert(a);
     REQUIRE(amazing_id > 0);
 
-    Song b;
-    b.title = "Be Thou My Vision";
-    b.lyrics = "[V1]\nThree\nFour";
-    b.verse_order = "v1";
-    REQUIRE(facade.song_repo()->insert(b) > 0);
+    REQUIRE(insert_song(facade, "Be Thou My Vision", "[V1]\nThree\nFour") > 0);
     facade.refresh_library();
 
     seventhslide::remote::LibraryQuery q{.kind = "songs"};
@@ -1135,11 +1132,7 @@ TEST_CASE("Bridge: a library page is the window of the whole list", "[app][remot
     MemoryFacade facade;
     Remote bridge{facade};
     for (const char* title : {"Abide", "Be Still", "Come Thou", "Doxology", "Every Praise"}) {
-        Song song;
-        song.title = title;
-        song.lyrics = "[V1]\nOne";
-        song.verse_order = "v1";
-        REQUIRE(facade.song_repo()->insert(song) > 0);
+        REQUIRE(insert_song(facade, title, "[V1]\nOne") > 0);
     }
     facade.refresh_library();
 

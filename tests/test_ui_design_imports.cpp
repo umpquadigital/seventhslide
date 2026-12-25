@@ -19,7 +19,6 @@
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/transition.hpp>
@@ -1134,11 +1133,8 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     using seventhslide::model::TransitionType;
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Hymn";
-    song.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
-    song.verse_order = "v1";
-    const auto song_id = static_cast<qint64>(facade.song_repo()->insert(song));
+    const qint64 song_id = seventhslide::test::insert_song(
+        facade, "Hymn", "[V1]\nBe thou my vision\nO Lord of my heart");
     auto* themes = facade.library_show().themes();
     const auto main = QStringLiteral("Main");
     const auto bg = QStringLiteral("bg");
