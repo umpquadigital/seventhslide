@@ -25,7 +25,7 @@ Item {
 
     /// The show whose outputs' themes it shows.
     required property ShowConsole show
-    /// ``show.themes.list(outputName, kind)``, by name.
+    /// ``show.themes.list(outputName, kind)``, by name, their tags tidied.
     property var themes: []
     /// ``show.themes.categoryDefaults(outputName)``: marks the defaults a
     /// card holds (``defaultSlots``) on it.
@@ -136,9 +136,8 @@ Item {
     readonly property var matches: view.themes.filter(function (theme) {
         if (view.defaultsOnly && !view._defaultIds.includes(theme.id))
             return false
-        const tags = view.tagsOf(theme)
-        return view.filterTags.every(tag => tags.includes(tag))
-                && [String(theme.name)].concat(tags).some(text => SearchText.matches(text, view.searchText))
+        return view.filterTags.every(tag => theme.tags.includes(tag))
+                && [theme.name, ...theme.tags].some(text => SearchText.matches(text, view.searchText))
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
                                  ? view.inheritTiles.map(function (tile) {
@@ -149,7 +148,7 @@ Item {
                                  }).concat(view.matches)
                                  : view.matches
     /// The tags in use, by name, each with how many themes carry it ({name, count}).
-    readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes, view.tagsOf)
+    readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes)
                                       .sort((a, b) => SearchText.compareNames(a.name, b.name))
     // A tag no theme carries any more is no longer narrowed to.
     onTagCatalogChanged: {
@@ -158,13 +157,6 @@ Item {
         })
         if (kept.length !== view.filterTags.length)
             view.filterTags = kept
-    }
-
-    /// Tags for a card through the stored rule (theme::normalize_theme_tags).
-    function tagsOf(theme) {
-        if (!theme || !view.show)
-            return []
-        return Array.from(view.show.themes.normalizeTags(theme.tags))
     }
 
     function holdsDefault(category, themeId) {

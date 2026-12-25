@@ -120,9 +120,6 @@ public:
     /// background any category's that takes one.
     Q_INVOKABLE QVariantList defaultSlots(const QString& kind) const;
     [[nodiscard]] QVariantList kinds() const;
-    /// The tag rule (theme::normalize_theme_tags) for QML, so the chips show
-    /// exactly what is stored. ``raw`` is a comma-separated string or a list.
-    Q_INVOKABLE QStringList normalizeTags(const QVariant& raw) const;
     /// The picture (``image://themepreview/look/...``) of what each theme
     /// change of a song plays with on output ``outputName``, in play order:
     /// one per theme chip in ``order`` (the play order's tokens, as the song

@@ -115,8 +115,8 @@ TEST_CASE("to_json recurses through lists and maps", "[app][qvariant_json]")
 TEST_CASE("to_json reads a JS array or object passed from QML", "[app][qvariant_json]")
 {
     // A Q_INVOKABLE taking a QVariant receives a JS value from QML wrapped as a
-    // QJSValue. An array must stay an array: theme tags typed in the designer
-    // reach ThemeController::normalizeTags this way.
+    // QJSValue. An array must stay an array: a table's cells reach
+    // SlideObjectsSession::setSelectedProperty this way.
     seventhslide::test::ensure_qt_application();
     QJSEngine engine;
     const auto json_of = [&engine](const QString& js) {

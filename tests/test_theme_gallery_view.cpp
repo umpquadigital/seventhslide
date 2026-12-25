@@ -148,6 +148,12 @@ TEST_CASE("Theme gallery view lists its tags by name, numbers by value", "[ui][g
     CHECK(listed
           == QStringList{QStringLiteral("\u00e9clat"), QStringLiteral("set 2"), QStringLiteral("set 10"),
                          QStringLiteral("zion")});
+
+    // A search finds the theme by one, and a tag picked keeps it: these tags
+    // are a QStringList, as the controller gives them, not a JS array.
+    g.view->setProperty("searchText", QStringLiteral("zion"));
+    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("set 2"))));
+    CHECK(g.ids("matches") == QStringLiteral("a"));
 }
 
 TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui][gallery]")
@@ -369,7 +375,9 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
     QVariantList many;
     for (int i = 0; i < 200; ++i) {
         const QString id = QStringLiteral("t%1").arg(i, 3, 10, QLatin1Char('0'));
-        many.push_back(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), id}});
+        many.push_back(QVariantMap{{QStringLiteral("id"), id},
+                                   {QStringLiteral("name"), id},
+                                   {QStringLiteral("tags"), QStringList{}}});
     }
     seventhslide::app::add_image_providers(g.scene.engine(), g.facade);
     g.view->setProperty("outputName", QStringLiteral("Main"));
