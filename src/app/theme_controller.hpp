@@ -287,12 +287,9 @@ private:
                                                    const QString& layer = {}) const;
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
     [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
-    /// Keep the session's outputs, as they are now, as the show's; throws
-    /// when they cannot be kept. Every edit saves through it before
-    /// ``outputsEdited``.
-    void save_outputs() const;
-    /// ``save_outputs`` after an edit of ``oc``. Empty when saved; otherwise
-    /// why not, with ``oc`` put back as ``before``.
+    /// Keep the session's outputs, as they are after an edit of ``oc``, as the
+    /// show's. Every edit saves through it before ``outputsEdited``. Empty
+    /// when saved; otherwise why not, with ``oc`` put back as ``before``.
     [[nodiscard]] QString save_or_put_back(model::OutputConfig& oc, model::OutputConfig before);
 
     /// Theme ``theme_id`` on ``output_name`` shares a background another theme
