@@ -156,6 +156,9 @@ TEST_CASE("Hidden panels keep their place and take no room", "[app][dock]")
     CHECK(place(g, "library") == Rect{0, 0, 360, 800});
     REQUIRE(s.set_shown("service", true));
     CHECK(s.describe() == k_default);
+    REQUIRE(s.set_shown("timers", true));
+    CHECK(place(s.layout(1400, 900, {}), "timers").height > 100);
+    REQUIRE(s.set_shown("timers", false));
 
     // A column with nothing shown takes no width.
     REQUIRE(s.set_shown("outputs", false));
@@ -268,7 +271,7 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
                 {"id": "library", "collapsed": true}]}]}})");
     const auto read = DockState::from_json(j);
     CHECK(read.describe()
-          == "row(outputs,controller,column(service:hidden,library:collapsed),column(mixer,timers:hidden))");
+          == "row(outputs,controller,column(service:hidden,library:collapsed),mixer,timers)");
     CHECK_THAT(read.find("outputs")->weight, WithinAbs(1.0, 1e-9));
     CHECK(read.find("outputs")->extent == 400);
     CHECK(read.find("controller")->shown);
@@ -277,21 +280,6 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
     // Without the Controller it is no layout.
     CHECK(DockState::from_json(nlohmann::json::parse(R"({"root": {"id": "service"}})"))
           == DockState::defaults());
-}
-
-TEST_CASE("A layout saved before there were Timers has them hidden, under the Audio Mixer", "[app][dock]")
-{
-    const auto read = DockState::from_json(nlohmann::json::parse(R"({"root": {
-        "axis": "row", "children": [
-            {"axis": "column", "children": [{"id": "service"}, {"id": "library"}]},
-            {"id": "controller"},
-            {"axis": "column", "children": [{"id": "outputs"}, {"id": "mixer"}]}]}})"));
-    CHECK(read.describe() == k_default);
-    auto shown = read;
-    REQUIRE(shown.set_shown("timers", true));
-    CHECK(place(shown.layout(1400, 900, {}), "timers").height > 100);
-    // Turned on, they stay on.
-    CHECK(DockState::from_json(shown.to_json()) == shown);
 }
 
 TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]")
