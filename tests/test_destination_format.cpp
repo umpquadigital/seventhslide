@@ -48,6 +48,28 @@ namespace {
     return *d;
 }
 
+/// A sink whose transport gives 1280x720 whatever it is asked for, as a
+/// virtual camera kept at one size does.
+class FixedSizeSink final : public RecordingSink {
+public:
+    int resizes = 0;
+
+protected:
+    bool on_start(QSize /*size*/) override
+    {
+        set_output_size(k_size);
+        return true;
+    }
+    void on_resize(QSize /*size*/) override
+    {
+        ++resizes;
+        set_output_size(k_size);
+    }
+
+private:
+    static constexpr QSize k_size{1280, 720};
+};
+
 }  // namespace
 
 TEST_CASE("A destination is drawn no taller than its limit, in its full shape",
@@ -131,6 +153,32 @@ TEST_CASE("An offscreen sink draws no taller than its limit as its canvas change
     // One it already fits changes nothing.
     sink.set_max_height(1080);
     CHECK(sink.output_size() == QSize(1024, 768));
+}
+
+TEST_CASE("A transport that gives another size than asked is asked once for each size",
+          "[render][offscreen][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    FixedSizeSink sink;
+    REQUIRE(sink.start(QStringLiteral("t"), QSize(1920, 1080)));
+    REQUIRE(sink.output_size() == QSize(1280, 720));
+
+    // From slide to slide on one canvas.
+    sink.present(canvas(1920, 1080));
+    sink.present(canvas(1920, 1080));
+    CHECK(sink.resizes == 0);
+    CHECK(sink.last().size() == QSize(1280, 720));
+
+    sink.present(canvas(1024, 768));
+    sink.present(canvas(1024, 768));
+    CHECK(sink.resizes == 1);
+
+    // Not for the size it has already.
+    sink.present(canvas(1280, 720));
+    CHECK(sink.resizes == 1);
+    // Another wanted meanwhile, the first is asked for again.
+    sink.present(canvas(1024, 768));
+    CHECK(sink.resizes == 2);
 }
 
 TEST_CASE("An offscreen sink with video off draws and delivers nothing",
