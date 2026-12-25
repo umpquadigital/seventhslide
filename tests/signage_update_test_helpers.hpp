@@ -35,13 +35,6 @@ namespace seventhslide::test::signage_update {
 
 inline const std::string k_deb = "seventhslide-ubuntu-24.04-amd64.deb";
 
-inline update::Version v(std::string_view text)
-{
-    const auto version = update::parse_version(text);
-    REQUIRE(version.has_value());
-    return *version;  // NOLINT(bugprone-unchecked-optional-access): just required
-}
-
 /// Every file of a release: its checksums, their signature and the package.
 inline const std::vector<std::string> k_all_files = {std::string(update::k_sums_file),
                                                      std::string(update::k_sums_signature_file), k_deb};

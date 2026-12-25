@@ -3,11 +3,15 @@
 // Signed releases for tests: a throwaway release key made for the run, and
 // SHA2-256SUMS files signed with it as tools/sign_release.py signs a real
 // release's (minisign's prehashed form, with the version in the trusted
-// comment). The app only checks signatures; these make them.
+// comment). The app only checks signatures; these make them. And a version
+// that must read as one.
+
+#include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/update/releases.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -17,6 +21,14 @@
 #include <vector>
 
 namespace seventhslide::test {
+
+/// The version ``text`` reads as; the test fails when it reads as none.
+inline update::Version v(std::string_view text)
+{
+    const auto version = update::parse_version(text);
+    REQUIRE(version.has_value());
+    return *version;  // NOLINT(bugprone-unchecked-optional-access): just required
+}
 
 class TestReleaseKey {
 public:

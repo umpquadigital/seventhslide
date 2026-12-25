@@ -60,6 +60,7 @@ using seventhslide::update::UpdateSettings;
 using seventhslide::update::Version;
 using State = MachineUpdater::State;
 using seventhslide::test::file_bytes;
+using seventhslide::test::v;
 using seventhslide::test::write_file;
 using namespace seventhslide::test::signage_machine;
 using namespace seventhslide::test::signage_update;
