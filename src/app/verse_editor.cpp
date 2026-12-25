@@ -592,7 +592,8 @@ bool verse_has_format(const QTextDocument* doc, int start, int end, const QStrin
         cursor.setPosition(start);
         return format_on(cursor.charFormat(), tag);
     }
-    bool on = true;
+    // Off too for a range with no words in it.
+    bool on = false;
     for_each_fragment(doc, start, end, [&](const QTextFragment& frag) {
         on = format_on(frag.charFormat(), tag);
         return on;
