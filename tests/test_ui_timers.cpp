@@ -63,9 +63,7 @@ void press(const OperatorUi& ui, const char* name)
 /// Type ``text`` where the keys are.
 void keys(const OperatorUi& ui, const char* text)
 {
-    for (const char* c = text; *c != '\0'; ++c) {
-        QTest::keyClick(ui.window(), *c);
-    }
+    seventhslide::test::type_text(ui.window(), QString::fromLatin1(text));
 }
 
 /// Type ``text`` over what the field ``name`` holds, and stay in it.
