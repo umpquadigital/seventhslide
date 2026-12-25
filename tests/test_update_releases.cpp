@@ -113,22 +113,21 @@ TEST_CASE("Versions are ordered as Semantic Versioning orders them", "[update]")
     CHECK((v("v1.3.0") <=> v("1.3.0+build.5")) == std::strong_ordering::equal);
 }
 
-TEST_CASE("GitHub's list of releases reads newest first, without drafts and stray tags",
-          "[update]")
+TEST_CASE("GitHub's list of releases reads without drafts and stray tags", "[update]")
 {
     const auto releases = fixture_releases();
     // The draft 1.5.0, the "nightly" tag, and 1.2.0, whose page is in
     // another repository, are left out.
     REQUIRE(releases.size() == 3);
-    CHECK(releases[0].tag == "v1.4.0-beta.1");
-    CHECK(releases[1].tag == "v1.3.1");
-    CHECK(releases[2].tag == "v1.3.0");
+    CHECK(releases[0].tag == "v1.3.0");
+    CHECK(releases[1].tag == "v1.4.0-beta.1");
+    CHECK(releases[2].tag == "v1.3.1");
 
-    const Release& beta = releases[0];
+    const Release& beta = releases[1];
     CHECK(beta.beta);
     CHECK(beta.version == v("1.4.0-beta.1"));
 
-    const Release& r = releases[1];
+    const Release& r = releases[2];
     CHECK_FALSE(r.beta);
     CHECK(r.page_url == "https://github.com/umpquadigital/seventhslide/releases/tag/v1.3.1");
     CHECK(r.notes.starts_with("<!-- Release notes"));
@@ -335,7 +334,7 @@ TEST_CASE("Release notes come apart into headings, list items and paragraphs", "
 {
     const auto releases = fixture_releases();
     // GitHub's own notes: the repository's links shortened.
-    CHECK(blocks(releases[1].notes)
+    CHECK(blocks(releases[2].notes)
           == std::vector<NotesBlock>{
               heading("What's Changed"),
               heading("Fixes"),

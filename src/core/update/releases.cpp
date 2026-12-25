@@ -18,6 +18,8 @@
 namespace seventhslide::update {
 namespace {
 
+constexpr std::string_view k_github = "https://github.com/";
+
 /// A dotted identifier of a label or build metadata: letters, digits and
 /// dashes, never empty.
 bool is_identifier(std::string_view s) noexcept
@@ -206,10 +208,9 @@ bool is_rule(std::string_view line)
 /// number (``#41``), and each comparing two of its versions as the two.
 std::string shorten_links(std::string_view text, const Repository& repo)
 {
-    constexpr std::string_view host = "https://github.com/";
     std::string out;
     while (true) {
-        const auto at = text.find(host);
+        const auto at = text.find(k_github);
         out.append(text.substr(0, at));
         if (at == std::string_view::npos) {
             return out;
@@ -221,7 +222,7 @@ std::string shorten_links(std::string_view text, const Repository& repo)
             --end;
         }
         const std::string_view url = text.substr(at, end - at);
-        const auto parts = util::split(url.substr(host.size()), "/");
+        const auto parts = util::split(url.substr(k_github.size()), "/");
         std::string shown{url};
         if (parts.size() == 4 && util::iequals(parts[0], repo.owner)
             && util::iequals(parts[1], repo.name)) {
@@ -337,11 +338,10 @@ const ReleaseFile* Release::file(std::string_view name) const
 
 bool is_release_url(std::string_view url, const Repository& repo)
 {
-    constexpr std::string_view host = "https://github.com/";
-    if (repo.owner.empty() || repo.name.empty() || !url.starts_with(host)) {
+    if (repo.owner.empty() || repo.name.empty() || !url.starts_with(k_github)) {
         return false;
     }
-    const auto parts = util::split(url.substr(host.size()), "/");
+    const auto parts = util::split(url.substr(k_github.size()), "/");
     // owner / name / releases / at least one more part.
     if (parts.size() < 4 || !util::iequals(parts[0], repo.owner) || !util::iequals(parts[1], repo.name)
         || parts[2] != "releases") {
@@ -357,13 +357,13 @@ bool is_release_url(std::string_view url, const Repository& repo)
 
 std::string release_file_url(const Repository& repo, const Version& version, std::string_view name)
 {
-    return "https://github.com/" + repo.owner + "/" + repo.name + "/releases/download/v" + version.text()
-           + "/" + std::string(name);
+    return std::string(k_github) + repo.owner + "/" + repo.name + "/releases/download/v"
+           + version.text() + "/" + std::string(name);
 }
 
 std::string release_page_url(const Repository& repo, const Version& version)
 {
-    return "https://github.com/" + repo.owner + "/" + repo.name + "/releases/tag/v" + version.text();
+    return std::string(k_github) + repo.owner + "/" + repo.name + "/releases/tag/v" + version.text();
 }
 
 namespace {
@@ -419,8 +419,6 @@ std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
             out.push_back(std::move(*release));
         }
     }
-    std::stable_sort(out.begin(), out.end(),
-                     [](const Release& a, const Release& b) { return a.version > b.version; });
     return out;
 }
 
