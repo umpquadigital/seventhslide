@@ -125,11 +125,11 @@ struct DestinationState {
 /// Screens a display destination can show on ({key, label, assignedOutput}).
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
 /// v4l2loopback devices ({key, label, assignedOutput}); with no host,
-/// no assignedOutput.
+/// assignedOutput is empty.
 [[nodiscard]] QVariantList virtual_camera_rows(const render::OutputWindowHost* host);
 /// Output-capable DeckLink devices ({key, label, supportsInternalKeying,
-/// supportsExternalKeying, assignedOutput}); with no host, no assignedOutput.
-/// Freshly enumerated.
+/// supportsExternalKeying, assignedOutput}); with no host, assignedOutput is
+/// empty. Freshly enumerated.
 [[nodiscard]] QVariantList blackmagic_device_rows(const render::OutputWindowHost* host);
 /// Video modes ``device_id`` can output ({key, name, canKey}).
 [[nodiscard]] QVariantList blackmagic_mode_rows(const QString& device_id);
