@@ -1273,10 +1273,9 @@ Window {
             anchors.fill: parent
             Ui.TickList {
                 id: ticks
-                rows: [{ index: 0 }, { index: 1 }, { index: 2 }]
+                rows: [{ key: 0, tickable: true, title: "Song 0" }, { key: 1, tickable: false, title: "Song 1" },
+                       { key: 2, tickable: true, title: "Song 2" }]
                 allLabel: "All"
-                titleOf: r => "Song " + r.index
-                tickableOf: r => r.index !== 1
             }
             Ui.GroupDisclosureRow {
                 objectName: "more"

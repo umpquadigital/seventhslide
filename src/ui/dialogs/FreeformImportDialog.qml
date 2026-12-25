@@ -164,13 +164,14 @@ AppDialog {
     TickList {
         id: itemTicks
         objectName: "freeformImportTicks"
-        rows: root.items
-        keyOf: item => item.index
-        tickableOf: item => !item.refusal
-        titleOf: item => item.name
-        subtitleOf: item => item.refusal || item.folder
-        subtitleInkOf: item => item.refusal ? Style.textWarning : Style.textCaption
-        pictureOf: item => item.preview
+        rows: root.items.map(item => ({
+            key: item.index,
+            tickable: !item.refusal,
+            title: item.name,
+            subtitle: item.refusal || item.folder,
+            subtitleInk: item.refusal ? Style.textWarning : Style.textCaption,
+            picture: item.preview
+        }))
         allLabel: qsTr("All items")
         allFrom: 2
         // Takes what the card can spare, so a short window squeezes the list.

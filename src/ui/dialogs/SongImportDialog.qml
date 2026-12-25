@@ -54,13 +54,14 @@ AppDialog {
     TickList {
         id: songTicks
         objectName: "songImportTicks"
-        rows: root.rows
-        keyOf: row => row.row
-        tickableOf: row => row.importable
-        titleOf: row => row.title
-        subtitleOf: row => row.note
-        subtitleInkOf: row => Style.textWarning
-        noteOf: row => row.format
+        rows: root.rows.map(row => ({
+            key: row.row,
+            tickable: row.importable,
+            title: row.title,
+            subtitle: row.note,
+            subtitleInk: Style.textWarning,
+            note: row.format
+        }))
         allLabel: qsTr("All songs")
         countText: qsTr("%1 of %2 selected").arg(songTicks.chosen.length).arg(songTicks.tickable.length)
         allName: "songImportAll"

@@ -5,26 +5,19 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Rows to tick in a well, each ticked to begin with, under an "All" row that
-// ticks them all or none: what an import brings. A row that cannot be
-// ticked (``tickableOf``) is shown dimmed with its reason as its second line.
-// ``chosen`` is the keys (``keyOf``) of the rows ticked; ``reset`` ticks every
-// row again, for a new set of ``rows``. Each row shows ``titleOf``,
-// ``subtitleOf`` in ``subtitleInkOf``, and at its right ``noteOf`` in words or
-// ``pictureOf`` as a small picture.
+// ticks them all or none: what an import brings. A row is
+// ``{key, tickable, title, subtitle, subtitleInk, note, picture}``; the first
+// three are required. A row that is not ``tickable`` is shown dimmed, with its
+// reason as its ``subtitle``. ``note`` (words) or ``picture`` (a URL) shows
+// small at its right. ``chosen`` is the keys of the rows ticked; ``reset``
+// ticks every row again, for a new set of ``rows``.
 //
-//   TickList { rows: read; keyOf: r => r.row; tickableOf: r => r.importable;
-//              titleOf: r => r.title; allLabel: qsTr("All songs") }
+//   TickList { rows: read.map(r => ({ key: r.row, tickable: r.importable, title: r.title }));
+//              allLabel: qsTr("All songs") }
 ColumnLayout {
     id: list
 
     property var rows: []
-    property var keyOf: function (row) { return row.index }
-    property var tickableOf: function (row) { return true }
-    property var titleOf: function (row) { return "" }
-    property var subtitleOf: function (row) { return "" }
-    property var subtitleInkOf: function (row) { return Style.textCaption }
-    property var noteOf: function (row) { return "" }
-    property var pictureOf: function (row) { return "" }
     property string allLabel: ""
     /// Words at the "All" row's right: how many are ticked.
     property string countText: ""
@@ -40,14 +33,8 @@ ColumnLayout {
     /// The keys of the rows not ticked.
     property var unticked: ({})
 
-    readonly property var tickable: list.rows.filter(r => list.ask(list.tickableOf, r))
-    readonly property var chosen: list.tickable.filter(r => !list.unticked[list.ask(list.keyOf, r)])
-                                                .map(r => list.ask(list.keyOf, r))
-
-    /// What ``which`` (one of the ``…Of`` functions above) says of ``row``.
-    function ask(which, row) {
-        return which(row)
-    }
+    readonly property var tickable: list.rows.filter(r => r.tickable)
+    readonly property var chosen: list.tickable.map(r => r.key).filter(key => !list.unticked[key])
 
     function reset() {
         list.unticked = ({})
@@ -65,7 +52,7 @@ ColumnLayout {
     function setAll(on) {
         const next = {}
         if (!on)
-            list.tickable.forEach(r => { next[list.ask(list.keyOf, r)] = true })
+            list.tickable.forEach(r => { next[r.key] = true })
         list.unticked = next
     }
 
@@ -156,30 +143,28 @@ ColumnLayout {
                 delegate: PickRow {
                     id: tickRow
                     required property var modelData
-                    readonly property bool tickable: list.ask(list.tickableOf, tickRow.modelData)
-                    ticks: tickRow.tickable
-                    ticked: tickRow.tickable && !list.unticked[list.ask(list.keyOf, tickRow.modelData)]
-                    readonly property string picture: list.ask(list.pictureOf, tickRow.modelData)
+                    ticks: tickRow.modelData.tickable
+                    ticked: tickRow.ticks && !list.unticked[tickRow.modelData.key]
 
-                    title: list.ask(list.titleOf, tickRow.modelData)
-                    subtitle: list.ask(list.subtitleOf, tickRow.modelData)
-                    subtitleInk: list.ask(list.subtitleInkOf, tickRow.modelData)
+                    title: tickRow.modelData.title
+                    subtitle: tickRow.modelData.subtitle ?? ""
+                    subtitleInk: tickRow.modelData.subtitleInk ?? Style.textCaption
                     dimmed: !tickRow.ticked
                     leading: CheckMark {
-                        enabled: tickRow.tickable
+                        enabled: tickRow.ticks
                         checked: tickRow.ticked
                     }
                     trailing: [
                         Text {
                             visible: text.length > 0
-                            text: list.ask(list.noteOf, tickRow.modelData)
+                            text: tickRow.modelData.note ?? ""
                             color: Style.textCaption
                             font.pixelSize: Style.fontSmall
                             textFormat: Text.PlainText
                         },
                         Image {
-                            visible: tickRow.picture.length > 0
-                            source: tickRow.picture
+                            visible: !!tickRow.modelData.picture
+                            source: tickRow.modelData.picture ?? ""
                             sourceSize.height: 36
                             height: 36
                             width: 64
@@ -188,8 +173,8 @@ ColumnLayout {
                         }
                     ]
                     onClicked: {
-                        if (tickRow.tickable)
-                            list.toggle(list.ask(list.keyOf, tickRow.modelData))
+                        if (tickRow.ticks)
+                            list.toggle(tickRow.modelData.key)
                     }
                 }
             }
