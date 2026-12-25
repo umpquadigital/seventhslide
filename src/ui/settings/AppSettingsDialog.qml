@@ -205,8 +205,6 @@ ModalWindow {
     /// Open on page ``page`` (one of ``tab``'s): the bottom bar's library
     /// button opens Libraries & Profiles.
     function openPage(page) {
-        if (!root.session)
-            return
         root.errorText = ""
         root.tab = page
         root.load()
@@ -277,8 +275,6 @@ ModalWindow {
     }
 
     function save() {
-        if (!root.session)
-            return
         const err = remoteState.problem || root.session.updateAppSettings(root.changedSettings())
         if (err.length) {
             root.errorText = err

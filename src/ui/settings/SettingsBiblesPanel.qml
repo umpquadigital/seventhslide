@@ -15,8 +15,6 @@ Item {
     id: panel
 
     required property SettingsBiblesState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: panel.dialog.session
     readonly property bool searching: panel.dialog.bibleSearchText.trim().length > 0
     /// The translation picked, or null.
     readonly property var bible: panel.dialog.shownBible
@@ -86,7 +84,7 @@ Item {
                 primary: true
                 label: panel.dialog.importing ? qsTr("Importing…") : qsTr("Import…")
                 icon: "import"
-                enabled: !!panel.session && panel.session.ready && !panel.dialog.importing
+                enabled: panel.dialog.session.ready && !panel.dialog.importing
                 onClicked: panel.dialog.importAsked()
             }
         }

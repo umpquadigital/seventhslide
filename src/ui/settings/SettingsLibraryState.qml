@@ -14,7 +14,7 @@ import SeventhSlide
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     /// This computer's sync; null when it is off.
     property SyncController sync: null
     /// Each synced library's state, by id (``SyncController.libraryStates``).
@@ -33,9 +33,9 @@ QtObject {
     readonly property var inviteInfo: state.canJoin && state.inviteCode.trim().length
                                       ? state.sync.readInvite(state.inviteCode) : ({})
 
-    readonly property var libraryRows: state.session ? (state.session.libraries.all || []) : []
-    readonly property var profileRows: state.session ? (state.session.profiles.all || []) : []
-    readonly property string activeLibraryId: state.session ? String(state.session.libraries.activeId) : ""
+    readonly property var libraryRows: state.session.libraries.all
+    readonly property var profileRows: state.session.profiles.all
+    readonly property string activeLibraryId: state.session.libraries.activeId
     readonly property var selectedLibrary: state.rowFor(state.libraryRows, state.selectedLibraryId)
     /// Profiles belong to the library that is open; another library's are not
     /// readable until it is opened.
@@ -103,7 +103,7 @@ QtObject {
     function reset() {
         state.activeColumn = "library"
         state.selectedLibraryId = state.activeLibraryId
-        state.selectedProfileId = state.session ? state.session.profiles.activeId : -1
+        state.selectedProfileId = state.session.profiles.activeId
     }
 
     // ---- libraries ----
@@ -122,7 +122,7 @@ QtObject {
     /// Open the picked library. Live output clears, which is why it takes a
     /// button rather than a click on the row.
     function openSelectedLibrary() {
-        if (!state.session || !state.canOpenLibrary())
+        if (!state.canOpenLibrary())
             return
         if (!state.libraryError(state.session.libraries.switchLibrary(state.selectedLibraryId)))
             return
@@ -161,8 +161,6 @@ QtObject {
     /// Add the library in folder ``url`` to the list and pick it, asking
     /// first when a cloud service syncs the folder.
     function attachLibrary(url) {
-        if (!state.session)
-            return
         const service = String(state.session.libraries.cloudServiceFor(url))
         if (service.length) {
             state.pendingFolder = url
@@ -191,7 +189,7 @@ QtObject {
     }
 
     function showLibraryFolder() {
-        if (state.session && state.selectedLibraryId.length)
+        if (state.selectedLibraryId.length)
             state.libraryError(state.session.libraries.showFolder(state.selectedLibraryId))
     }
 
@@ -207,8 +205,6 @@ QtObject {
     }
 
     function performRemoveLibrary(id) {
-        if (!state.session)
-            return
         const libraries = state.session.libraries
         state.libraryError(state.deleteFolder ? libraries.deleteLibrary(id, state.deleteTyped)
                                               : libraries.removeLibrary(id))
@@ -229,7 +225,7 @@ QtObject {
     }
 
     function canUseProfile() {
-        return !!state.session && state.session.ready && state.selectedProfileId >= 0
+        return state.session.ready && state.selectedProfileId >= 0
                && state.selectedProfileId !== state.session.profiles.activeId
     }
 
@@ -276,8 +272,6 @@ QtObject {
     }
 
     function performDeleteProfile(id) {
-        if (!state.session)
-            return
         if (!state.libraryError(state.session.profiles.deleteProfile(id)))
             return
         state.selectedProfileId = state.session.profiles.activeId

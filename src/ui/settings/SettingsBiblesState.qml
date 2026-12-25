@@ -10,7 +10,7 @@ import SeventhSlide
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     property string bibleSearchText: ""
     /// The column the list is sorted by, "name" or "abbreviation", and which
     /// way.
@@ -33,7 +33,7 @@ QtObject {
     signal importAsked()
 
     /// Every translation: {id, name, abbreviation, enabled}.
-    readonly property var bibles: state.session ? state.session.bibles.bibles : []
+    readonly property var bibles: state.session.bibles.bibles
 
     /// The translations the search leaves, sorted by ``bibleSortKey``.
     readonly property var bibleRows: {
@@ -83,7 +83,7 @@ QtObject {
 
     /// Give translation ``id`` the name ``text``, when it is a change.
     function renameBible(id, text) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         const name = String(text || "").trim()
         if (!name.length || name === state._row(id).name)
@@ -94,7 +94,7 @@ QtObject {
     /// Give translation ``id`` the abbreviation ``text`` ("" for none), when
     /// it is a change.
     function setAbbreviation(id, text) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         const abbreviation = String(text || "").trim()
         if (abbreviation === state._row(id).abbreviation)
@@ -104,7 +104,7 @@ QtObject {
 
     /// Offer translation ``id`` for lookup, or not.
     function setEnabled(id, on) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         state.reported(state.session.bibles.setBibleEnabled(id, on))
     }
@@ -119,7 +119,7 @@ QtObject {
     }
 
     function performDeleteBible(id) {
-        if (!state.session || id < 0)
+        if (id < 0)
             return
         const err = state.session.bibles.deleteBible(id)
         if (state.selectedBibleId === id)
@@ -129,7 +129,7 @@ QtObject {
 
     /// Import the bible file at ``url``, and show it once it is in.
     function importBible(url) {
-        if (!state.session || state.importing)
+        if (state.importing)
             return
         state.reported("")
         state.importRequest = state.session.bibles.importBible(url)
@@ -150,7 +150,7 @@ QtObject {
     }
 
     readonly property Connections _imports: Connections {
-        target: state.session ? state.session.bibles : null
+        target: state.session.bibles
         function onBibleImported(requestId, result) {
             state._bibleImported(requestId, result)
         }

@@ -13,8 +13,6 @@ Item {
     id: panel
 
     required property SettingsLibraryState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: panel.dialog.session
     readonly property bool onLibraries: panel.dialog.activeColumn === "library"
     readonly property var library: panel.dialog.selectedLibrary
 
@@ -175,7 +173,7 @@ Item {
                 ColumnButton {
                     visible: !panel.onLibraries
                     label: qsTr("New…")
-                    enabled: !!panel.session && panel.session.ready
+                    enabled: panel.dialog.session.ready
                     onClicked: panel.dialog.askNewProfile()
                 }
                 ColumnButton {
