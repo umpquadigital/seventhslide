@@ -250,7 +250,7 @@ Window {
                         show: root.show
                         controllerColumn: controller
                         onInteracted: root.blurFields()
-                        onFailed: message => operationErrorDialog.ask(message)
+                        onFailed: message => operationErrorDialog.tell(message)
                         onDropIncoming: dockLayout.setCollapsed("service", false)
                     }
                 }
@@ -293,7 +293,7 @@ Window {
                         horizontal: dockLayout.horizontal.indexOf("outputs") >= 0
                         onInteracted: root.blurFields()
                         onOutputSettingsRequested: name => root.outputEditor().openFor(root.show, name)
-                        onFailed: message => operationErrorDialog.ask(message)
+                        onFailed: message => operationErrorDialog.tell(message)
                     }
                 }
 
@@ -306,7 +306,7 @@ Window {
                         anchors.fill: parent
                         horizontal: dockLayout.horizontal.indexOf("mixer") >= 0
                         show: root.show
-                        onFailed: message => operationErrorDialog.ask(message)
+                        onFailed: message => operationErrorDialog.tell(message)
                     }
                 }
 
@@ -380,7 +380,7 @@ Window {
             remote: root.remote
             sync: root.sync
             onOutputSettingsRequested: (show, name) => root.outputEditor().openFor(show, name)
-            onFailedClosed: message => operationErrorDialog.ask(message)
+            onFailedClosed: message => operationErrorDialog.tell(message)
             onSongEditRequested: function (id, item) {
                 if (item)
                     root.settingsSongEditor().openItem(id)
@@ -395,7 +395,7 @@ Window {
         objectName: "CollaborationWindow"
         sourceComponent: CollaborationWindow {
             sync: root.sync
-            onFailed: message => operationErrorDialog.ask(message)
+            onFailed: message => operationErrorDialog.tell(message)
         }
     }
 
@@ -465,7 +465,7 @@ Window {
         objectName: "SaveAsFreeformDialog"
         sourceComponent: SaveAsFreeformDialog {
             session: root.session
-            onFailed: message => operationErrorDialog.ask(message)
+            onFailed: message => operationErrorDialog.tell(message)
         }
     }
 
@@ -487,14 +487,25 @@ Window {
     // never reads as "nothing happened".
     AppDialog {
         id: operationErrorDialog
+        property list<string> messages: []
         title: qsTr("That did not work")
+        blurb: operationErrorDialog.messages.join("\n\n")
         acknowledge: true
+
+        /// Show ``message`` under those not closed yet, unless it is one of
+        /// them: what keeps failing says the same each time.
+        function tell(message: string) {
+            const shown = operationErrorDialog.open ? operationErrorDialog.messages : []
+            if (!shown.includes(message))
+                operationErrorDialog.messages = [...shown, message]
+            operationErrorDialog.open = true
+        }
     }
 
     Connections {
         target: root.session
         function onErrorOccurred(message) {
-            operationErrorDialog.ask(message)
+            operationErrorDialog.tell(message)
         }
     }
 
@@ -523,14 +534,14 @@ Window {
     function refreshApart(keepCopy: bool) {
         const err = root.sync.refreshLibrary(root.session.libraries.activeId, keepCopy)
         if (err.length)
-            operationErrorDialog.ask(err)
+            operationErrorDialog.tell(err)
     }
 
     Connections {
         target: root.sync
         function onFinished(action, result) {
             if (action === "refresh" && !result.ok)
-                operationErrorDialog.ask(result.error)
+                operationErrorDialog.tell(result.error)
         }
     }
 
