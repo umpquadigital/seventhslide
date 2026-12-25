@@ -515,43 +515,32 @@ public:
     [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold,
                                       bool italic, bool underline) override
     {
-        const Item* item = find(id);
+        Item* item = find(id);
         if (item == nullptr) {
             return EditResult::fail("object not found");
         }
         if (object_of(*item).type != ObjectType::Text) {
             return EditResult::fail("not a text object");
         }
-        const Item before = *item;
-        const std::string target(id);
         struct Flag {
             std::string_view name;
             bool Object::*field;
             bool want;
         };
-        return commit_part(
-            [&](Doc&) {
-                Item* edited = find(target);
-                if (edited == nullptr) {
-                    return EditResult::fail("object not found");
+        return mutate(*item, [&](Item& target) {
+            for (const Flag& flag : {Flag{"bold", &Object::bold, bold},
+                                     Flag{"italic", &Object::italic, italic},
+                                     Flag{"underline", &Object::underline, underline}}) {
+                if (object_of(target).*flag.field == flag.want) {
+                    continue;
                 }
-                for (const Flag& flag : {Flag{"bold", &Object::bold, bold},
-                                         Flag{"italic", &Object::italic, italic},
-                                         Flag{"underline", &Object::underline, underline}}) {
-                    if (object_of(*edited).*flag.field == flag.want) {
-                        continue;
-                    }
-                    if (auto r = self().apply_property(*edited, flag.name, flag.want); !r) {
-                        return r;
-                    }
+                if (auto r = self().apply_property(target, flag.name, flag.want); !r) {
+                    return r;
                 }
-                object_of(*edited).text = std::move(text);
-                return EditResult::success();
-            },
-            [&] {
-                const Item* now = find(target);
-                return now == nullptr || !(*now == before);
-            });
+            }
+            object_of(target).text = std::move(text);
+            return EditResult::success();
+        });
     }
 
     /// Bold, italic or underline (``attrs``) on every word of the selected
@@ -653,8 +642,7 @@ protected:
         });
     }
 
-    /// ``commit_here`` on the selected item. Refused, or no change: no undo
-    /// step.
+    /// ``mutate`` on the selected item.
     template <class Fn>
     [[nodiscard]] EditResult mutate_selected(Fn&& fn)
     {
@@ -662,9 +650,7 @@ protected:
         if (item == nullptr) {
             return EditResult::fail("nothing selected");
         }
-        const Item before = *item;
-        return commit_part([&](Doc&) { return fn(*item); },
-                           [&] { return !(*item == before); });
+        return mutate(*item, std::forward<Fn>(fn));
     }
 
     /// A new item from ``make(doc)``, on top of the stack and selected.
@@ -744,6 +730,15 @@ private:
         self().after_edit();
         refresh();
         return result;
+    }
+
+    /// ``commit_here`` on ``item`` of the stack being edited. Refused, or no
+    /// change: no undo step.
+    template <class Fn>
+    [[nodiscard]] EditResult mutate(Item& item, Fn&& fn)
+    {
+        const Item before = item;
+        return commit_part([&](Doc&) { return fn(item); }, [&] { return !(item == before); });
     }
 
     /// ``commit_document``, keeping the step only while ``kept()`` says so.
