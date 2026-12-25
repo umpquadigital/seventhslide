@@ -11,9 +11,11 @@
 #include <QColor>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <future>
 #include <optional>
@@ -38,6 +40,20 @@ struct ComScope {
     ComScope(const ComScope&) = delete;
     ComScope& operator=(const ComScope&) = delete;
 };
+
+/// Where ``mode`` stands among those to open an output in when none is
+/// chosen, 0 first: 1080p at each of these rates, then at any other, then the
+/// rest.
+std::size_t usual_rank(const BmdDisplayModeInfo& mode)
+{
+    static constexpr std::array k_rates{59.94, 60.0, 50.0, 29.97, 30.0, 25.0};
+    if (mode.width != 1920 || mode.height != 1080 || mode.interlaced) {
+        return k_rates.size() + 1;
+    }
+    const auto at = std::ranges::find_if(
+        k_rates, [&](double rate) { return std::abs(mode.fps() - rate) < 0.01; });
+    return static_cast<std::size_t>(at - k_rates.begin());
+}
 
 /// Write ``image`` into a card frame of ``rows`` rows of ``stride`` bytes, as
 /// BGRA (its alpha as ``alpha`` says) or as 8-bit 4:2:2 over black in the
@@ -310,15 +326,10 @@ BmdDisplayModeInfo BmdSink::active_mode() const
     auto chosen = std::ranges::find(modes, d_->mode_key, &BmdDisplayModeInfo::key);
     if (chosen == modes.end()) {
         // None chosen, or a persisted mode the card no longer offers (profile
-        // change, or a different card in the same slot): the most ordinary
-        // progressive 1080 it has, else the first mode it lists. Better a
-        // running output in a sane mode than a dark one.
-        chosen = std::ranges::find_if(modes, [](const BmdDisplayModeInfo& m) {
-            return m.width == 1920 && m.height == 1080 && !m.interlaced;
-        });
-    }
-    if (chosen == modes.end()) {
-        chosen = modes.begin();
+        // change, or a different card in the same slot): the most usual one it
+        // has, the first listed of equals. Better a running output in a sane
+        // mode than a dark one.
+        chosen = std::ranges::min_element(modes, {}, usual_rank);
     }
     d_->mode_cache = chosen != modes.end() ? *chosen : BmdDisplayModeInfo{};
     d_->cache_device = device;
