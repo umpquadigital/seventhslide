@@ -46,7 +46,6 @@ struct TimedAnimation {
     int start_ms = 0;
 
     [[nodiscard]] int end_ms() const noexcept { return later_ms(start_ms, animation.duration_ms); }
-    [[nodiscard]] bool operator==(const TimedAnimation&) const noexcept = default;
 };
 
 struct StepPlan {
@@ -58,8 +57,6 @@ struct StepPlan {
     std::vector<TimedAnimation> plays;
     /// When the last of it is done, from the step's start; 0 for nothing.
     int end_ms = 0;
-
-    [[nodiscard]] bool operator==(const StepPlan&) const noexcept = default;
 };
 
 /// The steps of a slide whose objects are ``objects``: always at least one.

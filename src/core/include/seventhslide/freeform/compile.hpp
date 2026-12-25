@@ -183,7 +183,6 @@ private:
         std::map<std::string, std::string> values;
         bool line_control = false;
         std::vector<Cue> cues;
-        std::string output_id;
         std::vector<int> line_to_slide;
         std::vector<CueFlow> cue_flow;
         bool hide_verse_refs = false;
@@ -205,7 +204,7 @@ private:
     /// What the cues from each one on may show in a box that shows upcoming
     /// cues, for ``context_``.
     std::vector<std::string> upcoming_;
-    /// By slide id, for the deck last asked about.
+    /// By slide id. ``keys`` drops those of slides its deck does not have.
     std::map<std::string, Entry> entries_;
 };
 

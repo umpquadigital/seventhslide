@@ -350,29 +350,17 @@ EditResult set_line_control(Document& doc, bool on, bool flatten, std::string_vi
     return EditResult::success();
 }
 
-namespace {
-
-/// The slide each cue is on in ``deck``, as many as there are cues: a map
-/// shorter than the cues puts the rest on the last slide.
-[[nodiscard]] std::vector<int> cue_slides(const Document& doc, const Deck& deck)
-{
-    const int cues = static_cast<int>(doc.cues.size());
-    std::vector<int> map = deck.line_to_slide;
-    if (static_cast<int>(map.size()) != cues) {
-        map.resize(static_cast<std::size_t>(std::max(0, cues)),
-                   std::max(0, deck.slide_count() - 1));
-    }
-    return map;
-}
-
-} // namespace
-
 std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
 {
     std::vector<ListRow> rows;
     const int slides = deck.slide_count();
-    // Only line control lists the cues.
-    const auto map = doc.line_control ? cue_slides(doc, deck) : std::vector<int>{};
+    // Only line control lists the cues. Those past a short map are on the
+    // last slide.
+    std::vector<int> map;
+    if (doc.line_control) {
+        map = deck.line_to_slide;
+        map.resize(doc.cues.size(), std::max(0, slides - 1));
+    }
     // Each slide's cues in their order, then the slide.
     std::vector<std::vector<int>> on_slide(static_cast<std::size_t>(std::max(0, slides)));
     for (std::size_t c = 0; c < map.size(); ++c) {
