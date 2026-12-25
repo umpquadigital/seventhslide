@@ -130,22 +130,14 @@ ScrollPage {
             }
         }
 
-        GroupRow {
+        SettingRow {
             visible: panel.dialog.address.length > 0
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("QR code")
-                color: Style.text
-                font.pixelSize: Style.fontBody
-            }
+            label: qsTr("QR code")
             QrImage {
                 id: qr
                 text: panel.dialog.address
-                maxSide: 112
-                Layout.preferredWidth: qr.side
-                Layout.preferredHeight: qr.side
-                Layout.topMargin: 2
-                Layout.bottomMargin: 2
+                width: qr.side
+                height: qr.side
             }
         }
 
