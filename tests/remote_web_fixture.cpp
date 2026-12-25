@@ -38,8 +38,8 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 
-#include <QDateTime>
 #include <QString>
 #include <QVariantMap>
 
@@ -181,8 +181,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     // The observer's token, as Settings makes one.
     seventhslide::library::ApiTokenStore tokens(data_dir);
     const auto observer = tokens.make(
-        "Observer", {"control", "rundown"},
-        QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString());
+        "Observer", {"control", "rundown"}, seventhslide::sync::now_utc());
     REQUIRE(observer);
 
     // Records are named by uid on the wire.

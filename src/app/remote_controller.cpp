@@ -15,10 +15,10 @@
 #include "store_problems.hpp"
 #include "web_sources.hpp"
 
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/util/enum_names.hpp>
 
 #include <QAbstractItemModel>
-#include <QDateTime>
 #include <QLocale>
 #include <QLoggingCategory>
 
@@ -35,12 +35,6 @@ namespace {
 
 // The same category as the server's own log of what each token ran.
 Q_LOGGING_CATEGORY(lc_api_tokens, "seventhslide.api", QtInfoMsg)
-
-/// Now, as the store keeps a time: ISO 8601, in UTC.
-std::string now_text()
-{
-    return QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
-}
 
 /// What a token with ``scopes`` may do, in words. Every token may read, so
 /// a token's access is reading alone, or what it may do besides.
@@ -246,7 +240,7 @@ try {
     if (const auto problem = store->name_problem(wanted); !problem.empty()) {
         return failed(QString::fromStdString(problem));
     }
-    const auto made = store->make(wanted, ids_from_list(scopes), now_text());
+    const auto made = store->make(wanted, ids_from_list(scopes), sync::now_utc());
     if (!made) {
         // Asked for just now, so answered each time, not only the first.
         const QString could_not =
@@ -305,7 +299,7 @@ void RemoteController::save_last_used()
 void RemoteController::note_used(std::string_view id)
 {
     if (auto* store = token_store()) {
-        store->note_used(id, now_text());
+        store->note_used(id, sync::now_utc());
         used_pushes_.poke();
     }
 }

@@ -37,6 +37,7 @@
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/still_frames.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/atomic_file.hpp>
@@ -1221,7 +1222,7 @@ void fill_header(BundleJob& job, const session::Session& session, OpenLibrary& l
     job.theme_priority = session.theme_priority();
     job.ccli_licence_number = session.ccli_licence_number();
     job.source.made_by = "SeventhSlide " + std::string(version_string());
-    job.source.made_at = QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
+    job.source.made_at = sync::now_utc();
     if (auto* db = library.database()) {
         job.source.source_library = db::library_uid(*db);
     }
