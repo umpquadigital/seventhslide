@@ -269,6 +269,9 @@ private:
     /// Connect what a well's side follows (focus, media, the clock, pages,
     /// sources) and what it announces.
     void wire_side(SideView& side);
+    /// A section or a schedule changed what is live, and with it the stacks'
+    /// auto-advance.
+    void played_on();
     /// Each side a well shows: the Program's, then the Preview's.
     [[nodiscard]] std::array<SideView*, 2> sides() noexcept
     {

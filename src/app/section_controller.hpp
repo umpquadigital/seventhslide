@@ -59,8 +59,8 @@ public:
     void follow();
 
 signals:
-    /// What is live changed (see ShowConsole::after_mutation).
-    void liveChanged(bool rebuild_models);
+    /// What is live changed (see ShowConsole::played_on).
+    void liveChanged();
     void playingChanged();
 
 private:

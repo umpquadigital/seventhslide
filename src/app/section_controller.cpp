@@ -81,7 +81,7 @@ void SectionController::check()
 
 void SectionController::announce(const std::vector<std::int64_t>& was)
 {
-    emit liveChanged(true);
+    emit liveChanged();
     if (play_.playing() != was) {
         emit playingChanged();
     }

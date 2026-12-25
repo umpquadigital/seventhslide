@@ -196,8 +196,7 @@ signals:
     /// A rundown opened or closed: a service, or a schedule.
     void serviceOpened();
     /// The rundown or what is live around it changed: the application
-    /// reloads what follows it and repaints. ``rebuildModels`` is false for
-    /// a change that only moved a value inside a row.
+    /// reloads what follows it and repaints (ShowConsole::after_mutation).
     void liveChanged(bool rebuildModels);
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).

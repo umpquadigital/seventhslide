@@ -153,8 +153,8 @@ signals:
     void entriesChanged();
     void runningChanged();
     /// What is live changed, and with it the stacks' auto-advance: the show
-    /// follows it (ShowConsole::after_mutation).
-    void liveChanged(bool rebuildModels);
+    /// follows it (ShowConsole::played_on).
+    void liveChanged();
     void errorOccurred(const QString& message);
 
 private:
