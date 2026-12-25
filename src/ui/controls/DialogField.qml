@@ -29,6 +29,9 @@ Rectangle {
     id: field
     property string text: ""
     property string placeholder: ""
+    /// The placeholder shows until something is typed, even with the caret in
+    /// the field: for one focused as it opens.
+    property bool placeholderStays: false
     /// Characters the field takes; the default is TextInput's (no real limit).
     property alias maximumLength: input.maximumLength
     /// A secret: shown as dots, even while it is typed.
@@ -160,7 +163,7 @@ Rectangle {
         text: field.placeholder
         color: Style.fieldPlaceholder
         font.pixelSize: Style.fontBody
-        visible: !input.text.length && !input.activeFocus
+        visible: !input.text.length && (field.placeholderStays || !input.activeFocus)
     }
     MouseArea {
         id: fieldHover

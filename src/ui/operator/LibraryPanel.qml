@@ -217,6 +217,7 @@ Item {
                         visible: root.activeTab.offersCreate
                         icon: "plus"
                         enabled: root.sessionReady
+                        menuOpen: createMenu.visible
                         onClicked: {
                             const choices = root.activeTab.createChoices
                             if (choices.length === 1 && !root.activeTab.offersNewFolder)
@@ -266,6 +267,7 @@ Item {
                         visible: root.activeTab.offersExport
                         icon: "export"
                         enabled: root.sessionReady && root.activeTab.canExport
+                        menuOpen: exportMenu.visible
                         onClicked: exportMenu.choose()
 
                         // The tab's ways to export what is selected (songs
@@ -292,6 +294,7 @@ Item {
                         visible: root.activeTab.offersConvert
                         icon: "hammer"
                         enabled: root.canConvert
+                        menuOpen: convertMenu.visible
                         onClicked: convertMenu.choose()
 
                         // The tab's ways to convert what is selected (images

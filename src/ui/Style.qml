@@ -243,12 +243,21 @@ QtObject {
     readonly property int modalWidth: 420
     readonly property int modalWideW: 500
     readonly property int modalWidestW: 640
-    /// The shadow round a window or dialog stacked over another (ModalShadow):
-    /// how soft it is and how dark it is at the surface's edge (its colour is
-    /// ``shadow``). It is what sets the window apart from the one below, since
-    /// the screen dims only once; it is meant to be seen, not noticed.
-    readonly property real shadowSoftness: 11
-    readonly property real shadowStrength: 0.22
+    /// The shadow round a menu, or a window or dialog stacked over another
+    /// (SoftShadow): how soft it is, how dark at the surface's edge and how far
+    /// below it. It parts the edge from what is behind and is not seen as a
+    /// shadow.
+    readonly property real shadowSoftness: 3
+    readonly property real shadowStrength: 0.14
+    readonly property int shadowDrop: 2
+    /// Between a menu's edge and its rows.
+    readonly property int menuPad: 4
+    /// How far a row's contents, a heading and a rule are inset from the row's
+    /// ends, so all start on one line; and the gap after a row's icon.
+    readonly property int menuInset: 8
+    readonly property int menuGap: 9
+    /// A row with a control in it: a switch, a number.
+    readonly property int menuControlRowH: 32
     /// Overlay stacking, bottom to top. A settings sheet (Output, Song, App,
     /// Services) sits under the freeform editor, which can open over one; a
     /// theme picker opens from either; a modal confirms over all of them.
@@ -338,9 +347,11 @@ QtObject {
     readonly property color menuEdge: "#3a3a3a"
     /// Menu option under the pointer.
     readonly property color menuHover: "#2a2a2a"
-    /// The chosen row in a stack menu: the live service row's blue.
-    readonly property color menuChosen: style.liveRow
-    readonly property color menuChosenHover: style.liveRowHover
+    /// The chosen row of a menu that picks one: gray, as selection is
+    /// everywhere, so it never reads as what is live. Clear of menuHover, which
+    /// may be on the row beside it.
+    readonly property color menuChosen: "#363636"
+    readonly property color menuChosenHover: "#444444"
     /// The current option in a suggestion list.
     readonly property color menuCurrent: "#252525"
     /// Small chips and icon tiles in dialogs.
@@ -371,7 +382,7 @@ QtObject {
     function dividerEdge(lifted) {
         return Qt.lighter(style.dividerBand(lifted), 1.45)
     }
-    /// The shadow round a stacked window or dialog (ModalShadow).
+    /// The shadow round a menu or a stacked window (SoftShadow).
     readonly property color shadow: "#000000"
     /// Section rules and divider lines.
     readonly property color rule: "#3a3a3a"
@@ -512,9 +523,6 @@ QtObject {
     /// A stack's "Auto" tag.
     readonly property color statusTagBg: "#0e2c4d"
     readonly property color statusTagInk: "#8dbdf0"
-    /// The "Auto" tag on a chosen (blue) menu row.
-    readonly property color statusTagChosenBg: Qt.rgba(0, 0, 0, 0.28)
-    readonly property color statusTagChosenInk: "#cfe4fa"
 
     /// Output cards: a darker well and a clearer edge than the rail panel.
     /// Their blank / freeze toggles light up in btnBlankOnBot and

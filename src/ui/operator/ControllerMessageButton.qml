@@ -53,6 +53,7 @@ AppButton {
                 objectName: "messageField"
                 width: parent.width - 16
                 placeholder: qsTr("Type a message")
+                placeholderStays: true
                 maximumLength: 500
                 text: menu.draft
                 onEdited: function (value) { menu.draft = value }

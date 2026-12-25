@@ -23,7 +23,7 @@ Popup {
     readonly property bool _rowShown: !!flyout.row && flyout.row.visible
 
     parent: Overlay.overlay
-    padding: 4
+    padding: Style.menuPad
     modal: false
     dim: false
     closePolicy: Popup.NoAutoClose
@@ -63,10 +63,11 @@ Popup {
         flyout._held = byTouch
         column.forceLayout()
         const p = row.mapToItem(o, 0, 0)
-        // Past the menu's padding (4), its border over the menu's.
-        const right = p.x + row.width + 3
+        // Past the menu's padding, its border over the menu's.
+        const past = Style.menuPad - 1
+        const right = p.x + row.width + past
         const w = flyout.implicitWidth
-        flyout.x = right + w <= o.width - 4 ? right : Math.max(4, p.x - 3 - w)
+        flyout.x = right + w <= o.width - 4 ? right : Math.max(4, p.x - past - w)
         // Its first item level with the row.
         flyout.y = Math.max(4, Math.min(p.y - flyout.topPadding,
                                         o.height - flyout.implicitHeight - 4))
@@ -80,11 +81,7 @@ Popup {
         return w + flyout.leftPadding + flyout.rightPadding
     }
 
-    background: Rectangle {
-        radius: Style.radiusLarge
-        color: Style.menuBg
-        border.color: Style.menuEdge
-    }
+    background: MenuFace {}
 
     contentItem: Item {
         implicitHeight: column.implicitHeight

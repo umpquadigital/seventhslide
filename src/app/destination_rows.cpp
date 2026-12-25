@@ -140,48 +140,39 @@ QVariantMap destination_kind_row(render::DestinationKind kind)
         return QCoreApplication::translate("DestinationRows", text);
     };
     QString label;
-    QString hint;
     QString icon;
     switch (kind) {
     case render::DestinationKind::Display:
         label = words("Display");
-        hint = words("A connected monitor");
         icon = QStringLiteral("display");
         break;
     case render::DestinationKind::Window:
         label = words("Window");
-        hint = words("A window to move and resize on the desktop");
         icon = QStringLiteral("window");
         break;
     case render::DestinationKind::Audio:
         label = words("Sound device");
-        hint = words("Its sound alone, on a sound card or audio interface");
         icon = QStringLiteral("audio");
         break;
     case render::DestinationKind::Ndi:
         label = words("NDI");
-        hint = words("Send over the network");
         icon = QStringLiteral("ndi");
         break;
     case render::DestinationKind::Srt:
         label = words("SRT");
-        hint = words("Stream over a network or the internet");
         icon = QStringLiteral("cast");
         break;
     case render::DestinationKind::Bmd:
         label = words("Blackmagic");
-        hint = words("DeckLink / Intensity card");
         icon = QStringLiteral("bmd");
         break;
     case render::DestinationKind::Vcam:
         label = words("Virtual camera");
-        hint = words("Zoom, Teams, and other apps");
         icon = QStringLiteral("video");
         break;
     }
     return {{QStringLiteral("type"), render::destination_kind_name(kind)},
             {QStringLiteral("label"), label},
-            {QStringLiteral("hint"), hint},
             {QStringLiteral("icon"), icon}};
 }
 

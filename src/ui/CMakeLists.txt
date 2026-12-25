@@ -43,6 +43,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/StreamDialog.qml
         controls/ModalScrim.qml
         controls/ModalShadow.qml
+        controls/SoftShadow.qml
         controls/ModalWindow.qml
         controls/OutputPickField.qml
         controls/SearchField.qml
@@ -116,7 +117,6 @@ qt_add_qml_module(seventhslide_ui
         editors/output/OutputDestinationsState.qml
         editors/output/DestinationsTable.qml
         editors/output/OutputGeneralPanel.qml
-        editors/output/MenuSection.qml
         editors/output/OutputDestinationMenu.qml
         editors/output/DestinationPicker.qml
         editors/shared/StageBox.qml
@@ -238,6 +238,7 @@ qt_add_qml_module(seventhslide_ui
         controls/TickList.qml
         controls/ReleaseNotesWell.qml
         controls/MenuFlyout.qml
+        controls/MenuFace.qml
         controls/MenuHeading.qml
         controls/MenuItemRow.qml
         controls/MenuRule.qml

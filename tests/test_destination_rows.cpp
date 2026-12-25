@@ -33,7 +33,6 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
         types << row.value(QStringLiteral("type")).toString();
         INFO(types.back().toStdString());
         CHECK_FALSE(row.value(QStringLiteral("label")).toString().isEmpty());
-        CHECK_FALSE(row.value(QStringLiteral("hint")).toString().isEmpty());
         CHECK_FALSE(row.value(QStringLiteral("icon")).toString().isEmpty());
         CHECK(row.contains(QStringLiteral("available")));
         CHECK(row.contains(QStringLiteral("built")));

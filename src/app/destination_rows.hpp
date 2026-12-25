@@ -52,8 +52,8 @@ inline constexpr std::array<render::DestinationKind, 7> k_destination_menu_kinds
     render::DestinationKind::Ndi,     render::DestinationKind::Srt,    render::DestinationKind::Bmd,
     render::DestinationKind::Vcam};
 
-/// How the menu and the list show ``kind``: {type, label, hint (what it is
-/// for), icon (Icons' name)}.
+/// How the menu and the list show ``kind``: {type, label, icon (Icons'
+/// name)}.
 [[nodiscard]] QVariantMap destination_kind_row(render::DestinationKind kind);
 /// What an SRT stream's encoder is, by FFmpeg's name for it (``libx264``,
 /// ``hevc_vaapi``), as its status line says it: "software (x264)",

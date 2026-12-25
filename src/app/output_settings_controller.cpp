@@ -19,7 +19,6 @@
 #include <QVariantMap>
 
 #include <exception>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -200,29 +199,22 @@ QStringList OutputSettingsController::iconIds() const
     return out;
 }
 
-QVariantList OutputSettingsController::canvasPresetGroups() const
+QVariantList OutputSettingsController::canvasPresets(int width, int height) const
 {
-    const auto& all = geom::k_canvas_presets;
-    QVariantList groups;
+    const geom::CanvasSize current{width, height};
     QVariantList presets;
-    for (std::size_t i = 0; i < std::size(all); ++i) {
-        const auto& preset = all[i];
+    for (const auto& preset : geom::k_canvas_presets) {
+        if (!preset.common && preset.size != current) {
+            continue;
+        }
         presets.push_back(QVariantMap{
             {QStringLiteral("name"), QString::fromUtf8(preset.name)},
-            {QStringLiteral("title"), QString::fromUtf8(geom::canvas_preset_title(preset))},
+            {QStringLiteral("shape"), QString::fromUtf8(geom::canvas_shape_tag(preset.shape))},
+            {QStringLiteral("current"), preset.size == current},
             {QStringLiteral("width"), preset.size.width},
             {QStringLiteral("height"), preset.size.height}});
-        // Each shape's presets are together: its group ends where the next
-        // preset's shape differs, or the list does.
-        if (i + 1 == std::size(all) || all[i + 1].shape != preset.shape) {
-            groups.push_back(QVariantMap{
-                {QStringLiteral("heading"),
-                 QString::fromUtf8(geom::canvas_shape_heading(preset.shape))},
-                {QStringLiteral("presets"), presets}});
-            presets.clear();
-        }
     }
-    return groups;
+    return presets;
 }
 
 QVariantMap OutputSettingsController::describeCanvas(int width, int height) const

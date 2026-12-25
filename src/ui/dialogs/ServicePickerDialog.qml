@@ -177,6 +177,7 @@ ModalWindow {
                     text: services.search
                     filtering: root.filtering
                     filterLabel: tagMenu.summary
+                    menuOpen: tagMenu.visible
                     onEdited: function (value) { services.search = value }
                     onEscaped: searchField.blur()
                     onFilterClicked: root.toggleTagMenu()

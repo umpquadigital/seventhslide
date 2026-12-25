@@ -101,25 +101,50 @@ struct GeneralTab {
              + state->property("canvasH").toString();
     }
 
-    /// Open the Canvas menu and pick ``label`` in the section headed
-    /// ``heading`` (empty for an item outside every section).
-    void pick(const char* heading, const char* label) const
+    void open_canvas_menu() const
     {
         click(ui.window(), centre_of(canvas_field()));
         REQUIRE(canvas_field()->property("open").toBool());
-        QQuickItem* under = ui.window()->contentItem();
-        if (heading[0] != '\0') {
-            under = nullptr;
-            for (QQuickItem* s : visible_qml_items_of(ui.window()->contentItem(), "MenuSection")) {
-                if (s->property("title").toString() == QString::fromUtf8(heading)) {
-                    under = s;
-                }
-            }
-            INFO(heading);
-            REQUIRE(under != nullptr);
+    }
+    /// The open Canvas menu's rows: each its name, then its shape if it has
+    /// one; the one checked has a * before it.
+    [[nodiscard]] std::vector<std::pair<std::string, QQuickItem*>> canvas_rows() const
+    {
+        std::vector<std::pair<std::string, QQuickItem*>> rows;
+        for (QQuickItem* row : visible_qml_items_of(ui.window()->contentItem(), "MenuItemRow")) {
+            const QString shape = row->property("shortcut").toString();
+            rows.emplace_back(((row->property("checked").toBool() ? QStringLiteral("*") : QString())
+                               + row->property("label").toString()
+                               + (shape.isEmpty() ? QString() : QLatin1Char(' ') + shape))
+                                  .toStdString(),
+                              row);
         }
-        QQuickItem* item = visible_text_under(under, QString::fromUtf8(label));
-        INFO(label);
+        return rows;
+    }
+    /// The Canvas menu's rows, as it opens on the canvas there is.
+    [[nodiscard]] std::vector<std::string> canvas_offers() const
+    {
+        open_canvas_menu();
+        std::vector<std::string> offers;
+        for (const auto& row : canvas_rows()) {
+            offers.push_back(row.first);
+        }
+        QTest::keyClick(ui.window(), Qt::Key_Escape);
+        CHECK_FALSE(canvas_field()->property("open").toBool());
+        return offers;
+    }
+
+    /// Open the Canvas menu and pick ``name`` ("1080p Vertical").
+    void pick(const std::string& name) const
+    {
+        open_canvas_menu();
+        QQuickItem* item = nullptr;
+        for (const auto& [said, row] : canvas_rows()) {
+            if (said == name) {
+                item = row;
+            }
+        }
+        INFO(name);
         REQUIRE(item != nullptr);
         click(ui.window(), centre_of(item));
         CHECK_FALSE(canvas_field()->property("open").toBool());
@@ -301,17 +326,21 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.field("detail").isEmpty());
     CHECK(tab.fields_show() == QStringLiteral("1920x1080"));
 
-    // Picked from its menu, under its shape (1080p is under three); the menu
-    // says names, the fields the size.
+    // Its menu is short: the common sizes, each with its shape, and Custom….
+    CHECK(tab.canvas_offers()
+          == std::vector<std::string>{"4K 16:9", "*1080p 16:9", "720p 16:9", "WUXGA 16:10", "XGA 4:3",
+                                      "1080p Vertical", "Custom…"});
+
+    // Picked from it by name; the menu says names, the fields the size.
     CHECK(visible_text_under(ui.window()->contentItem(), QStringLiteral("1920 × 1080"))
           == nullptr);
-    tab.pick("9:16 Vertical", "1080p");
+    tab.pick("1080p Vertical");
     CHECK(tab.canvas() == QStringLiteral("1080x1920"));
     CHECK(tab.field("text") == QStringLiteral("1080p Vertical"));
     CHECK(tab.fields_show() == QStringLiteral("1080x1920"));
 
     // Custom… puts the keyboard in the width, the size kept until it is typed.
-    tab.pick("", "Custom…");
+    tab.pick("Custom…");
     CHECK(tab.canvas() == QStringLiteral("1080x1920"));
     QQuickItem* typing = ui.window()->activeFocusItem();
     REQUIRE(typing != nullptr);
@@ -324,6 +353,14 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.canvas() == QStringLiteral("2560x1080"));
     CHECK(tab.field("text") == QStringLiteral("Custom"));
     CHECK(tab.field("detail") == QStringLiteral("2.37:1"));
+    CHECK(tab.canvas_offers().back() == "*Custom…");
+
+    // One with a name that the menu does not usually offer is offered while
+    // it is the canvas's.
+    REQUIRE(tab.state->setProperty("canvasH", QStringLiteral("1440")));
+    CHECK(tab.field("text") == QStringLiteral("1440p 16:9"));
+    CHECK(tab.canvas_offers().at(1) == "*1440p 16:9");
+    REQUIRE(tab.state->setProperty("canvasH", QStringLiteral("1080")));
 
     // Its button turns it on its side.
     QQuickItem* swap = visible_button_under(tab.panel, QStringLiteral("canvasSwapSides"));
@@ -370,7 +407,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.fields_show() == QStringLiteral("1366x768"));
 
     // A preset picked fills the fields.
-    tab.pick("16:9 Widescreen", "720p");
+    tab.pick("720p 16:9");
     CHECK(tab.canvas() == QStringLiteral("1280x720"));
     CHECK(tab.fields_show() == QStringLiteral("1280x720"));
     CHECK(tab.field("text") == QStringLiteral("720p 16:9"));

@@ -5,7 +5,7 @@ import SeventhSlide
 
 // A row of the controller options menu: a label and a switch. A click
 // anywhere on it flips the switch; ``toggled`` asks for the new state.
-Item {
+Rectangle {
     id: optRow
     property string label: ""
     property bool checked: false
@@ -14,18 +14,25 @@ Item {
     // The menu's width; as wide as the label and the switch ask, so the menu
     // grows to fit its longest label (AppMenu). Inset as MenuHeading is.
     width: parent ? parent.width : implicitWidth
-    implicitWidth: 10 + labelText.implicitWidth + 8 + toggle.width + 10
-    height: 32
+    implicitWidth: labelText.implicitWidth + 8 + toggle.width + 2 * Style.menuInset
+    height: Style.menuControlRowH
+    radius: Style.radiusSmall
+    color: over.hovered ? Style.menuHover : "transparent"
+
+    // The switch too, whose own pointer area lies over the row's.
+    HoverHandler {
+        id: over
+    }
 
     Text {
         id: labelText
         anchors.left: parent.left
-        anchors.leftMargin: 10
+        anchors.leftMargin: Style.menuInset
         anchors.right: toggle.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: optRow.label
-        color: Style.menuInk
+        color: over.hovered ? Style.textStrong : Style.menuInk
         font.pixelSize: Style.fontBody
         elide: Text.ElideRight
     }
@@ -39,7 +46,7 @@ Item {
     ToggleSwitch {
         id: toggle
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: Style.menuInset
         anchors.verticalCenter: parent.verticalCenter
         accessibleName: optRow.label
         checked: optRow.checked

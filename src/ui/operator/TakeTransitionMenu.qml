@@ -40,12 +40,12 @@ AppMenu {
     // The Fade's length: typed, or a step at a time with + and -.
     Item {
         width: parent.width
-        implicitWidth: fadeLabel.implicitWidth + fadeField.width + 36
-        height: 34
+        implicitWidth: fadeLabel.implicitWidth + fadeField.width + 12 + 2 * Style.menuInset
+        height: Style.menuControlRowH
         Text {
             id: fadeLabel
             anchors.left: parent.left
-            anchors.leftMargin: 12
+            anchors.leftMargin: Style.menuInset
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Fade length")
             color: Style.menuInk
@@ -57,7 +57,7 @@ AppMenu {
             // Named by the row's own words.
             label: ""
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: Style.menuInset
             anchors.verticalCenter: parent.verticalCenter
             compact: true
             fieldWidth: 76

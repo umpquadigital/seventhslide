@@ -2,10 +2,10 @@ import QtQuick
 import QtQuick.Controls
 import SeventhSlide
 
-// A dropdown menu: the one menu face (dark, outlined, rounded) around a
-// column of MenuItemRow / MenuHeading / MenuRule declared inside. Open it
-// under ``anchorItem`` with ``openAt``; ``alignRight`` lines its right edge up
-// with the anchor's (for buttons at the right of a row), otherwise its left.
+// A dropdown menu: the one menu face (MenuFace) around a column of MenuItemRow
+// / MenuHeading / MenuRule declared inside. Open it under ``anchorItem`` with
+// ``openAt``; ``alignRight`` lines its right edge up with the anchor's (for
+// buttons at the right of a row), otherwise its left.
 //
 // Items do not close the menu: the caller closes it in ``onTriggered``, and a
 // checklist leaves it open.
@@ -53,7 +53,7 @@ Popup {
     property real _room: 100000
 
     parent: Overlay.overlay
-    padding: 4
+    padding: Style.menuPad
     modal: false
     dim: false
     // Holds the keyboard while open (unless ``typedIn`` does), so Escape closes
@@ -242,11 +242,7 @@ Popup {
     readonly property bool _anchorHidden: !!menu.anchorItem && !menu.anchorItem.visible
     on_AnchorHiddenChanged: if (menu._anchorHidden) menu.close()
 
-    background: Rectangle {
-        radius: Style.radiusLarge
-        color: Style.menuBg
-        border.color: Style.menuEdge
-    }
+    background: MenuFace {}
 
     // Closes the menu on a press outside it. Popup.CloseOnPressOutside will
     // not do: Qt closes the popup, then hands the same press to the item

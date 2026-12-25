@@ -67,11 +67,12 @@ QtObject {
     /// The canvas in pixels; 0 for a side its field does not hold a number for.
     readonly property size canvasSize: Qt.size(parseInt(state.canvasW, 10) || 0,
                                                parseInt(state.canvasH, 10) || 0)
-    /// The sizes offered by name, by shape: [{heading, presets: [{name, title,
-    /// width, height}]}].
-    readonly property var canvasPresetGroups: state.show
-                                              ? state.show.outputSettings.canvasPresetGroups()
-                                              : []
+    /// The sizes the canvas's menu offers by name: [{name, shape, current,
+    /// width, height}].
+    readonly property var canvasPresets: state.show
+                                         ? state.show.outputSettings.canvasPresets(
+                                               state.canvasSize.width, state.canvasSize.height)
+                                         : []
     /// The canvas described: {preset (its preset's title, or empty), aspect,
     /// problem (why it cannot be saved, or empty)}.
     readonly property var canvasInfo: state.show

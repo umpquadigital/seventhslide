@@ -4,11 +4,12 @@ import SeventhSlide
 
 // One item in an AppMenu: an icon (a glyph name from Icons, or an
 // ``iconSource`` URL), the label, and optionally a shortcut on the right.
-// ``checkable`` items keep a slot for a check before the icon (with
-// ``checkSlot`` off, only while checked, so a list of names stays at the
-// left and the one picked moves over for its check). ``danger`` is
-// red. A ``detail`` goes on a second line (a disabled item says why there);
-// the check and icon stay level with the label, not the pair. A row with a
+// ``checkable`` items keep a slot for a check before the icon. In a menu that
+// picks one, the checked row is filled too; one of several that can each be on
+// (``several``) has its check alone. ``danger`` is red. A ``detail`` goes on a
+// second line (a disabled item may say why there); the check and icon stay
+// level with the label, not the pair. A ``hint`` shows as a tip while the
+// pointer rests on the row, even a disabled one (why it is off). A row with a
 // ``flyout`` ends in an arrow, and opens it while the pointer rests on the row.
 Rectangle {
     id: entry
@@ -17,10 +18,11 @@ Rectangle {
     property string label: ""
     property string shortcut: ""
     property string detail: ""
+    property string hint: ""
     property bool checkable: false
     property bool checked: false
-    /// A checkable item keeps the check's slot while unchecked.
-    property bool checkSlot: true
+    /// One of several that can each be checked, not the one picked.
+    property bool several: false
     property bool danger: false
     /// Lit as under the pointer: the row the keys are on, in a list a search
     /// field steps through. (A menu's own keys give their row the focus.)
@@ -30,6 +32,8 @@ Rectangle {
     readonly property bool hovered: area.containsMouse
     readonly property bool _lit: area.containsMouse || entry.current || ring.shown
                                  || (!!entry.flyout && entry.flyout.visible && entry.flyout.row === entry)
+    /// The one picked, filled to say so.
+    readonly property bool _chosen: entry.checkable && entry.checked && !entry.several
     signal triggered()
 
     onHoveredChanged: {
@@ -39,7 +43,7 @@ Rectangle {
 
     Accessible.role: Accessible.MenuItem
     Accessible.name: entry.label
-    Accessible.description: entry.detail
+    Accessible.description: entry.detail.length ? entry.detail : entry.hint
     Accessible.checkable: entry.checkable
     Accessible.checked: entry.checked
     Accessible.focusable: !Modals.keysLive
@@ -55,14 +59,25 @@ Rectangle {
         onPressed: entry.triggered()
     }
 
+    // Not ``area``, which hears nothing while the row is off.
+    HoverHandler {
+        id: over
+        enabled: entry.hint.length > 0
+    }
+    HintTip {
+        text: entry.hint
+        shown: over.hovered
+    }
+
     readonly property color _ink: !entry.enabled ? Style.textFaint
                                 : entry.danger ? Style.textDanger
-                                : (entry._lit ? Style.textStrong : Style.textHover)
+                                : (entry._lit || entry._chosen ? Style.textStrong : Style.textHover)
     readonly property color _glyphInk: !entry.enabled ? Style.textFaint
-                                     : entry.danger ? Style.textDanger : Style.iconIdle
+                                     : entry.danger ? Style.textDanger
+                                     : (entry._lit || entry._chosen ? Style.textBright : Style.iconIdle)
 
     width: parent ? parent.width : implicitWidth
-    implicitWidth: layout.implicitWidth + 20
+    implicitWidth: layout.implicitWidth + 2 * Style.menuInset
     implicitHeight: entry.detail.length ? layout.implicitHeight + 2 * entry._padY : 28
     readonly property int _padY: 7
     /// Down from the top of the text to centre a ``size`` glyph on the label line.
@@ -70,19 +85,24 @@ Rectangle {
         return Math.max(0, Math.round((labelText.implicitHeight - size) / 2))
     }
     radius: Style.radiusSmall
-    color: entry._lit && entry.enabled ? Style.menuHover : "transparent"
+    color: {
+        const lit = entry._lit && entry.enabled
+        if (entry._chosen)
+            return lit ? Style.menuChosenHover : Style.menuChosen
+        return lit ? Style.menuHover : "transparent"
+    }
 
     RowLayout {
         id: layout
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
+        anchors.leftMargin: Style.menuInset
+        anchors.rightMargin: Style.menuInset
         anchors.topMargin: entry.detail.length ? entry._padY : 0
         anchors.bottomMargin: entry.detail.length ? entry._padY : 0
-        spacing: 10
+        spacing: Style.menuGap
 
         Item {
-            visible: entry.checkable && (entry.checkSlot || entry.checked)
+            visible: entry.checkable
             Layout.preferredWidth: 14
             Layout.preferredHeight: 14
             Layout.alignment: entry.detail.length ? Qt.AlignTop : Qt.AlignVCenter
@@ -134,7 +154,7 @@ Rectangle {
                               ? Math.max(0, Math.round((labelText.implicitHeight - implicitHeight) / 2)) : 0
             text: entry.shortcut
             textFormat: Text.PlainText
-            color: Style.textFaint
+            color: entry.enabled ? Style.textCaption : Style.textFaint
             font.pixelSize: Style.fontSmall
         }
         Image {

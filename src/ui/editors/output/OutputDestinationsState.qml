@@ -175,8 +175,8 @@ QtObject {
         return !!state.destTypeInfo(type)?.available
     }
 
-    /// The row for ``type`` from editor.types() ({type, label, hint, icon,
-    /// available, built, unavailable}), or null.
+    /// The row for ``type`` from editor.types() ({type, label, icon, available,
+    /// built, unavailable}), or null.
     function destTypeInfo(type) {
         return state.destTypes.find(t => t.type === type) || null
     }

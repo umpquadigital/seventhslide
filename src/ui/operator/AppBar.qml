@@ -462,6 +462,7 @@ Rectangle {
             label: qsTr("Layout")
             on: bar.layout.editMode
             caret: true
+            menuOpen: layoutMenu.visible
             onClicked: layoutMenu.toggle()
         }
         // The open library's shared log, while it syncs.
@@ -513,6 +514,7 @@ Rectangle {
 
         MenuItemRow {
             checkable: true
+            several: true
             checked: bar.layout.editMode
             label: qsTr("Edit mode")
             onTriggered: {
@@ -564,6 +566,7 @@ Rectangle {
         id: panelRow
         required property var modelData
         checkable: true
+        several: true
         checked: bar.layout.hidden.indexOf(panelRow.modelData.id) < 0
         label: panelRow.modelData.label
         flyout: panelRow.modelData.orientable ? orientationFlyout : null
@@ -580,6 +583,9 @@ Rectangle {
         property bool on: false
         property bool caret: false
         property bool dot: false
+        /// Its menu is showing: it stays lit.
+        property bool menuOpen: false
+        readonly property bool lit: buttonArea.containsMouse || button.menuOpen
         default property alias content: contentRow.data
         signal clicked()
 
@@ -588,7 +594,7 @@ Rectangle {
         radius: Style.radiusSmall
         opacity: enabled ? 1 : 0.5
         color: button.on ? Style.onTint
-             : (buttonArea.containsMouse ? Style.ghostHover : "transparent")
+             : (button.lit ? Style.ghostHover : "transparent")
         border.color: button.on ? Style.onEdge : "transparent"
 
         Row {
@@ -620,7 +626,7 @@ Rectangle {
                     radius: 4.5
                     color: Style.unreadDot
                     border.width: 1
-                    border.color: buttonArea.containsMouse ? Qt.tint(Style.appBarBg, Style.ghostHover)
+                    border.color: button.lit ? Qt.tint(Style.appBarBg, Style.ghostHover)
                                                            : Style.appBarBg
                 }
             }
@@ -678,7 +684,7 @@ Rectangle {
         Text {
             id: title
             anchors.left: parent.left
-            anchors.leftMargin: 10
+            anchors.leftMargin: Style.menuInset
             anchors.right: status.left
             anchors.rightMargin: 8
             y: 7
@@ -691,7 +697,7 @@ Rectangle {
         Text {
             id: status
             anchors.right: job.stoppable ? stop.left : parent.right
-            anchors.rightMargin: job.stoppable ? 4 : 10
+            anchors.rightMargin: job.stoppable ? 4 : Style.menuInset
             anchors.baseline: title.baseline
             text: !job.measured ? ""
                   : job.running ? qsTr("%1%").arg(Math.round(job.value * 100)) : qsTr("Waiting")
@@ -704,7 +710,7 @@ Rectangle {
             visible: job.note.length > 0
             anchors.left: title.left
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: Style.menuInset
             anchors.top: title.bottom
             anchors.topMargin: 2
             text: job.note
@@ -745,9 +751,9 @@ Rectangle {
         Rectangle {
             visible: job.running && job.measured
             anchors.left: parent.left
-            anchors.leftMargin: 10
+            anchors.leftMargin: Style.menuInset
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: Style.menuInset
             y: 29 + job.noteHeight
             height: 3
             radius: 1.5

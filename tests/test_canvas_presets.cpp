@@ -10,10 +10,9 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::geom::CanvasShape;
 using seventhslide::geom::canvas_aspect_label;
 using seventhslide::geom::canvas_preset_title;
-using seventhslide::geom::canvas_shape_heading;
+using seventhslide::geom::canvas_shape_tag;
 using seventhslide::geom::canvas_size_problem;
 using seventhslide::geom::find_canvas_preset;
 using seventhslide::geom::k_canvas_presets;
@@ -39,13 +38,12 @@ TEST_CASE("Each canvas preset is its own size and can be an output's canvas",
     }
 }
 
-TEST_CASE("A canvas preset is named with its shape, under its shape's heading",
-          "[geom][canvas]")
+TEST_CASE("A canvas preset is named with its shape", "[geom][canvas]")
 {
     const auto* hd = find_canvas_preset({1920, 1080});
     REQUIRE(hd != nullptr);
     CHECK(canvas_preset_title(*hd) == "1080p 16:9");
-    CHECK(canvas_shape_heading(hd->shape) == "16:9 Widescreen");
+    CHECK(canvas_shape_tag(hd->shape) == "16:9");
 
     const auto* standard = find_canvas_preset({1440, 1080});
     REQUIRE(standard != nullptr);
@@ -54,9 +52,8 @@ TEST_CASE("A canvas preset is named with its shape, under its shape's heading",
     const auto* vertical = find_canvas_preset({1080, 1920});
     REQUIRE(vertical != nullptr);
     CHECK(canvas_preset_title(*vertical) == "1080p Vertical");
-    CHECK(canvas_shape_heading(vertical->shape) == "9:16 Vertical");
+    CHECK(canvas_shape_tag(vertical->shape) == "Vertical");
 
-    CHECK(canvas_shape_heading(CanvasShape::Widescreen16x10) == "16:10 Projector");
     CHECK(find_canvas_preset({1366, 768}) == nullptr);
     CHECK(find_canvas_preset({0, 0}) == nullptr);
 }

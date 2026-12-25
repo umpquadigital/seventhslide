@@ -51,6 +51,7 @@ DropdownField {
             delegate: MenuItemRow {
                 required property var modelData
                 checkable: true
+                several: true
                 checked: field.isChecked(modelData.id)
                 iconSource: modelData.icon || ""
                 label: modelData.label

@@ -22,7 +22,7 @@ public:
     using QObject::QObject;
 
     /// Kind ``type`` (``ndi``) as destination_kind_row gives it: {type, label,
-    /// hint, icon}; a display's for a type it does not know.
+    /// icon}; a display's for a type it does not know.
     Q_INVOKABLE [[nodiscard]] static QVariantMap kind(const QString& type);
     /// The channels a destination's sound can be put on, on a device with
     /// ``device_channels`` (0: not known), as sound_channel_rows gives them:
