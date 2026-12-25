@@ -403,9 +403,10 @@ TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")
 {
     seventhslide::session::PlayerController player;
     // A: one slide of three steps over both lines. B: a slide per line.
-    player.reset_maps({{.output_id = "a", .line_to_slide = {0, 0}, .index = 0, .slide_steps = {3}},
-                       {.output_id = "b", .line_to_slide = {0, 1}, .index = 0, .slide_steps = {1, 1}}},
-                      2);
+    const std::vector<seventhslide::session::OutputNavState> maps{
+        {.output_id = "a", .line_to_slide = {0, 0}, .index = 0, .slide_steps = {3}},
+        {.output_id = "b", .line_to_slide = {0, 1}, .index = 0, .slide_steps = {1, 1}}};
+    player.reset_maps(maps, 2);
     const auto& a = player.outputs()[0];
     const auto& b = player.outputs()[1];
     REQUIRE(player.next_slide());
@@ -425,7 +426,7 @@ TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")
     CHECK_FALSE(player.next_slide());
     // A rebuild gives each its own step back.
     const auto kept = player.steps();
-    player.reset_maps(player.outputs(), 2);
+    player.reset_maps(maps, 2);
     player.restore(1, kept);
     CHECK(player.outputs()[0].step == 2);
     CHECK(player.outputs()[1].step == 0);

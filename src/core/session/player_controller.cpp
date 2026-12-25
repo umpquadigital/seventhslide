@@ -9,14 +9,7 @@ namespace seventhslide::session {
 
 const OutputNavState* PlayerController::find_output(std::string_view output_id) const noexcept
 {
-    if (output_id.empty()) {
-        return nullptr;
-    }
-    const auto it = std::find_if(outputs_.begin(), outputs_.end(),
-                                 [output_id](const OutputNavState& oc) {
-                                     return oc.output_id == output_id;
-                                 });
-    return it != outputs_.end() ? &*it : nullptr;
+    return util::find_by(outputs_, output_id, &OutputNavState::output_id);
 }
 
 void PlayerController::set_line_cursor(int line_index)
@@ -32,12 +25,6 @@ void PlayerController::reset_maps(std::vector<OutputNavState> outputs, int total
     outputs_ = std::move(outputs);
     total_lines_ = std::max(0, total_lines);
     set_line_cursor(0);
-    for (auto& oc : outputs_) {
-        oc.step = 0;
-        oc.animate = true;
-        oc.within = false;
-        oc.transition.reset();
-    }
 }
 
 void PlayerController::apply_build_result(const build::SlideBuildResult& built)
@@ -63,32 +50,12 @@ void PlayerController::apply_build_result(const build::SlideBuildResult& built)
 
 std::optional<int> PlayerController::find_next_change_line(int start, int direction) const
 {
-    if (outputs_.empty() || total_lines_ <= 0) {
-        return std::nullopt;
-    }
-    if (direction == 0) {
-        return std::nullopt;
-    }
-
-    std::vector<int> cur_slides;
-    cur_slides.reserve(outputs_.size());
-    for (const auto& oc : outputs_) {
-        cur_slides.push_back(slide_at(oc, start));
-    }
-
-    int candidate = start + direction;
-    while (candidate >= 0 && candidate < total_lines_) {
-        bool changed = false;
-        for (std::size_t i = 0; i < outputs_.size(); ++i) {
-            if (slide_at(outputs_[i], candidate) != cur_slides[i]) {
-                changed = true;
-                break;
-            }
+    for (int line = start + direction; line >= 0 && line < total_lines_; line += direction) {
+        if (std::ranges::any_of(outputs_, [&](const OutputNavState& oc) {
+                return slide_at(oc, line) != slide_at(oc, start);
+            })) {
+            return line;
         }
-        if (changed) {
-            return candidate;
-        }
-        candidate += direction;
     }
     return std::nullopt;
 }
@@ -162,9 +129,6 @@ bool PlayerController::next_slide()
             oc.transition.reset();
         }
         return true;
-    }
-    if (line_cursor_ >= total_lines_ - 1) {
-        return false;
     }
     const auto target = find_next_change_line(line_cursor_, 1);
     if (!target) {

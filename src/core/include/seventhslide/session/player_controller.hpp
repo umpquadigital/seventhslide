@@ -49,7 +49,8 @@ public:
     void apply_build_result(const build::SlideBuildResult& built);
 
     /// Install maps directly (``apply_build_result`` passes a rebuild's; tests
-    /// pass their own). Resets cursor to 0.
+    /// pass their own). Each output must come at the first step of its slide,
+    /// as an ``OutputNavState`` starts. Resets cursor to 0.
     void reset_maps(std::vector<OutputNavState> outputs, int total_lines);
 
     [[nodiscard]] int line_cursor() const noexcept { return line_cursor_; }
@@ -58,11 +59,11 @@ public:
     {
         return outputs_;
     }
-    /// The output with ``OutputConfig::id`` ``output_id``, or null (always for
-    /// an empty id).
+    /// The output with ``OutputConfig::id`` ``output_id``, or null.
     [[nodiscard]] const OutputNavState* find_output(std::string_view output_id) const noexcept;
 
-    /// Next line where any output's slide differs from ``start`` (dir +/-1), or nullopt.
+    /// Next line where any output's slide differs from ``start``, or nullopt.
+    /// ``direction`` is 1 or -1.
     [[nodiscard]] std::optional<int> find_next_change_line(int start, int direction) const;
 
     /// Advance to next change line. False at end / empty.
