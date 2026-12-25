@@ -52,7 +52,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -138,8 +137,7 @@ public:
     [[nodiscard]] virtual EditResult reorder_selected(ZOrderOp op) = 0;
     [[nodiscard]] virtual EditResult copy_selected() = 0;
     [[nodiscard]] virtual EditResult paste() = 0;
-    [[nodiscard]] virtual EditResult set_geometries(
-        const std::vector<ObjectGeometry>& geometries) = 0;
+    [[nodiscard]] virtual EditResult set_geometries(const std::vector<Rect>& geometries) = 0;
     [[nodiscard]] virtual EditResult align_selected(Align align) = 0;
     [[nodiscard]] virtual EditResult distribute_selected(Distribute dist) = 0;
     [[nodiscard]] virtual EditResult nudge_selected(double dx, double dy) = 0;
@@ -370,8 +368,9 @@ public:
     [[nodiscard]] EditResult set_geometry(std::string_view id, double x, double y, double w,
                                           double h, double rotation)
     {
-        ObjectGeometry g;
-        g.id = std::string(id);
+        // Its flips stay as they are.
+        const Object* obj = find_object(id);
+        Rect g = obj != nullptr ? rect_of(*obj) : Rect{std::string(id)};
         g.x = x;
         g.y = y;
         g.w = w;
@@ -381,7 +380,7 @@ public:
     }
 
     /// Many objects in one step. A locked target refuses the whole call.
-    [[nodiscard]] EditResult set_geometries(const std::vector<ObjectGeometry>& geometries) override
+    [[nodiscard]] EditResult set_geometries(const std::vector<Rect>& geometries) override
     {
         return commit_stack([&](List& list) {
             return list_set_geometries(list, geometries, Derived::k_units);
@@ -396,8 +395,7 @@ public:
         const auto size = self().canvas();
         const canvas::Rect frame{"", 0, 0, static_cast<double>(size.width),
                                  static_cast<double>(size.height)};
-        return set_geometries(
-            geometries_from_rects(canvas::align_rects(selected_rects(), align, frame), false));
+        return set_geometries(canvas::align_rects(selected_rects(), align, frame));
     }
 
     [[nodiscard]] EditResult distribute_selected(canvas::Distribute dist) override
@@ -405,8 +403,7 @@ public:
         if (selected_ids_.size() < 3) {
             return EditResult::fail("select three or more objects to distribute");
         }
-        return set_geometries(
-            geometries_from_rects(canvas::distribute_rects(selected_rects(), dist), false));
+        return set_geometries(canvas::distribute_rects(selected_rects(), dist));
     }
 
     [[nodiscard]] EditResult nudge_selected(double dx, double dy) override
@@ -414,8 +411,7 @@ public:
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
         }
-        return set_geometries(geometries_from_rects(
-            canvas::nudge_rects(selected_rects(), dx, dy, self().canvas()), false));
+        return set_geometries(canvas::nudge_rects(selected_rects(), dx, dy, self().canvas()));
     }
 
     /// Mirror the selection; a text box's alignment mirrors with it, so the
@@ -425,8 +421,7 @@ public:
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
         }
-        const auto geometries =
-            geometries_from_rects(canvas::flip_rects(selected_rects(), axis), true);
+        const auto geometries = canvas::flip_rects(selected_rects(), axis);
         return commit_stack([&](List& list) {
             const auto r = list_set_geometries(list, geometries, Derived::k_units);
             if (r) {

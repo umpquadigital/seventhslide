@@ -147,7 +147,7 @@ void SlideThemeSession::previewGeometries(const QVariantList& geometries)
     // the editor keeps them; the theme itself is edited once, when the
     // gesture ends.
     theme::ElementSet set = owner_.theme_editor_.set();
-    if (!canvas::list_set_geometries(set.at(*ctx), geometries_from_qml(geometries),
+    if (!canvas::list_set_geometries(set.at(*ctx), rects_from_list(geometries),
                                      freeform::GeometryUnits::WholePixels)
              .ok) {
         return;

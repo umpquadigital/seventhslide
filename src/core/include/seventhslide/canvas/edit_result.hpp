@@ -1,12 +1,10 @@
 #pragma once
 
-// What every canvas edit answers with, and the few types an editor's
-// commands take: the z-order moves and the geometry a drag or a ribbon
-// writes. Seam: plain C++20.
+// What every canvas edit answers with, the z-order moves, and how an editor
+// writes a geometry. Seam: plain C++20.
 
 #include <string>
 #include <utility>
-#include <vector>
 
 namespace seventhslide::canvas {
 
@@ -33,18 +31,6 @@ enum class ZOrderOp {
 enum class GeometryUnits {
     Exact,         ///< as given (Freeform)
     WholePixels,   ///< rounded (text themes project onto integer pixel fields)
-};
-
-struct ObjectGeometry {
-    std::string id;
-    double x = 0;
-    double y = 0;
-    double w = 100;
-    double h = 100;
-    double rotation = 0;
-    bool flip_h = false;
-    bool flip_v = false;
-    bool has_flip = false;
 };
 
 }  // namespace seventhslide::canvas
