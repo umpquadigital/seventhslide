@@ -1,35 +1,23 @@
-// The media library: images, videos and audio.
-//
-// Owns the media repository, the folder trees, the browser models and the thumbnail
-// cache (see media_controller.hpp for what it borrows).
-
 #include "media_controller.hpp"
 #include "media_importer.hpp"
 #include "media_library.hpp"
-
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
 #include "qvariant_json.hpp"
-#include "local_file_path.hpp"
 #include "media_thumb_cache.hpp"
 #include "media_thumb_warmer.hpp"
-#include "qml_ids.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
-#include <QCoreApplication>
-#include <QMetaObject>
 #include <QSettings>
-#include <QThread>
 #include <QUrl>
 #include <QVariant>
 
@@ -40,6 +28,7 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
