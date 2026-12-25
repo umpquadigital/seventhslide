@@ -107,8 +107,6 @@ void find_fonts(const std::vector<db::LibraryFont>& library, const std::filesyst
 /// could import.
 [[nodiscard]] bool too_large(const freeform::Document& doc);
 
-[[nodiscard]] db::MediaKind media_kind_of(model::ContentKind kind) noexcept;
-
 /// Worker thread. Freeform file ``job`` at ``job.file``.
 [[nodiscard]] ExportOutcome write_freeform_file(BundleJob& job, PreviewResources& previews,
                                                 const ExportProgress& progress);
