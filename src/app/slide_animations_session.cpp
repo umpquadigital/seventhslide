@@ -109,14 +109,8 @@ QVariantList SlideAnimationsSession::list() const
     int step = 0;
     int index = 0;
     for (const auto& [object_id, a] : owner_.freeform_.slide_animations()) {
-        QString name;
-        if (slide != nullptr) {
-            for (const auto& obj : slide->objects) {
-                if (obj.id == object_id) {
-                    name = object_label(*slide, obj);
-                }
-            }
-        }
+        // Its object is on the slide: the animations are read from there.
+        const auto object = std::ranges::find(slide->objects, object_id, &freeform::Object::id);
         // One that goes with or after another plays on that one's click.
         if (a.trigger == canvas::AnimationTrigger::OnClick) {
             ++step;
@@ -132,7 +126,7 @@ QVariantList SlideAnimationsSession::list() const
             {QStringLiteral("direction"), QString::fromUtf8(model::to_string(a.direction))},
             {QStringLiteral("durationMs"), a.duration_ms},
             {QStringLiteral("delayMs"), a.delay_ms},
-            {QStringLiteral("name"), name},
+            {QStringLiteral("name"), object_label(*slide, *object)},
             {QStringLiteral("step"), step},
             {QStringLiteral("label"), effect_label(a.effect)},
         });
