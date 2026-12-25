@@ -13,11 +13,11 @@
 
 #include <seventhslide/remote/remote_bridge.hpp>
 
-#include <cstddef>
-#include <list>
+#include <QCache>
+#include <QtTypes>
+
 #include <optional>
 #include <string>
-#include <unordered_map>
 
 namespace seventhslide::remote {
 
@@ -28,30 +28,19 @@ namespace seventhslide::remote {
 
 class ThumbCache {
 public:
-    /// Roughly 24 MB of encoded thumbnails, or 512 entries, whichever binds first.
-    static constexpr std::size_t k_max_bytes = 24u * 1024u * 1024u;
-    static constexpr std::size_t k_max_entries = 512;
+    /// Roughly 24 MB of encoded thumbnails, and at most 512 of them: each
+    /// takes a 512th of the room or its size, whichever is more.
+    static constexpr qsizetype k_max_bytes = 24 * 1024 * 1024;
+    static constexpr qsizetype k_max_entries = 512;
 
     [[nodiscard]] static std::string key_for(const ThumbRequest& r, const std::string& revision);
 
     [[nodiscard]] std::optional<ThumbResult> get(const std::string& key);
     void put(const std::string& key, const ThumbResult& value);
-    void clear();
-
-    // ---- For tests ----------------------------------------------------
-    [[nodiscard]] std::size_t byte_count() const noexcept { return bytes_; }
+    void clear() { cache_.clear(); }
 
 private:
-    struct Entry {
-        std::string key;
-        ThumbResult value;
-    };
-
-    void evict_if_needed();
-
-    std::list<Entry> lru_;  ///< front = most recently used
-    std::unordered_map<std::string, std::list<Entry>::iterator> map_;
-    std::size_t bytes_ = 0;
+    QCache<std::string, ThumbResult> cache_{k_max_bytes};
 };
 
 } // namespace seventhslide::remote
