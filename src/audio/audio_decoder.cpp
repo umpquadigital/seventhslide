@@ -5,12 +5,11 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
-#include <libavutil/channel_layout.h>
-#include <libswresample/swresample.h>
 }
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <utility>
 
 namespace seventhslide::audio {
@@ -39,7 +38,7 @@ bool AudioDecoder::open(const std::string& path)
     quiet_ffmpeg();
     // What was open closes first; only a file that opens takes its place.
     codec_.reset();
-    resampler_.reset();
+    resampler_ = {};
     format_.reset();
     draining_ = false;
     path_ = path;
@@ -101,93 +100,30 @@ bool AudioDecoder::open(const std::string& path)
     return true;
 }
 
-bool AudioDecoder::ensure_resampler(const AVFrame* frame)
+bool AudioDecoder::convert(const AVFrame& frame, std::vector<float>& out)
 {
-    const int channels = frame->ch_layout.nb_channels;
-    if (resampler_ != nullptr && frame->format == in_format_ && frame->sample_rate == in_rate_
-        && channels == in_channels_) {
+    if (!resampler_.set_up(frame)) {
+        return false;
+    }
+    const auto samples = resampler_.convert(frame);
+    if (!samples) {
+        return false;
+    }
+    if (samples->empty()) {
+        // Nothing out of it yet: the next frame is placed by its own time.
         return true;
     }
-    resampler_.reset();
-    if (channels <= 0 || frame->sample_rate <= 0) {
-        return false;
-    }
-    AVChannelLayout in{};
-    if (frame->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC) {
-        av_channel_layout_default(&in, channels);
-    } else if (av_channel_layout_copy(&in, &frame->ch_layout) < 0) {
-        return false;
-    }
-    // Mono is resampled as mono and doubled (append), so it plays at full
-    // level on both sides rather than 3 dB down, as a downmix would put it.
-    mono_ = channels == 1;
-    AVChannelLayout out{};
-    av_channel_layout_default(&out, mono_ ? 1 : k_channels);
-    SwrContext* raw = nullptr;
-    const int set = swr_alloc_set_opts2(&raw, &out, AV_SAMPLE_FMT_FLT, k_sample_rate, &in,
-                                        static_cast<AVSampleFormat>(frame->format),
-                                        frame->sample_rate, 0, nullptr);
-    SwrPtr resampler(raw);
-    av_channel_layout_uninit(&in);
-    av_channel_layout_uninit(&out);
-    if (set < 0 || swr_init(resampler.get()) < 0) {
-        return false;
-    }
-    resampler_ = std::move(resampler);
-    in_format_ = frame->format;
-    in_rate_ = frame->sample_rate;
-    in_channels_ = channels;
-    return true;
-}
-
-void AudioDecoder::append(const float* frames, int count, std::vector<float>& out)
-{
-    if (count <= 0) {
-        return;
-    }
-    if (!mono_) {
-        out.insert(out.end(), frames, frames + static_cast<std::size_t>(count) * k_channels);
-        return;
-    }
-    out.reserve(out.size() + static_cast<std::size_t>(count) * k_channels);
-    for (int i = 0; i < count; ++i) {
-        out.push_back(frames[i]);
-        out.push_back(frames[i]);
-    }
-}
-
-int AudioDecoder::resample(const std::uint8_t** in, int count)
-{
-    const int room = swr_get_out_samples(resampler_.get(), count);
-    if (room <= 0) {
-        return 0;
-    }
-    converted_.resize(static_cast<std::size_t>(room) * (mono_ ? 1 : k_channels));
-    auto* dst = reinterpret_cast<std::uint8_t*>(converted_.data());
-    return swr_convert(resampler_.get(), &dst, room, in, count);
-}
-
-bool AudioDecoder::convert(const AVFrame* frame, std::vector<float>& out)
-{
-    if (!ensure_resampler(frame)) {
-        return false;
-    }
-    const int got =
-        resample(const_cast<const std::uint8_t**>(frame->extended_data), frame->nb_samples);
-    if (got <= 0) {
-        // Nothing out of it yet: the next frame is placed by its own time.
-        return got == 0;
-    }
-    int skip = 0;
+    const auto got = static_cast<long>(samples->size() / k_channels);
+    long skip = 0;
     if (placing_) {
-        const std::int64_t pts = frame->best_effort_timestamp;
+        const std::int64_t pts = frame.best_effort_timestamp;
         if (pts != AV_NOPTS_VALUE) {
             const double at = pts * time_base_ - start_sec_;
             const auto early = std::lround((place_at_sec_ - at) * k_sample_rate);
             if (early >= 0) {
                 // Before the place asked for (a seek lands on a packet
                 // boundary): dropped.
-                skip = static_cast<int>(std::min<long>(early, got));
+                skip = std::min(early, got);
             } else {
                 // The sound starts later than asked: silence until it does.
                 const auto late = std::min<long>(-early, k_max_lead_frames);
@@ -200,17 +136,8 @@ bool AudioDecoder::convert(const AVFrame* frame, std::vector<float>& out)
             placing_ = false;
         }
     }
-    append(converted_.data() + static_cast<std::size_t>(skip) * (mono_ ? 1 : k_channels),
-           got - skip, out);
+    out.insert(out.end(), samples->begin() + skip * k_channels, samples->end());
     return true;
-}
-
-void AudioDecoder::flush_resampler(std::vector<float>& out)
-{
-    if (resampler_ != nullptr && !placing_) {
-        const int got = resample(nullptr, 0);
-        append(converted_.data(), got, out);
-    }
 }
 
 AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
@@ -219,7 +146,7 @@ AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
     for (;;) {
         const int received = avcodec_receive_frame(codec_.get(), frame_.get());
         if (received == 0) {
-            const bool ok = convert(frame_.get(), out);
+            const bool ok = convert(*frame_, out);
             av_frame_unref(frame_.get());
             if (!ok) {
                 return Status::Failed;
@@ -230,7 +157,10 @@ AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
             continue;
         }
         if (received == AVERROR_EOF) {
-            flush_resampler(out);
+            if (!placing_) {
+                const auto held = resampler_.flush();
+                out.insert(out.end(), held.begin(), held.end());
+            }
             return out.size() > had ? Status::Data : Status::End;
         }
         if (received != AVERROR(EAGAIN)) {
@@ -275,7 +205,7 @@ bool AudioDecoder::seek(double position_sec)
         }
     } else {
         avcodec_flush_buffers(codec_.get());
-        resampler_.reset();
+        resampler_ = {};
         draining_ = false;
     }
     placing_ = true;

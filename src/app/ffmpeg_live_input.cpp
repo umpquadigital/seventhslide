@@ -4,6 +4,7 @@
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/audio/stereo_resampler.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -12,11 +13,9 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavdevice/avdevice.h>
 #include <libavformat/avformat.h>
-#include <libavutil/channel_layout.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
 #include <libavutil/version.h>
-#include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 }
 
@@ -698,14 +697,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     audio::PacketPtr packet(av_packet_alloc());
     audio::FramePtr decoded(av_frame_alloc());
     audio::SwsPtr scaler;
-    audio::SwrPtr resampler;
-    // The sound the resampler was made for.
-    int in_format = -1;
-    int in_rate = 0;
-    int in_channels = 0;
-    std::vector<float> samples;
-    std::vector<float> stereo;
-    bool mono = false;
+    audio::StereoResampler resampler;
     if (!unless_stopped([this] { sink_.reset(); })) {
         return;
     }
@@ -789,54 +781,18 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         } else if (sound && packet->stream_index == audio_index) {
             if (avcodec_send_packet(sound.get(), packet.get()) >= 0) {
                 while (avcodec_receive_frame(sound.get(), decoded.get()) >= 0) {
-                    if (!resampler || decoded->format != in_format
-                        || decoded->sample_rate != in_rate
-                        || decoded->ch_layout.nb_channels != in_channels) {
-                        // Made again whenever the sound's format, rate or
-                        // channel count changes, as a stream that switches
-                        // programme does. A mono source is resampled as mono
-                        // and heard on both sides at its level, as NDI's and
-                        // a web page's are; anything else is mixed to stereo.
-                        mono = decoded->ch_layout.nb_channels == 1;
-                        AVChannelLayout layout = mono ? AVChannelLayout(AV_CHANNEL_LAYOUT_MONO)
-                                                      : AVChannelLayout(AV_CHANNEL_LAYOUT_STEREO);
-                        SwrContext* made = nullptr;
-                        if (swr_alloc_set_opts2(&made, &layout, AV_SAMPLE_FMT_FLT,
-                                                audio::k_sample_rate, &decoded->ch_layout,
-                                                static_cast<AVSampleFormat>(decoded->format),
-                                                decoded->sample_rate, 0, nullptr)
-                                < 0
-                            || swr_init(made) < 0) {
-                            swr_free(&made);
-                            sound.reset();  // heard no more; the picture goes on
-                            break;
-                        }
-                        resampler.reset(made);
-                        in_format = decoded->format;
-                        in_rate = decoded->sample_rate;
-                        in_channels = decoded->ch_layout.nb_channels;
+                    if (!resampler.set_up(*decoded)) {
+                        sound.reset();  // heard no more; the picture goes on
+                        break;
                     }
-                    const int most = swr_get_out_samples(resampler.get(), decoded->nb_samples);
-                    const std::size_t width = mono ? 1 : audio::k_channels;
-                    samples.resize(static_cast<std::size_t>(std::max(most, 0)) * width);
-                    auto* out = reinterpret_cast<uint8_t*>(samples.data());
-                    const int got = swr_convert(resampler.get(), &out, most,
-                                                const_cast<const uint8_t**>(decoded->extended_data),
-                                                decoded->nb_samples);
-                    if (got <= 0) {
+                    const auto samples = resampler.convert(*decoded);
+                    if (!samples || samples->empty()) {
                         continue;
                     }
-                    const auto frames = static_cast<std::size_t>(got);
-                    const float* heard = samples.data();
-                    if (mono) {
-                        stereo.resize(frames * audio::k_channels);
-                        for (std::size_t i = 0; i < frames; ++i) {
-                            stereo[i * audio::k_channels] = samples[i];
-                            stereo[i * audio::k_channels + 1] = samples[i];
-                        }
-                        heard = stereo.data();
-                    }
-                    (void)unless_stopped([&] { sink_.push(heard, frames, audio::k_sample_rate); });
+                    (void)unless_stopped([&] {
+                        sink_.push(samples->data(), samples->size() / audio::k_channels,
+                                   audio::k_sample_rate);
+                    });
                 }
             }
         }

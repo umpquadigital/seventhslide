@@ -1,13 +1,13 @@
 #pragma once
 
-// FFmpeg, kept to this file and its .cpp: a file's audio track decoded to the
-// engine's format (audio_format.hpp). Used on one thread at a time - the
-// player's decode thread.
+// A file's audio track, decoded by FFmpeg to the engine's format
+// (audio_format.hpp). Used on one thread at a time - the player's decode
+// thread.
 
 #include "seventhslide/audio/ffmpeg.hpp"
+#include "seventhslide/audio/stereo_resampler.hpp"
 
 #include <atomic>
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -49,20 +49,13 @@ public:
     bool seek(double position_sec);
 
 private:
-    bool ensure_resampler(const AVFrame* frame);
-    /// ``count`` samples of ``in`` (null for what the resampler still holds)
-    /// into ``converted_``: how many came out, 0 for none yet, negative for a
-    /// failure.
-    int resample(const std::uint8_t** in, int count);
-    bool convert(const AVFrame* frame, std::vector<float>& out);
-    void flush_resampler(std::vector<float>& out);
-    void append(const float* frames, int count, std::vector<float>& out);
+    bool convert(const AVFrame& frame, std::vector<float>& out);
 
     const std::atomic<bool>& interrupt_;
     std::string path_;
     FormatPtr format_;
     CodecPtr codec_;
-    SwrPtr resampler_;
+    StereoResampler resampler_;
     PacketPtr packet_;
     FramePtr frame_;
     int stream_ = -1;
@@ -70,14 +63,6 @@ private:
     double start_sec_ = 0.0;
     double duration_sec_ = 0.0;
     bool draining_ = false;
-
-    // What the resampler was set up for; a frame that differs sets it up again.
-    int in_format_ = -1;
-    int in_rate_ = 0;
-    int in_channels_ = 0;
-    /// The resampler writes one channel and append() doubles it.
-    bool mono_ = false;
-    std::vector<float> converted_;
 
     /// After opening or a seek, the first frames are placed at this position:
     /// what decodes before it is dropped, and silence fills up to a sound

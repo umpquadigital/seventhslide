@@ -12,10 +12,18 @@
 #include <seventhslide/audio/device_sink.hpp>
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
+#include <seventhslide/audio/ffmpeg.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/audio/pipewire_source.hpp>
 #include <seventhslide/audio/sound_layout.hpp>
+#include <seventhslide/audio/stereo_resampler.hpp>
 #include <seventhslide/media/audio_levels.hpp>
+
+extern "C" {
+#include <libavutil/channel_layout.h>
+#include <libavutil/frame.h>
+#include <libavutil/samplefmt.h>
+}
 
 #include <QFile>
 #include <QProcess>
@@ -1464,6 +1472,38 @@ TEST_CASE("AudioFilePlayer sought back from its end stays paused there", "[audio
     const auto heard = read_frames(player, 2 * k_block);
     REQUIRE(heard[k_block * 2] == ramp_at(4800 + k_block, frames));
     REQUIRE(player.position_sec() == Approx(0.12));
+}
+
+TEST_CASE("StereoResampler refuses sound it cannot mix, and drops what it held",
+          "[audio][player]")
+{
+    audio::StereoResampler resampler;
+    CHECK(resampler.flush().empty());
+
+    const audio::FramePtr frame(av_frame_alloc());
+    REQUIRE(frame != nullptr);
+    frame->format = AV_SAMPLE_FMT_FLT;
+    frame->sample_rate = 44100;
+    CHECK_FALSE(resampler.set_up(*frame));  // no channels
+
+    // A block of 44.1 kHz leaves some held back.
+    av_channel_layout_default(&frame->ch_layout, 2);
+    frame->nb_samples = 441;
+    REQUIRE(av_frame_get_buffer(frame.get(), 0) == 0);
+    std::fill_n(reinterpret_cast<float*>(frame->data[0]), 882, 0.5f);
+    REQUIRE(resampler.set_up(*frame));
+    REQUIRE(resampler.convert(*frame).has_value());
+    SECTION("the end gives what is held back")
+    {
+        CHECK_FALSE(resampler.flush().empty());
+    }
+    SECTION("sound refused after it leaves nothing")
+    {
+        // Nine channels are no layout FFmpeg knows, so it has no mix for them.
+        av_channel_layout_default(&frame->ch_layout, 9);
+        CHECK_FALSE(resampler.set_up(*frame));
+        CHECK(resampler.flush().empty());
+    }
 }
 
 TEST_CASE("AudioFilePlayer plays mono at full level on both sides", "[audio][player]")
