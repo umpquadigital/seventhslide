@@ -15,6 +15,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/verse_ref.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <utility>
@@ -26,11 +27,7 @@ namespace {
 [[nodiscard]] const freeform::Cue* current_cue(const freeform::Editor& editor)
 {
     const auto& doc = editor.document();
-    const int i = editor.cue_index();
-    if (!doc.line_control || i < 0 || i >= static_cast<int>(doc.cues.size())) {
-        return nullptr;
-    }
-    return &doc.cues[static_cast<std::size_t>(i)];
+    return doc.line_control ? util::at(doc.cues, editor.cue_index()) : nullptr;
 }
 
 /// ``cue``'s text as a linked box shows it, plain, line breaks left out: what
