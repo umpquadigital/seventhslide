@@ -86,12 +86,9 @@ class FrameBytes {
 public:
     FrameBytes(IDeckLinkVideoFrame* frame, BMDBufferAccessFlags access) noexcept
         : access_(access)
+        , buffer_(query<IDeckLinkVideoBuffer>(frame, IID_IDeckLinkVideoBuffer))
     {
-        if (frame == nullptr
-            || frame->QueryInterface(IID_IDeckLinkVideoBuffer,
-                                     reinterpret_cast<void**>(buffer_.receive()))
-                   != S_OK
-            || !buffer_ || buffer_->StartAccess(access_) != S_OK) {
+        if (!buffer_ || buffer_->StartAccess(access_) != S_OK) {
             buffer_.reset();
             return;
         }
