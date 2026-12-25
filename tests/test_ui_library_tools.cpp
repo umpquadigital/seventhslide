@@ -664,11 +664,15 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     // No more room under the rows than over them.
     tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
-    auto* body = popup->property("contentItem").value<QQuickItem*>();
+    laid_out(ui.window());
+    auto* body = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
     REQUIRE(body != nullptr);
+    auto* face = popup->property("background").value<QQuickItem*>();
+    REQUIRE(face != nullptr);
     const qreal rows = body->property("contentHeight").toReal();
-    CHECK(body->y() > 0);
-    CHECK(popup->property("height").toReal() - body->y() - rows == body->y());
+    const auto over_rows = [&] { return body->mapToItem(face, QPointF()).y(); };
+    CHECK(over_rows() > 0);
+    CHECK(popup->property("height").toReal() - over_rows() - rows == over_rows());
 
     // As many as the search can suggest stop at the list's height and scroll.
     QVariantList many;
@@ -677,6 +681,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     }
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return body->property("contentHeight").toReal() > rows; }, 2000));
+    laid_out(ui.window());
     CHECK(popup->property("height").toReal() == 180);
     CHECK(body->property("interactive").toBool());
     const auto bar = [&]() -> QQuickItem* {
@@ -710,7 +715,8 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     CHECK(body->property("bottomMargin").toReal() == 0);
     CHECK(body->property("contentY").toReal() == 0);
     CHECK(body->property("contentHeight").toReal() == rows);
-    CHECK(popup->property("height").toReal() - body->y() - rows == body->y());
+    laid_out(ui.window());
+    CHECK(popup->property("height").toReal() - over_rows() - rows == over_rows());
 
     // The wheel over the one book moves nothing, and goes no further than
     // the popup: not to the verses under it.
@@ -765,6 +771,7 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     auto* overlay = popup->property("parent").value<QQuickItem*>();
     REQUIRE(overlay != nullptr);
     const auto in_place = [&] {
+        laid_out(w);
         const qreal top = popup->property("y").toReal();
         const qreal bottom = top + popup->property("height").toReal();
         const QRectF at = overlay->mapRectFromItem(field, field->boundingRect());
@@ -786,18 +793,100 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     w->resize(size.width(), shorter);
     REQUIRE(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }, 2000));
     CHECK(tab->property("suggestions").toList().isEmpty());
+    laid_out(w);
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     CHECK(in_place());
     // Over the field, or shortened under it.
-    CHECK((popup->property("above").toBool() || popup->property("height").toReal() < 180));
+    const qreal field_top = overlay->mapRectFromItem(field, field->boundingRect()).top();
+    CHECK((popup->property("y").toReal() < field_top || popup->property("height").toReal() < 180));
 
     w->resize(size);
     REQUIRE(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }, 2000));
+    laid_out(w);
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     CHECK(in_place());
     CHECK(popup->property("height").toReal() == 180);
+
+    // Under a field near the window's foot there is room for one book but not
+    // for a full list: one opens over the field, and more grow up from there.
+    tab->setProperty("suggestions", QVariantList{});
+    QQuickItem low;
+    low.setParentItem(w->contentItem());
+    low.setPosition(QPointF(0, w->height() - 100));
+    low.setSize(QSizeF(200, 24));
+    REQUIRE(tab->setProperty("searchAnchor", QVariant::fromValue(&low)));
+    const auto foot = [&] {
+        laid_out(w);
+        return popup->property("y").toReal() + popup->property("height").toReal();
+    };
+    tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
+    REQUIRE(popup->property("visible").toBool());
+    CHECK(foot() == low.y() - 4);
+    CHECK(popup->property("height").toReal() < 180);
+    tab->setProperty("suggestions", many);
+    CHECK(foot() == low.y() - 4);
+    CHECK(popup->property("height").toReal() == 180);
+    tab->setProperty("suggestions", QVariantList{});
+    REQUIRE(tab->setProperty("searchAnchor", QVariant::fromValue(field)));
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The search field keeps the keyboard as its book suggestions close", "[ui][library-tools]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 2));
+    laid_out(ui.window());
+    QObject* tab = active_tab(panel);
+    auto* w = ui.window();
+    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
+    REQUIRE(popup != nullptr);
+    auto* books = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
+    REQUIRE(books != nullptr);
+    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
+    REQUIRE(search != nullptr);
+    const auto shown = [&] { return popup->property("visible").toBool(); };
+    const auto typed = [&] { return search->property("text").toString(); };
+    QQuickItem* verses =
+        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
+    REQUIRE(verses != nullptr);
+
+    // Opened while a verse has the keyboard, then the field pressed: it is the
+    // field's from there on, not the verse's again.
+    click(w, centre_of(row_of(verses, 0)));
+    REQUIRE_FALSE(search->hasActiveFocus());
+    tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
+    REQUIRE(shown());
+    click(w, centre_of(search));
+    CHECK(search->hasActiveFocus());
+    tab->setProperty("suggestions", QVariantList{});
+    REQUIRE_FALSE(shown());
+    CHECK(search->hasActiveFocus());
+
+    // A book picked with the mouse goes into the reference.
+    seventhslide::test::type_text(w, QStringLiteral("Jo"));
+    REQUIRE(shown());
+    laid_out(w);
+    QQuickItem* john = visible_text_under(books, QStringLiteral("John"));
+    REQUIRE(john != nullptr);
+    click(w, centre_of(john));
+    CHECK_FALSE(shown());
+    CHECK(typed() == QStringLiteral("John "));
+    CHECK(search->hasActiveFocus());
+
+    // Escape closes the list alone: the words stay.
+    for (int i = 0; i < 3; ++i) {
+        QTest::keyClick(w, Qt::Key_Backspace);
+    }
+    REQUIRE(shown());
+    QTest::keyClick(w, Qt::Key_Escape);
+    CHECK_FALSE(shown());
+    CHECK(typed() == QStringLiteral("Jo"));
+    CHECK(search->hasActiveFocus());
     ui.check_no_warnings();
 }
 
@@ -826,7 +915,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     };
     tab->setProperty("suggestions", books(QStringLiteral("Book %1")));
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
-    auto* body = popup->property("contentItem").value<QQuickItem*>();
+    auto* body = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
     REQUIRE(body != nullptr);
     const auto index = [&] { return tab->property("suggestIndex").toInt(); };
     const auto top = [&] { return body->property("contentY").toReal(); };
