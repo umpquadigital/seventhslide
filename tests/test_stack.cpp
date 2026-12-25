@@ -104,11 +104,11 @@ TEST_CASE("output_enables_stack treats empty list as all-on", "[model][stacks]")
 TEST_CASE("StackDef json round-trip", "[model][stacks]")
 {
     StackDef s{.id = "abc", .name = "Lobby", .icon = "info"};
-    const auto back = StackDef::from_json(s.to_json());
+    const auto back = nlohmann::json(s).get<StackDef>();
     REQUIRE(back.id == "abc");
     REQUIRE(back.name == "Lobby");
     REQUIRE(back.icon == "info");
-    REQUIRE(StackDef::from_json({{"icon", "nope"}}).icon == "display");
+    REQUIRE(nlohmann::json{{"icon", "nope"}}.get<StackDef>().icon == "display");
 }
 
 // --- naming, icons, and ids ------------------------------------------------
@@ -155,7 +155,7 @@ TEST_CASE("a stack's icon is one of the built-in set, or the default", "[model][
         REQUIRE(add_stack(stacks, "Lobby", icon).ok);
         REQUIRE(stacks[0].icon == std::string(k_default_stack_icon));
     }
-    REQUIRE(StackDef::from_json({{"icon", "Display"}}).icon == std::string(k_default_stack_icon));
+    REQUIRE(nlohmann::json{{"icon", "Display"}}.get<StackDef>().icon == std::string(k_default_stack_icon));
 }
 
 TEST_CASE("an added stack gets a distinct 16-hex-digit id", "[model][stacks]")

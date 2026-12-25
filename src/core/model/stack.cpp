@@ -67,22 +67,16 @@ std::string unique_stack_name(std::string_view name,
 
 } // namespace
 
-nlohmann::json StackDef::to_json() const
+void to_json(nlohmann::json& j, const StackDef& v)
 {
-    return {
-        {"id", id},
-        {"name", name},
-        {"icon", icon},
-    };
+    j = {{"id", v.id}, {"name", v.name}, {"icon", v.icon}};
 }
 
-StackDef StackDef::from_json(const nlohmann::json& j)
+void from_json(const nlohmann::json& j, StackDef& v)
 {
-    StackDef s;
-    s.id = str_or(j, "id");
-    s.name = str_or(j, "name");
-    s.icon = normalize_stack_icon(str_or(j, "icon", k_default_stack_icon));
-    return s;
+    v.id = str_or(j, "id");
+    v.name = str_or(j, "name");
+    v.icon = normalize_stack_icon(str_or(j, "icon", k_default_stack_icon));
 }
 
 namespace {
@@ -346,8 +340,5 @@ bool output_enables_type(const std::vector<std::string>& disabled_content_types,
                      k_stack_type_keys[type_slot(item_type)])
         == disabled_content_types.end();
 }
-
-void to_json(nlohmann::json& j, const StackDef& v) { j = v.to_json(); }
-void from_json(const nlohmann::json& j, StackDef& v) { v = StackDef::from_json(j); }
 
 } // namespace seventhslide::model

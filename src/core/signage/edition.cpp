@@ -75,10 +75,6 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
 
 [[nodiscard]] json program_value(const model::SignageProgram& p, const std::string& ccli)
 {
-    json stacks = json::array();
-    for (const auto& s : p.stacks) {
-        stacks.push_back(s.to_json());
-    }
     json loops = json::object();
     for (const auto& [id, on] : p.stack_loops) {
         loops[id] = on;
@@ -93,7 +89,7 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
     return {{"uid", p.uid},
             {"name", p.name},
             {"time_zone", p.time_zone},
-            {"stacks", std::move(stacks)},
+            {"stacks", p.stacks},
             {"stack_type_defaults", p.stack_type_defaults.to_json()},
             {"stack_loops", std::move(loops)},
             {"theme_priority", p.theme_priority},
@@ -110,11 +106,7 @@ void read_program_value(const json& v, EditionContent& out)
     p.uid = text(v, "uid");
     p.name = text(v, "name");
     p.time_zone = text(v, "time_zone");
-    std::vector<model::StackDef> stacks;
-    for (const auto& s : jr::array_or_empty(v, "stacks")) {
-        stacks.push_back(model::StackDef::from_json(s));
-    }
-    p.stacks = model::normalize_stacks(std::move(stacks));
+    p.stacks = model::normalize_stacks(jr::array_or_empty(v, "stacks").get<std::vector<model::StackDef>>());
     p.stack_type_defaults = model::StackTypeDefaults::from_json(jr::object_or_empty(v, "stack_type_defaults"));
     const auto loops = jr::object_or_empty(v, "stack_loops");
     for (const auto& [id, on] : loops.items()) {

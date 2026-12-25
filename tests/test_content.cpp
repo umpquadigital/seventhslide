@@ -213,7 +213,7 @@ TEST_CASE("JSON that is not an object reads as each type's defaults", "[model][c
         CHECK(MachineSettings::from_json(j).to_json() == MachineSettings{}.to_json());
         CHECK(Song::from_json(j) == Song{});
         CHECK(BiblePassage::from_json(j).to_json() == BiblePassage{}.to_json());
-        CHECK(StackDef::from_json(j) == StackDef{});
+        CHECK(j.get<StackDef>() == StackDef{});
         CHECK(StackTypeDefaults::from_json(j).to_json() == StackTypeDefaults{}.to_json());
         CHECK(nlohmann::json(j.get<ThemeEntry>()) == nlohmann::json(ThemeEntry{}));
         CHECK(OutputConfig::from_dict(j).to_persist_dict() == OutputConfig{}.to_persist_dict());

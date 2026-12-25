@@ -148,6 +148,20 @@ TEST_CASE("The library keeps the newest Send to each machine, with its edition, 
     CHECK_FALSE(repo.newest_send(k_machine).has_value());
 }
 
+TEST_CASE("An edition carries its program's stacks", "[signage][send]")
+{
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "22222222222222222222222222222222";
+    content.program.stacks.push_back({.id = "ticker", .name = "Ticker", .icon = "info"});
+    const auto edition = seventhslide::signage::make_edition(content, k_library, k_machine, [](const std::string&) {
+        return std::optional<seventhslide::db::MediaDigest>();
+    });
+    const auto read = seventhslide::signage::read_edition(
+        edition.index, [&edition](const std::string& sha256) { return edition.parts.at(sha256); });
+    CHECK(read.program.stacks == content.program.stacks);
+}
+
 TEST_CASE("An edition carries what draws each font of its content, and its file", "[signage][send]")
 {
     using seventhslide::db::LibraryFont;
