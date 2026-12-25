@@ -21,7 +21,7 @@ ModalWindow {
 
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
-    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
+    readonly property ShowConsole libraryShow: root.session.libraryShow
     property string errorText: ""
     /// The page shown: "services" or "signage".
     property string page: "services"
@@ -46,7 +46,7 @@ ModalWindow {
     /// Time columns.
     readonly property int thumbH: 36
     readonly property int thumbW: {
-        const aspect = root.libraryShow ? root.libraryShow.outputPreviews.slideAspect : 16 / 9
+        const aspect = root.libraryShow.outputPreviews.slideAspect
         return Math.round(root.thumbH * Math.max(1, Math.min(aspect, 2.4)))
     }
     readonly property int dateW: 132
@@ -79,7 +79,7 @@ ModalWindow {
     /// How many items service ``id`` holds, as of ``showing``: read again
     /// each time the window opens.
     function itemCountOf(id, showing) {
-        return root.session ? root.session.library.serviceItemCount(id) : -1
+        return root.session.library.serviceItemCount(id)
     }
 
     /// Open on ``page``: "services" or "signage".
@@ -201,7 +201,7 @@ ModalWindow {
                     hint: qsTr("Import")
                     size: "control"
                     iconSource: Icons.url("import", ink)
-                    enabled: !!root.session && root.session.ready
+                    enabled: root.session.ready
                     onClicked: (importLoader.load() as FreeformImportDialog).start()
                 }
                 AppButton {
@@ -209,7 +209,7 @@ ModalWindow {
                     primary: true
                     label: qsTr("New")
                     iconSource: Icons.url("plus", ink)
-                    enabled: !!root.session && root.session.ready
+                    enabled: root.session.ready
                     onClicked: services.createService()
                 }
             }
@@ -282,10 +282,7 @@ ModalWindow {
 
                             // Its first slide, or a glyph for no slide to show.
                             TableThumbCell {
-                                url: root.session
-                                     ? root.session.serviceThumbs.thumbUrl(serviceRow.serviceId,
-                                                                           root.showing)
-                                     : ""
+                                url: root.session.serviceThumbs.thumbUrl(serviceRow.serviceId, root.showing)
                                 thumbW: root.thumbW
                                 thumbH: root.thumbH
                                 imageName: "serviceThumb"
@@ -359,7 +356,7 @@ ModalWindow {
         id: sendLoader
         objectName: "SendProgramDialog"
         sourceComponent: SendProgramDialog {
-            machines: root.session ? root.session.signageMachines : null
+            machines: root.session.signageMachines
             onReported: function (error) { root.errorText = error }
         }
     }

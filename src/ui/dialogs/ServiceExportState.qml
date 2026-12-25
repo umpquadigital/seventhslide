@@ -11,7 +11,7 @@ QtObject {
 
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
-    readonly property ShowConsole libraryShow: state.session ? state.session.libraryShow : null
+    readonly property ShowConsole libraryShow: state.session.libraryShow
     /// The service exported, by its uid, and the per-output themes it is
     /// exported with.
     property string serviceUid: ""
@@ -41,7 +41,7 @@ QtObject {
     /// Where the save dialog starts: a ZIP file named for the service, in
     /// the folder the last export went to.
     function suggestedFile() {
-        return state.session ? state.session.exporter.suggestedFile(state.serviceName) : ""
+        return state.session.exporter.suggestedFile(state.serviceName)
     }
 
     /// Export the service as ``kind`` into ``file`` (a ZIP): its slides as
@@ -49,7 +49,7 @@ QtObject {
     /// (its rundown, its songs, Bible passages and Freeform items as a
     /// Freeform file, and its pictures, videos and audio).
     function exportTo(file) {
-        if (!state.session || !state.serviceUid.length)
+        if (!state.serviceUid.length)
             return
         const exporter = state.session.exporter
         const serviceId = state.session.library.serviceIdFor(state.serviceUid)
@@ -71,7 +71,7 @@ QtObject {
     }
 
     readonly property Connections _finished: Connections {
-        target: state.session ? state.session.exporter : null
+        target: state.session.exporter
         function onExportFinished(requestId, result) {
             const kind = state._requests[requestId]
             if (!kind)
