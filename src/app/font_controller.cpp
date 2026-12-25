@@ -602,9 +602,7 @@ void FontController::adding_ended()
     }
     auto next = std::move(keeping_waiting_.front());
     keeping_waiting_.pop_front();
-    if (store() && may_write()) {
-        start_adding(std::move(next.paths), true, std::move(next.hold));
-    }
+    start_adding(std::move(next.paths), true, std::move(next.hold));
 }
 
 void FontController::start_adding(std::vector<std::filesystem::path> paths, bool keep_occupied,
@@ -666,6 +664,7 @@ void FontController::finish_adding(std::uint64_t generation, std::vector<AddingF
 void FontController::commit_adding(std::vector<AddingFile> files)
 {
     QVariantList results;
+    QStringList failures;
     QStringList titles;
     std::int64_t bytes = 0;
     // A library can turn view only on this computer while its files are read.
@@ -676,12 +675,14 @@ void FontController::commit_adding(std::vector<AddingFile> files)
         if (!opened) {
             FontStore::discard(file.checked);
             results.push_back(font_result(name, false, why));
+            failures.push_back(why);
             continue;
         }
         const auto added = opened->add_checked(file.checked, adding_keeps_);
         QString text;
         if (!added.error.empty()) {
             text = QString::fromStdString(added.error);
+            failures.push_back(text);
         } else if (added.faces.empty() && !added.kept.empty()) {
             text = tr("The library's own %1 is kept.").arg(QString::fromStdString(added.kept.front()));
         } else if (added.already == added.faces.size() && file.checked.written.empty()) {
@@ -718,6 +719,12 @@ void FontController::commit_adding(std::vector<AddingFile> files)
     library_fonts_changed();
     if (!adding_keeps_) {
         emit addFinished(results, import_note_ ? import_note_(titles, bytes) : QString{});
+    } else if (!failures.isEmpty()) {
+        // An import's font files have no names to say: each reason is said once.
+        const auto count = static_cast<int>(failures.size());
+        failures.removeDuplicates();
+        emit errorOccurred(tr("%n font(s) that came with an import could not be added.", nullptr, count)
+                           + QLatin1Char('\n') + failures.join(QLatin1Char('\n')));
     }
     adding_ended();
 }

@@ -486,6 +486,13 @@
             <numerusform>It replaced %n styles the library had.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n font(s) that came with an import could not be added.</source>
+        <translation>
+            <numerusform>%n font that came with an import could not be added.</numerusform>
+            <numerusform>%n fonts that came with an import could not be added.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>seventhslide::app::FreeformImportController</name>
