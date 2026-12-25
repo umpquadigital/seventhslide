@@ -295,16 +295,6 @@
     </message>
 </context>
 <context>
-    <name>MediaBrowserEntries</name>
-    <message numerus="yes">
-        <source>%n item(s)</source>
-        <translation>
-            <numerusform>%n item</numerusform>
-            <numerusform>%n items</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>MediaBrowserMove</name>
     <message numerus="yes">
         <source>%n item(s)</source>
