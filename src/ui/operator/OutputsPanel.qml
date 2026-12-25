@@ -32,8 +32,8 @@ Rectangle {
     signal failed(string message)
 
     function outputNameAt(i) {
-        const m = root.show ? root.show.outputsOn : null
-        if (!m || i < 0 || i >= outputList.count)
+        const m = root.show.outputsOn
+        if (i < 0 || i >= outputList.count)
             return ""
         return m.data(m.index(i, 0), OutputListModel.NameRole) || ""
     }
@@ -45,7 +45,7 @@ Rectangle {
         const insertBefore = outputList.reorder.insertBefore
         outputList.reorder.cancel()
         const to = Reorder.landing(from, insertBefore, outputList.count)
-        if (!root.show || to < 0)
+        if (to < 0)
             return
         const shown = []
         for (let i = 0; i < outputList.count; ++i)
@@ -78,7 +78,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: root.show ? root.show.outputsOn : null
+            model: root.show.outputsOn
             spacing: 8
             orientation: root.horizontal ? ListView.Horizontal : ListView.Vertical
             interactive: !outputList.dragActive

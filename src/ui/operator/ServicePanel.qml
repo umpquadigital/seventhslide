@@ -38,7 +38,7 @@ Rectangle {
     signal dropIncoming()
     /// The selected rundown items (by item id), and the one last picked.
     readonly property ListSelection itemSelection: ListSelection {
-        model: root.show ? root.show.rundown.items : null
+        model: root.show.rundown.items
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
         onChanged: root.syncItemType()
@@ -46,7 +46,7 @@ Rectangle {
         function rowHidden(row) { return itemList.folded(row) }
     }
     /// The open service; another one opens with nothing selected.
-    readonly property real openServiceId: root.show ? root.show.rundown.serviceId : -1
+    readonly property real openServiceId: root.show.rundown.serviceId
     onOpenServiceIdChanged: root.itemSelection.clear()
     readonly property var selectedItemIds: root.itemSelection.keys
     readonly property var selectedItemId: root.itemSelection.current !== null
@@ -63,8 +63,7 @@ Rectangle {
                                             || root.selectedItemType === "divider"
                                             || (root.scheduleShown
                                                 && root.selectedItemType === "freeform"))
-    readonly property bool stacksActive: !!(root.show && root.show.stacks.all
-                                            && root.show.stacks.all.length >= 2)
+    readonly property bool stacksActive: root.show.stacks.all.length >= 2
     readonly property int stackableCount: root.stackableIds().length
     /// A service item's stack is set from the toolbar; a program entry's is in
     /// its Item Settings, with when it plays.
@@ -74,15 +73,14 @@ Rectangle {
     readonly property bool canEditActions: root.serviceOpen && root.itemStacksShown
                                            && root.itemSelectionCount === 1
     /// The rundown is a signage program's schedule.
-    readonly property bool scheduleShown: !!root.show && root.show.rundown.schedule
+    readonly property bool scheduleShown: root.show.rundown.schedule
     /// What the schedule says of each entry, by item id (ScheduleController).
-    readonly property var scheduleEntries: root.show && root.show.schedule
-                                           ? root.show.schedule.entries : ({})
+    readonly property var scheduleEntries: root.show.schedule ? root.show.schedule.entries : ({})
     readonly property bool canSetEntry: root.scheduleShown && root.itemSelectionCount === 1
-    readonly property bool serviceOpen: !!root.show && root.show.rundown.open
+    readonly property bool serviceOpen: root.show.rundown.open
     /// The library show is the one shown. Services open in it alone, so the
     /// Services window and Service Settings are offered only then.
-    readonly property bool servicesHere: !!root.session && root.show === root.session.libraryShow
+    readonly property bool servicesHere: root.show === root.session.libraryShow
 
     /// ``error`` from a command: "" is done; anything else, the window shows.
     function report(error) {
@@ -93,8 +91,7 @@ Rectangle {
     /// No service open again: the rundown empties and every stack clears,
     /// as they do when another service is opened.
     function closeService() {
-        if (root.show)
-            root.report(root.show.rundown.closeService())
+        root.report(root.show.rundown.closeService())
     }
 
     function toolEditItem() {
@@ -119,7 +116,7 @@ Rectangle {
     }
 
     function toolDeleteItem() {
-        if (!root.hasItemSelection || !root.show)
+        if (!root.hasItemSelection)
             return
         const err = root.show.rundown.removeItems(root.selectedItemIds.slice())
         if (!err.length)
@@ -160,14 +157,10 @@ Rectangle {
     }
 
     function stackName(id) {
-        if (!root.show)
-            return ""
         return Stacks.displayName(Stacks.findById(root.show.stacks.all, id)) || id || ""
     }
 
     function typeDefaultLabel(itemType) {
-        if (!root.show)
-            return qsTr("Type default")
         // resolvePlannedStack is a call, not a property: typeDefaults is read
         // as a value, so a binding on this label re-runs when the operator
         // repoints a type.
@@ -184,15 +177,11 @@ Rectangle {
     }
 
     function itemTypeForId(itemId) {
-        if (!itemList.model)
-            return ""
         const row = root.rowOfItem(itemId)
         return row >= 0 ? root.serviceItemTypeAtRow(row) : ""
     }
 
     function stackIdForItemId(itemId) {
-        if (!itemList.model)
-            return ""
         const row = root.rowOfItem(itemId)
         return row >= 0
                 ? String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.StackIdRole) || "")
@@ -222,8 +211,6 @@ Rectangle {
     }
 
     function applyStackToMenuIds(stackId) {
-        if (!root.show)
-            return
         root.report(root.show.rundown.setItemsStack(root.stackMenuIds || [], stackId))
     }
 
@@ -259,17 +246,17 @@ Rectangle {
     property bool libAddServiceAsked: false
     /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
     property string stackDropId: ""
-    readonly property string stackDropName: root.stackDropId.length && root.show
+    readonly property string stackDropName: root.stackDropId.length
             ? Stacks.displayName(Stacks.findById(root.show.stacks.occupied, root.stackDropId))
             : ""
     /// Some stack has a tab a row could be dropped on.
-    readonly property bool stackTabsShown: !!(root.controllerColumn && root.show
+    readonly property bool stackTabsShown: !!(root.controllerColumn
                                               && root.show.stacks.occupied.length > 0)
 
     /// Whether a Library drag of ``payload`` can land somewhere: the open
     /// rundown, or a stack's tab when it is one item a stack can take.
     function libAddDroppable(payload) {
-        if (!root.show || !payload)
+        if (!payload)
             return false
         return root.serviceOpen || (root.stackTabsShown && root.stackSendable(payload))
     }
@@ -416,7 +403,7 @@ Rectangle {
     /// double-click sends it: cued in its Preview where it has one, unless
     /// ``live``. False when it was not taken.
     function sendPayloadTo(payload, stackId, live) {
-        if (!root.show || !root.stackSendable(payload) || !stackId)
+        if (!root.stackSendable(payload) || !stackId)
             return false
         const s = root.show
         switch (String(payload.kind)) {
@@ -501,7 +488,7 @@ Rectangle {
             // Over a tab that cannot take it: it drops nowhere.
             itemList.reorder.insertBefore = -1
         }
-        if (stackId.length && root.show && itemList.reorder.from >= 0) {
+        if (stackId.length && itemList.reorder.from >= 0) {
             const row = itemList.reorder.from
             itemList.endRowDrag()
             root.show.live.selectServiceItem(row, !!live, stackId)
@@ -510,7 +497,7 @@ Rectangle {
         const from = itemList.reorder.from
         const insertBefore = itemList.reorder.insertBefore
         itemList.endRowDrag()
-        if (!root.show || insertBefore < 0)
+        if (insertBefore < 0)
             return
         const n = itemList.count
         if (n <= 0)

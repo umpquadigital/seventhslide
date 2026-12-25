@@ -38,8 +38,8 @@ Rectangle {
             Layout.preferredHeight: Style.controlH
             accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service") : qsTr("Program")
             text: !svcToolbar.panel.servicesHere
-                  ? (svcToolbar.panel.session ? svcToolbar.panel.session.openProgramName : "")
-                  : svcToolbar.panel.show && svcToolbar.panel.show.rundown.name.length
+                  ? svcToolbar.panel.session.openProgramName
+                  : svcToolbar.panel.show.rundown.name.length
                     ? svcToolbar.panel.show.rundown.name
                     : qsTr("Select service…")
             icon: svcToolbar.panel.servicesHere ? "" : "tv"

@@ -20,12 +20,11 @@ Rectangle {
     signal serviceTimersRequested()
     signal globalTimersRequested()
 
-    readonly property TimersController timers: root.session ? root.session.timers : null
-    readonly property bool globalTab: !!root.timers && root.timers.shownTab === "global"
-    readonly property TimerListModel shownList: !root.timers ? null
-        : root.globalTab ? root.timers.globalList : root.timers.serviceList
+    readonly property TimersController timers: root.session.timers
+    readonly property bool globalTab: root.timers.shownTab === "global"
+    readonly property TimerListModel shownList: root.globalTab ? root.timers.globalList : root.timers.serviceList
     /// The timer the buttons work (TimerListModel.picked); null for none.
-    readonly property var picked: root.shownList && root.shownList.picked.uid ? root.shownList.picked : null
+    readonly property var picked: root.shownList.picked.uid ? root.shownList.picked : null
 
     // The times run only while they are seen.
     Binding {
@@ -43,10 +42,7 @@ Rectangle {
             Layout.fillWidth: true
             titles: [qsTr("Service"), qsTr("Global")]
             currentIndex: root.globalTab ? 1 : 0
-            onTabClicked: index => {
-                if (root.timers)
-                    root.timers.shownTab = index === 1 ? "global" : "service"
-            }
+            onTabClicked: index => root.timers.shownTab = index === 1 ? "global" : "service"
         }
 
         Rectangle {
@@ -74,7 +70,7 @@ Rectangle {
                 strokeWidth: 2
                 icon: "settings"
                 hint: root.globalTab ? qsTr("Global timers") : qsTr("Service timers")
-                enabled: root.globalTab || (!!root.timers && root.timers.serviceOpen)
+                enabled: root.globalTab || root.timers.serviceOpen
                 onClicked: root.globalTab ? root.globalTimersRequested() : root.serviceTimersRequested()
             }
             Item { Layout.fillWidth: true }
@@ -114,8 +110,8 @@ Rectangle {
                     width: Math.max(0, list.width - 20)
                     topPadding: 24
                     visible: list.count === 0
-                    title: root.globalTab || (root.timers && root.timers.serviceOpen) ? qsTr("No timers yet")
-                                                                                      : qsTr("No service open")
+                    title: root.globalTab || root.timers.serviceOpen ? qsTr("No timers yet")
+                                                                     : qsTr("No service open")
                 }
 
                 delegate: TableRow {

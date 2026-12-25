@@ -20,8 +20,8 @@ Item {
     /// A change the mixer refused.
     signal failed(string message)
 
-    readonly property MixerController mixer: root.show ? root.show.mixer : null
-    readonly property bool outputsTab: !!root.mixer && root.mixer.shownTab === "outputs"
+    readonly property MixerController mixer: root.show.mixer
+    readonly property bool outputsTab: root.mixer.shownTab === "outputs"
 
     ColumnLayout {
         anchors.fill: parent
@@ -31,10 +31,7 @@ Item {
             Layout.fillWidth: true
             titles: [qsTr("Stacks"), qsTr("Outputs")]
             currentIndex: root.outputsTab ? 1 : 0
-            onTabClicked: index => {
-                if (root.mixer)
-                    root.mixer.shownTab = index === 1 ? "outputs" : "stacks"
-            }
+            onTabClicked: index => root.mixer.shownTab = index === 1 ? "outputs" : "stacks"
         }
 
         Rectangle {
@@ -55,7 +52,7 @@ Item {
                 orientation: root.horizontal ? ListView.Vertical : ListView.Horizontal
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                model: !root.mixer ? null : (root.outputsTab ? root.mixer.outputs : root.mixer.stacks)
+                model: root.outputsTab ? root.mixer.outputs : root.mixer.stacks
                 // No gap above the bar: the strips' hairlines run down to it,
                 // and only a strip's own bottom margin sits between its
                 // buttons and the bar, as above the panel's edge while the
