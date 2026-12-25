@@ -1039,14 +1039,9 @@ namespace {
 
 void clear_media_wipe_if_layered(scene::SceneFrame& frame)
 {
-    if (frame.mode != scene::SceneMode::Image && frame.mode != scene::SceneMode::Video
-        && frame.mode != scene::SceneMode::Web && frame.mode != scene::SceneMode::Live) {
-        return;
+    if (scene::owns_canvas(frame.mode)) {
+        frame.background = scene::SceneBackground{.type = layout::BackgroundType::Transparent, .color = {}};
     }
-    frame.background.type = layout::BackgroundType::Transparent;
-    frame.background.color.clear();
-    frame.background.image.clear();
-    frame.background.video.clear();
 }
 
 } // namespace

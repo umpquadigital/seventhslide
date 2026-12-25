@@ -450,13 +450,6 @@ template <class Build>
     return obj.video.start == canvas::VideoStart::OnShow || plan.playing_after.contains(id);
 }
 
-/// Image, video, a web page and a live source own the canvas.
-[[nodiscard]] bool owns_canvas(SceneMode mode) noexcept
-{
-    return mode == SceneMode::Image || mode == SceneMode::Video || mode == SceneMode::Web
-           || mode == SceneMode::Live;
-}
-
 /// Whether a frame's background is its background theme's: media is over plain
 /// black, and a Freeform slide's is its own.
 [[nodiscard]] bool shows_background_theme(SceneMode mode) noexcept

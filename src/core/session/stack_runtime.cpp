@@ -11,8 +11,8 @@
 #include "seventhslide/model/web_page.hpp"
 #include "seventhslide/parse/song_sections.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
+#include "seventhslide/util/find.hpp"
 
-#include <algorithm>
 #include <limits>
 #include <atomic>
 #include <utility>
@@ -707,11 +707,8 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
     if (!has_build_) {
         return std::nullopt;
     }
-    const auto rt = std::find_if(last_build_.outputs.begin(), last_build_.outputs.end(),
-                                 [output_id](const build::OutputRuntime& r) {
-                                     return r.output_id == output_id;
-                                 });
-    if (rt == last_build_.outputs.end()) {
+    const auto* rt = util::find_by(last_build_.outputs, output_id, &build::OutputRuntime::output_id);
+    if (rt == nullptr) {
         return std::nullopt;
     }
     const geom::CanvasSize canvas = model::output_canvas(ctx.outputs, output_id);
@@ -740,10 +737,7 @@ std::vector<scene::SceneObjectVideo> StackRuntime::object_videos() const
             continue;
         }
         for (auto& video : scene::object_videos_at(rt, nav->index, nav->step)) {
-            const auto listed = std::find_if(out.begin(), out.end(), [&](const auto& v) {
-                return v.key == video.key;
-            });
-            if (listed != out.end()) {
+            if (auto* listed = util::find_by(out, video.key, &scene::SceneObjectVideo::key)) {
                 listed->merge(video);
                 continue;
             }
