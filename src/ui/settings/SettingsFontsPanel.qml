@@ -35,31 +35,10 @@ Item {
     /// row's is its item's, as the service order shows it, and so is a
     /// signage program's entry's.
     function useIcon(use) {
-        switch (String(use.kind)) {
-        case "theme": return "themes"
-        case "output": return "display"
-        case "profile": return "sliders"
-        case "song":
-        case "freeform":
-            return ContentTypes.of(use.kind).icon
-        case "service": {
-            const type = String(use.type)
-            if (type === "divider")
-                return "divider"
-            const found = ContentTypes.of(type)
-            return found ? found.icon : "list"
-        }
-        case "program": {
-            const type = String(use.type)
-            if (type === "theme")
-                return "themes"
-            if (type === "output")
-                return "display"
-            const found = ContentTypes.of(type)
-            return found ? found.icon : "tv"
-        }
-        }
-        return "info"
+        const what = use.kind === "service" || use.kind === "program" ? use.type : use.kind
+        const glyphs = { theme: "themes", output: "display", profile: "sliders", divider: "divider" }
+        const fallback = { service: "list", program: "tv" }[use.kind] ?? "info"
+        return glyphs[what] ?? ContentTypes.of(what)?.icon ?? fallback
     }
 
     ColumnLayout {
