@@ -26,6 +26,7 @@ using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::test::add_object;
 using seventhslide::test::input_for;
+using seventhslide::test::linked_doc;
 using seventhslide::test::load_doc;
 using seventhslide::freeform::compile;
 using seventhslide::freeform::insert_cue;
@@ -858,13 +859,8 @@ TEST_CASE("slide_preview_key tracks indicator cue verses", "[freeform][compile][
 
 TEST_CASE("linked text paints cue span instead of object.text", "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Hello"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.text = "stale";
-    obj.cue_linked = true;
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    auto doc = linked_doc({"Hello"}, {0});
+    doc.decks[0].slides[0].objects[0].text = "stale";
     const auto built = compile(doc);
     REQUIRE(built.decks[0].slides[0].objects[0].text);
     REQUIRE(seventhslide::model::plain_text(built.decks[0].slides[0].objects[0].text->lines[0]) == "Hello");
@@ -875,21 +871,11 @@ TEST_CASE("linked text paints cue span instead of object.text", "[freeform][comp
 
 TEST_CASE("show upcoming paints later cues without owning them", "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Now"));
-    REQUIRE(rename_cue(doc, 1, "Next"));
-    REQUIRE(insert_cue(doc, 2, "Later"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.text = "stale";
-    obj.cue_linked = true;
-    obj.show_upcoming = true;
-    obj.upcoming_color = "#888888";
-    obj.font_size = 24;
-    obj.w = 1600;
-    obj.h = 800;
-    REQUIRE(add_object(doc, "out-main", 0, obj));
+    auto doc = linked_doc({"Now", "Next", "Later"}, {0, 1, 1});
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.text = "stale";
+    box.show_upcoming = true;
+    box.upcoming_color = "#888888";
 
     ApproxTextMeasurer measurer;
     const auto tall = compile(doc, &measurer);
@@ -912,7 +898,7 @@ TEST_CASE("show upcoming paints later cues without owning them", "[freeform][com
     }
     REQUIRE(saw_next);
 
-    doc.decks[0].slides[0].objects[0].h = 20;
+    box.h = 20;
     const auto clipped = compile(doc, &measurer);
     const auto& short_painted = clipped.decks[0].slides[0].objects[0].text;
     REQUIRE(short_painted);
@@ -922,33 +908,24 @@ TEST_CASE("show upcoming paints later cues without owning them", "[freeform][com
 
 TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[freeform][compile][link][fit]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Now"));
-    REQUIRE(rename_cue(doc, 1, "Next"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    obj.font_size = 24;
-    obj.w = 1600;
-    obj.h = 800;
-    obj.paragraph.grow_to_fit = true;
-    obj.paragraph.shrink_to_fit = true;
-    REQUIRE(add_object(doc, "out-main", 0, obj));
+    auto doc = linked_doc({"Now", "Next"}, {0, 1});
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.paragraph.grow_to_fit = true;
+    box.paragraph.shrink_to_fit = true;
 
     ApproxTextMeasurer measurer;
     for (const bool upcoming : {false, true}) {
         INFO("upcoming " << upcoming);
-        doc.decks[0].slides[0].objects[0].show_upcoming = upcoming;
+        box.show_upcoming = upcoming;
         const auto built = compile(doc, &measurer);
-        const auto& box = built.decks[0].slides[0].objects[0].text;
-        REQUIRE(box);
-        CHECK(box->lines.size() == (upcoming ? 2U : 1U));
-        CHECK(box->paragraph.grow_to_fit == !upcoming);
-        CHECK(box->paragraph.shrink_to_fit);
-        const auto shown = seventhslide::freeform::resolved_object_text(
-            doc, doc.decks[0], 0, doc.decks[0].slides[0].objects[0], measurer);
-        CHECK(shown.paragraph == box->paragraph);
+        const auto& painted = built.decks[0].slides[0].objects[0].text;
+        REQUIRE(painted);
+        CHECK(painted->lines.size() == (upcoming ? 2U : 1U));
+        CHECK(painted->paragraph.grow_to_fit == !upcoming);
+        CHECK(painted->paragraph.shrink_to_fit);
+        const auto shown =
+            seventhslide::freeform::resolved_object_text(doc, doc.decks[0], 0, box, measurer);
+        CHECK(shown.paragraph == painted->paragraph);
     }
 }
 
@@ -956,20 +933,13 @@ TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[
 // so a cue whose markup makes it bigger was taken and overflowed the box.
 TEST_CASE("show upcoming measures a cue as paint lays it out", "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Now"));
-    REQUIRE(rename_cue(doc, 1, "Next"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    obj.show_upcoming = true;
-    obj.font_size = 24;
-    obj.line_height = 1.15;
-    obj.w = 1600;
+    auto doc = linked_doc({"Now", "Next"}, {0, 1});
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.show_upcoming = true;
+    box.font_size = 24;
+    box.line_height = 1.15;
     // Room for two rows at 24 px (about 28 px each), not for one at 72 px.
-    obj.h = 70;
-    REQUIRE(add_object(doc, "out-main", 0, obj));
+    box.h = 70;
 
     ApproxTextMeasurer measurer;
     const auto plain_next = [&] {
@@ -986,24 +956,13 @@ TEST_CASE("show upcoming measures a cue as paint lays it out", "[freeform][compi
 
 TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Fortress"));
-    REQUIRE(rename_cue(doc, 1, "Bulwark"));
-    REQUIRE(insert_cue(doc, 2, "Helper"));
-    REQUIRE(insert_cue(doc, 3, "Prevailing"));
-    REQUIRE(insert_cue(doc, 4, "Ancient foe"));
+    auto doc = linked_doc({"Fortress", "Bulwark", "Helper", "Prevailing", "Ancient foe"},
+                          {0, 1, 1, 1, 1});
     REQUIRE(place_slide_thumb(doc, "out-main", 0, 3));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.text = "Fortress\nBulwark\nHelper\nPrevailing";
-    obj.cue_linked = true;
-    obj.show_upcoming = true;
-    obj.upcoming_color = "#888888";
-    obj.font_size = 24;
-    obj.w = 1600;
-    obj.h = 800;
-    REQUIRE(add_object(doc, "out-main", 0, obj));
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.text = "Fortress\nBulwark\nHelper\nPrevailing";
+    box.show_upcoming = true;
+    box.upcoming_color = "#888888";
 
     ApproxTextMeasurer measurer;
     const auto before = compile(doc, &measurer);
@@ -1033,18 +992,10 @@ TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may sho
     // A box with room for its own cue alone, by one measurer's reckoning. The
     // thumbnail is painted with another, which may fit the next cue in too, so
     // the key changes with that cue whatever any measurer fits.
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(insert_slide(doc, 1));
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Now"));
-    REQUIRE(rename_cue(doc, 1, "Next"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    obj.show_upcoming = true;
-    obj.font_size = 24;
-    obj.w = 1600;
-    obj.h = 20;
-    REQUIRE(add_object(doc, "out-main", 0, obj));
+    auto doc = linked_doc({"Now", "Next"}, {0, 1});
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.show_upcoming = true;
+    box.h = 20;
     const auto& deck = doc.decks[0];
 
     ApproxTextMeasurer measurer;
@@ -1059,12 +1010,7 @@ TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may sho
 
 TEST_CASE("slide_preview_key tracks linked cue text", "[freeform][compile][preview][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Hello"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    auto doc = linked_doc({"Hello"}, {0});
     const auto k0 = slide_preview_key(doc, doc.decks[0], 0);
     REQUIRE(rename_cue(doc, 0, "Changed"));
     REQUIRE(slide_preview_key(doc, doc.decks[0], 0) != k0);
@@ -1072,17 +1018,11 @@ TEST_CASE("slide_preview_key tracks linked cue text", "[freeform][compile][previ
 
 TEST_CASE("linked overlay applies per-cue styling and extra breaks", "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Hello"));
-    REQUIRE(insert_cue(doc, 1, "World"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    const std::string id0 = doc.cues[0].id;
-    const std::string id1 = doc.cues[1].id;
-    obj.cue_overlays[id0] = "<color=#ff0000>Hel</color>\n<color=#ff0000>lo</color>";
-    obj.cue_overlays[id1] = "<font=Courier><size=80>World</size></font>";
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    auto doc = linked_doc({"Hello", "World"}, {0, 0});
+    doc.decks[0].slides[0].objects[0].cue_overlays = {
+        {"c1", "<color=#ff0000>Hel</color>\n<color=#ff0000>lo</color>"},
+        {"c2", "<font=Courier><size=80>World</size></font>"},
+    };
 
     const auto built = compile(doc);
     REQUIRE(built.decks[0].slides[0].objects[0].text);
@@ -1120,15 +1060,10 @@ TEST_CASE("compile raises <super> runs on overlay spans", "[freeform][compile][s
 TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's changes",
           "[freeform][compile][link]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "Hello"));
-    REQUIRE(insert_cue(doc, 1, "World"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    obj.cue_overlays[doc.cues[0].id] = "<color=#ff0000>Hello</color>";
-    obj.cue_overlays[doc.cues[1].id] = "<color=#00ff00>World</color>";
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    auto doc = linked_doc({"Hello", "World"}, {0, 0});
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.cue_overlays = {{"c1", "<color=#ff0000>Hello</color>"},
+                        {"c2", "<color=#00ff00>World</color>"}};
 
     REQUIRE(rename_cue(doc, 0, "Hi"));
     const auto built = compile(doc);
@@ -1140,8 +1075,8 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
     REQUIRE(seventhslide::model::plain_text(lines[1]) == "World");
     REQUIRE_FALSE(lines[1].empty());
     REQUIRE(lines[1][0].style.color == "#00ff00");
-    REQUIRE(doc.decks[0].slides[0].objects[0].cue_overlays.count(doc.cues[0].id) == 1);
-    REQUIRE(doc.decks[0].slides[0].objects[0].cue_overlays.count(doc.cues[1].id) == 1);
+    REQUIRE(box.cue_overlays.count("c1") == 1);
+    REQUIRE(box.cue_overlays.count("c2") == 1);
 }
 
 
@@ -1168,14 +1103,9 @@ namespace {
 /// loved" from John 3:16, then "the world" carrying that verse on.
 Document bible_verse_doc()
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(rename_cue(doc, 0, "For God so loved"));
+    auto doc = linked_doc({"For God so loved"}, {0});
     REQUIRE(seventhslide::freeform::set_cue_scripture(doc, 0, 3, 16));
     REQUIRE(insert_cue(doc, 1, "the world"));
-    auto obj = make_text_object(doc, {1920, 1080});
-    obj.cue_linked = true;
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
     return doc;
 }
 
