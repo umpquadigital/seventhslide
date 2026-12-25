@@ -52,7 +52,6 @@
 #include <filesystem>
 #include <functional>
 #include <string>
-#include <vector>
 
 class QNetworkAccessManager;
 
@@ -133,8 +132,9 @@ public:
 
     /// Before a download: once an install or update under way is over, so
     /// yt-dlp is not replaced under the download. A check that only asks is
-    /// not waited for. ``then`` runs once, from the event loop.
-    void when_ready(std::function<void()> then);
+    /// not waited for. ``then`` runs once, from the event loop, unless
+    /// ``context`` is destroyed first.
+    void when_ready(QObject* context, std::function<void()> then);
 
     [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr || download_ != nullptr; }
     [[nodiscard]] QString action() const { return action_; }
@@ -167,8 +167,7 @@ private:
     void fetch_build(const QString& asset, const std::string& digest);
     void on_build_done(VerifiedDownload::Outcome outcome, const QString& detail);
     /// The check is over: ``finished`` reports ``message``, ``status`` keeps
-    /// it when it is ``news`` (more than whether yt-dlp is installed), and
-    /// every waiter runs.
+    /// it when it is ``news`` (more than whether yt-dlp is installed).
     void done(bool ok, const QString& message, bool news = true);
     /// ``uninstall`` refused: ``why`` is its ``status``.
     QString refuse_uninstall(const QString& why);
@@ -193,8 +192,6 @@ private:
     QString status_;
     bool failed_ = false;
     QTimer timer_;
-    /// Runs once the install or update in progress is over.
-    std::vector<std::function<void()>> waiting_;
 };
 
 } // namespace seventhslide::app

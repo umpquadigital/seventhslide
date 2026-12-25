@@ -19,7 +19,6 @@
 #include <seventhslide/util/unique_name.hpp>
 
 #include <QMetaObject>
-#include <QPointer>
 #include <QUrl>
 #include <QtLogging>
 
@@ -158,11 +157,8 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
     spec->progress = powerpoint::progress_of;
     const qint64 id = import->id;
     Import& added = imports_.add(std::move(import));
-    added.job_id = tools_.jobs().start(std::move(*spec), [self = QPointer(this), id](const ToolJob& job) {
-        if (self) {
-            self->on_exported(id, job);
-        }
-    });
+    added.job_id = tools_.jobs().start(
+        std::move(*spec), this, [this, id](const ToolJob& job) { on_exported(id, job); });
     emit jobsChanged();
     return id;
 }
