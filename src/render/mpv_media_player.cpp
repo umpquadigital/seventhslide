@@ -389,6 +389,10 @@ std::atomic<bool> g_fail_cores{false};
     // The picture only: the sound is decoded and mixed by the app, and
     // without an audio track mpv times the frames by the system clock.
     mpv_set_option_string(mpv, "aid", "no");
+#if defined(__APPLE__)
+    // On a Mac one thread scales a picture for less processor time than several.
+    mpv_set_option_string(mpv, "zimg-threads", "1");
+#endif
     if (const int error = mpv_initialize(mpv); error < 0) {
         qWarning("SeventhSlide: mpv could not start: %s", mpv_error_string(error));
         return nullptr;
