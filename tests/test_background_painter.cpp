@@ -20,6 +20,7 @@
 #include <filesystem>
 
 using seventhslide::render::BackgroundImageCache;
+using seventhslide::render::PaintContext;
 using seventhslide::render::background_hides_stacks;
 using seventhslide::render::fit_canvas;
 using seventhslide::render::cover_source;
@@ -45,6 +46,19 @@ SceneFrame lower_red()
     lower.background.type = seventhslide::layout::BackgroundType::Color;
     lower.background.color = "#ff0000";
     return lower;
+}
+
+/// A square ``size`` wide filled with ``under``, with ``bg`` painted over all
+/// of it.
+QImage painted(const SceneBackground& bg, int size, const QColor& under, const PaintContext& ctx = {},
+               const QImage* video_frame = nullptr)
+{
+    QImage out(size, size, QImage::Format_ARGB32_Premultiplied);
+    out.fill(under);
+    QPainter p(&out);
+    paint_background(p, bg, QRectF(0, 0, size, size), ctx, video_frame);
+    p.end();
+    return out;
 }
 
 }  // namespace
@@ -113,44 +127,22 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SECTION("color fills dest")
-    {
-        QImage img(80, 60, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        SceneBackground bg{.type = seventhslide::layout::BackgroundType::Color, .color = "#ff0000"};
-        paint_background(p, bg, QRectF(0, 0, 80, 60));
-        p.end();
-        REQUIRE(nearly_rgb(img.pixel(40, 30), 255, 0, 0, 8));
-    }
-
     SECTION("transparent leaves dest untouched")
     {
-        QImage img(40, 40, QImage::Format_ARGB32_Premultiplied);
-        img.fill(QColor(0, 0, 40));
-        QPainter p(&img);
-        SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Transparent;
-        paint_background(p, bg, QRectF(0, 0, 40, 40));
-        p.end();
-        REQUIRE(nearly_rgb(img.pixel(10, 10), 0, 0, 40, 8));
+        const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Transparent};
+        REQUIRE(nearly_rgb(painted(bg, 40, QColor(0, 0, 40)).pixel(10, 10), 0, 0, 40, 8));
     }
 
     SECTION("named and functional colors paint, junk stays black")
     {
-        const auto painted = [](const char* color) {
-            QImage img(20, 20, QImage::Format_ARGB32_Premultiplied);
-            img.fill(Qt::white);
-            QPainter p(&img);
-            SceneBackground bg{.type = seventhslide::layout::BackgroundType::Color, .color = color};
-            paint_background(p, bg, QRectF(0, 0, 20, 20));
-            p.end();
-            return img.pixel(10, 10);
+        const auto filled = [](const char* color) {
+            return painted({.type = seventhslide::layout::BackgroundType::Color, .color = color}, 20, Qt::white)
+                .pixel(10, 10);
         };
-        REQUIRE(painted("red") == qRgb(255, 0, 0));
-        REQUIRE(painted("rgb(0, 128, 0)") == qRgb(0, 128, 0));
-        REQUIRE(painted("#abc") == QColor(QStringLiteral("#abc")).rgb());
-        REQUIRE(painted("not-a-color") == qRgb(0, 0, 0));
+        REQUIRE(filled("red") == qRgb(255, 0, 0));
+        REQUIRE(filled("rgb(0, 128, 0)") == qRgb(0, 128, 0));
+        REQUIRE(filled("#abc") == QColor(QStringLiteral("#abc")).rgb());
+        REQUIRE(filled("not-a-color") == qRgb(0, 0, 0));
     }
 
     SECTION("image cover paints from the media folder")
@@ -161,11 +153,11 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         QImage src(100, 50, QImage::Format_RGB32);
         src.fill(QColor(0, 200, 0));
-        // Mark left half blue so a centered cover crop into a square keeps green
-        // (full height) and still includes blue on the left of the crop.
+        // Blue on both outer quarters, which a centered crop into a square leaves out.
         for (int y = 0; y < 50; ++y) {
             for (int x = 0; x < 25; ++x) {
                 src.setPixel(x, y, qRgb(0, 0, 220));
+                src.setPixel(99 - x, y, qRgb(0, 0, 220));
             }
         }
         REQUIRE(src.save(QString::fromStdString((dir / "bg.png").string()), "PNG"));
@@ -174,17 +166,12 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         cache.set_static_root(root.path);
         REQUIRE_FALSE(cache.get("/static/theme_backgrounds/bg.png").isNull());
 
-        QImage dest(50, 50, QImage::Format_ARGB32_Premultiplied);
-        dest.fill(Qt::black);
-        QPainter p(&dest);
-        SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Image;
-        bg.image = "/static/theme_backgrounds/bg.png";
-        paint_background(p, bg, QRectF(0, 0, 50, 50), {.cache = &cache});
-        p.end();
-
-        // Cover crop of 100x50 into 50x50 -> src x=25..75 (all green in our image)
+        const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Image,
+                                 .image = "/static/theme_backgrounds/bg.png"};
+        const QImage dest = painted(bg, 50, Qt::black, {.cache = &cache});
         REQUIRE(nearly_rgb(dest.pixel(25, 25), 0, 200, 0, 20));
+        REQUIRE(nearly_rgb(dest.pixel(2, 25), 0, 200, 0, 20));
+        REQUIRE(nearly_rgb(dest.pixel(47, 25), 0, 200, 0, 20));
     }
 
     SECTION("scaled ensure shrinks oversized sources")
@@ -209,35 +196,21 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
     {
         BackgroundImageCache cache;
         cache.set_static_root("/nonexistent/static/root");
-        QImage dest(40, 40, QImage::Format_ARGB32_Premultiplied);
-        dest.fill(QColor(12, 12, 12));
-        QPainter p(&dest);
-        SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Image;
-        bg.image = "/static/theme_backgrounds/missing.png";
-        paint_background(p, bg, QRectF(0, 0, 40, 40), {.cache = &cache});
-        p.end();
+        const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Image,
+                                 .image = "/static/theme_backgrounds/missing.png"};
+        const QImage dest = painted(bg, 40, QColor(12, 12, 12), {.cache = &cache});
         REQUIRE(nearly_rgb(dest.pixel(5, 5), 12, 12, 12, 8));
     }
 
     SECTION("video uses cover frame; poster color without frame")
     {
-        QImage dest(40, 40, QImage::Format_ARGB32_Premultiplied);
-        dest.fill(Qt::black);
-        QPainter p(&dest);
-        SceneBackground bg{.type = seventhslide::layout::BackgroundType::Video, .color = "#004080",
-                           .video = "/static/theme_backgrounds/loop.mp4"};
-        paint_background(p, bg, QRectF(0, 0, 40, 40), {}, nullptr);
-        p.end();
-        REQUIRE(nearly_rgb(dest.pixel(5, 5), 0, 64, 128, 8));
+        const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Video, .color = "#004080",
+                                 .video = "/static/theme_backgrounds/loop.mp4"};
+        REQUIRE(nearly_rgb(painted(bg, 40, Qt::black).pixel(5, 5), 0, 64, 128, 8));
 
         QImage frame(80, 40, QImage::Format_RGB32);
         frame.fill(QColor(0, 180, 0));
-        dest.fill(Qt::black);
-        QPainter p2(&dest);
-        paint_background(p2, bg, QRectF(0, 0, 40, 40), {}, &frame);
-        p2.end();
-        REQUIRE(nearly_rgb(dest.pixel(20, 20), 0, 180, 0, 20));
+        REQUIRE(nearly_rgb(painted(bg, 40, Qt::black, {}, &frame).pixel(20, 20), 0, 180, 0, 20));
     }
 }
 
@@ -254,9 +227,6 @@ TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
     REQUIRE(resolve_static_asset("/static/images/t.png", root.path).has_value());
     REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root.path).has_value());
 
-    BackgroundImageCache cache;
-    cache.set_static_root(root.path);
-
     SceneFrame frame;
     frame.mode = SceneMode::Song;
     frame.canvas_width = 64;
@@ -265,9 +235,7 @@ TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#203040";
 
-    seventhslide::render::SceneResources res;
-    res.cache = &cache;
-    const QImage out = render_scene_frame_image(frame, 64, 48, Qt::black, res);
+    const QImage out = render_scene_frame_image(frame, 64, 48);
     REQUIRE(nearly_rgb(out.pixel(32, 24), 0x20, 0x30, 0x40, 12));
 }
 
@@ -509,8 +477,6 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
         // above the bottom, so the upper frame will not paint over the stack.
         bg.type = seventhslide::layout::BackgroundType::Transparent;
         bg.color.clear();
-        bg.image.clear();
-        bg.video.clear();
         REQUIRE(over_red(bg, false, 320, SceneMode::Image) == qRgb(255, 0, 0));
     }
 
