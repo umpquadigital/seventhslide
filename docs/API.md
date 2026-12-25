@@ -2051,7 +2051,7 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | `service.open`, `service.close`, the open service deleted | `service.opened`, then `stack.cleared` for each side that held something, and the stacks' blanks and freezes lifted |
 | `service.open` of the service already open | no `service.opened`, but the stacks are cleared all the same |
 | The open service's items added, removed, moved or edited, on the console or through the API | `rundown.changed`; a live item edited in place may add `slide.changed` |
-| A sync that changed any service, on another computer | the open service is opened again: as `service.open` of the service already open, and `rundown.changed` if its items differ |
+| A sync that changed any service, on another computer | `rundown.changed` if the open service's items differ, or `service.opened` if it was deleted and brought back; what is live or cued stays as it was sent |
 | The library closed, or another opened | `service.opened`, then the clears |
 
 These raise none: the open service renamed (`rundown` shows its name); the
