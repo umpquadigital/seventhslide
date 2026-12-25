@@ -1145,10 +1145,10 @@ namespace {
     MediaIndex index;
     index.media_root = library.media_root();
     if (auto* repo = media.media_repo()) {
-        for (const auto& file : repo->list_files(db::MediaKind::Image, false)) {
+        for (const auto& file : repo->list_files(db::MediaKind::Image)) {
             index.picture_titles.emplace(file.filename, file.title());
         }
-        for (const auto& file : repo->list_files(db::MediaKind::Video, false)) {
+        for (const auto& file : repo->list_files(db::MediaKind::Video)) {
             index.video_titles.emplace(file.filename, file.title());
         }
     }

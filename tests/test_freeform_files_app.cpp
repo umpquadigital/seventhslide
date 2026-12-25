@@ -293,7 +293,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     CHECK(image.x == 200);
     CHECK(image.w == 800);
     // The library lists what it had, and nothing more.
-    CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
+    CHECK(to.media_repo()->list_files(MediaKind::Image).size() == 1);
     // The other item has the picture too, in a folder of its own.
     const auto at_top = to_repo->list_items_in_folder(top[0].id);
     REQUIRE(at_top.size() == 1);
@@ -525,7 +525,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     // Nothing was written to the library it left.
     CHECK(from.freeformLibrary()->repo()->list_items().empty());
     CHECK(services->list_items(service_id).size() == 7);
-    CHECK(from.media_repo()->list_files(MediaKind::Image, false).size() == 2);
+    CHECK(from.media_repo()->list_files(MediaKind::Image).size() == 2);
 
     {
         std::string refusal;
@@ -809,7 +809,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     CHECK(imported[3].data["filename"] == "");
     CHECK(imported[2].data["audio_fades"] == nlohmann::json{{"fade_out_ms", 2500}});
     CHECK(result.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("John 3:16")));
-    CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
+    CHECK(to.media_repo()->list_files(MediaKind::Image).size() == 1);
 }
 
 TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform-files][app]")
@@ -867,7 +867,7 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
                               {QStringLiteral("mapping"), QStringList{QString::fromStdString(ids.front())}}};
     const auto nothing_left = [&] {
         CHECK(facade.freeformLibrary()->repo()->list_items().empty());
-        CHECK(facade.media_repo()->list_files(MediaKind::Image, false).empty());
+        CHECK(facade.media_repo()->list_files(MediaKind::Image).empty());
         std::error_code ec;
         for (const auto& e : fs::recursive_directory_iterator(root / "images", ec)) {
             CHECK_FALSE(e.is_regular_file());  // no copy, staged or adopted
@@ -938,7 +938,7 @@ TEST_CASE("An import the library refuses takes back the library's files and the 
             "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
     read_ok(import, file);
     CHECK_FALSE(wait_for_import(import, import.importRead(choices)).value(QStringLiteral("ok")).toBool());
-    CHECK(to.media_repo()->list_files(MediaKind::Image, false).empty());
+    CHECK(to.media_repo()->list_files(MediaKind::Image).empty());
     CHECK(files_under("images") == 0);
     CHECK(fs::is_empty(to.media_root() / "freeform_media"));  // the item's folder too
 
@@ -946,7 +946,7 @@ TEST_CASE("An import the library refuses takes back the library's files and the 
     db.exec("DROP TRIGGER refuse");
     read_ok(import, file);
     (void)import_ok(import, import.importRead(choices));
-    CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
+    CHECK(to.media_repo()->list_files(MediaKind::Image).size() == 1);
     CHECK(files_under("freeform_media") == 1);
 }
 
@@ -1042,7 +1042,7 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     CHECK(in_folder[2] == "own-red.png");
     CHECK(rows[3].data["filename"] == "own-red.png");
     // Green and blue new, red the library's, and in its library again.
-    CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 3);
+    CHECK(to.media_repo()->list_files(MediaKind::Image).size() == 3);
     CHECK(to.media_repo()->get_file(MediaKind::Image, "own-red.png")->library_visible);
 }
 
@@ -1443,7 +1443,7 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
             CHECK(fs::exists(ff::own_media_path(to.media_root(), *own)));
             CHECK(ff::own_media_title(own->name) == "Background.png");
         }
-        CHECK(to.media_repo()->list_files(MediaKind::Image, false).empty());
+        CHECK(to.media_repo()->list_files(MediaKind::Image).empty());
         const auto before = paint_slides(from, played[r], from_outputs, "src-main");
         const auto after = paint_slides(to, rows[r], to_outputs, "dst-front");
         REQUIRE(before.size() >= 2);

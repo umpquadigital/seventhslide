@@ -38,9 +38,8 @@ public:
     void upsert_file(MediaKind kind, std::string_view filename, std::string_view display_name);
     [[nodiscard]] std::optional<model::MediaFile> get_file(MediaKind kind,
                                                            std::string_view filename);
-    /// By title.
-    [[nodiscard]] std::vector<model::MediaFile> list_files(MediaKind kind,
-                                                           bool visible_only = true);
+    /// By title, hidden ones too.
+    [[nodiscard]] std::vector<model::MediaFile> list_files(MediaKind kind);
     /// The files ``folder_id`` holds, in its order. ``unlist_files`` takes a
     /// file it hides out of every folder, so a hidden one was filed by someone
     /// who had not seen it hidden (another computer, before a sync): it is

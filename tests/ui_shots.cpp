@@ -1266,7 +1266,7 @@ std::vector<Scene> main_window_scenes()
     // set and the rest left to the service and the outputs.
     s.push_back({"main_audio_file_edit", [](F& facade, OperatorUi& ui, const L&) {
                      const auto files = facade.media_repo()->list_files(
-                         seventhslide::db::MediaKind::Audio, true);
+                         seventhslide::db::MediaKind::Audio);
                      REQUIRE_FALSE(files.empty());
                      const auto filename = QString::fromStdString(files.front().filename);
                      REQUIRE(facade.media()

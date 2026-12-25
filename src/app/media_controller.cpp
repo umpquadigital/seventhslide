@@ -200,7 +200,7 @@ void MediaController::prune_hidden_files()
                 // the look and the removal.
                 db::Transaction tx(*library_.database());
                 std::vector<std::string> names;
-                for (const auto& file : media_repo_->list_files(kind, false)) {
+                for (const auto& file : media_repo_->list_files(kind)) {
                     if (!file.library_visible) {
                         names.push_back(file.filename);
                     }

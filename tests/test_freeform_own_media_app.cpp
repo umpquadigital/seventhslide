@@ -136,7 +136,7 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
 
     // The library has nothing new: no file, no row.
-    CHECK(facade.media_repo()->list_files(MediaKind::Image, false).empty());
+    CHECK(facade.media_repo()->list_files(MediaKind::Image).empty());
     const auto images = facade.media_root() / "images";
     CHECK((!fs::exists(images) || fs::is_empty(images)));
     // The editor calls it what it was, and shows it.
@@ -359,7 +359,7 @@ TEST_CASE("A library picture an item names is copied in as its own when it is sa
     CHECK(fs::exists(ff::own_media_path(media_dir, *own)));
     // The library's picture is the library's still, and only it lists it.
     CHECK(fs::exists(media_dir / "images" / "ab12.png"));
-    CHECK(facade.media_repo()->list_files(MediaKind::Image, false).size() == 1);
+    CHECK(facade.media_repo()->list_files(MediaKind::Image).size() == 1);
 }
 
 TEST_CASE("A live item shows its own files, and keeps them while it is live", "[app][freeform][own-media]")

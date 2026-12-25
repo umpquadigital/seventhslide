@@ -66,8 +66,8 @@ TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][librar
     REQUIRE(f->display_name == "Alpha Renamed");
     REQUIRE_FALSE(f->library_visible);
 
-    REQUIRE(media.list_files(seventhslide::db::MediaKind::Image, true).empty());
-    REQUIRE(media.list_files(seventhslide::db::MediaKind::Image, false).size() == 1);
+    REQUIRE(media.list_unfiled_files(seventhslide::db::MediaKind::Image).empty());
+    REQUIRE(media.list_files(seventhslide::db::MediaKind::Image).size() == 1);
 }
 
 TEST_CASE("MediaRepository folders and service image refs", "[db][library][media]")

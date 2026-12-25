@@ -213,7 +213,7 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
     const auto registered = facade.media_repo()->get_file(MediaKind::Audio, filename.toStdString());
     REQUIRE(registered);
     REQUIRE(registered->title() == "Prelude in G.mp3");
-    REQUIRE(facade.media_repo()->list_files(MediaKind::Image, false).empty());
+    REQUIRE(facade.media_repo()->list_files(MediaKind::Image).empty());
 
     // Filed in the folder it was imported into, so the root shows only the folder.
     REQUIRE(media.browser(MediaKind::Audio)->rowCount() == 1);
