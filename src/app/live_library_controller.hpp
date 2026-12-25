@@ -13,7 +13,8 @@
 // name. While a signage program is open, the list is what a signage machine
 // can show: this computer's capture devices and DeckLink inputs give way to
 // the program's device specific live sources, named by hand, which a machine
-// shows with a device of its own picked as the program is sent to it.
+// shows with a device of its own picked as the program is sent to it. The API
+// lists the library's own all the while (``library_sources``).
 // SessionFacade owns one and exposes it as ``session.liveLibrary``.
 
 #include "live_receiver.hpp"
@@ -116,6 +117,9 @@ public:
     static constexpr int k_thumb_h = 180;
 
     [[nodiscard]] QVariantList sources() const;
+    /// The same of the library's own, whether or not a signage program is
+    /// open: what the API lists.
+    [[nodiscard]] QVariantList library_sources() const;
     [[nodiscard]] LiveSourceListModel* rows() noexcept { return &rows_; }
     [[nodiscard]] QString search() const { return search_; }
     void setSearch(const QString& search);
@@ -165,11 +169,17 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    /// Each source found, as ``sources`` and ``rows`` show it.
-    [[nodiscard]] std::vector<LiveSourceListModel::Row> source_rows() const;
+    /// What the finder found last and the sources kept, in the list's order:
+    /// a signage machine's with ``signage``, else the library's.
+    [[nodiscard]] std::vector<model::LiveSource> listed(bool signage) const;
+    /// ``sources`` as ``rows`` shows them.
+    [[nodiscard]] std::vector<LiveSourceListModel::Row> source_rows(
+        const std::vector<model::LiveSource>& sources) const;
+    /// ``sources`` as the property of that name gives them.
+    [[nodiscard]] QVariantList source_maps(const std::vector<model::LiveSource>& sources) const;
     /// ``rows`` from the sources and the search, as they are now.
     void update_rows();
-    /// The list from what was found last and the streams kept.
+    /// Take the list as it is now (``listed``).
     void take_found();
     /// Take a still of each source found without one this showing: from its
     /// picture when it is live, else from a preview stream (up to the
