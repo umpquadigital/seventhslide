@@ -624,6 +624,39 @@ TEST_CASE("Work in the rows is written over when it is not left", "[db][sync][pr
     CHECK(db::marked_records(library.db).empty());
 }
 
+TEST_CASE("The row of the library's own uid stays as this computer has it, whatever the files say",
+          "[db][sync][projection]")
+{
+    const RecordId own{"library_meta", std::string(db::k_library_uid_key)};
+    test::StateLibrary library;
+    const auto before = library.row(own);
+    REQUIRE(before);
+    Computer ada("ada");
+    const auto takes_sent = [&] {
+        ada.send();
+        CHECK_FALSE(library.take(ada.sent().back(), {}, {own}).contains(own));
+        CHECK(library.row(own) == before);
+    };
+    ada.create({"songs", uid('1')}, {{"title", "Hope"}});
+    takes_sent();
+    ada.create(own, {{"value", uid('b')}});
+    takes_sent();
+    ada.write(own, "value", uid('c'));
+    takes_sent();
+    ada.remove({own});
+    takes_sent();
+    ada.create(own);
+    takes_sent();
+
+    // Not made where there is none, and its mark is the caller's to clear.
+    library.db.exec("DELETE FROM library_meta");
+    ada.write(own, "value", uid('d'));
+    ada.send();
+    library.take(ada.sent().back());
+    CHECK_FALSE(library.row(own));
+    CHECK(db::is_marked(library.db, own.table, own.key));
+}
+
 TEST_CASE("A table marked as a whole stays marked while one record of it is left", "[db][sync][projection]")
 {
     const RecordId left{"outputs", "left"};

@@ -62,7 +62,7 @@ private:
     [[nodiscard]] json row_of(const RecordId& id);
 
     void gather();
-    void look_at(const std::set<RecordId>& records);
+    void look_at(std::set<RecordId> records);
     void add_new();
     void settle_owners();
     void cut_circle_above(const RecordId& id);
@@ -128,16 +128,17 @@ void Writer::gather()
             turned.insert(id);
         }
     }
-    look_at(records);
+    look_at(std::move(records));
     look_at(storage_.named_by(turned));
 }
 
-void Writer::look_at(const std::set<RecordId>& records)
+void Writer::look_at(std::set<RecordId> records)
 {
+    std::erase_if(records, [](const RecordId& id) { return db::is_the_librarys_uid(id.table, id.key); });
     std::set<RecordId> shown;
     std::ranges::copy_if(records, std::inserter(shown, shown.end()), [this](const RecordId& id) { return shows(id); });
     storage_.load_values(state_, shown);
-    records_.insert(records.begin(), records.end());
+    records_.merge(records);
 }
 
 /// The row of ``id``, which has one.

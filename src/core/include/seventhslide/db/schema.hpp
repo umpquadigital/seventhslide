@@ -30,8 +30,6 @@ namespace seventhslide::db {
 /// Schema version this build creates and reads.
 inline constexpr int k_schema_version = 22;
 
-/// ``library_meta``'s key for the library's own uid.
-inline constexpr std::string_view k_library_uid_key = "library_uid";
 /// ``library_meta``'s key saying the shipped fonts have been copied in. It syncs,
 /// so another computer does not copy in again what has since been removed.
 inline constexpr std::string_view k_bundled_fonts_key = "bundled_fonts_taken";
@@ -41,9 +39,9 @@ inline constexpr std::string_view k_bundled_bibles_key = "bundled_bibles_taken";
 /// Version recorded in the database (0 for one that has never had a schema).
 [[nodiscard]] int schema_version(Database& db);
 
-/// The library's own uid: 32 lower-case hex digits, made with the library and
-/// never changed, so it names the library on every computer that has it,
-/// whatever each calls it. A copy of the library file has the same one.
+/// The library's own uid: 32 lower-case hex digits that name the library on
+/// every computer that has it, whatever each calls it
+/// (``is_the_librarys_uid``). A copy of the library file has the same one.
 /// Throws when there is none.
 [[nodiscard]] std::string library_uid(Database& db);
 

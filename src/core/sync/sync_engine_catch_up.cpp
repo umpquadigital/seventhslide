@@ -16,6 +16,7 @@
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/util/text_encoding.hpp"
 

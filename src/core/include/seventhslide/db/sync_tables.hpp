@@ -91,7 +91,7 @@ inline constexpr std::array k_sync_tables = {
     SyncTable{"signage_entries", SyncAs::Record},
     // A Send: a copy of a program as it was sent (``names_records``).
     SyncTable{"signage_sends", SyncAs::Record},
-    // The library's own facts; its uid is made once and copied, never edited.
+    // The library's own facts, its uid among them (``is_the_librarys_uid``).
     SyncTable{"library_meta", SyncAs::Key, "key"},
     SyncTable{"app_settings", SyncAs::Key, "key"},
     // Imports are stored under opaque, random names, so a filename names the
@@ -665,6 +665,19 @@ inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signag
 [[nodiscard]] constexpr bool is_uid(std::string_view text)
 {
     return text.size() == 32 && std::ranges::all_of(text, util::is_lower_hex_digit);
+}
+
+/// ``library_meta``'s key for the library's own uid.
+inline constexpr std::string_view k_library_uid_key = "library_uid";
+
+/// Whether the record ``key`` of ``table`` is the library's own uid. It is sent
+/// as any other, but its row belongs to the computer: made with the library, and
+/// set anew only when the library joins another, before any file is read, or
+/// leaves it. A computer tells by it whose files it takes, so a projection of
+/// what files say does not write it (``sync/projection_writer.hpp``).
+[[nodiscard]] constexpr bool is_the_librarys_uid(std::string_view table, std::string_view key)
+{
+    return table == "library_meta" && key == k_library_uid_key;
 }
 
 /// The longest key of a record named by text of its own (a setting's key, an
