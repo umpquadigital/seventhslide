@@ -1,5 +1,6 @@
 #include "live_source_item.hpp"
 
+#include "live_sources.hpp"
 #include "output_preview_controller.hpp"
 #include "show_console.hpp"
 
@@ -13,7 +14,7 @@ LiveSourceItem::LiveSourceItem(QQuickItem* parent)
 void LiveSourceItem::connect_show(ShowConsole& show)
 {
     // A new picture.
-    keep(connect(&show, &ShowConsole::liveSourceFrameChanged, this, &LiveSourceItem::take_frame));
+    keep(connect(show.live_sources(), &LiveSources::framesChanged, this, &LiveSourceItem::take_frame));
 }
 
 void LiveSourceItem::take_frame()

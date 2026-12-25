@@ -180,7 +180,6 @@ signals:
     /// end (``Session::program_media_ended``): once for each item that has
     /// just reached it.
     void programMediaEnded(const QString& stackId);
-    void videoFrameChanged();
     /// A new video frame was published: previews reload.
     void previewChanged();
     /// Repaint the outputs now (a scrub moved the held frame).

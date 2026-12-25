@@ -56,7 +56,7 @@ LiveWebItem::~LiveWebItem() = default;
 void LiveWebItem::connect_show(ShowConsole& show)
 {
     // A new picture.
-    keep(connect(&show, &ShowConsole::webFrameChanged, this, &LiveWebItem::take_frame));
+    keep(connect(show.web_sources(), &WebSources::framesChanged, this, &LiveWebItem::take_frame));
 }
 
 void LiveWebItem::take_frame()
