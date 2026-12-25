@@ -144,7 +144,6 @@ QtObject {
         state.outputName = d.name
         state.outputId = d.id || ""
         state.loadedGeneral = state.generalKey()
-        state.show.destinations.refreshDisplays()
         state.destState.refreshRuntimes()
     }
 
