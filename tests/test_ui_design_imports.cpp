@@ -57,6 +57,7 @@ using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::visible_text_under;
 
 namespace {
 
@@ -926,6 +927,9 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
     };
     QQuickItem* first = row(0);
     QQuickItem* last = row(2);
+    // Each shows its number, counted from 1.
+    CHECK(visible_text_under(first, QStringLiteral("1")) != nullptr);
+    CHECK(visible_text_under(last, QStringLiteral("3")) != nullptr);
     const QPoint lower_last =
         last->mapToScene(QPointF(last->width() / 2, last->height() * 0.8)).toPoint();
     drag(ui.window(), centre_of(first), lower_last);

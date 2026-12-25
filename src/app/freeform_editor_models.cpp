@@ -21,19 +21,6 @@
 namespace seventhslide::app {
 namespace {
 
-QString first_preview_line(const freeform::Slide& slide)
-{
-    for (const auto& obj : slide.objects) {
-        if (obj.type != freeform::ObjectType::Text || obj.text.empty()) {
-            continue;
-        }
-        const auto nl = obj.text.find('\n');
-        const auto line = nl == std::string::npos ? obj.text : obj.text.substr(0, nl);
-        return QString::fromStdString(model::strip_markup_tags(line));
-    }
-    return {};
-}
-
 QString make_thumb_url(const QString& output_id, const QString& slide_id,
                        const QString& preview_key, int canvas_w, int canvas_h, int theme_rev)
 {
@@ -91,10 +78,6 @@ QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
         return row.index;
     case SlideIdRole:
         return row.slide_id;
-    case LabelRole:
-        return row.label;
-    case PreviewRole:
-        return row.preview;
     case SelectedRole:
         return row.selected;
     case KindRole:
@@ -123,8 +106,6 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
     return {
         {IndexRole, "slideIndex"},
         {SlideIdRole, "slideId"},
-        {LabelRole, "label"},
-        {PreviewRole, "preview"},
         {SelectedRole, "selected"},
         {KindRole, "kind"},
         {CueIndexRole, "cueIndex"},
@@ -155,11 +136,9 @@ void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
             if (item.slide_index >= 0 && item.slide_index < deck->slide_count()) {
                 const auto& slide = deck->slides[static_cast<std::size_t>(item.slide_index)];
                 row.slide_id = QString::fromStdString(slide.id);
-                row.preview = first_preview_line(slide);
                 row.preview_key = QString::fromStdString(
                     preview_keys[static_cast<std::size_t>(item.slide_index)]);
             }
-            row.label = QString::number(item.slide_index + 1);
             row.selected = item.slide_index >= editor.slide_range_first()
                         && item.slide_index <= editor.slide_range_last();
             if (item.kind == freeform::ListRowKind::Cue) {
@@ -253,10 +232,7 @@ QVariantMap FreeformSlideListModel::rowAt(int row) const
     m.insert(QStringLiteral("kind"), r.kind);
     m.insert(QStringLiteral("slideIndex"), r.index);
     m.insert(QStringLiteral("cueIndex"), r.cue_index);
-    m.insert(QStringLiteral("cueText"), r.cue_text);
-    m.insert(QStringLiteral("cueIndicator"), r.cue_indicator);
     m.insert(QStringLiteral("hasChords"), !r.cue_chords.isEmpty());
-    m.insert(QStringLiteral("selected"), r.selected);
     return m;
 }
 

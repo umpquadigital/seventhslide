@@ -29,8 +29,6 @@ public:
     enum Roles {
         IndexRole = Qt::UserRole + 1,
         SlideIdRole,
-        LabelRole,
-        PreviewRole,
         SelectedRole,
         KindRole,
         CueIndexRole,
@@ -69,8 +67,6 @@ private:
     struct Row {
         int index = 0;
         QString slide_id;
-        QString label;
-        QString preview;
         bool selected = false;
         QString kind = QStringLiteral("slide");
         int cue_index = -1;

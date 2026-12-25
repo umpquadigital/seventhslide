@@ -1399,11 +1399,12 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     slides->select(0);
     slides->extendTo(1);
     CHECK(slides->selectedCount() == 2);
+    using seventhslide::app::FreeformSlideListModel;
     const auto picked = [&] {
         int n = 0;
         auto* list = slides->list();
         for (int r = 0; r < list->rowCount(); ++r) {
-            n += list->rowAt(r).value(QStringLiteral("selected")).toBool() ? 1 : 0;
+            n += list->data(list->index(r), FreeformSlideListModel::SelectedRole).toBool() ? 1 : 0;
         }
         return n;
     };
