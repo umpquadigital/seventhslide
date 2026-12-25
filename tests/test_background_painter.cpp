@@ -179,7 +179,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         REQUIRE(nearly_rgb(dest.pixel(47, 25), 0, 200, 0, 20));
     }
 
-    SECTION("scaled ensure shrinks oversized sources")
+    SECTION("a smaller edge shrinks oversized sources")
     {
         const seventhslide::test::TempDir root;
         const auto dir = root.path / "images";
@@ -191,7 +191,6 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         BackgroundImageCache cache;
         cache.set_static_root(root.path);
-        REQUIRE(cache.ensure("/static/images/big.png", 200));
         const QImage loaded = cache.get("/static/images/big.png", 200);
         REQUIRE_FALSE(loaded.isNull());
         CHECK(loaded.size() == QSize(200, 150));

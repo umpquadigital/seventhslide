@@ -308,7 +308,7 @@ public:
     }
     void release_presenter(const QString& output_id) { surfaces_.release_presenter(output_id); }
     /// Decode-ahead for image playlists (next/prev). Runs on open canvases.
-    void prefetch_static_urls(const std::vector<std::string>& urls, int edge = 0)
+    void prefetch_static_urls(const std::vector<std::string>& urls, int edge)
     {
         surfaces_.prefetch_static_urls(urls, edge);
     }

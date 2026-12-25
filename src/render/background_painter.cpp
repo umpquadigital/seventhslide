@@ -62,7 +62,7 @@ void BackgroundImageCache::touch_locked(std::list<Entry>::iterator it)
 
 void BackgroundImageCache::evict_locked()
 {
-    while (static_cast<int>(lru_.size()) > max_entries_) {
+    while (lru_.size() > k_max_entries) {
         const auto& doomed = lru_.back();
         index_.erase(doomed.key);
         lru_.pop_back();
@@ -104,15 +104,13 @@ void BackgroundImageCache::insert_locked(std::string key,
     evict_locked();
 }
 
-QImage BackgroundImageCache::acquire(std::string_view url, int edge)
+QImage BackgroundImageCache::get(std::string_view url, int edge)
 {
-    const int use_edge = edge > 0 ? edge : k_max_edge;
-
     // Only a URL that passed safe_static_url is ever cached, so finding the
     // same string again needs no second check: the common case, a hit,
     // skips it.
     QMutexLocker lock(&mutex_);
-    if (const QImage* cached = find_locked(url, cache_key(url, use_edge), use_edge)) {
+    if (const QImage* cached = find_locked(url, cache_key(url, edge), edge)) {
         if (cached->isNull()) {
             missed_locked(std::string(url));
         }
@@ -125,11 +123,11 @@ QImage BackgroundImageCache::acquire(std::string_view url, int edge)
         return {};
     }
     // The checked form (trimmed) may differ from what the caller passed.
-    const std::string key = cache_key(*safe, use_edge);
+    const std::string key = cache_key(*safe, edge);
 
     lock.relock();
     for (;;) {
-        if (const QImage* cached = find_locked(*safe, key, use_edge)) {
+        if (const QImage* cached = find_locked(*safe, key, edge)) {
             if (cached->isNull()) {
                 missed_locked(*safe);
             }
@@ -149,7 +147,7 @@ QImage BackgroundImageCache::acquire(std::string_view url, int edge)
     QImage image;
     try {
         if (const auto path = resolve_static_asset(*safe, root)) {
-            image = decode_(*path, use_edge);
+            image = decode_(*path, edge);
         }
     } catch (...) {
         // Release the key, or every later request for it would wait forever.
@@ -164,28 +162,13 @@ QImage BackgroundImageCache::acquire(std::string_view url, int edge)
     // A missing or unreadable file is cached too (as a null image), so it is
     // not looked for again on every paint.
     if (generation == generation_) {
-        insert_locked(key, *safe, use_edge, image);
+        insert_locked(key, *safe, edge, image);
     }
     if (image.isNull()) {
         missed_locked(*safe);
     }
     decoded_.wakeAll();
     return image;
-}
-
-bool BackgroundImageCache::ensure(std::string_view url, int edge)
-{
-    return !acquire(url, edge).isNull();
-}
-
-QImage BackgroundImageCache::get(std::string_view url)
-{
-    return acquire(url, k_max_edge);
-}
-
-QImage BackgroundImageCache::get(std::string_view url, int edge)
-{
-    return acquire(url, edge);
 }
 
 void BackgroundImageCache::clear()
