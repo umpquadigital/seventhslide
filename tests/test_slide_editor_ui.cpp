@@ -696,6 +696,13 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     imported("poster", "still.png");
     CHECK(w.selection().value(QStringLiteral("video_poster")).toString() == QStringLiteral("still.png"));
     const auto video = w.selection().value(QStringLiteral("id")).toString();
+    CHECK(click("ribbonBackgroundPicture") == QStringLiteral("background_image"));
+    CHECK(click("ribbonBackgroundVideo") == QStringLiteral("background_video"));
+    for (const char* kind : {"image", "video"}) {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "applySlideBgKind", Q_ARG(QVariant, QString::fromLatin1(kind))));
+        REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
+        CHECK(asked.takeLast().at(0).toString() == QStringLiteral("background_%1").arg(QString::fromLatin1(kind)));
+    }
 
     // A file landing while a box is typed in waits for the typing to end,
     // then goes onto its object; the box stays selected.
@@ -3191,16 +3198,14 @@ TEST_CASE("The slide editor's file choosers offer what the library takes", "[ui]
     const auto filters = [&](const char* name) {
         return w.control(name)->property("nameFilters").toStringList();
     };
-    CHECK(filters("slideBgImageDialog") == images);
-    CHECK(filters("slideBgVideoDialog") == videos);
     QObject* insert = w.control("mediaFileDialog");
     REQUIRE(insert->setProperty("forWhat", QStringLiteral("object")));
     CHECK(filters("mediaFileDialog") == images);
-    for (const char* use : {"video", "video_file"}) {
+    for (const char* use : {"video", "video_file", "background_video"}) {
         REQUIRE(insert->setProperty("forWhat", QString::fromLatin1(use)));
         CHECK(filters("mediaFileDialog") == videos);
     }
-    for (const char* use : {"element", "fill", "poster"}) {
+    for (const char* use : {"element", "fill", "poster", "background_image"}) {
         REQUIRE(insert->setProperty("forWhat", QString::fromLatin1(use)));
         CHECK(filters("mediaFileDialog") == images);
     }
