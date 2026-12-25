@@ -127,8 +127,6 @@ struct SyncRig {
         REQUIRE(sound.has_media());
     }
 
-    ~SyncRig() { engine.mixer().remove_source(&sound); }
-
     /// Play the sound on to the time it is now, a whole block (10 ms) at a
     /// time, as the engine does.
     void play_sound()
@@ -241,7 +239,8 @@ struct SyncRig {
         return ended_on(s);
     }
 
-    /// Play until ``done``, for at most ``ms``, and say whether it came.
+    /// Play until ``done`` (asked of the stretch so far), for at most ``ms``,
+    /// and say whether it came.
     template <typename Done>
     bool run_until(Done done, int ms)
     {
@@ -250,7 +249,7 @@ struct SyncRig {
         clock.start();
         while (clock.elapsed() < ms) {
             tick(s, clock);
-            if (done()) {
+            if (done(s)) {
                 return true;
             }
             wait_a_tick();
@@ -259,28 +258,17 @@ struct SyncRig {
         return false;
     }
 
-    /// Play until the picture is in step with the sound, for at most ``ms``,
-    /// and say whether it came. After a jump the picture lands as far out
-    /// as mpv took more or less time to show the new place than was guessed
-    /// (on a fast computer, about 0.1 s ahead), and closes the rest at the
-    /// 10% speed limit, 100 ms a second; on a busy one ticks come late and
-    /// starts land further out too. The deadline is the slowest settling
-    /// the test lets pass; stays_in_step() after it shows the picture stays
-    /// there.
-    bool run_until_in_step(int ms)
+    /// Play until the picture is in step with the sound, for at most
+    /// ``k_settle_ms``, and say whether it came. After a jump the picture
+    /// lands as far out as mpv took more or less time to show the new place
+    /// than was guessed (on a fast computer, about 0.1 s ahead), and closes
+    /// the rest at the 10% speed limit, 100 ms a second; on a busy one ticks
+    /// come late and starts land further out too. The deadline is the slowest
+    /// settling the test lets pass; stays_in_step() after it shows the picture
+    /// stays there.
+    bool run_until_in_step()
     {
-        Stretch s;
-        QElapsedTimer clock;
-        clock.start();
-        while (clock.elapsed() < ms) {
-            tick(s, clock);
-            if (s.in_step()) {
-                return true;
-            }
-            wait_a_tick();
-        }
-        (void)ended_on(s);
-        return false;
+        return run_until([](const Stretch& s) { return s.in_step(); }, k_settle_ms);
     }
 
     /// Whether the picture stays with its sound for a second. A computer too
@@ -296,7 +284,7 @@ struct SyncRig {
             used_recovery = true;
             WARN("The picture ended " << std::lround(drift * 1000.0)
                  << " ms from its sound; it is given time to come back");
-            held = run_until_in_step(k_settle_ms) && held_lip_sync(run_for(1000));
+            held = run_until_in_step() && held_lip_sync(run_for(1000));
         }
         return held && !sound.ended();
     }
@@ -313,7 +301,7 @@ TEST_CASE("A video's picture follows its sound's clock", "[app][video][audio][mp
     video.play();
     REQUIRE(video.sound_waiting());
     REQUIRE_FALSE(rig.sound.is_playing());
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.sound.is_playing());
     // ...and stay together.
     REQUIRE(rig.stays_in_step());
@@ -327,13 +315,13 @@ TEST_CASE("A video's picture follows its sound's clock", "[app][video][audio][mp
     // clip; forward is the next test's.
     rig.sound.seek(rig.sound.position_sec() - 1.2);
     REQUIRE(std::abs(rig.drift()) > 1.0);
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.stays_in_step());
 
     // A seek on the transport: both go, the sound waiting for mpv.
     video.seek(0.5);
     REQUIRE(video.sound_waiting());
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.stays_in_step());
 
     // Paused, both stop; played again, they start together.
@@ -341,7 +329,7 @@ TEST_CASE("A video's picture follows its sound's clock", "[app][video][audio][mp
     REQUIRE_FALSE(rig.sound.is_playing());
     REQUIRE(QTest::qWaitFor([&] { return !video.is_playing(); }, 5000));
     video.play();
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.stays_in_step());
 }
 
@@ -349,12 +337,12 @@ TEST_CASE("A picture left behind its sound jumps ahead to it", "[app][video][aud
 {
     SyncRig rig(false);
     rig.video.play();
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     // Knocked out of step the other way from the test before, the picture
     // jumps forward, which can take mpv longer, and stays with the sound.
     rig.sound.seek(rig.sound.position_sec() + 1.2);
     REQUIRE(rig.drift() < -1.0);
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.stays_in_step());
 }
 
@@ -366,10 +354,10 @@ TEST_CASE("A looping video's picture keeps up with its sound across the restart"
     rig.video.seek(7.2);
     rig.video.play();
     // The sound goes round...
-    REQUIRE(rig.run_until([&] { return rig.sound.position_sec() < 1.0; }, 5000));
+    REQUIRE(rig.run_until([&](const auto&) { return rig.sound.position_sec() < 1.0; }, 5000));
     // ...and the picture, which mpv starts over a little late (a seek of its
     // own), comes back into step with it and stays there.
-    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE(rig.run_until_in_step());
     REQUIRE(rig.stays_in_step());
 }
 
@@ -422,9 +410,6 @@ PlayedAsLoaded play_as_it_loads()
     }
     REQUIRE_FALSE(video.sound_waiting());
     played.sound_playing = sound.is_playing();
-
-    engine.stop();
-    engine.mixer().remove_source(&sound);
     return played;
 }
 

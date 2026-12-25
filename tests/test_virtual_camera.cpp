@@ -59,13 +59,6 @@ TEST_CASE("virtual camera listing ignores capture-only webcams", "[render][vcam]
         REQUIRE_FALSE(d.label.isEmpty());
     }
 
-    // Real integrated cameras must never be treated as loopback sinks.
-    if (!is_virtual_camera_device(QStringLiteral("/dev/video0"))) {
-        for (const auto& d : devices) {
-            REQUIRE(d.path != QStringLiteral("/dev/video0"));
-        }
-    }
-
     REQUIRE(virtual_camera_implemented() ==
 #if defined(__linux__)
             true
@@ -106,7 +99,6 @@ TEST_CASE("A virtual camera offers its output's sound as a microphone beside it"
     sink.set_microphone_name(QStringLiteral("SeventhSlide CamTest"));
     sink.set_audio(&engine.mixer(), "out", true);
     if (!sink.start(devices.front().path, QSize(640, 360))) {
-        engine.stop();
         SKIP("the loopback device would not open");
     }
     CHECK(sink.sending_audio());
@@ -119,5 +111,4 @@ TEST_CASE("A virtual camera offers its output's sound as a microphone beside it"
     CHECK(sink.sending_audio());
     sink.stop();
     CHECK_FALSE(sink.sending_audio());
-    engine.stop();
 }

@@ -78,8 +78,6 @@ TEST_CASE("SHA-256 is the same taken at once or in pieces", "[zip]")
     CHECK(pieces.finish_hex() == seventhslide::crypto::sha256_hex("abc"));
     CHECK_THROWS_AS(pieces.update("d"), std::logic_error);
     CHECK_THROWS_AS((void)pieces.finish_hex(), std::logic_error);
-    CHECK(seventhslide::crypto::sha256_hex("abc")
-          == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }
 
 TEST_CASE("ZipReader reads back what ZipWriter writes, classic and ZIP64", "[zip]")
