@@ -147,8 +147,9 @@ Row {
             }
         ]
     }
-    // ---- an object's own fade in and out
+    // ---- an object's own fade in and out; a background theme has no objects
     RibbonGroup {
+        visible: !tab.dialog.isBgTheme
         enabled: tab.dialog.hasSel
         row1: [
             RibbonDropdown {
