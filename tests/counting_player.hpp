@@ -13,14 +13,13 @@
 
 namespace seventhslide::test {
 
-/// Records loads, plays, pauses and unloads so a test can tell which stack
-/// drove the player.
+/// Counts pauses, unloads and restarts, so a test can tell which stack drove
+/// the player.
 class CountingPlayer final : public media::IMediaPlayer {
 public:
     void play() override
     {
         playing_ = true;
-        ++plays;
     }
     void pause() override
     {
@@ -54,8 +53,6 @@ public:
     [[nodiscard]] double duration_sec() const override { return 0.0; }
     [[nodiscard]] bool loop() const override { return loop_; }
 
-    int loads = 0;
-    int plays = 0;
     int pauses = 0;
     int unloads = 0;
     int restarts = 0;
@@ -68,7 +65,6 @@ private:
         loop_ = loop;
         ended_ = false;
         position = start_sec;
-        ++loads;
         return true;
     }
 
