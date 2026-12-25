@@ -295,6 +295,9 @@ public:
     /// After a throw: the files moved into the library's folders go again.
     void undo()
     {
+        for (const auto& file : adopted_) {
+            remove_quietly(file.path);
+        }
         for (const auto& path : moved_) {
             remove_quietly(path);
         }
@@ -304,8 +307,8 @@ public:
         }
     }
 
-    [[nodiscard]] const std::vector<MediaImporter::StagedMedia>& adopted() const noexcept { return adopted_; }
-    [[nodiscard]] const std::vector<std::string>& adopted_names() const noexcept { return adopted_names_; }
+    /// The files that came in to the library.
+    [[nodiscard]] const std::vector<MediaImporter::Placed>& adopted() const noexcept { return adopted_; }
     /// The folder made for the service's files of each kind.
     [[nodiscard]] const std::map<db::MediaKind, std::int64_t>& service_folders() const noexcept
     {
@@ -314,7 +317,7 @@ public:
     [[nodiscard]] qint64 service_id() const noexcept { return service_id_; }
     [[nodiscard]] int files_new() const noexcept
     {
-        return static_cast<int>(adopted_names_.size() + own_placed_.size());
+        return static_cast<int>(adopted_.size() + own_placed_.size());
     }
 
 private:
@@ -337,7 +340,8 @@ private:
     /// yet: ``file_service_media`` does, in each row's order.
     void take_files()
     {
-        std::vector<std::size_t> adopted_need;
+        std::vector<MediaImporter::StagedMedia> staged;
+        std::vector<std::size_t> staged_need;
         for (std::size_t n = 0; n < plan_.got.size(); ++n) {
             const auto& got = plan_.got[n];
             const auto& need = plan_.needs[n];
@@ -355,18 +359,18 @@ private:
                 name_of_.emplace(need.entry, got.reuse);
                 continue;
             }
-            MediaImporter::StagedMedia staged;
-            staged.kind = need.kind;
-            staged.staged = got.staged;
-            staged.extension = extension_of(need.entry);
-            staged.title = need.title;
-            adopted_.push_back(std::move(staged));
-            adopted_need.push_back(n);
+            MediaImporter::StagedMedia file;
+            file.kind = need.kind;
+            file.staged = got.staged;
+            file.extension = extension_of(need.entry);
+            file.title = need.title;
+            staged.push_back(std::move(file));
+            staged_need.push_back(n);
         }
-        adopted_names_ = media_controller_.importer().adopt_staged_batch(adopted_, moved_);
-        for (std::size_t a = 0; a < adopted_names_.size(); ++a) {
-            const auto n = adopted_need[a];
-            name_of_.emplace(plan_.needs[n].entry, adopted_names_[a]);
+        media_controller_.importer().adopt_staged_batch(staged, adopted_);
+        for (std::size_t a = 0; a < adopted_.size(); ++a) {
+            const auto n = staged_need[a];
+            name_of_.emplace(plan_.needs[n].entry, adopted_[a].filename);
             plan_.got[n].staged.clear();  // the library's now
         }
         // The same bytes twice in the file: one library file.
@@ -651,8 +655,8 @@ private:
     /// Each item's owner of its files, by place in ``plan_.items``.
     std::vector<std::string> owners_;
     std::map<db::MediaKind, std::int64_t> service_folders_;
-    std::vector<MediaImporter::StagedMedia> adopted_;
-    std::vector<std::string> adopted_names_;
+    std::vector<MediaImporter::Placed> adopted_;
+    /// The items' own files.
     std::vector<fs::path> moved_;
     qint64 service_id_ = -1;
 };
@@ -697,7 +701,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
     // What shows the new rows is read again; the import has happened
     // whatever a refresh says.
     try {
-        media_.importer().announce_adopted(committer.adopted(), committer.adopted_names());
+        media_.importer().announce_placed(committer.adopted());
         for (const auto kind : std::views::keys(committer.service_folders())) {
             media_.refresh_folders(kind);
         }

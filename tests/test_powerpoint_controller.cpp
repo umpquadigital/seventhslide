@@ -182,6 +182,30 @@ TEST_CASE("A presentation that makes no pictures makes no folder", "[app][powerp
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
 }
 
+TEST_CASE("A presentation whose slides the library refuses leaves none of them", "[app][powerpoint]")
+{
+    const seventhslide::test::TempDir made;
+    for (const char* name : {"1.png", "2.png", "3.png"}) {
+        write_slide(made.path, name);
+    }
+    Library lib(Library::copying(made.path));
+    // The first two slides are in when the third is refused.
+    auto& db = *lib.facade.open_library().database();
+    db.exec("CREATE TEMP TRIGGER refuse BEFORE INSERT ON image_files "
+            "WHEN NEW.display_name = 'Slide 3.png' "
+            "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    CHECK_FALSE(lib.import_into(-1).value(QStringLiteral("ok")).toBool());
+    auto& repo = *lib.facade.media()->media_repo();
+    CHECK(repo.folders(MediaKind::Image).children(std::nullopt).empty());
+    CHECK(repo.list_files(MediaKind::Image, false).empty());
+    CHECK(fs::is_empty(lib.facade.media_root() / "images"));
+
+    // The same presentation, let in.
+    db.exec("DROP TRIGGER refuse");
+    CHECK(lib.import_into(-1).value(QStringLiteral("ok")).toBool());
+    CHECK(repo.list_files(MediaKind::Image, false).size() == 3);
+}
+
 TEST_CASE("A presentation that is not there is refused", "[app][powerpoint]")
 {
     Library lib("exit 0\n");

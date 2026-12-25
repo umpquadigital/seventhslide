@@ -202,35 +202,19 @@ std::optional<std::string> MediaImporter::adopt_staged(
     return placed->filename;
 }
 
-std::vector<std::string> MediaImporter::adopt_staged_batch(const std::vector<StagedMedia>& files,
-                                                          std::vector<std::filesystem::path>& moved)
+void MediaImporter::adopt_staged_batch(const std::vector<StagedMedia>& files,
+                                       std::vector<Placed>& placed)
 {
     if (!media_.media_repo_ || media_.library_.media_root().empty()) {
         throw std::runtime_error("No library is open");
     }
-    std::vector<std::string> names;
-    names.reserve(files.size());
     for (const auto& file : files) {
-        auto placed = place_file(file.kind, file.staged, file.extension, file.title, file.folder_id);
-        if (!placed) {
+        auto one = place_file(file.kind, file.staged, file.extension, file.title, file.folder_id);
+        if (!one) {
             throw std::runtime_error("Could not move a new file into the library");
         }
-        moved.push_back(placed->path);
-        names.push_back(std::move(placed->filename));
+        placed.push_back(std::move(*one));
     }
-    return names;
-}
-
-void MediaImporter::announce_adopted(const std::vector<StagedMedia>& files,
-                                     const std::vector<std::string>& filenames)
-{
-    const auto media_dir = media_.library_.media_root();
-    std::vector<Placed> placed;
-    for (std::size_t i = 0; i < files.size() && i < filenames.size(); ++i) {
-        placed.push_back({files[i].kind, media_dir / db::media_subdir(files[i].kind) / filenames[i],
-                          filenames[i], files[i].title});
-    }
-    announce_placed(placed);
 }
 
 ImportBatch MediaImporter::batch_for(db::MediaKind kind, std::filesystem::path dir,
@@ -261,15 +245,11 @@ qint64 MediaImporter::import_files(db::MediaKind kind,
     if (!media_.media_repo_ || media_dir.empty()) {
         return refuse(refusal::no_library());
     }
-    ImportTarget target;
-    target.kind = kind;
-    if (folder_id > 0) {
-        target.folder_id = folder_id;
-    }
+    const auto folder = folder_id > 0 ? std::optional<std::int64_t>{folder_id} : std::nullopt;
     auto batch = batch_for(kind, media_dir / db::media_subdir(kind), local_paths);
     const qint64 id = batch.id;
-    files_.start(std::move(batch), [this, target](ImportBatch done) {
-        finish_import(target, std::move(done));
+    files_.start(std::move(batch), [this, kind, folder](ImportBatch done) {
+        finish_import(kind, folder, std::move(done));
     });
     return id;
 }
@@ -328,12 +308,13 @@ void MediaImporter::finish_freeform_import(db::MediaKind kind, const std::string
     emit media_.importFinished(batch.id, import_result(errors, urls));
 }
 
-void MediaImporter::finish_import(const ImportTarget& target, ImportBatch batch) noexcept
+void MediaImporter::finish_import(db::MediaKind kind, std::optional<std::int64_t> folder_id,
+                                  ImportBatch batch) noexcept
 {
     QStringList errors;
     QStringList filenames;
     try {
-        filenames = commit_import(target, batch, errors);
+        filenames = commit_import(kind, folder_id, batch, errors);
     } catch (const std::exception& ex) {
         // The files are in place and registered. Only what follows them (the
         // size note, the listing) failed.
@@ -344,7 +325,8 @@ void MediaImporter::finish_import(const ImportTarget& target, ImportBatch batch)
     emit media_.importFinished(batch.id, import_result(errors, filenames));
 }
 
-QStringList MediaImporter::commit_import(const ImportTarget& target,
+QStringList MediaImporter::commit_import(db::MediaKind kind,
+                                        std::optional<std::int64_t> folder_id,
                                         ImportBatch& batch,
                                         QStringList& errors)
 {
@@ -363,8 +345,8 @@ QStringList MediaImporter::commit_import(const ImportTarget& target,
             if (!tx) {
                 tx.emplace(*media_.library_.database());
             }
-            auto one = place_file(target.kind, file.staged, file.source.extension().string(),
-                                  file.display, target.folder_id);
+            auto one = place_file(kind, file.staged, file.source.extension().string(),
+                                  file.display, folder_id);
             if (!one) {
                 errors.push_back(file_error(file, import_not_copied()));
                 continue;

@@ -938,6 +938,59 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     nothing_left();
 }
 
+TEST_CASE("An import the library refuses takes back the library's files and the items' own",
+          "[freeform-files][app]")
+{
+    const seventhslide::test::TempDir out;
+    MediaFacade from;
+    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
+    add_file(from, MediaKind::Image, "row.png", "Row", png_bytes(Qt::green));
+    add_file(from, MediaKind::Image, "own.png", "Own", png_bytes(Qt::blue));
+    const auto service_id = from.library()->createService(QStringLiteral("Morning"));
+    auto* services = from.service_repo();
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("row.png", "Row"));
+    model::FreeformItem card;
+    card.name = "Card";
+    card.document = sample_document("Card", {"src-main"}, "own.png", "Liberation Sans").to_json();
+    (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
+    auto& exporter = *from.exporter();
+    const auto file = out.path / "Morning.zip";
+    REQUIRE(wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)))
+                .value(QStringLiteral("ok"))
+                .toBool());
+
+    MediaFacade to;
+    to.set_outputs({output(to, "dst-main", "Main", 1920, 1080)});
+    const auto files_under = [&](const char* folder) {
+        std::size_t files = 0;
+        std::error_code ec;
+        for (const auto& e : fs::recursive_directory_iterator(to.media_root() / folder, ec)) {
+            files += e.is_regular_file() ? 1 : 0;
+        }
+        return files;
+    };
+    auto& import = *to.freeformImport();
+    const QVariantMap choices{{QStringLiteral("items"), QVariantList{0}},
+                              {QStringLiteral("mapping"), QStringList{QStringLiteral("dst-main")}},
+                              {QStringLiteral("addService"), true}};
+    auto& db = *to.open_library().database();
+    // Both files are in place by the time the items are written.
+    db.exec("CREATE TEMP TRIGGER refuse BEFORE INSERT ON freeform_items "
+            "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    read_ok(import, file);
+    CHECK_FALSE(wait_for_import(import, import.importRead(choices)).value(QStringLiteral("ok")).toBool());
+    CHECK(to.media_repo()->list_files(MediaKind::Image, false).empty());
+    CHECK(files_under("images") == 0);
+    CHECK(fs::is_empty(to.media_root() / "freeform_media"));  // the item's folder too
+
+    // The same import, let in, brings one of each.
+    db.exec("DROP TRIGGER refuse");
+    read_ok(import, file);
+    (void)import_ok(import, import.importRead(choices));
+    CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
+    CHECK(files_under("freeform_media") == 1);
+}
+
 TEST_CASE("An import keeps the library's own face in a slot it fills", "[freeform-files][app][font]")
 {
     const seventhslide::test::TempDir out;

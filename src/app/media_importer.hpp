@@ -93,6 +93,14 @@ public:
                                             const std::optional<std::string>& replacing,
                                             QString& error);
 
+    /// A file put in place: where it is, its name and its title.
+    struct Placed {
+        db::MediaKind kind = db::MediaKind::Image;
+        std::filesystem::path path;
+        std::string filename;
+        std::string title;
+    };
+
     /// A file staged in ``kind``'s media folder, for ``adopt_staged_batch``.
     struct StagedMedia {
         db::MediaKind kind = db::MediaKind::Image;
@@ -103,33 +111,21 @@ public:
     };
     /// ``adopt_staged`` for many files, inside the caller's transaction:
     /// each is moved to a new opaque name and registered (in its folder while
-    /// that folder exists). Returns the new names by place. Throws on a
-    /// database error or a file that cannot be moved; every file still moved
-    /// in is in ``moved`` either way, for the caller to remove if its
-    /// transaction does not commit (one a database error refused is gone
-    /// already). Nothing is announced until
-    /// ``announce_adopted``.
-    [[nodiscard]] std::vector<std::string> adopt_staged_batch(const std::vector<StagedMedia>& files,
-                                                              std::vector<std::filesystem::path>& moved);
-    /// After the caller's transaction committed: the new files' thumbs, the
-    /// listings of their kinds, and the size note.
-    void announce_adopted(const std::vector<StagedMedia>& files, const std::vector<std::string>& filenames);
+    /// that folder exists), and added to ``placed``, in the order of
+    /// ``files``. Throws on a database error or a file that cannot be moved;
+    /// every file still moved in is in ``placed`` either way, for the caller
+    /// to remove if its transaction does not commit (one a database error
+    /// refused is gone already). Nothing is announced: ``announce_placed`` does
+    /// that, once the transaction has committed.
+    void adopt_staged_batch(const std::vector<StagedMedia>& files, std::vector<Placed>& placed);
+    /// Once ``placed`` is in: the size note for them all (unless ``note`` is
+    /// false), their thumbnails, and each kind's listing read again. A
+    /// Freeform's own files (``owner``) are listed nowhere: their thumbnails
+    /// are made from its folder.
+    void announce_placed(const std::vector<Placed>& placed, const std::string& owner = {},
+                         bool note = true);
 
 private:
-    /// A file put in place: where it is, its name and its title.
-    struct Placed {
-        db::MediaKind kind = db::MediaKind::Image;
-        std::filesystem::path path;
-        std::string filename;
-        std::string title;
-    };
-
-    /// Where an import's files go once they are copied.
-    struct ImportTarget {
-        db::MediaKind kind = db::MediaKind::Image;
-        std::optional<std::int64_t> folder_id;
-    };
-
     /// ``staged`` (in ``kind``'s media folder) moved to a new opaque name
     /// ending in ``extension`` and registered titled ``title``, filed in
     /// ``folder_id`` while that folder exists (one deleted meanwhile: loose).
@@ -141,23 +137,19 @@ private:
                                                    std::string_view extension,
                                                    std::string_view title,
                                                    std::optional<std::int64_t> folder_id);
-    /// Once ``placed`` is in: the size note for them all (unless ``note`` is
-    /// false), their thumbnails, and each kind's listing read again. A
-    /// Freeform's own files (``owner``) are listed nowhere: their thumbnails
-    /// are made from its folder.
-    void announce_placed(const std::vector<Placed>& placed, const std::string& owner = {},
-                         bool note = true);
 
     /// Move a copied batch into the library and report it. Runs from the
     /// event loop, so it never lets an exception out.
-    void finish_import(const ImportTarget& target, ImportBatch batch) noexcept;
+    void finish_import(db::MediaKind kind, std::optional<std::int64_t> folder_id,
+                       ImportBatch batch) noexcept;
     /// ``finish_import`` for ``import_freeform_media``: each file under a
     /// name of its own in the owner's folder, and nothing registered.
     void finish_freeform_import(db::MediaKind kind, const std::string& owner,
                                 const std::string& title, ImportBatch batch) noexcept;
     /// Place a batch's copied files, register them and announce them. Fills
     /// ``errors`` and returns the names the files now have.
-    [[nodiscard]] QStringList commit_import(const ImportTarget& target,
+    [[nodiscard]] QStringList commit_import(db::MediaKind kind,
+                                            std::optional<std::int64_t> folder_id,
                                             ImportBatch& batch,
                                             QStringList& errors);
     /// A copied batch for ``dir``: each of ``local_paths``, refused before it
