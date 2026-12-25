@@ -154,8 +154,8 @@ void rebuild_line_map(build::LayoutResult& layout)
 }
 
 /// Theme chips layout each run on its own, so follow-lines cannot peek past a
-/// chip. Fill leftover box space with later lines (still follow, not active)
-/// and refresh title-upcoming from the next lyric group.
+/// chip. Fill leftover box space with later lines (still follow, not active),
+/// then give the title slides that show them the next lyric group's lines.
 void extend_follow_across_theme_segments(
     build::LayoutResult& layout,
     const std::vector<const theme::ResolvedTheme*>& slide_themes,
@@ -212,8 +212,8 @@ void extend_follow_across_theme_segments(
             continue;
         }
         if (gi < slide_themes.size() && build::should_show_title_upcoming(*slide_themes[gi])) {
-            (void)build::show_upcoming_on_title(layout, gi,
-                                                slide_themes[gi]->behavior.active_lines_only);
+            build::show_upcoming_on_title(layout, gi,
+                                          slide_themes[gi]->behavior.active_lines_only);
         }
     }
 }
@@ -345,7 +345,6 @@ void build_song(SlideBuildResult& result,
         for (std::size_t s = 0; s < segments.size(); ++s) {
             auto& working = workings[i][s];
             auto part = std::move(segment_layouts[s][i]);
-            build::apply_title_slide_layout(part, working.theme, title_mode);
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
             first_row[s] = a.layout.row_lines.size();

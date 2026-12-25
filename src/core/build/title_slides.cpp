@@ -19,7 +19,7 @@ bool should_show_title_upcoming(const theme::ResolvedTheme& theme) noexcept
     return theme.behavior.follow_lines > 0 && theme.behavior.title_slide_show_lines;
 }
 
-bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only)
+void show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only)
 {
     auto& groups = result.groups;
     for (std::size_t j = group_index + 1; j < groups.size(); ++j) {
@@ -38,28 +38,7 @@ bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool 
             title.indices.resize(active);
         }
         title.active_count = 0;
-        return true;
-    }
-    return false;
-}
-
-void apply_title_upcoming(LayoutResult& result)
-{
-    for (std::size_t i = 0; i < result.groups.size(); ++i) {
-        if (result.groups[i].is_title) {
-            (void)show_upcoming_on_title(result, i);
-        }
-    }
-    result.line_to_slide = layout::build_line_to_slide(result.groups, result.lines.size());
-}
-
-void apply_title_slide_layout(
-    LayoutResult& result,
-    const theme::ResolvedTheme& theme,
-    bool title_mode_active)
-{
-    if (title_mode_active && should_show_title_upcoming(theme)) {
-        apply_title_upcoming(result);
+        return;
     }
 }
 
