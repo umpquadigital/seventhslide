@@ -55,7 +55,7 @@ AppDialog {
     /// Why a read or an import did not happen, for the window that opened this.
     signal failed(string why)
 
-    readonly property bool busy: !!root.session && root.session.freeformImport.busy
+    readonly property bool busy: root.session.freeformImport.busy
     /// Items are chosen but no output for them: what Import waits for.
     readonly property bool needsOutput: root.chosen.length > 0 && !root.anyOutput
 
@@ -131,7 +131,7 @@ AppDialog {
     onClosed: Qt.callLater(() => root.session.freeformImport.discardRead())
 
     Connections {
-        target: root.session ? root.session.freeformImport : null
+        target: root.session.freeformImport
         function onFileRead(requestId, summary) {
             if (requestId !== root.readRequest)
                 return
@@ -353,10 +353,8 @@ AppDialog {
     FileDialog {
         id: fileDialog
         title: qsTr("Import Freeform")
-        currentFolder: root.session ? root.session.exporter.lastFolder : ""
+        currentFolder: root.session.exporter.lastFolder
         nameFilters: {
-            if (!root.session)
-                return []
             const freeform = root.session.freeformImport.freeformFilePatterns()
             const packages = root.session.freeformImport.packageFilePatterns()
             return [qsTr("Freeform files and service packages (%1 %2)").arg(freeform).arg(packages),

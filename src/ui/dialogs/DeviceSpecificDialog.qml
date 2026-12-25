@@ -14,7 +14,7 @@ AppDialog {
 
     property string name: ""
     /// One by that name is listed already.
-    readonly property bool taken: !!root.session && root.session.liveLibrary.sources
+    readonly property bool taken: root.session.liveLibrary.sources
                                   .some(s => s.kind === "device_specific" && s.name === root.name.trim())
 
     /// One added: ``result`` is session.liveLibrary.addDeviceSpecific's.

@@ -23,8 +23,7 @@ AppDialog {
     /// The machine: its id, and as ``SignageMachinesController.all`` lists it
     /// now (what another computer sends it meanwhile is said); null for none.
     property string machineId: ""
-    readonly property var machine: root.machines
-                                   ? root.machines.all.find(m => m.machine === root.machineId) || null : null
+    readonly property var machine: root.machines.all.find(m => m.machine === root.machineId) || null
     // Removed from the library meanwhile: nothing to send to.
     onMachineChanged: if (root.machine === null) root.close()
     /// ``SignageMachinesController.sendPlan``, read as it opens.

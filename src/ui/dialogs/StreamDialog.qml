@@ -18,7 +18,7 @@ AppDialog {
 
     /// What the address stands for, as it would be saved; empty when it is
     /// not a stream's.
-    readonly property string savedUrl: root.session && root.url.trim().length
+    readonly property string savedUrl: root.url.trim().length
                                        ? root.session.liveLibrary.streamUrlFromText(root.url) : ""
 
     /// A stream saved: ``result`` is session.liveLibrary.saveStream's.

@@ -16,7 +16,7 @@ ModalWindow {
     discardName: "entryDiscardConfirm"
 
     required property ShowConsole show
-    readonly property ScheduleController schedule: root.show ? root.show.schedule : null
+    readonly property ScheduleController schedule: root.show.schedule
 
     property string errorText: ""
     property var entryId: -1
@@ -208,9 +208,9 @@ ModalWindow {
                     OptionField {
                         objectName: "entryStackField"
                         implicitWidth: Style.fieldLongW
-                        options: root.show ? root.show.stacks.all.map(s => ({
+                        options: root.show.stacks.all.map(s => ({
                             value: String(s.id), label: String(s.name)
-                        })) : []
+                        }))
                         value: root.draftStack
                         onPicked: function (value) { root.draftStack = String(value) }
                     }

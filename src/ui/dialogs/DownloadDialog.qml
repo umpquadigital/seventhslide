@@ -34,8 +34,8 @@ AppDialog {
     property string audioFormat: root.audioFormats.length ? root.audioFormats[0].value : ""
     /// What each can be: ``[{value, label}]``, the first taken unless
     /// another is picked.
-    readonly property var containers: root.session ? root.session.download.containers : []
-    readonly property var audioFormats: root.session ? root.session.download.audioFormats : []
+    readonly property var containers: root.session.download.containers
+    readonly property var audioFormats: root.session.download.audioFormats
 
     readonly property bool audioOnly: root.get === "audio"
 
@@ -66,7 +66,7 @@ AppDialog {
     }
 
     function lookUp() {
-        if (!root.session || !root.url.trim().length || root.looking)
+        if (!root.url.trim().length || root.looking)
             return
         root.forget()
         root.looking = true
@@ -90,7 +90,7 @@ AppDialog {
     }
 
     Connections {
-        target: root.session ? root.session.download : null
+        target: root.session.download
         function onLookupFinished(requestId, result) {
             if (requestId !== root.lookupId)
                 return

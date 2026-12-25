@@ -26,17 +26,16 @@ AppDialog {
 
     /// What the address stands for, as it would be saved; empty when it is
     /// not one a page can show.
-    readonly property string savedUrl: root.session && root.url.trim().length
+    readonly property string savedUrl: root.url.trim().length
                                        ? root.session.webLibrary.urlFromText(root.url) : ""
-    readonly property int minSide: root.session ? root.session.webLibrary.minSide : 1
-    readonly property int maxSide: root.session ? root.session.webLibrary.maxSide : 1
+    readonly property int minSide: root.session.webLibrary.minSide
+    readonly property int maxSide: root.session.webLibrary.maxSide
     readonly property bool sizeOk: root.pageWidth >= root.minSide && root.pageWidth <= root.maxSide
                                    && root.pageHeight >= root.minSide
                                    && root.pageHeight <= root.maxSide
     /// Larger than 4K: allowed, with a word about what it costs.
-    readonly property bool sizeHeavy: root.sizeOk && !!root.session
-                                      && root.pageWidth * root.pageHeight
-                                         > root.session.webLibrary.heavyPixels
+    readonly property bool sizeHeavy: root.sizeOk && root.pageWidth * root.pageHeight
+                                                     > root.session.webLibrary.heavyPixels
 
     readonly property var sizes: [{ w: 1920, h: 1080 }, { w: 1280, h: 720 }]
 
