@@ -32,12 +32,14 @@ struct Show {
     {
         OutputConfig oc;
         oc.name = "Main";
-        seventhslide::test::set_look(oc, {{"width_px", 800}, {"height_px", 600}});
-        const auto how = fade_ms > 0
-                             ? seventhslide::model::Transition{seventhslide::model::TransitionType::Fade,
-                                                               fade_ms}
-                             : seventhslide::model::Transition{};
-        seventhslide::test::set_look(oc, {{"transitions", seventhslide::test::every_transition(how)}});
+        // A cut keeps a length too, which the clock must not count.
+        seventhslide::model::Transition how;
+        if (fade_ms > 0) {
+            how = {seventhslide::model::TransitionType::Fade, fade_ms};
+        }
+        seventhslide::test::set_look(oc, {{"width_px", 800},
+                                          {"height_px", 600},
+                                          {"transitions", seventhslide::test::every_transition(how)}});
         session.set_outputs({oc});
         stack = session.focused_stack_id();
     }

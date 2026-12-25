@@ -122,9 +122,7 @@ TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
 
     LibraryMix mix;
     mix.stacks["main"] = {-6.0, false, false};
-    mix.stacks["titles"] = {-3.0, true, false};
     mix.outputs["out-main"] = {0.0, false, true};
-    mix.outputs["out-stage"] = {-12.0, false, false};
     REQUIRE(store.save("default", mix));
     REQUIRE(store.save("kids", mix));
 

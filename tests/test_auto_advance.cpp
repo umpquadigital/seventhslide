@@ -52,8 +52,6 @@ Session make_session(ApproxTextMeasurer& measurer)
     return session;
 }
 
-std::string focused(const Session& session) { return session.focused_stack_id(); }
-
 ServiceItem image_item(std::int64_t id, const std::string& filename)
 {
     return {.item_id = id, .item_type = "image", .data = json{{"filename", filename}}};
@@ -70,7 +68,7 @@ struct TwoStacks {
     TwoStacks()
     {
         session.set_outputs({main_output()});
-        main = focused(session);
+        main = session.focused_stack_id();
         auto stacks = session.stack_defs();
         const auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
         REQUIRE(added.ok);
@@ -99,7 +97,7 @@ TEST_CASE("AutoAdvance: settings round-trip and list only while enabled", "[sess
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
-    const std::string id = focused(session);
+    const std::string id = session.focused_stack_id();
 
     AutoAdvanceState state;
     state.enabled = true;
@@ -125,7 +123,7 @@ TEST_CASE("AutoAdvance: a disabled stack never ticks", "[session][R2.5]")
     const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n", .verse_order = "v1"};
     session.play_song(song);
 
-    const auto tick = session.tick_auto_advance(focused(session));
+    const auto tick = session.tick_auto_advance(session.focused_stack_id());
     REQUIRE_FALSE(tick.did_advance);
     REQUIRE_FALSE(tick.exhausted);
 }
@@ -134,7 +132,7 @@ TEST_CASE("AutoAdvance: steps through lines then stops at the end", "[session][R
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
-    const std::string id = focused(session);
+    const std::string id = session.focused_stack_id();
 
     const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n[---][---]\nC\n",
                     .verse_order = "v1"};
@@ -166,7 +164,7 @@ TEST_CASE("AutoAdvance: loop rewinds within the item instead of stopping", "[ses
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
-    const std::string id = focused(session);
+    const std::string id = session.focused_stack_id();
 
     const Song song{.lyrics = "---[Verse:1]---\nA\n[---][---]\nB\n", .verse_order = "v1"};
     session.play_song(song);
@@ -191,7 +189,7 @@ TEST_CASE("AutoAdvance: a stack's auto-advance stays on its item in a service", 
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
-    const std::string id = focused(session);
+    const std::string id = session.focused_stack_id();
     session.open_service(1, {}, {song_item(10, "First"), song_item(11, "Second")});
     REQUIRE(session.select_service_item(0));
 
@@ -212,7 +210,7 @@ TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session]
 {
     ApproxTextMeasurer measurer;
     Session session = make_session(measurer);
-    const std::string id = focused(session);
+    const std::string id = session.focused_stack_id();
 
     AutoAdvanceState state;
     state.enabled = true;
