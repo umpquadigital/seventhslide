@@ -42,6 +42,7 @@
 #include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/signed_file.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -120,6 +121,9 @@ struct ReadChangeFile {
 /// does.
 [[nodiscard]] FileLabel read_change_file_label(std::string_view library, const FileId& file,
                                                const crypto::PublicKey& key, std::string_view text);
+
+/// The bytes a media file takes where a change file declares it.
+[[nodiscard]] std::size_t entry_size(const db::MediaDigest& media);
 
 /// Checks ``files``, each read, as what one computer sent in one go: from the
 /// file after its last that was folded in up to the ``last`` this one says, by

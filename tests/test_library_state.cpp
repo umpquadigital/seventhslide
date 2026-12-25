@@ -2,6 +2,7 @@
 // the rows and the files sent, whatever step a crash or a commit that fails
 // stops it at, and the copies it makes (sync/copies.hpp).
 
+#include "sent_files.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -10,6 +11,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/file_changes.hpp>
 #include <seventhslide/sync/library_state.hpp>
 #include <seventhslide/sync/projection_writer.hpp>
@@ -40,6 +42,7 @@
 using namespace seventhslide;
 using nlohmann::json;
 using sync::FileChanges;
+using sync::FileId;
 using sync::RecordId;
 using test::Computer;
 using test::uid;
@@ -60,7 +63,7 @@ std::vector<FileChanges> files_of(const Computer& computer)
 {
     std::vector<FileChanges> out;
     for (const auto& sent : computer.sent()) {
-        out.insert(out.end(), sent.begin(), sent.end());
+        std::ranges::move(test::capture_as_read(sent), std::back_inserter(out));
     }
     return out;
 }
@@ -132,6 +135,13 @@ public:
         const auto sent = stored.size();
         sync();
         CHECK(stored.size() == sent);
+        for (auto first = stored.begin(); first != stored.end();) {
+            const auto last = std::ranges::find(first, stored.end(), FileId{first->file.machine, first->last},
+                                                &FileChanges::file);
+            REQUIRE(last != stored.end());
+            CHECK_NOTHROW(sync::check_capture({first, std::next(last)}));
+            first = std::next(last);
+        }
 
         sync::ReplicatedState all;
         const auto fold = [&all](const std::vector<FileChanges>& files) {
@@ -176,6 +186,8 @@ public:
     }
 
     db::Database db;
+    /// The uid of the library she sends to.
+    std::string library_uid = std::string(32, 'e');
     std::vector<FileChanges> stored;
     std::optional<Stop> stop;
     /// Files stored before a stop, when that is not all of them.
@@ -190,7 +202,9 @@ private:
             throw std::runtime_error("The folder is gone");
         }
         const auto count = stop && stored_first ? *stored_first : files.size();
-        stored.insert(stored.end(), files.begin(), std::next(files.begin(), static_cast<std::ptrdiff_t>(count)));
+        auto sent = test::as_read(files, library_uid);
+        sent.resize(count);
+        std::ranges::move(sent, std::back_inserter(stored));
         if (stop == Stop::AfterStored) {
             throw std::runtime_error("The app stops");
         }
@@ -217,7 +231,7 @@ RecordId document(char letter)
     return {"freeform_items", uid(letter)};
 }
 
-const RecordId k_profile{"style_profiles", uid('p')};
+const RecordId k_profile{"style_profiles", uid('f')};
 
 /// A style profile's data, with a theme for ``id``, and ``text``.
 json theme_for(const RecordId& id, const std::string& text)
@@ -875,6 +889,7 @@ TEST_CASE("Work not sent goes once the computer only views", "[db][sync][state]"
 TEST_CASE("A viewer that joins knows whose library it has before the file that says so comes", "[db][sync][state]")
 {
     Library founder;
+    founder.library_uid = uid('f');
     test::set_library_uid(founder.db, uid('f'));
     founder.write(song('1'), {{"title", "Hope"}, {"lyrics", ""}});
     founder.sync();
@@ -971,6 +986,7 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
     {
         ada.write(song('1'), "capo", 5);
         ada.add_words(song('1'), "topics", {"joy"});
+        ada.order_words(song('1'), "topics", {"love", "grace", "joy"});
         ada.send();
         zoe.write(song('1'), {{"capo", 3}, {"topics", R"(["love"])"}});
         zoe.sync(files_of(ada));

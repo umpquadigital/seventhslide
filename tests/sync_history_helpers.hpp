@@ -15,6 +15,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -164,6 +165,11 @@ public:
     void send(bool in_two = false)
     {
         auto file = std::exchange(draft_, {});
+        for (auto& [id, change] : file.records) {
+            // A change says that its record is used.
+            change.touched = change.touched && !change.created && change.words.empty()
+                             && std::ranges::all_of(change.fields, [](const auto& field) { return field.second.cut; });
+        }
         file.seen = state_.absorbed;
         file.seen.erase(machine_);
         file.file = {machine_, sync::count_of(state_.absorbed, machine_) + 1};

@@ -2,7 +2,10 @@
 
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+#include "seventhslide/sync/file_bytes.hpp"
 #include "seventhslide/sync/projection.hpp"
+#include "seventhslide/sync/record_json.hpp"
+#include "seventhslide/sync/sync_store.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -520,31 +523,12 @@ void Capture::forget_touches_said()
     }
 }
 
-/// About what ``change`` takes in a file.
-std::size_t size_of(const RecordId& id, const RecordChanges& change)
-{
-    std::size_t out = id.table.size() + id.key.size();
-    for (const auto& [field, write] : change.fields) {
-        out += field.size() + write.value.dump().size();
-    }
-    for (const auto& [field, words] : change.words) {
-        out += field.size() + json(words.added).dump().size() + json(words.removed).dump().size()
-               + (words.order ? json(*words.order).dump().size() : 0);
-    }
-    return out;
-}
-
-std::size_t size_of(const RecordId& id, const Ties& ties)
-{
-    std::size_t out = id.table.size() + id.key.size();
-    for (const auto& [field, owner] : ties.owners) {
-        out += field.size() + owner.table.size() + owner.key.size();
-    }
-    for (const auto& name : ties.names) {
-        out += name.table.size() + name.key.size();
-    }
-    return out;
-}
+/// The room a file has besides its entries: for the counts of over 30,000
+/// computers.
+constexpr std::int64_t k_room_beside_entries = 3LL * 1024 * 1024;
+// A record as large as may be sent has a file it fits in alone.
+static_assert(static_cast<std::int64_t>(db::k_largest_record + db::k_record_allowance) + k_room_beside_entries
+              <= k_largest_store_file);
 
 }  // namespace
 
@@ -557,23 +541,24 @@ std::optional<FileChanges> capture(const ReplicatedState& state, const StateView
 std::vector<FileChanges> split(FileChanges changes, std::size_t bytes)
 {
     std::vector<FileChanges> out;
-    std::size_t held = bytes;
-    // The file that has room for ``more``.
-    const auto file_for = [&](std::size_t more) -> FileChanges& {
-        if (out.empty() || held + more > bytes) {
+    std::size_t held = 0;
+    // The file that has room for an entry of ``size``.
+    const auto file_for = [&](std::size_t size) -> FileChanges& {
+        const auto with_comma = size + 1;
+        if (out.empty() || held + with_comma > bytes) {
             const auto after = static_cast<std::int64_t>(out.size());
             out.push_back({.file = {changes.file.machine, changes.file.sequence + after},
                            .counter = changes.counter + after,
                            .seen = changes.seen});
             held = 0;
         }
-        held += more;
+        held += with_comma;
         return out.back();
     };
     if (changes.deleted) {
         int parts = 0;
         for (auto& [id, ties] : changes.deleted->records) {
-            auto& deleted = file_for(size_of(id, ties)).deleted;
+            auto& deleted = file_for(entry_size(id, ties)).deleted;
             if (!deleted) {
                 deleted = DeletedRecords{.first = changes.file, .seen = changes.seen, .part = ++parts, .records = {}};
             }
@@ -585,12 +570,13 @@ std::vector<FileChanges> split(FileChanges changes, std::size_t bytes)
             }
         }
     }
-    for (auto& [id, change] : changes.records) {
-        const auto size = size_of(id, change);
-        file_for(size).records.emplace(id, std::move(change));
+    std::ranges::sort(changes.media, {}, &db::MediaDigest::path);
+    for (auto& media : changes.media) {
+        media.version.reset();
+        file_for(entry_size(media)).media.push_back(std::move(media));
     }
-    if (!out.empty()) {
-        out.front().media = std::move(changes.media);
+    for (auto& [id, change] : changes.records) {
+        file_for(entry_size(id, change)).records.emplace(id, std::move(change));
     }
     for (auto& file : out) {
         file.last = out.back().file.sequence;

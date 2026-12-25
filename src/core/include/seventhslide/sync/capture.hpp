@@ -67,9 +67,13 @@ using LoadContexts = std::function<void(ReplicatedState&, const std::set<RecordI
                                                  const RowsRead& rows, const FileId& file, std::int64_t counter,
                                                  const LoadContexts& load_contexts);
 
-/// ``changes`` in files of about ``bytes`` at most, each a number and a counter
-/// above the one before; a record is never cut in two. They are folded in all
-/// together (``FileChanges::last``).
+/// ``changes`` in files, each a number and a counter above the one before: the
+/// delete's parts, then the media files by path, then the records. A file's
+/// entries take ``bytes`` at most as written (``file_bytes.hpp``), or it holds
+/// one, which is never cut in two. The rest of a file comes on top, the counts
+/// of every computer in ``seen`` among it, so ``bytes`` is well below
+/// ``k_largest_store_file``. The files are folded in all together
+/// (``FileChanges::last``).
 [[nodiscard]] std::vector<FileChanges> split(FileChanges changes, std::size_t bytes);
 
 }  // namespace seventhslide::sync
