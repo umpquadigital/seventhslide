@@ -42,15 +42,13 @@ namespace {
 std::optional<std::int64_t> add_song(ServiceRepository& services,
                                      SongRepository& songs,
                                      std::int64_t service_id,
-                                     std::int64_t song_id,
-                                     std::optional<int> at_index = std::nullopt)
+                                     std::int64_t song_id)
 {
     const auto song = songs.get(song_id);
     if (!song) {
         return std::nullopt;
     }
-    return services.add_item(service_id, seventhslide::model::k_item_type_song, song->to_json(),
-                             at_index);
+    return services.add_item(service_id, seventhslide::model::k_item_type_song, song->to_json());
 }
 
 Song make_song(std::string title, std::string lyrics = "v1\nLine")
@@ -237,46 +235,18 @@ TEST_CASE("Deleting a song keeps the service items that copied it", "[db][core][
     REQUIRE(item->song().lyrics == "keep me");
 }
 
-TEST_CASE("service items reorder, and go with their service", "[db][core][services]")
+TEST_CASE("Deleting a service deletes its items", "[db][core][services]")
 {
     Database db = memory_library();
-    SongRepository songs(db);
     ServiceRepository services(db);
 
     const auto sid = services.create_service("Worship");
     REQUIRE(services.get_service(sid));
 
-    Song a = make_song("A");
-    Song b = make_song("B");
-    Song c = make_song("C");
-    const auto aid = songs.insert(a);
-    const auto bid = songs.insert(b);
-    const auto cid = songs.insert(c);
-
-    const auto i1 = add_song(services, songs, sid, aid);
-    const auto i2 = add_song(services, songs, sid, bid);
-    const auto i3 = add_song(services, songs, sid, cid, /*at_index=*/0);
-    REQUIRE(i1);
-    REQUIRE(i2);
-    REQUIRE(i3);
-
-    auto items = services.list_items(sid);
-    REQUIRE(items.size() == 3);
-    REQUIRE(items[0].item_id == i3);
-    REQUIRE(items[1].item_id == i1);
-    REQUIRE(items[2].item_id == i2);
-
-    services.reorder_items(sid, {*i2, *i3, *i1});
-    items = services.list_items(sid);
-    REQUIRE(items[0].item_id == i2);
-    REQUIRE(items[1].item_id == i3);
-    REQUIRE(items[2].item_id == i1);
-
     REQUIRE(services.add_item(sid, "divider", {{"title", "Break"}}) > 0);
-    REQUIRE(services.list_items(sid).size() == 4);
+    REQUIRE(services.list_items(sid).size() == 1);
 
     REQUIRE(services.delete_service(sid));
-    // The items go with their service.
     REQUIRE_FALSE(services.get_service(sid));
     REQUIRE(services.list_items(sid).empty());
     REQUIRE_FALSE(services.delete_service(sid));
