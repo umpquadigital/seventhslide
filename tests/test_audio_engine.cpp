@@ -1682,8 +1682,8 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
 
 TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][engine]")
 {
-    audio::AudioEngine engine(Backend::Null);
     TestSource source(0.1f, 0.1f);
+    audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
 
@@ -1700,9 +1700,9 @@ TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][
 
 TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
 {
+    TestSource source(0.1f, 0.1f);
     // miniaudio's null device keeps real time without making a sound.
     audio::AudioEngine engine(Backend::Null);
-    TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
 
@@ -1730,8 +1730,8 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
           "[audio][engine][listen]")
 {
     const auto device = null_device();
-    audio::AudioEngine engine(Backend::Null);
     TestSource source(0.1f, 0.1f);
+    audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
     const auto keeps_time = [&] {
@@ -1862,8 +1862,6 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
 {
     const auto device = null_device();
 
-    // Before the engine, so a failed REQUIRE stops the engine's timer before
-    // the source it reads goes.
     TestSource half(0.5f, 0.5f);
     audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
@@ -2079,6 +2077,8 @@ TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
         std::lock_guard lock(mu);
         found = std::move(next);
     };
+    std::atomic<int> told{0};
+    std::atomic<std::size_t> seen{0};
     audio::DeviceWatch watch(
         [&] {
             std::lock_guard lock(mu);
@@ -2095,8 +2095,6 @@ TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
     CHECK_FALSE(watch.find("Projector").has_value());
 
     // Told on the watch's thread, which may read the watch.
-    std::atomic<int> told{0};
-    std::atomic<std::size_t> seen{0};
     watch.set_on_change([&] {
         seen = watch.devices().size();
         ++told;
@@ -2199,8 +2197,8 @@ TEST_CASE("PipeWireSource offers an output's mix as a microphone", "[audio][pipe
         SKIP("no PipeWire here");
     }
     const QString recorder = QStandardPaths::findExecutable(QStringLiteral("pw-record"));
-    audio::AudioEngine engine(Backend::Null);
     TestSource tone(0.5f, 0.25f);
+    audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     engine.mixer().add_source("main", &tone);
     engine.start_timer();

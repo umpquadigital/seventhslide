@@ -203,11 +203,11 @@ TEST_CASE("A second show that fails to open part-way is never the open one", "[a
 TEST_CASE("A second show is heard on the one clock while it is open, and not after",
           "[app][shows][audio]")
 {
+    seventhslide::test::TestSource tone(0.25f, 0.25f);
     MemoryFacade facade;
     auto* other = facade.open_show(setup_with("Lobby"));
     REQUIRE(other != nullptr);
     const auto stack = other->session().stack_defs().front().id;
-    seventhslide::test::TestSource tone(0.25f, 0.25f);
     other->engine().audio_mixer().add_source(stack, &tone);
 
     // The facade's engine runs on its timer: the second show's mixer is on it.
