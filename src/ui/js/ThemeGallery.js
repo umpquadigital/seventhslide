@@ -3,8 +3,8 @@
 // The tags of the theme gallery, from the theme maps ``show.themes.list``
 // returns.
 
-/// Every tag the themes carry, once, sorted, with how many carry it:
-/// [{name, count}], as TagFilterMenu lists them.
+/// Every tag the themes carry, once, in the order they are met, with how many carry it:
+/// [{name, count}], as TagFilterMenu takes them.
 function tagCatalog(themes, tagsOf) {
     const counts = ({})
     const names = []
@@ -21,6 +21,5 @@ function tagCatalog(themes, tagsOf) {
             counts[t] += 1
         }
     }
-    names.sort()
     return names.map(function (name) { return { name: name, count: counts[name] } })
 }

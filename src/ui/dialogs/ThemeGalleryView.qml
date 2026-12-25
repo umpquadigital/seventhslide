@@ -148,8 +148,9 @@ Item {
                                               caption: String(tile.caption || "") }
                                  }).concat(view.matches)
                                  : view.matches
-    /// The tags in use, each with how many themes carry it ({name, count}).
+    /// The tags in use, by name, each with how many themes carry it ({name, count}).
     readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes, view.tagsOf)
+                                      .sort((a, b) => SearchText.compareNames(a.name, b.name))
     // A tag no theme carries any more is no longer narrowed to.
     onTagCatalogChanged: {
         const kept = view.filterTags.filter(function (name) {
