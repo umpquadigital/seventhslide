@@ -30,15 +30,12 @@ using seventhslide::test::RowSignals;
 
 namespace {
 
-/// What each slide's own row, not its cues', holds for ``role``.
-QStringList slide_values(const FreeformSlideListModel& model, int role)
+/// What each row holds for ``role``.
+QStringList row_values(const FreeformSlideListModel& model, int role)
 {
     QStringList out;
     for (int i = 0; i < model.rowCount(); ++i) {
-        const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("slide")) {
-            out.push_back(model.data(idx, role).toString());
-        }
+        out.push_back(model.data(model.index(i), role).toString());
     }
     return out;
 }
@@ -72,7 +69,7 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = slide_values(model, FreeformSlideListModel::SlideIdRole);
+    const auto before = row_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
 
     ed.select_slide(1);
@@ -86,9 +83,9 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
     REQUIRE(spy.removes == 1);
     REQUIRE(spy.inserts == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(slide_values(model, FreeformSlideListModel::SlideIdRole)
+    REQUIRE(row_values(model, FreeformSlideListModel::SlideIdRole)
             == QStringList() << before[0] << before[2] << before[3]);
-    REQUIRE(slide_values(model, FreeformSlideListModel::IndexRole)
+    REQUIRE(row_values(model, FreeformSlideListModel::IndexRole)
             == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
@@ -110,7 +107,7 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
     REQUIRE(spy.inserts == 1);
     REQUIRE(spy.removes == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(slide_values(model, FreeformSlideListModel::IndexRole)
+    REQUIRE(row_values(model, FreeformSlideListModel::IndexRole)
             == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
@@ -124,17 +121,9 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = slide_values(model, FreeformSlideListModel::SlideIdRole);
+    const auto before = row_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
-    int first_row = -1;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        if (model.data(model.index(i), FreeformSlideListModel::SlideIdRole).toString() == before[0]) {
-            first_row = i;
-            break;
-        }
-    }
-    REQUIRE(first_row >= 0);
-    const QPersistentModelIndex held(model.index(first_row));
+    const QPersistentModelIndex held(model.index(0));
 
     RowSignals spy(model);
     REQUIRE(ed.reorder_slides(0, 3));
@@ -144,7 +133,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     CHECK(spy.removes == 0);
     CHECK(spy.inserts == 0);
     CHECK(spy.moves >= 1);
-    CHECK(slide_values(model, FreeformSlideListModel::SlideIdRole)
+    CHECK(row_values(model, FreeformSlideListModel::SlideIdRole)
           == QStringList() << before[1] << before[2] << before[3] << before[0]);
     // Its row followed it: a view keeps its thumbnail.
     REQUIRE(held.isValid());
@@ -181,16 +170,10 @@ TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][edi
 
     FreeformSlideListModel model;
     model.reload(ed);
-    bool found = false;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() != QStringLiteral("cue"))
-            continue;
-        REQUIRE(model.data(idx, FreeformSlideListModel::CueIndicatorRole).toString()
-                == QStringLiteral("V1"));
-        found = true;
-    }
-    REQUIRE(found);
+    REQUIRE(model.rowCount() == 2);
+    const auto cue = model.index(0);
+    REQUIRE(model.data(cue, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
+    REQUIRE(model.data(cue, FreeformSlideListModel::CueIndicatorRole).toString() == QStringLiteral("V1"));
 }
 
 TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when it has none",
@@ -207,13 +190,13 @@ TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when 
 
     FreeformSlideListModel model;
     model.reload(ed);
+    REQUIRE(model.rowCount() == 4);
     std::vector<std::pair<QString, QString>> cues;
-    for (int i = 0; i < model.rowCount(); ++i) {
+    for (int i = 0; i < 3; ++i) {
         const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue")) {
-            cues.emplace_back(model.data(idx, FreeformSlideListModel::CueTextRole).toString().trimmed(),
-                              model.data(idx, FreeformSlideListModel::CueChordsRole).toString());
-        }
+        REQUIRE(model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
+        cues.emplace_back(model.data(idx, FreeformSlideListModel::CueTextRole).toString().trimmed(),
+                          model.data(idx, FreeformSlideListModel::CueChordsRole).toString());
     }
     CHECK(cues == std::vector<std::pair<QString, QString>>{
               {QStringLiteral("<b>Amazing</b> grace"), QString()},

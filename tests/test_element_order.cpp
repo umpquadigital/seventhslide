@@ -710,8 +710,6 @@ TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
 
     SECTION("push: the outgoing slide leaves to the left with its shape over it")
     {
-        incoming.content_transition = {.type = seventhslide::model::TransitionType::Push,
-                                       .duration_ms = 500};
         pres.content_type = seventhslide::model::TransitionType::Push;
         const QImage img = paint(pres, media.resources(), scratch);
         // Outgoing x 120..160 is now 20..60; its hidden shape (x 20..60) is
@@ -721,8 +719,6 @@ TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
     }
     SECTION("reveal: the incoming slide, still, under the one going")
     {
-        incoming.content_transition = {.type = seventhslide::model::TransitionType::Reveal,
-                                       .duration_ms = 500};
         pres.content_type = seventhslide::model::TransitionType::Reveal;
         const QImage img = paint(pres, media.resources(), scratch);
         // The right half shows the incoming slide: its shape over its picture.
