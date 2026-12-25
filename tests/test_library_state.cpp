@@ -841,6 +841,28 @@ TEST_CASE("Work not sent goes once the computer only views", "[db][sync][state]"
     zoe.check({&ada});
 }
 
+TEST_CASE("A viewer that joins knows whose library it has before the file that says so comes", "[db][sync][state]")
+{
+    Library founder;
+    test::set_library_uid(founder.db, uid('f'));
+    founder.write(song('1'), {{"title", "Hope"}, {"lyrics", ""}});
+    founder.sync();
+    Computer ada("ada");
+    ada.create(song('2'), {{"title", "Joy"}});
+    ada.send();
+
+    Library vi;
+    vi.who = {.machines = {"vi"}, .name = "Vi's laptop", .edits = false};
+    test::set_library_uid(vi.db, uid('f'));
+    vi.sync(files_of(ada));
+    CHECK(db::library_uid(vi.db) == uid('f'));
+    CHECK(vi.row(song('2')));
+    vi.sync(founder.stored);
+    CHECK(db::library_uid(vi.db) == uid('f'));
+    CHECK(vi.row(song('1')));
+    CHECK(vi.stored.empty());
+}
+
 TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync][copies]")
 {
     Computer ada("ada");

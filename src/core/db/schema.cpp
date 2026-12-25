@@ -1,6 +1,7 @@
 #include "seventhslide/db/schema.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 
 #include <QSqlQuery>
 #include <QVariant>

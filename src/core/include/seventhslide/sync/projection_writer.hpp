@@ -10,6 +10,9 @@
 // A record added gets a new id here, also one that was here before. So every
 // record that names one added is written too, by the id it has now.
 //
+// The row of the library's own uid (``db::is_the_librarys_uid``) is not the
+// projection's: it is neither written nor removed, nor is its mark cleared.
+//
 // Work in the rows that the state does not hold is *left*: a record the size
 // limit keeps here, or an edit made after a commit that failed. The rows of
 // the owners it is under stay with it, up to the top, also where the state

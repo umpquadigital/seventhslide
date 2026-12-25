@@ -6,6 +6,7 @@
 #include "db_test_helpers.hpp"
 
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/query.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/sync/capture.hpp>
@@ -19,6 +20,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_tostring.hpp>
+
+#include <QString>
 
 #include <nlohmann/json.hpp>
 
@@ -120,6 +123,13 @@ inline db::Database state_library()
     auto db = memory_library();
     make_state_tables(db);
     return db;
+}
+
+/// Gives a library that has no uid the one ``uid``, as joining another's does.
+inline void set_library_uid(db::Database& db, const std::string& uid)
+{
+    db::exec(db, QStringLiteral("INSERT INTO library_meta (key, value) VALUES (?, ?)"),
+             {db::sql_text(db::k_library_uid_key), db::sql_text(uid)}, "set the library's uid");
 }
 
 /// Checks that the rows are the records shown, each as the state has it.

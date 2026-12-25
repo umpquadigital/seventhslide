@@ -16,6 +16,7 @@
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
@@ -103,8 +104,10 @@ public:
         }
         // Written with the schema, before there was a trigger to mark it.
         sites[0].db.exec("UPDATE library_meta SET value = value");
+        db::set_library_flag(sites[0].db, db::k_bundled_fonts_key);
         for (auto* joining : {&sites[1], &sites[2]}) {
             joining->joins();
+            test::set_library_uid(joining->db, db::library_uid(sites[0].db));
         }
         send(sites[0]);
         for (auto* joining : {&sites[1], &sites[2]}) {
