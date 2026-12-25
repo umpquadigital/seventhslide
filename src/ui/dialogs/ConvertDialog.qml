@@ -657,7 +657,7 @@ AppDialog {
             }
         }
         SettingRow {
-            visible: root.advanced && root.makesAudio && root.audioCodec !== "copy"
+            visible: root.advanced && ConvertText.takesSampleRate(root.format, root.madeAudioCodec)
             label: qsTr("Sample rate")
             OptionField {
                 options: [{ value: 0, label: qsTr("Keep") },
