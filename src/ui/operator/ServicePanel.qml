@@ -53,8 +53,8 @@ Rectangle {
                                           ? root.itemSelection.current : -1
     /// The current item's type; kept while its row is out of the model.
     property string selectedItemType: ""
+    /// The items the toolbar's Edit stack sets the stack of.
     property var stackMenuIds: []
-    property var stackMenuAnchor: null
 
     readonly property bool hasItemSelection: root.selectedItemIds.length > 0
     readonly property int itemSelectionCount: root.selectedItemIds.length
@@ -211,15 +211,7 @@ Rectangle {
     }
 
     function applyStackToMenuIds(stackId) {
-        root.report(root.show.rundown.setItemsStack(root.stackMenuIds || [], stackId))
-    }
-
-    function openStackMenu(anchor) {
-        root.stackMenuIds = root.stackableIds()
-        if (!root.stackMenuIds.length)
-            return
-        root.stackMenuAnchor = anchor
-        stackMenu.openAt()
+        root.report(root.show.rundown.setItemsStack(root.stackMenuIds, stackId))
     }
 
     /// A rundown glyph: ``kind`` is a content type (ContentTypes) or a glyph's
@@ -274,8 +266,8 @@ Rectangle {
         root.libAddPayload = payload
         root.libAddLabel = label || (root.scheduleShown ? qsTr("Add to schedule")
                                                         : qsTr("Add to service"))
-        root.libAddGrabX = grabX !== undefined ? grabX : 16
-        root.libAddGrabY = grabY !== undefined ? grabY : 16
+        root.libAddGrabX = grabX
+        root.libAddGrabY = grabY
         // Do not preview an insert line or ghost until the cursor is actually
         // tracked over the service list - otherwise a click in the library
         // flashes chrome at the top of the Service panel.
@@ -330,12 +322,6 @@ Rectangle {
         root.stackDropId = stackId
         if (root.controllerColumn)
             root.controllerColumn.lightStackTab(stackId)
-        return stackId
-    }
-
-    /// Light the tab under a drag of ``payload`` (or none) and remember it.
-    function trackStackDrop(payload, mapItem, mx, my) {
-        return root.setStackDrop(root.stackDropFor(payload, mapItem, mx, my))
     }
 
     function endStackDrop() {
@@ -348,7 +334,9 @@ Rectangle {
         const gp = mapItem.mapToItem(dragGhost.parent, mx, my)
         dragGhost.x = gp.x - root.libAddGrabX
         dragGhost.y = gp.y - root.libAddGrabY
-        if (root.trackStackDrop(root.libAddPayload, mapItem, mx, my).length) {
+        const stackId = root.stackDropFor(root.libAddPayload, mapItem, mx, my)
+        root.setStackDrop(stackId)
+        if (stackId.length) {
             itemList.reorder.insertBefore = -1
             return
         }
@@ -417,12 +405,11 @@ Rectangle {
     }
 
     /// Add what ``payload`` names to the open service as one change, in order
-    /// from ``atIndex`` (-1, or none: the end). False when nothing was added.
+    /// from ``atIndex`` (-1: the end). False when nothing was added.
     function applyLibAddPayload(payload, atIndex) {
         if (!root.serviceOpen || !payload)
             return false
-        const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
-        return root.show.rundown.addPayload(payload, at)
+        return root.show.rundown.addPayload(payload, atIndex)
     }
 
     /// Returns true when the drop landed on a stack's tab or the service list
@@ -498,7 +485,6 @@ Rectangle {
 
         ServiceToolbar {
             panel: root
-            stackMenu: stackMenu
         }
 
         Rectangle {
@@ -630,16 +616,5 @@ Rectangle {
         id: actionsDialog
         show: root.show
         onFailed: function (message) { root.report(message) }
-    }
-
-    StackSendMenu {
-        id: stackMenu
-        show: root.show
-        anchorItem: root.stackMenuAnchor
-        readonly property var selectionPin: root.selectionStackPin()
-        mixed: stackMenu.selectionPin.mixed
-        chosenId: stackMenu.selectionPin.pin
-        defaultLabel: root.selectionTypeDefaultLabel()
-        onPicked: function (stackId) { root.applyStackToMenuIds(stackId) }
     }
 }

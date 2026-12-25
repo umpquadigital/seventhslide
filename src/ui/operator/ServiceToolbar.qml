@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The Service panel's toolbar, flat on the panel: the service picker, with a
@@ -18,7 +17,6 @@ Rectangle {
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
     /// tools/panel_refs.py checks the names used on it.
     required property var panel // ServicePanel
-    required property Popup stackMenu
     Layout.fillWidth: true
     Layout.preferredHeight: Style.controlH + 16
     color: Style.panelBg
@@ -99,7 +97,7 @@ Rectangle {
             panel: svcToolbar.panel
             icon: "pen"
             hint: qsTr("Edit")
-            menuOpen: svcEditMenu.visible || svcToolbar.stackMenu.visible
+            menuOpen: svcEditMenu.visible || stackMenu.visible
             enabled: svcToolbar.panel.canEditItem || svcToolbar.panel.canSetItemStack
                      || svcToolbar.panel.canEditActions
             onClicked: {
@@ -128,7 +126,9 @@ Rectangle {
                     label: qsTr("Edit stack")
                     onTriggered: {
                         svcEditMenu.close()
-                        svcToolbar.panel.openStackMenu(svcEditBtn)
+                        svcToolbar.panel.stackMenuIds = svcToolbar.panel.stackableIds()
+                        if (svcToolbar.panel.stackMenuIds.length)
+                            stackMenu.openAt()
                     }
                 }
                 MenuItemRow {
@@ -140,6 +140,16 @@ Rectangle {
                         svcToolbar.panel.openActions()
                     }
                 }
+            }
+            StackSendMenu {
+                id: stackMenu
+                show: svcToolbar.panel.show
+                anchorItem: svcEditBtn
+                readonly property var selectionPin: svcToolbar.panel.selectionStackPin()
+                mixed: stackMenu.selectionPin.mixed
+                chosenId: stackMenu.selectionPin.pin
+                defaultLabel: svcToolbar.panel.selectionTypeDefaultLabel()
+                onPicked: function (stackId) { svcToolbar.panel.applyStackToMenuIds(stackId) }
             }
         }
         ServiceToolButton {
