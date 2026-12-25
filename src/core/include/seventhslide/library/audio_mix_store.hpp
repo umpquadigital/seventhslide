@@ -9,13 +9,11 @@
 // one's levels along. Each library's strips are keyed by stack and output id,
 // which survive a rename.
 //
-// The file is a ``JsonStoreFile``: one there that cannot be read or is damaged
-// reads as nothing kept, and every change is refused (false) rather than
-// written over it.
+// The file is ``audio_mixer.json`` (``PerLibraryStore``).
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
-#include "seventhslide/library/store_file.hpp"
+#include "seventhslide/library/per_library_store.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -28,9 +26,6 @@
 #include <vector>
 
 namespace seventhslide::library {
-
-/// ``audio_mixer.json`` inside the app data dir.
-inline constexpr std::string_view k_audio_mix_filename = "audio_mixer.json";
 
 /// One strip of the mixer. The defaults are a strip never touched: 0 dB,
 /// unmuted, not on Listen.
@@ -73,12 +68,9 @@ struct LibraryMix {
     static LibraryMix first_use(const std::vector<std::string>& output_ids);
 };
 
-class AudioMixStore {
+class AudioMixStore : public PerLibraryStore {
 public:
     explicit AudioMixStore(const std::filesystem::path& data_dir);
-
-    [[nodiscard]] std::filesystem::path file() const;
-    [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// ``library_id``'s mixer, or nullopt when this computer has never kept
     /// one for it (then ``LibraryMix::first_use`` applies). A missing,
@@ -90,18 +82,6 @@ public:
     /// Other libraries keep theirs. False on I/O failure, and while the file
     /// is refused.
     bool save(std::string_view library_id, const LibraryMix& mix) const;
-
-    /// Forget a library removed from the registry, so a later library given the
-    /// same id starts as new. False as ``save``.
-    bool remove_library(std::string_view library_id) const;
-
-
-private:
-    /// The file's object; none when the file is refused.
-    [[nodiscard]] std::optional<nlohmann::json> read() const;
-    [[nodiscard]] bool write(const nlohmann::json& doc) const;
-
-    JsonStoreFile file_;
 };
 
 }  // namespace seventhslide::library
