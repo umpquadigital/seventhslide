@@ -28,8 +28,8 @@ namespace {
 model::ServiceItem item_from_row(QSqlQuery& q)
 {
     model::ServiceItem item;
-    item.item_id = q.value(0).toLongLong();
-    item.item_type = q.value(1).toString().toStdString();
+    item.item_id = row_id(q);
+    item.item_type = row_text(q, 1);
     item.data = parse_json_object(q.value(2).toString());
     return item;
 }
@@ -41,7 +41,7 @@ QSqlQuery items_of(Database& db, std::int64_t service_id)
     const auto sql = QStringLiteral(
         "SELECT id, item_type, data FROM service_items "
         "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
-    return exec(db, sql, {static_cast<qint64>(service_id)}, "list items");
+    return exec(db, sql, {sql_id(service_id)}, "list items");
 }
 
 /// How a service's date is held.
@@ -59,13 +59,13 @@ constexpr QLatin1StringView k_service_columns{
 model::Service service_from_row(QSqlQuery& q)
 {
     model::Service s;
-    s.id = q.value(0).toLongLong();
-    s.name = q.value(1).toString().toStdString();
+    s.id = row_id(q);
+    s.name = row_text(q, 1);
     s.theme_map = parse_json_object(q.value(2).toString());
     const auto tags = parse_json_text(q.value(3).toString(), nlohmann::json::array());
     s.tags = model::normalize_service_tags(json::strings_in(tags));
-    s.created_at = q.value(4).toString().toStdString();
-    s.service_at = q.value(5).toString().toStdString();  // NULL: no date
+    s.created_at = row_text(q, 4);
+    s.service_at = row_text(q, 5);  // NULL: no date
     s.audio_fades = model::set_service_audio_fades(parse_json_object(q.value(6).toString()));
     return s;
 }
@@ -163,7 +163,7 @@ std::optional<std::int64_t> ServiceRepository::duplicate_service(std::int64_t id
 void ServiceRepository::rename_service(std::int64_t id, std::string_view name)
 {
     exec(db_, QStringLiteral("UPDATE services SET name = ? WHERE id = ?"),
-         {sql_text(name), static_cast<qint64>(id)}, "rename service");
+         {sql_text(name), sql_id(id)}, "rename service");
 }
 
 void ServiceRepository::set_service_at(std::int64_t id, std::string_view iso)
@@ -176,14 +176,14 @@ void ServiceRepository::set_service_at(std::int64_t id, std::string_view iso)
     const QVariant stamp = at->empty() ? QVariant(QMetaType(QMetaType::QString))
                                        : QVariant(QString::fromStdString(*at));
     exec(db_, QStringLiteral("UPDATE services SET service_at = ? WHERE id = ?"),
-         {stamp, static_cast<qint64>(id)}, "set service_at");
+         {stamp, sql_id(id)}, "set service_at");
 }
 
 void ServiceRepository::set_service_tags(std::int64_t id, const std::vector<std::string>& tags)
 {
     exec(db_, QStringLiteral("UPDATE services SET tags = ? WHERE id = ?"),
          {json_to_qstring(nlohmann::json(model::normalize_service_tags(tags))),
-          static_cast<qint64>(id)},
+          sql_id(id)},
          "set service tags");
 }
 
@@ -198,14 +198,14 @@ void ServiceRepository::set_service_theme_map(std::int64_t id, const nlohmann::j
 void ServiceRepository::set_service_audio_fades(std::int64_t id, const nlohmann::json& fades)
 {
     exec(db_, QStringLiteral("UPDATE services SET audio_fades = ? WHERE id = ?"),
-         {json_to_qstring(model::set_service_audio_fades(fades)), static_cast<qint64>(id)},
+         {json_to_qstring(model::set_service_audio_fades(fades)), sql_id(id)},
          "set service audio fades");
 }
 
 bool ServiceRepository::delete_service(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM services WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "delete service");
+                  {sql_id(id)}, "delete service");
     return q.numRowsAffected() > 0;
 }
 
@@ -213,7 +213,7 @@ std::optional<model::Service> ServiceRepository::get_service(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_service_columns
                         + QStringLiteral(" FROM services WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get service"), service_from_row);
+    return first_row(exec(db_, sql, {sql_id(id)}, "get service"), service_from_row);
 }
 
 std::vector<model::Service> ServiceRepository::list_services()
@@ -237,7 +237,7 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
         "INSERT INTO service_items (service_id, order_num, item_type, data) "
         "VALUES (?, ?, ?, ?)");
     exec(db_, sql,
-         {static_cast<qint64>(service_id),
+         {sql_id(service_id),
           static_cast<qint64>(order),
           sql_text(item_type),
           json_to_qstring(data)},
@@ -269,7 +269,7 @@ bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
 
     auto del = prepare(db_, QStringLiteral("DELETE FROM service_items WHERE id = ?"), "remove items");
     for (const auto id : item_ids) {
-        exec(del, {static_cast<qint64>(id)}, "remove items");
+        exec(del, {sql_id(id)}, "remove items");
         if (del.numRowsAffected() == 0) {
             return false;
         }
@@ -287,14 +287,14 @@ void ServiceRepository::reorder_items(std::int64_t service_id,
 void ServiceRepository::replace_item_data(std::int64_t item_id, const nlohmann::json& data)
 {
     exec(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-         {json_to_qstring(data), static_cast<qint64>(item_id)}, "replace item data");
+         {json_to_qstring(data), sql_id(item_id)}, "replace item data");
 }
 
 std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_id)
 {
     const auto sql = QStringLiteral(
         "SELECT id, item_type, data FROM service_items WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(item_id)}, "get item"), item_from_row);
+    return first_row(exec(db_, sql, {sql_id(item_id)}, "get item"), item_from_row);
 }
 
 std::vector<model::ServiceItem> ServiceRepository::list_items(std::int64_t service_id)
@@ -309,7 +309,7 @@ std::vector<model::ServiceItem> ServiceRepository::first_items(
     std::vector<model::ServiceItem> out;
     auto q = items_of(db_, service_id);
     while (out.size() < count && q.next()) {
-        if (wanted(model::content_kind_from_string(q.value(1).toString().toStdString()))) {
+        if (wanted(model::content_kind_from_string(row_text(q, 1)))) {
             out.push_back(item_from_row(q));
         }
     }
@@ -321,7 +321,7 @@ int ServiceRepository::item_count(std::int64_t service_id)
     auto q = exec(db_,
                   QStringLiteral("SELECT COUNT(*) FROM service_items "
                                  "WHERE service_id = ? AND item_type <> ?"),
-                  {static_cast<qint64>(service_id),
+                  {sql_id(service_id),
                    QString::fromUtf8(model::k_item_type_divider)},
                   "count items");
     return q.next() ? q.value(0).toInt() : 0;

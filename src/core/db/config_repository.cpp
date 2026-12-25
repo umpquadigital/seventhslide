@@ -26,7 +26,7 @@ nlohmann::json ConfigRepository::load_settings()
     auto q = exec(db_, QStringLiteral("SELECT key, value FROM app_settings"), {}, "load settings");
     nlohmann::json out = nlohmann::json::object();
     while (q.next()) {
-        const auto key = q.value(0).toString().toStdString();
+        const auto key = row_text(q, 0);
         out[key] = parse_json_text(q.value(1).toString(), nullptr);
     }
     return out;

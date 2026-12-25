@@ -12,8 +12,8 @@ namespace seventhslide::db {
 std::optional<std::string> RecordUids::uid_of(std::string_view table, std::int64_t id)
 {
     auto& q = statement(uid_of_, table, "SELECT uid FROM %1 WHERE id = ?", "find a record's uid");
-    exec(q, {static_cast<qint64>(id)}, "find a record's uid");
-    auto out = q.next() ? std::optional(q.value(0).toString().toStdString()) : std::nullopt;
+    exec(q, {sql_id(id)}, "find a record's uid");
+    auto out = q.next() ? std::optional(row_text(q, 0)) : std::nullopt;
     q.finish();
     return out;
 }
@@ -22,7 +22,7 @@ std::optional<std::int64_t> RecordUids::id_of(std::string_view table, std::strin
 {
     auto& q = statement(id_of_, table, "SELECT id FROM %1 WHERE uid = ?", "find a record by uid");
     exec(q, {sql_text(uid)}, "find a record by uid");
-    auto out = q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
+    auto out = q.next() ? std::optional(row_id(q)) : std::nullopt;
     q.finish();
     return out;
 }

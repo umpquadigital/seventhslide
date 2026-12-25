@@ -81,7 +81,7 @@ std::vector<std::string> clocks_looking_for(Database& db, canvas::ClockFollows f
         auto q = exec(db, QString::fromLatin1(sql), {}, "look for a timer's clocks");
         while (q.next()) {
             const auto document = parse_json_text(q.value(1).toString(), json::object());
-            auto called = q.value(0).toString().toStdString();
+            auto called = row_text(q, 0);
             if (called.empty() && document.is_object()) {
                 const auto own = document.find("name");
                 called = own != document.end() && own->is_string() ? own->get<std::string>() : std::string();

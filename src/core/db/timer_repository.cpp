@@ -20,13 +20,13 @@ constexpr QLatin1StringView k_columns{
 model::Timer timer_from_row(QSqlQuery& q)
 {
     model::Timer timer;
-    timer.id = q.value(0).toLongLong();
-    timer.uid = q.value(1).toString().toStdString();
+    timer.id = row_id(q);
+    timer.uid = row_text(q, 1);
     if (!q.value(2).isNull()) {
         timer.service_id = q.value(2).toLongLong();
     }
-    timer.name = q.value(3).toString().toStdString();
-    timer.kind = model::timer_kind_from_string(q.value(4).toString().toStdString());
+    timer.name = row_text(q, 3);
+    timer.kind = model::timer_kind_from_string(row_text(q, 4));
     timer.length_s = q.value(5).toInt();
     timer.limit_s = q.value(6).toInt();
     timer.time_of_day_s = q.value(7).toInt();
@@ -67,7 +67,7 @@ bool TimerRepository::update(const model::Timer& timer)
                   QStringLiteral("UPDATE timers SET name = ?, kind = ?, length_s = ?, limit_s = ?, "
                                  "time_of_day_s = ? WHERE id = ?"),
                   {sql_text(t.name), sql_text(model::to_string(t.kind)), t.length_s,
-                   t.limit_s, t.time_of_day_s, static_cast<qint64>(*timer.id)},
+                   t.limit_s, t.time_of_day_s, sql_id(timer.id)},
                   "update timer");
     return q.numRowsAffected() > 0;
 }
@@ -75,7 +75,7 @@ bool TimerRepository::update(const model::Timer& timer)
 bool TimerRepository::remove(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM timers WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "delete timer");
+                  {sql_id(id)}, "delete timer");
     return q.numRowsAffected() > 0;
 }
 

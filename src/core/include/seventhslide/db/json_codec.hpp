@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -63,20 +64,20 @@ std::size_t edit_json_rows(Database& db, const QString& select,
                            std::initializer_list<QVariant> binds, const QString& update,
                            std::string_view context, Edit edit)
 {
-    std::vector<std::pair<qint64, nlohmann::json>> changed;
+    std::vector<std::pair<std::int64_t, nlohmann::json>> changed;
     {
         auto rows = exec(db, select, binds, context);
         while (rows.next()) {
             auto value = parse_json_text(rows.value(1).toString(), nlohmann::json::object());
             if (edit(value)) {
-                changed.emplace_back(rows.value(0).toLongLong(), std::move(value));
+                changed.emplace_back(row_id(rows), std::move(value));
             }
         }
     }
     if (!changed.empty()) {
         auto write = prepare(db, update, context);
         for (const auto& [id, value] : changed) {
-            exec(write, {json_to_qstring(value), id}, context);
+            exec(write, {json_to_qstring(value), sql_id(id)}, context);
         }
     }
     return changed.size();

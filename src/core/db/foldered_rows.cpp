@@ -22,7 +22,7 @@ bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> 
     const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});
     auto q = exec(db_,
                   in_table(table_, "UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?"),
-                  {sql_id(folder_id), static_cast<qint64>(sort_order), static_cast<qint64>(id)},
+                  {sql_id(folder_id), static_cast<qint64>(sort_order), sql_id(id)},
                   "move " + noun_);
     return q.numRowsAffected() > 0;
 }
@@ -55,7 +55,7 @@ void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
 bool FolderedRepository::remove_item(std::int64_t id)
 {
     auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "remove " + noun_);
+                  {sql_id(id)}, "remove " + noun_);
     return q.numRowsAffected() > 0;
 }
 

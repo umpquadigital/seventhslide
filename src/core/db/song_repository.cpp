@@ -165,7 +165,7 @@ void SongRepository::update(const model::Song& song)
                         + QStringLiteral("=? WHERE id=?");
     auto q = prepare(db_, sql, "update song");
     bind_song_columns(q, song);
-    q.addBindValue(static_cast<qint64>(*song.id));
+    q.addBindValue(sql_id(song.id));
     exec(q, {}, "update song");
 }
 
@@ -173,7 +173,7 @@ std::optional<model::Song> SongRepository::get(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + select_columns(Reads::All)
                         + QStringLiteral(" FROM songs WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get song"), song_from_query);
+    return first_row(exec(db_, sql, {sql_id(id)}, "get song"), song_from_query);
 }
 
 std::vector<model::Song> SongRepository::list_summaries()
@@ -214,7 +214,7 @@ std::vector<std::int64_t> SongRepository::list_ids()
 bool SongRepository::remove(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM songs WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "delete song");
+                  {sql_id(id)}, "delete song");
     return q.numRowsAffected() > 0;
 }
 

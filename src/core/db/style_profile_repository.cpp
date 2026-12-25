@@ -14,8 +14,8 @@ namespace {
 [[nodiscard]] model::StyleProfile summary_from_row(const QSqlQuery& q)
 {
     model::StyleProfile p;
-    p.id = q.value(0).toLongLong();
-    p.name = q.value(1).toString().toStdString();
+    p.id = row_id(q);
+    p.name = row_text(q, 1);
     return p;
 }
 
@@ -49,14 +49,14 @@ std::int64_t StyleProfileRepository::create(std::string_view name, const nlohman
 void StyleProfileRepository::rename(std::int64_t id, std::string_view name)
 {
     exec(db_, QStringLiteral("UPDATE style_profiles SET name = ? WHERE id = ?"),
-         {sql_text(name), static_cast<qint64>(id)}, "rename style profile");
+         {sql_text(name), sql_id(id)}, "rename style profile");
 }
 
 void StyleProfileRepository::save_data(std::int64_t id, const nlohmann::json& data)
 {
     exec(db_, QStringLiteral("UPDATE style_profiles SET data = ? WHERE id = ?"),
          {json_to_qstring(data.is_object() ? data : nlohmann::json::object()),
-          static_cast<qint64>(id)},
+          sql_id(id)},
          "save style profile data");
 }
 
@@ -64,7 +64,7 @@ std::optional<model::StyleProfile> StyleProfileRepository::get(std::int64_t id)
 {
     const auto sql = QStringLiteral(
         "SELECT id, name, data FROM style_profiles WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get style profile"), profile_from_row);
+    return first_row(exec(db_, sql, {sql_id(id)}, "get style profile"), profile_from_row);
 }
 
 std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
@@ -79,7 +79,7 @@ std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
 bool StyleProfileRepository::remove(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM style_profiles WHERE id = ?"),
-                  {static_cast<qint64>(id)}, "remove style profile");
+                  {sql_id(id)}, "remove style profile");
     return q.numRowsAffected() > 0;
 }
 

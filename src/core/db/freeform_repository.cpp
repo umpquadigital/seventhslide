@@ -27,16 +27,16 @@ constexpr QLatin1StringView k_item_columns{
 model::FreeformItem item_from_row(QSqlQuery& q)
 {
     model::FreeformItem item;
-    item.id = q.value(0).toLongLong();
-    item.name = q.value(1).toString().toStdString();
+    item.id = row_id(q);
+    item.name = row_text(q, 1);
     if (!q.value(2).isNull()) {
         item.folder_id = q.value(2).toLongLong();
     }
     item.tags = json::strings_in(parse_json_text(q.value(3).toString(), nlohmann::json::array()));
     item.document = parse_json_object(q.value(4).toString());
-    item.thumb_output_id = q.value(5).toString().toStdString();
-    item.thumb_key = q.value(6).toString().toStdString();
-    item.uid = q.value(7).toString().toStdString();
+    item.thumb_output_id = row_text(q, 5);
+    item.thumb_key = row_text(q, 6);
+    item.uid = row_text(q, 7);
     return item;
 }
 
@@ -107,7 +107,7 @@ void FreeformRepository::update_item(const model::FreeformItem& item)
           json_to_qstring(stamped.document),
           QString::fromStdString(stamped.thumb_output_id),
           QString::fromStdString(stamped.thumb_key),
-          static_cast<qint64>(*item.id)},
+          sql_id(item.id)},
          "update freeform item");
 }
 
@@ -115,7 +115,7 @@ std::optional<model::FreeformItem> FreeformRepository::get_item(std::int64_t id)
 {
     const QString sql = QStringLiteral("SELECT ") + k_item_columns
                         + QStringLiteral(" FROM freeform_items WHERE id = ?");
-    return first_row(exec(db_, sql, {static_cast<qint64>(id)}, "get freeform item"), item_from_row);
+    return first_row(exec(db_, sql, {sql_id(id)}, "get freeform item"), item_from_row);
 }
 
 std::vector<model::FreeformItem> FreeformRepository::list_items_in_folder(
@@ -143,9 +143,8 @@ std::vector<FreeformBrowserRow> FreeformRepository::list_browser_rows(
         "FROM freeform_items WHERE folder_id IS ? ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {sql_id(folder_id)}, "list freeform browser rows");
     return rows_of(q, [](const QSqlQuery& row) {
-        return FreeformBrowserRow{row_id(row), row.value(1).toString().toStdString(),
-                                  row.value(2).toString().toStdString(),
-                                  row.value(3).toString().toStdString()};
+        return FreeformBrowserRow{row_id(row), row_text(row, 1), row_text(row, 2),
+                                  row_text(row, 3)};
     });
 }
 

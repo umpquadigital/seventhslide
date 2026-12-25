@@ -572,7 +572,7 @@ std::string library_uid(Database& db)
     if (!q.next()) {
         throw std::runtime_error("This library has no uid");
     }
-    return q.value(0).toString().toStdString();
+    return row_text(q, 0);
 }
 
 bool library_flag(Database& db, std::string_view key)

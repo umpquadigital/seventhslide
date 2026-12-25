@@ -16,9 +16,9 @@ const QString k_columns = QStringLiteral("id, name, url, width, height, zoom, fo
 model::WebPage page_from_row(QSqlQuery& q)
 {
     model::WebPage page;
-    page.id = q.value(0).toLongLong();
-    page.name = q.value(1).toString().toStdString();
-    page.url = q.value(2).toString().toStdString();
+    page.id = row_id(q);
+    page.name = row_text(q, 1);
+    page.url = row_text(q, 2);
     page.width = q.value(3).toInt();
     page.height = q.value(4).toInt();
     page.zoom = q.value(5).toDouble();
@@ -56,7 +56,7 @@ bool WebPageRepository::update_item(const model::WebPage& page)
                   QStringLiteral("UPDATE web_pages SET name = ?, url = ?, width = ?, height = ?, "
                                  "zoom = ? WHERE id = ?"),
                   {QString::fromStdString(p.name), QString::fromStdString(p.url), p.width,
-                   p.height, p.zoom, static_cast<qint64>(*page.id)},
+                   p.height, p.zoom, sql_id(page.id)},
                   "update web page");
     return q.numRowsAffected() > 0;
 }
@@ -64,7 +64,7 @@ bool WebPageRepository::update_item(const model::WebPage& page)
 std::optional<model::WebPage> WebPageRepository::get_item(std::int64_t id)
 {
     return first_row(exec(db_, QStringLiteral("SELECT %1 FROM web_pages WHERE id = ?").arg(k_columns),
-                          {static_cast<qint64>(id)}, "get web page"),
+                          {sql_id(id)}, "get web page"),
                      page_from_row);
 }
 
