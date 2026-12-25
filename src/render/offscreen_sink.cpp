@@ -16,9 +16,6 @@ namespace {
 /// missed; a picture over a transparent background never covers.
 [[nodiscard]] bool covers_frame(const QImage& image)
 {
-    if (image.isNull()) {
-        return false;
-    }
     if (!image.hasAlphaChannel()) {
         return true;
     }
@@ -53,12 +50,7 @@ OffscreenSink::OffscreenSink(QObject* parent)
     connect(timer_, &BeatTimer::tick, this, &OffscreenSink::tick);
 }
 
-OffscreenSink::~OffscreenSink()
-{
-    // Subclasses call stop() from their own destructor; on_stop() cannot be
-    // dispatched from here. Just make sure the timer is quiet.
-    timer_->stop();
-}
+OffscreenSink::~OffscreenSink() = default;
 
 void OffscreenSink::set_presenter(ScenePresenter* presenter)
 {
@@ -71,14 +63,12 @@ void OffscreenSink::set_presenter(ScenePresenter* presenter)
         seat_ = presenter_->seat(period());
     }
     own_presenter_.reset();
-    seen_revision_ = 0;
     mark_dirty();
 }
 
 QSize OffscreenSink::negotiate_size(QSize want) const
 {
-    return {even_dim(want.width() > 0 ? want.width() : geom::k_reference_canvas.width),
-            even_dim(want.height() > 0 ? want.height() : geom::k_reference_canvas.height)};
+    return {even_dim(want.width()), even_dim(want.height())};
 }
 
 void OffscreenSink::on_resize(QSize size)
@@ -191,6 +181,7 @@ void OffscreenSink::set_video_enabled(bool on)
 
 bool OffscreenSink::start(const QString& target, QSize size)
 {
+    // Leaves everything a run keeps as new, a picture in flight included.
     stop();
     last_error_.clear();
     target_ = target;
@@ -202,10 +193,6 @@ bool OffscreenSink::start(const QString& target, QSize size)
     }
     live_ = true;
     dirty_ = true;
-    seen_revision_ = 0;
-    ++run_;
-    in_flight_ = false;
-    again_ = false;
     timer_->set_period(tick_interval());
     if (video_) {
         seat_ = presenter_->seat(period());
@@ -305,17 +292,16 @@ void OffscreenSink::tick()
 void OffscreenSink::take_picture(const Asked& asked, QImage image)
 {
     if (asked.run != run_) {
-        return;  // asked for before a stop or a start
+        return;  // asked for before a stop
     }
     in_flight_ = false;
     // A tick came meanwhile, or the size or view changed: ask again now.
     // Anything else waits for the timer.
     const bool stale = asked.size != size_ || asked.view != view_;
-    bool again = std::exchange(again_, false) || stale;
+    const bool again = std::exchange(again_, false) || stale;
     if (!live_ || !video_ || stale || image.isNull()) {
         // Not delivered: the next one counts as changed.
         dirty_ = true;
-        again = again && live_ && video_;
     } else {
         seen_revision_ = asked.revision;
         picture_letterbox_ = asked.letterbox;
