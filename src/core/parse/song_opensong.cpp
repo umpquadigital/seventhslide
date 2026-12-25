@@ -14,6 +14,7 @@
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <pugixml.hpp>
@@ -35,7 +36,8 @@ namespace {
     return type != nullptr ? type->name : std::string_view{};
 }
 
-/// A heading's type and number: "V1", "C", "1" (a verse), "Chorus 2".
+/// A heading's type and number, 1 when it gives none: "V1", "C", "1" (a
+/// verse), "Chorus 2".
 [[nodiscard]] SectionHeading opensong_heading(std::string_view text)
 {
     const auto t = util::trim_view(text);
@@ -43,7 +45,7 @@ namespace {
     while (letters < t.size() && util::is_alpha(t[letters])) {
         ++letters;
     }
-    const auto number = util::parse_leading_int(t.substr(letters)).value_or(0);
+    const auto number = std::max(1, util::parse_leading_int(t.substr(letters)).value_or(1));
     if (letters <= 1) {
         const auto type = letters == 1 ? type_for_letter(t.front()) : std::string_view("Verse");
         if (!type.empty()) {
@@ -51,7 +53,7 @@ namespace {
         }
     }
     if (auto heading = heading_label(t)) {
-        return *heading;
+        return {std::move(heading->type), std::max(1, heading->number)};
     }
     return {"Other", number};
 }
@@ -124,7 +126,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     std::string out;
     for (const auto token : util::split_ws(presentation)) {
         const auto heading = opensong_heading(token);
-        const auto code = verse_code_from_label(heading.type, heading.number > 0 ? heading.number : 1);
+        const auto code = verse_code_from_label(heading.type, heading.number);
         if (!code.empty()) {
             out += (out.empty() ? "" : " ") + code;
         }
@@ -186,20 +188,14 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
 
     // Sections in the order first met; a heading met again adds a slide.
     std::vector<Section> sections;
-    SectionHeading heading{"Verse", 0};
+    SectionHeading heading{"Verse", 1};
     std::string chords;
     // The last numbered line ``chords`` went on: one chord line serves one
     // numbered line of each verse ("1Amazing grace" / "2'Twas grace").
     int chords_verse = 0;
     const auto section_for = [&](const SectionHeading& h) -> Section& {
-        const int number = h.number > 0 ? h.number : 1;
-        const auto found = std::find_if(sections.begin(), sections.end(), [&](const Section& s) {
-            return s.heading.type == h.type && s.heading.number == number;
-        });
-        if (found != sections.end()) {
-            return *found;
-        }
-        return sections.emplace_back(Section{{h.type, number}, {}, false});
+        auto* const found = util::find_by(sections, h, &Section::heading);
+        return found != nullptr ? *found : sections.emplace_back(Section{h, {}, false});
     };
     for (const auto raw : split_lines(raw_child_text(root, "lyrics"))) {
         if (util::trim_view(raw).empty() || raw.front() == ';' || raw.substr(0, 3) == "---"
@@ -216,9 +212,8 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
             heading = opensong_heading(raw.substr(1, close == std::string_view::npos ? raw.npos : close - 1));
             chords.clear();
             chords_verse = 0;
-            const SectionHeading named{heading.type, heading.number > 0 ? heading.number : 1};
             for (auto& s : sections) {
-                if (s.heading == named && !s.lines.empty()) {
+                if (s.heading == heading && !s.lines.empty()) {
                     s.break_before_next = true;
                 }
             }
