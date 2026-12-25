@@ -724,6 +724,43 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
     CHECK_FALSE(live->measuring());
 }
 
+TEST_CASE("What is known of this computer's cameras is kept while a signage program is open", "[app][live]")
+{
+    MemoryFacade facade;
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    auto* live = facade.liveLibrary();
+    std::vector<LiveSource> plugged_in{{"device", "Webcam"}, {"decklink", "DeckLink Mini"}};
+    live->set_finder([&] { return plugged_in; });
+    live->setSearching(true);
+    const auto webcam = QStringLiteral("device:Webcam");
+    const auto before = live->library_sources();
+    REQUIRE(before.size() == 2);
+    REQUIRE(before[0].toMap().value(QStringLiteral("signal")).toString() == QStringLiteral("ok"));
+    REQUIRE_FALSE(before[0].toMap().value(QStringLiteral("detail")).toString().isEmpty());
+    REQUIRE_FALSE(live->thumbnail(webcam).isNull());
+    const auto made = receivers.made.size();
+
+    live->set_signage(true);
+    CHECK(live->sources().isEmpty());
+    CHECK(live->library_sources() == before);
+    CHECK_FALSE(live->thumbnail(webcam).isNull());
+    SECTION("the program closes")
+    {
+        live->set_signage(false);
+        CHECK(live->sources() == before);
+        CHECK(receivers.made.size() == made);
+    }
+    SECTION("one is unplugged meanwhile")
+    {
+        plugged_in.erase(plugged_in.begin());
+        live->refresh();
+        CHECK(live->thumbnail(webcam).isNull());
+        CHECK(live->library_sources().size() == 1);
+    }
+    live->setSearching(false);
+}
+
 TEST_CASE("A source lost while it is live is looked at again once it is off", "[app][live]")
 {
     MemoryFacade facade;
