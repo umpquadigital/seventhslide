@@ -105,7 +105,7 @@ RULES = [
     Rule("a moment or a size as the app shows it",
          "DateText.dayText / momentText, and the C++ rows' size texts (media::format_file_size, "
          "the Sync page's utilization)",
-         VIEWS,
+         (*VIEWS, "src/signage/qml"),
          # A date written through JavaScript's Date, or bytes counted into units.
          re.compile(r"\.toLocale(?:Date|Time)?String\(\s*Qt\.locale\(\)\s*,\s*Locale\."
                     r"|\.toLocaleDateString\(|\b1024\s*\*\s*1024\b|/\s*1e9\b")),

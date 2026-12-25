@@ -81,8 +81,7 @@ Rectangle {
                   ? qsTr("Plays “%1”, sent by %2 on %3")
                         .arg(screen.machine.playing.name)
                         .arg(screen.machine.playing.fromName)
-                        .arg(new Date(screen.machine.playing.receivedAt)
-                                 .toLocaleString(Qt.locale(), Locale.ShortFormat))
+                        .arg(DateText.momentText(screen.machine.playing.receivedAt))
                   : qsTr("Plays nothing")
             textFormat: Text.PlainText
             color: Style.text
