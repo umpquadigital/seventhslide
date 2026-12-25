@@ -12,6 +12,7 @@
 namespace seventhslide::model {
 namespace {
 using seventhslide::json::array_or_empty;
+using seventhslide::json::as_object;
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::object_or_empty;
@@ -29,7 +30,7 @@ nlohmann::json Song::to_json() const
         {"verse_order", verse_order},
         {"authors", authors_to_json(authors)},
         {"songbooks", songbooks_to_json(songbooks)},
-        {"theme_map", theme_map.is_object() ? theme_map : nlohmann::json::object()},
+        {"theme_map", as_object(theme_map)},
         {"copyright", copyright},
         {"ccli_song_number", ccli_song_number},
         {"show_copyright", show_copyright},
@@ -160,7 +161,7 @@ nlohmann::json BiblePassage::to_json() const
         {"verse_end", verse_end},
         {"ref", ref},
         {"version", version},
-        {"theme_map", theme_map.is_object() ? theme_map : nlohmann::json::object()},
+        {"theme_map", as_object(theme_map)},
         {"verses", nlohmann::json::array()},
     };
     auto& rows = j["verses"];

@@ -15,6 +15,7 @@
 #include <vector>
 
 using seventhslide::json::array_or_empty;
+using seventhslide::json::as_object;
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::int_value;
@@ -169,6 +170,16 @@ TEST_CASE("object_or_empty and array_or_empty keep the shape", "[json][read]")
     REQUIRE(array_or_empty(obj, "a").size() == 2);
     REQUIRE(array_or_empty(obj, "s").is_array());
     REQUIRE(array_or_empty(obj, "s").empty());
+}
+
+TEST_CASE("as_object keeps an object and reads anything else as an empty one", "[json][read]")
+{
+    const nlohmann::json obj = {{"k", 1}};
+    CHECK(as_object(obj) == obj);
+    for (const char* other : {"null", "3", "true", R"("x")", "[1]"}) {
+        CAPTURE(other);
+        CHECK(as_object(nlohmann::json::parse(other)) == nlohmann::json::object());
+    }
 }
 
 TEST_CASE("strings_in keeps only the strings of an array", "[json][read]")

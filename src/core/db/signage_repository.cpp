@@ -391,9 +391,7 @@ void SignageRepository::reorder_entries(std::int64_t program_id,
 void SignageRepository::replace_entry_data(std::int64_t entry_id, const nlohmann::json& data)
 {
     exec(db_, QStringLiteral("UPDATE signage_entries SET data = ? WHERE id = ?"),
-         {json_to_qstring(data.is_object() ? data : nlohmann::json::object()),
-          static_cast<qint64>(entry_id)},
-         "replace an entry's copy");
+         {json_to_qstring(json::as_object(data)), sql_id(entry_id)}, "replace an entry's copy");
 }
 
 void SignageRepository::set_entry_times(std::int64_t entry_id,

@@ -115,8 +115,7 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromStdString(song.verse_order));
     q.addBindValue(json_to_qstring(model::authors_to_json(song.authors)));
     q.addBindValue(json_to_qstring(model::songbooks_to_json(song.songbooks)));
-    q.addBindValue(json_to_qstring(song.theme_map.is_object() ? song.theme_map
-                                                              : nlohmann::json::object()));
+    q.addBindValue(json_to_qstring(json::as_object(song.theme_map)));
     q.addBindValue(QString::fromStdString(song.copyright));
     q.addBindValue(QString::fromStdString(song.ccli_song_number));
     q.addBindValue(song.show_copyright ? 1 : 0);
@@ -229,12 +228,9 @@ void SongRepository::set_theme_maps(
     auto q = prepare(db_, QStringLiteral("UPDATE songs SET theme_map = ? WHERE id = ?"),
                      "set theme map");
     for (const auto& [id, tm] : maps) {
-        exec(q, {json_to_qstring(tm.is_object() ? tm : nlohmann::json::object()),
-                 static_cast<qint64>(id)},
-             "set theme map");
+        exec(q, {json_to_qstring(json::as_object(tm)), sql_id(id)}, "set theme map");
     }
     tx.commit();
-
 }
 
 void SongRepository::set_verse_orders(
@@ -247,10 +243,9 @@ void SongRepository::set_verse_orders(
     auto q = prepare(db_, QStringLiteral("UPDATE songs SET verse_order = ? WHERE id = ?"),
                      "set verse order");
     for (const auto& [id, order] : orders) {
-        exec(q, {QString::fromStdString(order), static_cast<qint64>(id)}, "set verse order");
+        exec(q, {QString::fromStdString(order), sql_id(id)}, "set verse order");
     }
     tx.commit();
-
 }
 
 }  // namespace seventhslide::db
