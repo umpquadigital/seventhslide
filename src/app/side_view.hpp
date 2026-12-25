@@ -50,8 +50,6 @@ class SideView : public QObject {
     Q_PROPERTY(seventhslide::app::LineMapModel* lines READ lines CONSTANT)
     Q_PROPERTY(int lineCursor READ lineCursor NOTIFY focusedStackChanged)
     Q_PROPERTY(int totalLines READ totalLines NOTIFY focusedStackChanged)
-    /// The build step on the current slide, from 0.
-    Q_PROPERTY(int currentStep READ currentStep NOTIFY focusedStackChanged)
     Q_PROPERTY(bool imageMode READ imageMode NOTIFY focusedStackChanged)
     /// A video: there is a picture to preview.
     Q_PROPERTY(bool videoMode READ videoMode NOTIFY mediaStateChanged)
@@ -104,7 +102,8 @@ public:
     [[nodiscard]] qint64 serviceItemId() const;
     [[nodiscard]] int lineCursor() const;
     [[nodiscard]] int totalLines() const;
-    [[nodiscard]] int currentStep() const;
+    /// The build step on the current slide, from 0.
+    [[nodiscard]] int current_step() const;
     /// How many build steps the current slide has.
     [[nodiscard]] int step_count() const;
     [[nodiscard]] bool imageMode() const;

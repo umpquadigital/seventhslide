@@ -420,7 +420,7 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side,
         {"line", lines > 0 ? or_null(side.lineCursor()) : nlohmann::json()},
         {"lineCount", lines},
         // The build step on the slide: "step 2 of 3".
-        {"step", side.currentStep()},
+        {"step", side.current_step()},
         {"stepCount", side.step_count()},
         {"slides", std::move(slides)},
         {"slideText", slide_text(side, st, 0)},

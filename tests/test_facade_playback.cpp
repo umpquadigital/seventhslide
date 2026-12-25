@@ -2582,7 +2582,7 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
         // An output shown from now on has it at once: no tick is to come.
         CHECK(first_picture(facade).pixelColor(120, 45).blue() > 150);
         REQUIRE(facade.library_show().program()->nextSlide());
-        CHECK(facade.library_show().program()->currentStep() == 1);
+        CHECK(facade.library_show().program()->current_step() == 1);
     }
     CHECK(playback->object_playing(key));
 

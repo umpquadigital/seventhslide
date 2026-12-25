@@ -3134,7 +3134,7 @@ TEST_CASE("Bridge: a slide's build steps reach the remote and the controller", "
 
     auto* program = fx.facade.library_show().program();
     CHECK(program->step_count() == 3);
-    CHECK(program->currentStep() == 0);
+    CHECK(program->current_step() == 0);
     nlohmann::json body = fx.bridge.program();
     CHECK(body["step"] == 0);
     CHECK(body["stepCount"] == 3);
@@ -3163,7 +3163,7 @@ TEST_CASE("Bridge: a slide's build steps reach the remote and the controller", "
 
     // A mark on the thumbnail goes to its step.
     REQUIRE(program->jumpToStep(0, 2));
-    CHECK(program->currentStep() == 2);
+    CHECK(program->current_step() == 2);
     CHECK_FALSE(program->jumpToStep(0, 3));
 }
 

@@ -1019,7 +1019,7 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(facade.freeformLibrary()->commit_freeform_document(lib.freeform, *doc).isEmpty());
                      REQUIRE(facade.library_show().live()->playFreeform(lib.freeform));
                      REQUIRE(facade.library_show().program()->nextSlide());
-                     REQUIRE(facade.library_show().program()->currentStep() == 1);
+                     REQUIRE(facade.library_show().program()->current_step() == 1);
                  }});
     s.push_back({"main_bibles", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.bibles()->selectBible(lib.bible));
