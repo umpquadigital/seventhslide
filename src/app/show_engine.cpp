@@ -304,9 +304,7 @@ std::set<std::string> ShowEngine::live_media() const
         scene::note_frame_media(*frame, urls);
     }
     const auto note = [&](std::string_view subdir, const std::string& name) {
-        if (name.starts_with("/static/")) {
-            urls.insert(name);
-        } else if (auto url = model::static_media_url(subdir, name)) {
+        if (auto url = model::media_ref_url(subdir, name)) {
             urls.insert(std::move(*url));
         }
     };
