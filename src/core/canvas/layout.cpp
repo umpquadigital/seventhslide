@@ -1,18 +1,12 @@
 #include "seventhslide/canvas/layout.hpp"
 
-#include "rotate_internal.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <numeric>
 
 namespace seventhslide::canvas {
 namespace {
-
-[[nodiscard]] bool any_locked(const std::vector<Rect>& rects) noexcept
-{
-    return std::any_of(rects.begin(), rects.end(), [](const Rect& r) { return r.locked; });
-}
 
 [[nodiscard]] Rect with_delta(Rect r, double dx, double dy) noexcept
 {
@@ -55,28 +49,14 @@ Rect aabb(const Rect& rect) noexcept
     if (rect.rotation == 0.0) {
         return rect;
     }
-    const double cx = rect.x + rect.w * 0.5;
-    const double cy = rect.y + rect.h * 0.5;
-    const double xs[4] = {rect.x, rect.x + rect.w, rect.x + rect.w, rect.x};
-    const double ys[4] = {rect.y, rect.y, rect.y + rect.h, rect.y + rect.h};
-    double min_x = cx;
-    double min_y = cy;
-    double max_x = cx;
-    double max_y = cy;
-    for (int i = 0; i < 4; ++i) {
-        double x = xs[i];
-        double y = ys[i];
-        rotate_about(cx, cy, rect.rotation, x, y);
-        min_x = std::min(min_x, x);
-        min_y = std::min(min_y, y);
-        max_x = std::max(max_x, x);
-        max_y = std::max(max_y, y);
-    }
+    const double rad = rect.rotation * (std::numbers::pi / 180.0);
+    const double c = std::abs(std::cos(rad));
+    const double s = std::abs(std::sin(rad));
     Rect out = rect;
-    out.x = min_x;
-    out.y = min_y;
-    out.w = max_x - min_x;
-    out.h = max_y - min_y;
+    out.w = rect.w * c + rect.h * s;
+    out.h = rect.w * s + rect.h * c;
+    out.x = rect.x + (rect.w - out.w) * 0.5;
+    out.y = rect.y + (rect.h - out.h) * 0.5;
     out.rotation = 0;
     return out;
 }
@@ -141,7 +121,7 @@ std::vector<std::string> hit_marquee(const Rect& marquee, const std::vector<Rect
 std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& start, double dx,
                                           double dy, geom::CanvasSize canvas)
 {
-    if (start.empty() || any_locked(start)) {
+    if (start.empty() || std::ranges::any_of(start, &Rect::locked)) {
         return start;
     }
     if (start.size() == 1) {
@@ -194,9 +174,6 @@ SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const Axis
 
 std::vector<Rect> align_rects(std::vector<Rect> rects, Align align, const Rect& frame)
 {
-    if (rects.empty() || any_locked(rects)) {
-        return rects;
-    }
     const Rect relative = rects.size() == 1 ? frame : union_bounds(rects);
     for (Rect& r : rects) {
         const Rect box = aabb(r);
@@ -230,7 +207,7 @@ std::vector<Rect> align_rects(std::vector<Rect> rects, Align align, const Rect& 
 
 std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
 {
-    if (rects.size() < 3 || any_locked(rects)) {
+    if (rects.size() < 3) {
         return rects;
     }
     // The axis the boxes are spread along: a place and a length on it.
@@ -238,9 +215,7 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
     double Rect::*const at = across ? &Rect::x : &Rect::y;
     double Rect::*const length = across ? &Rect::w : &Rect::h;
     std::vector<std::size_t> order(rects.size());
-    for (std::size_t i = 0; i < order.size(); ++i) {
-        order[i] = i;
-    }
+    std::iota(order.begin(), order.end(), std::size_t{0});
     std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         return aabb(rects[a]).*at < aabb(rects[b]).*at;
     });
@@ -251,8 +226,7 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
         span += aabb(rects[order[i]]).*length;
     }
     const double gap_run = (last.*at) - (first.*at + first.*length);
-    const double gap =
-        (order.size() > 1) ? (gap_run - span) / static_cast<double>(order.size() - 1) : 0;
+    const double gap = (gap_run - span) / static_cast<double>(order.size() - 1);
     double cursor = first.*at + first.*length + gap;
     for (std::size_t i = 1; i + 1 < order.size(); ++i) {
         Rect& r = rects[order[i]];
@@ -266,7 +240,7 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
 std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
                               geom::CanvasSize canvas)
 {
-    if (rects.empty() || any_locked(rects) || (dx == 0.0 && dy == 0.0)) {
+    if (dx == 0.0 && dy == 0.0) {
         return rects;
     }
     for (Rect& r : rects) {
@@ -277,20 +251,16 @@ std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
 
 std::vector<Rect> flip_rects(std::vector<Rect> rects, FlipAxis axis)
 {
-    if (rects.empty() || any_locked(rects)) {
-        return rects;
-    }
     const Rect box = union_bounds(rects);
     const double cx = box.x + box.w * 0.5;
     const double cy = box.y + box.h * 0.5;
     for (Rect& r : rects) {
+        r.rotation = -r.rotation;
         if (axis == FlipAxis::Horizontal) {
             r.x = 2.0 * cx - r.x - r.w;
-            r.rotation = -r.rotation;
             r.flip_h = !r.flip_h;
         } else {
             r.y = 2.0 * cy - r.y - r.h;
-            r.rotation = -r.rotation;
             r.flip_v = !r.flip_v;
         }
     }

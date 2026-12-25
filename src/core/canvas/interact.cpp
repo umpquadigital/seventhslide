@@ -1,13 +1,13 @@
 #include "seventhslide/canvas/interact.hpp"
 
 #include "named.hpp"
-#include "rotate_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <iterator>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <utility>
@@ -47,6 +47,21 @@ struct HandleSides {
         break;
     }
     return {};
+}
+
+/// ``(x, y)`` turned ``degrees`` clockwise (y down) about ``(cx, cy)``.
+void rotate_about(double cx, double cy, double degrees, double& x, double& y) noexcept
+{
+    if (degrees == 0.0) {
+        return;
+    }
+    const double rad = degrees * (std::numbers::pi / 180.0);
+    const double c = std::cos(rad);
+    const double s = std::sin(rad);
+    const double dx = x - cx;
+    const double dy = y - cy;
+    x = cx + dx * c - dy * s;
+    y = cy + dx * s + dy * c;
 }
 
 /// Each handle's name; None, the first, is no name and what an unknown one reads as.
