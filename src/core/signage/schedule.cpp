@@ -6,16 +6,6 @@
 #include <QString>
 
 namespace seventhslide::signage {
-namespace {
-
-/// "8 seconds", "1 second".
-[[nodiscard]] std::string seconds(std::int64_t ms)
-{
-    const auto s = ms / 1000;
-    return std::to_string(s) + (s == 1 ? " second" : " seconds");
-}
-
-}  // namespace
 
 std::optional<Pace> pace_of(std::string_view item_type)
 {
@@ -62,8 +52,7 @@ std::string speed_refusal(std::string_view item_type, std::int64_t speed_ms)
         return {};
     }
     if (speed_ms < k_min_speed_ms) {
-        return *pace == Pace::Steps ? "Each step shows for " + seconds(k_min_speed_ms) + " or more."
-                                    : "A time is " + seconds(k_min_speed_ms) + " or more.";
+        return *pace == Pace::Steps ? "Each step shows for 1 second or more." : "A time is 1 second or more.";
     }
     if (speed_ms % 1000 != 0) {
         return "A speed is a whole number of seconds.";

@@ -118,13 +118,13 @@ remote::ThumbResult encode(const QImage& image, bool photographic)
 
 /// ``job`` waiting to be painted and encoded on the server's pool; none when
 /// there is nothing to show.
-remote::PendingThumb pending(PreviewJob job, bool photographic)
+remote::PendingThumb pending(PreviewJob job)
 {
     if (job.image.isNull() && !job.still && !job.lay_out && !job.then) {
         return {};
     }
-    return {[job = std::move(job), photographic] {
-        return encode(finish_preview(job), photographic);
+    return {[job = std::move(job)] {
+        return encode(finish_preview(job), /*photographic=*/false);
     }};
 }
 
@@ -1123,8 +1123,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
         }
         const auto* previews = facade_.library_show().outputPreviews();
         return pending(previews->prepare_output_preview(
-                           output_id, previews->preview_size(output_id, r.width), slide, side),
-                       /*photographic=*/false);
+                           output_id, previews->preview_size(output_id, r.width), slide, side));
     }
 
     if (r.kind == "media") {
@@ -1145,8 +1144,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
         const std::int64_t id =
             WireIds(facade_.open_library().database()).id("freeform_items", r.name);
         return pending(
-            facade_.freeformLibrary()->prepare_library_thumb(id, QSize(r.width, r.width)),
-            /*photographic=*/false);
+            facade_.freeformLibrary()->prepare_library_thumb(id, QSize(r.width, r.width)));
     }
 
     if (r.kind == "web-page") {
