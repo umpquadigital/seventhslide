@@ -1291,9 +1291,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto* library = facade.bibles();
-    // Let the shipped Bibles' copy (none in the tests) settle first.
-    QTest::qWait(50);
-    const int before = library->bibles()->rowCount();
+    REQUIRE(library->bibles()->rowCount() == 0);
 
     // A whole Bible's worth of verses.
     const auto file = dir.path / "big.xml";
@@ -1319,7 +1317,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const auto id = library->importBible(QString::fromStdString(file.string()));
     // Asked: nothing in yet, and the answer comes later.
     CHECK(told.isEmpty());
-    CHECK(library->bibles()->rowCount() == before);
+    CHECK(library->bibles()->rowCount() == 0);
     REQUIRE(seventhslide::test::wait_until([&] { return !told.isEmpty(); }, 60000));
     CHECK(told.front().at(0).toLongLong() == id);
     const auto result = told.front().at(1).toMap();
@@ -1332,14 +1330,14 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     CHECK(facade.open_library().database()->query_int("SELECT COUNT(*) FROM verses WHERE bible_id = "
                                                       + std::to_string(bible_id))
           == 60 * 20 * 25);
-    CHECK(library->bibles()->rowCount() == before + 1);
+    CHECK(library->bibles()->rowCount() == 1);
 
     // A file with no verse says so, and adds nothing.
     const auto empty = dir.path / "empty.xml";
     std::ofstream(empty) << "<XMLBIBLE biblename=\"Empty\"></XMLBIBLE>";
     const auto none = import_bible(*library, QString::fromStdString(empty.string()));
     CHECK(none.contains(QStringLiteral("error")));
-    CHECK(library->bibles()->rowCount() == before + 1);
+    CHECK(library->bibles()->rowCount() == 1);
 }
 
 TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone",
