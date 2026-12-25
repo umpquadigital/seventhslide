@@ -80,7 +80,7 @@ struct OnNetwork {
 
     /// The machine plays with ``player``, when given, and updates as
     /// ``updates`` say; the server sends by itself after ``auto_send``.
-    explicit OnNetwork(machine::IPlayer* player = nullptr, machine::MachineUpdater::Options updates = {},
+    explicit OnNetwork(machine::Player* player = nullptr, machine::MachineUpdater::Options updates = {},
                        link::AutoSender::Waits auto_send = {.settle_ms = 500, .stand_in_ms = 500})
         : host(true, auto_send), founded(link_fixture::put_online(church))
     {

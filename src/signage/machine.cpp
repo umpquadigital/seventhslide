@@ -13,6 +13,7 @@
 #include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/link/sync_settings.hpp"
+#include "seventhslide/machine/player.hpp"
 #include "seventhslide/platform/computer_name.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
