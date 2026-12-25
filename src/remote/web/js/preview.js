@@ -26,7 +26,7 @@ let fadeAsked = null;
 
 /* How long this computer's Fade takes, in ms. */
 function fadeMs() {
-  const kept = state.show.takeFadeMs || 500;
+  const kept = state.show.takeFadeMs;
   if (fadeAsked !== null && fadeAsked !== kept) return fadeAsked;
   fadeAsked = null;
   return kept;

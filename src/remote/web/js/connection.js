@@ -8,7 +8,7 @@ import { $, keepSessionValue, sessionValue, toast } from './dom.js';
 import { dropPendingCursors, focusedStackId, state, syncPendingCursor } from './state.js';
 
 let socket = null;
-// The reconnect waiting to start (dropped sets it), or 0.
+// The reconnect waiting to start (dropped sets it).
 let reconnectTimer = 0;
 let backoff = 1000;
 // The server sends something at least every hello.tickSec seconds. A socket
@@ -28,8 +28,8 @@ let views = null;
 // How long signing in waits for the computer to answer.
 const SIGN_IN_TIMEOUT_MS = 10000;
 
-export async function api(path, options) {
-  const res = await fetch(path, options);
+export async function api(path) {
+  const res = await fetch(path);
   if (res.status === 401) {
     showGate('Session expired. Enter the PIN again.');
     throw new Error('unauthorized');
@@ -54,7 +54,7 @@ export function send(name, args) {
 }
 
 function refusal(error) {
-  return { type: 'ack', ok: false, error };
+  return { ok: false, error };
 }
 
 // A line the page showed ahead of the server, for a command that will not
@@ -75,15 +75,11 @@ function refuseWaiting() {
 // handlers go first, so its closing starts no reconnect of its own.
 function closeSocket() {
   clearTimeout(reconnectTimer);
-  reconnectTimer = 0;
   clearTimeout(silenceTimer);
-  silenceTimer = 0;
   if (!socket) return;
   const old = socket;
   socket = null;
-  old.onopen = null;
-  old.onmessage = null;
-  old.onclose = null;
+  old.onopen = old.onmessage = old.onclose = null;
   old.close();
   refuseWaiting();
 }
@@ -101,7 +97,7 @@ function dropped() {
 function heard() {
   lastHeard = Date.now();
   clearTimeout(silenceTimer);
-  silenceTimer = silentAfter ? setTimeout(dropped, silentAfter) : 0;
+  if (silentAfter) silenceTimer = setTimeout(dropped, silentAfter);
 }
 
 function silent() {
@@ -112,10 +108,8 @@ function silent() {
 function connect() {
   closeSocket();
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const params = new URLSearchParams();
   const tab = focusedStackId() || sessionValue('ss_tab', '');
-  if (tab) params.set('tab', tab);
-  const q = params.toString() ? `?${params}` : '';
+  const q = tab ? `?tab=${encodeURIComponent(tab)}` : '';
   const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws${q}`);
   socket = ws;
 
@@ -130,8 +124,8 @@ function connect() {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg.type === 'hello') {
-      state.boot = msg.boot || '';
-      silentAfter = (Number(msg.tickSec) || 0) * SILENT_TICKS * 1000;
+      state.boot = msg.boot;
+      silentAfter = msg.tickSec * SILENT_TICKS * 1000;
     }
     heard();
     if (msg.type === 'snapshot' || msg.type === 'patch') {
@@ -167,7 +161,6 @@ function connect() {
 // expired, the PIN changed, or the web remote was turned off) is refused
 // however often it retries, so ask for the PIN instead. Otherwise try again.
 async function reconnect() {
-  reconnectTimer = 0;
   let hello = null;
   try {
     hello = await fetch('/api/v1/hello').then((r) => r.json());
@@ -184,8 +177,9 @@ async function reconnect() {
 }
 
 async function acquireWakeLock() {
-  if (!('wakeLock' in navigator)) return;
-  try { await navigator.wakeLock.request('screen'); } catch { /* denied */ }
+  try {
+    await navigator.wakeLock.request('screen');
+  } catch { /* denied, or not offered: over plain http, or by an older browser */ }
 }
 
 function showGate(message) {
