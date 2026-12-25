@@ -8,7 +8,6 @@
 #include <QByteArray>
 #include <QtGlobal>
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -155,13 +154,11 @@ TEST_CASE("ensure_data_dir says no to a folder that cannot be looked at", "[path
 
 TEST_CASE("system Paths resolves a real data dir path", "[paths][system]")
 {
-    Paths paths;
-    const auto dir = paths.data_dir();
-    REQUIRE_FALSE(dir.empty());
-    const bool looks_like_app_data =
-        dir.string().find(std::string{k_app_name}) != std::string::npos
-        || std::getenv(std::string{k_data_dir_env}.c_str()) != nullptr;
-    REQUIRE(looks_like_app_data);
+    const std::string data_dir(k_data_dir_env);
+    const SetVariable none(data_dir.c_str(), "");
+    const auto dir = Paths().data_dir();
+    REQUIRE(dir.is_absolute());
+    REQUIRE(dir.filename() == std::string{k_app_name});
 }
 
 TEST_CASE("A variable set to nothing counts as not set", "[paths][system]")

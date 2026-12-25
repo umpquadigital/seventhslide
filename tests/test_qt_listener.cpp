@@ -1,10 +1,9 @@
 // Deletes the objects a test case queued with deleteLater when that test case
 // ends.
 //
-// The test application lives for the whole process and is never destroyed, so
-// a delete still queued at the end of a test case would otherwise run during a
-// later test case, or from the exit handlers once Qt's own globals are torn
-// down (where QML popups crash). Delivering it here means it runs at the same
+// One application serves every test case and goes only after the last
+// (test_main.cpp), so a delete still queued at the end of a test case would
+// otherwise run during a later one. Delivering it here means it runs at the same
 // point whether ctest runs the test case alone or the whole suite runs in one
 // process, and any problem it causes shows up in the test case that queued it.
 
