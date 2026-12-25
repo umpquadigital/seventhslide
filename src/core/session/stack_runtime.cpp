@@ -20,20 +20,8 @@
 namespace seventhslide::session {
 namespace {
 
-/// A number no other build, and no other arrival, has.
+/// A number no other build, arrival, media instance or web tab has.
 [[nodiscard]] std::uint64_t next_id() noexcept
-{
-    static std::atomic<std::uint64_t> counter{0};
-    return ++counter;
-}
-
-[[nodiscard]] std::uint64_t next_media_instance() noexcept
-{
-    static std::atomic<std::uint64_t> counter{0};
-    return ++counter;
-}
-
-[[nodiscard]] std::uint64_t next_web_tab() noexcept
 {
     static std::atomic<std::uint64_t> counter{0};
     return ++counter;
@@ -165,8 +153,7 @@ void StackRuntime::load_web_from_media(const ReplacedPage& replaced)
     // an image whose file is gone does; it names no renderer. The same page
     // sent again in place of itself stays in its tab, as it was.
     if (!web.url.empty()) {
-        web_tab_ = replaced.tab != 0 && replaced.page == page_of(web) ? replaced.tab
-                                                                       : next_web_tab();
+        web_tab_ = replaced.tab != 0 && replaced.page == page_of(web) ? replaced.tab : next_id();
         web.source = scene::web_tab_key(web_tab_);
     }
     scene_extras_.web = std::move(web);
@@ -180,16 +167,6 @@ void StackRuntime::load_live_from_media()
     // (black), and names no receiver.
     live.source = model::live_source_key(source);
     scene_extras_.live = std::move(live);
-}
-
-bool StackRuntime::live_source_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Live;
-}
-
-bool StackRuntime::web_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Web;
 }
 
 void StackRuntime::clear_playback()
@@ -216,7 +193,7 @@ void StackRuntime::load_playback_from_media()
     p.is_playing = p.autoplay_intent && !p.filename.empty();
     p.position_sec = 0.0;
     if (!p.filename.empty()) {
-        p.instance = next_media_instance();
+        p.instance = next_id();
     }
     playback_ = std::move(p);
     sync_video_scene_extras();
@@ -250,16 +227,6 @@ void StackRuntime::sync_video_scene_extras()
     }
     media.loop = playback_.loop;
     scene_extras_.video = std::move(media);
-}
-
-bool StackRuntime::video_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Video;
-}
-
-bool StackRuntime::audio_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Audio;
 }
 
 bool StackRuntime::has_transport() const noexcept
@@ -623,21 +590,6 @@ void StackRuntime::sync_values(const StackBuildContext& ctx)
     } else {
         scene_extras_.values.clear();
     }
-}
-
-bool StackRuntime::bible_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Bible;
-}
-
-bool StackRuntime::freeform_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Freeform;
-}
-
-bool StackRuntime::image_mode_active() const noexcept
-{
-    return scene_mode_for_frames() == scene::SceneMode::Image;
 }
 
 bool StackRuntime::set_image_index(int index)

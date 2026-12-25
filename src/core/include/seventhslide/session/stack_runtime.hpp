@@ -204,11 +204,11 @@ public:
     /// changed, keeping the line cursor (clamped to the new line count).
     void refresh(const StackBuildContext& ctx);
 
-    [[nodiscard]] bool image_mode_active() const noexcept;
+    [[nodiscard]] bool image_mode_active() const noexcept { return kind_ == model::ContentKind::Image; }
     /// A video is live: there is a picture to preview.
-    [[nodiscard]] bool video_mode_active() const noexcept;
+    [[nodiscard]] bool video_mode_active() const noexcept { return kind_ == model::ContentKind::Video; }
     /// Audio is live: sound only.
-    [[nodiscard]] bool audio_mode_active() const noexcept;
+    [[nodiscard]] bool audio_mode_active() const noexcept { return kind_ == model::ContentKind::Audio; }
     /// Video or audio is live, so the transport below drives it.
     [[nodiscard]] bool has_transport() const noexcept;
     /// The live file is playing. Asks the player when it has the file, so a
@@ -220,11 +220,11 @@ public:
     [[nodiscard]] double media_position_sec() const noexcept;
     [[nodiscard]] double media_duration_sec() const noexcept;
     /// A web page is live: its frames come from the app's renderer.
-    [[nodiscard]] bool web_mode_active() const noexcept;
+    [[nodiscard]] bool web_mode_active() const noexcept { return kind_ == model::ContentKind::Web; }
     /// A live source (a camera) is live: its frames come from its receiver.
-    [[nodiscard]] bool live_source_active() const noexcept;
-    [[nodiscard]] bool bible_mode_active() const noexcept;
-    [[nodiscard]] bool freeform_mode_active() const noexcept;
+    [[nodiscard]] bool live_source_active() const noexcept { return kind_ == model::ContentKind::Live; }
+    [[nodiscard]] bool bible_mode_active() const noexcept { return kind_ == model::ContentKind::Bible; }
+    [[nodiscard]] bool freeform_mode_active() const noexcept { return kind_ == model::ContentKind::Freeform; }
 
     [[nodiscard]] bool set_image_index(int index);
     [[nodiscard]] bool next_slide();
