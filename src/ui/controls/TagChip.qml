@@ -2,15 +2,14 @@ import QtQuick
 import SeventhSlide
 
 // A tag someone typed - a service tag, a song topic, a theme tag: a small grey
-// chip. With ``removable`` it ends in an ×, which emits ``removeClicked``.
+// chip that ends in an ×, which emits ``removeClicked``.
 // (What the app reports - TODAY, IN USE, OFF - is a StatusBadge instead.)
 Rectangle {
     id: chip
     property string text: ""
-    property bool removable: false
     signal removeClicked()
 
-    implicitWidth: label.implicitWidth + (chip.removable ? 7 + 17 : 14)
+    implicitWidth: label.implicitWidth + 24
     implicitHeight: 20
     radius: Style.radiusSmall
     color: Style.tagBg
@@ -25,7 +24,6 @@ Rectangle {
         font.pixelSize: Style.fontSmall
     }
     Image {
-        visible: chip.removable
         anchors.right: parent.right
         anchors.rightMargin: 4
         anchors.verticalCenter: parent.verticalCenter

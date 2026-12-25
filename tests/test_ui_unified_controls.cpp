@@ -96,7 +96,7 @@ Window {
         }
         Row {
             spacing: 6
-            Ui.TagChip { text: "Sabbath"; removable: true }
+            Ui.TagChip { text: "Sabbath" }
             Ui.StatusBadge { text: "In use"; tone: "blue" }
             Ui.SearchField { width: 180 }
             Ui.SegmentedControl { options: ["Guided", "XML"] }

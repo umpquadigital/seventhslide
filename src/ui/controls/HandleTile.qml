@@ -10,7 +10,6 @@ Rectangle {
     /// A glyph URL to draw, or none.
     property string iconSource: ""
     property bool draggable: false
-    readonly property bool hovered: hover.hovered
 
     implicitWidth: Style.tileSize
     implicitHeight: Style.tileSize
@@ -21,7 +20,6 @@ Rectangle {
     HoverHandler {
         id: hover
         enabled: tile.draggable
-        cursorShape: Qt.OpenHandCursor
     }
     Image {
         visible: tile.iconSource.length > 0

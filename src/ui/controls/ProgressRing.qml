@@ -7,7 +7,6 @@ Canvas {
     id: ring
 
     property real value: 0
-    property real lineWidth: 2
     property color track: Style.controlEdge
 
     implicitWidth: 13
@@ -15,18 +14,14 @@ Canvas {
 
     onValueChanged: ring.requestPaint()
     onTrackChanged: ring.requestPaint()
-    onWidthChanged: ring.requestPaint()
-    onHeightChanged: ring.requestPaint()
 
     onPaint: {
         const ctx = ring.getContext("2d")
         ctx.reset()
-        const r = Math.min(ring.width, ring.height) / 2 - ring.lineWidth / 2
-        if (r <= 0)
-            return
+        const r = Math.min(ring.width, ring.height) / 2 - 1
         const cx = ring.width / 2
         const cy = ring.height / 2
-        ctx.lineWidth = ring.lineWidth
+        ctx.lineWidth = 2
         ctx.strokeStyle = ring.track
         ctx.beginPath()
         ctx.arc(cx, cy, r, 0, 2 * Math.PI)

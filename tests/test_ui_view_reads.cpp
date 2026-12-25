@@ -1003,10 +1003,8 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     CHECK(state->property("canOpen").toBool());
 
     // A chip's × drops its tag, back into the list, the menu staying open.
-    QQuickItem* chipText = visible_text_under(chips, QStringLiteral("Easter"));
-    REQUIRE(chipText != nullptr);
-    // The chip, by its own ``text``, or the label in it.
-    QQuickItem* chip = chipText->property("removable").isValid() ? chipText : chipText->parentItem();
+    QQuickItem* chip = visible_text_under(chips, QStringLiteral("Easter"));
+    REQUIRE(chip != nullptr);
     click(ui.window(), point_in(chip, [](QSizeF s) { return QPointF(s.width() - 9, s.height() / 2); }));
     REQUIRE(wait_until(
         [&] {

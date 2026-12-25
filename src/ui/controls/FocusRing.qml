@@ -16,12 +16,11 @@ import "../js/ListKeys.js" as ListKeys
 Rectangle {
     id: ring
 
-    property Item control: parent
     /// The outline's ink; a filled control gives one that stands out on it.
     property color ink: Style.focusEdge
     /// Only Space presses; Return goes on to the window (a list's row).
     property bool spaceOnly: false
-    readonly property bool shown: !!ring.control && ring.control.activeFocus && !Modals.keysLive
+    readonly property bool shown: !!ring.parent && ring.parent.activeFocus && !Modals.keysLive
     signal pressed()
 
     /// The key that presses went down here.
@@ -43,7 +42,7 @@ Rectangle {
     onShownChanged: {
         ring._held = false
         if (ring.shown)
-            InSight.bring(ring.control)
+            InSight.bring(ring.parent)
     }
 
     Keys.onPressed: function (event) {

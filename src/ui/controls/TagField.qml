@@ -57,7 +57,6 @@ Rectangle {
                 required property string modelData
                 required property int index
                 text: modelData
-                removable: true
                 onRemoveClicked: field.removed(index)
             }
         }

@@ -6,9 +6,6 @@ import SeventhSlide
 // case, near the left edge) and tools on the right, and under it the content
 // (whatever is declared inside) in a ColumnLayout, sized with Layout.* as in
 // any column. ``ruleLeft`` draws the line between it and the pane before.
-//
-// A header that starts with a control instead of a title sets ``title: ""``
-// and puts it in ``leading``.
 Item {
     id: pane
     property string title: ""
@@ -18,8 +15,6 @@ Item {
     /// Title ink: Style.textCaption while another column has the focus.
     property color titleInk: Style.textSoft
     property bool ruleLeft: false
-    /// Controls at the header's left, instead of a title.
-    property alias leading: leadingRow.data
     /// Controls at the header's right.
     property alias tools: toolRow.data
     default property alias content: body.data
@@ -55,18 +50,12 @@ Item {
             }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: pane.title.length ? 10 : 8
+                anchors.leftMargin: 10
                 anchors.rightMargin: 8
                 spacing: 6
 
-                Row {
-                    id: leadingRow
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 6
-                    visible: children.length > 0
-                }
                 Image {
-                    visible: pane.iconSource.length > 0 && pane.title.length > 0
+                    visible: pane.iconSource.length > 0
                     Layout.preferredWidth: 14
                     Layout.preferredHeight: 14
                     Layout.alignment: Qt.AlignVCenter
@@ -74,17 +63,12 @@ Item {
                     sourceSize: Qt.size(14, 14)
                 }
                 Text {
-                    visible: pane.title.length > 0
                     Layout.fillWidth: true
                     text: pane.title
                     color: pane.titleInk
                     font.pixelSize: Style.fontBody
                     font.bold: true
                     elide: Text.ElideRight
-                }
-                Item {
-                    visible: pane.title.length === 0
-                    Layout.fillWidth: true
                 }
                 Row {
                     id: toolRow

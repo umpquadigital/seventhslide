@@ -1291,7 +1291,7 @@ Window {
                 sorted: true
                 onClicked: ++clicks
             }
-            Ui.TagChip { objectName: "chip"; text: "easter"; removable: true }
+            Ui.TagChip { objectName: "chip"; text: "easter" }
             Ui.PanelTabStrip {
                 objectName: "strip"
                 titles: ["Songs", "Bibles"]
