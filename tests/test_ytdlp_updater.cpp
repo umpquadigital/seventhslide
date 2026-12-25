@@ -27,7 +27,6 @@
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <tuple>
 
@@ -38,6 +37,7 @@ using seventhslide::crypto::sha256_hex;
 using seventhslide::platform::ToolSource;
 using seventhslide::test::read_file;
 using seventhslide::test::tool_platform;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -53,13 +53,12 @@ std::string release_asset()
 /// build's own digest by default) beside another build's.
 void publish(const fs::path& release, const std::string& build, std::string listed = {})
 {
-    fs::create_directories(release);
-    std::ofstream{release / release_asset(), std::ios::binary} << build;
+    write_file(release / release_asset(), build);
     if (listed.empty()) {
         listed = sha256_hex(build);
     }
-    std::ofstream{release / "SHA2-256SUMS"} << sha256_hex("other") << "  yt-dlp_other\n"
-                                            << listed << "  " << release_asset() << "\n";
+    write_file(release / "SHA2-256SUMS",
+               sha256_hex("other") + "  yt-dlp_other\n" + listed + "  " + release_asset() + "\n");
 }
 
 struct Fixture {
@@ -222,8 +221,7 @@ TEST_CASE("A release with no build for this computer, or none at all, says so",
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("Could not reach")));
 
-    fs::create_directories(f.tmp.path / "release");
-    std::ofstream{f.tmp.path / "release" / "SHA2-256SUMS"} << sha256_hex("x") << "  yt-dlp_other\n";
+    write_file(f.tmp.path / "release" / "SHA2-256SUMS", sha256_hex("x") + "  yt-dlp_other\n");
     std::tie(ok, message) = f.update();
     CHECK_FALSE(ok);
     CHECK(message.contains(QString::fromStdString(release_asset())));

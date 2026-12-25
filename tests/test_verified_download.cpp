@@ -20,7 +20,6 @@
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <utility>
 
@@ -28,6 +27,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::VerifiedDownload;
 using Outcome = VerifiedDownload::Outcome;
 using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
@@ -44,8 +44,7 @@ struct Fixture {
     /// ``content`` served as ``name``.
     void serve(const std::string& name, const std::string& content)
     {
-        fs::create_directories(tmp.path / "served");
-        std::ofstream{tmp.path / "served" / name, std::ios::binary} << content;
+        write_file(tmp.path / "served" / name, content);
     }
 
     /// A download of ``name`` into ``kept/`` that expects ``digest``.
@@ -81,9 +80,7 @@ TEST_CASE("A download that matches its digest replaces the file", "[app][verifie
 {
     Fixture f;
     f.serve("tool", "new build");
-    {
-        std::ofstream{f.tmp.path / "kept" / "tool"} << "old build";
-    }
+    write_file(f.tmp.path / "kept" / "tool", "old build");
     VerifiedDownload download(f.network, f.spec("tool", seventhslide::crypto::sha256_hex("new build")));
     CHECK(f.run(download).first == Outcome::saved);
     CHECK(read_file(f.tmp.path / "kept" / "tool") == "new build");
@@ -95,9 +92,7 @@ TEST_CASE("A download with another digest, or longer than allowed, is not kept",
 {
     Fixture f;
     f.serve("tool", "not the build");
-    {
-        std::ofstream{f.tmp.path / "kept" / "tool"} << "old build";
-    }
+    write_file(f.tmp.path / "kept" / "tool", "old build");
     VerifiedDownload other(f.network, f.spec("tool", seventhslide::crypto::sha256_hex("the build")));
     CHECK(f.run(other).first == Outcome::mismatch);
 
@@ -114,9 +109,7 @@ TEST_CASE("A download over HTTP is stopped as soon as it is longer than allowed"
           "[app][verified-download]")
 {
     Fixture f;
-    {
-        std::ofstream{f.tmp.path / "kept" / "tool"} << "old build";
-    }
+    write_file(f.tmp.path / "kept" / "tool", "old build");
     // The rest never comes: only stopping it ends it in time.
     seventhslide::test::HttpStub server(
         "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nnot the build");
