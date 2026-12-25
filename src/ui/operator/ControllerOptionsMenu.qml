@@ -106,7 +106,7 @@ AppMenu {
             onTriggered: {
                 ctrlMenu.close()
                 // The stack the Controller shows, and no other.
-                if (ctrlMenu.column.show && ctrlMenu.column.focusedEntry)
+                if (ctrlMenu.column.focusedEntry)
                     ctrlMenu.column.show.stacks.clearStack(ctrlMenu.column.focusedEntry.id)
             }
         }
@@ -116,8 +116,7 @@ AppMenu {
             danger: true
             onTriggered: {
                 ctrlMenu.close()
-                if (ctrlMenu.column.show)
-                    ctrlMenu.column.show.stacks.clearAllStacks()
+                ctrlMenu.column.show.stacks.clearAllStacks()
             }
         }
     }

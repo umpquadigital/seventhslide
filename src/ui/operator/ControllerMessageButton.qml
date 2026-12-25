@@ -9,13 +9,12 @@ AppButton {
     id: root
     /// The show whose message it is.
     required property ShowConsole show
-    readonly property string up: root.show ? root.show.live.message : ""
+    readonly property string up: root.show.live.message
 
     size: "compact"
     hint: qsTr("Message")
     icon: "message"
     toggled: menu.visible || root.up.length > 0
-    enabled: !!root.show
     onClicked: menu.toggle()
 
     AppMenu {
@@ -27,8 +26,7 @@ AppButton {
         property string draft: ""
 
         function send(text) {
-            if (root.show)
-                root.show.live.sendMessage(text)
+            root.show.live.sendMessage(text)
             menu.close()
         }
 

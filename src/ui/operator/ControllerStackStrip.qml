@@ -21,7 +21,7 @@ Item {
     readonly property int moreWidth: 78
     /// Longest name a tab shows before eliding.
     readonly property int nameCap: 132
-    readonly property var stacks: stripWrap.column.show ? stripWrap.column.show.stacks.occupied : []
+    readonly property var stacks: stripWrap.column.show.stacks.occupied
     /// The stack whose tab a drag is over, lit as where it would drop; "" for none.
     property string dropHoverId: ""
 
@@ -71,9 +71,8 @@ Item {
 
     /// Stacks behind "+N more", in stack order.
     readonly property var overflow: stripWrap.stacks.slice(stripWrap.shownCount)
-    readonly property var focusedOverflow: stripWrap.column.show
-            ? Stacks.findById(stripWrap.overflow, stripWrap.column.show.stacks.focusedId)
-            : null
+    readonly property var focusedOverflow:
+        Stacks.findById(stripWrap.overflow, stripWrap.column.show.stacks.focusedId)
     readonly property bool overflowAdvancing:
         stripWrap.overflow.some(stack => stripWrap.column.advancingStackIds.indexOf(stack.id) >= 0)
 
@@ -125,8 +124,7 @@ Item {
                 id: stackTab
                 required property var modelData
                 required property int index
-                readonly property bool active: !!(stripWrap.column.show
-                        && stripWrap.column.show.stacks.focusedId === modelData.id)
+                readonly property bool active: stripWrap.column.show.stacks.focusedId === modelData.id
                 readonly property bool hovered: tabPress.containsMouse
                 /// A dragged row would drop here.
                 readonly property bool dropTarget: stripWrap.dropHoverId === modelData.id
@@ -224,8 +222,6 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
                     onClicked: function (mouse) {
-                        if (!stripWrap.column.show)
-                            return
                         stripWrap.column.interacted()
                         if (mouse.button === Qt.MiddleButton
                                 || (mouse.modifiers & Qt.ShiftModifier))
@@ -330,8 +326,7 @@ Item {
                         id: overflowRow
                         required property var modelData
                         label: Stacks.displayName(overflowRow.modelData)
-                        chosen: !!stripWrap.column.show
-                                && stripWrap.column.show.stacks.focusedId === overflowRow.modelData.id
+                        chosen: stripWrap.column.show.stacks.focusedId === overflowRow.modelData.id
                         advancing: stripWrap.column.advancingStackIds.indexOf(overflowRow.modelData.id) >= 0
                         blank: !!overflowRow.modelData.blank
                         frozen: !!overflowRow.modelData.frozen
@@ -340,8 +335,6 @@ Item {
                                                      overflowRow.glyphInk, 2)
                         onClicked: {
                             moreMenu.close()
-                            if (!stripWrap.column.show)
-                                return
                             stripWrap.column.interacted()
                             stripWrap.column.show.stacks.focusedId = overflowRow.modelData.id
                         }
