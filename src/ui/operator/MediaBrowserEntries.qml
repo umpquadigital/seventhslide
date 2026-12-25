@@ -21,10 +21,7 @@ LibraryTab {
     property bool web: false
 
     searchPlaceholder: root.kindText.searchPlaceholder
-    onSearchChanged: {
-        if (root.library)
-            root.library.setSearch(root.search)
-    }
+    onSearchChanged: root.library.setSearch(root.search)
 
     /// Files, folders and items selected (not the ".." row).
     readonly property int selectedEntryCount: root.selectedFilenames.length
@@ -84,8 +81,7 @@ LibraryTab {
     /// Rows are items of a library keyed by id (Freeform, web pages), not files.
     readonly property bool isItemLibrary: root.freeform || root.web
     /// The library listed: its browser, folders and items.
-    readonly property FolderLibrary library: !root.session ? null
-                                 : root.isWeb ? root.session.webLibrary
+    readonly property FolderLibrary library: root.isWeb ? root.session.webLibrary
                                  : root.isFreeform ? root.session.freeformLibrary
                                  : root.session.media.library(root.kind)
 
@@ -95,10 +91,10 @@ LibraryTab {
                                                     : root.isImage ? "image" : root.isVideo ? "video"
                                                     : "audio").browser
 
-    readonly property var browserModel: root.library ? root.library.browser : null
-    readonly property var currentFolderId: root.library ? root.library.folderId : -1
+    readonly property var browserModel: root.library.browser
+    readonly property var currentFolderId: root.library.folderId
     readonly property bool atRoot: root.currentFolderId < 0
-    readonly property bool iconsMode: root.session && root.session.media.mediaViewMode === "icons"
+    readonly property bool iconsMode: root.session.media.mediaViewMode === "icons"
 
     function clearSelection() {
         root.selectedParent = false
@@ -107,7 +103,7 @@ LibraryTab {
 
     function browserEntry(row) {
         const model = root.browserModel
-        if (!model || row < 0 || row >= model.rowCount())
+        if (row < 0 || row >= model.rowCount())
             return null
         const ix = model.index(row, 0)
         return {
@@ -187,7 +183,7 @@ LibraryTab {
     }
 
     function enterFolder(id) {
-        if (!root.library || id < 0)
+        if (id < 0)
             return
         root.library.setFolder(id)
         root.clearSelection()
@@ -217,7 +213,7 @@ LibraryTab {
     }
 
     function goUp() {
-        if (!root.library || root.atRoot)
+        if (root.atRoot)
             return
         root.library.folderUp()
         root.clearSelection()
@@ -232,7 +228,7 @@ LibraryTab {
             return
         }
         if (kind === "folder") {
-            if (shiftHeld && root.isImage && root.session) {
+            if (shiftHeld && root.isImage) {
                 root.show.live.playImageFolder(entryId, 0)
                 return
             }
@@ -257,8 +253,6 @@ LibraryTab {
     }
 
     function toggleView() {
-        if (!root.session)
-            return
         root.session.media.mediaViewMode = root.iconsMode ? "list" : "icons"
     }
 
@@ -273,7 +267,7 @@ LibraryTab {
     /// (``MediaController::arrival``); empty for what is, and for the item
     /// libraries.
     function arrivalOf(filename) {
-        if (!root.session || root.isItemLibrary || !filename || !filename.length)
+        if (root.isItemLibrary || !filename || !filename.length)
             return ({})
         return root.session.media.arrival(root.kind, filename, root.session.media.arrivalsRevision)
     }

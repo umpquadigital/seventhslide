@@ -20,7 +20,7 @@ LibraryTab {
     // Streams and device specific sources are added by hand, and forgotten
     // here (a stream edited too); found sources come and go by themselves.
     offersCreate: true
-    readonly property bool signage: !!root.session && root.session.liveLibrary.signage
+    readonly property bool signage: root.session.liveLibrary.signage
     createChoices: root.signage
                    ? [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" },
                       { id: "deviceSpecific", label: qsTr("Device-specific live…"), icon: "tv" }]
@@ -35,14 +35,14 @@ LibraryTab {
     canEdit: root.streamSelected
     canDelete: root.streamSelected || root.deviceSpecificSelected
 
-    readonly property var found: root.session ? root.session.liveLibrary.sources : []
-    readonly property string unavailable: root.session ? root.session.liveLibrary.unavailable : ""
+    readonly property var found: root.session.liveLibrary.sources
+    readonly property string unavailable: root.session.liveLibrary.unavailable
 
     marqueeSelection: root.selection
 
     /// The sources selected, by key, and the one last picked.
     readonly property ListSelection selection: ListSelection {
-        model: root.session ? root.session.liveLibrary.rows : null
+        model: root.session.liveLibrary.rows
         keyRole: LiveSourceListModel.KeyRole
         rowOrder: true
         view: list
@@ -65,17 +65,15 @@ LibraryTab {
 
     // The search is the live library's, which lists what it matches.
     Binding {
-        target: root.session ? root.session.liveLibrary : null
+        target: root.session.liveLibrary
         property: "search"
         value: root.search
-        when: !!root.session
     }
     // The network is looked at while the tab shows.
     Binding {
-        target: root.session ? root.session.liveLibrary : null
+        target: root.session.liveLibrary
         property: "searching"
         value: root.current
-        when: !!root.session
     }
 
     /// Source ``key`` as found, or null.
@@ -98,7 +96,7 @@ LibraryTab {
     /// ``live`` (Shift+double-click).
     function play(key, live) {
         const source = root.sourceOf(key)
-        if (root.session && source)
+        if (source)
             root.show.live.playLiveSource(source.kind, root.callName(source), !!live)
     }
 
@@ -152,7 +150,7 @@ LibraryTab {
     }
 
     function deleteSelected() {
-        if (!(root.streamSelected || root.deviceSpecificSelected) || !root.session)
+        if (!(root.streamSelected || root.deviceSpecificSelected))
             return ""
         const err = root.deviceSpecificSelected
                 ? root.session.liveLibrary.deleteDeviceSpecific(root.selectedName)
@@ -204,7 +202,7 @@ LibraryTab {
         anchors.fill: parent
         libraryTab: root
         selection: root.selection
-        model: root.session ? root.session.liveLibrary.rows : null
+        model: root.session.liveLibrary.rows
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: root.search.trim().length > 0 ? "" : qsTr("No live sources found")
         emptyHint: root.unavailable
