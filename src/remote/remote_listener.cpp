@@ -153,13 +153,6 @@ Listener::Listener(const Limits& limits,
     setProxy(QNetworkProxy::NoProxy);
 }
 
-Listener::~Listener()
-{
-    // QTcpServer's own destructor deletes the connections not yet taken;
-    // their guards find the state they share.
-    close();
-}
-
 void Listener::hand_over(const QHostAddress& address, quint16 port)
 {
     if (Guard* g = state_->find(address, port)) {

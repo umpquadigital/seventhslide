@@ -30,10 +30,10 @@ public:
         /// most closes that one's oldest; otherwise it is closed itself.
         int connections = 64;
         int connections_per_address = 16;
-        /// Bytes a connection may send that are not yet answered. The
-        /// largest request the remote takes is a sign-in, 64 KiB at most.
-        /// Past this the connection is not read from, and its time runs
-        /// out.
+        /// Bytes a connection may send that are not yet answered: more than
+        /// one request's, whose body is ``protocol::k_max_client_message``
+        /// at most. Past this the connection is not read from, and its time
+        /// runs out.
         qint64 request_bytes = 256 * 1024;
         /// How long a connection has to send a whole request, from when it
         /// opens and from each answer: a connection that sends nothing, or
@@ -47,7 +47,6 @@ public:
     Listener(const Limits& limits,
              std::function<bool(const QHostAddress&)> admits,
              QObject* parent = nullptr);
-    ~Listener() override;
 
     /// The connection from ``address`` and ``port`` is now a WebSocket: no
     /// longer an HTTP connection, and out of time no more.
