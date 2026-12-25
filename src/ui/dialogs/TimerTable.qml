@@ -262,14 +262,9 @@ Item {
                     // By number: a row keeps its fields, and the keys in one,
                     // while what they hold changes.
                     model: table.rows.length
-
-                    EmptyListNote {
-                        visible: table.rows.length === 0
-                        width: list.width - list.rightMargin
-                        title: qsTr("No timers yet")
-                        hint: table.ofService ? qsTr("A clock can count down to the service’s start without one.")
-                                              : ""
-                    }
+                    emptyTitle: qsTr("No timers yet")
+                    emptyHint: table.ofService ? qsTr("A clock can count down to the service’s start without one.")
+                                               : ""
 
                     delegate: TableRow {
                         id: row
