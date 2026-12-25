@@ -138,8 +138,7 @@ TEST_CASE("QtTextMeasurer measures with a font file the index names", "[layout][
     FontRegistry fonts;
     seventhslide::fonts::FontIndex index;
     index["testdemo"] = {
-        {.subfamily = "Regular",
-         .path = seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")},
+        {.path = seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")},
     };
     fonts.set_library_fonts(std::move(index));
 
@@ -295,7 +294,7 @@ TEST_CASE("Text never takes a face of the family's name from the system", "[layo
 
     FontRegistry fonts;
     seventhslide::fonts::FontIndex library;
-    library["open sans"] = {{.subfamily = "Regular", .path = shipped / "OpenSans-Regular.ttf"}};
+    library["open sans"] = {{.path = shipped / "OpenSans-Regular.ttf"}};
     fonts.set_library_fonts(library);
     fonts.set_stand_in_family("Open Sans");
     seventhslide::layout::QtFontFaces faces(fonts);

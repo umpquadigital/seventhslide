@@ -25,6 +25,7 @@
 #include <iterator>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -399,9 +400,17 @@ TEST_CASE("What is shipped is known by its folders and file names alone", "[font
     REQUIRE(bold_italic != nullptr);
     CHECK(bold_italic->path.string() == ":/bundled_fonts/Open Sans/OpenSans-BoldItalic.ttf");
     CHECK(QFile::exists(QString::fromStdString(bold_italic->path.string())));
-    const auto* regular = seventhslide::fonts::index_match(index, "open sans", false, false);
-    REQUIRE(regular != nullptr);
-    CHECK(regular->subfamily == "Regular");
+    for (const auto& [bold, italic, name] : {std::tuple{false, false, "OpenSans-Regular.ttf"},
+                                             std::tuple{true, false, "OpenSans-Bold.ttf"},
+                                             std::tuple{false, true, "OpenSans-Italic.ttf"},
+                                             std::tuple{true, true, "OpenSans-BoldItalic.ttf"}}) {
+        CAPTURE(name);
+        const auto* face = seventhslide::fonts::index_match(index, "open sans", bold, italic);
+        REQUIRE(face != nullptr);
+        CHECK(face->path.filename() == name);
+        CHECK(face->bold == bold);
+        CHECK(face->italic == italic);
+    }
 }
 
 TEST_CASE("A library's faces are what text can show, and no name reaches outside", "[fonts][app]")

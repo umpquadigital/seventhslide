@@ -89,7 +89,7 @@ bool store_tile(const fs::path& root, std::int64_t id, std::string_view key,
 FontIndex one_family(const std::string& family, const fs::path& path)
 {
     FontIndex index;
-    index[family] = {{.subfamily = "Regular", .path = path}};
+    index[family] = {{.path = path}};
     return index;
 }
 
