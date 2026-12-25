@@ -447,9 +447,8 @@ QtObject {
         return !!state.sel[key]
     }
     function superOn() {
-        if (state.textEditing)
-            return (state.caretStyle.baselineRise || 0) > 0
-        return false
+        return state.textEditing ? (state.caretStyle.baselineRise || 0) > 0
+                                 : !!(state.edit && state.edit.objects.selectionSuperscript)
     }
     function fontSizeShown() {
         if (state.textEditing && state.editSelEnd > state.editSelStart)

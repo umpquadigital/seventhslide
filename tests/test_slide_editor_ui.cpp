@@ -214,6 +214,14 @@ struct EditorWindow {
         return out.toBool();
     }
 
+    /// Whether the ribbon shows superscript as on.
+    [[nodiscard]] bool super_shown() const
+    {
+        QVariant out;
+        REQUIRE(QMetaObject::invokeMethod(state, "superOn", Q_RETURN_ARG(QVariant, out)));
+        return out.toBool();
+    }
+
     /// Wait until the window is on screen: the window.
     QQuickWindow* exposed() const
     {
@@ -3580,6 +3588,70 @@ TEST_CASE("Superscript takes a linked box whose line starts with chords alone", 
     CHECK(box->cue_overlays.contains("c1"));
     CHECK(box->cue_overlays.contains("c3"));
     CHECK(w.edit()->freeform_editor().document().cues == doc.cues);
+}
+
+// The ribbon's button lights for the box as a whole, as B, I and U do: when every
+// word is superscript. A press then takes it off again.
+TEST_CASE("Superscript goes on and off a box whose text is not open", "[ui][slide-editor]")
+{
+    EditorWindow w;
+
+    SECTION("a Freeform text box")
+    {
+        w.open_freeform("Card");
+        const auto box = w.add_text(QStringLiteral("Welcome\n\nhome"));
+        const auto lit = [&w] {
+            return w.control("ribbonTypeStrip")->property("items").toList().at(3).toMap().value(QStringLiteral("on")).toBool();
+        };
+        CHECK_FALSE(lit());
+        w.strip("ribbonTypeStrip", "super");
+        CHECK(lit());
+        w.strip("ribbonTypeStrip", "super");
+        CHECK_FALSE(lit());
+        CHECK(w.canvas_object(box).value(QStringLiteral("text")).toString() == QStringLiteral("Welcome\n\nhome"));
+
+        // One word is not the box.
+        REQUIRE(w.objects()->setText(box, QStringLiteral("<sup>1</sup> In the beginning"), false, false, false)
+                    .isEmpty());
+        CHECK_FALSE(w.super_shown());
+        // Nor is a box with no words.
+        REQUIRE(w.objects()->setText(box, QString(), false, false, false).isEmpty());
+        CHECK_FALSE(w.super_shown());
+        w.objects()->clearSelection();
+        CHECK_FALSE(w.super_shown());
+    }
+    SECTION("a theme's text box")
+    {
+        w.open_theme("song");
+        w.add_text(QStringLiteral("Welcome"));
+        w.strip("ribbonTypeStrip", "super");
+        CHECK(w.super_shown());
+        w.strip("ribbonTypeStrip", "super");
+        CHECK_FALSE(w.super_shown());
+        CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("Welcome"));
+    }
+    SECTION("a linked box: its slide's own cues, not the lines still to come")
+    {
+        auto doc = seventhslide::test::linked_doc({"Amazing", "grace", "How sweet", "Next"}, {0, 0, 0, 1});
+        doc.decks.front().cue_flow = {{.id = "c2", .runs_on = true}};
+        doc.decks.front().slides.front().objects.front().show_upcoming = true;
+        w.open_document(doc);
+        CHECK_FALSE(w.super_shown());
+        w.strip("ribbonTypeStrip", "super");
+        CHECK(w.super_shown());
+        w.strip("ribbonTypeStrip", "super");
+        CHECK_FALSE(w.super_shown());
+        const auto* box = w.edit()->freeform_editor().selected_item();
+        REQUIRE(box != nullptr);
+        CHECK(box->cue_overlays.empty());
+
+        // A verse number is superscript from the start, and is not the box.
+        doc.cues.front().chapter = 3;
+        doc.cues.front().verse = 16;
+        doc.cues.front().show_ref = true;
+        w.open_document(doc);
+        CHECK_FALSE(w.super_shown());
+    }
 }
 
 // Typing ended after the cues or the selection change is refused, as its lines

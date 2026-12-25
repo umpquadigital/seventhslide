@@ -91,6 +91,9 @@ class SlideObjectsSession final : public QObject {
     Q_PROPERTY(bool canGroup READ canGroup NOTIFY selectionChanged)
     Q_PROPERTY(bool canUngroup READ canUngroup NOTIFY selectionChanged)
     Q_PROPERTY(bool selectionLocked READ selectionLocked NOTIFY selectionChanged)
+    /// Every word of the selected text box is superscript; a linked box's are its
+    /// slide's own cues, not the lines still to come.
+    Q_PROPERTY(bool selectionSuperscript READ selectionSuperscript NOTIFY selectionChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY clipboardChanged)
     /// The first selected object's values, or a new object's with nothing
     /// selected: what the ribbon and the sidebar show.
@@ -197,6 +200,7 @@ public:
     [[nodiscard]] bool canGroup() const;
     [[nodiscard]] bool canUngroup() const;
     [[nodiscard]] bool selectionLocked() const;
+    [[nodiscard]] bool selectionSuperscript() const;
     [[nodiscard]] bool canPaste() const;
     [[nodiscard]] QVariantMap selection() const;
     [[nodiscard]] bool hasSelection() const;
