@@ -7,7 +7,6 @@
 #include "advance_timer.hpp"
 #include "destinations_controller.hpp"
 #include "live_controller.hpp"
-#include "live_sources.hpp"
 #include "media_controller.hpp"
 #include "mixer_controller.hpp"
 #include "open_library.hpp"
@@ -22,7 +21,6 @@
 #include "side_view.hpp"
 #include "stack_controller.hpp"
 #include "theme_controller.hpp"
-#include "web_sources.hpp"
 
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
@@ -45,8 +43,10 @@ ShowConsole::ShowConsole(QString id,
     , library_(library)
     , outputs_model_(std::make_unique<OutputListModel>(engine.session(), false, this))
     , outputs_on_model_(std::make_unique<OutputListModel>(engine.session(), true, this))
-    , program_(std::make_unique<SideView>(engine.session(), session::StackSide::Program, this))
-    , preview_(std::make_unique<SideView>(engine.session(), session::StackSide::Preview, this))
+    , program_(std::make_unique<SideView>(engine.session(), session::StackSide::Program,
+                                          engine.web_sources(), engine.live_sources(), this))
+    , preview_(std::make_unique<SideView>(engine.session(), session::StackSide::Preview,
+                                          engine.web_sources(), engine.live_sources(), this))
     , themes_(std::make_unique<ThemeController>(engine.session(), engine.setup(), library,
                                                 engine.resources().previews(),
                                                 id_, this))
@@ -88,7 +88,6 @@ void ShowConsole::wire_side(SideView& side)
             &SideView::mediaPositionChanged);
     connect(this, &ShowConsole::focusedStackChanged, &side, &SideView::liveSourceStateChanged);
     connect(this, &ShowConsole::focusedStackChanged, &side, &SideView::webStateChanged);
-    side.set_sources(engine_.web_sources(), engine_.live_sources());
 }
 
 // The controllers know nothing of each other: each says what changed, and

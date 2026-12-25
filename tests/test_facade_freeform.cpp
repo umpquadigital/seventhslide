@@ -180,7 +180,9 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     // A Preview's slide says so in its address, and is drawn from the
     // Preview: nothing, while the stack has none.
     using seventhslide::session::StackSide;
-    seventhslide::app::SideView preview(facade.library_show().session(), StackSide::Preview);
+    auto& engine = facade.library_show().engine();
+    seventhslide::app::SideView preview(engine.session(), StackSide::Preview, engine.web_sources(),
+                                        engine.live_sources());
     const auto cued = facade.library_show().outputPreviews()->slideThumbUrl(&preview, 2);
     CHECK(cued.contains(QStringLiteral("slide=2")));
     CHECK(cued.contains(QStringLiteral("side=preview")));

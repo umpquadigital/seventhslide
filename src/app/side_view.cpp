@@ -24,17 +24,20 @@ int side_step(const session::StackRuntime& st)
     return st.image_mode_active() ? 0 : st.player().step();
 }
 
-SideView::SideView(session::Session& session, session::StackSide side, QObject* parent)
+SideView::SideView(session::Session& session, session::StackSide side, WebSources& web,
+                   LiveSources& live, QObject* parent)
     : QObject(parent)
     , session_(session)
     , side_(side)
+    , web_sources_(web)
+    , live_sources_(live)
     , lines_(std::make_unique<LineMapModel>(session, side))
 {
     // Whatever else about the media changed, the clock read may have too.
     connect(this, &SideView::mediaStateChanged, this, &SideView::mediaPositionChanged);
+    connect(&web, &WebSources::stateChanged, this, &SideView::webStateChanged);
+    connect(&live, &LiveSources::stateChanged, this, &SideView::liveSourceStateChanged);
 }
-
-SideView::~SideView() = default;
 
 const session::StackRuntime* SideView::runtime() const
 {
@@ -227,14 +230,6 @@ void SideView::notify_lines_moved()
     lines_->notify_rows_changed();
 }
 
-void SideView::set_sources(WebSources& web, LiveSources& live)
-{
-    web_sources_ = &web;
-    live_sources_ = &live;
-    connect(web_sources_, &WebSources::stateChanged, this, &SideView::webStateChanged);
-    connect(live_sources_, &LiveSources::stateChanged, this, &SideView::liveSourceStateChanged);
-}
-
 // --- the web page ---
 
 bool SideView::webMode() const
@@ -262,7 +257,7 @@ QString SideView::webProblem() const
     if (source.empty()) {
         return tr("This page has no address it can show.");
     }
-    if (web_sources_ == nullptr || !web_sources_->can_draw()) {
+    if (!web_sources_.can_draw()) {
         return tr("Web pages cannot be shown in this build of SeventhSlide.");
     }
     const auto* renderer = web_renderer();
@@ -271,14 +266,14 @@ QString SideView::webProblem() const
 
 WebRenderer* SideView::web_renderer() const
 {
-    return web_sources_ != nullptr ? web_sources_->renderer(webSource().toStdString()) : nullptr;
+    return web_sources_.renderer(webSource().toStdString());
 }
 
 bool SideView::webLoading() const
 {
     const auto* renderer = web_renderer();
     return renderer != nullptr && renderer->problem().isEmpty()
-           && !web_sources_->frames().contains(webSource().toStdString());
+           && !web_sources_.frames().contains(webSource().toStdString());
 }
 
 QString SideView::webUrl() const
@@ -367,17 +362,17 @@ QString SideView::liveSourceProblem() const
     if (key.empty()) {
         return tr("This live source is of a kind this build cannot receive.");
     }
-    const auto* receiver = live_sources_ != nullptr ? live_sources_->receiver(key) : nullptr;
+    const auto* receiver = live_sources_.receiver(key);
     return receiver != nullptr ? receiver->problem()
                                : tr("This live source cannot be received in this build.");
 }
 
 bool SideView::liveSourceLost() const
 {
-    if (!liveSourceMode() || live_sources_ == nullptr) {
+    if (!liveSourceMode()) {
         return false;
     }
-    const auto* receiver = live_sources_->receiver(live_source_key().toStdString());
+    const auto* receiver = live_sources_.receiver(live_source_key().toStdString());
     return receiver != nullptr && receiver->lost();
 }
 

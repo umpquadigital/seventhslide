@@ -256,8 +256,8 @@ signals:
 private:
     /// Connect what each controller announces to what follows from it.
     void wire_controllers();
-    /// Connect what a well's side follows (focus, media, the clock, pages,
-    /// sources) and what it announces.
+    /// Connect what a well's side follows (focus, media, the clock) and what
+    /// it announces.
     void wire_side(SideView& side);
     /// A section or a schedule changed what is live, and with it the stacks'
     /// auto-advance.
