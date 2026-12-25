@@ -165,9 +165,6 @@ private:
     void on_compared(const QString& asset, const std::string& digest, bool same);
     /// The timer's look: a check when one is due.
     void on_timer();
-    /// Keep what a check found: a newer build (``digest``, ``version``), or
-    /// none (both empty).
-    void remember(const std::string& digest, const QString& version);
     void fetch_build(const QString& asset, const std::string& digest);
     void on_build_done(VerifiedDownload::Outcome outcome, const QString& detail);
     /// The check is over: ``finished`` reports ``message``, ``status`` keeps

@@ -82,7 +82,6 @@ public:
 private:
     /// Start ``service``; ``done`` gets whether it did what it is for.
     void start(std::string_view service, std::function<void(bool)> done);
-    [[nodiscard]] std::optional<update::Version> version_in(const std::filesystem::path& file) const;
 
     update::Version running_;
     Options options_;

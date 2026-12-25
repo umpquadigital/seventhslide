@@ -34,6 +34,14 @@ using app::q;
 /// Far more than any of the small files kept beside a package holds.
 constexpr std::size_t k_max_text = 4096;
 
+/// The version ``file``'s first line says; none when it is not there or says
+/// none.
+[[nodiscard]] std::optional<update::Version> version_in(const fs::path& file)
+{
+    const auto text = update::read_plain_file(file, k_max_text);
+    return text ? update::parse_version(util::first_line(*text)) : std::nullopt;
+}
+
 /// The kind of package ``name`` is, as the helper is told it; empty for none.
 [[nodiscard]] std::string kind_of(const std::string& name)
 {
@@ -199,12 +207,6 @@ void ServiceInstaller::passed(std::function<void(bool kept)> done)
 std::optional<update::Version> ServiceInstaller::went_back_from() const
 {
     return version_in(options_.kept / "went-back");
-}
-
-std::optional<update::Version> ServiceInstaller::version_in(const fs::path& file) const
-{
-    const auto text = update::read_plain_file(file, k_max_text);
-    return text ? update::parse_version(util::first_line(*text)) : std::nullopt;
 }
 
 void ServiceInstaller::start(std::string_view service, std::function<void(bool)> done)
