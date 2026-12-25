@@ -101,17 +101,12 @@ struct Fixture {
     bool listen(const QString& pin = {},
                 std::chrono::seconds token_ttl = seventhslide::remote::Auth::k_token_ttl)
     {
-        RemoteServer::Config cfg;
-        cfg.port = 0;  // ask the OS for a free port
-        cfg.pin = pin;
-        cfg.token_ttl = token_ttl;
-        cfg.limits.auth_wait = k_auth_wait;
-        return server.start(cfg);
+        return start({.pin = pin, .token_ttl = token_ttl, .limits = {.auth_wait = k_auth_wait}});
     }
 
     bool start(RemoteServer::Config cfg)
     {
-        cfg.port = 0;
+        cfg.port = 0;  // ask the OS for a free port
         return server.start(cfg);
     }
 
@@ -405,8 +400,6 @@ TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote]")
     REQUIRE(manifest.status == 200);
     REQUIRE(manifest.body.contains("/icons/icon-192.png"));
     REQUIRE(manifest.body.contains("/icons/icon-512.png"));
-
-    fx.server.stop();
 }
 
 TEST_CASE("RemoteServer reports a port it cannot take", "[remote]")
@@ -449,9 +442,8 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    RemoteServer::Config cfg;
-    cfg.limits.auth_wait = std::chrono::milliseconds(50);  // no token is coming
-    REQUIRE(fx.start(cfg));
+    // No token is coming.
+    REQUIRE(fx.start({.limits = {.auth_wait = std::chrono::milliseconds(50)}}));
 
     // A browser names the page that opens a socket; with no PIN, a page from
     // anywhere could otherwise drive the console. It is let in only to send
@@ -1076,9 +1068,7 @@ TEST_CASE("RemoteServer: the state over HTTP is what a snapshot holds, of the st
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    RemoteServer::Config cfg;
-    cfg.limits.state_reads_per_second = 100;
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.limits = {.state_reads_per_second = 100}}));
     const QString state = fx.base() + "/api/v1/state";
     const Headers program = bearer(fx.make_token({}));
     const auto read = [&program](const QString& url) { return get(url, program); };
@@ -1513,14 +1503,8 @@ TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before 
     QByteArray in;
     open_raw(raw, in, fx);
 
-    // A final text frame of 1 MiB, masked as a client's are, and 1 KiB of it.
-    QByteArray frame("\x81\xff", 2);
-    for (int shift = 56; shift >= 0; shift -= 8) {
-        frame += static_cast<char>((quint64{1024 * 1024} >> shift) & 0xFF);
-    }
-    frame += QByteArray(4, '\0');  // a mask of zeros leaves the payload as it is
-    frame += QByteArray(1024, 'x');
-    raw.write(frame);
+    // The header of a final text frame of 1 MiB, 14 bytes, and 1 KiB of it.
+    raw.write(client_frame('\x81', QByteArray(1024 * 1024, 'x')).left(14 + 1024));
 
     // Answered at once (QWebSocket waits 5 s for the rest of a frame).
     REQUIRE(wait_until([&in] { return close_code_in(in) != 0; }, 3000));
@@ -1554,9 +1538,7 @@ TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick eac
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    RemoteServer::Config cfg;
-    cfg.limits.ping_interval = std::chrono::milliseconds(300);
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.limits = {.ping_interval = std::chrono::milliseconds(300)}}));
     // A QWebSocket answers pings by itself, as a browser does.
     Client client;
     REQUIRE(client.open(socket_request(fx)));
@@ -1612,13 +1594,6 @@ bool closed(const QTcpSocket& raw)
     return raw.state() == QAbstractSocket::UnconnectedState;
 }
 
-RemoteServer::Config with_limits(const std::function<void(RemoteServer::Limits&)>& set)
-{
-    RemoteServer::Config cfg;
-    set(cfg.limits);
-    return cfg;
-}
-
 } // namespace
 
 TEST_CASE("Listener: a connection from an address it does not admit is closed unread",
@@ -1663,10 +1638,7 @@ TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.connections = 3;
-        l.http.connections_per_address = 3;
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.connections = 3, .connections_per_address = 3}}}));
 
     std::vector<std::unique_ptr<QTcpSocket>> held;
     for (int i = 0; i < 3; ++i) {
@@ -1697,10 +1669,7 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
     seventhslide::test::ensure_qt_application();
     {
         Fixture fx;
-        REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-            l.http.connections = 10;
-            l.http.connections_per_address = 2;
-        })));
+        REQUIRE(fx.start({.limits = {.http = {.connections = 10, .connections_per_address = 2}}}));
         QTcpSocket first;
         QTcpSocket second;
         QTcpSocket third;
@@ -1721,10 +1690,7 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
         // When all are taken, the address holding the most gives up its
         // oldest to one holding fewer.
         Fixture fx;
-        REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-            l.http.connections = 3;
-            l.http.connections_per_address = 3;
-        })));
+        REQUIRE(fx.start({.limits = {.http = {.connections = 3, .connections_per_address = 3}}}));
         std::vector<std::unique_ptr<QTcpSocket>> held;
         for (int i = 0; i < 3; ++i) {
             held.push_back(std::make_unique<QTcpSocket>());
@@ -1745,9 +1711,7 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::seconds(5);
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(5)}}}));
 
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
@@ -1789,7 +1753,7 @@ TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][l
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) { l.state_reads_per_second = 2; })));
+    REQUIRE(fx.start({.limits = {.state_reads_per_second = 2}}));
     const QString url = fx.base() + "/api/v1/state/show";
     const QByteArray secret = fx.make_token({});
 
@@ -1831,7 +1795,7 @@ TEST_CASE("RemoteServer: a resync is a read of the state, and as limited", "[rem
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) { l.state_reads_per_second = 2; })));
+    REQUIRE(fx.start({.limits = {.state_reads_per_second = 2}}));
     Client phone;
     REQUIRE(phone.open(socket_request(fx)));
     phone.received.clear();
@@ -1852,9 +1816,7 @@ TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][l
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::seconds(1);
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}));
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
     QElapsedTimer clock;
@@ -1868,9 +1830,7 @@ TEST_CASE("RemoteServer: a connection answered in time is kept for its next requ
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::seconds(2);
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(2)}}}));
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
     // Each answer gives the connection its time again: four requests over
@@ -1891,9 +1851,7 @@ TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[re
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::milliseconds(500);
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::milliseconds(500)}}}));
     Client client;
     REQUIRE(client.open(socket_request(fx)));
     // Several times the time an HTTP connection has.
@@ -1911,10 +1869,7 @@ TEST_CASE("RemoteServer: past the sockets it takes, one more is closed as it ope
     int per_address = 3;
     SECTION("from everyone") { per_address = 8; }
     SECTION("from one address") { total = 32; }
-    REQUIRE(fx.start(with_limits([&](RemoteServer::Limits& l) {
-        l.sockets = total;
-        l.sockets_per_address = per_address;
-    })));
+    REQUIRE(fx.start({.limits = {.sockets = total, .sockets_per_address = per_address}}));
 
     const QNetworkRequest request = socket_request(fx);
     std::vector<std::unique_ptr<QWebSocket>> sockets;
@@ -2104,10 +2059,7 @@ TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in 
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
-    RemoteServer::Config cfg;
-    cfg.render_burst = 2;
-    cfg.render_interval = std::chrono::milliseconds(100);
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.render_burst = 2, .render_interval = std::chrono::milliseconds(100)}));
 
     QElapsedTimer clock;
     clock.start();
@@ -2132,11 +2084,8 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
-    RemoteServer::Config cfg;
-    cfg.render_burst = 1;
-    cfg.render_interval = std::chrono::hours(1);
-    cfg.max_waiting_renders = 2;
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::hours(1),
+                      .max_waiting_renders = 2}));
 
     const auto url = [&fx](int r) {
         return fx.base() + QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1").arg(r);
@@ -2187,10 +2136,8 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
         return ready_thumb(r);
     };
     constexpr int k_interval_ms = 3000;
-    RemoteServer::Config cfg;
-    cfg.render_burst = 1;
-    cfg.render_interval = std::chrono::milliseconds(k_interval_ms);
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.render_burst = 1,
+                      .render_interval = std::chrono::milliseconds(k_interval_ms)}));
     // Started once the server has, whose budget counts from its start: a time
     // on this clock is at least as long on the budget's.
     QElapsedTimer clock;
@@ -2235,10 +2182,7 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
-    RemoteServer::Config cfg;
-    cfg.limits.http.connections = 200;
-    cfg.limits.http.connections_per_address = 200;
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.limits = {.http = {.connections = 200, .connections_per_address = 200}}}));
 
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int i = 0; i < 120; ++i) {
@@ -2272,10 +2216,7 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
         }
         return ready_thumb(r);
     };
-    RemoteServer::Config cfg;
-    cfg.render_burst = 1;
-    cfg.render_interval = std::chrono::milliseconds(500);
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::milliseconds(500)}));
 
     const auto url = [&fx](int i) {
         return fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1").arg(i);
@@ -2304,10 +2245,7 @@ TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
-    RemoteServer::Config cfg;
-    cfg.render_burst = 0;
-    cfg.render_interval = std::chrono::milliseconds(10);
-    REQUIRE(fx.start(cfg));
+    REQUIRE(fx.start({.render_burst = 0, .render_interval = std::chrono::milliseconds(10)}));
 
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int r = 0; r < 3; ++r) {
@@ -2327,9 +2265,7 @@ TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is st
     Fixture fx;
     HeldEncode held;
     fx.bridge.thumbs = [&held](const ThumbRequest&) { return held.pending(); };
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::seconds(1);
-    })));
+    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}));
 
     PendingGet get(fx.base() + "/api/v1/thumbs/output/main?width=160&revision=held");
     REQUIRE(wait_until([&held] { return held.runs == 1; }));
@@ -2436,9 +2372,8 @@ TEST_CASE("RemoteServer: a browser may ask before it sends a program's request",
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    RemoteServer::Config cfg;
-    cfg.web_remote = false;  // answered all the same: tokens work then too
-    REQUIRE(fx.start(cfg));
+    // Answered with the web remote off all the same: tokens work then too.
+    REQUIRE(fx.start({.web_remote = false}));
 
     // A browser asks with no token, from the page that will send it, which
     // may have any name for this computer.
@@ -2785,12 +2720,8 @@ TEST_CASE("RemoteServer: turning the web remote off ends every sign-in", "[remot
     }
     SECTION("by starting again with it off, as a new port or the API's switch does")
     {
-        RemoteServer::Config cfg;
-        cfg.pin = QStringLiteral("2468");
-        cfg.web_remote = false;
-        REQUIRE(fx.start(cfg));
-        cfg.web_remote = true;
-        REQUIRE(fx.start(cfg));
+        REQUIRE(fx.start({.pin = QStringLiteral("2468"), .web_remote = false}));
+        REQUIRE(fx.start({.pin = QStringLiteral("2468"), .web_remote = true}));
     }
     CHECK(get(fx.base() + "/api/v1/library/songs", {{"Cookie", cookie}}).status == 401);
     CHECK(get(fx.base() + "/api/v1/hello", {{"Cookie", cookie}}).json().at("signedIn") == false);
@@ -2806,14 +2737,13 @@ TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a cl
     int per_sender = 2;
     SECTION("from everyone") { per_sender = 8; }
     SECTION("from one sender") { total = 8; }
-    RemoteServer::Config cfg;
-    cfg.limits.auth_wait = std::chrono::seconds(20);
-    cfg.limits.waiting_sockets = total;
-    cfg.limits.waiting_sockets_per_sender = per_sender;
-    cfg.limits.sockets = 1;
-    cfg.limits.ping_interval = std::chrono::milliseconds(100);
-    cfg.limits.unanswered_pings = 1000;  // no client is dropped on a slow machine
-    REQUIRE(fx.start(cfg));
+    // So many unanswered pings that no client is dropped on a slow machine.
+    REQUIRE(fx.start({.limits = {.sockets = 1,
+                                 .ping_interval = std::chrono::milliseconds(100),
+                                 .unanswered_pings = 1000,
+                                 .auth_wait = std::chrono::seconds(20),
+                                 .waiting_sockets = total,
+                                 .waiting_sockets_per_sender = per_sender}}));
     const QByteArray secret = fx.make_token();
 
     std::vector<std::unique_ptr<Client>> waiting;
