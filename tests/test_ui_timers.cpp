@@ -29,6 +29,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::dialog_titled;
 using seventhslide::test::visible_text_under;
 
 namespace {
@@ -237,7 +238,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     // Deleting one here has no Cancel after it, so it asks.
     press(ui, "timerDelete");
     CHECK(timers.globalFields().size() == 2);
-    QObject* ask = ui.window()->findChild<QObject*>(QStringLiteral("timerConfirm"));
+    QObject* ask = dialog_titled(settings, QStringLiteral("Delete timer"));
     REQUIRE(ask != nullptr);
     REQUIRE(ask->property("open").toBool());
     REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
@@ -299,13 +300,9 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
 
     // Renamed from what a clock looks for, it asks, before it is saved too.
     add_clock_following(facade, "Sermon");
-    const auto asked = [&] {
-        for (QObject* one : ui.window()->findChildren<QObject*>(QStringLiteral("timerConfirm"))) {
-            if (one->property("open").toBool()) {
-                return one;
-            }
-        }
-        return static_cast<QObject*>(nullptr);
+    const auto asked = [&]() -> QObject* {
+        QObject* ask = dialog_titled(settings, QStringLiteral("Rename timer"));
+        return ask != nullptr && ask->property("open").toBool() ? ask : nullptr;
     };
     open();
     start_renaming(ui, 0, "Message");

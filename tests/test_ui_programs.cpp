@@ -66,6 +66,43 @@ QQuickItem* item_named(QQuickItem* root, const QString& name)
 
 }  // namespace
 
+TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][services][signage]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    const auto service = facade.library()->createService(QStringLiteral("Vespers"));
+    REQUIRE(service > 0);
+    OperatorUi ui(facade);
+    QObject* window = ui.find_component("ServicePickerDialog");
+    const auto say_yes = [window](const char* title) {
+        QObject* ask = seventhslide::test::dialog_titled(window, QString::fromLatin1(title));
+        REQUIRE(ask != nullptr);
+        REQUIRE(ask->property("open").toBool());
+        CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
+        CHECK(ask->property("danger").toBool());
+        REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
+        CHECK_FALSE(ask->property("open").toBool());
+    };
+
+    call(window, "showPage", QStringLiteral("services"));
+    call(need_qml_object(window, "ServicesState"), "beginDelete", QVariant::fromValue<qint64>(service),
+         QStringLiteral("Vespers"));
+    CHECK_FALSE(facade.library()->serviceDetails(service).isEmpty());
+    say_yes("Delete service");
+    CHECK(facade.library()->serviceDetails(service).isEmpty());
+
+    call(window, "showPage", QStringLiteral("signage"));
+    QObject* page = need_qml_object(window, "SignageProgramsPage");
+    call(page, "createProgram");
+    REQUIRE(facade.programs()->programs().size() == 1);
+    call(ui.find_component("ProgramSettingsDialog"), "close");
+    call(page, "beginDelete");
+    CHECK(facade.programs()->programs().size() == 1);
+    say_yes("Delete program");
+    CHECK(facade.programs()->programs().isEmpty());
+    ui.check_no_warnings();
+}
+
 TEST_CASE("A program is made, named and opened from Configure Programs, and Exit closes it",
           "[ui][signage]")
 {

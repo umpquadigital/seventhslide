@@ -60,8 +60,14 @@ ModalWindow {
             removeLibraryConfirm.asked = message
             removeLibraryConfirm.open = true
         }
-        onCloudFolderAsked: function (message) { cloudFolderConfirm.ask(message) }
-        onDeleteProfileAsked: function (message) { deleteProfileConfirm.ask(message) }
+        onCloudFolderAsked: function (message) {
+            confirm.askThen(qsTr("Folder synced to the cloud"), qsTr("Add anyway"), false, message,
+                            () => libraryState.performAttachLibrary(libraryState.pendingFolder))
+        }
+        onDeleteProfileAsked: function (message) {
+            confirm.askThen(qsTr("Delete profile"), qsTr("Delete"), true, message,
+                            () => libraryState.performDeleteProfile(libraryState.selectedProfileId))
+        }
         onAttachAsked: libraryFolderDialog.open()
         onJoinAsked: joinDialog.open = true
         onNameAsked: function (title, acceptLabel, initial, act) {
@@ -110,8 +116,8 @@ ModalWindow {
         onReported: function (error) { root.errorText = error }
         onOutputSettingsRequested: function (name) { root.outputSettingsRequested(root.show, name) }
         onDeleteAsked: function (name, message) {
-            deleteOutputConfirm.outputName = name
-            deleteOutputConfirm.ask(message)
+            confirm.askThen(qsTr("Delete output"), qsTr("Delete"), true, message,
+                            () => outputsState.performDeleteOutput(name))
         }
     }
 
@@ -119,8 +125,14 @@ ModalWindow {
         id: stackState
         show: root.show
         onReported: function (error) { root.errorText = error }
-        onDeleteAsked: function (message) { deleteStackConfirm.ask(message) }
-        onPreviewOffAsked: function (message) { previewOffConfirm.ask(message) }
+        onDeleteAsked: function (message) {
+            confirm.askThen(qsTr("Delete stack"), qsTr("Delete"), true, message,
+                            () => stackState.performDeleteStack(stackState.selectedStackId))
+        }
+        onPreviewOffAsked: function (message) {
+            confirm.askThen(qsTr("Turn Preview off"), qsTr("Turn off"), true, message,
+                            () => stackState.performPreviewOff(stackState.selectedStackId))
+        }
     }
 
     SettingsRemoteState {
@@ -129,7 +141,10 @@ ModalWindow {
         remote: root.remote
         onReported: function (error) { root.errorText = error }
         onNewTokenAsked: (apiTokenLoader.load() as ApiTokenDialog).ask()
-        onRevokeAsked: function (message) { revokeTokenConfirm.ask(message) }
+        onRevokeAsked: function (message) {
+            confirm.askThen(qsTr("Revoke token"), qsTr("Revoke"), true, message,
+                            () => remoteState.performRevoke())
+        }
     }
 
     SettingsBiblesState {
@@ -141,7 +156,10 @@ ModalWindow {
             else if (error.length > 0)
                 root.failedClosed(error)
         }
-        onDeleteAsked: function (message) { deleteBibleConfirm.ask(message) }
+        onDeleteAsked: function (message) {
+            confirm.askThen(qsTr("Delete translation"), qsTr("Delete"), true, message,
+                            () => bibleState.performDeleteBible(bibleState.selectedBibleId))
+        }
         onImportAsked: bibleDialog.open()
     }
 
@@ -150,7 +168,10 @@ ModalWindow {
         session: root.session
         active: root.open && root.tab === "fonts"
         onReported: function (error) { root.errorText = error }
-        onRemoveAsked: function (message) { removeFontConfirm.ask(message) }
+        onRemoveAsked: function (message) {
+            confirm.askThen(qsTr("Remove font"), qsTr("Remove"), true, message,
+                            () => fontState.performRemove())
+        }
         onAddAsked: fontFilesDialog.open()
         onResultsShown: function (results, note) { fontResults.show(results, note) }
         onOutputAsked: function (name) { root.outputSettingsRequested(root.session.libraryShow, name) }
@@ -161,14 +182,12 @@ ModalWindow {
         }
     }
 
-    // Another show is shown: nothing of the last one's is picked, or asked
-    // about.
+    // Another show is shown: nothing of the last one's is picked, and the
+    // question asked, which may be about it, closes.
     onShowChanged: {
         outputsState.reset()
         stackState.reset()
-        deleteOutputConfirm.close()
-        deleteStackConfirm.close()
-        previewOffConfirm.close()
+        confirm.close()
     }
 
     onTabChanged: {
@@ -302,7 +321,7 @@ ModalWindow {
         onCanceled: root.cancel()
         onAccepting: root.errorText = ""
         // Not while what was being typed will not do, or is asked about.
-        onAccepted: if (!root.errorText.length && !timerConfirm.open) root.save()
+        onAccepted: if (!root.errorText.length && !confirm.open) root.save()
 
         // Each page is made the first time it shows, and kept.
         LazyPage {
@@ -361,8 +380,8 @@ ModalWindow {
                 anchors.fill: parent
                 session: root.session
                 onReported: function (error) { root.errorText = error }
-                onConfirmWanted: function (deleting, question, act) {
-                    timerConfirm.askThen(deleting, question, act)
+                onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+                    confirm.askThen(title, acceptLabel, danger, question, act)
                 }
             }
         }
@@ -396,7 +415,14 @@ ModalWindow {
             sourceComponent: SettingsToolsPanel {
                 anchors.fill: parent
                 session: root.session
-                onInstallAsked: installConfirm.ask(root.session.updates.installNote)
+                // Installing closes SeventhSlide, and its outputs with it: never
+                // by surprise during a service.
+                onInstallAsked: {
+                    const updates = root.session.updates
+                    confirm.askThen(qsTr("Install SeventhSlide %1?").arg(updates.latestVersion),
+                                    qsTr("Close and install"), false, updates.installNote,
+                                    () => updates.install())
+                }
             }
         }
 
@@ -433,63 +459,12 @@ ModalWindow {
         }
     }
 
-    // Installing closes SeventhSlide, and its outputs with it: never by
-    // surprise during a service.
-    AppDialog {
-        id: installConfirm
-        title: qsTr("Install SeventhSlide %1?").arg(root.session ? root.session.updates.latestVersion
-                                                                 : "")
-        acceptLabel: qsTr("Close and install")
-        onAccepted: root.session.updates.install()
-    }
-
-    AppDialog {
-        id: deleteOutputConfirm
-        property string outputName: ""
-        title: qsTr("Delete output")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: outputsState.performDeleteOutput(deleteOutputConfirm.outputName)
-    }
-
-    AppDialog {
-        id: deleteBibleConfirm
-        title: qsTr("Delete translation")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: bibleState.performDeleteBible(bibleState.selectedBibleId)
-    }
-
-    AppDialog {
-        id: removeFontConfirm
-        title: qsTr("Remove font")
-        acceptLabel: qsTr("Remove")
-        danger: true
-        onAccepted: fontState.performRemove()
+    ConfirmDialog {
+        id: confirm
     }
 
     FontResultsDialog {
         id: fontResults
-    }
-
-    AppDialog {
-        id: deleteStackConfirm
-        title: qsTr("Delete stack")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: stackState.performDeleteStack(stackState.selectedStackId)
-    }
-
-    TimerConfirm {
-        id: timerConfirm
-    }
-
-    AppDialog {
-        id: previewOffConfirm
-        title: qsTr("Turn Preview off")
-        acceptLabel: qsTr("Turn off")
-        danger: true
-        onAccepted: stackState.performPreviewOff(stackState.selectedStackId)
     }
 
     AppDialog {
@@ -532,22 +507,6 @@ ModalWindow {
         }
     }
 
-    AppDialog {
-        id: cloudFolderConfirm
-        title: qsTr("Folder synced to the cloud")
-        acceptLabel: qsTr("Add anyway")
-        onAccepted: libraryState.performAttachLibrary(libraryState.pendingFolder)
-    }
-
-    AppDialog {
-        id: revokeTokenConfirm
-        objectName: "revokeTokenConfirm"
-        title: qsTr("Revoke token")
-        acceptLabel: qsTr("Revoke")
-        danger: true
-        onAccepted: remoteState.performRevoke()
-    }
-
     LazyLoader {
         id: apiTokenLoader
         objectName: "ApiTokenDialog"
@@ -557,14 +516,6 @@ ModalWindow {
                 qsTr("Copy it now. It is not shown again."),
                 secret, false)
         }
-    }
-
-    AppDialog {
-        id: deleteProfileConfirm
-        title: qsTr("Delete profile")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: libraryState.performDeleteProfile(libraryState.selectedProfileId)
     }
 
     AppPromptDialog {

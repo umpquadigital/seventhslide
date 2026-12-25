@@ -33,8 +33,8 @@ Item {
     /// Move timer ``uid`` ``step`` rows (-1 up, 1 down).
     signal moved(string uid, int step)
     /// ``act`` is to run once the operator agrees to ``question``, about a
-    /// delete or a rename.
-    signal confirmWanted(bool deleting, string question, var act)
+    /// delete or a rename: the window's ConfirmDialog.askThen.
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
 
     /// The timer picked, and the one whose name is open for editing, or "".
     property string pickedUid: ""
@@ -101,7 +101,8 @@ Item {
             table.change(fields, { name: name })
             return
         }
-        table.confirmWanted(false, qsTr("Rename “%1” to “%2”?").arg(fields.name).arg(name) + "\n\n" + note,
+        table.confirmWanted(qsTr("Rename timer"), qsTr("Rename"), false,
+                            qsTr("Rename “%1” to “%2”?").arg(fields.name).arg(name) + "\n\n" + note,
                             function () { table.change(fields, { name: name }) })
     }
 
@@ -113,8 +114,9 @@ Item {
             table.removed(fields.uid)
         }
         if (note.length || table.deleteAsks)
-            table.confirmWanted(true, qsTr("Delete “%1”?").arg(fields.name)
-                                      + (note.length ? "\n\n" + note : ""), remove)
+            table.confirmWanted(qsTr("Delete timer"), qsTr("Delete"), true,
+                                qsTr("Delete “%1”?").arg(fields.name) + (note.length ? "\n\n" + note : ""),
+                                remove)
         else
             remove()
     }
