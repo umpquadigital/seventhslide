@@ -121,7 +121,7 @@ using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform:
  * context paints those through the overlay, in place of the song's opening
  * lines. ``suppress_id`` drops one element - the theme designer paints the box
  * it is editing itself.
- * ``tokens`` fills the text boxes (``layout::substitute_variables``); with
+ * ``tokens`` fills the text boxes (``layout::fill_tokens``); with
  * none at all, they show their text as written.
  *
  * A picture element with no picture chosen paints nothing. On a design

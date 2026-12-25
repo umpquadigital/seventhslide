@@ -167,17 +167,20 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] double clamp_overlay_letter_spacing(double raw) noexcept;
 
 /**
- * Fill ``{token}`` / ``{-token}`` placeholders.
+ * ``lines`` with their ``{token}`` / ``{-token}`` placeholders filled in, each
+ * value as plain text in its token's style. A key keeps its case
+ * (``TextStyle::keep_case``). A value's line breaks stay inside its run.
  *
- * Empty known tokens substitute to nothing by default (literal neighbors stay);
- * so does a songbook's token for a book ``values`` has not got. A leading
- * ``-`` inside the braces (``{-songbook-number:Hymnal}``) opts that token
- * into whole-line hide when its value is empty, for decoration lines that
- * mean nothing without their value. A token not known stays as written, but a
- * section token (``parse::k_section_tokens``) is spelled as there.
+ * A known token with no value fills in as nothing (its literal neighbors
+ * stay); so does a songbook's token for a book ``values`` has not got. A
+ * leading ``-`` inside the braces (``{-songbook-number:Hymnal}``) drops the
+ * whole line when that value is empty, for decoration lines that mean nothing
+ * without it. A line left blank stays, with its paragraph's settings. A token
+ * not known stays as written, except that a section token is put in the
+ * spelling ``parse::k_section_tokens`` gives it.
  */
-[[nodiscard]] std::string substitute_variables(
-    std::string_view text,
+[[nodiscard]] std::vector<model::RichLine> fill_tokens(
+    const std::vector<model::RichLine>& lines,
     const std::map<std::string, std::string>& values);
 
 /// ``song``'s values by token name, each of its songbooks'
@@ -193,16 +196,9 @@ inline constexpr int k_max_line_gap = 300;
     const model::Song& song,
     std::string_view ccli_licence = {});
 
-/**
- * Resolve template boxes (lines hold ``{token}`` text) into a scene: tokens
- * filled in, empty lines and boxes dropped, typography clamped.
- *
- * A known token with no value fills in as nothing (its literal neighbors
- * stay); so does a songbook's token for a book ``token_values`` has not got. A
- * leading ``-`` inside the braces (``{-songbook-number:Hymnal}``) drops the
- * whole line when that value is empty, for decoration lines that mean nothing
- * without it. A token not known stays as written.
- */
+/// Resolve template boxes (lines hold ``{token}`` text) into a scene: tokens
+/// filled in (``fill_tokens``), empty lines and boxes dropped, typography
+/// clamped.
 [[nodiscard]] OverlayScene build_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& token_values);

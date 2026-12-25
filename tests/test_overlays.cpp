@@ -25,7 +25,7 @@ using seventhslide::model::TextSpan;
 using seventhslide::model::plain_text;
 using seventhslide::layout::song_template_vars;
 using seventhslide::layout::build_overlay_scene;
-using seventhslide::layout::substitute_variables;
+using seventhslide::layout::fill_tokens;
 using seventhslide::layout::token_key;
 using seventhslide::theme::ElementContext;
 using seventhslide::theme::token_names;
@@ -69,7 +69,14 @@ OverlayBox box_from_json(const json& j)
     return b;
 }
 
-/// ``text``'s lines with their tokens filled from ``values``, as a box shows them.
+/// ``text``'s lines with their tokens filled from ``values``, blank ones and all.
+std::string filled_lines(std::string_view text, const std::map<std::string, std::string>& values)
+{
+    return seventhslide::model::plain_text_lines(
+        fill_tokens(seventhslide::model::parse_markup_lines(text), values));
+}
+
+/// The same, as a title box shows them.
 std::string filled(std::string_view text, const std::map<std::string, std::string>& values)
 {
     OverlayBox box;
@@ -142,9 +149,6 @@ TEST_CASE("A line's filled tokens match the golden fixture", "[layout][overlay]"
     for (const auto& c : doc.at("substitute")) {
         INFO(c.at("text").get<std::string>());
         REQUIRE(filled(c.at("text").get<std::string>(), tokens_with(c.at("song_vars")))
-                == c.at("out").get<std::string>());
-        REQUIRE(substitute_variables(c.at("text").get<std::string>(),
-                                     tokens_with(c.at("song_vars")))
                 == c.at("out").get<std::string>());
     }
 }
@@ -360,14 +364,20 @@ TEST_CASE("A picker lists the tokens a design's own items fill", "[layout][overl
     // One not listed is known all the same: it fills with nothing, where a
     // token of no value at all stays as written.
     const auto pool = value_pool({});
-    CHECK(substitute_variables("{ref}{shows-copyright}{no-such}", pool) == "{no-such}");
+    CHECK(filled_lines("{ref}{shows-copyright}{no-such}", pool) == "{no-such}");
 }
 
-TEST_CASE("A blank first line keeps its place", "[layout][overlay]")
+TEST_CASE("A blank line keeps its place and its paragraph's settings", "[layout][overlay]")
 {
-    CHECK(substitute_variables("\n{song-title}", {{"song-title", "Hymn"}}) == "\nHymn");
-    CHECK(substitute_variables("{-key}\n{song-title}", {{"key", ""}, {"song-title", "Hymn"}})
-          == "Hymn");
+    const std::map<std::string, std::string> values{{"key", ""}, {"song-title", "Hymn"}};
+    CHECK(filled_lines("\n{song-title}\n{key}\n", values) == "\nHymn\n\n");
+    CHECK(filled_lines("{-key}\n{song-title}", values) == "Hymn");
+
+    const auto lines =
+        fill_tokens(seventhslide::model::parse_markup_lines("<p=line:200>{key}"), values);
+    REQUIRE(lines.size() == 1);
+    REQUIRE(lines[0].size() == 1);
+    CHECK(lines[0][0].style.line.line_pct == 200);
 }
 
 TEST_CASE("A title design's scene matches the golden fixture, and a box left blank goes",

@@ -814,6 +814,27 @@ void lift_boxes_that_ignore_blank(SceneFrame& frame)
     return std::count(rt.verse_codes.begin(), here + 1, *here);
 }
 
+/// ``lines``, each broken in two wherever a filled-in value has a line break.
+[[nodiscard]] std::vector<model::RichLine> split_at_line_breaks(
+    const std::vector<model::RichLine>& lines)
+{
+    std::vector<model::RichLine> out;
+    out.reserve(lines.size());
+    for (const auto& line : lines) {
+        out.emplace_back();
+        for (const auto& span : line) {
+            bool first = true;
+            for (const auto part : util::split(span.text, "\n")) {
+                if (!std::exchange(first, false)) {
+                    out.emplace_back();
+                }
+                out.back().push_back({std::string(part), span.style});
+            }
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 std::vector<SceneObject> build_theme_element_objects(
@@ -884,11 +905,10 @@ std::vector<SceneObject> build_theme_element_objects(
         }
         switch (o.type) {
         case freeform::ObjectType::Text: {
-            auto filled = o;
+            auto box = freeform::text_box_from_object(o, {});
             if (!tokens.empty()) {
-                filled.text = layout::substitute_variables(o.text, tokens);
+                box.lines = split_at_line_breaks(layout::fill_tokens(box.lines, tokens));
             }
-            auto box = freeform::text_box_from_object(filled, {});
             box.id = o.id;
             const bool has_text = std::ranges::any_of(
                 box.lines, [](const auto& ln) { return !model::plain_text(ln).empty(); });
