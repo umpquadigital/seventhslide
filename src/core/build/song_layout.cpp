@@ -911,31 +911,22 @@ std::vector<int> row_to_slide(const LayoutResult& layout)
     return out;
 }
 
-bool needs_verse_gap(const LayoutResult& layout,
-                     bool fluid_slides,
-                     int verse_gap,
-                     int line_index,
-                     int prev_line_index)
+int verse_gap_px(const LayoutResult& layout,
+                 const theme::ThemeBehavior& behavior,
+                 int line_index,
+                 int prev_line_index)
 {
-    if (!fluid_slides || verse_gap <= 0) {
-        return false;
+    const auto* line = util::at(layout.lines, line_index);
+    const auto* prev = util::at(layout.lines, prev_line_index);
+    if (!behavior.fluid_slides || line == nullptr || prev == nullptr
+        || line->verse_index == prev->verse_index) {
+        return 0;
     }
-    const int line_count = static_cast<int>(layout.lines.size());
-    if (line_index < 0 || prev_line_index < 0 || line_index >= line_count
-        || prev_line_index >= line_count) {
-        return false;
-    }
-    const int v_idx = layout.lines[static_cast<std::size_t>(line_index)].verse_index;
-    const int prev_v_idx = layout.lines[static_cast<std::size_t>(prev_line_index)].verse_index;
-    if (v_idx == prev_v_idx) {
-        return false;
-    }
-    const int code_count = static_cast<int>(layout.verse_codes.size());
-    if (v_idx < 0 || prev_v_idx < 0 || v_idx >= code_count || prev_v_idx >= code_count) {
-        return true;
-    }
-    return !parse::same_verse_sections(layout.verse_codes[static_cast<std::size_t>(prev_v_idx)],
-                                       layout.verse_codes[static_cast<std::size_t>(v_idx)]);
+    const auto* code = util::at(layout.verse_codes, line->verse_index);
+    const auto* prev_code = util::at(layout.verse_codes, prev->verse_index);
+    const bool one_verse = code != nullptr && prev_code != nullptr
+                           && parse::same_verse_sections(*prev_code, *code);
+    return one_verse ? 0 : behavior.verse_gap;
 }
 
 std::vector<std::string> upcoming_lines(const LayoutResult& layout,

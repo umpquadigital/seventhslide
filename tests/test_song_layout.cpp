@@ -242,9 +242,9 @@ TEST_CASE("A song wraps as its box's case shows it", "[layout][wrap][case]")
     CHECK(upper.lines[0].text.find("A mighty fortress") != std::string::npos);
 }
 
-TEST_CASE("needs_verse_gap separates verses only when fluid slides ask for it", "[layout][song]")
+TEST_CASE("verse_gap_px separates verses only when fluid slides ask for it", "[layout][song]")
 {
-    using seventhslide::build::needs_verse_gap;
+    using seventhslide::build::verse_gap_px;
     seventhslide::build::LayoutResult layout;
     layout.verse_codes = {"v1a", "v1b", "c1"};
     for (int verse : {0, 1, 2}) {
@@ -253,11 +253,20 @@ TEST_CASE("needs_verse_gap separates verses only when fluid slides ask for it", 
         layout.lines.push_back(line);
     }
 
-    REQUIRE(needs_verse_gap(layout, true, 20, 2, 1));         // v1b -> c1
-    REQUIRE_FALSE(needs_verse_gap(layout, true, 20, 1, 0));   // sections of one verse
-    REQUIRE_FALSE(needs_verse_gap(layout, false, 20, 2, 1));  // fluid slides off
-    REQUIRE_FALSE(needs_verse_gap(layout, true, 0, 2, 1));    // no gap configured
-    REQUIRE_FALSE(needs_verse_gap(layout, true, 20, 3, 1));   // out of range
+    seventhslide::theme::ThemeBehavior behavior;
+    behavior.fluid_slides = true;
+    behavior.verse_gap = 20;
+    REQUIRE(verse_gap_px(layout, behavior, 2, 1) == 20);  // v1b -> c1
+    REQUIRE(verse_gap_px(layout, behavior, 1, 0) == 0);   // sections of one verse
+    REQUIRE(verse_gap_px(layout, behavior, 3, 1) == 0);   // out of range
+    behavior.verse_gap = 0;
+    REQUIRE(verse_gap_px(layout, behavior, 2, 1) == 0);   // no gap configured
+    behavior.verse_gap = 20;
+    behavior.fluid_slides = false;
+    REQUIRE(verse_gap_px(layout, behavior, 2, 1) == 0);   // fluid slides off
+    behavior.fluid_slides = true;
+    layout.verse_codes.clear();
+    REQUIRE(verse_gap_px(layout, behavior, 1, 0) == 20);  // verses with no codes
 }
 
 namespace {
