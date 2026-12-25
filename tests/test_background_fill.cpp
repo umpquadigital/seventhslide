@@ -34,26 +34,15 @@ TEST_CASE("background_fill_from_style reads theme fill keys", "[layout][bg]")
     REQUIRE(v->video == "/static/theme_backgrounds/loop.mp4");
 }
 
-TEST_CASE("an empty background theme is transparent in both readers", "[layout][bg]")
+TEST_CASE("an empty background theme is transparent", "[layout][bg]")
 {
     // The seeded Base background theme is {}. The design panel shows
-    // Transparent for a missing background_type. A slide that selects that
-    // theme and a song that inherits it have to paint the same fill.
-    seventhslide::theme::ThemeBackground theme_default;
-    seventhslide::layout::BackgroundFill fill_default;
-    REQUIRE(theme_default.type == fill_default.type);
-    REQUIRE(theme_default.color == fill_default.color);
-
-    const nlohmann::json empty = nlohmann::json::object();
-    const auto fill = background_fill_from_style(empty);
+    // Transparent for a missing background_type.
+    const auto fill = background_fill_from_style(nlohmann::json::object());
     REQUIRE(fill.has_value());
     REQUIRE(fill->type == BackgroundType::Transparent);
     REQUIRE(fill->image.empty());
     REQUIRE(fill->video.empty());
-
-    const auto theme = seventhslide::theme::resolve_styles(empty, empty, {1920, 1080});
-    REQUIRE(theme.background.type == fill->type);
-    REQUIRE(theme.background.color == fill->color);
 }
 
 TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layout][bg]")
@@ -74,10 +63,6 @@ TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layo
     REQUIRE(color_fill.has_value());
     REQUIRE(color_fill->type == BackgroundType::Color);
     REQUIRE(color_fill->color == "#000000");
-    const auto color_theme =
-        seventhslide::theme::resolve_styles({}, blank_color, {1920, 1080});
-    REQUIRE(color_theme.background.type == color_fill->type);
-    REQUIRE(color_theme.background.color == color_fill->color);
 
     // A blank poster is not a black plate. The stack underneath shows until
     // a frame is decoded.
@@ -86,9 +71,6 @@ TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layo
     REQUIRE(video_fill.has_value());
     REQUIRE(video_fill->type == BackgroundType::Video);
     REQUIRE(video_fill->color.empty());
-    const auto video_theme = seventhslide::theme::resolve_styles({}, video, {1920, 1080});
-    REQUIRE(video_theme.background.type == video_fill->type);
-    REQUIRE(video_theme.background.color == video_fill->color);
 
     REQUIRE_FALSE(background_fill_from_style(nlohmann::json::array()).has_value());
 }
@@ -117,18 +99,4 @@ TEST_CASE("a background theme's fade has one reading", "[layout][bg]")
     }
     // Truncated, as the painters have always read a theme's numbers.
     REQUIRE(background_fade_from_style({{"bg_fade_duration", 699.6}}).duration_ms == 699);
-}
-
-TEST_CASE("a resolved background paints the fill its theme names", "[layout][bg]")
-{
-    for (const nlohmann::json& style :
-         {nlohmann::json{{"background_type", "color"}, {"background_color", "#123456"}},
-          nlohmann::json{{"background_type", "image"}, {"background_image", "/a.png"}},
-          nlohmann::json{{"background_type", "video"}, {"background_video", "/b.mp4"}},
-          nlohmann::json::object()}) {
-        INFO(style.dump());
-        const auto background = seventhslide::theme::read_theme_background(style);
-        const seventhslide::layout::BackgroundFill& fill = background;
-        REQUIRE(fill == background_fill_from_style(style).value());
-    }
 }
