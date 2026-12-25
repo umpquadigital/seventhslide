@@ -202,6 +202,27 @@ test('a partial book name is suggested, and Tab takes it', async ({ remote }) =>
   await expect(remote.bibleSuggestions).toHaveCount(0);
 });
 
+test('Shift+Tab goes back a field and takes no suggestion', async ({ remote }) => {
+  await remote.bibleReference.fill('Jo');
+  await expect(remote.bibleSuggestions).toHaveText(['John']);
+  await remote.bibleReference.press('Shift+Tab');
+  await expect(remote.bibleSelect).toBeFocused();
+  await expect(remote.bibleReference).toHaveValue('Jo');
+  await expect(remote.bibleSuggestions).toHaveCount(0);
+});
+
+test('a reference left in the field opens no list of books when its tab is shown again', async ({ remote }) => {
+  await remote.bibleReference.fill('Jo');
+  await expect(remote.bibleSuggestions).toHaveText(['John']);
+  await remote.showLibrary('Songs');
+  await remote.showLibrary('Bibles');
+  await expect(remote.libraryEmpty).toHaveText('Could not find "Jo" in this bible.');
+  await expect(remote.bibleSuggestions).toHaveCount(0);
+  // They are offered again to someone typing.
+  await remote.bibleReference.press('Enter');
+  await expect(remote.bibleSuggestions).toHaveText(['John']);
+});
+
 test('one verse is selected at a time', async ({ remote }) => {
   await remote.bibleReference.fill('John 3');
   await expect(remote.verses).toHaveCount(3);
