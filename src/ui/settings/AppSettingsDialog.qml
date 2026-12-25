@@ -472,7 +472,6 @@ ModalWindow {
         onAccepted: libraryState.performRemoveLibrary(libraryState.selectedLibraryId)
 
         FormRow {
-            Layout.fillWidth: true
             visible: libraryState.canDeleteFolder
             label: qsTr("Also delete its folder from this computer")
             ToggleSwitch {

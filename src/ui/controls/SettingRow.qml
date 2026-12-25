@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // A GroupRow that is one FormRow: a setting's label, an optional hint under
@@ -19,7 +18,6 @@ GroupRow {
 
     FormRow {
         id: form
-        Layout.fillWidth: true
         label: setting.label
     }
 }
