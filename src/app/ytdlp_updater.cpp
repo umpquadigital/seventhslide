@@ -2,6 +2,7 @@
 
 #include "ytdlp_updater.hpp"
 
+#include "off_gui.hpp"
 #include "tools_controller.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
@@ -223,7 +224,7 @@ void YtdlpUpdater::clearStatus()
 
 void YtdlpUpdater::when_ready(QObject* context, std::function<void()> then)
 {
-    if (download_ || (reply_ && installing_)) {
+    if (busy() && installing_) {
         connect(this, &YtdlpUpdater::finished, context, std::move(then),
                 Qt::SingleShotConnection);
         return;
@@ -289,25 +290,44 @@ void YtdlpUpdater::on_sums()
         done(false, tr("yt-dlp’s latest release has no %1.").arg(asset));
         return;
     }
-    if (!installing_ && !installed()) {
-        // Nothing to compare with: only an install would tell.
-        done(true, tr("Not installed"), false);
+    if (!installed()) {
+        if (installing_) {
+            fetch_build(asset, it->second);
+        } else {
+            // Nothing to compare with: only an install would tell.
+            done(true, tr("Not installed"), false);
+        }
         return;
     }
-    if (installed() && crypto::sha256_hex_of_file(managed_path()) == it->second) {
+    // Tens of megabytes: read off the window's thread, which draws the outputs.
+    hashing_ = true;
+    run_off_gui(
+        this, pool_,
+        [path = managed_path(), digest = it->second] {
+            return crypto::sha256_hex_of_file(path) == digest;
+        },
+        [this, asset, digest = it->second](const OffGui<bool>& same) {
+            hashing_ = false;
+            on_compared(asset, digest, same.value.value_or(false));
+        });
+}
+
+void YtdlpUpdater::on_compared(const QString& asset, const std::string& digest, bool same)
+{
+    if (same) {
         remember({}, {});
         done(true, tr("Up to date"), false);
         return;
     }
     if (!installing_) {
-        remember(it->second, tag_);
+        remember(digest, tag_);
         done(true,
              tag_.isEmpty() ? tr("A newer yt-dlp is available")
                             : tr("yt-dlp %1 is available").arg(tag_),
              false);
         return;
     }
-    fetch_build(asset, it->second);
+    fetch_build(asset, digest);
 }
 
 void YtdlpUpdater::fetch_build(const QString& asset, const std::string& digest)

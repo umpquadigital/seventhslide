@@ -15,6 +15,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QNetworkReply>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSysInfo>
@@ -339,6 +340,60 @@ TEST_CASE("A download waits for an install or update, never for a check", "[ytdl
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
     CHECK_FALSE(f.updater.busy());
     CHECK_FALSE(ran_without_context);
+}
+
+TEST_CASE("The updater is busy until the app's own copy has been read",
+          "[ytdlp][updater]")
+{
+    Fixture f;
+    f.install(k_build_a);
+    f.settle();
+    seventhslide::test::flush_deferred_deletes();
+
+    // Run ``then`` as the checksums are in, after the updater has had them:
+    // the event loop, which brings what the copy came to, has not turned.
+    bool sums_in = false;
+    const auto once_sums_are_in = [&](auto then) {
+        const auto replies = f.updater.findChildren<QNetworkReply*>();
+        REQUIRE(replies.size() == 1);
+        QObject::connect(replies.front(), &QNetworkReply::finished, &f.updater, [&sums_in, then] {
+            sums_in = true;
+            then();
+        });
+    };
+    QSignalSpy finished(&f.updater, &YtdlpUpdater::finished);
+
+    SECTION("a check")
+    {
+        f.updater.check();
+        once_sums_are_in([&] {
+            CHECK(finished.isEmpty());
+            CHECK(f.updater.busy());
+            const QString status = f.updater.status();
+            CHECK(f.updater.uninstall().contains(QStringLiteral("being checked")));
+            CHECK(f.updater.status() == status);
+        });
+        REQUIRE(finished.wait(10000));
+        CHECK(finished[0][1].toString() == QStringLiteral("Up to date"));
+    }
+    SECTION("an update, which a download waits for")
+    {
+        publish(f.tmp.path / "release", k_build_b);
+        bool downloading = false;
+        f.updater.update();
+        once_sums_are_in([&] {
+            CHECK(f.updater.busy());
+            CHECK(f.updater.status().startsWith(QStringLiteral("Checking")));
+            f.updater.when_ready(&f.updater, [&] {
+                downloading = true;
+                CHECK(finished.count() == 1);
+            });
+        });
+        REQUIRE(QTest::qWaitFor([&downloading] { return downloading; }, 10000));
+        CHECK(read_file(f.updater.managed_path()) == k_build_b);
+    }
+    CHECK(sums_in);
+    CHECK_FALSE(f.updater.busy());
 }
 
 TEST_CASE("Checks on their own come at most once a day, with a copy installed and asked for",
