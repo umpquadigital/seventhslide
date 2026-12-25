@@ -10,15 +10,16 @@
 #include "xml_text_internal.hpp"
 
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -69,21 +70,6 @@ constexpr auto k_books = std::to_array<Book>({
 constexpr std::size_t k_canon_books = 66;
 static_assert(k_books[k_canon_books - 1].id == "Rev");
 
-[[nodiscard]] std::optional<std::string_view> book_named_by_id(std::string_view id)
-{
-    static const auto by_id = [] {
-        std::unordered_map<std::string_view, std::string_view> out;
-        for (const auto& book : k_books) {
-            out.emplace(book.id, book.name);
-        }
-        return out;
-    }();
-    if (const auto it = by_id.find(id); it != by_id.end()) {
-        return it->second;
-    }
-    return std::nullopt;
-}
-
 struct VerseId {
     std::string book;
     int chapter = 0;
@@ -114,8 +100,9 @@ struct VerseId {
         return std::nullopt;
     }
     const auto book_id = id.substr(0, dot1);
+    const auto* book = util::find_by(k_books, book_id, &Book::id);
     return VerseId{
-        .book = std::string(book_named_by_id(book_id).value_or(book_id)),
+        .book = std::string(book != nullptr ? book->name : book_id),
         .chapter = *chapter,
         .verse = *verse,
     };
@@ -132,12 +119,8 @@ constexpr std::array<std::string_view, 21> k_closing_punct{
 
 [[nodiscard]] bool starts_closing_punct(std::string_view s)
 {
-    for (const auto p : k_closing_punct) {
-        if (s.starts_with(p)) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_closing_punct,
+                               [&](std::string_view p) { return s.starts_with(p); });
 }
 
 }  // namespace
@@ -177,10 +160,12 @@ std::string tidy_verse_text(std::string_view raw)
 
 namespace {
 
+// As Bibles are loaded, only elements have a name: processing instructions are
+// not kept.
 [[nodiscard]] pugi::xml_node child_named(pugi::xml_node node, std::string_view tag)
 {
-    for (pugi::xml_node c = node.first_child(); c; c = c.next_sibling()) {
-        if (c.type() == pugi::node_element && xml_local_name(c.name()) == tag) {
+    for (const auto c : node.children()) {
+        if (xml_local_name(c.name()) == tag) {
             return c;
         }
     }
@@ -193,9 +178,8 @@ void read_header(pugi::xml_node osis_text, ParsedBible& out)
 {
     const std::string_view work_id = osis_text.attribute("osisIDWork").value();
     pugi::xml_node work;
-    for (pugi::xml_node w = child_named(osis_text, "header").first_child(); w;
-         w = w.next_sibling()) {
-        if (w.type() != pugi::node_element || xml_local_name(w.name()) != "work") {
+    for (const auto w : child_named(osis_text, "header").children()) {
+        if (xml_local_name(w.name()) != "work") {
             continue;
         }
         if (!work) {
@@ -352,11 +336,8 @@ private:
         const auto [it, added] =
             seen_.try_emplace({id->book, id->chapter, id->verse}, verses_.size());
         if (added) {
-            model::BibleVerse row;
-            row.book = id->book;
-            row.chapter = id->chapter;
-            row.verse_num = id->verse;
-            verses_.push_back(std::move(row));
+            verses_.push_back(
+                {.book = id->book, .chapter = id->chapter, .verse_num = id->verse});
         } else {
             // A verse numbered twice keeps both texts, as the other readers do.
             verses_[it->second].text += ' ';
