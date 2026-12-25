@@ -58,53 +58,6 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
 }
 
-TEST_CASE("the title-slide switch lives on the text theme", "[model][output][title]")
-{
-    OutputConfig oc;
-    ThemeEntry text;
-    text.id = "t";
-    text.name = "Base";
-    text.style = {{"show_title_slides", false}, {"elements", nlohmann::json::object()}};
-    oc.song_themes.push_back(text);
-    const auto dumped = oc.to_persist_dict();
-    const auto restored = OutputConfig::from_dict(dumped);
-    REQUIRE(restored.song_themes.size() == 1);
-    REQUIRE(restored.song_themes[0].style.at("show_title_slides") == false);
-}
-
-TEST_CASE("an output keeps a theme library of each kind", "[model][output]")
-{
-    OutputConfig oc;
-    oc.song_themes.push_back(ThemeEntry{.id = "s", .name = "Song"});
-    oc.bible_themes.push_back(ThemeEntry{.id = "b", .name = "Bible"});
-    oc.media_themes.push_back(ThemeEntry{.id = "m", .name = "Media"});
-    oc.bg_themes.push_back(ThemeEntry{.id = "g", .name = "Background"});
-    const auto restored = OutputConfig::from_dict(oc.to_persist_dict());
-    REQUIRE(restored.song_themes.size() == 1);
-    REQUIRE(restored.song_themes[0].id == "s");
-    REQUIRE(restored.bible_themes.size() == 1);
-    REQUIRE(restored.bible_themes[0].id == "b");
-    REQUIRE(restored.media_themes.size() == 1);
-    REQUIRE(restored.media_themes[0].id == "m");
-    REQUIRE(restored.bg_themes.size() == 1);
-    REQUIRE(restored.bg_themes[0].id == "g");
-}
-
-TEST_CASE("the content types an output leaves out are saved with it", "[model][output]")
-{
-    OutputConfig oc;
-    REQUIRE(oc.disabled_content_types.empty());
-    oc.disabled_content_types = {"video", "image"};
-    const auto dumped = oc.to_persist_dict();
-    REQUIRE(OutputConfig::from_dict(dumped).disabled_content_types
-            == std::vector<std::string>{"video", "image"});
-
-    // An output saved before there were any shows everything.
-    auto without = dumped;
-    without.erase("disabled_content_types");
-    REQUIRE(OutputConfig::from_dict(without).disabled_content_types.empty());
-}
-
 TEST_CASE("normalize_theme_priority accepts permutations and rejects junk", "[model][theme_keys]")
 {
     const std::vector<std::string> custom{"global", "content", "service"};
@@ -113,63 +66,6 @@ TEST_CASE("normalize_theme_priority accepts permutations and rejects junk", "[mo
     const auto fallback = normalize_theme_priority({"nope"});
     REQUIRE(fallback.size() == std::size(seventhslide::model::k_default_theme_priority));
     REQUIRE(fallback[0] == std::string{k_default_theme_priority[0]});
-}
-
-TEST_CASE("a fresh output is a 1920x1080 canvas", "[model][output]")
-{
-    const OutputConfig oc;
-    REQUIRE(oc.canvas_width == 1920);
-    REQUIRE(oc.canvas_height == 1080);
-    REQUIRE(oc.song_themes.empty());
-    REQUIRE(oc.bg_themes.empty());
-}
-
-TEST_CASE("to_persist_dict / from_dict round-trip preserves style and structural fields", "[model][output]")
-{
-    OutputConfig oc;
-    oc.name = "House";
-    oc.canvas_width = 1280;
-
-    ThemeEntry text;
-    text.id = "abc";
-    text.name = "Base";
-    text.style = {{"follow_lines", 2}, {"fluid_slides", true}, {"bible_fluid_verses", true}};
-    text.tags = {"default"};
-    text.created_at = "2026-01-02T03:04:05";
-    oc.song_themes.push_back(text);
-
-    ThemeEntry bg{.id = "def", .name = "Dark",
-                  .style = {{"background_type", "color"}, {"background_color", "#112233"}}};
-    oc.bg_themes.push_back(bg);
-
-    oc.category_defaults = {
-        {"song", {{"theme", "abc"}, {"bg", "def"}}},
-        {"bible", {{"theme", "abc"}, {"bg", "def"}}},
-    };
-
-    const auto dumped = oc.to_persist_dict();
-    REQUIRE(dumped["name"] == "House");
-    REQUIRE(dumped["canvas_width"] == 1280);
-    REQUIRE_FALSE(dumped.contains("font_size"));
-    REQUIRE_FALSE(dumped.contains("follow_lines"));
-    REQUIRE(dumped.contains("song_themes"));
-    REQUIRE_FALSE(dumped.contains("index"));
-    REQUIRE_FALSE(dumped.contains("is_blank"));
-    REQUIRE_FALSE(dumped.contains("slides"));
-
-    auto again = OutputConfig::from_dict(dumped);
-    REQUIRE(again.name == "House");
-    REQUIRE(again.canvas_width == 1280);
-    REQUIRE(again.song_themes[0].style.at("follow_lines") == 2);
-    REQUIRE(again.song_themes[0].style.at("fluid_slides") == true);
-    REQUIRE(again.bg_themes[0].style.at("background_color") == "#112233");
-    REQUIRE(again.song_themes.size() == 1);
-    REQUIRE(again.song_themes[0].id == "abc");
-    REQUIRE(again.song_themes[0].tags == std::vector<std::string>{"default"});
-    REQUIRE(again.song_themes[0].created_at == "2026-01-02T03:04:05");
-    REQUIRE(again.bg_themes[0].created_at.empty());
-    REQUIRE(again.bg_themes[0].name == "Dark");
-    REQUIRE(again.category_defaults["song"]["theme"] == "abc");
 }
 
 // Stored outputs still carry an ``index`` (their order is the row order) and
@@ -229,11 +125,25 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
         R"("category_defaults":{"song":{"bg":"g1","theme":"s1"}},)"
         R"("disabled_content_types":["video"],"enabled_stack_ids":["main","side"],)"
         R"("exempt_from_global_blank":true,"exempt_from_global_freeze":true,"icon":"tv",)"
-        R"("id":"out-1","media_themes":[],"name":"Main",)"
+        R"("id":"out-1","media_themes":[{"id":"m1","name":"Media","style":{}}],"name":"Main",)"
         R"("song_themes":[{"created_at":"2026-01-02T03:04:05","id":"s1","name":"Song",)"
         R"("style":{"follow_lines":2},"tags":["a","b"]}]})";
-    CHECK(OutputConfig::from_dict(nlohmann::json::parse(every_field)).to_persist_dict().dump()
-          == every_field);
+    const auto read = OutputConfig::from_dict(nlohmann::json::parse(every_field));
+    CHECK(read.to_persist_dict().dump() == every_field);
+    CHECK(read.name == "Main");
+    CHECK(read.canvas_width == 1280);
+    REQUIRE(read.song_themes.size() == 1);
+    CHECK(read.song_themes[0].id == "s1");
+    CHECK(read.song_themes[0].created_at == "2026-01-02T03:04:05");
+    REQUIRE(read.bible_themes.size() == 1);
+    CHECK(read.bible_themes[0].id == "b1");
+    REQUIRE(read.media_themes.size() == 1);
+    CHECK(read.media_themes[0].id == "m1");
+    REQUIRE(read.bg_themes.size() == 1);
+    CHECK(read.bg_themes[0].id == "g1");
+    CHECK(read.disabled_content_types == std::vector<std::string>{"video"});
+    CHECK(read.category_defaults["song"]["theme"] == "s1");
+    CHECK(read.audio_fades == seventhslide::model::AudioFades{300, 900, 400, true});
 
     const std::string fresh =
         R"({"audio_fades":{"fade_in_ms":0,"fade_out_ms":0,"on_play_pause":false,"overlap_ms":0},)"
@@ -267,19 +177,9 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
     CHECK_FALSE(nlohmann::json(odd).contains("created_at"));
 }
 
-TEST_CASE("an output keeps its own audio fades, each in range", "[model][output][audio]")
+TEST_CASE("audio fades are read each in range", "[model][output][audio]")
 {
     using seventhslide::model::AudioFades;
-    seventhslide::model::OutputConfig oc;
-    oc.id = "o1";
-    oc.name = "Main";
-    // None set is all cuts.
-    CHECK(seventhslide::model::OutputConfig::from_dict(oc.to_persist_dict()).audio_fades
-          == AudioFades{});
-    oc.audio_fades = {300, 900, 400};
-    const auto back = seventhslide::model::OutputConfig::from_dict(oc.to_persist_dict());
-    CHECK(back.audio_fades == AudioFades{300, 900, 400});
-
     // Out of range or not a number: clamped, or a cut.
     const auto read = AudioFades::from_json(
         {{"fade_in_ms", -5}, {"fade_out_ms", 999999}, {"overlap_ms", "long"}});
@@ -380,15 +280,10 @@ TEST_CASE("audio fades follow the theme priority, tier by tier", "[model][audio]
     CHECK(with({}) == with({"content", "service", "global"}));
 
     // The play/pause switch is a field like the rest: kept only as true or
-    // false, and kept by the output.
+    // false.
     CHECK(seventhslide::model::set_audio_fades({{"on_play_pause", 1}}).empty());
     CHECK(seventhslide::model::set_audio_fades({{"on_play_pause", false}})
           == nlohmann::json{{"on_play_pause", false}});
-    seventhslide::model::OutputConfig oc;
-    oc.id = "o1";
-    oc.audio_fades = {0, 600, 0, true};
-    CHECK(seventhslide::model::OutputConfig::from_dict(oc.to_persist_dict()).audio_fades
-          == AudioFades{0, 600, 0, true});
 }
 
 TEST_CASE("A stored canvas no output may declare reads as the reference canvas", "[model][output]")
