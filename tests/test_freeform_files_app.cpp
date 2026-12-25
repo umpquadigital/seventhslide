@@ -640,7 +640,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK(doc->decks[0].canvas == seventhslide::geom::CanvasSize{1280, 720});
 }
 
-TEST_CASE("A package made elsewhere comes in without a date or a file the library does not take",
+TEST_CASE("A package made elsewhere comes in with its own date or none, and no file the library does not take",
           "[freeform-files][app]")
 {
     namespace ex = seventhslide::exchange;
@@ -650,7 +650,15 @@ TEST_CASE("A package made elsewhere comes in without a date or a file the librar
     source.outputs = {{"main", "Main", {1920, 1080}}};
     ex::Rundown rundown;
     rundown.name = "Sunday";
-    rundown.service_at = GENERATE("", "2026-13-40T10:00:00", "2026-11-30", "2026-11-30T10:00:00Z");
+    // As it is written in the package, and as the service then has it.
+    const auto [written, held_at] = GENERATE(table<std::string, std::string>({
+        {"", ""},
+        {"2026-13-40T10:00:00", ""},
+        {"2026-11-30", "2026-11-30T00:00:00"},
+        {"2026-11-30 10:00:00", "2026-11-30T10:00:00"},
+    }));
+    CAPTURE(written);
+    rundown.service_at = written;
     ex::RundownRow picture;
     picture.kind = model::ContentKind::Image;
     picture.title = "Notes";
@@ -670,10 +678,9 @@ TEST_CASE("A package made elsewhere comes in without a date or a file the librar
     CHECK(result.value(QStringLiteral("notes")).toStringList()
           == QStringList{QStringLiteral("“01 notes.txt” is not a kind of file the library takes, so it is left out.")});
     const auto id = result.value(QStringLiteral("serviceId")).toLongLong();
-    // Dated as a new service is.
     const auto service = to.service_repo()->get_service(id);
     REQUIRE(service);
-    CHECK(service->service_at == service->created_at);
+    CHECK(service->service_at == held_at);
     const auto rows = to.service_repo()->list_items(id);
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].data["filename"] == "");

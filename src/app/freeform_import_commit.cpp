@@ -39,7 +39,6 @@
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/unique_name.hpp>
 
-#include <QDateTime>
 #include <QString>
 
 #include <algorithm>
@@ -603,12 +602,10 @@ private:
         if (!r.tags.empty()) {
             services_.set_service_tags(service_id_, r.tags);
         }
-        // A date written as services keep theirs; any other is left off.
-        const auto held_at = QDateTime::fromString(QString::fromStdString(r.service_at),
-                                                   QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
-        if (held_at.isValid()) {
-            services_.set_service_at(service_id_, r.service_at);
-        }
+        // Set even when the package has none: a new service is dated now. What
+        // cannot be read as a date is none.
+        services_.set_service_at(service_id_,
+                                 db::service_at_from_text(r.service_at) ? r.service_at : std::string());
         if (!plan_.audio_fades.empty()) {
             services_.set_service_audio_fades(service_id_, plan_.audio_fades);
         }
