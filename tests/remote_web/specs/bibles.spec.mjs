@@ -226,6 +226,25 @@ test('the Bible menu lists the Bibles, the current one marked', async ({ remote 
   await expect(remote.bibleMenu).toBeHidden();
 });
 
+test('the Bible menu lists more Bibles than 50, and with none on the tab says so', async ({ remote }) => {
+  let rows = Array.from({ length: 60 }, (_, i) => ({ type: 'item', id: `b${i + 1}`, name: `Bible ${i + 1}` }));
+  await remote.page.route(/\/api\/v1\/library\/bibles\?/, (route) => {
+    const limit = Number(new URL(route.request().url()).searchParams.get('limit'));
+    return route.fulfill({ json: { rows: rows.slice(0, limit), total: rows.length, offset: 0 } });
+  });
+  await remote.showLibrary('Songs');
+  await remote.showLibrary('Bibles');
+  await expect(remote.bibleSelect).toHaveText('Bible 1');
+  await remote.bibleSelect.click();
+  await expect(remote.bibleMenu.locator('.menu-item')).toHaveCount(60);
+
+  rows = [];
+  await remote.showLibrary('Songs');
+  await remote.showLibrary('Bibles');
+  await expect(remote.libraryEmpty).toHaveText('No Bibles turned on');
+  await expect(remote.bibleSelect).toHaveText('Select bible…');
+});
+
 test('one menu is open at a time', async ({ remote }) => {
   // Each button says whether its menu is open.
   const expanded = async (bibles, controller) => {

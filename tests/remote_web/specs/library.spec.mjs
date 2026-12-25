@@ -85,6 +85,16 @@ test('a list that cannot be read says so, and is not shown as empty', async ({ r
   await expect(remote.libraryEmpty).toHaveCount(0);
 });
 
+test('Bibles that cannot be read are not said to be turned off', async ({ remote }) => {
+  await remote.page.route(/\/api\/v1\/library\/bibles\?/, (route) => route.fulfill(unreadable));
+  await remote.showLibrary('Bibles');
+  await expect(remote.toasts).toHaveText('Could not load library');
+  await remote.bibleReference.fill('John 3');
+  // Past the pause after which it is looked up.
+  await remote.letPass(400);
+  await expect(remote.libraryEmpty).toHaveCount(0);
+});
+
 test('a folder that cannot be read has its way back up', async ({ remote }) => {
   await remote.showLibrary('Images');
   await expect(remote.libraryRow('city.png')).toBeVisible();
