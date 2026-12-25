@@ -119,21 +119,17 @@ QVariantMap DateText::partsOf(const QString& date)
             {QStringLiteral("Y"), m.hasMatch() ? m.captured(1) : QString()}};
 }
 
-QString DateText::typedDate(const QString& day,
-                            const QString& month,
-                            const QString& year,
-                            const QString& order,
-                            const QString& separator)
+QString DateText::typedDate(const QString& day, const QString& month, const QString& year)
 {
+    const QString order = dateOrder();
     QStringList parts;
     for (const QChar c : order) {
         const QString part(c);
         parts << tidyPart(part, c == QLatin1Char('D')   ? day
                                 : c == QLatin1Char('M') ? month
-                                : c == QLatin1Char('Y') ? year
-                                                        : QString());
+                                                        : year);
     }
-    return parts.join(separator);
+    return parts.join(dateSeparator());
 }
 
 QVariant DateText::parseTime(const QString& text)

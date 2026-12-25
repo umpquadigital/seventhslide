@@ -54,13 +54,11 @@ public:
     /// ``date`` (``yyyy-MM-dd``) as its day, month and year: {D, M, Y}, each
     /// "" for none.
     Q_INVOKABLE [[nodiscard]] static QVariantMap partsOf(const QString& date);
-    /// ``day``, ``month``, ``year`` as typed, tidied, in ``order``, between
-    /// ``separator``s: what a refusal quotes.
+    /// ``day``, ``month``, ``year`` as typed, tidied, as the fields show them
+    /// (``dateOrder``, ``dateSeparator``): what a refusal quotes.
     Q_INVOKABLE [[nodiscard]] static QString typedDate(const QString& day,
                                                        const QString& month,
-                                                       const QString& year,
-                                                       const QString& order,
-                                                       const QString& separator);
+                                                       const QString& year);
 
     /// ``text`` as ``HH:mm``: as the locale writes a time ("오후 7:30",
     /// "19 h 30"), or as people type one: "7:30", "19:30", "7:30 pm",

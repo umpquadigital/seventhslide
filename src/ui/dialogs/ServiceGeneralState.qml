@@ -82,8 +82,7 @@ QtObject {
             if (parts.some(function (p) { return !String(p).trim().length }))
                 return { error: qsTr("Type the service’s day, month and year, or leave all three empty.") }
             return { error: qsTr("“%1” is not a date.").arg(DateText.typedDate(state.draftDay, state.draftMonth,
-                                                                              state.draftYear, DateText.dateOrder,
-                                                                              DateText.dateSeparator)) }
+                                                                              state.draftYear)) }
         }
         // The time as it opened is the locale's label of the stored one, which
         // the parser need not read ("오전 11:00"): left as it was, it is that.
