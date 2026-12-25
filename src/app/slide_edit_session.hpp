@@ -412,8 +412,6 @@ public:
     Q_INVOKABLE QString setSectionStart(bool on);
     /// The selected text box shows the slide's cues, or its own text again.
     Q_INVOKABLE QString setLinked(bool on);
-    Q_INVOKABLE QString setLinkedStyle(const QString& markup);
-    Q_INVOKABLE QString linkedEditMarkup() const;
     Q_INVOKABLE QVariantMap linkedEditInfo() const;
     Q_INVOKABLE QString setLinkedEdit(const QString& markup, int upcoming, const QVariantList& cues);
     Q_INVOKABLE bool linkedEditAllowed(const QString& plain, int upcoming) const;

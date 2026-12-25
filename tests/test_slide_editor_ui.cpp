@@ -13,6 +13,7 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "freeform_library_controller.hpp"
+#include "freeform_test_helpers.hpp"
 #include "image_providers.hpp"
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
@@ -3547,6 +3548,32 @@ TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-edit
     w.state->setProperty("cueInlineRenameDraft", QStringLiteral("Such amazing grace"));
     REQUIRE(QMetaObject::invokeMethod(w.state, "commitCueInlineRename"));
     CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Such amazing [C]grace"));
+}
+
+// Superscript on a whole linked box styles the slide's own lines, one that
+// starts with chords alone among them, and leaves the words and chords alone.
+TEST_CASE("Superscript takes a linked box whose line starts with chords alone", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    auto doc = seventhslide::test::linked_doc({"Amaz", "[ G ]", "ing", "Next"}, {0, 0, 0, 1});
+    auto& deck = doc.decks.front();
+    deck.output_id = w.facade.library_show().session().primary_output()->id;
+    deck.cue_flow = {{.id = "c3", .runs_on = true, .in_word = true}};
+    deck.slides.front().objects.front().show_upcoming = true;
+    seventhslide::model::FreeformItem item;
+    item.name = "Chords alone";
+    item.document = doc.to_json();
+    REQUIRE(w.edit()->openFreeform(w.facade.freeform_repo()->create_item(item)));
+    w.objects()->selectObject(QStringLiteral("t1"));
+    REQUIRE(w.edit()->cues()->linkedEditInfo().value(QStringLiteral("upcoming")).toInt() == 1);
+
+    w.strip("ribbonTypeStrip", "super");
+    const auto* box = w.edit()->freeform_editor().selected_item();
+    REQUIRE(box != nullptr);
+    CHECK(box->cue_overlays.size() == 2);
+    CHECK(box->cue_overlays.contains("c1"));
+    CHECK(box->cue_overlays.contains("c3"));
+    CHECK(w.edit()->freeform_editor().document().cues == doc.cues);
 }
 
 // The Edit cues window: one cue at a time, its words and chords.

@@ -125,23 +125,6 @@ QString SlideCuesSession::setLinked(bool on)
     return owner_.apply(owner_.freeform_.set_cue_linked(on));
 }
 
-QString SlideCuesSession::setLinkedStyle(const QString& markup)
-{
-    return owner_.apply(owner_.freeform_.set_linked_edit(markup.toStdString(), 0, {}));
-}
-
-QString SlideCuesSession::linkedEditMarkup() const
-{
-    const auto& editor = owner_.freeform_;
-    const auto* obj = editor.selected_item();
-    const auto* deck = editor.current_deck();
-    if (!obj || !deck || obj->type != freeform::ObjectType::Text || !obj->cue_linked) {
-        return {};
-    }
-    return QString::fromStdString(freeform::linked_snapshot_markup(
-        editor.document(), *deck, editor.slide_index(), *obj));
-}
-
 QVariantMap SlideCuesSession::linkedEditInfo() const
 {
     const auto& editor = owner_.freeform_;
