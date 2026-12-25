@@ -272,8 +272,8 @@ struct NeededEncoder {
                                                    const std::filesystem::path& dest_path);
 
 /// One line of ffmpeg's ``-progress`` output, as a fraction of
-/// ``duration_s``: ``out_time_us=`` (or the older ``out_time_ms=``, which
-/// is microseconds too) gives how far it is, ``progress=end`` gives 1.
+/// ``duration_s``: ``out_time_us=`` gives how far it is, ``progress=end``
+/// gives 1.
 /// Nullopt for any other line, and for a time when the duration is unknown.
 [[nodiscard]] std::optional<double> ffmpeg_progress(std::string_view line, double duration_s);
 

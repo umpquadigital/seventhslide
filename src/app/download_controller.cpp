@@ -54,7 +54,6 @@ QVariantMap info_map(const media::YtdlpInfo& info)
     const QVariantList heights(info.heights.begin(), info.heights.end());
     return {
         {QStringLiteral("ok"), true},
-        {QStringLiteral("error"), QString{}},
         {QStringLiteral("playlist"), info.playlist},
         {QStringLiteral("items"), info.items},
         {QStringLiteral("title"), QString::fromStdString(info.title)},
@@ -76,7 +75,6 @@ QVariantMap lookup_failure(const QString& why)
 QVariantMap download_result(const QStringList& filenames, const QStringList& errors)
 {
     return {{QStringLiteral("ok"), errors.isEmpty()},
-            {QStringLiteral("count"), filenames.size()},
             {QStringLiteral("filenames"), filenames},
             {QStringLiteral("errors"), errors}};
 }

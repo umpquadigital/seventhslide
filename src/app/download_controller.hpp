@@ -60,19 +60,18 @@ public:
     ~DownloadController() override;
 
     /// What ``url`` holds. Returns a request id; ``lookupFinished`` reports
-    /// it once, from the event loop: ``{ok, error, playlist, items (how many
-    /// it has), title, uploader, duration, heights (highest first),
-    /// hasVideo}``.
+    /// it once, from the event loop: ``{ok, playlist, items (how many it
+    /// has), title, uploader, duration, heights (highest first), hasVideo}``,
+    /// or ``{ok, error}`` when it could not be read.
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
 
     /// Download ``url``: ``options`` are ``audioOnly``, ``maxHeight`` (0:
     /// the best), ``playlist`` (every item), ``container`` (a video's: mp4,
     /// webm, mkv) and ``audioFormat`` (sound alone: m4a, mp3, opus, flac,
-    /// wav). ``title`` is what the list of
-    /// downloads calls it. Video is filed in ``videoFolderId``, sound alone
-    /// in ``audioFolderId`` (-1: none). Returns a request id;
-    /// ``downloadFinished`` reports it once, from the event loop: ``{ok,
-    /// count, filenames, errors}``.
+    /// wav). ``title`` is what the list of downloads calls it. Video is filed
+    /// in ``videoFolderId``, sound alone in ``audioFolderId`` (-1: none).
+    /// Returns a request id; ``downloadFinished`` reports it once, from the
+    /// event loop: ``{ok, filenames, errors}``.
     Q_INVOKABLE qint64 downloadUrl(const QString& url,
                                    const QVariantMap& options,
                                    const QString& title,

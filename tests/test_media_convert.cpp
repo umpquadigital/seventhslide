@@ -372,7 +372,6 @@ TEST_CASE("The format is given with -f, so a staging name will do", "[convert]")
 TEST_CASE("ffmpeg's progress lines read as a fraction of the duration", "[convert]")
 {
     CHECK(ffmpeg_progress("out_time_us=5000000", 10.0) == 0.5);
-    CHECK(ffmpeg_progress("out_time_ms=2500000", 10.0) == 0.25);
     CHECK(ffmpeg_progress("out_time_us=15000000", 10.0) == 1.0);
     CHECK(ffmpeg_progress("out_time_us=-1", 10.0) == 0.0);
     CHECK(ffmpeg_progress("progress=end", 10.0) == 1.0);

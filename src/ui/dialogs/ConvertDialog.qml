@@ -25,7 +25,8 @@ AppDialog {
 
     /// ``video``, ``audio`` or ``image``.
     property string kind: "video"
-    /// The files picked: ``[{title, filename}]``.
+    /// The files picked: ``[{title, filename, thumb}]``, ``thumb`` its library
+    /// thumbnail URL, if it has one.
     property var sources: []
     /// What ffprobe read from the first: see ConvertText.
     property var probe: ({})
@@ -165,9 +166,8 @@ AppDialog {
 
     signal convertRequested(var choice, bool replaceOriginal, string name, string outKind)
 
-    /// Open on ``files`` (``[{title, filename, thumb}]``, ``thumb`` its library
-    /// thumbnail URL, if it has one) of ``kind``, at that kind's defaults, waiting for their
-    /// probe.
+    /// Open on ``files`` (as ``sources``) of ``kind``, at that kind's defaults,
+    /// waiting for their probe.
     function openFor(kind, files) {
         root.kind = kind
         root.sources = files
