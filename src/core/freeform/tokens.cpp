@@ -217,39 +217,17 @@ bool uses_section_tokens(const Document& doc, const Object& obj)
     return has_one(obj.text);
 }
 
-std::vector<TokenHit> collect_document_tokens(const Document& doc)
-{
-    std::vector<TokenHit> out;
-    std::unordered_set<std::string> seen;
-    for_each_document_text(doc, [&](std::string_view text) {
-        for_each_token(text, [&](std::size_t, std::size_t, std::string_view name, bool hide) {
-            if (is_live_token(doc, name)) {
-                return;
-            }
-            if (seen.insert(std::string(name)).second) {
-                out.push_back(TokenHit{std::string(name), hide});
-                return;
-            }
-            if (!hide) {
-                return;
-            }
-            for (auto& hit : out) {
-                if (hit.name == name) {
-                    hit.hide_line_if_empty = true;
-                    return;
-                }
-            }
-        });
-    });
-    return out;
-}
-
 std::vector<std::string> collect_field_names(const Document& doc)
 {
     std::vector<std::string> names;
-    for (auto& hit : collect_document_tokens(doc)) {
-        names.push_back(std::move(hit.name));
-    }
+    std::unordered_set<std::string> seen;
+    for_each_document_text(doc, [&](std::string_view text) {
+        for_each_token(text, [&](std::size_t, std::size_t, std::string_view name, bool) {
+            if (!is_live_token(doc, name) && seen.emplace(name).second) {
+                names.emplace_back(name);
+            }
+        });
+    });
     return names;
 }
 

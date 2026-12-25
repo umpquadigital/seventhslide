@@ -1430,6 +1430,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     QQuickItem* row = nullptr;
     REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
     REQUIRE(row != nullptr);
+    CHECK(row->property("uses").toInt() == 0);
     QObject* plus = row->findChild<QObject*>(QStringLiteral("fieldInsert"));
     REQUIRE(plus->property("enabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(plus, "clicked"));
@@ -1459,6 +1460,18 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
     CHECK(w.edit()->fields()->usage(QStringLiteral("speaker")) == 2);
     CHECK(w.edit()->fields()->usage(QStringLiteral("field-1")) == 1);
+    // Each row of the window counts its own.
+    const auto uses = [list](const char* name) {
+        for (int i = 0; i < list->property("count").toInt(); ++i) {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i));
+            if (item != nullptr && item->property("name").toString() == QLatin1String(name)) {
+                return item->property("uses").toInt();
+            }
+        }
+        return -1;
+    };
+    CHECK(QTest::qWaitFor([&] { return uses("speaker") == 2 && uses("field-1") == 1; }, 5000));
     CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
 }
 

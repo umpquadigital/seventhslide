@@ -18,11 +18,11 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
-using seventhslide::freeform::FieldRow;
 using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
@@ -219,21 +219,14 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     REQUIRE(ed.set_text(ed.selected_id(), "Hello {title}\n{-subtitle}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
     REQUIRE(ed.set_field("speaker", "Jane"));
-    auto rows = ed.field_rows();
-    REQUIRE(rows.size() >= 2);
-    const auto row = [&](std::string_view name) {
-        INFO(name);
-        REQUIRE(std::ranges::count(rows, name, &FieldRow::name) == 1);
-        return *std::ranges::find(rows, name, &FieldRow::name);
-    };
-    const auto title = row("title");
-    REQUIRE_FALSE(title.unused);
-    REQUIRE(title.value == "Sunday");
-    const auto speaker = row("speaker");
-    REQUIRE(speaker.unused);
-    const auto subtitle = row("subtitle");
-    REQUIRE_FALSE(subtitle.unused);
-    REQUIRE(subtitle.hide);
+    // The ones the text uses first, in its order, then the rest.
+    std::vector<std::pair<std::string, std::string>> rows;
+    for (const auto& row : ed.field_rows()) {
+        rows.emplace_back(row.name, row.value);
+    }
+    REQUIRE(rows
+            == std::vector<std::pair<std::string, std::string>>{
+                {"title", "Sunday"}, {"subtitle", ""}, {"speaker", "Jane"}});
 
     // Save keeps an unused-but-legal field - deleting one is the operator's
     // call now that the dialog has a Delete - and drops only illegal names,
@@ -272,7 +265,6 @@ TEST_CASE("Editor add_field declares a field before any token uses it", "[freefo
     const auto rows = ed.field_rows();
     REQUIRE(rows.size() == 1);
     REQUIRE(rows[0].name == "speaker");
-    REQUIRE(rows[0].unused);
 
     REQUIRE(ed.undo());
     REQUIRE(ed.document().fields.empty());

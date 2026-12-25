@@ -24,9 +24,6 @@ namespace seventhslide::freeform {
 struct FieldRow {
     std::string name;
     std::string value;
-    bool unused = false;
-    /// Some occurrence spells the ``{-name}`` (hide the line when blank) form.
-    bool hide = false;
 };
 
 /// Where an edit of one slide happens: its deck's place in the document and

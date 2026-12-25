@@ -300,10 +300,10 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     FreeformFieldListModel model;
     model.reload(ed);
     REQUIRE(model.rowCount() == 2);
-    REQUIRE(model.data(model.index(0), FreeformFieldListModel::TokenRole).toString()
-            == QStringLiteral("{title}"));
-    REQUIRE(model.data(model.index(1), FreeformFieldListModel::TokenRole).toString()
-            == QStringLiteral("{-subtitle}"));
+    REQUIRE(model.data(model.index(0), FreeformFieldListModel::NameRole).toString()
+            == QStringLiteral("title"));
+    REQUIRE(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
+            == QStringLiteral("subtitle"));
 
     // Typing a value must not tear down the delegate holding the caret.
     RowSignals spy(model);
@@ -320,18 +320,18 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     REQUIRE(spy.resets == 0);
     REQUIRE(spy.inserts == 1);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
+    REQUIRE(model.data(model.index(2), FreeformFieldListModel::NameRole).toString()
+            == QStringLiteral("speaker"));
 
-    // Using it in a text box changes that row alone.
+    // Using it in a text box, after the others, leaves the rows as they are.
     RowSignals used(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}\n{speaker}", false, false, false));
     model.reload(ed);
     CHECK(used.resets == 0);
     CHECK(used.inserts == 0);
     CHECK(used.removes == 0);
-    CHECK(used.changes == 1);
+    CHECK(used.changes == 0);
     REQUIRE(model.rowCount() == 3);
-    CHECK_FALSE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
 
     // A field renamed is a row gone and a row come, the rest left as they are.
     RowSignals renamed(model);
@@ -364,7 +364,6 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     REQUIRE(model.rowCount() == 4);
     CHECK(model.data(model.index(0), FreeformFieldListModel::NameRole).toString()
           == QStringLiteral("date"));
-    CHECK_FALSE(model.data(model.index(0), FreeformFieldListModel::UnusedRole).toBool());
     CHECK(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
           == QStringLiteral("title"));
 }
