@@ -192,7 +192,7 @@ signals:
     /// Nothing went live, so the application only follows the new focus.
     void focusedStackChanged();
     void errorOccurred(const QString& message);
-    /// Live content changed (see RundownController::liveChanged); the
+    /// Live content changed (see ShowConsole::after_mutation); the
     /// application's reaction refreshes this controller's state too.
     void liveChanged(bool rebuildModels);
     /// A take traded stack ``stackId``'s Program and Preview. Comes just

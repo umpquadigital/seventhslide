@@ -106,10 +106,7 @@ void ShowConsole::wire_controllers()
     follow_live(*live_);
     // A section played goes on, or stops, once each change is done: a step,
     // media that ended, a new service, anything that went live.
-    connect(sections_.get(), &SectionController::liveChanged, this, [this](bool rebuild_models) {
-        stack_ctl_->auto_advance_changed_elsewhere();
-        after_mutation(rebuild_models);
-    });
+    connect(sections_.get(), &SectionController::liveChanged, this, &ShowConsole::played_on);
     connect(&engine_.advance(), &AdvanceTimer::stepped, sections_.get(), &SectionController::stepped);
     connect(&engine_.playback(), &PlaybackController::programMediaEnded, sections_.get(),
             &SectionController::follow);
@@ -271,15 +268,18 @@ ScheduleController& ShowConsole::open_schedule(std::string program,
     auto* schedule = schedule_.get();
     // What it plays is live: the show follows it, and the stacks' own
     // auto-advance it sets.
-    connect(schedule, &ScheduleController::liveChanged, this, [this](bool rebuild_models) {
-        stacks()->auto_advance_changed_elsewhere();
-        after_mutation(rebuild_models);
-    });
+    connect(schedule, &ScheduleController::liveChanged, this, &ShowConsole::played_on);
     connect(schedule, &ScheduleController::errorOccurred, this, &ShowConsole::errorOccurred);
     // An entry added, moved, removed or edited; the program's stacks set.
     connect(rundown(), &RundownController::liveChanged, schedule, &ScheduleController::edited);
     connect(stacks(), &StackController::stacksChanged, schedule, &ScheduleController::edited);
     return *schedule;
+}
+
+void ShowConsole::played_on()
+{
+    stack_ctl_->auto_advance_changed_elsewhere();
+    after_mutation(true);
 }
 
 void ShowConsole::after_mutation(bool rebuild_models)

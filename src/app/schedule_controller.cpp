@@ -100,7 +100,7 @@ ScheduleController::ScheduleController(Show show,
     , sources_(std::move(sources))
     , player_(show.engine)
 {
-    connect(&player_, &SchedulePlayer::liveChanged, this, [this] { emit liveChanged(true); });
+    connect(&player_, &SchedulePlayer::liveChanged, this, &ScheduleController::liveChanged);
     connect(&player_, &SchedulePlayer::errorOccurred, this, &ScheduleController::errorOccurred);
     connect(&player_, &SchedulePlayer::ran, this, &ScheduleController::refresh_entries);
 }
