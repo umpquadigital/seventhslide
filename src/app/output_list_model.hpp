@@ -16,6 +16,10 @@
 #include <utility>
 #include <vector>
 
+namespace seventhslide::render {
+class OutputWindowHost;
+}
+
 namespace seventhslide::app {
 
 class OutputListModel : public QAbstractListModel {
@@ -65,9 +69,8 @@ public:
     /// Refresh all rows without resetting the model (nav / flag updates).
     void notify_rows_changed();
 
-    /// Host state of the output ``output_id``.
-    void set_open(const QString& output_id, bool open);
-    void clear_host_state();
+    /// The host that knows which outputs are open, not owned; null for none.
+    void set_output_host(const render::OutputWindowHost* host);
 
 signals:
     /// Rows were added, removed, renamed or reordered (the model was reset).
@@ -80,7 +83,7 @@ private:
     bool on_only_ = false;
     /// The rows as last reset: their ids and names.
     std::vector<std::pair<std::string, std::string>> rows_;
-    QHash<QString, bool> open_;
+    const render::OutputWindowHost* host_ = nullptr;
 };
 
 } // namespace seventhslide::app

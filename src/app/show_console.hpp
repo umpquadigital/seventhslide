@@ -188,9 +188,10 @@ public:
         return pointer_confinement_;
     }
 
-    /// The show's output host (null for none): the engine presents to it,
-    /// and the destinations, output settings and previews work its
-    /// destinations. A host destroyed while held is let go of.
+    /// The show's output host (null for none): the engine presents to it, the
+    /// lists of outputs ask it which are open, and the destinations, output
+    /// settings and previews work its destinations. A host destroyed while
+    /// held is let go of.
     void set_output_host(render::OutputWindowHost* host);
     /// Open the destinations kept for the show's outputs from now on
     /// (``ShowEngine::enable_audience_outputs``), and open them.
@@ -218,8 +219,8 @@ public:
     void reload_outputs();
     /// The outputs were edited in place and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
-    /// Tell the output host every output's display name, by id, and whether
-    /// each is open to the models that list them.
+    /// Tell the output host every output's display name, by id, and have the
+    /// lists of outputs ask it again which are open.
     void sync_output_host_state();
     /// Hand the output host the destinations this computer keeps for the
     /// show. Nothing without a store or a key to keep them under.

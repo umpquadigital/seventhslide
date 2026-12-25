@@ -1,5 +1,7 @@
 #include "output_list_model.hpp"
 
+#include <seventhslide/render/output_window_host.hpp>
+
 namespace seventhslide::app {
 
 OutputListModel::OutputListModel(session::Session& session, bool on_only, QObject* parent)
@@ -57,7 +59,7 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
     case IsOnRole:
         return session_.output_is_on(oc.id);
     case IsOpenRole:
-        return open_.value(qid, false);
+        return host_ != nullptr && host_->is_open(qid);
     default:
         return {};
     }
@@ -125,14 +127,10 @@ void OutputListModel::notify_rows_changed()
     emit dataChanged(top, bottom);
 }
 
-void OutputListModel::set_open(const QString& output_id, bool open)
+void OutputListModel::set_output_host(const render::OutputWindowHost* host)
 {
-    open_.insert(output_id, open);
-}
-
-void OutputListModel::clear_host_state()
-{
-    open_.clear();
+    host_ = host;
+    notify_rows_changed();
 }
 
 } // namespace seventhslide::app
