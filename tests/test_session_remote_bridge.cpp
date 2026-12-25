@@ -2382,6 +2382,10 @@ TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
     }
     CHECK(web->repo()->all_items() == pages);
 
+    // A site's address with a file's in it is the site's.
+    const auto site = fx.bridge.answer(Command::WebPageCreate, {{"url", "example.com/?u=file:///etc/passwd"}});
+    CHECK(fx.bridge.answer(Command::WebPageGet, site)["url"] == "https://example.com/?u=file:///etc/passwd");
+
     // One the console made of a file keeps it: what is read can be sent back.
     auto read = fx.bridge.answer(Command::WebPageGet, {{"page", page}});
     CHECK(read["url"] == "file:///srv/wall.html");
