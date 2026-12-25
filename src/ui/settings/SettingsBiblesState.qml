@@ -32,28 +32,18 @@ QtObject {
     /// The operator wants to pick a file to import; pass it to importBible.
     signal importAsked()
 
-    /// Whether a translation with ``name`` and ``abbreviation`` shows under
-    /// the search.
-    function bibleMatches(name, abbreviation) {
-        const q = state.bibleSearchText
-        return SearchText.matches(String(name || ""), q)
-               || SearchText.matches(String(abbreviation || ""), q)
-    }
-
     /// Every translation: {id, name, abbreviation, enabled}.
     readonly property var bibles: state.session ? state.session.bibles.bibles : []
 
     /// The translations the search leaves, sorted by ``bibleSortKey``.
     readonly property var bibleRows: {
-        const out = state.bibles.filter(b => state.bibleMatches(b.name, b.abbreviation))
-        const key = state.bibleSortKey === "abbreviation" ? "abbreviation" : "name"
+        const q = state.bibleSearchText
+        const key = state.bibleSortKey
         const sign = state.bibleSortAsc ? 1 : -1
         // Ties (no abbreviation) fall back to the name, always A to Z.
-        out.sort(function (a, b) {
-            return sign * String(a[key]).localeCompare(String(b[key]))
-                   || String(a.name).localeCompare(String(b.name))
-        })
-        return out
+        return state.bibles
+            .filter(b => SearchText.matches(b.name, q) || SearchText.matches(b.abbreviation, q))
+            .sort((a, b) => sign * a[key].localeCompare(b[key]) || a.name.localeCompare(b.name))
     }
 
     /// The translation whose settings show: the one picked while the search
@@ -61,12 +51,10 @@ QtObject {
     readonly property var shownBible: state.bibleRows.find(row => row.id === state.selectedBibleId)
                                       ?? state.bibleRows[0] ?? null
 
-    function bibleName(id) {
-        return state.bibles.find(b => b.id === id)?.name ?? ""
-    }
-
-    function bibleAbbreviation(id) {
-        return state.bibles.find(b => b.id === id)?.abbreviation ?? ""
+    /// Translation ``id``'s row, whether or not the search leaves it; one
+    /// with no words for a translation that is gone.
+    function _row(id) {
+        return state.bibles.find(b => b.id === id) ?? { name: "", abbreviation: "" }
     }
 
     /// Sort by column ``key``; by the same one again, the other way.
@@ -98,7 +86,7 @@ QtObject {
         if (!state.session || id < 0)
             return
         const name = String(text || "").trim()
-        if (!name.length || name === state.bibleName(id))
+        if (!name.length || name === state._row(id).name)
             return
         state.reported(state.session.bibles.renameBible(id, name))
     }
@@ -109,7 +97,7 @@ QtObject {
         if (!state.session || id < 0)
             return
         const abbreviation = String(text || "").trim()
-        if (abbreviation === state.bibleAbbreviation(id))
+        if (abbreviation === state._row(id).abbreviation)
             return
         state.reported(state.session.bibles.setBibleAbbreviation(id, abbreviation))
     }
@@ -127,7 +115,7 @@ QtObject {
         state.selectedBibleId = id
         state.reported("")
         state.deleteAsked(qsTr("Permanently delete the translation “%1”?")
-                          .arg(state.bibleName(id)))
+                          .arg(state._row(id).name))
     }
 
     function performDeleteBible(id) {
@@ -137,10 +125,6 @@ QtObject {
         if (state.selectedBibleId === id)
             state.selectedBibleId = -1
         state.reported(err)
-    }
-
-    function openBibleImport() {
-        state.importAsked()
     }
 
     /// Import the bible file at ``url``, and show it once it is in.
