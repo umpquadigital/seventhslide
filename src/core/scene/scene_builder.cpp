@@ -984,21 +984,6 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
     return content;
 }
 
-SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept
-{
-    switch (kind) {
-    case build::BuildKind::Song:
-        return SceneMode::Song;
-    case build::BuildKind::Bible:
-        return SceneMode::Bible;
-    case build::BuildKind::Freeform:
-        return SceneMode::Freeform;
-    case build::BuildKind::Empty:
-        return SceneMode::Empty;
-    }
-    return SceneMode::Empty;
-}
-
 std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, int slide_index, int step)
 {
     std::vector<SceneObjectVideo> out;

@@ -47,6 +47,7 @@ using seventhslide::model::ThemeEntry;
 using seventhslide::scene::DraftContext;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneLineRole;
+using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::input_for;
@@ -170,7 +171,7 @@ json frame_json(const SceneFrame& frame)
 
 /// One output's slides as the build made them, and each slide's frame.
 json runtime_json(const OutputRuntime& rt,
-                  BuildKind kind,
+                  SceneMode mode,
                   const OutputConfig& oc,
                   const seventhslide::scene::SceneExtras& extras,
                   ApproxTextMeasurer& measurer)
@@ -189,8 +190,7 @@ json runtime_json(const OutputRuntime& rt,
     json frames = json::array();
     for (int i = 0; i < rt.slide_count(); ++i) {
         seventhslide::scene::SceneFrameRequest req{
-            rt, seventhslide::scene::scene_mode_from_build_kind(kind), oc.canvas_width,
-            oc.canvas_height, i, extras, &measurer};
+            rt, mode, oc.canvas_width, oc.canvas_height, i, extras, &measurer};
         frames.push_back(frame_json(seventhslide::scene::build_scene_frame(req)));
     }
     json j = {{"output", rt.output_id},
@@ -217,10 +217,10 @@ json build_json(const SlideBuildInput& in, const seventhslide::scene::SceneExtra
 {
     ApproxTextMeasurer measurer;
     const SlideBuildResult built = seventhslide::build::build_slides(in, measurer);
+    const auto mode = built.kind == BuildKind::Bible ? SceneMode::Bible : SceneMode::Song;
     json outputs = json::array();
     for (std::size_t i = 0; i < built.outputs.size(); ++i) {
-        outputs.push_back(runtime_json(built.outputs[i], built.kind, in.outputs.at(i), extras,
-                                       measurer));
+        outputs.push_back(runtime_json(built.outputs[i], mode, in.outputs.at(i), extras, measurer));
     }
     return {{"lines", built.player.all_lines},
             {"labels", built.player.all_line_labels},
