@@ -117,9 +117,7 @@ export function renderPreview() {
 /* T is the take, as on the console, once a press: held down, it
    would take back and forth. True when it was the key. */
 export function previewKeydown(e) {
-  if (e.key.toLowerCase() !== 't' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {
-    return false;
-  }
+  if (e.key.toLowerCase() !== 't' || e.shiftKey) return false;
   e.preventDefault();
   if (!e.repeat) take();
   return true;
