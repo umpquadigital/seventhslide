@@ -624,6 +624,24 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     REQUIRE(host.set_destination_name(QStringLiteral("missing"), QStringLiteral("X")) == false);
 }
 
+TEST_CASE("A new destination is numbered past every title the list shows", "[render][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    OutputWindowHost host;
+    const auto name = [&host](qsizetype row) {
+        return seventhslide::app::destination_rows(host, QStringLiteral("main"))
+            .value(row).toMap().value(QStringLiteral("name")).toString();
+    };
+    // Its name cleared, the first is called by its kind and number.
+    const QString first = added_destination(host, QStringLiteral("main"), QStringLiteral("display"));
+    REQUIRE(host.set_destination_name(first, QString()));
+    REQUIRE(name(0) == QStringLiteral("Display 1"));
+
+    host.add_destination(QStringLiteral("main"), QStringLiteral("display"));
+    CHECK(name(0) == QStringLiteral("Display 1"));
+    CHECK(name(1) == QStringLiteral("Display 2"));
+}
+
 TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
 {
     seventhslide::test::ensure_qt_application();
