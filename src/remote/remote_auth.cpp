@@ -62,9 +62,6 @@ bool Auth::set_pin(const QString& pin)
 
 bool Auth::check_pin(const QString& candidate) const
 {
-    if (open_access()) {
-        return true;
-    }
     return constant_time_equal(digest(candidate), digest(pin_));
 }
 

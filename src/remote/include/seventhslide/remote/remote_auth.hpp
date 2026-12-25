@@ -55,8 +55,9 @@ public:
     bool set_pin(const QString& pin);
     [[nodiscard]] bool open_access() const noexcept { return pin_.isEmpty(); }
 
-    /// Constant-time PIN comparison. Always compares the full length so a
-    /// timing observer learns nothing about the prefix.
+    /// Whether ``candidate`` is the PIN set: with none set, ask
+    /// ``open_access`` instead. Always compares the full length, in constant
+    /// time, so a timing observer learns nothing about the prefix.
     [[nodiscard]] bool check_pin(const QString& candidate) const;
 
     /// How long tokens minted from now on stay valid.
