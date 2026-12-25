@@ -28,7 +28,6 @@ void OutputPreviewItem::setOutputId(const QString& id)
         return;
     }
     output_id_ = id;
-    emit outputIdChanged();
     attach();
 }
 

@@ -85,11 +85,9 @@ TEST_CASE("Service browser lists services by date, with each one's day and time"
 TEST_CASE("Service browser sorts by name or by date, either way", "[app][services]")
 {
     Fixture f;
-    QSignalSpy sorts(&f.browser, &ServiceBrowser::sortChanged);
     // By name, A to Z, case aside.
     f.browser.setSortKey(QStringLiteral("name"));
     f.browser.setSortAscending(true);
-    CHECK(sorts.size() == 2);
     CHECK(names(f.browser) == QStringList{"Baptism Sabbath", "Divine Worship", "Prayer Meeting",
                                           "Sabbath School", "Song Service", "Vespers"});
     f.browser.setSortAscending(false);

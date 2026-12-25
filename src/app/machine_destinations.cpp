@@ -59,7 +59,6 @@ void MachineDestinations::setMachine(const QString& machine)
     machine_ = machine;
     told_ = nullptr;
     refreshDisplays();
-    emit machineChanged();
     emit changed();
 }
 

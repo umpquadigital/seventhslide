@@ -24,16 +24,13 @@ class SlideAnimationsSession;
 class BuildPreviewItem : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(seventhslide::app::SlideAnimationsSession* animations READ animations WRITE setAnimations NOTIFY animationsChanged)
+    Q_PROPERTY(seventhslide::app::SlideAnimationsSession* animations READ animations WRITE setAnimations)
 
 public:
     explicit BuildPreviewItem(QQuickItem* parent = nullptr);
 
     [[nodiscard]] SlideAnimationsSession* animations() const;
     void setAnimations(SlideAnimationsSession* animations);
-
-signals:
-    void animationsChanged();
 
 protected:
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;

@@ -31,7 +31,7 @@ class SongListModel : public QAbstractListModel {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("The session owns its list models; QML reads their roles by name")
-    Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
+    Q_PROPERTY(QString filter READ filter WRITE setFilter)
 
 public:
     enum Roles {
@@ -80,9 +80,6 @@ public:
     /// (as the first song held spells it), in alphabetical order: what a
     /// theme's tokens can name.
     Q_INVOKABLE QStringList songbookNames() const;
-
-signals:
-    void filterChanged();
 
 private:
     /// A song with the strings the list shows and searches, built once.

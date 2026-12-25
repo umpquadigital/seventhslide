@@ -24,7 +24,7 @@ class LiveThumbItem : public QQuickItem {
     QML_ELEMENT
     /// The session whose Live tab it is of; null draws nothing.
     Q_PROPERTY(seventhslide::app::SessionFacade* session READ session WRITE setSession NOTIFY sessionChanged)
-    Q_PROPERTY(QString sourceKey READ sourceKey WRITE setSourceKey NOTIFY sourceKeyChanged)
+    Q_PROPERTY(QString sourceKey READ sourceKey WRITE setSourceKey)
 
 public:
     explicit LiveThumbItem(QQuickItem* parent = nullptr);
@@ -36,7 +36,6 @@ public:
 
 signals:
     void sessionChanged();
-    void sourceKeyChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData* data) override;

@@ -353,7 +353,6 @@ void SongListModel::setFilter(const QString& filter)
     filter_ = filter;
     visible_ = visible_rows(songs_, filter_);
     endResetModel();
-    emit filterChanged();
 }
 
 } // namespace seventhslide::app

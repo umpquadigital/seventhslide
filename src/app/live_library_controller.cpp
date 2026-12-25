@@ -254,7 +254,6 @@ void LiveLibraryController::setSearch(const QString& search)
     }
     search_ = search;
     update_rows();
-    emit searchChanged();
 }
 
 void LiveLibraryController::update_rows()
@@ -483,7 +482,6 @@ void LiveLibraryController::update_searching()
         measuring_.reset();
         take_stills();  // closes the preview streams: the tab is hidden
     }
-    emit searchingChanged();
 }
 
 QString LiveLibraryController::unavailable() const

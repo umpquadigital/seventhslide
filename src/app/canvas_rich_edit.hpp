@@ -27,7 +27,7 @@ class CanvasRichEdit : public QObject {
     QML_ELEMENT
     /// Draws a family as slides do. Without one, by the family's own name.
     Q_PROPERTY(seventhslide::app::FontController* fonts MEMBER fonts_)
-    Q_PROPERTY(QString plain READ plain NOTIFY linesChanged)
+    Q_PROPERTY(QString plain READ plain)
 public:
     [[nodiscard]] QString plain() const;
 
@@ -49,9 +49,6 @@ public:
                                               const QVariantMap& box, qreal scale) const;
     Q_INVOKABLE [[nodiscard]] QString markup() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap objectFlags() const;
-
-signals:
-    void linesChanged();
 
 private:
     void set_lines(std::vector<model::RichLine> lines);

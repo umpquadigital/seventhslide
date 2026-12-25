@@ -28,7 +28,6 @@ void BuildPreviewItem::setAnimations(SlideAnimationsSession* animations)
         animations_.keep(connect(animations, &QObject::destroyed, this,
                                  [this] { setAnimations(nullptr); }));
     }
-    emit animationsChanged();
 }
 
 void BuildPreviewItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry)
