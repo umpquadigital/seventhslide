@@ -381,6 +381,27 @@ TEST_CASE("A theme edit or a font reload builds the Freeform tiles once and coun
     once([&] { emit facade.fonts()->fontsReloaded(); });
 }
 
+TEST_CASE("An output's themes are listed by name: case and accents aside, numbers by value", "[app]")
+{
+    MemoryFacade facade;
+    auto* themes = facade.library_show().themes();
+    const QString output = QStringLiteral("Main");
+    const QString kind = QStringLiteral("song");
+    const QStringList made{QStringLiteral("Zion"), QStringLiteral("Theme 10"), QStringLiteral("Theme 2"),
+                           QStringLiteral("\u00c9clat"), QStringLiteral("alpha")};
+    for (const auto& name : made) {
+        REQUIRE_FALSE(themes->create(output, kind, name).contains(QStringLiteral("error")));
+    }
+
+    QStringList listed;
+    for (const auto& theme : themes->list(output, kind)) {
+        listed << theme.toMap().value(QStringLiteral("name")).toString();
+    }
+    CHECK(listed
+          == QStringList{QStringLiteral("alpha"), QStringLiteral("Base"), QStringLiteral("\u00c9clat"),
+                         QStringLiteral("Theme 2"), QStringLiteral("Theme 10"), QStringLiteral("Zion")});
+}
+
 TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
 {
     MemoryFacade facade;

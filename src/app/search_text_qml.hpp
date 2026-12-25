@@ -1,8 +1,7 @@
 #pragma once
 
 // The library search rule (db::SearchQuery: case, accents and punctuation
-// aside) for the lists QML filters itself: live sources, the Settings Bibles
-// list, the service picker's tags.
+// aside) for the lists QML filters itself.
 
 #include <QtQml/qqmlregistration.h>
 

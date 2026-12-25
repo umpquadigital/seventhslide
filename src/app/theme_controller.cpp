@@ -14,6 +14,7 @@
 #include "element_draft_source.hpp"
 #include "theme_thumb_cache.hpp"
 
+#include <seventhslide/db/search_text.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content_kind.hpp>
@@ -211,6 +212,9 @@ try {
     for (const auto& t : theme::theme_list(*oc, *parsed)) {
         out.push_back(theme_entry_to_map(t, WithStyle::No));
     }
+    std::ranges::stable_sort(out, db::name_collator(), [](const QVariant& theme) {
+        return theme.toMap().value(QStringLiteral("name")).toString();
+    });
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
