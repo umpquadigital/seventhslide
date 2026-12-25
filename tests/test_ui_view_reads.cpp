@@ -1805,7 +1805,8 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     ui.check_no_warnings();
 }
 
-TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the service", "[ui][services]")
+TEST_CASE("Service panel: the service picker's menu opens the service's settings, and closes the service",
+          "[ui][services]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
@@ -1815,25 +1816,22 @@ TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the servi
 
     auto* toolbar = qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar"));
     REQUIRE(toolbar != nullptr);
-    QQuickItem* more = nullptr;
-    for (QQuickItem* item : toolbar->findChildren<QQuickItem*>()) {
-        if (seventhslide::test::is_qml_type(item, "ServiceToolButton")
-            && item->property("icon").toString() == QStringLiteral("more")) {
-            more = item;
-        }
-    }
-    REQUIRE(more != nullptr);
-    REQUIRE(wait_until([&] { return more->isEnabled(); }, 5000));
-    REQUIRE(more->isEnabled());
+    auto* menu_button = toolbar->findChild<QQuickItem*>(QStringLiteral("serviceMenuButton"));
+    REQUIRE(menu_button != nullptr);
+    REQUIRE(wait_until([&] { return menu_button->isEnabled(); }, 5000));
     QQuickItem* overlay = ui.window()->contentItem();
     const auto open_menu = [&] {
-        click(ui.window(), centre_of(more));
+        click(ui.window(), centre_of(menu_button));
         return wait_until(
             [&] { return visible_text_under(overlay, QStringLiteral("Close service")) != nullptr; }, 5000);
     };
     REQUIRE(open_menu());
     QQuickItem* settings_row = visible_text_under(overlay, QStringLiteral("Service settings"));
     REQUIRE(settings_row != nullptr);
+    // The press is the menu button's, not the picker's it is fused to.
+    CHECK(ui.built_component("ServicePickerDialog") == nullptr);
+    // Adding a divider is the toolbar's own button.
+    CHECK(visible_text_under(overlay, QStringLiteral("Add divider")) == nullptr);
     click(ui.window(), centre_of(settings_row));
     const auto settings_open = [&] {
         const QObject* settings = ui.built_component("ServiceSettingsDialog");
@@ -1849,14 +1847,45 @@ TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the servi
     // Exporting is Service Settings' Export page, not this menu's.
     CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
     click(ui.window(), centre_of(label));
-    // The menu closed, and ⋯ is off with no service open.
+    // The menu closed, and its button is off with no service open.
     REQUIRE(wait_until(
         [&] {
             return facade.library_show().rundown()->serviceId() < 0
                    && facade.library_show().session().occupied_stacks().empty()
-                   && visible_text_under(overlay, QStringLiteral("Close service")) == nullptr && !more->isEnabled();
+                   && visible_text_under(overlay, QStringLiteral("Close service")) == nullptr
+                   && !menu_button->isEnabled();
         },
         5000));
+    // A click on it, off, does not open the picker under it.
+    click(ui.window(), centre_of(menu_button));
+    CHECK(ui.built_component("ServicePickerDialog") == nullptr);
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Service panel: the divider button asks for a new divider", "[ui][services]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    (void)seventhslide::test::fill_sample_library(facade);
+    OperatorUi ui(facade);
+
+    auto* toolbar = qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar"));
+    REQUIRE(toolbar != nullptr);
+    auto* add = toolbar->findChild<QQuickItem*>(QStringLiteral("addDividerButton"));
+    REQUIRE(add != nullptr);
+    REQUIRE(wait_until([&] { return add->isEnabled(); }, 5000));
+    click(ui.window(), centre_of(add));
+    const auto asked = [&] {
+        const QObject* divider = ui.built_component("DividerDialog");
+        return divider != nullptr && divider->property("open").toBool();
+    };
+    REQUIRE(wait_until(asked, 5000));
+    CHECK(ui.built_component("DividerDialog")->property("title").toString() == QStringLiteral("Add divider"));
+
+    // Off with no service open.
+    call(ui.built_component("DividerDialog"), "close");
+    (void)facade.library_show().rundown()->closeService();
+    CHECK(wait_until([&] { return !add->isEnabled(); }, 5000));
     ui.check_no_warnings();
 }
 

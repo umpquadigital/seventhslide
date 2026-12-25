@@ -84,69 +84,12 @@ Rectangle {
             font.pixelSize: Style.fontBody
         }
     }
-    Rectangle {
+    FieldMenuButton {
         id: filterButton
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: 1
-        width: filterRow.implicitWidth + 16
-        color: field.filtering ? Style.onTint
-             : (filterArea.containsMouse ? Style.btnNeutralHoverTop : "transparent")
-        Accessible.role: Accessible.Button
-        Accessible.name: qsTr("Filter by tag")
-        Accessible.description: field.filterLabel
-        Accessible.focusable: filterButton.activeFocusOnTab
-        Accessible.onPressAction: {
-            if (field.enabled)
-                field.filterClicked()
-        }
-        activeFocusOnTab: Modals.tabReaches(filterButton)
-        Keys.forwardTo: [ring]
-        FocusRing {
-            id: ring
-            onPressed: field.filterClicked()
-        }
-        Rectangle {
-            width: 1
-            height: parent.height
-            color: Style.controlEdge
-        }
-        Row {
-            id: filterRow
-            anchors.centerIn: parent
-            spacing: 5
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 12
-                height: 12
-                source: Icons.url("tag", field.filtering ? Style.onGlyph : Style.iconIdle, 2)
-                sourceSize: Qt.size(12, 12)
-            }
-            Text {
-                visible: field.filterLabel.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 90)
-                text: field.filterLabel
-                textFormat: Text.PlainText
-                color: Style.onInk
-                font.pixelSize: Style.fontBody
-                elide: Text.ElideRight
-            }
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 8
-                height: 8
-                source: Icons.url("caret", field.filtering ? Style.onGlyph : Style.iconIdle)
-                sourceSize: Qt.size(8, 8)
-            }
-        }
-        MouseArea {
-            id: filterArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: field.filterClicked()
-        }
+        icon: "tag"
+        label: field.filterLabel
+        accessibleName: qsTr("Filter by tag")
+        lit: field.filtering
+        onClicked: field.filterClicked()
     }
 }

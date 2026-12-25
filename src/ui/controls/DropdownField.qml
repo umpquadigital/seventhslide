@@ -10,7 +10,8 @@ import "../js/RowLabels.js" as RowLabels
 // "Select service…") and drawn as one. A ``detail`` is said quietly at the
 // right, as a menu item's shortcut is (a size beside its name). Not
 // ``pickable``, there is nothing to choose: it only shows its text. Tab reaches
-// it, and Space, Return or Down is a click.
+// it, and Space, Return or Down is a click. A FieldMenuButton declared inside
+// it is fused to its right end, given its width as ``endRoom``.
 Rectangle {
     id: field
 
@@ -35,6 +36,9 @@ Rectangle {
     property bool typed: false
     /// Its menu is showing.
     property bool open: false
+    /// The room at its right end a button fused to it takes: the choice and
+    /// the chevron end before it, and a click there is not the field's.
+    property real endRoom: 0
     /// What is chosen, to a screen reader: unless given, its form row's label,
     /// and with neither, the choice itself names it.
     property string accessibleName: RowLabels.of(field)
@@ -68,8 +72,14 @@ Rectangle {
     radius: Style.radiusSmall
     color: Style.fieldFace
     border.color: field.open ? Style.focusEdge
-                : (hover.containsMouse ? Style.controlEdgeHover : Style.controlEdge)
+                : (fieldHover.hovered ? Style.controlEdgeHover : Style.controlEdge)
     opacity: field.enabled ? 1 : Style.offOpacity
+
+    // The whole field's, a button fused to it with it.
+    HoverHandler {
+        id: fieldHover
+        enabled: field.pickable
+    }
 
     Image {
         id: glyph
@@ -88,7 +98,7 @@ Rectangle {
                        : chevron.visible ? chevron.left : parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: glyph.visible ? 6 : 9
-        anchors.rightMargin: detailText.visible ? 8 : chevron.visible ? 6 : 9
+        anchors.rightMargin: detailText.visible ? 8 : chevron.visible ? 6 : 9 + field.endRoom
         text: field.text
         textFormat: Text.PlainText
         color: field.textColor
@@ -110,7 +120,7 @@ Rectangle {
         id: chevron
         visible: field.pickable && !field.typed
         anchors.right: parent.right
-        anchors.rightMargin: 9
+        anchors.rightMargin: 9 + field.endRoom
         anchors.verticalCenter: parent.verticalCenter
         width: 10
         height: 10
@@ -119,10 +129,9 @@ Rectangle {
         sourceSize: Qt.size(10, 10)
     }
     MouseArea {
-        id: hover
         anchors.fill: parent
+        anchors.rightMargin: field.endRoom
         enabled: field.pickable
-        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: field.pressed()
         onClicked: field.clicked()

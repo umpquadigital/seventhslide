@@ -1787,7 +1787,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     ui.check_no_warnings();
 }
 
-TEST_CASE("The service toolbar ends with the more button, then Live", "[ui][library-tools]")
+TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[ui][library-tools]")
 {
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
@@ -1808,7 +1808,7 @@ TEST_CASE("The service toolbar ends with the more button, then Live", "[ui][libr
     walk(toolbar);
     INFO(icons.join(QLatin1Char(',')).toStdString());
     // clock and exit are hidden outside a schedule.
-    CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "more", "broadcast"});
+    CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "divider", "broadcast"});
     ui.check_no_warnings();
 }
 
