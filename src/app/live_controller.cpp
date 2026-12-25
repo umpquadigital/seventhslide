@@ -329,15 +329,8 @@ try {
 
 QString LiveController::title_of_stack(const session::StackRuntime& st) const
 {
-    const model::ServiceItem* item = nullptr;
-    if (const auto id = st.service_item_id()) {
-        for (const auto& it : session_.service_items()) {
-            if (it.item_id == id) {
-                item = &it;
-                break;
-            }
-        }
-    }
+    const auto id = st.service_item_id();
+    const auto* item = id ? session_.find_service_item(*id) : nullptr;
     if (st.bible_mode_active()) {
         const auto ref = QString::fromStdString(st.bible().ref);
         return ref.isEmpty() ? QStringLiteral("Bible") : ref;

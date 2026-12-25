@@ -671,15 +671,6 @@ int Session::service_item_index_on(std::string_view stack_id) const
     return it != service_rows_.end() ? it->second : -1;
 }
 
-const model::ServiceItem* Session::current_service_item() const
-{
-    const auto index = service_item_index();
-    if (index < 0 || index >= static_cast<int>(service_items_.size())) {
-        return nullptr;
-    }
-    return &service_items_[static_cast<std::size_t>(index)];
-}
-
 bool Session::has_build() const noexcept
 {
     return std::any_of(stacks_.begin(), stacks_.end(),

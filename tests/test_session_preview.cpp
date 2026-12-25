@@ -527,7 +527,6 @@ TEST_CASE("The service's selected row is what is live; its actions run at the ta
 
     REQUIRE(session.transition(t.main_id));
     CHECK(session.service_item_index() == 1);
-    CHECK(session.current_service_item()->item_id == 2);
     CHECK(session.runtime({t.lobby_id})->content_kind() == ContentKind::Image);
     CHECK(session.runtime({t.lobby_id, StackSide::Preview})->song().title == "Cued on Lobby");
 

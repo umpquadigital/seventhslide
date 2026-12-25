@@ -33,13 +33,6 @@ namespace {
     return scene::web_source_key(web.url, web.width, web.height, web.zoom);
 }
 
-[[nodiscard]] std::vector<std::string> filenames_from_json_array(const nlohmann::json& arr)
-{
-    auto out = json::strings_in(arr);
-    std::erase(out, "");
-    return out;
-}
-
 } // namespace
 
 FreeformRow freeform_row(const model::ServiceItem& item)
@@ -116,7 +109,8 @@ void StackRuntime::load_image_playlist_from_media()
     if (json::member(media_.data, "images") != nullptr) {
         // A library folder, played as a gallery.
         pl.folder_name = json::str_or(media_.data, "folder_name");
-        pl.images = filenames_from_json_array(json::array_or_empty(media_.data, "images"));
+        pl.images = json::strings_or_empty(media_.data, "images");
+        std::erase(pl.images, "");
     } else {
         pl.folder_name = json::str_or(media_.data, "filename");
         if (!pl.folder_name.empty()) {

@@ -422,6 +422,9 @@ public:
     {
         return service_items_;
     }
+    /// Item ``item_id`` of the open service; null for none. Good until its
+    /// items change.
+    [[nodiscard]] const model::ServiceItem* find_service_item(std::int64_t item_id) const noexcept;
     /// The row of item ``item_id`` in the open service; -1 for none.
     [[nodiscard]] int service_row_of(std::int64_t item_id) const noexcept;
     [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept { return service_id_; }
@@ -433,7 +436,6 @@ public:
     {
         return service_items_revision_;
     }
-    [[nodiscard]] const model::ServiceItem* current_service_item() const;
 
     [[nodiscard]] bool has_build() const noexcept;
 
@@ -573,7 +575,6 @@ private:
     /// Land rundown row ``index`` (in range) on ``stack``: select_service_item
     /// and send_service_item_to.
     std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land, Actions actions);
-    [[nodiscard]] const model::ServiceItem* find_service_item(std::int64_t item_id) const noexcept;
     /// The stack ``item`` plays on by plan (its pin, else its type default).
     [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
     /// Whether ``action`` clears stack ``stack_id``, or plays an item planned
