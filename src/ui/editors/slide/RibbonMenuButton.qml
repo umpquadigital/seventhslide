@@ -10,6 +10,7 @@ RibbonButton {
     default property alias items: buttonMenu.items
 
     menu: true
+    menuOpen: buttonMenu.visible
 
     function toggleMenu() {
         buttonMenu.toggle()
