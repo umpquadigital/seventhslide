@@ -45,7 +45,8 @@ struct CompiledObject {
     model::Transition transition;
     /// Substituted text box; unset when this object is not text, or dropped.
     std::optional<layout::OverlayBox> text;
-    /// A picture, video, shape or clock, as it paints (painted_object).
+    /// A picture, video, shape, clock or table, or the frame of a text box or
+    /// indicator, as it paints (painted_object).
     std::optional<canvas::Object> object;
     std::optional<CompiledIndicator> indicator;
     /// ``text`` and ``object`` for each section of the slide, by index into
@@ -65,7 +66,8 @@ struct CompiledSlide {
     /// How the slide comes in: its own, else a fade as long as its longest
     /// object fade, else a cut.
     model::Transition transition;
-    /// How its background comes in: its own, else the deck's; unset is a cut.
+    /// How its background comes in: its own, else the document's; unset is a
+    /// cut.
     std::optional<model::Transition> background_transition;
     /// Its builds as steps (freeform/builds.hpp): always at least one.
     std::vector<StepPlan> steps{StepPlan{}};

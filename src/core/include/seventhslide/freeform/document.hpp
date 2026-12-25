@@ -183,8 +183,8 @@ struct Slide {
     /// How the slide comes in: the deck's first slide's is the item's
     /// entrance. Unset: the slide's objects' fades.
     std::optional<model::Transition> transition;
-    /// How its background comes in. Unset: the deck's, and with that unset a
-    /// cut: nothing of a background theme's reaches a Freeform.
+    /// How its background comes in. Unset: the document's, and with that unset
+    /// a cut: nothing of a background theme's reaches a Freeform.
     std::optional<model::Transition> background_transition;
     /// Speaker notes: the operator's own words about the slide, never shown
     /// on an output. Stored as ``notes`` when there are any.

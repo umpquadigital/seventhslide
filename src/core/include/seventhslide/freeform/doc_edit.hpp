@@ -168,7 +168,8 @@ inline constexpr int k_cue_ref_size_pct = 60;
 /// styled of those cues' text stays styled.
 void show_deck_verse_refs(Document& doc, Deck& deck);
 
-/// Owned-span overlays joined with newlines (unlink snapshot / editor seed).
+/// Owned-span overlays joined by a line break, or, where a cue runs on, by a
+/// space or nothing (unlink snapshot / editor seed).
 [[nodiscard]] std::string linked_snapshot_markup(const Document& doc, const Deck& deck,
                                                  int slide_index, const Object& obj);
 
