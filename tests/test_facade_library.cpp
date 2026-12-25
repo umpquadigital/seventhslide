@@ -783,12 +783,8 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
 {
     MemoryFacade facade;
 
-    Song lib;
-    lib.title = "Moved";
-    lib.lyrics = "---[Verse:1]---\n[G]One line\n";
-    lib.verse_order = "v1";
-    lib.key = "G";
-    lib.transpose = 2;
+    Song lib{.title = "Moved", .lyrics = "---[Verse:1]---\n[G]One line\n", .verse_order = "v1",
+             .key = "G", .transpose = 2};
     const auto song_id = facade.song_repo()->insert(lib);
     const auto item_id = in_new_service(facade, song_id);
 
@@ -971,11 +967,8 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
         return song_theme_json_with_chip({{main_id, {{"song", {{"theme", theme}}}}}});
     };
 
-    Song lib;
-    lib.title = "Kept";
-    lib.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
-    lib.verse_order = "TH1 V1 C1";
-    lib.theme_map = chips("morning-text");
+    Song lib{.title = "Kept", .lyrics = "[V1]\nOne\n\n[C1]\nTwo", .verse_order = "TH1 V1 C1",
+             .theme_map = chips("morning-text")};
     const auto song_id = facade.song_repo()->insert(lib);
 
     // The profile in use plays the song its own way: that is what is copied.
@@ -1007,11 +1000,8 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
 {
     MemoryFacade facade;
 
-    Song lib;
-    lib.title = "Library Theme";
-    lib.lyrics = "[V1]\nOne\nTwo";
-    lib.verse_order = "v1";
-    lib.theme_map = song_theme_json_with_chip({{"Main", {{"song", {{"theme", "lib-text"}}}}}});
+    Song lib{.title = "Library Theme", .lyrics = "[V1]\nOne\nTwo", .verse_order = "v1",
+             .theme_map = song_theme_json_with_chip({{"Main", {{"song", {{"theme", "lib-text"}}}}}})};
     const auto song_id = facade.song_repo()->insert(lib);
 
     const auto item_id = in_new_service(facade, song_id);

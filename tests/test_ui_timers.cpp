@@ -121,9 +121,7 @@ void add_clock_following(SessionFacade& facade, const char* name)
     clock.clock_mode = seventhslide::canvas::ClockMode::Timer;
     clock.clock_timer = {.follows = seventhslide::canvas::ClockFollows::Service, .name = name};
     slide.decks[0].slides[0].objects.push_back(clock);
-    seventhslide::model::FreeformItem item;
-    item.name = name;
-    item.document = slide.to_json();
+    seventhslide::model::FreeformItem item{.name = name, .document = slide.to_json()};
     (void)facade.freeform_repo()->create_item(item);
 }
 

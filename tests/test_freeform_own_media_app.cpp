@@ -227,9 +227,9 @@ TEST_CASE("An item's own files a signage program's copy shows stay, opening afte
         facade.library_show().session().outputs(), program.outputs);
     INFO(copy.refusal);
     REQUIRE(copy.data);
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = std::string(seventhslide::model::k_item_type_freeform);
-    entry.data = std::move(*copy.data);
+    const seventhslide::model::SignageEntry entry{
+        .item_type = std::string(seventhslide::model::k_item_type_freeform),
+        .data = std::move(*copy.data)};
     const auto stored = programs.add_entry(program.id, entry);
     CHECK(stored.data.dump().find(ff::own_media_url(own)) != std::string::npos);
 

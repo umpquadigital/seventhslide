@@ -201,18 +201,18 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     add_fonts(from, {"SSFixtureSans-Regular.ttf", "SSFixtureSans-Bold.ttf"});
     auto* repo = from.freeformLibrary()->repo();
     const auto easter = repo->folders().create("Easter");
-    model::FreeformItem welcome;
-    welcome.name = "Welcome";
-    welcome.folder_id = easter;
-    welcome.tags = {"easter"};
-    welcome.document = sample_document("Welcome", {"src-main", "src-stage"}, "aaa.png",
-                                       seventhslide::test::k_fixture_sans)
-                           .to_json();
+    model::FreeformItem welcome{
+        .name = "Welcome", .folder_id = easter,
+        .document = sample_document("Welcome", {"src-main", "src-stage"}, "aaa.png",
+                                    seventhslide::test::k_fixture_sans)
+                        .to_json(),
+        .tags = {"easter"}};
     (void)repo->create_item(welcome);
-    model::FreeformItem notices;
-    notices.name = "Notices";
-    notices.document =
-        sample_document("Notices", {"src-main", "src-stage"}, "aaa.png", seventhslide::test::k_fixture_sans).to_json();
+    model::FreeformItem notices{
+        .name = "Notices",
+        .document = sample_document("Notices", {"src-main", "src-stage"}, "aaa.png",
+                                    seventhslide::test::k_fixture_sans)
+                        .to_json()};
     const auto notices_id = repo->create_item(notices);
 
     auto& exporter = *from.exporter();
@@ -334,10 +334,11 @@ TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][
         add_file(from, MediaKind::Image, fn, fn, png_bytes(Qt::red));
     }
     // Its text box's fill was a picture before it was a colour.
-    model::FreeformItem card;
-    card.name = "Card";
-    card.document =
-        sample_document("Card", {"src-main"}, "shown.png", seventhslide::test::k_fixture_sans).to_json();
+    model::FreeformItem card{
+        .name = "Card",
+        .document = sample_document("Card", {"src-main"}, "shown.png",
+                                    seventhslide::test::k_fixture_sans)
+                        .to_json()};
     auto& box = card.document["decks"][0]["slides"][0]["objects"][1];
     box["fill"] = "#123456";
     box["fill_picture"] = {{"file", "left.png"}, {"fit", "cover"}};
@@ -370,10 +371,11 @@ TEST_CASE("An item whose picture is still on its way is not exported yet", "[fre
                                             {"/static/videos/coming.mp4", "videos/coming.mp4"},
                                             {ff::own_media_url(own), own.sync_path()}}) {
         CAPTURE(picture);
-        model::FreeformItem card;
-        card.name = "Card";
-        card.document =
-            sample_document("Card", {"src-main"}, picture, seventhslide::test::k_fixture_sans).to_json();
+        model::FreeformItem card{
+            .name = "Card",
+            .document = sample_document("Card", {"src-main"}, picture,
+                                        seventhslide::test::k_fixture_sans)
+                            .to_json()};
         const auto id = from.freeformLibrary()->repo()->create_item(card);
         const auto ok = [&] {
             auto& exporter = *from.exporter();
@@ -403,9 +405,9 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
     auto* repo = from.freeformLibrary()->repo();
     QVariantList ids;
     for (const char* name : {"Welcome", "Notices", "Offering"}) {
-        model::FreeformItem item;
-        item.name = name;
-        item.document = sample_document(name, {"src-main"}, "aaa.png", "Sans").to_json();
+        model::FreeformItem item{
+            .name = name,
+            .document = sample_document(name, {"src-main"}, "aaa.png", "Sans").to_json()};
         ids.push_back(QVariant::fromValue<qint64>(repo->create_item(item)));
     }
     auto& exporter = *from.exporter();
@@ -489,23 +491,18 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto service_id = from.library()->createService(QStringLiteral("Sunday 30 November"));
     REQUIRE(service_id > 0);
     auto* services = from.service_repo();
-    model::Song song;
-    song.title = "Test Song";
-    song.lyrics = "---[Verse:1]---\nPraise to the Lord\nThe Almighty";
-    song.verse_order = "v1";
+    const model::Song song{.title = "Test Song",
+                           .lyrics = "---[Verse:1]---\nPraise to the Lord\nThe Almighty",
+                           .verse_order = "v1"};
     auto song_data = song.to_json();
     song_data["stack_id"] = "lyrics";
     const auto song_row = services->add_item(service_id, model::k_item_type_song, song_data);
     (void)services->add_item(service_id, model::k_item_type_divider,
                              nlohmann::json{{"title", "Sermon"}, {"advance_ms", 12000}, {"play_next", true}});
-    model::WebPage page;
-    page.name = "Giving";
-    page.url = "https://example.org/give";
+    const model::WebPage page{.name = "Giving", .url = "https://example.org/give"};
     (void)services->add_item(service_id, model::k_item_type_web, model::web_item_data(page));
-    model::LiveSource stream;
-    stream.kind = std::string(model::k_live_kind_stream);
-    stream.name = "Stream";
-    stream.url = "srt://host:9000?passphrase=secret";
+    const model::LiveSource stream{.kind = std::string(model::k_live_kind_stream), .name = "Stream",
+                                   .url = "srt://host:9000?passphrase=secret"};
     (void)services->add_item(service_id, model::k_item_type_live, model::live_item_data(stream));
     const auto video_row = services->add_item(service_id, model::k_item_type_video,
                                               model::playback_item_data("v1.mp4", "Welcome loop", true));
@@ -693,13 +690,11 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
     const auto outputs = main_and_hall();
     const auto ctx = build_context(measurer, outputs);
 
-    model::Song song;
-    song.title = "Test Song";
-    song.lyrics = "---[Verse:1]---\nPraise to the Lord\n\n---[Verse:2]---\nO my soul praise Him";
-    song.verse_order = "v1 v2";
-    model::ServiceItem song_row;
-    song_row.item_type = model::k_item_type_song;
-    song_row.data = song.to_json();
+    const model::Song song{
+        .title = "Test Song",
+        .lyrics = "---[Verse:1]---\nPraise to the Lord\n\n---[Verse:2]---\nO my soul praise Him",
+        .verse_order = "v1 v2"};
+    const model::ServiceItem song_row{.item_type = std::string(model::k_item_type_song), .data = song.to_json()};
     const auto from_song = seventhslide::session::freeform_from_service_item(song_row, ctx);
     REQUIRE(from_song);
     CHECK(from_song->name == "Test Song");
@@ -708,35 +703,28 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
     const auto stills = seventhslide::session::still_frames(song_row, ctx);
     CHECK(from_song->decks[0].slides.size() == stills[0].frames.size());
 
-    model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 17;
-    passage.ref = "John 3:16-17";
-    passage.verses = {{16, "For God so loved the world"}, {17, "For God sent not his Son"}};
-    model::ServiceItem bible_row;
-    bible_row.item_type = model::k_item_type_bible;
-    bible_row.data = passage.to_json();
+    const model::BiblePassage passage{
+        .book = "John", .chapter = 3, .verse_start = 16, .verse_end = 17,
+        .ref = "John 3:16-17",
+        .verses = {{16, "For God so loved the world"}, {17, "For God sent not his Son"}}};
+    const model::ServiceItem bible_row{
+        .item_type = std::string(model::k_item_type_bible), .data = passage.to_json()};
     const auto from_bible = seventhslide::session::freeform_from_service_item(bible_row, ctx);
     REQUIRE(from_bible);
     CHECK_FALSE(from_bible->decks.empty());
     CHECK_FALSE(from_bible->cues.empty());
 
     // A Freeform row is the document it holds, named as the row is.
-    model::FreeformItem snapshot;
-    snapshot.name = "Notices";
-    snapshot.document = ff::make_document("", {"out-main"}).to_json();
-    model::ServiceItem freeform_row;
-    freeform_row.item_type = model::k_item_type_freeform;
-    freeform_row.data = model::freeform_item_data(snapshot);
+    const model::FreeformItem snapshot{.name = "Notices",
+                                       .document = ff::make_document("", {"out-main"}).to_json()};
+    const model::ServiceItem freeform_row{.item_type = std::string(model::k_item_type_freeform),
+                                          .data = model::freeform_item_data(snapshot)};
     const auto from_freeform = seventhslide::session::freeform_from_service_item(freeform_row, ctx);
     REQUIRE(from_freeform);
     CHECK(from_freeform->name == "Notices");
 
-    model::ServiceItem divider;
-    divider.item_type = model::k_item_type_divider;
-    divider.data = {{"title", "Sermon"}};
+    const model::ServiceItem divider{.item_type = std::string(model::k_item_type_divider),
+                                     .data = {{"title", "Sermon"}}};
     CHECK_FALSE(seventhslide::session::freeform_from_service_item(divider, ctx));
 }
 
@@ -751,13 +739,10 @@ TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its pa
     // A document with no name of its own takes the row's.
     const auto document = ff::make_document("", {"out-main"}).to_json();
     const auto row_of = [&](nlohmann::json data) {
-        model::ServiceItem row;
-        row.item_type = model::k_item_type_freeform;
-        row.data = std::move(data);
-        return row;
+        return model::ServiceItem{.item_type = std::string(model::k_item_type_freeform),
+                                  .data = std::move(data)};
     };
-    model::FreeformItem unnamed;
-    unnamed.document = document;
+    const model::FreeformItem unnamed{.document = document};
     for (const auto& row : {row_of({{"document", document}}), row_of({{"name", ""}, {"document", document}}),
                             row_of({{"name", "<b> </b>"}, {"document", document}}),
                             row_of(model::freeform_item_data(unnamed))}) {
@@ -800,17 +785,11 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     offering[std::string(model::k_audio_fades_key)] = {{"fade_out_ms", 2500}};
     (void)services->add_item(service_id, model::k_item_type_audio, offering);
     (void)services->add_item(service_id, model::k_item_type_video, model::playback_item_data("gone.mp4", "Gone"));
-    model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 16;
-    passage.ref = "John 3:16";
-    passage.verses = {{16, "For God so loved the world"}};
+    const model::BiblePassage passage{.book = "John", .chapter = 3, .verse_start = 16, .verse_end = 16,
+                                      .ref = "John 3:16", .verses = {{16, "For God so loved the world"}}};
     (void)services->add_item(service_id, model::k_item_type_bible, passage.to_json());
-    model::FreeformItem snapshot;
-    snapshot.name = "Welcome";
-    snapshot.document = ff::make_document("Welcome", {"src-main"}).to_json();
+    const model::FreeformItem snapshot{.name = "Welcome",
+                                       .document = ff::make_document("Welcome", {"src-main"}).to_json()};
     (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(snapshot));
 
     auto& exporter = *from.exporter();
@@ -871,10 +850,11 @@ TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform
     const auto service_id = from.library()->createService(QStringLiteral("Evening"));
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("D:x.png", "Row"));
-    model::FreeformItem card;
-    card.name = "Card";
-    card.document =
-        sample_document("Card", {"src-main"}, "D:x.png", seventhslide::test::k_fixture_sans).to_json();
+    const model::FreeformItem card{
+        .name = "Card",
+        .document = sample_document("Card", {"src-main"}, "D:x.png",
+                                    seventhslide::test::k_fixture_sans)
+                        .to_json()};
     (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
 
     auto& exporter = *from.exporter();
@@ -1006,9 +986,9 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
     for (const auto& oc : from.library_show().session().outputs()) {
         ids.push_back(oc.id);
     }
-    model::FreeformItem item;
-    item.name = "Words";
-    item.document = sample_document("Words", ids, "", seventhslide::test::k_fixture_sans).to_json();
+    model::FreeformItem item{
+        .name = "Words",
+        .document = sample_document("Words", ids, "", seventhslide::test::k_fixture_sans).to_json()};
     const auto item_id = from.freeformLibrary()->repo()->create_item(item);
     auto& exporter = *from.exporter();
     const auto file = out.path / "Words.ssff";
@@ -1109,11 +1089,8 @@ TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[
         source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
     }
     source.items.push_back({"Words", {}, {}, sample_document("Words", ids, "", "Zzz"), {}});
-    seventhslide::db::LibraryFont claimed;
-    claimed.filename = "x.ttf";
-    claimed.family = "Zzz";
-    claimed.style = "Regular";
-    claimed.display_name = "Zzz Regular";
+    const seventhslide::db::LibraryFont claimed{.filename = "x.ttf", .display_name = "Zzz Regular",
+                                                .family = "Zzz", .style = "Regular"};
     source.fonts.push_back({seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"), claimed});
     const auto file = out.path / "Words.ssff";
     REQUIRE(seventhslide::exchange::write_bundle(source, file, {}).ok);
@@ -1330,9 +1307,7 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     from.fonts()->library_fonts_changed();
     const auto from_outputs = from.library_show().session().outputs();
     const auto made = pixel_document(from_outputs);
-    model::FreeformItem item;
-    item.name = "Pixels";
-    item.document = made.to_json();
+    model::FreeformItem item{.name = "Pixels", .document = made.to_json()};
     const auto id = from.freeformLibrary()->repo()->create_item(item);
 
     auto& exporter = *from.exporter();
@@ -1473,20 +1448,17 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
     const auto service_id = from.library()->createService(QStringLiteral("Sunday 30 November"));
     REQUIRE(service_id > 0);
     auto* services = from.service_repo();
-    model::Song song;
-    song.title = "Praise to the Lord";
-    song.lyrics = "---[Verse:1]---\nPraise to the Lord, the Almighty\nThe King of creation\n\n"
-                  "---[Chorus:1]---\nO my soul, praise him\nFor he is thy health and salvation";
-    song.verse_order = "v1 c1 v1";
+    const model::Song song{
+        .title = "Praise to the Lord",
+        .lyrics = "---[Verse:1]---\nPraise to the Lord, the Almighty\nThe King of creation\n\n"
+                  "---[Chorus:1]---\nO my soul, praise him\nFor he is thy health and salvation",
+        .verse_order = "v1 c1 v1"};
     (void)services->add_item(service_id, model::k_item_type_song, song.to_json());
-    model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 17;
-    passage.ref = "John 3:16-17";
-    passage.verses = {{16, "For God so loved the world, that he gave his only begotten Son"},
-                      {17, "For God sent not his Son into the world to condemn the world"}};
+    const model::BiblePassage passage{
+        .book = "John", .chapter = 3, .verse_start = 16, .verse_end = 17,
+        .ref = "John 3:16-17",
+        .verses = {{16, "For God so loved the world, that he gave his only begotten Son"},
+                   {17, "For God sent not his Son into the world to condemn the world"}}};
     (void)services->add_item(service_id, model::k_item_type_bible, passage.to_json());
     const auto played = services->list_items(service_id);
     REQUIRE(played.size() == 2);

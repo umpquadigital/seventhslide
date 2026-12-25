@@ -113,10 +113,9 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
-    song.verse_order = "v1";
+    seventhslide::model::Song song{.title = "Amazing Grace",
+                                   .lyrics = "[V1]\nAmazing grace\nHow sweet the sound",
+                                   .verse_order = "v1"};
     const auto id = facade.song_repo()->insert(song);
     facade.refresh_library();
 
@@ -210,9 +209,8 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
 {
     MemoryFacade facade;
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-    seventhslide::model::Song song;
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
-    song.verse_order = "v1";
+    const seventhslide::model::Song song{.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n",
+                                         .verse_order = "v1"};
     facade.library_show().live()->play_song(song);
 
     const auto& outputs = facade.library_show().session().outputs_on();
@@ -512,10 +510,8 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
 
     // Something cued: asked first, and nothing goes until the operator says
     // so.
-    seventhslide::model::Song song;
-    song.title = "Be Thou My Vision";
-    song.lyrics = "[V1]\nBe thou my vision";
-    song.verse_order = "v1";
+    const seventhslide::model::Song song{.title = "Be Thou My Vision",
+                                         .lyrics = "[V1]\nBe thou my vision", .verse_order = "v1"};
     facade.library_show().session().play_song(song, main);
     REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
     click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
@@ -585,10 +581,9 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "---[Verse:1]---\nAmazing grace\nHow sweet the sound";
-    song.verse_order = "v1";
+    seventhslide::model::Song song{.title = "Amazing Grace",
+                                   .lyrics = "---[Verse:1]---\nAmazing grace\nHow sweet the sound",
+                                   .verse_order = "v1"};
     const auto song_id = facade.song_repo()->insert(song);
     const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
@@ -1097,9 +1092,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
         }
     }
     REQUIRE_FALSE(lobby_id.isEmpty());
-    seventhslide::model::Song song;
-    song.title = "Alpha";
-    song.lyrics = "[V1]\nOne";
+    seventhslide::model::Song song{.title = "Alpha", .lyrics = "[V1]\nOne"};
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);

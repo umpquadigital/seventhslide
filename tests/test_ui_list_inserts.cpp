@@ -250,10 +250,7 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
     BuiltFacade facade(dir.path);  // Alpha, Bravo, Charlie, Delta
     std::vector<seventhslide::model::Song> songs;
     const auto add_song = [&](const std::string& title) {
-        seventhslide::model::Song song;
-        song.title = title;
-        song.lyrics = "[V1]\nLine";
-        song.verse_order = "v1";
+        seventhslide::model::Song song{.title = title, .lyrics = "[V1]\nLine", .verse_order = "v1"};
         (void)facade.song_repo()->insert(song);
         songs.push_back(song);
     };

@@ -39,9 +39,9 @@ std::string make_program(OnNetwork& net, const std::string& name)
 {
     seventhslide::db::SignageRepository repo(net.church.db);
     auto made = seventhslide::signage::new_program(name, "UTC");
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = std::string(seventhslide::model::k_item_type_live);
-    entry.data = seventhslide::model::live_item_data({"ndi", "STUDIO (Camera 1)", {}});
+    const seventhslide::model::SignageEntry entry{
+        .item_type = std::string(seventhslide::model::k_item_type_live),
+        .data = seventhslide::model::live_item_data({"ndi", "STUDIO (Camera 1)", {}})};
     made.entries = {entry};
     const auto program = repo.create_program(made);
     net.church.sync();

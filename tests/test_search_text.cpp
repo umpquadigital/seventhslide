@@ -143,12 +143,9 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
         REQUIRE(library->createSong(title, QStringLiteral("[V1]\nLine"), QStringLiteral("v1"))
                     .contains(QStringLiteral("songId")));
         REQUIRE(library->createService(title) >= 0);
-        seventhslide::model::FreeformItem item;
-        item.name = name;
+        seventhslide::model::FreeformItem item{.name = name};
         (void)facade.freeform_repo()->create_item(item);
-        seventhslide::model::WebPage page;
-        page.name = name;
-        page.url = "https://example.com/";
+        seventhslide::model::WebPage page{.name = name, .url = "https://example.com/"};
         (void)facade.webLibrary()->repo()->create_item(page);
         // A file each, named apart (titled as the others are).
         for (const auto kind : {MediaKind::Image, MediaKind::Video, MediaKind::Audio}) {
@@ -199,10 +196,8 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
     seventhslide::app::SessionRemoteBridge bridge(facade);
     for (const char* kind : {"songs", "freeform", "images", "services"}) {
         check_every_case(kind, [&bridge, kind](const QString& q) {
-            seventhslide::remote::LibraryQuery query;
-            query.kind = kind;
-            query.query = q.toStdString();
-            query.limit = 100;
+            const seventhslide::remote::LibraryQuery query{.kind = kind, .query = q.toStdString(),
+                                                           .limit = 100};
             QStringList out;
             const auto page = bridge.library_page(query);
             REQUIRE(page);

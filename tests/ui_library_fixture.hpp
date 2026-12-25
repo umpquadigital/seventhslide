@@ -48,20 +48,13 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
     Library lib;
     REQUIRE(facade.open_database(dir / "library.db"));
     for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
-        seventhslide::model::Song song;
-        song.title = title;
-        song.lyrics = "[V1]\nLine";
-        song.verse_order = "v1";
+        seventhslide::model::Song song{.title = title, .lyrics = "[V1]\nLine", .verse_order = "v1"};
         lib.songs.push_back(facade.song_repo()->insert(song));
     }
     std::vector<seventhslide::model::BibleVerse> verses;
     for (int n = 16; n <= 20; ++n) {
-        seventhslide::model::BibleVerse v;
-        v.book = "John";
-        v.chapter = 3;
-        v.verse_num = n;
-        v.text = "Verse " + std::to_string(n);
-        verses.push_back(v);
+        verses.push_back({.book = "John", .chapter = 3, .verse_num = n,
+                          .text = "Verse " + std::to_string(n)});
     }
     const auto bible = facade.bible_repo()->import_bible("Test Bible", "", verses);
     REQUIRE(facade.bibles()->selectBible(bible));

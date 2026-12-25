@@ -233,18 +233,17 @@ TEST_CASE("A song's copy keeps its play order and its theme chips, on the progra
     const auto bg = [](const std::string& output, const std::string& id) {
         return nlohmann::json{{output, {{"song", {{"bg", id}}}}}};
     };
-    seventhslide::model::Song song;
-    song.title = "Evening hymn";
-    song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
-    song.verse_order = "TH1 V1 TH2 C1";
-    song.theme_map = {{"active", "a1"},
+    seventhslide::model::Song song{
+        .title = "Evening hymn", .lyrics = "[V1]\nOne\n\n[C1]\nTwo",
+        .verse_order = "TH1 V1 TH2 C1",
+        .theme_map = {{"active", "a1"},
                       {"arrangements",
                        nlohmann::json::array({{{"id", "a1"},
                                                {"name", "Default"},
                                                {"order", "TH1 V1 TH2 C1"},
                                                {"chips",
                                                 {{"TH1", bg(library_main, library_dusk)},
-                                                 {"TH2", bg(library_main, library_only)}}}}})}};
+                                                 {"TH2", bg(library_main, library_only)}}}}})}}};
     const auto song_id = t.facade.song_repo()->insert(song);
     t.facade.refresh_library();
 
@@ -662,10 +661,10 @@ TEST_CASE("Entries changed on another computer reach the open program's schedule
     ProgramOpen t;
     REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
     // An entry added there, as sync writes it.
-    SignageEntry arrived;
-    arrived.item_type = "image";
-    arrived.data = {{"filename", "forest.png"}, {"title", "forest.png"}, {"stack_id", t.main_stack()}};
-    arrived.speed_ms = 5000;
+    const SignageEntry arrived{
+        .item_type = "image",
+        .data = {{"filename", "forest.png"}, {"title", "forest.png"}, {"stack_id", t.main_stack()}},
+        .speed_ms = 5000};
     (void)t.repo().add_entry(t.program_id, arrived);
     seventhslide::sync::Changed changed;
     changed.add_all("signage_entries");

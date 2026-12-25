@@ -318,14 +318,11 @@ TEST_CASE("Bridge: an image row names its file, not its title", "[app][remote][b
     // its title: the remote asks for its thumbnail by the file.
     MemoryFacade facade;
     Remote bridge{facade};
-    seventhslide::model::ServiceItem image;
-    image.item_id = 1;
-    image.item_type = "image";
-    image.data = {{"filename", "3f2a9c.png"}, {"title", "Sunrise"}};
-    seventhslide::model::ServiceItem song;
-    song.item_id = 2;
-    song.item_type = "song";
-    song.data = {{"title", "Hymn"}, {"lyrics", "[V1]\nOne"}, {"verse_order", "v1"}};
+    const seventhslide::model::ServiceItem image{.item_id = 1, .item_type = "image",
+                                                 .data = {{"filename", "3f2a9c.png"}, {"title", "Sunrise"}}};
+    const seventhslide::model::ServiceItem song{
+        .item_id = 2, .item_type = "song",
+        .data = {{"title", "Hymn"}, {"lyrics", "[V1]\nOne"}, {"verse_order", "v1"}}};
     facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows({image, song}));
 
     const nlohmann::json items = bridge.section(Section::Rundown)["items"];
@@ -1052,10 +1049,8 @@ TEST_CASE("Bridge: content with no words on the primary output has no show text"
         seventhslide::test::set_look(oc, {{"show_bible_text", shown}});
         return oc;
     };
-    seventhslide::model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verses = {{16, "For God so loved the world"}};
+    const seventhslide::model::BiblePassage passage{.book = "John", .chapter = 3,
+                                                    .verses = {{16, "For God so loved the world"}}};
     fx.facade.set_outputs({bible_output("Main", false), bible_output("Stage", true)});
     fx.facade.library_show().session().play_bible(passage);
     REQUIRE(fx.bridge.program()["lineCount"] == 1);
@@ -1073,11 +1068,8 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
     MemoryFacade facade;
     Remote bridge{facade};
 
-    Song a;
-    a.title = "Amazing Grace";
-    a.lyrics = "[V1]\nOne\nTwo";
-    a.verse_order = "v1";
-    a.authors = {"Newton", "Excell"};
+    Song a{.title = "Amazing Grace", .lyrics = "[V1]\nOne\nTwo", .verse_order = "v1",
+           .authors = {"Newton", "Excell"}};
     const auto amazing_id = facade.song_repo()->insert(a);
     REQUIRE(amazing_id > 0);
 
