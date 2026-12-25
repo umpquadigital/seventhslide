@@ -119,14 +119,9 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
                                           bool checkerboard,
                                           PreviewResources& previews)
 {
-    render::StillPaint still;
-    still.frame = scene::share_frame(std::move(frame));
-    still.size = size;
+    auto still = previews.still(std::move(frame), size);
     still.letterbox = QColor(Qt::transparent);
     still.checkerboard = checkerboard;
-    still.cache = previews.image_cache();
-    // Paint APIs take const faces* - resolve mutates an internal cache under mutex.
-    still.faces = &previews.measurer().faces();
     return still;
 }
 

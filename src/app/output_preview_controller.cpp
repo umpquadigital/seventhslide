@@ -107,11 +107,8 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
     if (!frame) {
         return {};
     }
-    render::StillPaint still;
-    still.frame = scene::share_frame(std::move(*frame));
-    still.size = size_or(size, preview_size(QString::fromStdString(oc->id), 320));
-    still.cache = previews_.image_cache();
-    still.faces = &previews_.measurer().faces();
+    auto still = previews_.still(std::move(*frame),
+                                 size_or(size, preview_size(QString::fromStdString(oc->id), 320)));
     still.background_video_frame = playback_.background_frame();
     // Every source it may show: each video's picture and clock (a Preview's
     // slide, the cued ones', first: the outputs may still hold the last

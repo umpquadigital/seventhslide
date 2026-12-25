@@ -4,6 +4,7 @@
 
 #include <limits>
 #include <string>
+#include <utility>
 
 namespace seventhslide::app {
 
@@ -26,8 +27,7 @@ render::StillPaint freeform_slide_still(const build::OutputRuntime& rt,
                                         QSize size,
                                         PreviewResources& previews)
 {
-    render::StillPaint still;
-    still.frame = scene::share_frame(scene::build_scene_frame({
+    auto frame = scene::build_scene_frame({
         .runtime = rt,
         .mode = scene::SceneMode::Freeform,
         .canvas_width = canvas.width,
@@ -37,11 +37,8 @@ render::StillPaint freeform_slide_still(const build::OutputRuntime& rt,
         .measurer = &previews.measurer(),
         // A slide's picture is the slide fully built.
         .step = std::numeric_limits<int>::max(),
-    }));
-    still.size = size;
-    still.cache = previews.image_cache();
-    still.faces = &previews.measurer().faces();
-    return still;
+    });
+    return previews.still(std::move(frame), size);
 }
 
 }  // namespace seventhslide::app

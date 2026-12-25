@@ -178,11 +178,7 @@ namespace {
             continue;
         }
         const auto canvas = model::output_canvas(*oc);
-        render::StillPaint still;
-        still.frame = scene::share_frame(std::move(*frame));
-        still.size = QSize(canvas.width, canvas.height);
-        still.cache = previews.image_cache();
-        still.faces = &previews.measurer().faces();
+        const auto still = previews.still(std::move(*frame), QSize(canvas.width, canvas.height));
         const auto image = render::paint_still(still).scaledToWidth(k_preview_width, Qt::SmoothTransformation);
         const auto png = png_bytes(image);
         return std::string(png.constData(), static_cast<std::size_t>(png.size()));

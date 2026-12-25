@@ -213,12 +213,7 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
                 if (!frame) {
                     continue;
                 }
-                render::StillPaint still;
-                still.frame = scene::share_frame(std::move(*frame));
-                still.size = paint_size;
-                still.cache = previews->image_cache();
-                still.faces = &previews->measurer().faces();
-                return still;
+                return previews->still(std::move(*frame), paint_size);
             }
             return std::nullopt;
         },
