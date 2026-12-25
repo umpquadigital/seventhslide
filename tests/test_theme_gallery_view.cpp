@@ -133,6 +133,23 @@ TEST_CASE("Theme gallery view leads the unfiltered list with the Inherit tiles",
     CHECK(!g.ids("items").startsWith(QLatin1Char(',')));
 }
 
+TEST_CASE("Theme gallery view lists its tags by name, numbers by value", "[ui][gallery]")
+{
+    GalleryWindow g;
+    const QStringList tags{QStringLiteral("zion"), QStringLiteral("set 10"), QStringLiteral("\u00e9clat"),
+                           QStringLiteral("set 2")};
+    g.view->setProperty("themes", QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("a")},
+                                                           {QStringLiteral("name"), QStringLiteral("Alpha")},
+                                                           {QStringLiteral("tags"), tags}}});
+    QStringList listed;
+    for (const auto& tag : g.view->property("tagCatalog").toList()) {
+        listed << tag.toMap().value(QStringLiteral("name")).toString();
+    }
+    CHECK(listed
+          == QStringList{QStringLiteral("\u00e9clat"), QStringLiteral("set 2"), QStringLiteral("set 10"),
+                         QStringLiteral("zion")});
+}
+
 TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui][gallery]")
 {
     using seventhslide::test::centre_of;
