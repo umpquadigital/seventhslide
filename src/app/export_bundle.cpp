@@ -7,12 +7,9 @@
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
@@ -23,17 +20,14 @@
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
-#include <seventhslide/session/session.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/util/atomic_file.hpp>
-#include <seventhslide/util/file_copy.hpp>
 #include <seventhslide/util/file_name.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QSize>
 #include <QString>
 
-#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>

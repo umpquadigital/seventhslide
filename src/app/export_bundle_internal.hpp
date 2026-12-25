@@ -6,6 +6,7 @@
 // every export writes with. Private to src/app.
 
 #include "export_controller.hpp"
+#include "local_file_path.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
@@ -35,11 +36,6 @@ namespace seventhslide::app {
 class PreviewResources;
 
 // --- Writing files (export_controller.cpp) ------------------------------------
-
-/// A path as the system writes it (backslashes on Windows, whichever way a
-/// folder chosen as a URL came in), through UTF-16 so no code page is
-/// involved.
-[[nodiscard]] QString path_text(const std::filesystem::path& path);
 
 /// A hidden name in ``dir`` to write a file under until it is whole.
 [[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);

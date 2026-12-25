@@ -1,18 +1,14 @@
 #include "store_problems.hpp"
 
+#include "local_file_path.hpp"
+
 #include <QCoreApplication>
-#include <QDir>
 #include <QtLogging>
 
 namespace seventhslide::app {
 namespace {
 
 using State = library::StoreFileRead::State;
-
-QString shown(const library::JsonStoreFile& file)
-{
-    return QDir::toNativeSeparators(QString::fromStdU16String(file.path().u16string()));
-}
 
 /// ``file``'s problem not told yet, logged in the file system's or the
 /// reader's words.
@@ -23,7 +19,7 @@ std::optional<State> take(const library::JsonStoreFile& file)
         return std::nullopt;
     }
     qWarning("SeventhSlide: %s is left as it is, and nothing is saved in it: %s",
-             qPrintable(shown(file)), problem->error.c_str());
+             qPrintable(path_text(file.path())), problem->error.c_str());
     return problem->state;
 }
 
@@ -38,7 +34,7 @@ std::optional<QString> tell(const library::JsonStoreFile& file,
         return std::nullopt;
     }
     const char* text = *state == State::Damaged ? damaged : unreadable;
-    return QCoreApplication::translate("StoreProblem", text).arg(shown(file));
+    return QCoreApplication::translate("StoreProblem", text).arg(path_text(file.path()));
 }
 
 }  // namespace

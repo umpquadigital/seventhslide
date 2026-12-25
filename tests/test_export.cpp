@@ -259,7 +259,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
                                                    url_of(tmp.path / "songs"));
     const auto result = export_ok(exporter, request);
     CHECK(result.value(QStringLiteral("count")).toInt() == 2);
-    // ".zip" is added to a name without an extension.
+    // ".zip" is added to a name that does not end in it.
     const auto file = tmp.path / "songs.zip";
 
     const auto entries = read_zip(file);
@@ -530,7 +530,7 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
     const QVariantMap options{{QStringLiteral("chords"), true}, {QStringLiteral("order"), QStringLiteral("arranged")}};
     const auto one = export_ok(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Songs")));
     CHECK(one.value(QStringLiteral("count")).toInt() == 2);
-    // ".pdf" is added to a name without an extension; a page per song.
+    // ".pdf" is added to a name that does not end in it; a page per song.
     const auto pdf = read_file(tmp.path / "Songs.pdf");
     CHECK(pdf.starts_with("%PDF-"));
     std::size_t pages = 0;

@@ -2,6 +2,7 @@
 
 #include "app_updater.hpp"
 
+#include "local_file_path.hpp"
 #include "off_gui.hpp"
 #include "release_notes.hpp"
 #include "utf8_text.hpp"
@@ -38,11 +39,6 @@ constexpr qint64 k_check_every_s = 24 * 60 * 60;
 /// once pkexec runs it as root, closing the app cannot stop it, and a pipe
 /// with no reader would.
 constexpr const char* k_install_log = "install.log";
-
-QString path_text(const std::filesystem::path& path)
-{
-    return QString::fromStdU16String(path.u16string());
-}
 
 } // namespace
 
