@@ -30,12 +30,7 @@ PlanEntry entry(std::int64_t id,
                 std::optional<Instant> starts = std::nullopt,
                 std::optional<Instant> ends = std::nullopt)
 {
-    PlanEntry e;
-    e.id = id;
-    e.stack_id = std::move(stack);
-    e.starts = starts;
-    e.ends = ends;
-    return e;
+    return {.id = id, .stack_id = std::move(stack), .starts = starts, .ends = ends};
 }
 
 /// A schedule the test plans again and again, as the Runner does: every
@@ -95,8 +90,8 @@ TEST_CASE("A stack with nothing playing plays the first ready entry at once, and
           "next change",
           "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1, "main", 5 * k_minute, 10 * k_minute), entry(2, "main", 8 * k_minute)};
+    Schedule s{.entries = {entry(1, "main", 5 * k_minute, 10 * k_minute),
+                           entry(2, "main", 8 * k_minute)}};
     s.at(0);
     CHECK_FALSE(s.playing());
     CHECK(s.next_change == 5 * k_minute);
@@ -109,9 +104,7 @@ TEST_CASE("A stack with nothing playing plays the first ready entry at once, and
 
 TEST_CASE("A due entry that is not ready is passed over, and plays once it is", "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1), entry(2)};
-    s.not_ready = {1};
+    Schedule s{.entries = {entry(1), entry(2)}, .not_ready = {1}};
     s.at(0);
     CHECK(s.playing() == 2);
     s.not_ready.clear();
@@ -121,8 +114,7 @@ TEST_CASE("A due entry that is not ready is passed over, and plays once it is", 
 
 TEST_CASE("Each stack plays one entry at a time, and stacks play at once", "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1, "main"), entry(2, "lobby"), entry(3, "main"), entry(4, "lobby")};
+    Schedule s{.entries = {entry(1, "main"), entry(2, "lobby"), entry(3, "main"), entry(4, "lobby")}};
     s.at(0);
     CHECK(s.playing("main") == 1);
     CHECK(s.playing("lobby") == 2);
@@ -134,9 +126,7 @@ TEST_CASE("Each stack plays one entry at a time, and stacks play at once", "[sig
 TEST_CASE("A turn that ends goes on to the next ready entry after the stack's position",
           "[signage][plan]")
 {
-    Schedule s;
-    s.looping = {"main"};
-    s.entries = {entry(1), entry(2), entry(3)};
+    Schedule s{.entries = {entry(1), entry(2), entry(3)}, .looping = {"main"}};
     s.at(0);
     CHECK(s.playing() == 1);
     s.not_ready = {2};
@@ -147,9 +137,7 @@ TEST_CASE("A turn that ends goes on to the next ready entry after the stack's po
 
 TEST_CASE("An entry that becomes due while another plays waits for its turn", "[signage][plan]")
 {
-    Schedule s;
-    s.looping = {"main"};
-    s.entries = {entry(1, "main", 10 * k_minute), entry(2)};
+    Schedule s{.entries = {entry(1, "main", 10 * k_minute), entry(2)}, .looping = {"main"}};
     s.at(0);
     CHECK(s.playing() == 2);
     s.at(10 * k_minute);
@@ -160,18 +148,14 @@ TEST_CASE("An entry that becomes due while another plays waits for its turn", "[
 
 TEST_CASE("Loop on: after the last entry the stack goes on from the top", "[signage][plan]")
 {
-    Schedule s;
-    s.looping = {"main"};
-    s.entries = {entry(1), entry(2)};
+    Schedule s{.entries = {entry(1), entry(2)}, .looping = {"main"}};
     s.at(0);
     s.end_turn("main", 1);
     CHECK(s.playing() == 2);
     s.end_turn("main", 2);
     CHECK(s.playing() == 1);
     // An entry alone plays again.
-    Schedule one;
-    one.looping = {"main"};
-    one.entries = {entry(7)};
+    Schedule one{.entries = {entry(7)}, .looping = {"main"}};
     one.at(0);
     one.end_turn("main", 1);
     CHECK(one.playing() == 7);
@@ -180,8 +164,7 @@ TEST_CASE("Loop on: after the last entry the stack goes on from the top", "[sign
 TEST_CASE("Loop off: each entry plays once each time it becomes due, then the stack clears",
           "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1), entry(2)};
+    Schedule s{.entries = {entry(1), entry(2)}};
     s.at(0);
     s.end_turn("main", 1);
     CHECK(s.playing() == 2);
@@ -198,8 +181,7 @@ TEST_CASE("Loop off: each entry plays once each time it becomes due, then the st
 TEST_CASE("Loop off: an entry that became due while a later one played still gets its turn",
           "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1, "main", 10 * k_minute), entry(2)};
+    Schedule s{.entries = {entry(1, "main", 10 * k_minute), entry(2)}};
     s.at(0);
     CHECK(s.playing() == 2);
     s.at(10 * k_minute);
@@ -213,8 +195,7 @@ TEST_CASE("Loop off: an entry that became due while a later one played still get
 
 TEST_CASE("Loop off: an entry due again after its time has gone plays again", "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1, "main", 0, 10)};
+    Schedule s{.entries = {entry(1, "main", 0, 10)}};
     s.at(0);
     s.end_turn("main", 5);
     CHECK_FALSE(s.playing());
@@ -229,8 +210,7 @@ TEST_CASE("Loop off: an entry edited within its time has still played; one edite
           "after it played has not",
           "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1)};
+    Schedule s{.entries = {entry(1)}};
     s.at(0);
     s.end_turn("main", 5);
     CHECK_FALSE(s.playing());
@@ -246,9 +226,8 @@ TEST_CASE("Loop off: an entry edited within its time has still played; one edite
 
 TEST_CASE("An entry whose end passes is taken off at once, and the next plays", "[signage][plan]")
 {
-    Schedule s;
-    s.looping = {"main"};
-    s.entries = {entry(1, "main", std::nullopt, 10 * k_minute), entry(2)};
+    Schedule s{.entries = {entry(1, "main", std::nullopt, 10 * k_minute), entry(2)},
+               .looping = {"main"}};
     s.at(0);
     CHECK(s.playing() == 1);
     CHECK(s.next_change == 10 * k_minute);
@@ -258,8 +237,7 @@ TEST_CASE("An entry whose end passes is taken off at once, and the next plays", 
 
 TEST_CASE("An entry removed, or moved to another stack, is taken off", "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1), entry(2)};
+    Schedule s{.entries = {entry(1), entry(2)}};
     s.at(0);
     CHECK(s.playing() == 1);
     s.entries.erase(s.entries.begin());
@@ -274,12 +252,8 @@ TEST_CASE("An entry removed, or moved to another stack, is taken off", "[signage
 
 TEST_CASE("Planning goes on from a given stack state", "[signage][plan]")
 {
-    Schedule s;
-    s.entries = {entry(1), entry(2), entry(3)};
-    StackState kept;
-    kept.position = 2;
-    kept.playing = 2;
-    kept.played = {{1, 0}, {2, 1234}};
+    Schedule s{.entries = {entry(1), entry(2), entry(3)}};
+    const StackState kept{.position = 2, .playing = 2, .played = {{1, 0}, {2, 1234}}};
     s.stacks["main"] = kept;
     // What was playing goes on.
     s.at(5000);
