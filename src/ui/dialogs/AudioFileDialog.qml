@@ -5,10 +5,10 @@ import QtQuick.Layouts
 import SeventhSlide
 import "../js/Fades.js" as Fades
 
-// An audio file in the Library, edited: its name (the extension kept) and
-// the fades it sets for itself wherever it plays. A fade left empty follows
-// the open service's, then each output's. What Save does is the caller's
-// (``saved``).
+// An audio file in the Library, or a service's or schedule's audio item,
+// edited: its name (the extension kept) and the fades it sets for itself
+// wherever it plays. A fade left empty follows the open service's, then each
+// output's. What Save does is the caller's (``saved``).
 AppDialog {
     id: root
 
@@ -39,7 +39,7 @@ AppDialog {
     }
 
     title: qsTr("Edit audio file")
-    blurb: qsTr("Items already in a service or a schedule keep the fades they were added with.")
+    blurb: qsTr("Items already in a service or a schedule keep their own name and fades.")
     cardWidth: Style.modalWideW
     acceptLabel: qsTr("Save")
     acceptEnabled: root.stem.trim().length > 0

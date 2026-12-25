@@ -1268,8 +1268,7 @@ ByOutput<model::AudioFades> Session::audio_fades_on(std::string_view stack_id) c
     static const nlohmann::json k_none = nlohmann::json::object();
     const nlohmann::json* file = &k_none;
     if (stack != nullptr && stack->program.service_item_id()) {
-        // A row plays by the copy of its file's fades it took (none when it
-        // took none), whatever the library's file says now.
+        // A row plays by its own fades, whatever the library's file says.
         if (const auto* own = json::member(stack->program.media().data, model::k_audio_fades_key)) {
             file = own;
         }

@@ -78,6 +78,12 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That item is not a song.");
 }
 
+/// An item given where only an audio file will do.
+[[nodiscard]] inline QString not_audio()
+{
+    return QCoreApplication::translate("Refusal", "That item is not an audio file.");
+}
+
 /// An item given where only a divider, which holds a section, will do.
 [[nodiscard]] inline QString not_a_divider()
 {

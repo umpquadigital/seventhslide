@@ -177,6 +177,15 @@ public:
                                        const QString& verse_order,
                                        const QVariant& theme_map = QVariant(),
                                        const QVariant& play = QVariant());
+    /// Audio row ``item_id``'s copy for the audio file dialog: the
+    /// ``filename`` it plays, its title's ``stem`` and ``extension``, the
+    /// ``fades`` it sets (``{key: ms}``) and the row's ``uid``. Empty when
+    /// the row is gone or is not audio.
+    Q_INVOKABLE QVariantMap audioItem(qint64 item_id);
+    /// Name audio row ``item_id`` ``stem`` (its extension is kept) and give it
+    /// ``fades`` in place of its own. The library's file is not changed.
+    /// Empty = ok.
+    Q_INVOKABLE QString setAudioItem(qint64 item_id, const QString& stem, const QVariantMap& fades);
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);

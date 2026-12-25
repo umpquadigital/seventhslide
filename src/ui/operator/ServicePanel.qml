@@ -15,7 +15,8 @@ import "../js/Reorder.js" as Reorder
 // is the open service, or in a signage program's show its schedule, whose
 // rows are entries: each says how it plays, its settings are the toolbar's
 // (Run schedule is the Controller's), and its Freeform copy opens in the
-// Freeform editor. The panel's frame and title are DockPanel's.
+// Freeform editor. An audio row's own name and fades are edited in either.
+// The panel's frame and title are DockPanel's.
 Rectangle {
     id: root
     color: Style.panelBg
@@ -60,6 +61,7 @@ Rectangle {
     readonly property bool canEditItem: root.itemSelectionCount === 1
                                         && (root.selectedItemType === "song"
                                             || root.selectedItemType === "divider"
+                                            || root.selectedItemType === "audio"
                                             || (root.scheduleShown
                                                 && root.selectedItemType === "freeform"))
     readonly property bool stacksActive: root.show.stacks.all.length >= 2
@@ -100,12 +102,28 @@ Rectangle {
             dividerDialog.openToEdit(root.selectedItemId)
             return
         }
+        if (root.selectedItemType === "audio") {
+            const item = root.show.rundown.audioItem(root.selectedItemId)
+            if (item.uid === undefined)
+                return
+            root.editedAudioUid = item.uid
+            root.audioItemDialog().openFor(item.filename, item.stem, item.extension, item.fades)
+            return
+        }
         if (root.selectedItemType === "freeform") {
             // An entry's copy, on its program's outputs.
             root.session.slideEdit.openEntry(root.show.schedule, root.selectedItemId)
             return
         }
         root.songEditor().openItem(root.selectedItemId)
+    }
+
+    /// The audio row being edited: a sync can bring it back under another id.
+    property string editedAudioUid: ""
+
+    function saveAudioItem(stem, fades) {
+        const rundown = root.show.rundown
+        root.report(rundown.setAudioItem(rundown.itemIdFor(root.editedAudioUid), stem, fades))
     }
 
     /// The selected entry's settings.
@@ -528,13 +546,16 @@ Rectangle {
         divider: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
     }
 
-    // The Services window, a song's editor and the service's settings,
-    // each made the first time it is asked for.
+    // The Services window, a song's and an audio item's editor and the
+    // service's settings, each made the first time it is asked for.
     function servicePicker(): ServicePickerDialog {
         return pickerLoader.load() as ServicePickerDialog
     }
     function songEditor(): SongEditDialog {
         return songEditLoader.load() as SongEditDialog
+    }
+    function audioItemDialog(): AudioFileDialog {
+        return audioItemLoader.load() as AudioFileDialog
     }
     function entrySettings(): EntrySettingsDialog {
         return entrySettingsLoader.load() as EntrySettingsDialog
@@ -583,6 +604,16 @@ Rectangle {
         sourceComponent: SongEditDialog {
             session: root.session
             show: root.show
+        }
+    }
+
+    LazyLoader {
+        id: audioItemLoader
+        objectName: "AudioFileDialog"
+        sourceComponent: AudioFileDialog {
+            title: qsTr("Edit audio item")
+            blurb: qsTr("Changes this item only. The file in the library stays as it is.")
+            onSaved: function (stem, fades) { root.saveAudioItem(stem, fades) }
         }
     }
 

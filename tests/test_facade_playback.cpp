@@ -1,6 +1,7 @@
 // Playing, outputs, destinations and stacks through the facade (playback, output and stack controllers).
 
 #include "fixture_files.hpp"
+#include "refusals.hpp"
 #include "rundown_adds.hpp"
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
@@ -48,6 +49,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
+namespace refusal = seventhslide::app::refusal;
 
 using namespace seventhslide::test::facade;
 using seventhslide::test::copy_video;
@@ -3219,6 +3221,75 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     REQUIRE(library->createService(QStringLiteral("Evening")) > 0);
     CHECK(on().at(main_id).overlap_ms == 0);
     CHECK_FALSE(media->setAudioFileFades(QStringLiteral("nothing.wav"), {}).isEmpty());
+}
+
+TEST_CASE("A service's audio item is renamed and given fades of its own without starting over",
+          "[app][audio][service]")
+{
+    AudioFacade t;
+    auto& facade = t.facade;
+    t.add_tone("long.wav", 8.0);
+    set_output_fades(facade, QStringLiteral("Main"), 0, 900);
+    const auto main_id = output_id(facade, QStringLiteral("Main"));
+    const auto stack = t.audio_stack.toStdString();
+    auto& show = facade.library_show();
+    auto& rundown = *show.rundown();
+    using seventhslide::model::AudioFades;
+    const auto on_main = [&] { return show.session().audio_fades_on(stack).at(main_id); };
+    const auto data = [&](std::size_t row) { return show.session().service_items().at(row).data; };
+    const auto row_id = [&](std::size_t row) {
+        return static_cast<qint64>(show.session().service_items().at(row).item_id.value());
+    };
+
+    REQUIRE(facade.media()
+                ->setAudioFileFades(QStringLiteral("long.wav"), {{QStringLiteral("fade_in_ms"), 300}})
+                .isEmpty());
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(add_audio(rundown, QStringLiteral("long.wav")));
+    REQUIRE(add_audio(rundown, QStringLiteral("long.wav")));
+    REQUIRE(rundown.setItemsStack({row_id(0)}, t.audio_stack).isEmpty());
+    REQUIRE(rundown.addDivider(QStringLiteral("Word")));
+    const auto before = data(0);
+    const auto other = data(1);
+
+    const auto item = rundown.audioItem(row_id(0));
+    CHECK(item.value(QStringLiteral("filename")) == QStringLiteral("long.wav"));
+    CHECK(item.value(QStringLiteral("stem")) == QStringLiteral("long"));
+    CHECK(item.value(QStringLiteral("extension")) == QStringLiteral(".wav"));
+    CHECK(item.value(QStringLiteral("fades")).toMap() == QVariantMap{{QStringLiteral("fade_in_ms"), 300}});
+
+    REQUIRE(show.live()->selectServiceItem(0));
+    const auto& live = t.stack(t.audio_stack);
+    const auto instance = live.playback().instance;
+    const QVariantMap fades{{QStringLiteral("fade_out_ms"), 2000}, {QStringLiteral("on_play_pause"), true}};
+    REQUIRE(rundown.setAudioItem(row_id(0), QStringLiteral("Walk in"), fades).isEmpty());
+
+    // Only the title and the fades are other than they were.
+    auto expected = before;
+    expected["title"] = "Walk in.wav";
+    expected["audio_fades"] = {{"fade_out_ms", 2000}, {"on_play_pause", true}};
+    CHECK(data(0) == expected);
+    CHECK(facade.service_repo()->get_item(row_id(0))->data == expected);
+    // What is live follows, without starting over.
+    CHECK(on_main() == AudioFades{0, 2000, 0, true});
+    CHECK(show.live()->current_title() == QStringLiteral("Walk in.wav"));
+    CHECK(live.playback().instance == instance);
+    // The same file's other row, and the library's file, stay as they were.
+    CHECK(data(1) == other);
+    CHECK(facade.media_repo()->audio_fades("long.wav") == nlohmann::json{{"fade_in_ms", 300}});
+    CHECK(facade.media()->title_of(seventhslide::db::MediaKind::Audio, "long.wav") == "long.wav");
+
+    // Given none of its own, it plays by the output's, not the file's.
+    REQUIRE(rundown.setAudioItem(row_id(0), QStringLiteral("Walk in"), {}).isEmpty());
+    CHECK_FALSE(data(0).contains("audio_fades"));
+    CHECK(on_main() == AudioFades{0, 900, 0});
+
+    CHECK(rundown.setAudioItem(row_id(0), QStringLiteral(" / "), {}) == refusal::name_required());
+    CHECK(rundown.setAudioItem(row_id(2), QStringLiteral("x"), {}) == refusal::not_audio());
+    CHECK(rundown.setAudioItem(0, QStringLiteral("x"), {}) == refusal::service_item_gone());
+    CHECK(rundown.audioItem(row_id(2)).isEmpty());
+    CHECK(rundown.audioItem(0).isEmpty());
+    CHECK(data(0).at("title") == "Walk in.wav");
 }
 
 TEST_CASE("A service's fades end as its library closes", "[app][audio][service][library]")

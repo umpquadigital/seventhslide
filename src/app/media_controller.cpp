@@ -48,7 +48,47 @@ const QString k_view_mode_setting = QStringLiteral("mediaBrowser/viewMode");
                                                               : QStringLiteral("list");
 }
 
+/// Where ``name``'s extension starts; its length for none.
+[[nodiscard]] qsizetype extension_at(const QString& name)
+{
+    const auto dot = name.lastIndexOf(QLatin1Char('.'));
+    return dot > 0 ? dot : name.size();
+}
+
 }  // namespace
+
+MediaTitle split_media_title(const std::string& title, const std::string& filename)
+{
+    const auto name = QString::fromStdString(title);
+    const auto at = extension_at(name);
+    auto extension = name.sliced(at);
+    if (extension.isEmpty()) {
+        const auto file = QString::fromStdString(filename);
+        extension = file.sliced(extension_at(file));
+    }
+    return {name.first(at), std::move(extension)};
+}
+
+std::optional<std::string> renamed_media_title(const std::string& title,
+                                               const std::string& filename,
+                                               const QString& new_stem)
+{
+    const auto was = split_media_title(title, filename);
+    auto stem = new_stem.trimmed();
+    if (!stem.isEmpty() && stem == was.stem.trimmed()) {
+        return title;
+    }
+    stem.remove(QLatin1Char('/'));
+    stem.remove(QLatin1Char('\\'));
+    if (db::is_any_media_filename(stem.toStdString())) {
+        stem.truncate(extension_at(stem));
+    }
+    stem = stem.trimmed();
+    if (stem.isEmpty() || stem == QLatin1String(".") || stem == QLatin1String("..")) {
+        return std::nullopt;
+    }
+    return (stem + was.extension).toStdString();
+}
 
 void MediaController::refresh()
 {
@@ -578,31 +618,16 @@ try {
         return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
 
-    auto stem = new_stem.trimmed();
-    stem.replace(QLatin1Char('/'), QString());
-    stem.replace(QLatin1Char('\\'), QString());
-    // Drop a trailing extension if the user typed one - we keep the original.
-    {
-        const auto as_path = std::filesystem::path(stem.toStdString());
-        if (db::is_any_media_filename(as_path.filename().string())) {
-            stem = QString::fromStdString(as_path.stem().string());
-        }
-    }
-    stem = stem.trimmed();
-    if (stem.isEmpty() || stem == QLatin1String(".") || stem == QLatin1String("..")) {
-        return {{QStringLiteral("error"), refusal::name_required()}};
-    }
-
-    auto file = media_repo_->get_file(*mk, old_fn);
+    const auto file = media_repo_->get_file(*mk, old_fn);
     if (!file) {
         return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
-    // The title keeps its extension; the file keeps its name.
-    auto ext = std::filesystem::path(file->title()).extension().string();
-    if (ext.empty()) {
-        ext = std::filesystem::path(file->filename).extension().string();
+    // The file keeps its name.
+    const auto title = renamed_media_title(file->title(), file->filename, new_stem);
+    if (!title) {
+        return {{QStringLiteral("error"), refusal::name_required()}};
     }
-    media_repo_->set_display_name(*mk, old_fn, stem.toStdString() + ext);
+    media_repo_->set_display_name(*mk, old_fn, *title);
     refresh_listing(*mk, Reread::Files);
     return {{QStringLiteral("filename"), QString::fromStdString(old_fn)}};
 } catch (const std::exception& ex) {
@@ -766,6 +791,12 @@ try {
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return filename;
+}
+
+QVariantMap MediaController::mediaFileTitleParts(MediaKindQml::Kind kind, const QString& filename)
+{
+    const auto title = split_media_title(mediaFileDisplayName(kind, filename).toStdString(), filename.toStdString());
+    return {{QStringLiteral("stem"), title.stem}, {QStringLiteral("extension"), title.extension}};
 }
 
 qint64 MediaController::importMedia(MediaKindQml::Kind kind,

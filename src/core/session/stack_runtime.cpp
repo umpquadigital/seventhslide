@@ -33,6 +33,13 @@ namespace {
     return scene::web_source_key(web.url, web.width, web.height, web.zoom);
 }
 
+/// What a video or sound is called: its title, else its file.
+[[nodiscard]] std::string playback_title(const nlohmann::json& data)
+{
+    auto title = json::str_or(data, "title");
+    return title.empty() ? json::str_or(data, "filename") : title;
+}
+
 } // namespace
 
 FreeformRow freeform_row(const model::ServiceItem& item)
@@ -178,10 +185,7 @@ void StackRuntime::load_playback_from_media()
 {
     MediaPlayback p;
     p.filename = json::str_or(media_.data, "filename");
-    p.title = json::str_or(media_.data, "title");
-    if (p.title.empty()) {
-        p.title = p.filename;
-    }
+    p.title = playback_title(media_.data);
     p.loop = json::bool_or(media_.data, "loop", false);
     p.autoplay_intent = json::bool_or(media_.data, "autoplay", true);
     p.is_playing = p.autoplay_intent && !p.filename.empty();
@@ -395,10 +399,11 @@ bool StackRuntime::refresh_from_service_item(const model::ServiceItem& item,
         return true;
     }
     // Media keeps its loaded playlist / video / audio; only the data blob (theme map,
-    // stack pin, ...) is swapped, so playback is not interrupted. Whether a
-    // video or sound loops is taken at once, where it stands.
+    // stack pin, ...) is swapped, so playback is not interrupted. A video's or
+    // sound's title, and whether it loops, are taken at once, where it stands.
     load_service_item_content(item);
     if (!playback_.empty()) {
+        playback_.title = playback_title(media_.data);
         playback_.loop = json::bool_or(media_.data, "loop", false);
         sync_playback();
         sync_video_scene_extras();

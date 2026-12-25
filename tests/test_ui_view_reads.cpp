@@ -1951,6 +1951,30 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
         [&] { return items->data(items->index(0, 0), ServiceItemModel::StackIdRole).toString() == side; },
         5000));
 
+    // An audio item's own name and fades, in the Library's window.
+    REQUIRE(add_audio(*show.rundown(), QStringLiteral("Prelude in G.mp3")));
+    const int audio_row = items->rowCount() - 1;
+    select(audio_row);
+    click(ui.window(), centre_of(edit));
+    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
+    click(ui.window(), centre_of(shown("Edit item")));
+    auto* card = qobject_cast<QQuickItem*>(OperatorUi::component_under(panel, "AudioFileDialog"));
+    REQUIRE(card != nullptr);
+    REQUIRE(wait_until(
+        [&] {
+            return card->property("open").toBool()
+                   && visible_named(card, QStringLiteral("audioFile_fade_out_ms")) != nullptr;
+        },
+        5000));
+    CHECK(shown("Edit audio item") != nullptr);
+    type_into(ui.window(), visible_named(card, QStringLiteral("audioFileName")), "Walk in");
+    type_into(ui.window(), visible_named(card, QStringLiteral("audioFile_fade_out_ms")), "1.5");
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    REQUIRE(wait_until([&] { return !card->property("open").toBool(); }, 5000));
+    const auto audio = show.session().service_items().at(static_cast<std::size_t>(audio_row));
+    CHECK(audio.title() == "Walk in.mp3");
+    CHECK(audio.data.at("audio_fades") == nlohmann::json{{"fade_out_ms", 1500}});
+
     // A picture has no editor, but a stack.
     select(4);
     REQUIRE(edit->isEnabled());

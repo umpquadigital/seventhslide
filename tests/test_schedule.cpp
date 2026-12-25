@@ -282,6 +282,17 @@ TEST_CASE("An entry's copy is edited, moved and removed in the program, never in
     // Its timing is the entry's, untouched by an edit of its copy.
     CHECK(t.entries().front().speed_ms == song.speed_ms);
 
+    // A sound's, with the audio file dialog a service row uses. How it plays
+    // stays the entry's.
+    REQUIRE(add_audio(rundown, QStringLiteral("Prelude in G.mp3")));
+    auto sound = t.entries().back();
+    REQUIRE(rundown.setAudioItem(sound.id, QStringLiteral("Walk in"), {{QStringLiteral("fade_in_ms"), 500}})
+                .isEmpty());
+    sound.data["title"] = "Walk in.mp3";
+    sound.data["audio_fades"] = {{"fade_in_ms", 500}};
+    CHECK(t.entries().back() == sound);
+    REQUIRE(rundown.removeItems({QVariant::fromValue(sound.id)}).isEmpty());
+
     // Moved and removed.
     REQUIRE(rundown.moveItemTo(0, 1));
     CHECK(t.entries().back().id == song.id);
