@@ -590,14 +590,21 @@ inline constexpr auto k_sync_parts = [] {
 /// use. A Send holds the program it sent as it was then; were its uids names,
 /// a program, output or entry deleted would come back with any Send of it
 /// (``SyncEngine::bring_back_used``). A record of one is also never edited,
-/// belongs to no other, is named by none, and has a uid no other record ever
-/// takes: once deleted, nothing can bring it back.
+/// belongs to no other and is named by none, so no work is lost with it.
 inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signage_sends"};
 
 /// Whether ``table``'s records name others (``db::names_in``).
 [[nodiscard]] constexpr bool names_records(std::string_view table)
 {
     return std::ranges::find(k_sync_names_nothing, table) == k_sync_names_nothing.end();
+}
+
+/// Whether a record of ``table``, once deleted, stays so in the replicated
+/// state (``sync/state_rules.hpp``), whatever else is said of it: a library put
+/// back from a backup may create one again.
+[[nodiscard]] constexpr bool stays_deleted(std::string_view table)
+{
+    return !names_records(table);
 }
 
 /// Whether ``table``'s ``column`` may name a media file (``k_sync_file_names``).

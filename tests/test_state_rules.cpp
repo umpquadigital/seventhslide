@@ -139,7 +139,7 @@ public:
             grew = false;
             for (const auto& [id, deleted] : state.deletes) {
                 for (const auto& [x, ties] : group(deleted)) {
-                    if (!counts(deleted, x)) {
+                    if (!counts(deleted, x) || x.table == "signage_sends") {
                         continue;
                     }
                     if (!worked_.contains({id, x}) && (by_work(x) || by_what_is_in_it(id, deleted, x))) {
@@ -221,7 +221,7 @@ private:
                 continue;
             }
             for (const auto& [machine, n] : state_.records.at(x).last_creates) {
-                if (saw(state_.contexts.at({machine, n}), part.file)) {
+                if (x.table != "signage_sends" && saw(state_.contexts.at({machine, n}), part.file)) {
                     return false;
                 }
             }
@@ -1850,6 +1850,91 @@ TEST_CASE("A Send deleted holds nothing, in whatever order that comes", "[sync][
         }
     }
     CHECK(late == state);
+}
+
+TEST_CASE("A Send deleted is not shown, whatever else is said of it", "[sync][rules]")
+{
+    const RecordId send{"signage_sends", uid('1')};
+    const RecordId named_by{"services", uid('2')};
+    const auto file = [](const std::string& machine, std::int64_t sequence, std::int64_t counter,
+                         sync::FileCounts seen = {}) {
+        FileChanges out;
+        out.file = {machine, sequence};
+        out.last = sequence;
+        out.counter = counter;
+        out.seen = std::move(seen);
+        return out;
+    };
+    const auto creates = [&](FileChanges& in, const std::string& edition) {
+        in.records[send].created = true;
+        in.records[send].fields["edition"].value = edition;
+    };
+    std::vector<FileChanges> files;
+    creates(files.emplace_back(file("church", 1, 1)), "first");
+    files.back().records[named_by].created = true;
+    // In two parts, the Send in the second.
+    for (const int part : {1, 2}) {
+        auto& deletes = files.emplace_back(file("church", 1 + part, 1 + part));
+        deletes.last = 3;
+        deletes.deleted.emplace();
+        deletes.deleted->first = {"church", 2};
+        deletes.deleted->part = part;
+        deletes.deleted->parts = 2;
+    }
+    files[1].deleted->records[named_by].names = {send};
+    files[2].deleted->records[send];
+
+    SECTION("a create by one who saw the delete")
+    {
+        creates(files.emplace_back(file("laptop", 1, 4, {{"church", 3}})), "again");
+    }
+    SECTION("a create that says less, by one who saw the delete")
+    {
+        files.emplace_back(file("laptop", 1, 4, {{"church", 3}})).records[send].created = true;
+    }
+    SECTION("a create and a use by those who did not")
+    {
+        creates(files.emplace_back(file("laptop", 1, 9)), "another");
+        files.emplace_back(file("office", 1, 8, {{"church", 1}})).records[send].touched = true;
+    }
+    SECTION("an edit of what the delete says named it")
+    {
+        files.emplace_back(file("laptop", 1, 9, {{"church", 1}})).records[named_by].fields["name"].value = "Lobby";
+    }
+
+    // In every order each computer's files may come in, and however many are
+    // folded in before what is past rescue is dropped.
+    std::vector<std::size_t> order(files.size());
+    std::ranges::generate(order, [n = std::size_t{0}]() mutable { return n++; });
+    std::optional<ReplicatedState> first;
+    int orders = 0;
+    do {
+        std::map<std::string, std::int64_t> here;
+        if (!std::ranges::all_of(order, [&](std::size_t at) {
+                const auto& [machine, sequence] = files[at].file;
+                return ++here[machine] == sequence;
+            })) {
+            continue;
+        }
+        ++orders;
+        for (unsigned batches = 0; batches < 1U << files.size(); ++batches) {
+            ReplicatedState state;
+            for (std::size_t i = 0; i < order.size(); ++i) {
+                join(state, changes_of(files[order[i]]));
+                if (i + 1 == order.size() || (batches >> i & 1U) != 0) {
+                    drop_values_past_rescue(state);
+                }
+            }
+            const auto view = view_of(state);
+            REQUIRE_FALSE(alive(view, send));
+            REQUIRE_FALSE(view.shows(send));
+            REQUIRE(state.values.at(send) == sync::RecordValues{});
+            REQUIRE(PlainRules(state).view() == view);
+            REQUIRE(state == first.value_or(state));
+            first = std::move(state);
+        }
+    } while (std::ranges::next_permutation(order).found);
+    CHECK(orders > 1);
 }
 
 // ---- Random histories -------------------------------------------------------------------------------

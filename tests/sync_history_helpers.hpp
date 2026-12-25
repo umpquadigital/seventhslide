@@ -420,8 +420,8 @@ inline void meet_on_a_document(std::array<Computer, 3>& computers, Dice& dice, c
 }
 
 /// One thing ``computer``'s user does at random: to what it shows, or a record
-/// it does not show, made again under its name (a file, an entry) or for the
-/// first time.
+/// it does not show, made again under its name (a file, an entry, a Send)
+/// or for the first time.
 inline void work_at_random(Computer& computer, Dice& dice, const HistoryRecords& all)
 {
     using nlohmann::json;
@@ -432,7 +432,7 @@ inline void work_at_random(Computer& computer, Dice& dice, const HistoryRecords&
         return there.empty() || dice.one_in(4) ? json() : json(dice.of(there).key);
     };
     // A file or an entry deleted may be made again under its name; what has a
-    // uid is not.
+    // uid is not, but for a Send (below).
     const auto may_create = [&](const RecordId& id) {
         const auto record = computer.state().records.find(id);
         return !computer.shows(id)
@@ -626,8 +626,10 @@ inline void work_at_random(Computer& computer, Dice& dice, const HistoryRecords&
                                : computer.create(route, {{"output_id", outputs.front().key}});
             }
         }
-        // Its uid is new wherever it is made: one computer alone makes it.
-        if (may_create(send) && send.key.front() == computer.machine().front()) {
+        // One computer alone makes it, and may again after its delete, as one
+        // put back from a backup does.
+        if (!computer.shows(send) && send.key.front() == computer.machine().front()
+            && (may_create(send) || dice.one_in(4))) {
             computer.create(send, {{"send", value()}});
         } else if (computer.shows(send) && dice.one_in(2)) {
             computer.remove({send});

@@ -320,12 +320,12 @@ void StateStorage::fold(ReplicatedState& state, const ReplicatedState& changes)
             with_values.insert(id);
         }
     }
-    // A delete may drop the values of what names nothing, and the last part of
+    // A delete may drop the values of what stays deleted, and the last part of
     // one to come decides for those of the others too.
     const auto add_droppable = [&with_values](const Delete& deleted) {
         for (const auto& [number, part] : deleted.parts_here) {
             for (const auto& [id, ties] : part.records) {
-                if (!db::names_records(id.table)) {
+                if (db::stays_deleted(id.table)) {
                     with_values.insert(id);
                 }
             }
