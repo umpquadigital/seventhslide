@@ -7,7 +7,8 @@ import SeventhSlide
 // The frame every window shares (Settings, Output, the song editor,
 // Services): a title bar with the window's name, a rail of pages on the
 // left, the page itself, and a footer bar with Cancel and Save. The window's
-// scrim, keys and confirms stay with the window; this is only the box. Size and centre it where the window puts it.
+// scrim, keys and confirms stay with the window; this is only the box, in the
+// window's middle. The window sizes it.
 //
 // ``pages`` are { id, label, icon, count } (icon: an Icons glyph; count,
 // when given, sits at the right) or { heading } for a quiet label between
@@ -152,6 +153,7 @@ Rectangle {
         }
     }
 
+    anchors.centerIn: parent
     radius: Style.radiusLarge
     color: Style.panelBg
 

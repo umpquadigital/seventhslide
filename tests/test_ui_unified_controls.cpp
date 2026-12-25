@@ -150,8 +150,8 @@ Window {
         Ui.TableNameCell { width: 200; height: 30; text: "<b>cell" }
         Ui.TagChip { text: "<b>tag" }
         Ui.WellPane { width: 200; height: 60; title: "<b>pane" }
-        Ui.WindowShell { width: 400; height: 200; errorText: "<b>error" }
     }
+    Ui.WindowShell { width: 400; height: 200; errorText: "<b>error" }
     Ui.AppDialog { open: true; title: "<b>dialog" }
     Ui.DragGhost { width: 200; label: "<b>dragged" }
 }

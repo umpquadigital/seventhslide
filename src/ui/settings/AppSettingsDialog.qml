@@ -297,7 +297,6 @@ ModalWindow {
 
     WindowShell {
         id: modalBox
-        anchors.centerIn: parent
         width: Math.min(Style.settingsWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
         title: qsTr("Settings")

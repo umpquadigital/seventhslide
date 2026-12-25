@@ -128,7 +128,6 @@ ModalWindow {
 
     WindowShell {
         id: shell
-        anchors.centerIn: parent
         width: Math.min(Style.computerWindowW, parent.width - 40)
         // As tall as its sections, up to the window's room; then they scroll.
         height: Math.min(page.contentHeight + 2 * Style.windowBarH + 2, parent.height - 40)
