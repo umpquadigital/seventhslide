@@ -225,6 +225,79 @@ TEST_CASE("A drive-relative name is never taken into a document", "[freeform][ow
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
 }
 
+TEST_CASE("A media reference's file is found inside the media folder only", "[freeform][own-media]")
+{
+    const seventhslide::test::TempDir tmp;
+    const auto root = tmp.path / "media";
+    const auto outside = tmp.path / "outside";
+    const ff::OwnMedia own{k_owner, "1234abcd-Lake.png"};
+    const auto own_url = ff::own_media_url(own);
+    write_file(root / "images" / "a.png", "a picture");
+    write_file(ff::own_media_path(root, own), "a document's picture");
+    write_file(root / "images" / "folder.png" / "x", "a file in a folder");
+    write_file(outside / "a.png", "another a.png");
+    write_file(outside / "b.png", "a file outside the media folder");
+    fs::create_directories(root / "videos");
+    const auto resolved = fs::weakly_canonical(root);
+    const auto found = [&](std::string_view subdir, std::string_view filename) {
+        return ff::media_file(root, resolved, subdir, filename);
+    };
+
+    CHECK(found("images", "a.png") == root / "images" / "a.png");
+    CHECK(found("videos", own_url) == ff::own_media_path(root, own));
+    CHECK(found("images", "missing.png").empty());
+    CHECK(found("images", "folder.png").empty());
+
+    // Only the last part of a name counts, wherever the rest leads.
+    CHECK(found("images", "sub/a.png") == root / "images" / "a.png");
+    CHECK(found("images", (outside / "a.png").string()) == root / "images" / "a.png");
+    CHECK(found("videos", "../images/a.png").empty());
+    CHECK(found("images", "/static/freeform_media/../images/a.png") == root / "images" / "a.png");
+    CHECK(found("images", "../../outside/b.png").empty());
+    for (const char* none : {"", ".", "..", "images/", "a.png/.."}) {
+        CAPTURE(none);
+        CHECK(found("images", none).empty());
+    }
+
+    // Nor does the folder asked for lead out.
+    CHECK(found("../outside", "b.png").empty());
+    CHECK(found(outside.string(), "b.png").empty());
+
+    // With no folder asked for, or no media folder, nothing is found.
+    for (const auto& name : {std::string("a.png"), own_url}) {
+        CAPTURE(name);
+        CHECK(found("", name).empty());
+        CHECK(ff::media_file(root, {}, "images", name).empty());
+    }
+}
+
+TEST_CASE("A link out of the media folder is not followed", "[freeform][own-media]")
+{
+    const seventhslide::test::TempDir tmp;
+    const auto root = tmp.path / "media";
+    write_file(root / "images" / "a.png", "a picture");
+    write_file(tmp.path / "outside" / "b.png", "a file outside the media folder");
+    const ff::OwnMedia linked{k_other, "b.png"};
+    fs::create_directories(ff::own_media_dir(root, k_owner));
+    std::error_code ec;
+    fs::create_symlink(root / "images" / "a.png", root / "images" / "inside.png", ec);
+    if (ec) {
+        SKIP("No links here: " << ec.message());
+    }
+    fs::create_symlink(tmp.path / "outside" / "b.png", root / "images" / "out.png");
+    fs::create_directory_symlink(tmp.path / "outside", ff::own_media_dir(root, linked.owner));
+    fs::create_directory_symlink(root, tmp.path / "way-in");
+
+    const auto resolved = fs::weakly_canonical(root);
+    CHECK(ff::media_file(root, resolved, "images", "inside.png") == root / "images" / "inside.png");
+    CHECK(ff::media_file(root, resolved, "images", "out.png").empty());
+    REQUIRE(fs::is_regular_file(ff::own_media_path(root, linked)));
+    CHECK(ff::media_file(root, resolved, "images", ff::own_media_url(linked)).empty());
+    // A media folder that is itself reached by a link is searched as named.
+    const auto way_in = tmp.path / "way-in";
+    CHECK(ff::media_file(way_in, resolved, "images", "a.png") == way_in / "images" / "a.png");
+}
+
 TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
 {
     const seventhslide::test::TempDir tmp;

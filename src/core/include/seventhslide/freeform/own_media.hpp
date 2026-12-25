@@ -16,7 +16,8 @@
 // stays as long as a document names it, an item or a service's copy of one,
 // and goes once none does (``remove_unnamed_own_media``).
 //
-// Also here: which other file a document may name (``library_file_of``).
+// Also here: which other file a document may name (``library_file_of``), and
+// where a media reference's file is (``media_file``).
 //
 // Seam: plain C++20, filesystem and nlohmann/json.
 
@@ -100,6 +101,15 @@ struct LibraryFile {
 /// Where ``file`` is.
 [[nodiscard]] std::filesystem::path own_media_path(const std::filesystem::path& media_root,
                                                    const OwnMedia& file);
+
+/// Where the file ``filename`` names is: a document's own (by its URL) in its
+/// owner's folder, whatever ``subdir`` says; else the file of that name, its
+/// last part alone, in ``subdir`` of ``root``. Empty when no file is there, or
+/// when ``subdir`` or a link leads out of ``resolved_root`` (``root``, its
+/// links followed). Empty too for an empty ``subdir`` or ``resolved_root``.
+[[nodiscard]] std::filesystem::path media_file(const std::filesystem::path& root,
+                                               const std::filesystem::path& resolved_root,
+                                               std::string_view subdir, std::string_view filename);
 
 /// What a file taken into a document is called there, asked of the library
 /// for one of its own (``ref``, a library file's name); empty for a name of
