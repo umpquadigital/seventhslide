@@ -556,8 +556,14 @@ std::vector<model::LiveSource> LiveLibraryController::listed(bool signage) const
                : s.kind == model::k_live_kind_device_specific ? 3
                                                               : 4;
     };
+    const QCollator& collator = db::name_collator();
     std::ranges::sort(found, [&](const auto& a, const auto& b) {
-        return rank(a) != rank(b) ? rank(a) < rank(b) : a.name < b.name;
+        if (rank(a) != rank(b)) {
+            return rank(a) < rank(b);
+        }
+        // Names that are one to it ("Lobby" and "lobby") keep their places too.
+        const int order = collator.compare(QString::fromStdString(a.name), QString::fromStdString(b.name));
+        return order != 0 ? order < 0 : a.name < b.name;
     });
     return found;
 }
