@@ -114,13 +114,8 @@ namespace {
     return xml_local_name(root.name()) == "osis";
 }
 
-[[nodiscard]] ParsedBible parse_document(pugi::xml_document& doc)
+[[nodiscard]] ParsedBible parse_document(pugi::xml_node root)
 {
-    const auto root = doc.document_element();
-    if (!root) {
-        throw BibleXmlError("Failed to parse XML: empty document");
-    }
-
     if (is_osis_root(root)) {
         return read_osis(root);
     }
@@ -156,7 +151,6 @@ namespace {
 
 [[nodiscard]] ParsedBible parse_bytes(std::string_view data)
 {
-    reject_doctype<BibleXmlError>(data);
     // UTF-16 and UTF-32 pugixml reads by their byte order mark, or by the NUL
     // beside the first '<'; it reads UTF-8 as it is, or as its XML
     // declaration says. Other bytes that are not UTF-8 are read as song files
@@ -168,16 +162,10 @@ namespace {
         data = decoded;
         encoding = pugi::encoding_utf8;
     }
-    pugi::xml_document doc;
     // Words are marked up (OSIS's ``<w>In</w> <w>the</w>``, Zefania's
     // ``<gr>``), so the spaces between elements are text too.
-    const auto result =
-        doc.load_buffer(data.data(), data.size(), pugi::parse_default | pugi::parse_ws_pcdata, encoding);
-    if (!result) {
-        throw BibleXmlError(std::string("Failed to parse XML: ") + result.description());
-    }
-    reject_deep_nesting<BibleXmlError>(doc);
-    return parse_document(doc);
+    const auto doc = load_xml(data, pugi::parse_default | pugi::parse_ws_pcdata, encoding);
+    return parse_document(doc.document_element());
 }
 
 const std::unordered_map<std::string_view, std::string_view> k_book_aliases{

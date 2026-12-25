@@ -7,6 +7,7 @@
 // Within words, "|" ends a line, "||" a slide, and "_" holds a syllable.
 
 #include "song_readers.hpp"
+#include "xml_text_internal.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
@@ -276,15 +277,9 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
 std::vector<ImportedSong> read_opensong(std::string_view xml, std::string_view fallback_title)
 {
     return with_xml_errors<SongXmlError>([&] {
-        reject_doctype<SongXmlError>(xml);
-        pugi::xml_document doc;
-        const auto result = doc.load_buffer(xml.data(), xml.size(), pugi::parse_default, pugi::encoding_utf8);
-        if (!result) {
-            throw SongXmlError(std::string("Failed to parse XML: ") + result.description());
-        }
-        reject_deep_nesting<SongXmlError>(doc);
+        const auto doc = load_xml(xml, pugi::parse_default, pugi::encoding_utf8);
         const auto root = doc.document_element();
-        if (!root || xml_local_name(root.name()) != "song") {
+        if (xml_local_name(root.name()) != "song") {
             throw SongXmlError("Not an OpenSong song: its root is not <song>");
         }
         return std::vector<ImportedSong>{read_song(root, fallback_title)};
