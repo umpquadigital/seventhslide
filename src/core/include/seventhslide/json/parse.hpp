@@ -19,9 +19,8 @@
 
 namespace seventhslide::json {
 
-/// How deep a file another program or computer wrote may nest: a Freeform
-/// file's manifest and documents, and every file sync stores and the JSON its
-/// records hold as text. Far deeper than anything this program writes.
+/// How deep JSON another program or computer wrote may nest. Far deeper than
+/// anything this program writes.
 inline constexpr int k_max_depth = 200;
 
 /// ``text`` parsed as JSON nested at most ``max_depth`` deep (a top-level
