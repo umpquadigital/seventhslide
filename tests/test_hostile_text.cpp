@@ -18,6 +18,7 @@
 #include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/update/releases.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -66,50 +67,25 @@ struct Hostile {
 
 [[nodiscard]] const std::vector<Hostile>& hostile_texts()
 {
-    static const std::vector<Hostile> texts = [] {
-        std::vector<Hostile> out;
-        out.push_back({"brackets that never close", repeated("[")});
-        out.push_back({"angle brackets that never close", repeated("<")});
-        out.push_back({"verse headers that never close", repeated("---[")});
-        out.push_back({"empty verse headers, then one real one", repeated("---[]\n") + "---[Verse:1]---\nx"});
-        out.push_back({"formatting tags whose attribute never ends", repeated("<b x=")});
-        out.push_back({"formatting tags whose quoted attribute never ends", repeated("<b x=\"<i y='")});
-        out.push_back({"directives nested in themselves", "{meta: " + repeated("meta ") + "x y}"});
-        out.push_back({"links nested in links", repeated("[", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)});
-        out.push_back({"pictures nested in links", repeated("[![", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)});
-        out.push_back({"web links that never close", repeated("<https://")});
-        out.push_back({"changes of key that never end", repeated("[=", k_bytes / 4) + repeated(" ") + "]"});
-        out.push_back({"entities that never end", repeated("&")});
-        out.push_back({"chords run on with dashes", repeated(" - [")});
-        out.push_back({"chord names run on with digits", "[G" + repeated("1") + "] G" + repeated("1")});
-        out.push_back({"separators run on", repeated(" | ")});
-        out.push_back({"line marks run on", repeated("/n")});
-        return out;
-    }();
+    static const std::vector<Hostile> texts{
+        {"brackets that never close", repeated("[")},
+        {"angle brackets that never close", repeated("<")},
+        {"verse headers that never close", repeated("---[")},
+        {"empty verse headers, then one real one", repeated("---[]\n") + "---[Verse:1]---\nx"},
+        {"formatting tags whose attribute never ends", repeated("<b x=")},
+        {"formatting tags whose quoted attribute never ends", repeated("<b x=\"<i y='")},
+        {"directives nested in themselves", "{meta: " + repeated("meta ") + "x y}"},
+        {"links nested in links", repeated("[", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)},
+        {"pictures nested in links", repeated("[![", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)},
+        {"web links that never close", repeated("<https://")},
+        {"changes of key that never end", repeated("[=", k_bytes / 4) + repeated(" ") + "]"},
+        {"entities that never end", repeated("&")},
+        {"chords run on with dashes", repeated(" - [")},
+        {"chord names run on with digits", "[G" + repeated("1") + "] G" + repeated("1")},
+        {"separators run on", repeated(" | ")},
+        {"line marks run on", repeated("/n")},
+    };
     return texts;
-}
-
-/// ``text`` as XML character data.
-[[nodiscard]] std::string xml_escaped(std::string_view text)
-{
-    std::string out;
-    out.reserve(text.size() * 2);
-    for (const char c : text) {
-        switch (c) {
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '&':
-            out += "&amp;";
-            break;
-        default:
-            out.push_back(c);
-        }
-    }
-    return out;
 }
 
 // What each reader returns is kept, so no call is optimised away.
@@ -200,7 +176,7 @@ TEST_CASE("Hostile ChordPro and text song files are read in time", "[hostile]")
 TEST_CASE("Hostile OpenLyrics and OpenSong song files are read in time", "[hostile]")
 {
     reads_each_in_time([](std::string_view text) {
-        const auto escaped = xml_escaped(text);
+        const auto escaped = seventhslide::util::xml_escape(text);
         read_song("hostile.xml",
                   "<song xmlns=\"http://openlyrics.info/namespace/2009/song\" version=\"0.8\"><properties><titles>"
                   "<title>Hostile</title></titles></properties><lyrics><verse name=\"v1\"><lines>"
@@ -236,7 +212,7 @@ TEST_CASE("Song files of very many verses are read and played in time", "[hostil
 TEST_CASE("Hostile Bibles are read in time", "[hostile]")
 {
     reads_each_in_time([](std::string_view text) {
-        const auto escaped = xml_escaped(text);
+        const auto escaped = seventhslide::util::xml_escape(text);
         read_bible("<XMLBIBLE biblename=\"Hostile\"><BIBLEBOOK bnumber=\"1\"><CHAPTER cnumber=\"1\">"
                    "<VERS vnumber=\"1\">" + escaped + "</VERS></CHAPTER></BIBLEBOOK></XMLBIBLE>");
         read_bible("<bible name=\"Hostile\"><b n=\"Genesis\"><c n=\"1\"><v n=\"1\">" + escaped
