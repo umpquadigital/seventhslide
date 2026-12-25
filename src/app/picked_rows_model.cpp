@@ -10,6 +10,9 @@ PickedRowsModel::PickedRowsModel(QObject* parent)
     connect(this, &QAbstractListModel::rowsRemoved, this, &PickedRowsModel::bump);
     connect(this, &QAbstractListModel::rowsMoved, this, &PickedRowsModel::bump);
     connect(this, &QAbstractListModel::modelReset, this, &PickedRowsModel::bump);
+    connect(this, &QAbstractListModel::rowsInserted, this, &PickedRowsModel::countChanged);
+    connect(this, &QAbstractListModel::rowsRemoved, this, &PickedRowsModel::countChanged);
+    connect(this, &QAbstractListModel::modelReset, this, &PickedRowsModel::countChanged);
 }
 
 void PickedRowsModel::bump()
@@ -20,27 +23,20 @@ void PickedRowsModel::bump()
 
 void PickedRowsModel::setPicked(int row)
 {
-    if ((row != -1 && !has(row)) || row == picked_) {
-        return;
+    if (row == -1 || has_row(row)) {
+        pick_ = index(row);
+        follow_pick();
     }
-    picked_ = row;
-    emit pickedChanged();
 }
 
 void PickedRowsModel::pick(int row)
 {
-    if (!has(row)) {
+    if (!has_row(row) || row == picked_) {
         return;
     }
-    if (row != picked_) {
-        const int before = count();
-        const int closing = picked_;
-        letGo();
-        if (count() < before && closing < row) {
-            row -= 1;
-        }
-    }
-    setPicked(row);
+    const QPersistentModelIndex next = index(row);
+    letGo();
+    setPicked(next.row());
 }
 
 void PickedRowsModel::letGo()
@@ -52,32 +48,17 @@ void PickedRowsModel::letGo()
 
 void PickedRowsModel::removeIfEmpty(int row)
 {
-    if (has(row) && empty_at(row)) {
+    if (has_row(row) && empty_at(row)) {
         remove(row);
     }
 }
 
-void PickedRowsModel::removed(int row)
+void PickedRowsModel::follow_pick()
 {
-    if (picked_ == row) {
-        setPicked(-1);
-    } else if (picked_ > row) {
-        setPicked(picked_ - 1);
+    if (picked_ != pick_.row()) {
+        picked_ = pick_.row();
+        emit pickedChanged();
     }
-}
-
-void PickedRowsModel::moved(int from, int to)
-{
-    if (picked_ == from) {
-        picked_ = to;
-    } else if (from < picked_ && picked_ <= to) {
-        picked_ -= 1;
-    } else if (to <= picked_ && picked_ < from) {
-        picked_ += 1;
-    } else {
-        return;
-    }
-    emit pickedChanged();
 }
 
 } // namespace seventhslide::app

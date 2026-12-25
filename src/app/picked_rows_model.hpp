@@ -2,11 +2,13 @@
 
 // A list the song editor edits one row at a time (a song's authors, its
 // songbooks): the row picked, and the rule that a row let go of with nothing
-// in it goes, the rows below it moving up one. The models built on it say
-// what an empty row is and keep the pick on its row as rows go and move.
+// in it goes, the rows below it moving up one. A model built on it says what
+// an empty row is, picks none before a reset, and calls ``follow_pick`` once
+// rows have gone or moved.
 
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
+#include <QPersistentModelIndex>
 
 namespace seventhslide::app {
 
@@ -49,18 +51,17 @@ signals:
     void revisionChanged();
 
 protected:
-    /// Row ``row`` went: the pick goes with it, or moves up one with its row.
-    void removed(int row);
-    /// Row ``from`` moved to ``to``: the pick follows its row.
-    void moved(int from, int to);
-    /// Every row is about to be replaced: none is picked.
-    void reset_pick() { setPicked(-1); }
+    [[nodiscard]] bool has_row(int row) const { return row >= 0 && row < count(); }
+    /// The row picked is where the changes to the rows took it, or gone with
+    /// its row. For after ``endRemoveRows`` and ``endMoveRows``: a view told of
+    /// the pick scrolls to it, so it hears of the rows first.
+    void follow_pick();
 
 private:
-    [[nodiscard]] bool has(int row) const { return row >= 0 && row < count(); }
-
     void bump();
 
+    QPersistentModelIndex pick_;
+    /// Where ``pick_`` was when last told.
     int picked_ = -1;
     int revision_ = 0;
 };
