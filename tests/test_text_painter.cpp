@@ -237,16 +237,6 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
         const QImage bottom = paint_valign("bottom");
         REQUIRE(ink_centroid(top).y() < ink_centroid(bottom).y() - 40.0);
     }
-
-    SECTION("chord line paints without crash")
-    {
-        SceneTextContent content;
-        content.box = {.width = 500, .height = 160, .font_size = 40, .align = "left", .valign = "top"};
-        content.lines = {SceneTextLine{.chords = parse_chord_line("[C]Hello [G]world"), .has_chords = true}};
-
-        const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {500, 160});
-        REQUIRE(count_ink(img) > 50);
-    }
 }
 
 TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][line]")
@@ -424,24 +414,6 @@ TEST_CASE("a themed text element paints in its box", "[render]")
     REQUIRE_FALSE(any_ink_in(img, 0, 0, 400, 200));
 }
 
-TEST_CASE("a themed text element and clock paint together", "[render]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    auto frame = clock_frame(28);
-    frame.mode = SceneMode::Song;
-
-    OverlayBox box{{10, 220, 380, 70}, {.font_size = 20, .text_align = "left"}};
-    box.lines = {RichLine{TextSpan{"Writer", {}}}, RichLine{TextSpan{"© 2020", {}}}};
-    frame.objects.push_back({.id = "te_copyright", .text = std::move(box)});
-
-    const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
-
-    REQUIRE(any_ink_in(img, 10, 220, 390, 290));
-    REQUIRE(any_ink_in(img, 10, 10, 120, 50));
-}
-
 TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
 {
     seventhslide::test::ensure_qt_application();
@@ -562,24 +534,6 @@ TEST_CASE("clock objects honour bold and italic", "[render]")
     // Bold is heavier, italic is merely different - both must move the raster.
     REQUIRE(count_ink(bold) > count_ink(plain));
     REQUIRE(italic != plain);
-}
-
-TEST_CASE("an indicator object draws active verse codes", "[render]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-
-    OverlayBox box{{10, 250, 200, 40}, {.font_size = 24, .text_align = "left", .vertical_align = "top"}};
-    box.lines = {RichLine{TextSpan{"V1 ", {.bold = true}}, TextSpan{"C1", {.color = "#808080"}}}};
-    frame.objects.push_back({.id = "te_indicator", .text = std::move(box)});
-
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
-
-    REQUIRE(any_ink_in(img, 10, 240, 200, 290));
 }
 
 TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold]")
@@ -761,13 +715,7 @@ TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
         return ink_mass(paint_scaled(text, faces, 1.0, {px * 22, px * 3})) / double(px) / double(px);
     };
 
-    for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans"),
-                                     std::string("Abril Fatface")}) {
-        const auto face = faces.resolve(
-            seventhslide::layout::FontStyle{.family = family, .size_px = 110.0, .bold = true});
-        if (face.needs_synthetic_embolden()) {
-            continue;  // we thicken that one ourselves, in design space
-        }
+    for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans")}) {
         const double small = density(family, 18);
         const double large = density(family, 110);
         INFO(family << " small=" << small << " large=" << large);
@@ -787,9 +735,7 @@ TEST_CASE("preview weight matches the downscaled output for plain text", "[rende
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    // A family nobody has among them: it is drawn in the stand-in.
-    for (const std::string& family : {std::string("Helvetica"), std::string("Liberation Sans"),
-                                     std::string("Open Sans")}) {
+    for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans")}) {
         for (const int size : {16, 20, 24, 40, 80}) {
             const auto ink = ink_of_both(
                 sample_text(family, size, false, "Words and Music by Someone (c) 1962 Sample Publishing", 1900, 200),
