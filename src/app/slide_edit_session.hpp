@@ -223,6 +223,7 @@ signals:
 
 private:
     friend class SlideEditSession;
+    friend class SlideSlidesSession;
 
     /// What an edit can have changed, for the slide list.
     enum class Touched {

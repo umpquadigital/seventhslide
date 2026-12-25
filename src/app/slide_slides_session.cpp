@@ -114,12 +114,7 @@ QString SlideSlidesSession::reorder(int from, int to)
 
 QString SlideSlidesSession::copy()
 {
-    const auto r = owner_.freeform_.copy_slides();
-    if (!r) {
-        return QString::fromStdString(r.error);
-    }
-    emit owner_.objects_->clipboardChanged();
-    return {};
+    return owner_.objects_->apply_copy(owner_.freeform_.copy_slides());
 }
 
 QString SlideSlidesSession::placeThumb(int slide_index, int last_cue)
