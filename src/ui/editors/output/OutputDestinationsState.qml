@@ -77,9 +77,9 @@ QtObject {
     /// Blackmagic devices and NDI runtime, probed now; a machine's as it
     /// last said. The editor tells of its displays by itself.
     function loadDevices() {
-        state.cameras = state.editor.virtualCameras() || []
-        state.bmdDevices = state.editor.blackmagicDevices() || []
-        state.ndiRuntime = state.editor.ndiRuntimeInfo() || state.ndiRuntime
+        state.cameras = state.editor.virtualCameras()
+        state.bmdDevices = state.editor.blackmagicDevices()
+        state.ndiRuntime = state.editor.ndiRuntimeInfo()
     }
 
     /// The list again, after a change. This computer's devices are not asked
@@ -92,7 +92,7 @@ QtObject {
         }
         if (!state.local)
             state.loadDevices()
-        const list = state.editor.list(state.outputId) || []
+        const list = state.editor.list(state.outputId)
         state.destinations = list
         // The selection stays while it exists; otherwise the first shows, so
         // the settings beside the list are never empty while there is one.
@@ -111,7 +111,7 @@ QtObject {
     /// stream's connection): nothing else is asked for.
     function reloadStatus() {
         if (state.editor && state.outputId)
-            state.destinations = state.editor.list(state.outputId) || []
+            state.destinations = state.editor.list(state.outputId)
     }
 
     /// The codecs an SRT stream can use, once one shows. Empty while this
@@ -119,7 +119,7 @@ QtObject {
     function loadStreamCodecs() {
         const shown = state.selectedDestination()
         if (state.editor && shown && shown.type === "srt" && state.streamCodecs.length === 0)
-            state.streamCodecs = state.editor.streamCodecs() || []
+            state.streamCodecs = state.editor.streamCodecs()
     }
 
     /// Show destination ``id``'s settings.
@@ -134,7 +134,7 @@ QtObject {
     function loadSoundDevices() {
         const dest = state.selectedDestination()
         state.soundDevices = state.editor && state.destHasSoundDevice(dest)
-                             ? (state.editor.soundDevices(dest.id) || []) : []
+                             ? state.editor.soundDevices(dest.id) : []
     }
 
     /// ``dest``'s sound plays on a device of its own (a display's or
@@ -193,7 +193,7 @@ QtObject {
 
     /// Read what each kind of destination is on the editor's computer again.
     function loadDestTypes() {
-        const next = state.editor ? (state.editor.types() || []) : []
+        const next = state.editor ? state.editor.types() : []
         // Unchanged, the New menu keeps its rows.
         if (JSON.stringify(next) !== JSON.stringify(state.destTypes))
             state.destTypes = next
@@ -210,14 +210,12 @@ QtObject {
     /// Run ``change()``, an editor call that changes a destination, with
     /// ``editing`` set; return what it returns.
     function edit(change) {
-        const outer = state.editing
-        if (!outer)
-            state.changedWhileEditing = false
+        state.changedWhileEditing = false
         state.editing = true
         try {
             return change()
         } finally {
-            state.editing = outer
+            state.editing = false
         }
     }
 
@@ -232,14 +230,13 @@ QtObject {
         if (!state.editor || !state.destTypeAvailable(type))
             return
         const result = state.edit(() => state.editor.add(state.outputId, type))
-        if (result && result.error) {
+        if (result.error) {
             state.reported(result.error)
             state.reloadIfChanged(result.error)
             return
         }
         state.reported("")
-        if (result && result.id)
-            state.selectedDestId = result.id
+        state.selectedDestId = result.id
         state.reloadList()
     }
 
@@ -377,9 +374,7 @@ QtObject {
     /// The sizes a destination can be drawn at, largest first ({w, h, label}):
     /// the output's, then the usual heights under it in its shape.
     function destSizeOptions() {
-        const rows = state.editor
-                ? (state.editor.sizeOptions(state.canvasW, state.canvasH) || [])
-                : []
+        const rows = state.editor ? state.editor.sizeOptions(state.canvasW, state.canvasH) : []
         return rows.map(function (r) {
             return { w: r.w, h: r.h, label: qsTr("%1p").arg(r.h) }
         })
@@ -614,14 +609,13 @@ QtObject {
     function loadTargets(kind) {
         if (state.editor)
             state.editor.refreshDisplays()
-        state.cameras = state.editor ? (state.editor.virtualCameras() || []) : []
+        state.cameras = state.editor ? state.editor.virtualCameras() : []
         if (kind === "sound")
             state.loadSoundDevices()
         if (state.editor && (kind === "bmd" || kind === "bmdmode")) {
-            state.bmdDevices = state.editor.blackmagicDevices() || []
+            state.bmdDevices = state.editor.blackmagicDevices()
             const d = state.selectedDestination()
-            state.bmdModes = (d && d.targetKey)
-                    ? (state.editor.blackmagicModes(d.targetKey) || []) : []
+            state.bmdModes = d && d.targetKey ? state.editor.blackmagicModes(d.targetKey) : []
         }
     }
 
@@ -631,8 +625,8 @@ QtObject {
     function refreshRuntimes() {
         if (!state.editor)
             return
-        state.ndiRuntime = state.editor.refreshNdiRuntime() || state.ndiRuntime
-        state.bmdRuntime = state.editor.refreshBmdRuntime() || state.bmdRuntime
+        state.ndiRuntime = state.editor.refreshNdiRuntime()
+        state.bmdRuntime = state.editor.refreshBmdRuntime()
         state.loadDestTypes()
     }
 

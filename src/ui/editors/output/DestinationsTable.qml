@@ -571,14 +571,12 @@ Item {
                             }
                             Note {
                                 visible: panel.destType === "bmd" && !!panel.dialog.bmdRuntime.message
-                                         && panel.dialog.bmdRuntime.message.length > 0
                                 text: panel.dialog.bmdRuntime.message
                                 color: Style.textWarning
                             }
                             Note {
                                 visible: panel.destType === "bmd" && !!panel.dest.live
                                          && !!panel.dest.bmdProblem
-                                         && panel.dest.bmdProblem.length > 0
                                 text: panel.dest ? (panel.dest.bmdProblem || "") : ""
                                 color: Style.textWarning
                             }
@@ -597,7 +595,7 @@ Item {
                             }
                             Note {
                                 visible: panel.destType === "bmd" && !!panel.dest.live
-                                         && !!panel.dest.modeName && panel.dest.modeName.length > 0
+                                         && !!panel.dest.modeName
                                 text: !panel.dest || !panel.dest.keying
                                       ? qsTr("Sending %1.").arg(panel.dest ? panel.dest.modeName : "")
                                       : panel.dest.bmdKeying === "external"
