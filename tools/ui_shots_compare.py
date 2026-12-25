@@ -17,6 +17,7 @@ with every changed pixel in red. Exit status 1 when anything differs.
 left out of the comparison; they are reported once as noise.
 """
 import argparse
+import functools
 import pathlib
 import sys
 
@@ -25,9 +26,9 @@ from PIL import Image, ImageChops
 
 def changed(a: Image.Image, b: Image.Image) -> Image.Image:
     """A 1-bit image, set where ``a`` and ``b`` differ."""
-    diff = ImageChops.difference(a.convert("RGBA"), b.convert("RGBA"))
+    channels = ImageChops.difference(a.convert("RGBA"), b.convert("RGBA")).split()
     # Any channel that differs at all counts.
-    return diff.convert("L").point(lambda v: 255 if v else 0, mode="1")
+    return functools.reduce(ImageChops.lighter, channels).point(lambda v: 255 if v else 0, mode="1")
 
 
 def main() -> int:
