@@ -253,9 +253,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configure
-        run: |
-          cmake --preset fedora-rpm -DSEVENTHSLIDE_VERSION_LABEL="$LABEL" \
-            -DSEVENTHSLIDE_RPM_FOR=fedora-${{ matrix.fedora }}
+        run: cmake --preset fedora-rpm -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
 
       - name: Build
         run: cmake --build --preset fedora-rpm --parallel

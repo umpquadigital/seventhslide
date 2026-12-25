@@ -54,21 +54,14 @@ if(SEVENTHSLIDE_PACKAGE STREQUAL "deb" AND NOT SEVENTHSLIDE_DEB_FOR MATCHES "^ub
         "not \"${SEVENTHSLIDE_DEB_FOR}\"")
 endif()
 # An rpm is likewise for one Fedora: the one it is built on, whose FFmpeg and
-# OpenSSL sonames it requires (Fedora 45's are not Fedora 44's). Unless given,
-# it is read from /etc/os-release.
-set(SEVENTHSLIDE_RPM_FOR "" CACHE STRING "The Fedora an rpm is for, as its file names it (fedora-44); empty for the one it is built on")
-if(SEVENTHSLIDE_PACKAGE STREQUAL "rpm" AND SEVENTHSLIDE_RPM_FOR STREQUAL "" AND EXISTS "/etc/os-release")
-    file(STRINGS "/etc/os-release" _ss_os_id REGEX "^ID=")
-    file(STRINGS "/etc/os-release" _ss_os_version REGEX "^VERSION_ID=")
-    string(REGEX REPLACE "^ID=\"?([^\"]*)\"?$" "\\1" _ss_os_id "${_ss_os_id}")
-    string(REGEX REPLACE "^VERSION_ID=\"?([^\"]*)\"?$" "\\1" _ss_os_version "${_ss_os_version}")
-    if(_ss_os_id STREQUAL "fedora")
-        set(SEVENTHSLIDE_RPM_FOR "fedora-${_ss_os_version}")
+# OpenSSL sonames it requires (Fedora 45's are not Fedora 44's). The
+# query for the system's name needs CMake 3.22, which every Fedora is past.
+if(SEVENTHSLIDE_PACKAGE STREQUAL "rpm")
+    cmake_host_system_information(RESULT _ss_os QUERY DISTRIB_ID DISTRIB_VERSION_ID)
+    list(JOIN _ss_os "-" SEVENTHSLIDE_RPM_FOR)
+    if(NOT SEVENTHSLIDE_RPM_FOR MATCHES "^fedora-[0-9]+$")
+        message(FATAL_ERROR "An rpm is built on the Fedora it is for, not on \"${SEVENTHSLIDE_RPM_FOR}\"")
     endif()
-endif()
-if(SEVENTHSLIDE_PACKAGE STREQUAL "rpm" AND NOT SEVENTHSLIDE_RPM_FOR MATCHES "^fedora-[0-9]+$")
-    message(FATAL_ERROR "An rpm needs SEVENTHSLIDE_RPM_FOR, the Fedora it is for (fedora-44), "
-        "not \"${SEVENTHSLIDE_RPM_FOR}\"; it is found by itself only when built on Fedora")
 endif()
 if(SEVENTHSLIDE_BUNDLE_QT AND NOT SEVENTHSLIDE_PACKAGE STREQUAL "deb")
     message(FATAL_ERROR "SEVENTHSLIDE_BUNDLE_QT is for a deb (SEVENTHSLIDE_PACKAGE deb)")
