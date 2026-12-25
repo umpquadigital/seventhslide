@@ -284,23 +284,12 @@ Rectangle {
         // where they are added.
         BarButton {
             objectName: "fontsButton"
+            icon: "textBox"
+            label: qsTr("%n font(s) missing", "", bar.missingFonts)
+            ink: Style.textWarning
             visible: bar.missingFonts > 0
             enabled: bar.session.ready
             onClicked: bar.fontsRequested()
-
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 13
-                height: 13
-                source: Icons.url("textBox", Style.textWarning)
-                sourceSize: Qt.size(13, 13)
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("%n font(s) missing", "", bar.missingFonts)
-                color: Style.textWarning
-                font.pixelSize: Style.fontSmall
-            }
         }
 
         // Imports, exports, conversions, downloads and libraries being joined: a
@@ -573,13 +562,14 @@ Rectangle {
         onTriggered: bar.layout.setShown(panelRow.modelData.id, !panelRow.checked)
     }
 
-    // A flat button for the bar: an icon, ``label``, what is declared inside,
-    // and a caret when it opens a menu; tinted while ``on``. ``dot`` marks the
-    // icon's corner, for something waiting behind it.
+    // A flat button for the bar: an icon and ``label`` in ``ink``, what is
+    // declared inside, and a caret when it opens a menu; tinted while ``on``.
+    // ``dot`` marks the icon's corner, for something waiting behind it.
     component BarButton: Rectangle {
         id: button
         property string icon: ""
         property string label: ""
+        property color ink: Style.textCaption
         property bool on: false
         property bool caret: false
         property bool dot: false
@@ -609,7 +599,7 @@ Rectangle {
                 width: 13
                 height: 13
                 source: button.icon.length
-                        ? Icons.url(button.icon, button.on ? Style.onGlyph : Style.textCaption)
+                        ? Icons.url(button.icon, button.on ? Style.onGlyph : button.ink)
                         : ""
                 sourceSize: Qt.size(13, 13)
 
@@ -633,7 +623,7 @@ Rectangle {
             Text {
                 visible: button.label.length > 0
                 text: button.label
-                color: button.on ? Style.onInk : Style.textCaption
+                color: button.on ? Style.onInk : button.ink
                 font.pixelSize: Style.fontSmall
             }
         }
