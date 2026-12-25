@@ -351,7 +351,7 @@ TEST_CASE("Theme map editor names a slot's theme after a rename, and marks one t
     REQUIRE(themes
                 ->update_theme(QStringLiteral("Main"), QStringLiteral("song"), id,
                                QStringLiteral("Unknown"),
-                               seventhslide::app::to_json(created.value(QStringLiteral("style"))))
+                               seventhslide::app::to_json(created.value(QStringLiteral("style"))), {})
                 .isEmpty());
     CHECK(slot->property("displayName").toString() == QStringLiteral("Unknown"));
     CHECK_FALSE(slot->property("isUnknown").toBool());

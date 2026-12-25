@@ -680,7 +680,7 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
         change(id, style);
         REQUIRE(themes
                     ->update_theme(output, kind, id, title,
-                                   seventhslide::app::to_json(QVariant(style)), {}, false)
+                                   seventhslide::app::to_json(QVariant(style)), {})
                     .isEmpty());
         return id;
     };

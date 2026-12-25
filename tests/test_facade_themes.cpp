@@ -558,8 +558,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
                                tid,
                                QStringLiteral("Cached"),
                                seventhslide::app::to_json(QVariant(style)),
-                               QString(),
-                               false)
+                               QString())
                 .isEmpty());
     REQUIRE(facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
                 .value(QStringLiteral("style"))
@@ -782,7 +781,7 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
                           .object()
                           .toVariantMap());
     REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"), text_id,
-                               QStringLiteral("Clocked"), seventhslide::app::to_json(QVariant(text_style)), QString(), false)
+                               QStringLiteral("Clocked"), seventhslide::app::to_json(QVariant(text_style)), QString())
                 .isEmpty());
     // Guard against this test going quiet: the clock really is in the theme.
     const seventhslide::model::ThemeEntry* stored = nullptr;
@@ -1050,7 +1049,8 @@ TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]
                                QStringLiteral("song"),
                                tid,
                                QStringLiteral("Elements"),
-                               seventhslide::app::to_json(QVariant(style)))
+                               seventhslide::app::to_json(QVariant(style)),
+                               QString())
                 .isEmpty());
 
     const auto loaded = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid);
@@ -1193,7 +1193,7 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
     const auto theme = facade.library_show().themes()->theme_map(main, text, tid);
     REQUIRE(facade.library_show()
                 .themes()->update_theme(main, text, tid, theme.value(QStringLiteral("name")).toString(),
-                             seventhslide::app::to_json(QVariant(theme.value(QStringLiteral("style")).toMap())), QString(), false)
+                             seventhslide::app::to_json(QVariant(theme.value(QStringLiteral("style")).toMap())), QString())
                 .isEmpty());
     REQUIRE(stored_canvas() == seventhslide::geom::CanvasSize{1080, 1920});
     CHECK(lyrics_of(facade.library_show().themes()->theme_map(main, text, tid)).at("font_size") == 48);

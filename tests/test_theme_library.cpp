@@ -141,7 +141,7 @@ TEST_CASE("theme_library keeps the title-slide switch on a song theme", "[theme]
     nlohmann::json back_on = created.theme.style;
     back_on["show_title_slides"] = true;
     const auto updated = update_theme(oc, ThemeKind::Song, created.theme.id, "Titles",
-                                      back_on, nullptr, false);
+                                      back_on, nullptr);
     REQUIRE(updated.ok);
     REQUIRE(updated.theme.style.at("show_title_slides") == true);
 }
@@ -230,8 +230,7 @@ TEST_CASE("theme_library create/update/delete + last-theme guard", "[theme]")
                                 created.theme.id,
                                 "Alt 2",
                                 {{"follow_lines", 3}, {"align", "left"}},
-                                "live, stage",
-                                true);
+                                "live, stage");
     REQUIRE(updated.ok);
     REQUIRE(updated.theme.name == "Alt 2");
     REQUIRE(updated.theme.style.at("follow_lines") == 3);

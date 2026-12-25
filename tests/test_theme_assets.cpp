@@ -285,20 +285,20 @@ TEST_CASE("A theme waits for a background it would share that is on its way",
     auto style = themes.theme_map(k_output, k_bg, plain).value(QStringLiteral("style")).toMap();
     style.insert(QStringLiteral("background_image"), original_url);
     style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
-    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Plain"), seventhslide::app::to_json(QVariant(style)), {}, false)
+    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Plain"), seventhslide::app::to_json(QVariant(style)), {})
               .contains(QStringLiteral("on its way")));
     CHECK(bg_image(themes, plain) != original_url);
     // Its own file it may be edited with.
     auto own = themes.theme_map(k_output, k_bg, original).value(QStringLiteral("style")).toMap();
-    CHECK(themes.update_theme(k_output, k_bg, original, QStringLiteral("Renamed"), seventhslide::app::to_json(QVariant(own)), {}, false).isEmpty());
+    CHECK(themes.update_theme(k_output, k_bg, original, QStringLiteral("Renamed"), seventhslide::app::to_json(QVariant(own)), {}).isEmpty());
 
     // On no computer connected: nothing to wait for, so it is shared as before,
     // and may be edited after.
     facade.media()->set_arrivals({{path, {FileArrival::State::Nowhere, 0, 1024}}});
-    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Plain"), seventhslide::app::to_json(QVariant(style)), {}, false).isEmpty());
+    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Plain"), seventhslide::app::to_json(QVariant(style)), {}).isEmpty());
     CHECK(bg_image(themes, plain) == original_url);
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 1024}}});
-    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Still plain"), seventhslide::app::to_json(QVariant(style)), {}, false)
+    CHECK(themes.update_theme(k_output, k_bg, plain, QStringLiteral("Still plain"), seventhslide::app::to_json(QVariant(style)), {})
               .isEmpty());
 
     // Once it is here, a copy gets its own, before sync has looked again.
@@ -412,7 +412,7 @@ TEST_CASE("A theme's background changed by an edit goes only once the outputs ar
     style.insert(QStringLiteral("background_image"), bg_image(themes, other));
     const auto edit = [&] {
         return themes.update_theme(k_output, k_bg, edited, QStringLiteral("Edited"),
-                                   seventhslide::app::to_json(QVariant(style)), {}, false);
+                                   seventhslide::app::to_json(QVariant(style)), {});
     };
     QSignalSpy rebuilt(&themes, &ThemeController::outputsEdited);
 

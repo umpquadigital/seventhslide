@@ -1783,7 +1783,7 @@ void set_theme_transition(SessionFacade& facade,
         style.insert(QStringLiteral("transitions"), QVariantMap{{context, change}});
         REQUIRE(themes
                     ->update_theme(output, kind, id, theme.value(QStringLiteral("name")).toString(),
-                                   seventhslide::app::to_json(QVariant(style)))
+                                   seventhslide::app::to_json(QVariant(style)), {})
                     .isEmpty());
     }
 }
