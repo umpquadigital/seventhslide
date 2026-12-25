@@ -631,9 +631,7 @@ ModalWindow {
         }
         function askFor(mode) {
             newPasswordDialog.mode = mode
-            firstField.text = ""
-            newPasswordField.text = ""
-            againField.text = ""
+            newPasswordDialog.forget()
             newPasswordDialog.title = mode === "online" ? qsTr("Put this library online")
                                     : mode === "recover" ? qsTr("Set a new password with the recovery code")
                                     : qsTr("Change the admin password")
@@ -669,9 +667,8 @@ ModalWindow {
             id: firstField
             visible: newPasswordDialog.mode !== "online"
             Layout.fillWidth: true
-            password: newPasswordDialog.mode === "change"
             // A recovery code is read off paper, and shows while it is typed.
-            echoMode: newPasswordDialog.mode === "change" ? TextInput.Password : TextInput.Normal
+            password: newPasswordDialog.mode === "change"
             onEdited: function (v) { firstField.text = v }
             onSubmitted: newPasswordDialog.submit()
         }
@@ -684,7 +681,6 @@ ModalWindow {
             id: newPasswordField
             Layout.fillWidth: true
             password: true
-            echoMode: TextInput.Password
             onEdited: function (v) { newPasswordField.text = v }
             onSubmitted: newPasswordDialog.submit()
         }
@@ -697,7 +693,6 @@ ModalWindow {
             id: againField
             Layout.fillWidth: true
             password: true
-            echoMode: TextInput.Password
             onEdited: function (v) { againField.text = v }
             onSubmitted: newPasswordDialog.submit()
         }
