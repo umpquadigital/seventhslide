@@ -213,7 +213,8 @@ TEST_CASE("An output's General tab switches each content type on and off",
     ui.check_no_warnings();
 }
 
-TEST_CASE("An output's General tab has its short switches two across", "[ui][output-edit][general]")
+TEST_CASE("An output's General tab has its short switches two across, its stacks in one list",
+          "[ui][output-edit][general]")
 {
     const seventhslide::test::TempDir dir;
     LibrariesFacade facade(dir.path / "data");
@@ -239,20 +240,18 @@ TEST_CASE("An output's General tab has its short switches two across", "[ui][out
     side_by_side("Ignore global Blank", "Ignore global Freeze");
     CHECK(box("Blank hides background themes").top() - box("Ignore global Blank").bottom() == 14);
 
-    // Together they are as wide as a list of full rows, as one stack alone is.
+    // Together they are as wide as a list of full rows.
     const QRectF full = box("Fades apply to play/pause");
     CHECK(box("Songs").left() == full.left());
     CHECK(box("Bibles").right() == full.right());
-    CHECK(box("Main").width() == full.width());
 
-    // The last of an odd number goes on down the first box.
+    // The stacks are one list of full rows.
     auto* stacks = facade.library_show().stacks();
     REQUIRE(stacks->addStack(QStringLiteral("Titles"), QStringLiteral("titles")).isEmpty());
-    REQUIRE(stacks->addStack(QStringLiteral("Notes"), QStringLiteral("titles")).isEmpty());
     laid_out(ui.window());
-    side_by_side("Main", "Titles");
-    CHECK(box("Notes") == box("Main"));
-    CHECK(box("Main").height() > box("Titles").height());
+    CHECK(box("Titles") == box("Main"));
+    CHECK(box("Main").left() == full.left());
+    CHECK(box("Main").width() == full.width());
 
     ui.check_no_warnings();
 }
