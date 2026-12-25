@@ -7,6 +7,7 @@
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
+#include "stack_controller.hpp"
 #include "test_qml.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -40,9 +41,12 @@ using seventhslide::test::in_view;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::item;
 using seventhslide::test::laid_out;
+using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::point_in;
+using seventhslide::test::program_well;
 using seventhslide::test::QmlScene;
+using seventhslide::test::row_of;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
@@ -1363,7 +1367,8 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     REQUIRE(QTest::qWaitForWindowActive(window));
     laid_out(window);
 
-    // No key but the live ones does anything, and none moves the keyboard.
+    // No key but the live ones does anything (Space has no media to play), and
+    // none moves the keyboard.
     const auto live_keys_only = [&] {
         const auto* before = window->activeFocusItem();
         const int line = program->lineCursor();
@@ -1461,6 +1466,140 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     laid_out(window);
     live_keys_only();
     CHECK(presses.count() == 1);
+
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboard][shortcuts]")
+{
+    MemoryFacade facade;
+    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
+    auto& rundown = *facade.library_show().rundown();
+    REQUIRE(seventhslide::test::rundown_adds::add_video(rundown, QStringLiteral("clip.mp4")));
+    REQUIRE(seventhslide::test::rundown_adds::add_audio(rundown, QStringLiteral("hymn.mp3")));
+    auto* program = facade.library_show().program();
+
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(window != nullptr);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    laid_out(window);
+
+    for (const int row : {0, 1}) {
+        INFO("row " << row);
+        REQUIRE(facade.library_show().live()->selectServiceItem(row));
+        REQUIRE(program->mediaTransport());
+        REQUIRE(program->mediaPlaying());
+        QTest::keyClick(window, Qt::Key_Space);
+        CHECK_FALSE(program->mediaPlaying());
+        QTest::keyClick(window, Qt::Key_Space);
+        CHECK(program->mediaPlaying());
+    }
+
+    // Held down, it toggles once.
+    QTest::keyPress(window, Qt::Key_Space);
+    for (int i = 0; i < 3; ++i) {
+        QTest::simulateEvent(window, true, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "), true);
+        CHECK_FALSE(program->mediaPlaying());
+    }
+    QTest::keyRelease(window, Qt::Key_Space);
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE(program->mediaPlaying());
+
+    // It takes the list keys, so Return does not send the row picked.
+    auto* service = qobject_cast<QQuickItem*>(ui.find_component("ServicePanel"));
+    REQUIRE(service != nullptr);
+    auto* rows = list_view_of(service, rundown.items());
+    REQUIRE(rows != nullptr);
+    click(window, centre_of(row_of(rows, 1)));
+    REQUIRE(service->property("hasListKeys").toBool());
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE_FALSE(program->mediaPlaying());
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK_FALSE(program->mediaPlaying());
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE(program->mediaPlaying());
+
+    // In a field it is typed.
+    auto* search = item(window, "librarySearch");
+    click(window, centre_of(search));
+    REQUIRE(search->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(search->property("text").toString() == QStringLiteral(" "));
+    CHECK(program->mediaPlaying());
+    QTest::keyClick(window, Qt::Key_Escape);
+
+    // An open menu or window has the keys.
+    auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
+    REQUIRE(menu != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(program->mediaPlaying());
+    QTest::keyClick(window, Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
+    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
+    REQUIRE(settings != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(program->mediaPlaying());
+    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    laid_out(window);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK_FALSE(program->mediaPlaying());
+
+    ui.check_no_warnings();
+}
+
+TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][keyboard][shortcuts][preview]")
+{
+    MemoryFacade facade;
+    auto& library_show = facade.library_show();
+    REQUIRE(library_show.live()->playVideo(QStringLiteral("live.mp4")));
+    REQUIRE(library_show.stacks()->setStackPreview(library_show.stacks()->focusedStackId(), true).isEmpty());
+    REQUIRE(library_show.live()->playVideo(QStringLiteral("cued.mp4")));
+    auto* program = library_show.program();
+    auto* preview = library_show.preview();
+    REQUIRE(program->mediaPlaying());
+    REQUIRE(preview->mediaTransport());
+    REQUIRE_FALSE(preview->mediaPlaying());
+
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(window != nullptr);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    laid_out(window);
+    const auto work = [&](QQuickItem* well) {
+        auto* face = well->findChild<QQuickItem*>(QStringLiteral("wellFace"));
+        REQUIRE(face != nullptr);
+        click(window, point_in(face, QPointF(3, 3)));
+    };
+
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK_FALSE(program->mediaPlaying());
+    CHECK_FALSE(preview->mediaPlaying());
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(program->mediaPlaying());
+
+    work(item(window, "previewWell"));
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(preview->mediaPlaying());
+    CHECK(program->mediaPlaying());
+
+    // A side without media leaves the other's alone.
+    seventhslide::model::Song song;
+    song.lyrics = "[V1]\nOne";
+    song.verse_order = "v1";
+    library_show.live()->play_song(song);
+    REQUIRE_FALSE(preview->mediaTransport());
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(program->mediaPlaying());
+
+    work(program_well(window));
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK_FALSE(program->mediaPlaying());
 
     ui.check_no_warnings();
 }

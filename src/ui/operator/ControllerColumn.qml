@@ -8,9 +8,10 @@ import "../js/Stacks.js" as Stacks
 // The Controller: the focused stack's tabs and options over its well. A stack
 // with Preview on shows two wells side by side, its Preview (what is cued)
 // and its Program (what is live), with Transition between them (its menu
-// takes by a Cut or a Fade instead). The arrow keys drive the Program's well until the Preview's
-// is worked; a take, or working the Program's, gives them back. In a signage
-// program, Run schedule stands in Auto's place, its refusal said under it.
+// takes by a Cut or a Fade instead). The arrow keys and Space drive the
+// Program's well until the Preview's is worked; a take, or working the
+// Program's, gives them back. In a signage program, Run schedule stands in
+// Auto's place, its refusal said under it.
 Rectangle {
     id: root
     color: Style.panelBg
@@ -81,10 +82,10 @@ Rectangle {
     /// goes back to an empty Preview.
     readonly property bool canTake: root.cued || (root.previewOn && !!root.show
                                                   && root.show.program.occupied)
-    /// Which well the arrow keys drive: "program" or "preview".
+    /// Which well the arrow keys and Space drive: "program" or "preview".
     property string keyedSide: "program"
     /// The well they drive: the Preview's once it is worked, while it holds
-    /// something to step through; otherwise what is live.
+    /// something; otherwise what is live.
     readonly property var keyedWell: root.cued && root.keyedSide === "preview"
                                      ? previewWell : programWell
 
@@ -163,6 +164,10 @@ Rectangle {
     }
     function navigatePrev() {
         return root.keyedWell.navigatePrev()
+    }
+    /// Space: play or pause the keyed well's video or audio, if it has any.
+    function toggleMedia() {
+        root.keyedWell.toggleMedia()
     }
 
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for
