@@ -84,19 +84,20 @@ static_assert(ss::k_format_progressive
 
 static_assert(ss::k_timecode_synthesize == NDIlib_send_timecode_synthesize);
 
-// The struct fields are typed as int32_t on our side; make sure the SDK's
-// enums really are 4 bytes and not promoted to something wider.
+// Struct fields and a call's answer are typed as int32_t on our side; make sure
+// the SDK's enums really are 4 bytes and not promoted to something wider.
 static_assert(sizeof(NDIlib_FourCC_video_type_e) == 4);
 static_assert(sizeof(NDIlib_frame_format_type_e) == 4);
 static_assert(sizeof(NDIlib_FourCC_audio_type_e) == 4);
+static_assert(sizeof(NDIlib_frame_type_e) == 4);
 
 // ---------------------------------------------------------------------------
 // Function signatures
 //
-// The SDK spells the sender handle as a pointer to an opaque struct and uses
-// its own struct tags; our shim uses void* and our own tags. Those are
-// ABI-identical (and the layouts are proven above), so we normalize the
-// spelling and then compare the whole signature. That still catches the
+// The SDK spells each handle as a pointer to an opaque struct and uses its own
+// struct tags; our shim uses void* and our own tags. Those are ABI-identical
+// (the layouts of the structs we define are compared here too), so we normalize
+// the spelling and then compare the whole signature. That still catches the
 // mistakes that actually corrupt a call: wrong return type, wrong arity, or a
 // wrong scalar parameter type.
 // ---------------------------------------------------------------------------
@@ -122,6 +123,42 @@ template <>
 struct normalize<const NDIlib_audio_frame_v3_t*> {
     using type = const ss::audio_frame_v3_t*;
 };
+template <>
+struct normalize<NDIlib_find_instance_t> {
+    using type = ss::find_instance_t;
+};
+template <>
+struct normalize<const NDIlib_find_create_t*> {
+    using type = const ss::find_create_t*;
+};
+template <>
+struct normalize<const NDIlib_source_t*> {
+    using type = const ss::source_t*;
+};
+template <>
+struct normalize<NDIlib_recv_instance_t> {
+    using type = ss::recv_instance_t;
+};
+template <>
+struct normalize<const NDIlib_recv_create_v3_t*> {
+    using type = const ss::recv_create_v3_t*;
+};
+template <>
+struct normalize<NDIlib_video_frame_v2_t*> {
+    using type = ss::video_frame_v2_t*;
+};
+template <>
+struct normalize<NDIlib_audio_frame_v3_t*> {
+    using type = ss::audio_frame_v3_t*;
+};
+template <>
+struct normalize<NDIlib_metadata_frame_t*> {
+    using type = ss::metadata_frame_t*;
+};
+template <>
+struct normalize<NDIlib_frame_type_e> {
+    using type = std::int32_t;
+};
 
 template <typename T>
 struct normalized_fn;
@@ -134,10 +171,12 @@ using normalized_fn_t = typename normalized_fn<T>::type;
 
 }  // namespace
 
-// The handle substitution above is only sound if the handle really is a
+// The handle substitutions above are only sound if each handle really is a
 // plain pointer.
 static_assert(std::is_pointer_v<NDIlib_send_instance_t>);
 static_assert(sizeof(NDIlib_send_instance_t) == sizeof(ss::send_instance_t));
+static_assert(std::is_pointer_v<NDIlib_find_instance_t>);
+static_assert(std::is_pointer_v<NDIlib_recv_instance_t>);
 
 SAME_CALL(initialize);
 SAME_CALL(destroy);
@@ -175,10 +214,12 @@ static_assert(ss::k_frame_video == NDIlib_frame_type_video);
 static_assert(ss::k_frame_audio == NDIlib_frame_type_audio);
 static_assert(ss::k_frame_error == NDIlib_frame_type_error);
 
-static_assert(std::is_same_v<decltype(&NDIlib_find_create_v2),
-                             NDIlib_find_instance_t (*)(const NDIlib_find_create_t*)>);
-static_assert(std::is_same_v<decltype(&NDIlib_recv_capture_v3),
-                             NDIlib_frame_type_e (*)(NDIlib_recv_instance_t, NDIlib_video_frame_v2_t*,
-                                                     NDIlib_audio_frame_v3_t*,
-                                                     NDIlib_metadata_frame_t*, uint32_t)>);
+SAME_CALL(find_create_v2);
+SAME_CALL(find_destroy);
+SAME_CALL(find_get_current_sources);
+SAME_CALL(recv_create_v3);
+SAME_CALL(recv_destroy);
+SAME_CALL(recv_capture_v3);
+SAME_CALL(recv_free_video_v2);
+SAME_CALL(recv_free_audio_v3);
 
