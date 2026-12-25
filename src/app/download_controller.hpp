@@ -63,7 +63,12 @@ public:
     /// it once, from the event loop: ``{ok, playlist, items (how many it
     /// has), title, uploader, duration, heights (highest first), hasVideo}``,
     /// or ``{ok, error}`` when it could not be read.
+    /// The look-up before it is stopped, as ``stopLookup`` does.
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
+    /// Stop the look-up under way, if any. It still reports: as stopped
+    /// (``{ok: false, error}``) once its program, or the update of yt-dlp it
+    /// waits for, has ended; or what it found, when it had just ended.
+    Q_INVOKABLE void stopLookup();
 
     /// Download ``url``: ``options`` are ``audioOnly``, ``maxHeight`` (0:
     /// the best), ``playlist`` (every item), ``container`` (a video's: mp4,
@@ -120,6 +125,10 @@ private:
     MediaController& media_;
     ToolJobList<Download> downloads_;
     qint64 last_id_ = 0;
+    /// The look-up asked for last (0: stopped), and its job (0 while it
+    /// waits for yt-dlp).
+    qint64 lookup_id_ = 0;
+    qint64 lookup_job_ = 0;
 };
 
 } // namespace seventhslide::app

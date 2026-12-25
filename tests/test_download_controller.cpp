@@ -11,6 +11,7 @@
 #include "fake_tool.hpp"
 #include "http_stub.hpp"
 #include "test_temp_dir.hpp"
+#include "tool_jobs.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
 
@@ -23,9 +24,12 @@
 #include <QUrl>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
@@ -207,6 +211,46 @@ TEST_CASE("A failure says what yt-dlp said", "[app][download]")
     CHECK(result.value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("[youtube] abc: Unable to extract uploader id")});
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
+}
+
+TEST_CASE("Only the look-up asked for last runs", "[app][download]")
+{
+    // One for a link with "slow" in it never ends by itself.
+    Library lib("case \"$*\" in *slow*) while :; do sleep 0.1; done;; esac\n" + fake_ytdlp());
+    auto& download = *lib.facade.download();
+    const auto& jobs = lib.facade.tools()->jobs();
+    const std::string ytdlp(seventhslide::platform::k_tool_ytdlp);
+    const auto running = [&jobs, &ytdlp] { return jobs.running(ytdlp).has_value(); };
+    // Each answer's request, and why it found nothing.
+    std::vector<std::pair<qint64, QString>> answers;
+    QObject::connect(&download, &DownloadController::lookupFinished, &download,
+                     [&answers](qint64 id, const QVariantMap& result) {
+                         answers.emplace_back(id, result.value(QStringLiteral("error")).toString());
+                     });
+    const auto answered = [&answers](std::size_t count) {
+        return QTest::qWaitFor([&] { return answers.size() == count; },
+                               seventhslide::app::ToolJobs::k_grace_ms + k_tool_wait_ms);
+    };
+    const QString stopped = QStringLiteral("Stopped");
+
+    const qint64 slow = download.lookupUrl(QStringLiteral("https://v.example/slow"));
+    REQUIRE(QTest::qWaitFor(running, k_tool_wait_ms));
+    SECTION("another look-up stops it, and is answered")
+    {
+        const qint64 next = download.lookupUrl(QStringLiteral("https://v.example/abc"));
+        REQUIRE(answered(2));
+        CHECK(answers == std::vector<std::pair<qint64, QString>>{{slow, stopped}, {next, {}}});
+    }
+    SECTION("it can be stopped, and so can one that has not started")
+    {
+        download.stopLookup();
+        const qint64 waiting = download.lookupUrl(QStringLiteral("https://v.example/slow"));
+        download.stopLookup();
+        REQUIRE(answered(2));
+        CHECK(std::ranges::count(answers, std::pair{slow, stopped}) == 1);
+        CHECK(std::ranges::count(answers, std::pair{waiting, stopped}) == 1);
+        CHECK_FALSE(jobs.has_jobs(ytdlp));
+    }
 }
 
 TEST_CASE("Without yt-dlp, a lookup says so", "[app][download]")
