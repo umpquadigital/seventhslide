@@ -154,11 +154,8 @@ ConvertController::ConvertController(ToolsController& tools,
 
 ConvertController::~ConvertController()
 {
-    // The jobs report to us; nothing may report after we are gone.
     for (const auto& conversion : conversions_.entries()) {
-        if (conversion->job_id != 0) {
-            tools_.jobs().cancel(conversion->job_id);
-        }
+        tools_.jobs().cancel(conversion->job_id);
         if (!conversion->staged.empty()) {
             std::error_code ec;
             std::filesystem::remove(conversion->staged, ec);

@@ -70,9 +70,7 @@ public:
             return false;
         }
         entry->cancelled = true;
-        if (entry->job_id != 0) {
-            tools.cancel(entry->job_id);
-        }
+        tools.cancel(entry->job_id);
         return true;
     }
 
