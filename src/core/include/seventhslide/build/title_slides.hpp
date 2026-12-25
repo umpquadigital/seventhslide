@@ -30,24 +30,9 @@ namespace seventhslide::build {
 /**
  * Show the next lyric window on the title slide ``group_index``: its lines,
  * with ``active_count = 0``, or with ``active_only`` just those active there.
- * The title line stays the slide's own. False when no lyric slide follows.
- * Does not rebuild ``line_to_slide``.
+ * The title line stays the slide's own. With no lyric slide after it, the slide
+ * is left as it is. Does not rebuild ``line_to_slide``.
  */
-bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only = false);
-
-/**
- * ``show_upcoming_on_title`` for every title slide. Rebuilds the map.
- */
-void apply_title_upcoming(LayoutResult& result);
-
-/**
- * Apply title-slide layout policy for one output after ``compute_song_layout``
- * (with ``suppress_titles == title_mode_active``): ``apply_title_upcoming``
- * on the title slides when this output shows upcoming lines on them.
- */
-void apply_title_slide_layout(
-    LayoutResult& result,
-    const theme::ResolvedTheme& theme,
-    bool title_mode_active);
+void show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only);
 
 }  // namespace seventhslide::build

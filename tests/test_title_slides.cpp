@@ -13,10 +13,9 @@
 
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::SlideGroup;
-using seventhslide::build::apply_title_slide_layout;
-using seventhslide::build::apply_title_upcoming;
 using seventhslide::build::compute_song_layout;
 using seventhslide::build::should_show_title_upcoming;
+using seventhslide::build::show_upcoming_on_title;
 using seventhslide::build::title_slide_mode_active;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
@@ -48,7 +47,7 @@ TEST_CASE("title slide policy helpers", "[layout][title]")
     REQUIRE_FALSE(should_show_title_upcoming(theme));
 }
 
-TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
+TEST_CASE("show_upcoming_on_title matches the golden fixture", "[layout][title]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "title_slides.expected.json");
     for (const auto& c : doc) {
@@ -73,12 +72,16 @@ TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
             sg.is_title = g.value("is_title", false);
             result.groups.push_back(std::move(sg));
         }
-        apply_title_upcoming(result);
+        for (std::size_t i = 0; i < result.groups.size(); ++i) {
+            if (result.groups[i].is_title) {
+                show_upcoming_on_title(result, i, false);
+            }
+        }
         require_slide_groups(c.at("result_groups"), result.groups);
     }
 }
 
-TEST_CASE("apply_title_slide_layout: only a t1 in the order makes a title slide", "[layout][title]")
+TEST_CASE("Only a t1 in the order makes a title slide", "[layout][title]")
 {
     LenTextMeasurer measurer;
     const auto theme = seventhslide::test::resolved_from_flat({
@@ -96,8 +99,7 @@ TEST_CASE("apply_title_slide_layout: only a t1 in the order makes a title slide"
     REQUIRE(none.lines.empty());
     REQUIRE(none.groups.empty());
 
-    auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1", true);
-    apply_title_slide_layout(result, theme, true);
+    const auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1", true);
     REQUIRE(result.lines.size() == 3);
     REQUIRE(result.lines[0].label == "t1");
     REQUIRE(result.groups.front().is_title);
