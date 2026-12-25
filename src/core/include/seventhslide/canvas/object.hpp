@@ -175,7 +175,7 @@ struct Object : BoxFrame, BoxType {
 
 /// The picture or video ``obj`` places (``filename``), as a ``/static/...``
 /// URL (model::media_ref_url: a library file by name, a document's own by
-/// its URL); nothing for any other object, or a name that cannot be served. A picture fill's file is ``fill_picture_url``'s.
+/// its URL); nothing for any other object, or a name that cannot be served.
 [[nodiscard]] std::optional<std::string> object_media_url(const Object& obj);
 
 /// The picture a fill paints with, as a ``/static/...`` URL: nothing unless

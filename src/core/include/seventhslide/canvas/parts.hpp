@@ -6,8 +6,8 @@
 // has a fill and a line), so they live apart from the object.
 //
 // Each part has a stored form under its own key of the object; a part is
-// absent while it is the default. Keys stored objects already had keep their
-// names (``fill``, ``stroke``, ``stroke_width``), and those live on the object
+// absent while it is the default. A fill's and a line's fields (``fill``,
+// ``fill_kind``, ``stroke``, ``line_dash``...) stand on the object itself
 // (object.hpp).
 //
 // Seam: plain C++20 + nlohmann/json.

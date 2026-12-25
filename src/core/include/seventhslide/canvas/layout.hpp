@@ -44,7 +44,8 @@ enum class FlipAxis {
 /// True when the AABBs overlap (touching counts).
 [[nodiscard]] bool rects_intersect(const Rect& a, const Rect& b) noexcept;
 
-/// Ids whose AABB intersects the marquee, back-to-front order of ``objects``.
+/// Ids whose AABB intersects the marquee, front-most first (``objects`` is
+/// back-to-front).
 [[nodiscard]] std::vector<std::string> hit_marquee(const Rect& marquee,
                                                    const std::vector<Rect>& objects);
 
@@ -63,6 +64,9 @@ struct SnapManyResult {
     double h_guide = -1;
 };
 
+/// ``rects`` with their union snapped (``snap_rect``), each then kept on
+/// ``canvas``. A move shifts them all alike, a resize scales them with the
+/// union. A move of several, one of them locked, leaves them as they are.
 [[nodiscard]] SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode,
                                        const AxisTargets& targets, geom::CanvasSize canvas,
                                        bool enabled);
