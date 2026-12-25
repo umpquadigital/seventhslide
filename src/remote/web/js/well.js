@@ -66,20 +66,24 @@ export function makeWell(box, side) {
       + `&side=preview&revision=${state.boot}-cued-${kind}-${rev}`;
   }
 
+  /* The picture of ``mode``, with a rim, a note over it and an address under
+     it. Both texts start hidden: renderSource shows what it needs. */
   function ensureMediaStage(mode, alt) {
-    setMode(mode);
-    let stage = box.querySelector('.media-preview');
-    if (!stage) {
-      stage = el('div', 'media-preview');
+    if (setMode(mode)) {
+      const stage = el('div', 'media-preview');
       const fit = el('div', 'media-fit');
       const img = el('img', 'media-preview-img');
-      img.alt = alt || '';
+      img.alt = alt;
       img.decoding = 'async';
-      fit.append(img, el('div', 'media-rim'));
-      stage.appendChild(fit);
+      const note = el('div', 'media-note');
+      const address = el('div', 'media-address');
+      note.hidden = true;
+      address.hidden = true;
+      fit.append(img, el('div', 'media-rim'), note);
+      stage.append(fit, address);
       box.replaceChildren(stage);
     }
-    return stage.querySelector('img');
+    return box.querySelector('img');
   }
 
   function swapImage(img, src) {
@@ -127,32 +131,20 @@ export function makeWell(box, side) {
   function renderSource(kind) {
     const { web, liveSource } = shown();
     // No alt text: the note over the frame says what a missing picture means.
-    const img = ensureMediaStage(kind, '');
-    swapImage(img, pictureUrl(kind));
-    const stage = img.closest('.media-preview');
-    const fit = img.parentElement;
-    fit.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && liveSource.lost);
+    swapImage(ensureMediaStage(kind, ''), pictureUrl(kind));
+    box.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && liveSource.lost);
 
     const text = kind === 'web'
       ? (web.problem || (web.loading ? 'Loading…' : ''))
       : (liveSource.problem || '');
-    let note = fit.querySelector('.media-note');
-    if (text && !note) {
-      note = el('div', 'media-note');
-      fit.appendChild(note);
-    }
-    if (note) {
-      note.hidden = !text;
-      if (note.textContent !== text) note.textContent = text;
-    }
+    const note = box.querySelector('.media-note');
+    note.hidden = !text;
+    if (note.textContent !== text) note.textContent = text;
 
-    let address = stage.querySelector('.media-address');
-    if (kind === 'web' && !address) {
-      address = el('div', 'media-address');
-      stage.appendChild(address);
-    }
-    const url = (web && web.url) || '';
-    if (address && address.textContent !== url) address.textContent = url;
+    const address = box.querySelector('.media-address');
+    const url = (kind === 'web' && web.url) || '';
+    address.hidden = kind !== 'web';
+    if (address.textContent !== url) address.textContent = url;
   }
 
   /* Nothing to show in words or pictures (nothing there, a video, audio):
@@ -217,12 +209,11 @@ export function makeWell(box, side) {
     div.onclick = () => pick(line);
   }
 
-  function makeLineEl(row, line, active) {
+  function makeLineEl() {
     const div = el('div');
     const label = el('div', 'line-label');
     label.append(el('span'));
     div.append(label, el('div', 'line-content'));
-    fillLineEl(div, row, line, active);
     return div;
   }
 
@@ -233,17 +224,9 @@ export function makeWell(box, side) {
       renderMark();
       return;
     }
-    const rebuilt = setMode('lines');
-    const kids = [...box.children];
-    const canPatch = !rebuilt && kids.length === rows.length
-      && kids.every((k) => k.classList.contains('lyric-line'));
-    if (!canPatch) {
-      const frag = document.createDocumentFragment();
-      rows.forEach((row, line) => frag.appendChild(makeLineEl(row, line, active)));
-      box.replaceChildren(frag);
-      return;
-    }
-    rows.forEach((row, line) => fillLineEl(kids[line], row, line, active));
+    setMode('lines');
+    if (box.children.length !== rows.length) box.replaceChildren(...rows.map(makeLineEl));
+    rows.forEach((row, line) => fillLineEl(box.children[line], row, line, active));
   }
 
   function patchThumb(btn, cell) {
