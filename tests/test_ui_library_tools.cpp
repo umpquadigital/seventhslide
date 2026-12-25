@@ -1985,7 +1985,7 @@ TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[
     QStringList icons;
     const std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
         for (QQuickItem* child : item->childItems()) {
-            if (QByteArray(child->metaObject()->className()).startsWith("ServiceToolButton_QMLTYPE_")) {
+            if (seventhslide::test::is_qml_type(child, "AppButton")) {
                 icons.push_back(child->property("icon").toString());
             }
             walk(child);
