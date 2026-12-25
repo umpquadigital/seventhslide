@@ -68,10 +68,9 @@ void FreeformShapeItem::paint(QPainter* painter)
     QImage picture;
     if (SessionFacade* facade = session(); facade != nullptr && fill.kind == canvas::FillKind::Picture) {
         if (const auto url = canvas::fill_picture_url(fill); url) {
-            if (auto* cache = facade->previews().image_cache()) {
-                const qreal dpr = painter->device() != nullptr ? painter->device()->devicePixelRatioF() : 1.0;
-                picture = render::shrunk_to_show(cache->get(*url), box_w * dpr, box_h * dpr);
-            }
+            const qreal dpr = painter->device() != nullptr ? painter->device()->devicePixelRatioF() : 1.0;
+            picture = render::shrunk_to_show(facade->previews().image_cache()->get(*url), box_w * dpr,
+                                             box_h * dpr);
         }
     }
     canvas::Line line;

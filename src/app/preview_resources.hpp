@@ -16,7 +16,6 @@
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/render/background_painter.hpp>
 
-#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -35,13 +34,13 @@ public:
     [[nodiscard]] const layout::QtTextMeasurer& measurer() const noexcept { return measurer_; }
 
     /// The image decode cache, rooted at the open library's media folder.
-    /// Null while there is no root yet. A cache, so reading through a const
+    /// With no root it finds no pictures. A cache, so reading through a const
     /// owner still fills it; it locks internally. Any thread.
-    [[nodiscard]] render::BackgroundImageCache* image_cache() const noexcept;
-    /// The same cache, whether rooted or not, for a presenter to draw from
+    [[nodiscard]] render::BackgroundImageCache* image_cache() const noexcept { return image_cache_.get(); }
+    /// The same cache, for a presenter to draw from
     /// (``ScenePresenter::share_image_cache``). The presenter holds it for as
     /// long as it paints, and it follows every re-rooting and
-    /// ``forget_missing_pictures``; with no root it finds no pictures.
+    /// ``forget_missing_pictures``.
     [[nodiscard]] std::shared_ptr<render::BackgroundImageCache> shared_image_cache() const
     {
         return image_cache_;
@@ -67,8 +66,6 @@ private:
     layout::QtTextMeasurer measurer_;
     const std::shared_ptr<render::BackgroundImageCache> image_cache_ =
         std::make_shared<render::BackgroundImageCache>();
-    /// Written on the GUI thread, read by previews finishing elsewhere.
-    std::atomic<bool> rooted_ = false;
     int theme_revision_ = 0;
     int pictures_revision_ = 0;
 };
