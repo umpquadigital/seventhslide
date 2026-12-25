@@ -273,11 +273,6 @@ bool kept_running()
     return qEnvironmentVariableIsSet(k_kept_running_variable);
 }
 
-bool asks_for_signage(int argc, char** argv)
-{
-    return argc > 1 && std::string(argv[1]) == "--signage";
-}
-
 SignageCommandLine read_signage_command_line(const std::vector<std::string>& args)
 {
     SignageCommandLine out;

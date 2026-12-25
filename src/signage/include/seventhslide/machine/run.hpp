@@ -1,7 +1,7 @@
 #pragma once
 
 // ``seventhslide --signage ...``: where ``main`` goes when asked for a signage
-// machine (``asks_for_signage``), after the steps every renderer needs and
+// machine (``--signage`` as the first argument), after the steps every renderer needs and
 // before the operator window exists. Without a command it makes a
 // ``QGuiApplication`` and runs the machine with its screens; ``join``,
 // ``status``, ``leave`` and ``quit`` ask the one running with the same data
@@ -27,9 +27,6 @@
 #include <vector>
 
 namespace seventhslide::machine {
-
-/// Whether the command line asks for a signage machine: ``--signage`` first.
-[[nodiscard]] bool asks_for_signage(int argc, char** argv);
 
 /// What the command line says, after ``--signage``.
 struct SignageCommandLine {
