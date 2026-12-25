@@ -126,9 +126,9 @@ try {
         if (!media->folders(db::MediaKind::Image).get(folder)) {
             return refusal::folder_gone();
         }
-        for (const auto& item : media->list_folder_items(db::MediaKind::Image, folder)) {
-            pictures.push_back(media->get_file(db::MediaKind::Image, item.filename)
-                                   .value_or(model::MediaFile{.filename = item.filename, .display_name = {}}));
+        for (const auto& filename : media->list_folder_filenames(db::MediaKind::Image, folder)) {
+            pictures.push_back(media->get_file(db::MediaKind::Image, filename)
+                                   .value_or(model::MediaFile{.filename = filename, .display_name = {}}));
         }
     }
     for (const auto& filename : filenames) {

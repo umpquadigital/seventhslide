@@ -82,12 +82,12 @@ TEST_CASE("MediaRepository folders and service image refs", "[db][library][media
 
     media.upsert_file(seventhslide::db::MediaKind::Image, "pic.png", "Pic");
     REQUIRE(media.add_folder_item(MediaKind::Image, child, "pic.png") > 0);
-    REQUIRE(media.list_folder_items(MediaKind::Image, child).size() == 1);
+    REQUIRE(media.list_folder_filenames(MediaKind::Image, child).size() == 1);
     REQUIRE(media.folders(MediaKind::Image).children(root).size() == 1);
     REQUIRE(media.list_linked_filenames(MediaKind::Image).count("pic.png") == 1);
     media.move_filename_to_folder(MediaKind::Image, "pic.png", root);
-    REQUIRE(media.list_folder_items(MediaKind::Image, root).size() == 1);
-    REQUIRE(media.list_folder_items(MediaKind::Image, child).empty());
+    REQUIRE(media.list_folder_filenames(MediaKind::Image, root).size() == 1);
+    REQUIRE(media.list_folder_filenames(MediaKind::Image, child).empty());
     media.move_filename_to_folder(MediaKind::Image, "pic.png", child);
 
     const auto sid = services.create_service("S");
@@ -400,15 +400,15 @@ TEST_CASE("Moving media files into a folder prepares each statement once, howeve
         }
         const auto prepared = statements_for(
             db, [&] { media.move_filenames_to_folder(MediaKind::Image, names, to); });
-        CHECK(media.list_folder_items(MediaKind::Image, from).empty());
-        const auto listed = media.list_folder_items(MediaKind::Image, to);
+        CHECK(media.list_folder_filenames(MediaKind::Image, from).empty());
+        const auto listed = media.list_folder_filenames(MediaKind::Image, to);
         REQUIRE(listed.size() == names.size());
         for (std::size_t i = 0; i < names.size(); ++i) {
-            CHECK(listed[i].filename == names[i]);
+            CHECK(listed[i] == names[i]);
         }
         // Out of every folder, into none.
         media.move_filenames_to_folder(MediaKind::Image, names, std::nullopt);
-        CHECK(media.list_folder_items(MediaKind::Image, to).empty());
+        CHECK(media.list_folder_filenames(MediaKind::Image, to).empty());
         return prepared;
     };
     CHECK(moved(1) == moved(6));
@@ -457,7 +457,7 @@ TEST_CASE("unlist_files removes the files, hides those kept, and prepares each s
             db, [&] { removed = media.unlist_files(MediaKind::Image, names, kept); });
         std::vector<std::string> expected(names.begin() + 1, names.end() - 1);
         CHECK(removed == expected);
-        CHECK(media.list_folder_items(MediaKind::Image, folder).empty());
+        CHECK(media.list_folder_filenames(MediaKind::Image, folder).empty());
         for (const auto& name : expected) {
             CHECK_FALSE(media.get_file(MediaKind::Image, name));
         }

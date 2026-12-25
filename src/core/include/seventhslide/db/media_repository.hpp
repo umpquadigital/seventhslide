@@ -103,8 +103,10 @@ public:
     [[nodiscard]] std::int64_t add_folder_item(MediaKind kind,
                                                std::int64_t folder_id,
                                                std::string_view filename);
-    [[nodiscard]] std::vector<model::MediaFolderItem> list_folder_items(MediaKind kind,
-                                                                        std::int64_t folder_id);
+    /// The filenames ``folder_id`` holds, in its order, also those with no
+    /// registry row, which ``list_folder_files`` leaves out.
+    [[nodiscard]] std::vector<std::string> list_folder_filenames(MediaKind kind,
+                                                                 std::int64_t folder_id);
     /// Put the items in ``folder_id`` in the order of ``ordered_item_ids``,
     /// writing only those that move (``list_order.hpp``).
     void reorder_folder_items(MediaKind kind,

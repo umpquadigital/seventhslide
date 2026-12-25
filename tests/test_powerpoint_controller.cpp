@@ -143,8 +143,8 @@ TEST_CASE("A presentation comes in as an image folder named for it, its slides i
     CHECK(made_folder->parent_id == guests);
 
     std::vector<std::string> titles;
-    for (const auto& item : repo.list_folder_items(MediaKind::Image, folder)) {
-        const auto file = repo.get_file(MediaKind::Image, item.filename);
+    for (const auto& filename : repo.list_folder_filenames(MediaKind::Image, folder)) {
+        const auto file = repo.get_file(MediaKind::Image, filename);
         REQUIRE(file.has_value());
         titles.push_back(file->title());
     }
