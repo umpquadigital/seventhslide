@@ -65,26 +65,21 @@ struct Text {
         }
     }
     void end_line() { data[size++] = '\n'; }
-    void add_decimal(std::uint64_t v)
+    void add_decimal(std::uint64_t v) { add_digits(v, 10); }
+    void add_hex(std::uint64_t v)
+    {
+        add("0x");
+        add_digits(v, 16);
+    }
+
+private:
+    void add_digits(std::uint64_t v, unsigned base)
     {
         char digits[20];
         int n = 0;
         do {
-            digits[n++] = static_cast<char>('0' + v % 10);
-            v /= 10;
-        } while (v != 0);
-        while (n > 0) {
-            add(digits[--n]);
-        }
-    }
-    void add_hex(std::uint64_t v)
-    {
-        add("0x");
-        char digits[16];
-        int n = 0;
-        do {
-            digits[n++] = "0123456789abcdef"[v % 16];
-            v /= 16;
+            digits[n++] = "0123456789abcdef"[v % base];
+            v /= base;
         } while (v != 0);
         while (n > 0) {
             add(digits[--n]);
@@ -227,8 +222,8 @@ std::uintptr_t image_at(std::uintptr_t address)
     return reinterpret_cast<std::uintptr_t>(info.AllocationBase);
 }
 
-/// The module ``address`` is in: from the list, or one loaded since, written
-/// into ``later``; null outside any.
+/// The module ``address`` is in: from the list, or one loaded since, whose
+/// base and a name for it are written into ``later``; null outside any.
 const Module* module_at(std::uintptr_t address, Module& later)
 {
     const std::uintptr_t base = image_at(address);
@@ -242,7 +237,6 @@ const Module* module_at(std::uintptr_t address, Module& later)
         }
     }
     later.base = base;
-    later.size = address - base + 1;
     const char name[] = "(a module loaded later)";
     static_assert(sizeof(name) <= sizeof(later.name));
     for (std::size_t i = 0; i < sizeof(name); ++i) {

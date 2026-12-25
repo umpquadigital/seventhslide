@@ -58,15 +58,6 @@ constexpr ShapeKind k_box_kinds[] = {
     return out;
 }
 
-[[nodiscard]] int segment_count(const seventhslide::geom::ShapePath& path)
-{
-    int n = 0;
-    for (const auto& sub : path.subpaths) {
-        n += static_cast<int>(sub.segments.size());
-    }
-    return n;
-}
-
 /// ``item`` painted at its own size, on black.
 [[nodiscard]] QImage painted(seventhslide::app::FreeformShapeItem& item)
 {
@@ -76,6 +67,22 @@ constexpr ShapeKind k_box_kinds[] = {
     {
         QPainter painter(&img);
         item.paint(&painter);
+    }
+    return img;
+}
+
+/// The outline of ``kind`` in a box of ``w`` by ``h``, painted ``inset`` from
+/// every edge of a black image.
+[[nodiscard]] QImage outline(ShapeKind kind, int w, int h, const ShapeAdjust& adjust,
+                             const seventhslide::canvas::Fill& fill,
+                             const seventhslide::canvas::Line& line, int inset = 0)
+{
+    QImage img(w + 2 * inset, h + 2 * inset, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::black);
+    {
+        QPainter painter(&img);
+        painter.translate(inset, inset);
+        seventhslide::render::paint_shape_outline(painter, kind, w, h, adjust, fill, line);
     }
     return img;
 }
@@ -160,7 +167,8 @@ TEST_CASE("rounded corners stay circular in a lopsided box", "[geom][shape]")
     REQUIRE(pts.front().x == Approx(25.0));
     REQUIRE(pts.front().y == Approx(0.0));
     // Four straight edges + four corner arcs.
-    REQUIRE(segment_count(path) == 8);
+    REQUIRE(path.subpaths.size() == 1);
+    REQUIRE(path.subpaths[0].segments.size() == 8);
 }
 
 TEST_CASE("zero corner radius degenerates to a plain rectangle", "[geom][shape]")
@@ -178,9 +186,8 @@ TEST_CASE("polygon and star vertex counts follow the points adjustment", "[geom]
     adjust.points = 6;
     REQUIRE(vertices(build_shape_path(ShapeKind::Polygon, 200, 200, adjust)).size() == 6);
     // A star alternates outer and inner vertices.
-    REQUIRE(vertices(build_shape_path(ShapeKind::Star, 200, 200, adjust)).size() == 12);
-
     const auto star = vertices(build_shape_path(ShapeKind::Star, 200, 200, adjust));
+    REQUIRE(star.size() == 12);
     const double cx = 100.0;
     const double cy = 100.0;
     const auto radius = [&](std::size_t i) {
@@ -251,16 +258,9 @@ TEST_CASE("css_color parses functional notation", "[render][color]")
 TEST_CASE("shape painter fills the outline and leaves the outside alone", "[render][shape]")
 {
     seventhslide::test::ensure_qt_application();
-
-    QImage img(100, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    {
-        QPainter painter(&img);
-        seventhslide::canvas::Fill fill;
-        fill.color = "#ff0000";
-        seventhslide::render::paint_shape_outline(painter, ShapeKind::Ellipse, 100, 100, {}, fill,
-                                                  seventhslide::canvas::Line{});
-    }
+    seventhslide::canvas::Fill fill;
+    fill.color = "#ff0000";
+    const QImage img = outline(ShapeKind::Ellipse, 100, 100, {}, fill, {});
     // Centre is inside the ellipse; the corner is not.
     REQUIRE(qRed(img.pixel(50, 50)) > 200);
     REQUIRE(qRed(img.pixel(2, 2)) < 40);
@@ -276,14 +276,8 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
     using seventhslide::canvas::LineDash;
 
     const auto paint = [](const Fill& fill, const Line& line) {
-        QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        // The rectangle is inset so the whole line lies on the image.
-        painter.translate(10, 10);
-        seventhslide::render::paint_shape_outline(painter, ShapeKind::Rectangle, 180, 80, {}, fill,
-                                                  line);
-        return img;
+        // Inset, so the whole line lies on the image.
+        return outline(ShapeKind::Rectangle, 180, 80, {}, fill, line, 10);
     };
 
     Fill fill;
@@ -514,8 +508,6 @@ TEST_CASE("A drawn shape keeps its points through its stored form", "[geom][shap
 TEST_CASE("An open outline paints no fill, and its end an arrow", "[render][shape][drawn]")
 {
     seventhslide::test::ensure_qt_application();
-    QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
     ShapeAdjust adjust;
     // A V from the top left, down to the middle, up to the top right.
     adjust.path = {{0, 0}, {0.5, 1}, {1, 0}};
@@ -525,11 +517,7 @@ TEST_CASE("An open outline paints no fill, and its end an arrow", "[render][shap
     line.color = "#00ff00";
     line.width = 4;
     line.end = seventhslide::canvas::LineEnd::Arrow;
-    {
-        QPainter painter(&img);
-        seventhslide::render::paint_shape_outline(painter, ShapeKind::Drawn, 200, 100, adjust, fill,
-                                                  line);
-    }
+    const QImage img = outline(ShapeKind::Drawn, 200, 100, adjust, fill, line);
     // Inside the V: no fill.
     CHECK(qRed(img.pixel(100, 30)) < 40);
     // On the line, and the arrowhead wider than the line at its end: 14 px
