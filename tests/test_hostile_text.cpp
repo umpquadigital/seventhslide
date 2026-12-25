@@ -6,6 +6,8 @@
 // every bracket, or calls itself once per level, takes minutes on these, or
 // overflows the stack; one that reads in a single pass takes milliseconds.
 
+#include "test_qt_app.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/crypto/signing.hpp>
@@ -16,6 +18,7 @@
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
@@ -288,11 +291,28 @@ TEST_CASE("Hostile conditions of a theme element are read in time", "[hostile]")
 TEST_CASE("Hostile files of a shared library are read in time", "[hostile]")
 {
     namespace sync = seventhslide::sync;
+    seventhslide::test::ensure_qt_application();
     const sync::FileName file{"change file", "0a1b/office/41"};
     const auto key = seventhslide::crypto::SigningKey::generate();
     reads_each_in_time([&](std::string_view text) {
         keep(sync::read_signed(file, sync::sign_file(file, text, key)).body.size());
         CHECK_THROWS_AS(sync::read_signed(file, text), sync::DamagedFile);
         CHECK_THROWS_AS(sync::read_signed(file, std::string(text) + "\n{}"), sync::DamagedFile);
+
+        // As the body of a change file, and as a text in one.
+        const std::string library(32, 'a');
+        const sync::FileId id{"office", 1};
+        const auto name = sync::change_file_name(library, id);
+        CHECK_THROWS_AS(sync::read_change_file(library, id, key.public_key(), sync::sign_file(name, text, key)),
+                        sync::RefusedFile);
+        sync::FileChanges changes;
+        changes.file = id;
+        changes.last = 1;
+        changes.counter = 1;
+        auto& page = changes.records[{"style_profiles", library}];
+        page.fields["name"].value = text;
+        page.fields["data"].value = text;
+        const auto written = sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, changes, key);
+        keep(sync::read_change_file(library, id, key.public_key(), written).changes->records.size());
     });
 }

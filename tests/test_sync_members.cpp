@@ -11,6 +11,7 @@
 #include <seventhslide/sync/admin_key.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/gate.hpp>
 #include <seventhslide/sync/identity.hpp>
 #include <seventhslide/sync/member_list.hpp>
@@ -1577,6 +1578,50 @@ TEST_CASE("The gate refuses a signage machine's files, whoever built on them", "
                       ContainsSubstring("may not write snapshots"));
     // Its own entries go, as any member's.
     CHECK_NOTHROW(gate.member_entry("sign", 1, f.store.read(Numbered::Members, "sign", 1)));
+}
+
+TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][members][file]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto pew = who("pew");
+    const auto sign = who("sign");
+    const auto stranger = who("stranger");
+    f.admit(laptop);
+    f.admit(pew, Role::Viewer);
+    f.admit(sign, Role::Signage);
+    const Gate gate(f.members());
+    const seventhslide::sync::FileId first{"laptop", 1};
+    const auto written = [](const seventhslide::sync::FileId& id, const Identity& by,
+                            const std::string& library = k_library) {
+        seventhslide::sync::FileChanges file;
+        file.file = id;
+        file.last = id.sequence;
+        file.counter = 1;
+        file.records[{"songs", std::string(32, 'a')}].fields["title"].value = "Joy";
+        return seventhslide::sync::write_change_file({library, by.computer, "2026-12-25T10:00:00Z"}, file, by.key);
+    };
+    const auto text = written(first, laptop);
+    CHECK(gate.changes(first, text).changes->records.size() == 1);
+
+    // Not as its writer made it: another's word, however well signed.
+    CHECK_THROWS_AS(gate.changes(first, written(first, stranger)), seventhslide::sync::DamagedFile);
+    CHECK_THROWS_AS(gate.changes(first, written(first, f.church)), seventhslide::sync::DamagedFile);
+    const auto name = seventhslide::sync::change_file_name(k_library, first);
+    CHECK_THROWS_AS(gate.changes(first, seventhslide::sync::sign_file(name, "{}", stranger.key)),
+                    seventhslide::sync::DamagedFile);
+    CHECK_THROWS_AS(gate.changes({"laptop", 2}, text), seventhslide::sync::DamagedFile);
+    CHECK_THROWS_AS(gate.changes(first, written(first, laptop, std::string(32, 'f'))),
+                    seventhslide::sync::DamagedFile);
+    // As its writer made it, and no file of a library.
+    CHECK_THROWS_AS(gate.changes(first, seventhslide::sync::sign_file(name, "{}", laptop.key)),
+                    seventhslide::sync::RefusedFile);
+
+    CHECK_THROWS_AS(gate.changes({"stranger", 1}, written({"stranger", 1}, stranger)), seventhslide::sync::NotYet);
+    CHECK_THROWS_WITH(gate.changes({"sign", 1}, written({"sign", 1}, sign)), ContainsSubstring("signage machine"));
+    // Whether a viewer's counts is asked apart.
+    CHECK_NOTHROW(gate.changes({"pew", 1}, written({"pew", 1}, pew)));
+    CHECK_THROWS_AS(gate.admit_change_file("pew", 1), seventhslide::sync::NotYet);
 }
 
 TEST_CASE("An entry naming a role this SeventhSlide does not know is refused alone", "[sync][members]")

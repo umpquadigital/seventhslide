@@ -1,0 +1,95 @@
+#pragma once
+
+// Reading JSON that another computer wrote for a file of the store, where all
+// that is there has to be known: each thing wrong is refused with
+// ``std::invalid_argument``. Not part of the public API.
+// Seam: nlohmann/json.
+
+#include "seventhslide/json/parse.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <initializer_list>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace seventhslide::sync {
+
+[[noreturn]] inline void refuse(const std::string& why)
+{
+    throw std::invalid_argument(why);
+}
+
+/// ``j`` must be an object of members named in ``known`` alone.
+inline void hold_to(const nlohmann::json& j, std::initializer_list<std::string_view> known)
+{
+    if (!j.is_object()) {
+        refuse("Not an object: " + json::brief(j));
+    }
+    for (const auto& [name, value] : j.items()) {
+        if (std::ranges::find(known, name) == known.end()) {
+            refuse("A member this format does not have: " + json::brief(nlohmann::json(name)));
+        }
+    }
+}
+
+inline std::string text_of(const nlohmann::json& j)
+{
+    if (!j.is_string()) {
+        refuse("Not a text: " + json::brief(j));
+    }
+    return j.get<std::string>();
+}
+
+/// Object ``j``'s ``name``, which must be there.
+inline const nlohmann::json& member(const nlohmann::json& j, const char* name)
+{
+    const auto it = j.find(name);
+    if (it == j.end()) {
+        refuse(std::string("No ") + name);
+    }
+    return *it;
+}
+
+/// Object ``j``'s ``name``, a whole number from ``least``, which is not below
+/// 0, and below ``end``.
+inline std::int64_t number_in(const nlohmann::json& j, const char* name, std::int64_t least, std::int64_t end)
+{
+    const auto& value = member(j, name);
+    // One past 64 bits reads as one below 0.
+    const auto n = value.is_number_integer() ? value.get<std::int64_t>() : -1;
+    if (n < least || n >= end) {
+        refuse(std::string(name) + " is no number it may be: " + json::brief(value));
+    }
+    return n;
+}
+
+/// Object ``j``'s ``name``, of the type ``type`` and holding something; null
+/// when it is not there.
+template <typename Json>
+Json* held(Json& j, const char* name, nlohmann::json::value_t type)
+{
+    const auto it = j.find(name);
+    if (it == j.end()) {
+        return nullptr;
+    }
+    if (it->type() != type || it->empty()) {
+        refuse(std::string(name) + " holds nothing it may: " + json::brief(*it));
+    }
+    return &*it;
+}
+
+/// Whether object ``j`` says ``name``: true, or not there.
+inline bool flag(const nlohmann::json& j, const char* name)
+{
+    const auto it = j.find(name);
+    if (it != j.end() && *it != true) {
+        refuse(std::string(name) + " is not true: " + json::brief(*it));
+    }
+    return it != j.end();
+}
+
+}  // namespace seventhslide::sync

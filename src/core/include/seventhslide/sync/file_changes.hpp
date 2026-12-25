@@ -70,6 +70,8 @@ struct DeletedRecords {
     int part = 1;
     int parts = 1;
     std::map<RecordId, Ties> records;
+
+    friend bool operator==(const DeletedRecords&, const DeletedRecords&) = default;
 };
 
 struct FileChanges {
@@ -84,6 +86,8 @@ struct FileChanges {
     std::optional<DeletedRecords> deleted;
     /// The media files it declares.
     std::vector<db::MediaDigest> media;
+
+    friend bool operator==(const FileChanges&, const FileChanges&) = default;
 };
 
 /// The state holding what ``changes`` says and nothing else.

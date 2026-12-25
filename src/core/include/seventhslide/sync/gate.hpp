@@ -77,6 +77,7 @@
 // Seam: the sync engine's file formats and the member list.
 
 #include "seventhslide/sync/change_file.hpp"
+#include "seventhslide/sync/file_bytes.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_store.hpp"
@@ -185,6 +186,12 @@ public:
     /// another thread (a large file takes a while to parse and verify).
     [[nodiscard]] ChangeFile read_change_file(std::string_view machine, std::int64_t sequence,
                                               std::string_view text) const;
+    /// The change file ``file`` (``file_bytes.hpp``), its writer known and its
+    /// signature that writer's. As ``read_change_file``, it does not say
+    /// whether the file counts, and may run on another thread. Throws
+    /// ``NotYet``, ``DamagedFile`` or ``RefusedFile``, or
+    /// ``std::runtime_error`` for a file no computer would write.
+    [[nodiscard]] ReadChangeFile changes(const FileId& file, std::string_view text) const;
     /// Throws ``NotYet`` unless ``machine``'s change file ``sequence`` counts
     /// (``may_count``). Reads the vouches: the thread that owns them only.
     void admit_change_file(std::string_view machine, std::int64_t sequence) const;
@@ -207,6 +214,9 @@ public:
     void admin_key(std::string_view fingerprint, std::string_view text) const;
 
 private:
+    /// The member ``machine``. Throws ``NotYet``, for ``what``, while it is
+    /// not known here.
+    [[nodiscard]] const Member& writer(std::string_view machine, std::string_view what) const;
     /// Refuse ``what`` unless ``machine`` is a member and signed it.
     void check_writer(const Envelope& envelope, std::string_view machine,
                       std::string_view what) const;

@@ -150,10 +150,12 @@ TEST_CASE("A stamp proves what a file holds without the file", "[sync][signed]")
     CHECK_FALSE(is_stamp(key.public_key(), {}, k_file));
 
     // What its key did sign, of a digest no content has.
-    const auto upper = seventhslide::util::to_upper(stamp.digest);
-    const auto of_none = seventhslide::crypto::to_base64(
-        key.sign("SeventhSlide change file\ncomputer\n" + k_file.name + "\n" + upper));
-    CHECK_FALSE(is_stamp(key.public_key(), {upper, of_none}, k_file));
+    for (const auto& odd : {seventhslide::util::to_upper(stamp.digest), stamp.digest.substr(1), stamp.digest + "0"}) {
+        INFO(odd);
+        const auto of_none = seventhslide::crypto::to_base64(
+            key.sign("SeventhSlide change file\ncomputer\n" + k_file.name + "\n" + odd));
+        CHECK_FALSE(is_stamp(key.public_key(), {odd, of_none}, k_file));
+    }
 }
 
 TEST_CASE("A file's name holds no line break", "[sync][signed]")

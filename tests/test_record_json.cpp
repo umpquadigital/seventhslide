@@ -242,6 +242,9 @@ TEST_CASE("Only what syncs as a record is one", "[sync][record]")
         refuses(used("image_folder_items", k_uid + "/" + odd), none);
     }
     takes(used("image_files", "a\xEF\xBB\xBF.png"));
+    takes(used("signage_destinations", "lobby/left"));
+    refuses(used("signage_destinations", "\xEF\xBB\xBF" "lobby/left"), none);
+    refuses(used("signage_destinations", "lobby\xEF\xBF\xBE/left"), none);
 }
 
 TEST_CASE("An entry holds what this format has, and says something", "[sync][record]")
@@ -513,6 +516,7 @@ TEST_CASE("A record its own computer could not send is told before it is", "[syn
     none_added.words["topics"] = {
         .added = {}, .removed = {{"Joy", {{"laptop", 0}}}}, .order = std::vector<std::string>{}};
     CHECK_THROWS_AS(sync::check_record({"songs", k_uid}, none_added, k_file, k_seen), std::invalid_argument);
+    CHECK_THROWS_AS(sync::check_deleted({"timers", "57"}, {}), std::invalid_argument);
     CHECK_THROWS_AS(sync::check_deleted({"timers", k_uid}, {.owners = {{"service_id", {"songs", k_other}}}, .names = {}}),
                     std::invalid_argument);
     CHECK_THROWS_AS(sync::check_deleted({"timers", k_uid}, {.owners = {}, .names = {{"songs", "57"}}}),

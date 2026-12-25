@@ -221,6 +221,7 @@ add_library(seventhslide_core STATIC
     sync/change_notes.cpp
     sync/copies.cpp
     sync/envelope.cpp
+    sync/file_bytes.cpp
     sync/file_changes.cpp
     sync/folder_store.cpp
     sync/gate.cpp
