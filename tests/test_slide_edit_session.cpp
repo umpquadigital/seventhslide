@@ -349,7 +349,6 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
     REQUIRE(edit->cues()->lineControl());
     REQUIRE(edit->cues()->canDelete());
     REQUIRE(edit->cues()->current().value(QStringLiteral("text")).toString() == QStringLiteral("Amazing grace"));
-    REQUIRE_FALSE(edit->cues()->linkedEditMarkup().isEmpty());
     REQUIRE_FALSE(edit->cues()->linkedEditInfo().isEmpty());
     REQUIRE(edit->animations()->list().size() == 1);
     REQUIRE(edit->fields()->usage(QStringLiteral("field-1")) == 1);
@@ -372,7 +371,6 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
         CHECK(edit->cues()->index() == -1);
         CHECK_FALSE(edit->cues()->canDelete());
         CHECK(edit->cues()->current().value(QStringLiteral("text")).toString().isEmpty());
-        CHECK(edit->cues()->linkedEditMarkup().isEmpty());
         CHECK(edit->cues()->linkedEditInfo().isEmpty());
         CHECK(edit->animations()->list().isEmpty());
         CHECK(edit->fields()->usage(QStringLiteral("field-1")) == 0);

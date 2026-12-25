@@ -501,14 +501,14 @@ QtObject {
             state.report(state.edit.objects.applyTextAttrs(attrs))
             return
         }
-        const src = linked ? state.edit.cues.linkedEditMarkup() : (state.sel.text || "")
-        state.richEdit.loadMarkup(src, !!state.sel.bold, !!state.sel.italic, !!state.sel.underline)
+        const src = linked ? state.edit.cues.linkedEditInfo() : ({ markup: state.sel.text })
+        state.richEdit.loadMarkup(src.markup || "", !!state.sel.bold, !!state.sel.italic, !!state.sel.underline)
         state.richEdit.applyAll(attrs)
-        if (linked) {
-            state.report(state.edit.cues.setLinkedStyle(state.richEdit.markup()))
-            return
-        }
-        state.keepRichText(String(state.sel.id))
+        // No chords go back: a style leaves the cues as they are.
+        if (linked)
+            state.report(state.edit.cues.setLinkedEdit(state.richEdit.markup(), src.upcoming || 0, []))
+        else
+            state.keepRichText(String(state.sel.id))
     }
     /// The size the ribbon's field commits, held to the selection's
     /// ``font_size`` range there.
