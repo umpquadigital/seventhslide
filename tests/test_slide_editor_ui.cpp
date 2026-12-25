@@ -17,6 +17,7 @@
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 #include "test_temp_dir.hpp"
+#include "text_edit_tools.hpp"
 #include "theme_controller.hpp"
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
@@ -28,9 +29,11 @@
 #include <seventhslide/theme/show_values.hpp>
 
 #include <QAccessible>
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QCursor>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QImage>
 #include <QKeySequence>
 #include <QMetaMethod>
@@ -38,6 +41,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QStringList>
 #include <QTest>
 #include <QVariant>
 #include <QWheelEvent>
@@ -2829,6 +2833,126 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
     REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
     QTest::qWait(0);
     CHECK(w.canvas_object(second).value(QStringLiteral("text")).toString() == QStringLiteral("x"));
+}
+
+// The words on the stage are the HTML of what the box holds, its bold, italic
+// and underline each where they belong.
+TEST_CASE("A box on the stage shows its words in its own type", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Flags");
+    const auto shown = [&w](const QString& id) {
+        QVariant html;
+        REQUIRE(QMetaObject::invokeMethod(w.state, "objectRichHtml", Q_RETURN_ARG(QVariant, html),
+                                          Q_ARG(QVariant, QVariant(w.canvas_object(id))), Q_ARG(QVariant, 1.0)));
+        REQUIRE(html.toString().contains(QStringLiteral("Welcome")));
+        return html.toString();
+    };
+    const auto id = w.add_text(QStringLiteral("Welcome"));
+    for (const char* flag : {"none", "bold", "italic", "underline"}) {
+        INFO(flag);
+        const QString on = QString::fromLatin1(flag);
+        REQUIRE(w.objects()
+                    ->setText(id, QStringLiteral("Welcome"), on == QStringLiteral("bold"),
+                              on == QStringLiteral("italic"), on == QStringLiteral("underline"))
+                    .isEmpty());
+        const QString html = shown(id);
+        CHECK(html.contains(QStringLiteral("font-weight:700")) == (on == QStringLiteral("bold")));
+        CHECK(html.contains(QStringLiteral("font-style:italic")) == (on == QStringLiteral("italic")));
+        CHECK(html.contains(QStringLiteral("text-decoration:underline")) == (on == QStringLiteral("underline")));
+        // Opened, the text typed into is the same.
+        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.canvas_object(id)))));
+        QVariant open_html;
+        REQUIRE(QMetaObject::invokeMethod(w.state, "objectRichHtml", Q_RETURN_ARG(QVariant, open_html),
+                                          Q_ARG(QVariant, QVariant(w.canvas_object(id))),
+                                          Q_ARG(QVariant, w.state->property("stageScale"))));
+        CHECK(w.state->property("editHtml").toString() == open_html.toString());
+        REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, false)));
+    }
+    // Words styled one by one are not the box's to style.
+    REQUIRE(w.objects()->setText(id, QStringLiteral("<i>Welcome</i> all"), true, false, false).isEmpty());
+    CHECK_FALSE(shown(id).contains(QStringLiteral("font-weight:700")));
+    CHECK(shown(id).contains(QStringLiteral("font-style:italic")));
+}
+
+TEST_CASE("Lines pasted into an open text box keep its type and go in one undo", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Paste");
+    w.exposed();
+    const QString before = QStringLiteral("Sing <color=#ff0000>loud</color>");
+    const auto id = w.add_text(before);
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    auto* text_edit = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
+    REQUIRE(text_edit != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
+
+    // Three lines, one of them empty and one ending in spaces.
+    QGuiApplication::clipboard()->setText(QStringLiteral("first  \n\nlast "));
+    REQUIRE(text_edit->setProperty("cursorPosition", 5));
+    REQUIRE(QMetaObject::invokeMethod(text_edit, "paste"));
+    const QString words = QStringLiteral("Sing first  \n\nlast loud");
+    CHECK(w.state->property("textEditDraft").toString() == words);
+    CHECK(text_edit->property("cursorPosition").toInt() == 19);
+
+    // A style on some of them leaves the words and the selection.
+    REQUIRE(QMetaObject::invokeMethod(text_edit, "select", Q_ARG(int, 0), Q_ARG(int, 4)));
+    w.strip("ribbonTypeStrip", "underline");
+    CHECK(QTest::qWaitFor([&] {
+        return text_edit->property("selectionStart").toInt() == 0 && text_edit->property("selectionEnd").toInt() == 4;
+    }, 5000));
+    CHECK(w.state->property("textEditDraft").toString() == words);
+    seventhslide::app::TextEditTools tools;
+    CHECK(tools.plainText(text_edit) == words);
+
+    REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
+    CHECK(w.canvas_object(id).value(QStringLiteral("text")).toString()
+          == QStringLiteral("<u>Sing</u> <color=#ff0000>first  </color>\n\n"
+                            "last <color=#ff0000>loud</color>"));
+    REQUIRE(w.edit()->undo().isEmpty());
+    CHECK(w.canvas_object(id).value(QStringLiteral("text")).toString() == before);
+}
+
+TEST_CASE("Chords stay over their words as an open box's words are styled", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    w.open_freeform("Chords");
+    REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
+    w.edit()->cues()->select(0);
+    REQUIRE(w.edit()->cues()->rename(QStringLiteral("Gr\u00fc\u00dfe [G]grace")).isEmpty());
+    REQUIRE(w.edit()->cues()->insert(QStringLiteral("How [D]sweet the [C]sound")).isEmpty());
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
+    const auto places = [&w] {
+        QVariant out;
+        REQUIRE(QMetaObject::invokeMethod(w.state, "editChordPlaces", Q_RETURN_ARG(QVariant, out)));
+        QStringList named;
+        for (const auto& place : out.toList()) {
+            const auto m = place.toMap();
+            named.push_back(m.value(QStringLiteral("chord")).toString()
+                            + QString::number(m.value(QStringLiteral("pos")).toInt()));
+        }
+        return named;
+    };
+    const QStringList over{QStringLiteral("G6"), QStringLiteral("D16"), QStringLiteral("C26")};
+    const auto open_box = [&w] {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+        REQUIRE(w.state->property("textEditDraft").toString().startsWith(
+            QStringLiteral("Gr\u00fc\u00dfe grace\nHow sweet the sound")));
+    };
+    open_box();
+    CHECK(places() == over);
+    REQUIRE(w.state->setProperty("editSelStart", 2));
+    REQUIRE(w.state->setProperty("editSelEnd", 8));
+    w.strip("ribbonTypeStrip", "bold");
+    CHECK(places() == over);
+    REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
+
+    // And once kept and opened again.
+    open_box();
+    CHECK(places() == over);
+    CHECK(w.state->property("editHtml").toString().contains(QStringLiteral("font-weight:700")));
 }
 
 // Escape ends the typing and keeps it, in a Freeform item as in a theme, as
