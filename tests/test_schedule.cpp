@@ -186,16 +186,13 @@ TEST_CASE("Of several entries added together, one refused leaves the rest in the
     REQUIRE_FALSE(reshaped.contains(QStringLiteral("error")));
     QSignalSpy refused(&rundown, &RundownController::errorOccurred);
     QSignalSpy changed(&rundown, &RundownController::liveChanged);
-    const auto of = [](const char* kind, const char* key, const QVariantList& values) {
-        return QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
-    };
 
-    CHECK(rundown.addPayload(of("batch", "items",
-                                {of("image", "filenames", {QStringLiteral("ocean.png")}),
-                                 QVariantMap{{QStringLiteral("kind"), QStringLiteral("freeform")},
-                                             {QStringLiteral("freeformId"), t.lib.freeform}},
-                                 of("video_folder", "folderIds", {qint64{folder}}),
-                                 of("audio", "filenames", {QStringLiteral("Prelude in G.mp3")})}),
+    CHECK(rundown.addPayload(payload_of("batch", "items",
+                                        {payload_of("image", "filenames", {QStringLiteral("ocean.png")}),
+                                         QVariantMap{{QStringLiteral("kind"), QStringLiteral("freeform")},
+                                                     {QStringLiteral("freeformId"), t.lib.freeform}},
+                                         payload_of("video_folder", "folderIds", {qint64{folder}}),
+                                         payload_of("audio", "filenames", {QStringLiteral("Prelude in G.mp3")})}),
                              1));
     std::vector<std::string> kinds;
     for (const auto& e : t.entries()) {
