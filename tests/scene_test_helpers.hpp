@@ -1,9 +1,10 @@
 #pragma once
 
 // What the slide, scene and session tests share: the outputs the oracle
-// files describe, what a build starts from, the text a frame paints for one
-// element, a measurer that counts characters, the designer's sample song, and
-// a song item pinned to a stack. The fixtures themselves are fixture_files.hpp's.
+// files describe, the names of a list of outputs, what a build starts from,
+// the text a frame paints for one element, a measurer that counts characters,
+// the designer's sample song, and a song item pinned to a stack. The fixtures
+// themselves are fixture_files.hpp's.
 
 #include "fixture_files.hpp"
 
@@ -49,6 +50,17 @@ inline constexpr const char* k_sample_song_lyrics =
     oc.canvas_height = o.at("canvas").at("height").get<int>();
     devsupport::install_flat_style(oc, o.at("resolved_style"));
     return oc;
+}
+
+/// The names of ``outputs``, in order.
+[[nodiscard]] inline std::vector<std::string> output_names(
+    const std::vector<model::OutputConfig>& outputs)
+{
+    std::vector<std::string> names;
+    for (const auto& oc : outputs) {
+        names.push_back(oc.name);
+    }
+    return names;
 }
 
 /// What a build of ``kind`` for ``outputs`` starts from, its content still

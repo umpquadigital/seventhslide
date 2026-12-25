@@ -31,6 +31,7 @@
 using namespace seventhslide::test::facade;
 using seventhslide::db::SignageRepository;
 using seventhslide::session::Land;
+using seventhslide::test::output_names;
 
 namespace {
 
@@ -47,15 +48,6 @@ qint64 make_program(SessionFacade& facade, const QString& name)
     INFO(made.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE(made.contains(QStringLiteral("id")));
     return made.value(QStringLiteral("id")).toLongLong();
-}
-
-std::vector<std::string> output_names(const std::vector<seventhslide::model::OutputConfig>& outputs)
-{
-    std::vector<std::string> out;
-    for (const auto& oc : outputs) {
-        out.push_back(oc.name);
-    }
-    return out;
 }
 
 /// Every theme id of ``outputs``.
