@@ -233,9 +233,9 @@ signals:
     void songFilesRead(qint64 requestId, const QVariantList& rows);
 
 private:
-    /// Song ``song_id`` was saved or deleted here: its row read again, or
-    /// let go of, and no other song read.
-    void song_changed(std::int64_t song_id);
+    /// The songs ``song_ids`` were saved or deleted here: their rows read
+    /// again, or let go of, and no other song read.
+    void songs_changed(const std::vector<std::int64_t>& song_ids);
 
     /// Save the songs ``files`` gave, read for the library ``generation``
     /// was: ``songsImported``' result.
