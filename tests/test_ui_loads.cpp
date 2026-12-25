@@ -199,6 +199,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
     QCoreApplication::processEvents();
     QTest::keyClick(window, Qt::Key_Right);
     REQUIRE(facade.library_show().program()->lineCursor() == 2);
+    ui.check_no_warnings();
 }
 
 // B and F blank and freeze every output; an output's number first, that
