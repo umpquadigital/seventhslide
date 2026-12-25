@@ -10,20 +10,16 @@
 namespace seventhslide::db {
 namespace {
 
-[[nodiscard]] std::vector<model::Folder> folders_from(QSqlQuery& q)
+[[nodiscard]] model::Folder folder_from_row(const QSqlQuery& q)
 {
-    std::vector<model::Folder> out;
-    while (q.next()) {
-        model::Folder f;
-        f.id = q.value(0).toLongLong();
-        f.name = q.value(1).toString().toStdString();
-        f.sort_order = q.value(2).toLongLong();
-        if (!q.value(3).isNull()) {
-            f.parent_id = q.value(3).toLongLong();
-        }
-        out.push_back(std::move(f));
+    model::Folder f;
+    f.id = q.value(0).toLongLong();
+    f.name = q.value(1).toString().toStdString();
+    f.sort_order = q.value(2).toLongLong();
+    if (!q.value(3).isNull()) {
+        f.parent_id = q.value(3).toLongLong();
     }
-    return out;
+    return f;
 }
 
 }  // namespace
@@ -80,11 +76,10 @@ std::optional<model::Folder> FolderTree::get(std::int64_t id) const
     auto q = exec(db_,
                   in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 WHERE id = ?"),
                   {static_cast<qint64>(id)}, "get folder");
-    auto found = folders_from(q);
-    if (found.empty()) {
+    if (!q.next()) {
         return std::nullopt;
     }
-    return std::move(found.front());
+    return folder_from_row(q);
 }
 
 std::optional<std::string> FolderTree::uid_of(std::int64_t id) const
@@ -103,12 +98,21 @@ std::vector<model::Folder> FolderTree::children(std::optional<std::int64_t> pare
                   in_table(table_, "SELECT id, name, sort_order, parent_id FROM %1 "
                                    "WHERE parent_id IS ? ORDER BY sort_order ASC, uid ASC"),
                   {sql_id(parent)}, "list child folders");
-    return folders_from(q);
+    return rows_of(q, folder_from_row);
 }
 
 std::vector<std::int64_t> FolderTree::subtree_ids(std::int64_t id) const
 {
-    return descendant_folder_ids(db_, table_, id);
+    // UNION, not UNION ALL: a cycle, which move() refuses but an edited
+    // database could hold, ends the walk.
+    auto q = exec(db_,
+                  in_table(table_, "WITH RECURSIVE tree(id) AS ("
+                                   "  SELECT ?"
+                                   "  UNION"
+                                   "  SELECT f.id FROM %1 f JOIN tree ON f.parent_id = tree.id"
+                                   ") SELECT id FROM tree"),
+                  {static_cast<qint64>(id)}, "folder descendants");
+    return rows_of(q, row_id);
 }
 
 bool FolderTree::remove(std::int64_t id)

@@ -302,10 +302,9 @@ FolderTree MediaRepository::folders(MediaKind kind) const
 std::vector<std::string> MediaRepository::list_folder_tree_filenames(MediaKind kind,
                                                                      std::int64_t id)
 {
-    const auto t = media_tables(kind);
-    const auto ids = descendant_folder_ids(db_, t.folders, id);
     const QString sql = QStringLiteral("SELECT filename FROM %1 WHERE folder_id IN %2")
-                            .arg(QLatin1String(t.items), id_in_list(ids));
+                            .arg(QLatin1String(media_tables(kind).items),
+                                 id_in_list(folders(kind).subtree_ids(id)));
     auto q = exec(db_, sql, {}, "list folder files");
     return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
 }

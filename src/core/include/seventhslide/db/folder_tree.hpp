@@ -48,7 +48,7 @@ public:
     /// ``parent``'s children (the root's when unset), in sort order.
     [[nodiscard]] std::vector<model::Folder> children(std::optional<std::int64_t> parent) const;
 
-    /// ``id`` plus every folder under it.
+    /// ``id``, whether or not there is such a folder, plus every folder under it.
     [[nodiscard]] std::vector<std::int64_t> subtree_ids(std::int64_t id) const;
 
     /// Delete ``id``; ``parent_id`` cascades, so its subtree goes with it.
