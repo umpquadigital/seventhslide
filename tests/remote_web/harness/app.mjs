@@ -26,16 +26,25 @@ export const testsBinary = process.env.SEVENTHSLIDE_TESTS_BINARY
 const START_TIMEOUT_MS = 20_000;
 const STOP_TIMEOUT_MS = 10_000;
 
-/** A port nothing is listening on now. The app binds it a moment later. */
-async function freePort() {
-  const server = net.createServer();
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+/** Whether ``port`` can be listened on now. */
+function isFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.listen(port, () => server.close(() => resolve(true)));
   });
-  const { port } = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  return port;
+}
+
+/** A port nothing is listening on now. The app binds it only once its library
+ *  is built, so it is none a system gives out by itself (Linux's start at
+ *  32768, the others' at 49152), and the workers of a run, each a process of
+ *  its own, start at different ones. */
+async function freePort() {
+  const first = 20_000 + (process.pid % 12_000);
+  for (let port = first; port < first + 100; port += 1) {
+    if (await isFree(port)) return port;
+  }
+  throw new Error(`No free port from ${first} on`);
 }
 
 /** Each process its own config, cache and data, and no sound: with no
