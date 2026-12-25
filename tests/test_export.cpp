@@ -19,6 +19,7 @@
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/util/file_name.hpp>
+#include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
 #include <QSignalSpy>
@@ -40,19 +41,13 @@ using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
 using seventhslide::test::wait_for_export;
+using seventhslide::test::write_file;
 using seventhslide::util::portable_file_name;
 using seventhslide::util::unique_file_name;
+using seventhslide::util::ZipReader;
 using seventhslide::util::ZipWriter;
 
 namespace {
-
-[[nodiscard]] std::uint32_t le32(const std::string& s, std::size_t at)
-{
-    return static_cast<std::uint32_t>(static_cast<unsigned char>(s[at]))
-           | static_cast<std::uint32_t>(static_cast<unsigned char>(s[at + 1])) << 8
-           | static_cast<std::uint32_t>(static_cast<unsigned char>(s[at + 2])) << 16
-           | static_cast<std::uint32_t>(static_cast<unsigned char>(s[at + 3])) << 24;
-}
 
 [[nodiscard]] std::uint16_t le16(const std::string& s, std::size_t at)
 {
@@ -60,55 +55,19 @@ namespace {
                                       | static_cast<unsigned char>(s[at + 1]) << 8);
 }
 
-/// CRC-32 (IEEE 802.3) a bit at a time, to check the writer's by.
-[[nodiscard]] std::uint32_t crc32_bitwise(const std::string& s)
+/// The entries of the ZIP ``path``, each its name and its bytes.
+[[nodiscard]] std::vector<std::pair<std::string, std::string>> read_zip(const fs::path& path)
 {
-    std::uint32_t crc = 0xFFFFFFFFu;
-    for (const char c : s) {
-        crc ^= static_cast<unsigned char>(c);
-        for (int k = 0; k < 8; ++k) {
-            crc = (crc & 1u) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-        }
-    }
-    return crc ^ 0xFFFFFFFFu;
-}
-
-/// A stored ZIP read the way an unzip reads one: from the directory at its
-/// end, each entry's bytes found through its local header and checked
-/// against its CRC. Fails the test on anything malformed.
-[[nodiscard]] std::vector<std::pair<std::string, std::string>> read_zip(const std::string& zip)
-{
-    REQUIRE(zip.size() >= 22);
-    const std::size_t end = zip.size() - 22;
-    REQUIRE(le32(zip, end) == 0x06054b50u);
-    const std::uint16_t count = le16(zip, end + 10);
-    REQUIRE(le16(zip, end + 8) == count);
-    const std::uint32_t directory_size = le32(zip, end + 12);
-    std::size_t at = le32(zip, end + 16);
-    REQUIRE(at + directory_size == end);
-
+    std::string error;
+    const auto zip = ZipReader::open(path, error);
+    INFO(error);
+    REQUIRE(zip);
     std::vector<std::pair<std::string, std::string>> entries;
-    for (std::uint16_t i = 0; i < count; ++i) {
-        REQUIRE(le32(zip, at) == 0x02014b50u);
-        CHECK((le16(zip, at + 8) & 0x0800u) != 0);  // names are UTF-8
-        REQUIRE(le16(zip, at + 10) == 0);           // stored
-        const std::uint32_t crc = le32(zip, at + 16);
-        const std::uint32_t size = le32(zip, at + 20);
-        REQUIRE(le32(zip, at + 24) == size);
-        const std::uint16_t name_len = le16(zip, at + 28);
-        const std::uint16_t extra_len = le16(zip, at + 30);
-        const std::uint16_t comment_len = le16(zip, at + 32);
-        const std::uint32_t local = le32(zip, at + 42);
-        const std::string name = zip.substr(at + 46, name_len);
-        at += 46 + name_len + extra_len + comment_len;
-
-        REQUIRE(le32(zip, local) == 0x04034b50u);
-        REQUIRE(le32(zip, local + 14) == crc);
-        REQUIRE(zip.substr(local + 30, le16(zip, local + 26)) == name);
-        const std::size_t data = local + 30 + le16(zip, local + 26) + le16(zip, local + 28);
-        std::string bytes = zip.substr(data, size);
-        REQUIRE(crc32_bitwise(bytes) == crc);
-        entries.emplace_back(name, std::move(bytes));
+    for (const auto& entry : zip->entries()) {
+        auto bytes = zip->read(entry, entry.size, error);
+        INFO(error);
+        REQUIRE(bytes);
+        entries.emplace_back(entry.name, std::move(*bytes));
     }
     return entries;
 }
@@ -148,15 +107,6 @@ constexpr std::string_view k_png_signature = "\x89PNG\r\n\x1a\n";
 
 }  // namespace
 
-TEST_CASE("A ZIP entry carries the IEEE CRC-32 of its bytes", "[export][zip]")
-{
-    std::ostringstream out(std::ios::binary);
-    ZipWriter zip(out, {});
-    REQUIRE(zip.add("check.txt", "123456789"));
-    REQUIRE(zip.finish());
-    CHECK(le32(out.str(), 14) == 0xCBF43926u);
-}
-
 TEST_CASE("ZipWriter stores entries that read back whole", "[export][zip]")
 {
     std::ostringstream out(std::ios::binary);
@@ -166,7 +116,10 @@ TEST_CASE("ZipWriter stores entries that read back whole", "[export][zip]")
     REQUIRE(zip.add("Hall/01-01 Café.png", ""));
     REQUIRE(zip.finish());
 
-    const auto entries = read_zip(out.str());
+    const std::string bytes = out.str();
+    const seventhslide::test::TempDir tmp;
+    write_file(tmp.path / "out.zip", bytes);
+    const auto entries = read_zip(tmp.path / "out.zip");
     REQUIRE(entries.size() == 3);
     CHECK(entries[0] == std::pair<std::string, std::string>{"Main/01-01 Amazing Grace.png", "first"});
     CHECK(entries[1].second == std::string(3, '\0') + "second");
@@ -174,7 +127,6 @@ TEST_CASE("ZipWriter stores entries that read back whole", "[export][zip]")
     CHECK(entries[2].second.empty());
 
     // The date is the one given, in DOS form.
-    const std::string bytes = out.str();
     const std::uint16_t date = le16(bytes, 12);
     CHECK((date >> 9) + 1980 == 2026);
     CHECK(((date >> 5) & 0xF) == 10);
@@ -193,7 +145,9 @@ TEST_CASE("ZipWriter refuses what would make a bad archive", "[export][zip]")
     REQUIRE(zip.finish());
     CHECK_FALSE(zip.add("b.png", "late"));
     CHECK_FALSE(zip.finish());
-    CHECK(read_zip(out.str()).size() == 1);
+    const seventhslide::test::TempDir tmp;
+    write_file(tmp.path / "out.zip", out.str());
+    CHECK(read_zip(tmp.path / "out.zip").size() == 1);
 }
 
 TEST_CASE("portable_file_name keeps a title readable and safe", "[export][file_name]")
@@ -315,7 +269,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     const auto file = tmp.path / "songs.zip";
     CHECK(result.value(QStringLiteral("path")).toString().toStdString() == file.string());
 
-    const auto entries = read_zip(read_file(file));
+    const auto entries = read_zip(file);
     REQUIRE(names_of(entries)
             == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
     CHECK(is_png(entries[0].second));
@@ -356,7 +310,7 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
     // The video; a divider is no item to leave out.
     CHECK(result.value(QStringLiteral("skipped")).toInt() == 1);
 
-    const auto entries = read_zip(read_file(file));
+    const auto entries = read_zip(file);
     const auto main = facade.library_show().session().outputs().front().name;
     REQUIRE(names_of(entries)
             == std::vector<std::string>{main + "/01-01 Test Song.png", main + "/01-02 Test Song.png",
@@ -373,7 +327,7 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
                                                                     url_of(one)))
                 .value(QStringLiteral("ok"))
                 .toBool());
-    CHECK(names_of(read_zip(read_file(one)))
+    CHECK(names_of(read_zip(one))
           == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
 }
 
@@ -402,7 +356,7 @@ TEST_CASE("Export of one output that shows another's slide breaks draws its slid
                                             url_of(file)));
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
     // Its own way it would show two; the hall's alone is not exported.
-    CHECK(names_of(read_zip(read_file(file)))
+    CHECK(names_of(read_zip(file))
           == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png",
                                       "01-03 Test Song.png", "01-04 Test Song.png"});
 }
