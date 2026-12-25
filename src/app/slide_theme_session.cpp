@@ -153,8 +153,8 @@ void SlideThemeSession::previewGeometries(const QVariantList& geometries)
     }
     auto style = owner_.theme_editor_.design().style;
     style[std::string(theme::k_elements_key)] = set.to_json();
-    owner_.themes_->show_draft(owner_.theme_output_, owner_.theme_kind_, owner_.context(),
-                               std::move(style), suppress_id_);
+    owner_.themes_->update_draft_preview(owner_.theme_output_, owner_.theme_kind_,
+                                         owner_.context(), std::move(style), suppress_id_);
 }
 
 void SlideThemeSession::dropLift()
@@ -168,8 +168,8 @@ void SlideThemeSession::repaint_draft()
         return;
     }
     owner_.themes_->update_draft_preview(owner_.theme_output_, owner_.theme_kind_,
-                                        owner_.context(), owner_.theme_editor_.design().style,
-                                        suppress_id_);
+                                         owner_.context(), owner_.style_with_elements(),
+                                         suppress_id_);
 }
 
 void SlideThemeSession::uploadAsset(const QString& slot, const QString& local_path)

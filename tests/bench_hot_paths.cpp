@@ -1227,8 +1227,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     }
 
     // Warm the measurer the way an open designer already is.
-    facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
-                                   QStringLiteral("song"), style, QString());
+    facade.slideEdit()->theme()->refreshDraft();
     (void)finish_preview(
         facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
 
@@ -1244,13 +1243,11 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
            }));
     edit->endGesture();
 
-    report("live-preview tick: update_draft_preview", ms_per_call(50, [&] {
-               facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
-                                              QStringLiteral("song"), style, QString());
+    report("live-preview tick: refreshDraft", ms_per_call(50, [&] {
+               facade.slideEdit()->theme()->refreshDraft();
            }));
     report("  + prepare_preview and finish_preview (the raster QML asks for)", ms_per_call(50, [&] {
-               facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
-                                              QStringLiteral("song"), style, QString());
+               facade.slideEdit()->theme()->refreshDraft();
                REQUIRE(!finish_preview(
                    facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540))).isNull());
            }));

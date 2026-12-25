@@ -11,7 +11,6 @@
 #include "media_thumb_cache.hpp"
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
-#include "element_draft_source.hpp"
 #include "theme_thumb_cache.hpp"
 
 #include <seventhslide/db/search_text.hpp>
@@ -152,20 +151,6 @@ ThemeController::ThemeController(session::Session& session,
     , show_id_(std::move(show_id))
     , asset_copier_([this] { emit assetCopyChanged(); })
 {
-}
-
-void ThemeController::add_designer(const ElementDraftSource* designer)
-{
-    if (designer != nullptr) {
-        designers_.push_back(designer);
-    }
-}
-
-void ThemeController::apply_designer_elements(nlohmann::json& style) const
-{
-    for (const auto* designer : designers_) {
-        designer->apply_elements(session_, style);
-    }
 }
 
 const model::OutputConfig* ThemeController::find_output(const QString& name) const
@@ -338,7 +323,6 @@ try {
     if (!style_json.is_object()) {
         style_json = nlohmann::json::object();
     }
-    apply_designer_elements(style_json);
     // Put back if the theme cannot be kept yet, or is not saved. What it
     // shared before stays as it was.
     auto before = *oc;
@@ -912,18 +896,6 @@ void ThemeController::update_draft_preview(const QString& output_name,
                                            const QString& context,
                                            nlohmann::json style,
                                            const QString& suppress_id)
-try {
-    apply_designer_elements(style);
-    show_draft(output_name, kind, context, std::move(style), suppress_id);
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-}
-
-void ThemeController::show_draft(const QString& output_name,
-                                 const QString& kind,
-                                 const QString& context,
-                                 nlohmann::json style,
-                                 const QString& suppress_id)
 try {
     const auto* oc = find_output(output_name);
     const geom::CanvasSize canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;

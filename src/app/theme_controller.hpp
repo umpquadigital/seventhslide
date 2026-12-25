@@ -49,8 +49,6 @@ struct PendingAssetCopy;
 
 namespace seventhslide::app {
 
-class ElementDraftSource;
-
 class ThemeController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -85,10 +83,6 @@ public:
 
     /// The show's session, whose outputs' themes these are.
     [[nodiscard]] const session::Session& session() const noexcept { return session_; }
-
-    /// A designer whose draft elements are folded into a theme before it is
-    /// painted or saved. Each is asked; the one with the theme open answers.
-    void add_designer(const ElementDraftSource* designer);
 
     /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
     /// by name (``db::name_collator``).
@@ -207,23 +201,15 @@ public:
     /// (``slideEdit.theme.settings``).
     [[nodiscard]] QVariantMap style_settings(const nlohmann::json& style) const;
 
-    /// Push the slide editor's draft style into the themepreview image
-    /// provider. ``kind``: text|bg. ``context``: song|bible|video|image|...|bg.
-    /// ``suppress_id``: the element the editor is drawing itself (a text box
-    /// being typed into).
+    /// Push the slide editor's draft style, its elements in it, into the
+    /// themepreview image provider. ``kind``: song|bible|media|bg.
+    /// ``context``: song|bible|video|image|...|bg. ``suppress_id``: the
+    /// element the editor is drawing itself (a text box being typed into).
     void update_draft_preview(const QString& output_name,
                               const QString& kind,
                               const QString& context,
                               nlohmann::json style,
                               const QString& suppress_id = {});
-
-    /// ``update_draft_preview`` with the elements ``style`` already holds,
-    /// not the designer's: a gesture shown where it is going, nothing edited.
-    void show_draft(const QString& output_name,
-                    const QString& kind,
-                    const QString& context,
-                    nlohmann::json style,
-                    const QString& suppress_id = {});
 
     /// Split the draft around the elements ``ids`` names, of ``elements``
     /// (the context being edited), for a move (``scene::split_draft_layers``).
@@ -341,9 +327,6 @@ private:
     PreviewResources& previews_;
     const QString show_id_;
     std::function<bool(const std::string& path)> on_its_way_;
-    void apply_designer_elements(nlohmann::json& style) const;
-
-    std::vector<const ElementDraftSource*> designers_;
     int draft_revision_ = 0;
     scene::SceneFrame draft_frame_{};
     /// The canvas the draft was laid out on: its preview's shape.

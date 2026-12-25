@@ -537,7 +537,6 @@ void SessionFacade::wire_show(ShowConsole& show)
                     slide_edit_->on_theme_library_changed();
                 }
             });
-    show.themes()->add_designer(slide_edit_.get());
     // The Freeform tiles are drawn for the library show's outputs.
     if (&show == library_console_.get()) {
         connect(show.themes(), &ThemeController::libraryChanged, freeform_library_.get(),

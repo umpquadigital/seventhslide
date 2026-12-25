@@ -22,7 +22,6 @@
 // SessionFacade owns one and exposes it as `session.slideEdit`.
 
 #include "canvas_ops_qml.hpp"
-#include "element_draft_source.hpp"
 #include "freeform_document_store.hpp"
 #include "freeform_editor_models.hpp"
 #include "preview_job.hpp"
@@ -639,7 +638,7 @@ private:
     QString pending_url_;
 };
 
-class SlideEditSession : public QObject, public ElementDraftSource {
+class SlideEditSession : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("The session owns the slide editor: session.slideEdit")
@@ -734,9 +733,6 @@ public:
     [[nodiscard]] const freeform::Editor& freeform_editor() const noexcept { return freeform_; }
     [[nodiscard]] geom::CanvasSize canvas() const;
 
-    // ElementDraftSource: the open text theme's elements, into ``style``.
-    void apply_elements(const session::Session& show, nlohmann::json& style) const override;
-
     /// A theme changed under the open document: thumbnails and the preview
     /// were built with the old themes.
     void on_theme_library_changed();
@@ -767,6 +763,9 @@ private:
     [[nodiscard]] bool canvas_open() const noexcept { return freeform_mode() || text_theme_mode(); }
     /// The kind of the text theme open (song, Bible or media themes).
     [[nodiscard]] theme::ThemeKind text_theme_kind() const noexcept;
+    /// The open theme's style as it is saved and painted: a text theme's
+    /// with its elements in it.
+    [[nodiscard]] nlohmann::json style_with_elements() const;
     [[nodiscard]] bool theme_mode() const noexcept
     {
         return mode_ == SlideEditMode::TextTheme || mode_ == SlideEditMode::BackgroundTheme;
