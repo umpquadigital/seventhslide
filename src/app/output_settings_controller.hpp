@@ -25,8 +25,6 @@
 #include <QVariantMap>
 
 #include <cstddef>
-#include <functional>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::render {
@@ -52,7 +50,7 @@ public:
 
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
     /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze,
-    /// blankBackgrounds, icon, audioFades, destinations}. Any output may be deleted, the last one too.
+    /// blankBackgrounds, icon, audioFades}. Any output may be deleted, the last one too.
     Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_name);
     /// Save the General fields given in ``fields`` (named as getOutputSettings
     /// names them; any left out keep their values). Returns {name} or {error};

@@ -1,6 +1,5 @@
 #include "output_settings_controller.hpp"
 
-#include "destination_rows.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "qml_ids.hpp"
@@ -70,10 +69,6 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
                          {QStringLiteral("fade_out_ms"), oc->audio_fades.fade_out_ms},
                          {QStringLiteral("overlap_ms"), oc->audio_fades.overlap_ms},
                          {QStringLiteral("on_play_pause"), oc->audio_fades.on_play_pause}});
-    if (windows_ != nullptr) {
-        m.insert(QStringLiteral("destinations"),
-                 destination_rows(*windows_, QString::fromStdString(oc->id)));
-    }
     return m;
 }
 
