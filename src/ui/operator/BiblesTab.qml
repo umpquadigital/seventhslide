@@ -58,10 +58,10 @@ LibraryTab {
         tab.suggestIndex = 0
         tab.suggestionsToTop()
         if (tab.current && tab.suggestions.length > 0) {
-            if (!suggestPopup.visible)
-                suggestPopup.open()
-        } else if (suggestPopup.visible) {
-            suggestPopup.close()
+            if (!suggestMenu.visible)
+                suggestMenu.openAt()
+        } else if (suggestMenu.visible) {
+            suggestMenu.close()
         }
     }
     /// The highlighted book: what Tab or Return takes.
@@ -413,94 +413,52 @@ LibraryTab {
     }
 
     // The books the typed reference could mean, dropped down from the search
-    // field. The field keeps the keyboard: the arrow keys, Tab and Return
-    // reach the list through ``searchKeyPressed`` and ``searchSubmitted``.
-    // Sized to its rows, up to ``maxHeight``, with no scroll beyond them; it
-    // opens over the field when the rows do not fit under it and there is
-    // more room over it.
-    Popup {
-        id: suggestPopup
+    // field. The list never takes the keyboard: the arrow keys, Tab and Return
+    // reach it through ``searchKeyPressed`` and ``searchSubmitted``.
+    // Without ``typedIn``, as it can open while something else has the
+    // keyboard (on text left in the field), and closing would then take the
+    // keyboard out of the field and back there. Without an ``opener``, so a
+    // press on the field closes the list and still lands in the field.
+    AppMenu {
+        id: suggestMenu
         objectName: "bookSuggestions"
-        parent: Overlay.overlay
-        padding: 4
-        modal: false
-        dim: false
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        readonly property int rowHeight: 22
-        readonly property int rowGap: 1
-        /// Never narrower than this, under a narrow field.
-        readonly property real minWidth: 120
-        /// Never taller than this; the rows scroll past it.
-        readonly property real maxHeight: 180
-        /// Clear of the field, and of the window's edges.
-        readonly property real gap: 2
-        readonly property real margin: 4
-        /// All of the rows, and the popup that would hold them.
-        readonly property real rowsHeight: tab.suggestions.length * rowHeight
-                                           + Math.max(0, tab.suggestions.length - 1) * rowGap
-        readonly property real fullHeight: rowsHeight + topPadding + bottomPadding
-        /// Set by ``place``: the room on the side it opens on, which side,
-        /// and the field's edges in the overlay.
-        property real room: maxHeight
-        property bool above: false
-        property real fieldTop: 0
-        property real fieldBottom: 0
-
-        width: Math.max(minWidth, tab.searchAnchor ? tab.searchAnchor.width : 0)
-        height: Math.min(fullHeight, maxHeight, room)
-        y: above ? fieldTop - gap - height : fieldBottom + gap
-
-        /// Under the field, or over it when the rows do not fit under it and
-        /// there is more room over it; inside the window either way. The
-        /// field stays where it is while the popup is open (see below).
-        function place() {
-            const o = Overlay.overlay
-            const a = tab.searchAnchor
-            if (!o || !a)
-                return
-            const p = a.mapToItem(o, 0, 0)
-            const below = o.height - margin - (p.y + a.height + gap)
-            const over = p.y - gap - margin
-            const wanted = Math.min(fullHeight, maxHeight)
-            above = wanted > below && over > below
-            room = Math.max(0, above ? over : below)
-            fieldTop = p.y
-            fieldBottom = p.y + a.height
-            x = Math.max(margin, Math.min(p.x, o.width - width - margin))
-        }
-        onAboutToShow: place()
-        // Rows coming or going can move it to the roomier side.
-        onFullHeightChanged: if (visible) place()
-        // A window resized under it closes it, as a press outside does; the
-        // next key opens it again, placed for the window as it is then.
-        // Not placed again here: the field moves only once the layouts
-        // catch up with the new size, after this.
-        Connections {
-            // The overlay, which the popup is in; ``Overlay.overlay`` here
-            // would be looked up from this object, which has no window.
-            target: suggestPopup.parent
-            enabled: suggestPopup.visible
-            function onWidthChanged() { suggestPopup.close() }
-            function onHeightChanged() { suggestPopup.close() }
-        }
-
+        anchorItem: tab.searchAnchor
+        opener: null
+        focus: false
+        keepAnchorClear: true
+        minWidth: Math.max(120, tab.searchAnchor ? tab.searchAnchor.width : 0)
+        maxHeight: 180
+        // It stays on the side with room for a full list as books come and go.
+        itemsTallest: suggestMenu.maxHeight
         onClosed: {
             if (tab.suggestions.length)
                 tab.suggestions = []
         }
 
-        background: Rectangle {
-            radius: Style.radiusSmall
-            color: Style.menuBg
-            border.color: Style.menuEdge
+        // A window resized under it closes it, as a press outside does; the
+        // next key opens it again, placed for the window as it is then.
+        // Not placed again here: the field moves only once the layouts
+        // catch up with the new size, after this.
+        Connections {
+            // The overlay, which the menu is in; ``Overlay.overlay`` here
+            // would be looked up from this object, which has no window.
+            target: suggestMenu.parent
+            enabled: suggestMenu.visible
+            function onWidthChanged() { suggestMenu.close() }
+            function onHeightChanged() { suggestMenu.close() }
         }
 
-        contentItem: ListView {
+        ListView {
             id: suggestList
+            objectName: "bookSuggestionsList"
+            readonly property int rowHeight: 22
+            readonly property real rowsHeight:
+                Math.max(0, suggestList.count * (suggestList.rowHeight + suggestList.spacing) - suggestList.spacing)
+            width: parent ? parent.width : 0
+            height: Math.min(suggestList.rowsHeight, suggestMenu.itemsRoom)
             clip: true
             model: tab.suggestions
-            spacing: suggestPopup.rowGap
+            spacing: 1
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height + 0.5
             // Not sticky: the rows do not grow with the width, and a gutter
@@ -513,7 +471,7 @@ LibraryTab {
                 required property var modelData
                 readonly property bool current: tab.suggestIndex === suggestRow.index
                 width: suggestList.width - Style.scrollGutter(suggestList)
-                height: suggestPopup.rowHeight
+                height: suggestList.rowHeight
                 radius: Style.radiusSmall
                 color: suggestRow.current ? Style.menuCurrent : "transparent"
                 Text {
