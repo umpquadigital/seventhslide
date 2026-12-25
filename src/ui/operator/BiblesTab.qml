@@ -21,8 +21,10 @@ LibraryTab {
 
     searchPlaceholder: qsTr("Search a reference…")
     onSearchChanged: {
-        if (tab.current)
+        if (tab.current) {
             tab.liveSearch()
+            tab.refreshSuggestions()
+        }
     }
     toolbarExtra: translationPicker
 
@@ -157,8 +159,10 @@ LibraryTab {
             tab.acceptSuggestion(tab.suggestions[tab.suggestIndex])
             return true
         }
-        if (!tab.refResolved)
+        if (!tab.refResolved) {
             tab.liveSearch()
+            tab.refreshSuggestions()
+        }
         if (tab.session && tab.refResolved)
             tab.show.live.playBible(tab.verseStart, tab.verseEnd)
         return true
@@ -212,15 +216,13 @@ LibraryTab {
         tab.liveSearch()
     }
 
-    /// Resolve the typed reference as it changes; suggest books while it
-    /// does not resolve.
+    /// Resolve the reference in the search field.
     function liveSearch() {
         if (!tab.session)
             return
         tab.closeMenus()
         tab.refResolved = false
         if (tab.session.bibles.selectedBibleId < 0) {
-            tab.suggestions = []
             tab.verseSelection.clear()
             return
         }
@@ -230,12 +232,12 @@ LibraryTab {
             tab.verseStart = res.verse_start
             tab.verseEnd = res.verse_end
             tab.verseSelection.clear()
-            tab.suggestions = []
-            return
         }
-        tab.refreshSuggestions()
     }
 
+    /// Suggest books while the reference does not resolve: as it is typed or
+    /// submitted, not as the tab is entered or another Bible picked, since the
+    /// window's shortcuts wait while the list is open.
     function refreshSuggestions() {
         if (!tab.session || tab.session.bibles.selectedBibleId < 0 || tab.refResolved) {
             tab.suggestions = []
@@ -417,10 +419,8 @@ LibraryTab {
     // The books the typed reference could mean, dropped down from the search
     // field. The list never takes the keyboard: the arrow keys, Tab and Return
     // reach it through ``searchKeyPressed`` and ``searchSubmitted``.
-    // Without ``typedIn``, as it can open while something else has the
-    // keyboard (on text left in the field), and closing would then take the
-    // keyboard out of the field and back there. Without an ``opener``, so a
-    // press on the field closes the list and still lands in the field.
+    // Without ``typedIn`` or an ``opener``, so a press on the field closes the
+    // list and still lands in the field.
     AppMenu {
         id: suggestMenu
         objectName: "bookSuggestions"
