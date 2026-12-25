@@ -21,9 +21,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
+# The release packages are for any x86-64 processor, but this runner's GCC
+# builds for x86-64-v3 unless told. The linux-asan preset sets its own flags,
+# so the sanitizers job does not use these.
+env:
+  CFLAGS: -march=x86-64
+  CXXFLAGS: -march=x86-64
+
 jobs:
   build-and-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
 
     steps:
@@ -136,7 +143,7 @@ jobs:
   # pass by luck. What is built and run, and how, is in the linux-asan presets.
   # The time limit leaves room for a build with nothing in the compiler cache.
   sanitizers:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
 
     steps:
@@ -165,7 +172,7 @@ jobs:
   # files, without building what they would otherwise wait for, and the
   # Wayland protocol's header. Its own job, as it takes as long as a build.
   clang-tidy:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
 
     steps:
@@ -175,8 +182,6 @@ jobs:
         timeout-minutes: 40
         uses: ./.github/actions/linux-deps
 
-      # Ubuntu 24.04's clang-tidy is 18, which has no
-      # misc-use-internal-linkage.
       - name: Install clang-tidy
         run: sudo apt-get install -y clang-tidy-20
 
@@ -198,7 +203,7 @@ jobs:
   # [webengine] tests (docs/BUILDING.md), which draw real pages. Configure fails if
   # Qt WebEngine is not found, so the job cannot pass having tested nothing.
   webengine:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
 
     steps:
@@ -233,8 +238,8 @@ jobs:
 
       # On a virtual display (Xvfb): Qt's offscreen platform has no OpenGL,
       # which a page is drawn with. Chromium's sandbox needs user namespaces,
-      # which Ubuntu 24.04 may refuse a program run by a user; the pages are
-      # the tests' own, so they run without it.
+      # which Ubuntu may refuse a program run by a user; the pages are the
+      # tests' own, so they run without it.
       - name: Test
         env:
           SEVENTHSLIDE_TEST_WEBENGINE: '1'

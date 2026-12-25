@@ -17,9 +17,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The same flags as linux.yml, whose compiler cache this uses.
+env:
+  CFLAGS: -march=x86-64
+  CXXFLAGS: -march=x86-64
+
 jobs:
   benchmarks:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache

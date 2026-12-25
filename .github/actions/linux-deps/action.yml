@@ -48,12 +48,13 @@ runs:
           libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 \
           libxcb-sync1 libxcb-xfixes0 libxcb-xkb1
 
-    # apt ships Qt 6.4, below the 6.8 floor (see docs/BUILDING.md). Qt WebEngine is
-    # three modules: itself, and the WebChannel and Positioning it links. The
-    # Ubuntu 24.04 deb carries this Qt, so the action and the aqtinstall that
-    # chooses and downloads Qt's archives are each one fixed version (pip
-    # takes aqtinstall's own dependencies as it finds them). The top-level
-    # CMakeLists.txt names this version too: change both (its error says how).
+    # The oldest Qt supported (docs/BUILDING.md): apt's is older on Ubuntu
+    # 24.04 and newer on 26.04. Qt WebEngine is three modules: itself, and the
+    # WebChannel and Positioning it links. The Ubuntu 24.04 deb carries this
+    # Qt, so the action and the aqtinstall that chooses and downloads Qt's
+    # archives are each one fixed version (pip takes aqtinstall's own
+    # dependencies as it finds them). The top-level CMakeLists.txt names this
+    # version too: change both (its error says how).
     # GitHub also restores a cache whose key only begins with the key asked
     # for, and the key ends with the modules. So Qt with WebEngine has a prefix
     # of its own, or the jobs without it could be given it.
