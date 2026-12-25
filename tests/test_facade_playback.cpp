@@ -999,6 +999,46 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
     CHECK(shown->slide_index == facade.library_show().session().scene_frame("out-main")->slide_index);
 }
 
+TEST_CASE("Each change to a destination is told once", "[app][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    facade.enable_audience_outputs();
+    auto& destinations = *facade.library_show().destinations();
+    const auto open = [&facade] {
+        const auto* outputs = facade.library_show().outputs();
+        return outputs->data(outputs->index(0), seventhslide::app::OutputListModel::IsOpenRole).toBool();
+    };
+    const auto id =
+        destinations.add(QStringLiteral("out-main"), QStringLiteral("display")).value(QStringLiteral("id")).toString();
+
+    QSignalSpy changed(&destinations, &seventhslide::app::DestinationEditor::changed);
+    REQUIRE(destinations.setEnabled(id, true).isEmpty());
+    CHECK(changed.count() == 1);
+    CHECK(open());
+    // It is so already: nothing changes.
+    REQUIRE(destinations.setIgnoreLive(id, false).isEmpty());
+    CHECK(changed.count() == 1);
+
+    changed.clear();
+    destinations.setLiveOn(false);
+    CHECK(changed.count() == 1);
+    CHECK_FALSE(open());
+    // Live comes on, and then what follows it opens.
+    changed.clear();
+    destinations.setLiveOn(true);
+    CHECK(changed.count() == 2);
+    CHECK(open());
+
+    changed.clear();
+    REQUIRE(destinations.remove(id).isEmpty());
+    CHECK(changed.count() == 1);
+    CHECK_FALSE(open());
+}
+
 TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinations]")
 {
     seventhslide::test::ensure_qt_application();

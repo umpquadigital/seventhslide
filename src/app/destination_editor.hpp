@@ -9,7 +9,7 @@
 // camera) it refuses, and ``types`` leaves out.
 //
 // Rows are destination_rows.hpp's. Each set* call returns why not, or empty
-// when it was kept, and bumps ``changed``.
+// when it was kept; every change of a destination bumps ``changed``.
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>

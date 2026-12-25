@@ -78,8 +78,6 @@ void DestinationsController::setLiveOn(bool on)
     if (on) {
         // Opened, synced and painted as a restore is.
         emit restoreRequested();
-    } else {
-        emit outputStateChanged();
     }
     emit liveStateChanged();
 }
@@ -93,12 +91,7 @@ QString DestinationsController::setIgnoreLive(const QString& dest_id, bool ignor
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_ignore_live(dest_id, ignore); },
-        tr("The destination could not be changed."), Refresh::SyncAndPresent);
-}
-
-void DestinationsController::notify_changed()
-{
-    emit changed();
+        tr("The destination could not be changed."), Refresh::LiveStateAndRepaint);
 }
 
 QVariantList DestinationsController::displays() const
@@ -143,7 +136,6 @@ QVariantMap DestinationsController::add(const QString& output_id, const QString&
         out.insert(QStringLiteral("error"), tr("The destination could not be added."));
         return out;
     }
-    notify_changed();
     out.insert(QStringLiteral("id"), id);
     return out;
 }
@@ -156,14 +148,12 @@ QString DestinationsController::remove(const QString& dest_id)
     if (dest_id.isEmpty() || !host_->remove_destination(dest_id)) {
         return refusal::destination_gone();
     }
-    notify_changed();
-    emit outputStateChanged();
     return {};
 }
 
 QString DestinationsController::move(const QString& dest_id, int step)
 {
-    // Only the list's order changes: nothing to re-sync or repaint.
+    // Only the list's order changes: nothing to repaint.
     return apply_change(
         dest_id, [&] { return host_->move_destination(dest_id, step); },
         tr("The destination could not be moved."), Refresh::None);
@@ -184,17 +174,12 @@ QString DestinationsController::apply_change(const QString& dest_id,
         const QString err = host_->last_error();
         return err.isEmpty() ? failure : err;
     }
-    notify_changed();
-    if (refresh == Refresh::None) {
-        return {};
-    }
-    if (refresh == Refresh::Sync || refresh == Refresh::SyncAndPresent) {
-        emit outputStateChanged();
-    }
-    if (refresh == Refresh::Present || refresh == Refresh::SyncAndPresent) {
+    if (refresh == Refresh::LiveStateAndRepaint) {
         emit repaintRequested();
     }
-    emit liveStateChanged();
+    if (refresh != Refresh::None) {
+        emit liveStateChanged();
+    }
     return {};
 }
 
@@ -204,21 +189,21 @@ QString DestinationsController::setEnabled(const QString& dest_id, bool enabled)
         dest_id, [&] { return host_->set_destination_enabled(dest_id, enabled); },
         tr("The destination could not be changed."),
         // Nothing to paint to a destination that was just switched off.
-        enabled ? Refresh::SyncAndPresent : Refresh::Sync);
+        enabled ? Refresh::LiveStateAndRepaint : Refresh::LiveState);
 }
 
 QString DestinationsController::setScreen(const QString& dest_id, const QString& screen_key)
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_screen(dest_id, screen_key); },
-        tr("The destination could not be put on that display."), Refresh::SyncAndPresent);
+        tr("The destination could not be put on that display."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setCamera(const QString& dest_id, const QString& device_path)
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_camera(dest_id, device_path); },
-        tr("The destination could not be sent to that camera."), Refresh::SyncAndPresent);
+        tr("The destination could not be sent to that camera."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setName(const QString& dest_id, const QString& name)
@@ -266,16 +251,14 @@ QString DestinationsController::setNdiName(const QString& dest_id,
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_ndi_name(dest_id, source_name); },
-        tr("The NDI source name could not be set."), Refresh::SyncAndPresent);
+        tr("The NDI source name could not be set."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
 {
-    // Alpha is a property of the sink itself; the output state behind it is
-    // unchanged, so this repaints without re-pushing.
     return apply_change(
         dest_id, [&] { return host_->set_destination_alpha(dest_id, alpha); },
-        tr("The destination could not be changed."), Refresh::Present);
+        tr("The destination could not be changed."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
@@ -293,23 +276,23 @@ QString DestinationsController::setBmdKeying(const QString& dest_id, const QStri
     }
     return apply_change(
         dest_id, [&] { return host_->set_destination_keying(dest_id, to->alpha, to->external); },
-        tr("The destination could not be changed."), Refresh::Present);
+        tr("The destination could not be changed."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setPremultiplied(const QString& dest_id, bool premultiplied)
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_premultiplied(dest_id, premultiplied); },
-        tr("The destination could not be changed."), Refresh::Present);
+        tr("The destination could not be changed."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setAudio(const QString& dest_id, bool audio)
 {
     // The pictures are unchanged; the mixer's Outputs tab shows which
-    // outputs send sound, so the output state is synced.
+    // outputs send sound.
     return apply_change(
         dest_id, [&] { return host_->set_destination_audio(dest_id, audio); },
-        tr("The destination could not be changed."), Refresh::Sync);
+        tr("The destination could not be changed."), Refresh::LiveState);
 }
 
 QString DestinationsController::setFormat(const QString& dest_id, int max_height, bool video)
@@ -318,7 +301,7 @@ QString DestinationsController::setFormat(const QString& dest_id, int max_height
     // them is unchanged, but sound alone may have turned the sound on.
     return apply_change(
         dest_id, [&] { return host_->set_destination_format(dest_id, max_height, video); },
-        tr("The destination could not be changed."), Refresh::Sync);
+        tr("The destination could not be changed."), Refresh::LiveState);
 }
 
 QString DestinationsController::setFrameRate(const QString& dest_id, double frame_rate)
@@ -351,7 +334,7 @@ QString DestinationsController::setStream(const QString& dest_id, const QVariant
     }
     return apply_change(
         dest_id, [&] { return host_->set_destination_stream(dest_id, *settings); },
-        tr("The stream could not be changed."), Refresh::SyncAndPresent);
+        tr("The stream could not be changed."), Refresh::LiveStateAndRepaint);
 }
 
 QVariantList DestinationsController::streamCodecs() const
@@ -377,14 +360,14 @@ QString DestinationsController::setAudioDevice(const QString& dest_id, const QSt
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_audio_device(dest_id, device_id); },
-        tr("The sound device could not be set."), Refresh::Sync);
+        tr("The sound device could not be set."), Refresh::LiveState);
 }
 
 QString DestinationsController::setSoundDevice(const QString& dest_id, const QString& device_id)
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_sound_device(dest_id, device_id); },
-        tr("The sound device could not be set."), Refresh::Sync);
+        tr("The sound device could not be set."), Refresh::LiveState);
 }
 
 QString DestinationsController::setSoundLayout(const QString& dest_id, const QVariantMap& changes)
@@ -399,7 +382,7 @@ QString DestinationsController::setSoundLayout(const QString& dest_id, const QVa
     }
     return apply_change(
         dest_id, [&] { return host_->set_destination_sound_layout(dest_id, *layout); },
-        tr("The sound could not be changed."), Refresh::Sync);
+        tr("The sound could not be changed."), Refresh::LiveState);
 }
 
 QVariantList DestinationsController::soundDevices(const QString& dest_id) const
@@ -441,7 +424,7 @@ QString DestinationsController::setBmdDevice(const QString& dest_id,
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_bmd_device(dest_id, device_id); },
-        tr("The Blackmagic device could not be set."), Refresh::SyncAndPresent);
+        tr("The Blackmagic device could not be set."), Refresh::LiveStateAndRepaint);
 }
 
 QString DestinationsController::setBmdMode(const QString& dest_id,
@@ -449,7 +432,7 @@ QString DestinationsController::setBmdMode(const QString& dest_id,
 {
     return apply_change(
         dest_id, [&] { return host_->set_destination_bmd_mode(dest_id, mode_key); },
-        tr("The video mode could not be set."), Refresh::SyncAndPresent);
+        tr("The video mode could not be set."), Refresh::LiveStateAndRepaint);
 }
 
 QVariantList DestinationsController::blackmagicDevices() const
