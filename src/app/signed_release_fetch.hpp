@@ -67,7 +67,6 @@ public:
         /// The network failed. ``detail`` says how, as for ``not_there``.
         failed,
     };
-    Q_ENUM(Outcome)
 
     SignedReleaseFetch(QNetworkAccessManager& network, Spec spec, QObject* parent = nullptr);
     /// One still running is stopped.

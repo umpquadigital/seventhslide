@@ -48,8 +48,7 @@ class ToolsController;
 
 class ConvertController : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("The session owns Convert: session.convert")
+    QML_ANONYMOUS
 
     /// Every conversion that has not finished, in the order they run:
     /// ``id``, ``title`` (the new file's, once its source is read),

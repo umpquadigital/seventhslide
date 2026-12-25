@@ -57,7 +57,6 @@ public:
         /// The day shortened ("Sat, Mar 7, 2026"); "" for no date.
         DateLabelRole,
     };
-    Q_ENUM(Roles)
 
     explicit ServiceBrowser(QObject* parent = nullptr);
 

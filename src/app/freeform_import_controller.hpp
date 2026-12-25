@@ -53,8 +53,7 @@ class OpenLibrary;
 
 class FreeformImportController : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("The session owns Import: session.freeformImport")
+    QML_ANONYMOUS
 
     /// A file is being read or imported.
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
