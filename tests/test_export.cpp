@@ -447,14 +447,11 @@ TEST_CASE("Export never writes over a file whose name differs only in case", "[e
 
 TEST_CASE("Export media files under their titles, a folder as a folder", "[export][app]")
 {
-    const seventhslide::test::TempDir library;
     const seventhslide::test::TempDir out;
-    MemoryFacade facade;
-    fs::create_directories(library.path / "videos");
-    std::ofstream(library.path / "videos" / "a1b2.mp4") << "intro bytes";
-    std::ofstream(library.path / "videos" / "c3d4.mp4") << "nested bytes";
-    std::ofstream(library.path / "videos" / "e5f6.mp4") << "deep bytes";
-    facade.set_media_root(library.path);
+    MediaFacade facade;
+    write_file(facade.media_root() / "videos" / "a1b2.mp4", "intro bytes");
+    write_file(facade.media_root() / "videos" / "c3d4.mp4", "nested bytes");
+    write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
 
     using seventhslide::db::MediaKind;
     auto* media = facade.media_repo();
@@ -487,13 +484,10 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
 
 TEST_CASE("Export of media folders that hold each other takes each once", "[export][app]")
 {
-    const seventhslide::test::TempDir library;
     const seventhslide::test::TempDir out;
-    MemoryFacade facade;
-    fs::create_directories(library.path / "videos");
-    std::ofstream(library.path / "videos" / "c3d4.mp4") << "clip bytes";
-    std::ofstream(library.path / "videos" / "e5f6.mp4") << "deep bytes";
-    facade.set_media_root(library.path);
+    MediaFacade facade;
+    write_file(facade.media_root() / "videos" / "c3d4.mp4", "clip bytes");
+    write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
 
     using seventhslide::db::MediaKind;
     auto* media = facade.media_repo();
