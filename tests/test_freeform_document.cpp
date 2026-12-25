@@ -1710,8 +1710,6 @@ TEST_CASE("cue overlays round-trip", "[freeform][document][link]")
     CHECK(stored.get<Object>() == obj);
 }
 
-// A multi-deck edit in simple mode stopped at the first deck that
-// refused it, leaving the decks before it changed.
 TEST_CASE("A simple-mode edit changes every deck or none", "[freeform][edit]")
 {
     auto doc = seventhslide::freeform::make_document("x", {"out-main", "out-lt"});

@@ -624,8 +624,7 @@ TEST_CASE("scene frame carries live clock layout without overlay text", "[freefo
 {
     auto doc = make_document("x", {"out-main"});
     auto clock = make_clock_object(doc, {1920, 1080});
-    // Alignment used to be dropped between compile and the scene frame, so a
-    // Freeform clock always painted top-left.
+    // Its alignment reaches the scene frame.
     clock.text_align = "right";
     clock.vertical_align = "bottom";
     REQUIRE(add_object(doc, "out-main", 0, std::move(clock)));
@@ -890,8 +889,7 @@ TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[
     }
 }
 
-// The fit check measured each upcoming cue as plain text in the box font,
-// so a cue whose markup makes it bigger was taken and overflowed the box.
+// A cue is measured with its own markup.
 TEST_CASE("show upcoming measures a cue as paint lays it out", "[freeform][compile][link]")
 {
     auto doc = linked_doc({"Now", "Next"}, {0, 1});
@@ -1019,9 +1017,6 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
     REQUIRE(box.cue_overlays.count("c2") == 1);
 }
 
-
-// The compiler split lines with getline, which drops a trailing empty
-// line the editor shows, so the box laid out differently on the output.
 TEST_CASE("compile keeps the lines the editor shows, trailing blank included", "[freeform][compile]")
 {
     const auto lines = compiled_lines(text_object("First\nSecond\n"));
