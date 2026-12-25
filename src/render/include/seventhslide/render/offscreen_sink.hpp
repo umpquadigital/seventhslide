@@ -293,7 +293,8 @@ private:
     /// A picture is on its way (``tick``), and another tick came meanwhile.
     bool in_flight_ = false;
     bool again_ = false;
-    /// Counts starts and stops, so a picture asked for before one is dropped.
+    /// Counts stops (``start`` stops first), so a picture asked for before one
+    /// is dropped.
     std::uint64_t run_ = 0;
 
     /// Used unless a shared one is installed; ``presenter_`` points at whichever
