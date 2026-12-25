@@ -77,7 +77,7 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
     {
         const QString out = first_output_id(facade);
         const QImage here = facade.library_show().outputPreviews()->render_output_preview(out, size);
-        REQUIRE_FALSE(here.isNull());
+        REQUIRE(here.size() == size);
         const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
         REQUIRE(job.still.has_value());  // the paint is left to the worker
         CHECK(finish_elsewhere(job) == here);

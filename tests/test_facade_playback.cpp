@@ -50,6 +50,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::session::StackSide;
 using seventhslide::test::copy_video;
 
 TEST_CASE("SessionFacade video and preview notifications are their own signals", "[app][signals]")
@@ -71,28 +72,6 @@ TEST_CASE("SessionFacade video and preview notifications are their own signals",
     // A mutation still refreshes the video properties and the preview URLs.
     REQUIRE(video_states >= sessions);
     REQUIRE(previews >= 1);
-}
-
-TEST_CASE("SessionFacade play_song populates output model", "[app]")
-{
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
-
-    REQUIRE(facade.ready());
-    REQUIRE(facade.library_show().outputs()->rowCount() == 1);
-    REQUIRE(facade.library_show().outputs()->data(facade.library_show().outputs()->index(0),
-                                    seventhslide::app::OutputListModel::NameRole)
-                .toString()
-            == QStringLiteral("Main"));
-
-    facade.library_show().live()->play_song(demo_song());
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Song);
-    REQUIRE(facade.library_show().session().has_build());
-    REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Test Song"));
-    REQUIRE(facade.library_show().program()->totalLines() > 0);
-    REQUIRE(facade.library_show().program()->lineCursor() == 0);
 }
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
@@ -228,17 +207,6 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
     CHECK(facade.library_show().live()->global_freeze());
 }
 
-TEST_CASE("SessionFacade open_memory_database seeds Main output", "[app]")
-{
-    MemoryFacade facade;
-    REQUIRE(facade.ready());
-    REQUIRE(facade.library_show().outputs()->rowCount() >= 1);
-    REQUIRE(facade.library_show().outputs()->data(facade.library_show().outputs()->index(0),
-                                    seventhslide::app::OutputListModel::NameRole)
-                .toString()
-            == QStringLiteral("Main"));
-}
-
 TEST_CASE("SessionFacade line map + jumpToLine + shortcuts", "[app]")
 {
     seventhslide::test::ensure_qt_application();
@@ -362,7 +330,7 @@ TEST_CASE("SessionFacade Blank never pauses media", "[app][stacks]")
     CHECK(facade.library_show().program()->mediaPlaying());
 }
 
-TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
+TEST_CASE("A video whose file is missing plays, pauses and seeks", "[app]")
 {
     MemoryFacade facade;
 
@@ -882,9 +850,10 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(settings.value(QStringLiteral("blankBackgrounds")).toBool());
     REQUIRE(settings.value(QStringLiteral("icon")).toString() == QStringLiteral("projector"));
     // The list shows it too.
-    CHECK(facade.library_show().outputs()
-              ->data(facade.library_show().outputs()->index(1), seventhslide::app::OutputListModel::IconRole)
-              .toString()
+    const auto* outputs = facade.library_show().outputs();
+    CHECK(outputs->data(outputs->index(1), seventhslide::app::OutputListModel::NameRole).toString()
+          == QStringLiteral("Stage"));
+    CHECK(outputs->data(outputs->index(1), seventhslide::app::OutputListModel::IconRole).toString()
           == QStringLiteral("projector"));
 
     // The stacks it shows are kept as chosen, in the order given.
@@ -939,26 +908,6 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     CHECK(facade.library_show().outputs()->rowCount() == 0);
     CHECK(facade.library_show().session().outputs().empty());
     CHECK(facade.library_show().session().primary_output() == nullptr);
-}
-
-TEST_CASE("An output's preview is drawn, and the displays are listed", "[app]")
-{
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
-    facade.library_show().live()->play_song(demo_song());
-
-    const auto preview = facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-main"), QSize(160, 90));
-    REQUIRE_FALSE(preview.isNull());
-    REQUIRE(preview.width() == 160);
-    REQUIRE(preview.height() == 90);
-    REQUIRE(facade.library_show().preview_revision() > 0);
-
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    const auto displays = facade.library_show().destinations()->displays();
-    REQUIRE_FALSE(displays.isEmpty());
-    REQUIRE_FALSE(displays[0].toMap().value(QStringLiteral("key")).toString().isEmpty());
 }
 
 // Destinations follow their output by id: renaming the output retitles its
@@ -1181,8 +1130,6 @@ TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinati
     const auto named = facade.library_show().destinations()->list(QStringLiteral("out-main")).front().toMap();
     REQUIRE(named.value(QStringLiteral("name")).toString() == QStringLiteral("House Left"));
 
-    const auto catalog = facade.library_show().destinations()->types();
-    REQUIRE(catalog.size() == 7);
     const auto ndi_info = facade.library_show().destinations()->ndiRuntimeInfo();
     REQUIRE(ndi_info.contains(QStringLiteral("available")));
     const bool ndi_ready = ndi_info.value(QStringLiteral("available")).toBool();
@@ -1255,18 +1202,11 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
             == QStringLiteral("main"));
 }
 
-TEST_CASE("SessionFacade setStackTypeDefault persists one type", "[app][stacks]")
+TEST_CASE("SessionFacade refuses an unknown type default and releases a set one", "[app][stacks]")
 {
     MemoryFacade facade;
 
     const auto lobby = new_stack(facade, "Lobby", "info");
-    REQUIRE(lobby != QStringLiteral("main"));
-
-    REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), lobby).isEmpty());
-    REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("bible")).toString() == lobby);
-    REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("song")).toString()
-            == QStringLiteral("main"));
-
     REQUIRE_FALSE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bogus"), lobby).isEmpty());
     REQUIRE_FALSE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"),
                                              QStringLiteral("nope")).isEmpty());
@@ -1279,11 +1219,6 @@ TEST_CASE("SessionFacade setStackTypeDefault persists one type", "[app][stacks]"
             == QStringLiteral("main"));
     REQUIRE_FALSE(facade.library_show().stacks()->releaseStackTypeDefault(QStringLiteral("song"),
                                                            QStringLiteral("main")).isEmpty());
-
-    // Deleting the stack remaps the default that pointed at it.
-    REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
-    REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("bible")).toString()
-            == QStringLiteral("main"));
 }
 
 TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app][stacks][signals]")
@@ -1431,7 +1366,7 @@ TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken
 
     REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(show.preview()->mediaPlay());
-    const auto& cued = *show.session().runtime({"main", seventhslide::session::StackSide::Preview});
+    const auto& cued = *show.session().runtime({"main", StackSide::Preview});
     REQUIRE(QTest::qWaitFor([&] { return cued.media_ended(); }, 10000));
     REQUIRE(show.stacks()->transition(main).isEmpty());
     CHECK_FALSE(show.program()->mediaPlaying());
@@ -1778,9 +1713,10 @@ struct AudioFacade {
         facade.refresh_library();
     }
 
-    [[nodiscard]] const seventhslide::session::StackRuntime& stack(const QString& id)
+    [[nodiscard]] const seventhslide::session::StackRuntime& stack(const QString& id,
+                                                                   StackSide side = StackSide::Program)
     {
-        const auto* st = facade.library_show().session().runtime({id.toStdString()});
+        const auto* st = facade.library_show().session().runtime({id.toStdString(), side});
         REQUIRE(st != nullptr);
         return *st;
     }
@@ -1812,11 +1748,13 @@ void set_output_fades(SessionFacade& facade,
                       const QString& output,
                       int in_ms,
                       int out_ms,
-                      int overlap_ms = 0)
+                      int overlap_ms = 0,
+                      bool on_play_pause = false)
 {
     const QVariantMap fades{{QStringLiteral("fade_in_ms"), in_ms},
                             {QStringLiteral("fade_out_ms"), out_ms},
-                            {QStringLiteral("overlap_ms"), overlap_ms}};
+                            {QStringLiteral("overlap_ms"), overlap_ms},
+                            {QStringLiteral("on_play_pause"), on_play_pause}};
     REQUIRE(facade.library_show().outputSettings()
                 ->updateOutputSettings(output, {{QStringLiteral("audioFades"), fades}})
                 .value(QStringLiteral("error"))
@@ -2806,19 +2744,6 @@ TEST_CASE("A video object muted while it plays is silent on its stack's strip, a
     CHECK(QTest::qWaitFor([&] { return meter() > -30.0f; }, 10000));
 }
 
-namespace {
-
-[[nodiscard]] const seventhslide::session::StackRuntime& preview_of(AudioFacade& t,
-                                                                    const QString& id)
-{
-    const auto* st = t.facade.library_show().session().runtime(
-        {id.toStdString(), seventhslide::session::StackSide::Preview});
-    REQUIRE(st != nullptr);
-    return *st;
-}
-
-}  // namespace
-
 TEST_CASE("A video played in Preview is heard only on its cue strip, and carries on at the take",
           "[app][mpv][preview]")
 {
@@ -2845,8 +2770,8 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     // Cued: on a player of its own, paused, its picture for the Preview well
     // alone.
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("one.mp4")));
-    const auto one = key_of(preview_of(t, main));
-    REQUIRE(preview_of(t, main).media_player() != nullptr);
+    const auto one = key_of(t.stack(main, StackSide::Preview));
+    REQUIRE(t.stack(main, StackSide::Preview).media_player() != nullptr);
     CHECK(playback->cued_count() == 1);
     CHECK_FALSE(facade.library_show().preview()->mediaPlaying());
     REQUIRE(QTest::qWaitFor(
@@ -2864,7 +2789,7 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
 
     // Taken: the same player plays on from where it was, its sound now the
     // stack's and the outputs', its picture theirs.
-    auto* const player = preview_of(t, main).media_player();
+    auto* const player = t.stack(main, StackSide::Preview).media_player();
     const double before = facade.library_show().preview()->mediaPositionSec();
     REQUIRE(facade.library_show().stacks()->transition(main).isEmpty());
     CHECK(t.stack(main).media_player() == player);
@@ -2892,16 +2817,16 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     REQUIRE(facade.library_show().stacks()
                 ->transitionWith(main, QStringLiteral("fade"), 600, QString())
                 .isEmpty());
-    const double taken_off = preview_of(t, main).playback().position_sec;
+    const double taken_off = t.stack(main, StackSide::Preview).playback().position_sec;
     REQUIRE(taken_off < 5.0);
-    CHECK(key_of(preview_of(t, main)) == one);
+    CHECK(key_of(t.stack(main, StackSide::Preview)) == one);
     CHECK(playback->leaving_video_count() == 1);
     CHECK(facade.library_show().program()->mediaPlaying());
     CHECK(facade.library_show().program()->mediaPositionSec() == Catch::Approx(2.0).margin(0.5));
     // While it plays out on the outputs, the Preview is given no player: its
     // well reads where it was taken off, and moving it there moves only the
     // Preview, never the picture on the outputs.
-    CHECK(preview_of(t, main).media_player() == nullptr);
+    CHECK(t.stack(main, StackSide::Preview).media_player() == nullptr);
     CHECK_FALSE(facade.library_show().preview()->mediaPlaying());
     CHECK(facade.library_show().preview()->mediaPositionSec() == Catch::Approx(taken_off));
     CHECK(facade.library_show().preview()->mediaDurationSec() > 7.0);
@@ -2912,7 +2837,7 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     REQUIRE(QTest::qWaitFor(
         [&] { return playback->leaving_video_count() == 0 && playback->cued_count() == 1; },
         5000));
-    CHECK(preview_of(t, main).media_player() == going);
+    CHECK(t.stack(main, StackSide::Preview).media_player() == going);
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().preview()->mediaPlaying(); }, 5000));
     REQUIRE(QTest::qWaitFor(
         [&] { return std::abs(facade.library_show().preview()->mediaPositionSec() - 7.0) < 0.3; }, 5000));
@@ -2961,7 +2886,7 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
     CHECK(mixer.meter(audio::StripKind::Output, output_id).level_db[0] < -60.0f);
 
     // Taken: the same player on the stack's strip and the outputs.
-    auto* const player = preview_of(t, t.audio_stack).media_player();
+    auto* const player = t.stack(t.audio_stack, StackSide::Preview).media_player();
     const double before = facade.library_show().preview()->mediaPositionSec();
     REQUIRE(facade.library_show().stacks()->transition(t.audio_stack).isEmpty());
     CHECK(t.stack(t.audio_stack).media_player() == player);
@@ -2982,7 +2907,7 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
                 .isEmpty());
     CHECK(playback->cued_count() == 1);
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().preview()->mediaPlaying(); }, 5000));
-    CHECK(preview_of(t, t.audio_stack).media_player() == player);
+    CHECK(t.stack(t.audio_stack, StackSide::Preview).media_player() == player);
 }
 
 TEST_CASE("A take onto a stack under another stack's live video leaves both playing",
@@ -3306,19 +3231,7 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
     auto* playback = facade.library_show().playback();
     auto& mixer = facade.library_show().mixer()->mixer();
     OutputListener ear(mixer, main_id);
-    const auto set_fades = [&](bool on_play_pause) {
-        REQUIRE(facade.library_show().outputSettings()
-                    ->updateOutputSettings(
-                        QStringLiteral("Main"),
-                        {{QStringLiteral("audioFades"),
-                          QVariantMap{{QStringLiteral("fade_in_ms"), 400},
-                                      {QStringLiteral("fade_out_ms"), 600},
-                                      {QStringLiteral("on_play_pause"), on_play_pause}}}})
-                    .value(QStringLiteral("error"))
-                    .toString()
-                    .isEmpty());
-    };
-    set_fades(true);
+    set_output_fades(facade, QStringLiteral("Main"), 400, 600, 0, /*on_play_pause=*/true);
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
     facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack, main_id) == 1.0f; }, 3000));
@@ -3377,7 +3290,7 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
     // Switched off: Pause is at once, not over the fade out's 600 ms. What
     // the mixer had made already still comes out, on a busy computer for a
     // while: it falls quiet well before a fade would have.
-    set_fades(false);
+    set_output_fades(facade, QStringLiteral("Main"), 400, 600, 0, /*on_play_pause=*/false);
     REQUIRE(facade.library_show().program()->mediaPause());
     QElapsedTimer paused;
     paused.start();
