@@ -62,16 +62,6 @@ ServiceBrowser::ServiceBrowser(QObject* parent)
 {
 }
 
-QDate ServiceBrowser::today() const
-{
-    return today_.isValid() ? today_ : QDate::currentDate();
-}
-
-void ServiceBrowser::refresh()
-{
-    rebuild();
-}
-
 void ServiceBrowser::setServices(ServiceListModel* services)
 {
     if (services_ == services) {
@@ -105,15 +95,6 @@ void ServiceBrowser::setSearch(const QString& search)
     }
     search_ = search;
     emit searchChanged();
-    rebuild();
-}
-
-void ServiceBrowser::set_today(const QDate& today)
-{
-    if (today_ == today) {
-        return;
-    }
-    today_ = today;
     rebuild();
 }
 
@@ -160,42 +141,15 @@ QVariant ServiceBrowser::data(const QModelIndex& index, int role) const
         return QVariant::fromValue<qint64>(r.id);
     case NameRole:
         return r.name;
-    case DateRole:
-        return r.date;
-    case TimeRole:
-        return r.time;
     case TimeLabelRole:
         return r.time_label;
-    case TagsRole:
-        return r.tags;
     case IsOpenRole:
         return r.open;
-    case DayLabelRole:
-        return r.day_label;
     case DateLabelRole:
         return r.date_label;
-    case DayIsTodayRole:
-        return r.today;
-    case DayIsPastRole:
-        return r.past;
     default:
         return {};
     }
-}
-
-QVariantMap ServiceBrowser::service(qint64 id) const
-{
-    const auto it = std::ranges::find(rows_, static_cast<std::int64_t>(id), &Row::id);
-    if (it == rows_.end()) {
-        return {};
-    }
-    const QModelIndex at = index(static_cast<int>(it - rows_.begin()));
-    QVariantMap out;
-    const auto names = roleNames();
-    for (auto role = names.cbegin(); role != names.cend(); ++role) {
-        out.insert(QString::fromLatin1(role.value()), data(at, role.key()));
-    }
-    return out;
 }
 
 QHash<int, QByteArray> ServiceBrowser::roleNames() const
@@ -203,15 +157,9 @@ QHash<int, QByteArray> ServiceBrowser::roleNames() const
     return {
         {ServiceIdRole, "serviceId"},
         {NameRole, "name"},
-        {DateRole, "date"},
-        {TimeRole, "time"},
         {TimeLabelRole, "timeLabel"},
-        {TagsRole, "tags"},
         {IsOpenRole, "isOpen"},
-        {DayLabelRole, "dayLabel"},
         {DateLabelRole, "dateLabel"},
-        {DayIsTodayRole, "dayIsToday"},
-        {DayIsPastRole, "dayIsPast"},
     };
 }
 
@@ -230,11 +178,9 @@ void ServiceBrowser::rebuild(Rebuild what)
         return;
     }
     tags_.clear();
-    total_ = 0;
     std::vector<Row> next;
     if (services_) {
         const auto& all = services_->services();
-        total_ = static_cast<int>(all.size());
         for (const auto& t : model::service_tag_counts(all)) {
             tags_.push_back(QVariantMap{{QStringLiteral("name"), QString::fromStdString(t.name)},
                                         {QStringLiteral("count"), t.count}});
@@ -298,24 +244,15 @@ void ServiceBrowser::rebuild(Rebuild what)
 
         const QLocale locale;
         const QString medium_date = medium_date_format(locale);
-        const QDate today = this->today();
         const std::optional<std::int64_t> open = services_->open_service_id();
         for (auto& [s, w, name] : shown) {
             Row r;
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shown holds only services with an id.
             r.id = *s->id;
             r.name = std::move(name);
-            r.date = w.isValid() ? w.date().toString(Qt::ISODate) : QString();
-            r.time = w.isValid() ? w.time().toString(QStringLiteral("HH:mm")) : QString();
             r.time_label = w.isValid() ? locale.toString(w.time(), QLocale::ShortFormat) : QString();
-            for (const auto& t : s->tags) {
-                r.tags.push_back(QString::fromStdString(t));
-            }
             r.open = open && *open == r.id;
-            r.day_label = w.isValid() ? locale.toString(w.date(), QLocale::LongFormat) : tr("No date");
             r.date_label = w.isValid() ? locale.toString(w.date(), medium_date) : QString();
-            r.today = w.isValid() && w.date() == today;
-            r.past = w.isValid() && w.date() < today;
             next.push_back(std::move(r));
         }
     }
