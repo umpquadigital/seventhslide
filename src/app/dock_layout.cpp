@@ -481,12 +481,6 @@ QVariantMap rect_map(const DockState::Rect& r)
 
 }  // namespace
 
-const DockState::Geometry::Place* DockState::Geometry::find(std::string_view id) const
-{
-    const auto it = std::ranges::find(places, id, &Place::id);
-    return it == places.end() ? nullptr : &*it;
-}
-
 DockState DockState::defaults()
 {
     // The Library is a little taller than the Service above it: it holds

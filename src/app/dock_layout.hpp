@@ -125,8 +125,6 @@ struct DockState {
         /// Every leaf shown, the Controller among them.
         std::vector<Place> places;
         std::vector<Line> lines;
-
-        [[nodiscard]] const Place* find(std::string_view id) const;
     };
 
     /// The panels there are, in their default places.
@@ -140,10 +138,6 @@ struct DockState {
     [[nodiscard]] nlohmann::json to_json() const;
 
     [[nodiscard]] const Node* find(std::string_view id) const;
-    /// The tree in short, for tests and logs: a split is "row(...)" or
-    /// "column(...)", a leaf its id with ":hidden" or ":collapsed" after,
-    /// then ":horizontal".
-    [[nodiscard]] std::string describe() const;
 
     /// Move panel ``id`` to ``edge`` of leaf ``target`` (a panel shown, or
     /// the Controller), or of the whole window when ``target`` is empty. It
@@ -166,6 +160,11 @@ struct DockState {
     /// The same panels in the same places, shown, collapsed and horizontal
     /// alike, sizes aside.
     [[nodiscard]] bool same_places(const DockState& other) const;
+
+    // ---- For tests ----------------------------------------------------
+    /// The tree in short: a split is "row(...)" or "column(...)", a leaf its
+    /// id with ":hidden" or ":collapsed" after, then ":horizontal".
+    [[nodiscard]] std::string describe() const;
 };
 
 class DockLayout : public QObject {
