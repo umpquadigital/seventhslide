@@ -171,7 +171,8 @@ struct RundownRow {
     /// or none where it was not on the computer the row came from.
     std::string file;
     /// What else the row holds, as its kind stores it: a video's or audio's
-    /// ``autoplay`` and ``loop``; a web page's name, url, width, height and
+    /// ``autoplay`` and ``loop``, and an audio's fades
+    /// (``model::set_audio_fades``); a web page's name, url, width, height and
     /// zoom; a live source's kind, name and url; a divider's section
     /// (``model::set_section``).
     nlohmann::json data = nlohmann::json::object();
@@ -207,7 +208,8 @@ struct Rundown {
                                                   std::string& refusal);
 
 /// What of ``data`` a row of ``kind`` keeps: a video's or audio's
-/// ``autoplay`` and ``loop`` (booleans); a web page's ``name``, ``url`` (strings),
+/// ``autoplay`` and ``loop`` (booleans), and an audio's fades
+/// (``model::k_audio_fades_key``); a web page's ``name``, ``url`` (strings),
 /// ``width``, ``height`` (integers) and ``zoom``; a live source's ``kind``,
 /// ``name`` and ``url``; a divider's ``advance_ms`` (an integer), ``loop`` and
 /// ``play_next`` (booleans). Nothing for any other kind.

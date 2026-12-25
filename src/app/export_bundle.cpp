@@ -17,7 +17,6 @@
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/action.hpp>
-#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
@@ -322,18 +321,7 @@ private:
             job.notes.push_back(
                 ExportController::tr("The file of “%1” is not on this computer, so the row goes without it.").arg(row_title()));
         }
-        for (const char* key : {"autoplay", "loop"}) {
-            if (const auto it = data.find(key); it != data.end() && it->is_boolean()) {
-                row.data[key] = *it;
-            }
-        }
-        if (row.kind == model::ContentKind::Audio) {
-            if (const auto it = data.find(model::k_audio_fades_key); it != data.end()) {
-                if (auto kept = model::set_audio_fades(*it); !kept.empty()) {
-                    row.data[std::string(model::k_audio_fades_key)] = std::move(kept);
-                }
-            }
-        }
+        row.data = exchange::row_data(row.kind, data);
         return true;
     }
     case model::ContentKind::Web:
