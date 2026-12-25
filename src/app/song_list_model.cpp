@@ -95,11 +95,6 @@ bool contains_whole_numbers(const QString& hay, const QString& needle)
 
 } // namespace
 
-SongListModel::SongListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
 int SongListModel::rowCount(const QModelIndex& parent) const
 {
     if (parent.isValid()) {

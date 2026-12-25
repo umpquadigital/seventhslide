@@ -28,7 +28,7 @@ class ShowBoundItem : public QQuickItem {
     Q_PROPERTY(seventhslide::app::ShowConsole* show READ show WRITE setShow NOTIFY showChanged)
 
 public:
-    explicit ShowBoundItem(QQuickItem* parent = nullptr);
+    using QQuickItem::QQuickItem;
 
     [[nodiscard]] ShowConsole* show() const;
     void setShow(ShowConsole* show);

@@ -6,11 +6,6 @@
 
 namespace seventhslide::app {
 
-LiveSourceItem::LiveSourceItem(QQuickItem* parent)
-    : LiveFrameItem(parent)
-{
-}
-
 void LiveSourceItem::connect_show(ShowConsole& show)
 {
     // A new picture.

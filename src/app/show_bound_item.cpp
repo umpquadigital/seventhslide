@@ -4,11 +4,6 @@
 
 namespace seventhslide::app {
 
-ShowBoundItem::ShowBoundItem(QQuickItem* parent)
-    : QQuickItem(parent)
-{
-}
-
 ShowConsole* ShowBoundItem::show() const
 {
     return link_.get();

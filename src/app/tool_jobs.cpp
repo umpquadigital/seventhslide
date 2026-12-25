@@ -28,11 +28,6 @@ bool ended(ToolJobState state) noexcept
 
 } // namespace
 
-ToolJobs::ToolJobs(QObject* parent)
-    : QObject(parent)
-{
-}
-
 ToolJobs::~ToolJobs()
 {
     for (auto& entry : entries_) {

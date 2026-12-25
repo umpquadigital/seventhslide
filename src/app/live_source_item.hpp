@@ -16,7 +16,7 @@ class LiveSourceItem : public LiveFrameItem {
     QML_ELEMENT
 
 public:
-    explicit LiveSourceItem(QQuickItem* parent = nullptr);
+    using LiveFrameItem::LiveFrameItem;
 
 protected:
     void connect_show(ShowConsole& show) override;

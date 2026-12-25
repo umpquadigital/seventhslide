@@ -59,7 +59,7 @@ class BibleVerseListModel : public QAbstractListModel {
 public:
     enum Roles { VerseNumRole = Qt::UserRole + 1, TextRole };
     Q_ENUM(Roles)
-    explicit BibleVerseListModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
@@ -96,7 +96,7 @@ public:
         ThumbUrlRole
     };
     Q_ENUM(Roles)
-    explicit MediaBrowserModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;

@@ -4,11 +4,6 @@
 
 namespace seventhslide::app {
 
-SessionBoundPaintedItem::SessionBoundPaintedItem(QQuickItem* parent)
-    : QQuickPaintedItem(parent)
-{
-}
-
 SessionFacade* SessionBoundPaintedItem::session() const
 {
     return link_.get();

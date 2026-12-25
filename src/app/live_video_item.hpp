@@ -22,7 +22,7 @@ class LiveVideoItem : public LiveFrameItem {
     QML_ELEMENT
 
 public:
-    explicit LiveVideoItem(QQuickItem* parent = nullptr);
+    using LiveFrameItem::LiveFrameItem;
 
 protected:
     void connect_show(ShowConsole& show) override;

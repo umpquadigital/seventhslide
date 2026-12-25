@@ -48,7 +48,7 @@ public:
         ThumbUrlRole,
     };
 
-    explicit FreeformSlideListModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
@@ -96,7 +96,7 @@ class FreeformFieldListModel : public QAbstractListModel {
     QML_ANONYMOUS
 public:
     enum Roles { NameRole = Qt::UserRole + 1, ValueRole };
-    explicit FreeformFieldListModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
@@ -125,7 +125,7 @@ class CanvasObjectModel : public QAbstractListModel {
     QML_ANONYMOUS
 public:
     enum Roles { ObjectRole = Qt::UserRole + 1 };
-    explicit CanvasObjectModel(QObject* parent = nullptr);
+    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
