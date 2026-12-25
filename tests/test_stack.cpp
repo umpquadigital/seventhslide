@@ -83,7 +83,7 @@ TEST_CASE("resolve_stack_id uses armed then item then type default", "[model][st
             == k_default_stack_id);
 }
 
-TEST_CASE("output_enables_type leaves out what is listed, by the type it plays as",
+TEST_CASE("output_enables_type leaves out the types that are listed",
           "[model][stacks]")
 {
     REQUIRE(output_enables_type({}, "video"));
