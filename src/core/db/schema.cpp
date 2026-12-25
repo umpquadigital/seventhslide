@@ -476,7 +476,8 @@ CREATE TABLE sync_state (
 )
 )SQL");
     // Changes from other computers that wait for what they need: a service
-    // item whose service, or a song a service item names, has not arrived.
+    // item whose service, or a style profile one of whose songs, has not
+    // arrived.
     db.exec(R"SQL(
 CREATE TABLE sync_held (
     record_table TEXT NOT NULL,
@@ -523,9 +524,10 @@ CREATE TABLE sync_media (
                      "ROW.filename");
     }
     mark_changes(db, "font_files", "font_files", "ROW.filename");
-    // A machine by its id; its destinations and sources also by the output's
-    // or program's uid. A program or output deleted takes them with it, and is
-    // gone by the time their triggers run: its own mark covers them.
+    // A machine by its id, a destination by its machine's id and its own; a
+    // route and a source also by their program's uid. A program deleted takes
+    // its routes and sources with it, and is gone by the time their triggers
+    // run: its own mark covers them.
     mark_changes(db, "signage_machines", "signage_machines", "ROW.machine_id");
     mark_changes(db, "signage_destinations", "signage_destinations", "ROW.machine_id || '/' || ROW.destination");
     mark_changes(db, "signage_routes", "signage_routes",
