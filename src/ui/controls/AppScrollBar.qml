@@ -12,10 +12,6 @@ ScrollBar {
     property int contentGap: Style.scrollGap
     /// Flickable bottom/right margin we last wrote (0 if none).
     property int injectedPad: 0
-    /// Cap on the painted thumb as a fraction of the track. Native size is
-    /// used when it is already smaller (long lists). Prevents a slab handle
-    /// when content barely overflows.
-    property real maximumSize: 0.28
     /// Keep a vertical gutter while giving it back would grow the content
     /// into overflow again (16:9 cards, as tall as they are wide). Off for a
     /// view whose content does not grow with its width, where it would only
@@ -34,56 +30,53 @@ ScrollBar {
         const flick = control.flick
         if (!flick)
             return false
-        if (control.orientation === Qt.Vertical)
-            return flick.contentHeight > flick.height + 0.5
-        return flick.contentWidth > flick.width + 0.5
+        return control.vertical ? flick.contentHeight > flick.height + 0.5
+                                : flick.contentWidth > flick.width + 0.5
     }
     // Keep the bar painted while a gutter is reserved (sticky 16:9 lists).
     readonly property bool barShown: overflowing || reservedWidth > 0 || reservedHeight > 0
     policy: barShown ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-    implicitWidth: orientation === Qt.Vertical ? Style.scrollSize : 100
-    implicitHeight: orientation === Qt.Horizontal ? Style.scrollSize : 100
+    implicitWidth: control.vertical ? Style.scrollSize : 100
+    implicitHeight: control.vertical ? 100 : Style.scrollSize
     minimumSize: 0.12
     padding: 2
     // Qt's handle drag uses native size; a capped thumb would fly ahead of
     // the cursor. Pointer mapping is handled below against the painted size.
     interactive: false
 
-    readonly property real visualFrac: Math.min(
-        Math.max(control.size, control.minimumSize), control.maximumSize)
-    readonly property real trackLen: control.orientation === Qt.Vertical
-                                     ? Math.max(1, control.availableHeight)
-                                     : Math.max(1, control.availableWidth)
+    // The painted thumb as a fraction of the track: the native size, up to a
+    // cap, which prevents a slab handle when content barely overflows.
+    readonly property real visualFrac: Math.min(Math.max(control.size, control.minimumSize), 0.28)
+    readonly property real trackLen: Math.max(1, control.vertical ? control.availableHeight
+                                                                  : control.availableWidth)
     readonly property real visualLen: visualFrac * trackLen
+    /// The padding before the track.
+    readonly property real _pad: control.vertical ? control.topPadding : control.leftPadding
 
-    function visualStart() {
+    /// Where the painted thumb starts in ``length``: the track, or Qt's
+    /// handle, which has moved along the track itself.
+    function thumbStart(length) {
         const span = 1 - control.size
-        const travel = Math.max(0, trackLen - visualLen)
-        if (span <= 0)
-            return 0
-        return (control.position / span) * travel
+        return span > 0 ? control.position / span * Math.max(0, length - visualLen) : 0
     }
 
     function setPositionFromPointer(v, grabOffset) {
-        const pad = control.orientation === Qt.Vertical ? control.topPadding
-                                                        : control.leftPadding
         const travel = Math.max(1, trackLen - visualLen)
-        const t = Math.min(1, Math.max(0, (v - pad - grabOffset) / travel))
+        const t = Math.min(1, Math.max(0, (v - _pad - grabOffset) / travel))
         control.position = t * Math.max(0, 1 - control.size)
     }
 
+    /// ``px`` is a whole number, as ``injectedPad`` is.
     function setInjectedPad(flick, px) {
-        px = Math.max(0, Math.round(Number(px) || 0))
         if (!flick)
             return
-        const isVert = control.orientation === Qt.Vertical
-        const current = isVert ? flick.bottomMargin : flick.rightMargin
+        const current = control.vertical ? flick.bottomMargin : flick.rightMargin
         if (current !== 0 && current !== injectedPad)
             return
         if (injectedPad === px && current === px)
             return
         injectedPad = px
-        if (isVert)
+        if (control.vertical)
             flick.bottomMargin = px
         else
             flick.rightMargin = px
@@ -96,24 +89,23 @@ ScrollBar {
         // overflows it, and the bar would show for a moment once it opened.
         if (!control.stickyGutter && (!flick || flick.width <= 0 || flick.height <= 0))
             return
-        const vertical = control.orientation === Qt.Vertical
         const over = control.overflowing
         // Keep the gutter if restoring width would grow 16:9 content back
         // into overflow (card height scales with width). A horizontal one
         // does not feed card height, so it does not stick.
-        if (vertical && !over && control.stickyGutter && reservedWidth > 0
+        if (control.vertical && !over && control.stickyGutter && reservedWidth > 0
                 && flick && flick.width > 0) {
             const extra = reservedWidth * flick.contentHeight / flick.width
             if (flick.contentHeight + extra > flick.height + 0.5) {
-                setInjectedPad(flick, Math.max(
-                    0, flick.height + Style.scrollMinOverflow - flick.contentHeight))
+                setInjectedPad(flick, Math.round(Math.max(
+                    0, flick.height + Style.scrollMinOverflow - flick.contentHeight)))
                 return
             }
         }
         setInjectedPad(flick, 0)
         const space = over ? Style.scrollSize + control.contentGap : 0
-        reservedWidth = vertical ? space : 0
-        reservedHeight = vertical ? 0 : space
+        reservedWidth = control.vertical ? space : 0
+        reservedHeight = control.vertical ? 0 : space
     }
 
     /// Watched by on_FlickExtentChanged: the view or its content resizing
@@ -122,9 +114,8 @@ ScrollBar {
         const flick = control.flick
         if (!flick)
             return 0
-        if (control.orientation === Qt.Vertical)
-            return flick.height + flick.contentHeight
-        return flick.width + flick.contentWidth
+        return control.vertical ? flick.height + flick.contentHeight
+                                : flick.width + flick.contentWidth
     }
 
     // Deferred, and coalesced: reserving the gutter narrows the rows, which
@@ -138,13 +129,10 @@ ScrollBar {
         interval: 0
         onTriggered: control.syncReserved()
     }
-    function scheduleSync() {
-        syncTimer.restart()
-    }
-    onOverflowingChanged: scheduleSync()
-    onFlickChanged: scheduleSync()
-    on_FlickExtentChanged: scheduleSync()
-    onContentGapChanged: scheduleSync()
+    onOverflowingChanged: syncTimer.restart()
+    onFlickChanged: syncTimer.restart()
+    on_FlickExtentChanged: syncTimer.restart()
+    onContentGapChanged: syncTimer.restart()
     Component.onCompleted: syncReserved()
 
     background: Rectangle {
@@ -166,25 +154,10 @@ ScrollBar {
             color: (barDrag.pressed || barDrag.overThumb) ? Style.scrollThumbHover
                                                           : Style.scrollThumb
 
-            width: control.orientation === Qt.Vertical ? parent.width : control.visualLen
-            height: control.orientation === Qt.Vertical ? control.visualLen : parent.height
-
-            x: {
-                if (control.orientation === Qt.Vertical)
-                    return 0
-                const span = 1 - control.size
-                if (span <= 0 || parent.width <= control.visualLen)
-                    return 0
-                return (control.position / span) * (parent.width - control.visualLen)
-            }
-            y: {
-                if (control.orientation === Qt.Horizontal)
-                    return 0
-                const span = 1 - control.size
-                if (span <= 0 || parent.height <= control.visualLen)
-                    return 0
-                return (control.position / span) * (parent.height - control.visualLen)
-            }
+            width: control.vertical ? parent.width : control.visualLen
+            height: control.vertical ? control.visualLen : parent.height
+            x: control.vertical ? 0 : control.thumbStart(parent.width)
+            y: control.vertical ? control.thumbStart(parent.height) : 0
         }
     }
 
@@ -201,25 +174,18 @@ ScrollBar {
         property bool overThumb: false
 
         function pointerPos(mouse) {
-            return control.orientation === Qt.Vertical ? mouse.y : mouse.x
+            return control.vertical ? mouse.y : mouse.x
         }
 
         function thumbContains(v) {
-            const pad = control.orientation === Qt.Vertical ? control.topPadding
-                                                            : control.leftPadding
-            const start = pad + control.visualStart()
+            const start = control._pad + control.thumbStart(control.trackLen)
             return v >= start && v < start + control.visualLen
         }
 
         onPressed: function (mouse) {
             const v = pointerPos(mouse)
-            if (thumbContains(v)) {
-                const pad = control.orientation === Qt.Vertical ? control.topPadding
-                                                                : control.leftPadding
-                grabOffset = v - pad - control.visualStart()
-            } else {
-                grabOffset = control.visualLen / 2
-            }
+            grabOffset = thumbContains(v) ? v - control._pad - control.thumbStart(control.trackLen)
+                                          : control.visualLen / 2
             control.setPositionFromPointer(v, grabOffset)
         }
         onPositionChanged: function (mouse) {
@@ -233,8 +199,6 @@ ScrollBar {
         onCanceled: overThumb = false
         onExited: if (!pressed)
             overThumb = false
-        onEntered: overThumb = thumbContains(
-            control.orientation === Qt.Vertical ? mouseY : mouseX)
-
+        onEntered: overThumb = thumbContains(control.vertical ? mouseY : mouseX)
     }
 }
