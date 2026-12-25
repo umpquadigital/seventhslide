@@ -8,6 +8,7 @@
 // until someone clears the folder by hand.
 
 #include "file_time_string.hpp"
+#include "fixture_files.hpp"
 #include "test_qt_app.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -51,6 +52,8 @@ using namespace seventhslide::app;
 using seventhslide::db::MediaKind;
 using seventhslide::fonts::FontIndex;
 using seventhslide::fonts::FontRegistry;
+using seventhslide::test::copy_video;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::TempDir;
 
 namespace {
@@ -178,7 +181,6 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
     // The thumb is a real JPEG, scaled so its longest edge fits the tier.
     QImage written(QString::fromStdString(dest.string()));
     REQUIRE_FALSE(written.isNull());
-    REQUIRE(std::max(written.width(), written.height()) <= k_media_thumb_tier_md);
     // 800x600 at 320 -> 320x240: aspect is preserved, not letterboxed.
     REQUIRE(written.width() == k_media_thumb_tier_md);
     REQUIRE(written.height() == 240);
@@ -367,12 +369,6 @@ TEST_CASE("The media thumb provider finds a file by the name its address holds",
 
 namespace {
 
-/// One of the solid #3366cc 64x36 test videos.
-fs::path fixture_video(const std::string& name)
-{
-    return fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "video" / name;
-}
-
 /// ``c`` within JPEG / YUV rounding of #3366cc.
 bool near_fixture_blue(const QColor& c)
 {
@@ -387,13 +383,13 @@ TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]
     seventhslide::test::ensure_qt_application();
 
     // Already smaller than the edge asked for: not scaled up.
-    const QImage full = grab_video_frame(fixture_video("solid_3366cc_64x36_20s.mp4"), 512);
+    const QImage full = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36_20s.mp4", 512);
     REQUIRE_FALSE(full.isNull());
     REQUIRE(full.size() == QSize(64, 36));
     REQUIRE(near_fixture_blue(full.pixelColor(32, 18)));
 
     // Scaled so the longest edge fits, shape kept.
-    const QImage small = grab_video_frame(fixture_video("solid_3366cc_64x36.mp4"), 32);
+    const QImage small = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36.mp4", 32);
     REQUIRE(small.size() == QSize(32, 18));
     REQUIRE(near_fixture_blue(small.pixelColor(16, 9)));
 }
@@ -409,7 +405,7 @@ TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]"
         junk << "not a video";
     }
     REQUIRE(grab_video_frame(tmp.path / "junk.mp4", 512).isNull());
-    REQUIRE(grab_video_frame(fixture_video("solid_3366cc_64x36.mp4"), 0).isNull());
+    REQUIRE(grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36.mp4", 0).isNull());
 }
 
 TEST_CASE("video_thumb_path keeps the whole filename apart from image thumbs", "[app][thumbs]")
@@ -435,8 +431,7 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = root / "videos" / "clip.mp4";
-    fs::create_directories(source.parent_path());
-    fs::copy_file(fixture_video("solid_3366cc_64x36_20s.mp4"), source);
+    copy_video("solid_3366cc_64x36_20s.mp4", source);
 
     REQUIRE(ensure_video_thumbs(root, source, "clip.mp4"));
     for (const int tier : k_media_thumb_tiers) {
