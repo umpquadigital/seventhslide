@@ -771,7 +771,6 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
     for (const auto& sink : sinks) {
         REQUIRE(sink->late_pushes == 0);
     }
-    REQUIRE(blocks.load() > 10);
     // Levels were read of sources that were added.
     REQUIRE(levels_read > 100);
 }

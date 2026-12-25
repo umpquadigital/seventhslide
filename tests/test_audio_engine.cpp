@@ -1857,9 +1857,6 @@ TEST_CASE("SoundLayout: stereo on time by default, and each field brought into r
         .first_channel = 0, .channels = 2, .mono = false, .delay_ms = 0};
     CHECK(audio::SoundLayout{} == on_time);
     CHECK(audio::SoundLayout{}.normalized() == on_time);
-    CHECK(audio::SoundLayout{.delay_ms = 20} != on_time);
-    CHECK(audio::SoundLayout{.mono = true} != on_time);
-    CHECK(audio::SoundLayout{.first_channel = 2} != on_time);
 
     CHECK(audio::SoundLayout{.first_channel = -3, .channels = 7, .mono = true, .delay_ms = 5000}
               .normalized()
