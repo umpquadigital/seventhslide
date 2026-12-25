@@ -147,7 +147,8 @@ SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const Axis
                          geom::CanvasSize canvas, bool enabled)
 {
     SnapManyResult out;
-    if (rects.empty()) {
+    if (rects.empty() || std::ranges::any_of(rects, &Rect::locked)) {
+        out.rects = rects;
         return out;
     }
     if (rects.size() == 1) {

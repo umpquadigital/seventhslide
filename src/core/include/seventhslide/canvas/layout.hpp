@@ -66,7 +66,7 @@ struct SnapManyResult {
 
 /// ``rects`` with their union snapped (``snap_rect``), each then kept on
 /// ``canvas``. A move shifts them all alike, a resize scales them with the
-/// union. A move of several, one of them locked, leaves them as they are.
+/// union. With a locked one among them they stay as they are, on no guide.
 [[nodiscard]] SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode,
                                        const AxisTargets& targets, geom::CanvasSize canvas,
                                        bool enabled);
