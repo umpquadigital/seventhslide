@@ -48,6 +48,7 @@ using seventhslide::test::any_staging;
 using seventhslide::test::encoder_listing;
 using seventhslide::test::need_fake_tool;
 using seventhslide::test::wait_for_import;
+using seventhslide::test::wait_for_reply;
 
 namespace {
 
@@ -77,10 +78,17 @@ seventhslide::platform::ToolSearch fake_tools(
                          "echo out_time_us=1000000\necho progress=continue\n"
                          "printf converted > \"$dest\"\necho progress=end\n"
                        : ffmpeg_body));
-    seventhslide::platform::ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = dir.string();
-    return search;
+    return {.path_env = dir.string(), .platform_id = seventhslide::test::tool_platform()};
+}
+
+/// The one file ``result`` says went well.
+std::string one_file(const QVariantMap& result)
+{
+    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const auto names = result.value(QStringLiteral("filenames")).toStringList();
+    REQUIRE(names.size() == 1);
+    return names.front().toStdString();
 }
 
 struct Library {
@@ -94,12 +102,10 @@ struct Library {
         facade.tools()->set_search(fake_tools(dir.path / "bin", ffmpeg_body, encoders));
         const fs::path src = dir.path / "clip.mp4";
         std::ofstream{src} << "source bytes";
-        const auto result = wait_for_import(
+        clip = one_file(wait_for_import(
             *facade.media(),
             facade.media()->import_files(MediaKind::Video,
-                                         {QString::fromStdString(src.string())}, -1));
-        REQUIRE(result.value(QStringLiteral("ok")).toBool());
-        clip = result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+                                         {QString::fromStdString(src.string())}, -1)));
     }
 
     [[nodiscard]] fs::path videos() const { return facade.media_root() / "videos"; }
@@ -108,22 +114,10 @@ struct Library {
                         const QString& name = {})
     {
         auto& convert = *facade.convert();
-        QVariantMap result;
-        qint64 want = 0;
-        bool done = false;
-        const auto c = QObject::connect(&convert, &ConvertController::convertFinished,
-                                        [&](qint64 id, const QVariantMap& r) {
-                                            if (id == want) {
-                                                result = r;
-                                                done = true;
-                                            }
-                                        });
-        want = convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(clip)}, choice,
-                                    folder, replace, name);
-        (void)QTest::qWaitFor([&] { return done; }, 20000);
-        QObject::disconnect(c);
-        REQUIRE(done);
-        return result;
+        return wait_for_reply<QVariantMap>(
+            convert, &ConvertController::convertFinished,
+            convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(clip)}, choice,
+                                 folder, replace, name));
     }
 
     /// Files in the videos folder, staging names included.
@@ -142,14 +136,9 @@ struct Library {
 TEST_CASE("A conversion lands beside its source, titled by what changed", "[app][convert]")
 {
     Library lib;
-    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")},
-                                     {QStringLiteral("height"), 720}},
-                                    false);
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    const auto names = result.value(QStringLiteral("filenames")).toStringList();
-    REQUIRE(names.size() == 1);
-    const std::string made = names.front().toStdString();
+    const std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("webm")},
+                                                   {QStringLiteral("height"), 720}},
+                                                  false));
     CHECK(made.ends_with(".webm"));
     CHECK(made != lib.clip);
 
@@ -181,11 +170,8 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     REQUIRE(media.library(MediaKindQml::Video)->moveItems({QString::fromStdString(lib.clip)}, folder)
                 .isEmpty());
 
-    const auto result =
-        lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true);
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     const std::string made =
-        result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+        one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true));
 
     auto& repo = *media.media_repo();
     // The original is gone: its row and its bytes.
@@ -212,13 +198,9 @@ TEST_CASE("A video made into sound lands in Audio, in the folder given", "[app][
     auto& media = *lib.facade.media();
     const qint64 folder = media.library(MediaKindQml::Audio)->createFolder(QStringLiteral("Sermons"));
     REQUIRE(folder > 0);
-    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("m4a")},
-                                     {QStringLiteral("codec"), QStringLiteral("copy")}},
-                                    false, folder);
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    const std::string made =
-        result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    const std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("m4a")},
+                                                   {QStringLiteral("codec"), QStringLiteral("copy")}},
+                                                  false, folder));
     CHECK(made.ends_with(".m4a"));
     auto& repo = *media.media_repo();
     REQUIRE(repo.get_file(MediaKind::Audio, made).has_value());
@@ -244,18 +226,14 @@ TEST_CASE("Only a file of the same kind can replace the original", "[app][conver
 TEST_CASE("A name given for one file is its title", "[app][convert]")
 {
     Library lib;
-    auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, false, -1,
-                              QStringLiteral("  Sunday / Opener  "));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    std::string made = result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}},
+                                            false, -1, QStringLiteral("  Sunday / Opener  ")));
     CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, made)->title()
           == "Sunday   Opener.webm");
 
     // With Replace original too: the name, not the original's.
-    result = lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")}}, true, -1,
-                         QStringLiteral("Opener"));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    made = result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")}}, true, -1,
+                                QStringLiteral("Opener")));
     CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, made)->title()
           == "Opener.mkv");
 }
@@ -282,13 +260,7 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
     Library lib("for a; do dest=$a; done\nprintf partial > \"$dest\"\n"
                 "echo out_time_us=500000\nsleep 30\n");
     auto& convert = *lib.facade.convert();
-    QVariantMap result;
-    bool done = false;
-    QObject::connect(&convert, &ConvertController::convertFinished,
-                     [&](qint64, const QVariantMap& r) {
-                         result = r;
-                         done = true;
-                     });
+    QSignalSpy finished(&convert, &ConvertController::convertFinished);
     convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(lib.clip)},
                          {{QStringLiteral("format"), QStringLiteral("mkv")}}, -1, false);
     REQUIRE_FALSE(convert.jobs().isEmpty());
@@ -306,7 +278,9 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
     REQUIRE(any_staging(lib.facade, MediaKind::Video));
 
     convert.cancelConversion(job.value(QStringLiteral("id")).toLongLong());
-    REQUIRE(QTest::qWaitFor([&] { return done; }, seventhslide::test::k_tool_wait_ms));
+    REQUIRE(QTest::qWaitFor([&] { return !finished.isEmpty(); },
+                            seventhslide::test::k_tool_wait_ms));
+    const auto result = finished[0][1].toMap();
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("errors")).toStringList().front()
           == QStringLiteral("clip.mp4: Stopped"));
@@ -345,10 +319,8 @@ TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][co
     wait();
     CHECK(convert.missing_encoders() == QStringList{"libopus"});
     // Found elsewhere by the time one is made: asked then.
-    seventhslide::platform::ToolSearch first;
-    first.platform_id = seventhslide::test::tool_platform();
-    first.path_env = (lib.dir.path / "bin").string();
-    lib.facade.tools()->set_search(first);
+    lib.facade.tools()->set_search({.path_env = (lib.dir.path / "bin").string(),
+                                    .platform_id = seventhslide::test::tool_platform()});
     CHECK(lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")},
                        {QStringLiteral("videoCodec"), QStringLiteral("h264")}},
                       false)
@@ -388,9 +360,7 @@ TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][co
     CHECK(convert.missing_encoders().isEmpty());
 
     // None found.
-    seventhslide::platform::ToolSearch nowhere;
-    nowhere.platform_id = "linux";
-    lib.facade.tools()->set_search(nowhere);
+    lib.facade.tools()->set_search({.platform_id = "linux"});
     open();
     CHECK_FALSE(convert.reading_encoders());
     CHECK(convert.encoders_error().contains(QStringLiteral("not found")));
@@ -401,13 +371,9 @@ TEST_CASE("Automatic is made with an encoder ffmpeg has", "[app][convert]")
     // Writes what it was told to as the file.
     Library lib("for a; do dest=$a; done\necho \"$@\" > \"$dest\"\n",
                 answer_encoders(encoder_listing({"libx264", "libx265"})));
-    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("mp4")},
-                                     {QStringLiteral("height"), 720}},
-                                    false);
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    const std::string made =
-        result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    const std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("mp4")},
+                                                   {QStringLiteral("height"), 720}},
+                                                  false));
     std::ifstream in{lib.videos() / made};
     std::string args;
     std::getline(in, args);
@@ -537,9 +503,7 @@ TEST_CASE("Convert refuses what it cannot do, from the event loop", "[app][conve
     CHECK_FALSE(finished[0][1].toMap().value(QStringLiteral("ok")).toBool());
 
     // Without the tools, it says where to look.
-    seventhslide::platform::ToolSearch nowhere;
-    nowhere.platform_id = "linux";
-    lib.facade.tools()->set_search(nowhere);
+    lib.facade.tools()->set_search({.platform_id = "linux"});
     convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(lib.clip)},
                          {{QStringLiteral("format"), QStringLiteral("mkv")}}, -1, false);
     REQUIRE(finished.wait(seventhslide::test::k_tool_wait_ms));
@@ -701,13 +665,9 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
             QString::fromLatin1(encoder)));
     }
 
-    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")},
-                                     {QStringLiteral("height"), 120}},
-                                    false);
-    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
-    const std::string made =
-        result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    const std::string made = one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")},
+                                                   {QStringLiteral("height"), 120}},
+                                                  false));
     CHECK(fs::file_size(lib.videos() / made) > 0);
     CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, made)->title()
           == "clip (120p, MKV).mkv");
