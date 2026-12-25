@@ -25,6 +25,7 @@ using seventhslide::app::sanitize_verse_breaks;
 using seventhslide::app::set_verse_chord;
 using seventhslide::app::split_verse_soft_breaks;
 using seventhslide::app::toggle_verse_format;
+using seventhslide::app::verse_break_selection;
 using seventhslide::app::verse_chord_at;
 using seventhslide::app::verse_chord_marks;
 using seventhslide::app::verse_document_markup;
@@ -500,6 +501,20 @@ TEST_CASE("verse format reads and toggles over the range, the caret, and breaks"
     const QString marked = doc.markup();
     CHECK(marked.contains(QStringLiteral("[---]")));
     CHECK(marked.contains(QStringLiteral("<i>Hello</i>")));
+
+    // A range with no words in it, a slide break's own line or empty lines,
+    // reads as off.
+    int from = 0;
+    int to = 0;
+    verse_break_selection(&doc, doc.findBlockByNumber(1).position(), from, to);
+    REQUIRE(from < to);
+    VerseDoc gap;
+    gap.load(QStringLiteral("Hello\n\n\nWorld"));
+    for (const QString& tag : {b, QStringLiteral("i"), QStringLiteral("u")}) {
+        INFO(tag.toStdString());
+        CHECK_FALSE(verse_has_format(&doc, from, to, tag));
+        CHECK_FALSE(verse_has_format(&gap, 6, 7, tag));
+    }
 }
 
 // A pasted <br> and Shift+Enter put a line separator (U+2028) inside a line,
