@@ -2384,6 +2384,65 @@ TEST_CASE("A flipped box dragged on the stage stays flipped", "[ui][slide-editor
     CHECK(moved.value(QStringLiteral("flip_v")).toBool());
 }
 
+TEST_CASE("A double-click opens a box's words, but not on its handles nor while they are typed in",
+          "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Double click");
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    const auto id = w.selection().value(QStringLiteral("id")).toString();
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 400, 300, 800, 300)).isEmpty());
+    auto* quick = w.exposed();
+    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
+    REQUIRE(canvas != nullptr);
+    const auto typing = [&] { return w.state->property("textEditing").toBool(); };
+    const auto double_click = [&](double x, double y) {
+        const double sc = canvas->width() / 1920.0;
+        const QPointF at = canvas->mapToScene(QPointF(x * sc, y * sc));
+        QTest::mouseDClick(quick, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+        QTest::qWait(0);
+    };
+    const auto end_typing = [&] {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, false)));
+    };
+
+    // Just inside the box, at each handle.
+    for (const QPointF at : std::initializer_list<QPointF>{{404, 304}, {800, 304}, {1196, 304}, {1196, 450},
+                                                           {1196, 596}, {800, 596}, {404, 596}, {404, 450}}) {
+        CAPTURE(at.x(), at.y());
+        double_click(at.x(), at.y());
+        CHECK_FALSE(typing());
+        if (typing()) {
+            end_typing();
+        }
+    }
+    double_click(800, 450);
+    CHECK(typing());
+    end_typing();
+
+    // On its side it reaches above where it was and below: there it opens too.
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 400, 300, 800, 300, 90)).isEmpty());
+    double_click(740, 150);
+    REQUIRE(typing());
+    end_typing();
+
+    // Typed in, the words stay whatever lies over the box there.
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    const auto over = w.selection().value(QStringLiteral("id")).toString();
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(over, 660, 110, 160, 80)).isEmpty());
+    double_click(740, 760);
+    REQUIRE(w.state->property("textEditId").toString() == id);
+    auto* words = w.control("stageTextEdit");
+    REQUIRE(QTest::qWaitFor([&] { return words->property("activeFocus").toBool(); }, 5000));
+    QTest::keyClick(quick, Qt::Key_H);
+    QTest::qWait(0);
+    const auto draft = w.state->property("textEditDraft").toString();
+    REQUIRE_FALSE(draft.isEmpty());
+    double_click(740, 150);
+    CHECK(w.state->property("textEditId").toString() == id);
+    CHECK(w.state->property("textEditDraft").toString() == draft);
+}
+
 TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
 {
     // The stage shows a theme as one picture of the whole design; a move
