@@ -312,7 +312,7 @@ void FreeformLibraryController::prune_own_media(const std::vector<std::string>& 
         freeform::note_own_media(doc, named);
     }
     for (const auto& owner : which) {
-        (void)freeform::remove_unnamed_own_media(root, owner, named);
+        freeform::remove_unnamed_own_media(root, owner, named);
     }
 }
 

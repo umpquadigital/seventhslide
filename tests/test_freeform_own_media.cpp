@@ -323,7 +323,7 @@ TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
     ff::note_own_media(document("library.png", ff::own_media_url(shared)).to_json(), named);
     CHECK(named == std::set<std::string, std::less<>>{kept.place(), shared.place()});
 
-    CHECK(ff::remove_unnamed_own_media(root, k_owner, named) == 1);
+    ff::remove_unnamed_own_media(root, k_owner, named);
     CHECK(fs::exists(ff::own_media_path(root, kept)));
     CHECK(fs::exists(ff::own_media_path(root, shared)));
     CHECK_FALSE(fs::exists(ff::own_media_path(root, dropped)));
@@ -335,7 +335,7 @@ TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
     fs::remove(staging);
     fs::remove(fetching);
     fs::remove(writing);
-    CHECK(ff::remove_unnamed_own_media(root, k_owner, {}) == 2);
+    ff::remove_unnamed_own_media(root, k_owner, {});
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
 }
 
@@ -367,6 +367,6 @@ TEST_CASE("A fill that is not a picture keeps no file of its own", "[freeform][o
     std::set<std::string, std::less<>> named;
     ff::note_own_media(stored, named);
     CHECK(named.empty());
-    CHECK(ff::remove_unnamed_own_media(root, k_owner, named) == 1);
+    ff::remove_unnamed_own_media(root, k_owner, named);
     CHECK_FALSE(fs::exists(ff::own_media_path(root, left)));
 }

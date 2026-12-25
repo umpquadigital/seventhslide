@@ -59,10 +59,9 @@ inline constexpr std::size_t k_max_field_name = 28;
 /// Rewrite every ``{old}`` / ``{-old}`` to ``{new}`` / ``{-new}``, keeping the
 /// hide form per occurrence. An empty ``new_name`` removes the token text. A
 /// cue whose text changes carries each linked box's styling of it, as any
-/// edit of the cue does (``carry_cue_overlays``). Returns the number of
-/// occurrences changed.
-int rewrite_field_token(Document& doc, std::string_view old_name, std::string_view new_name);
-
+/// edit of the cue does (``carry_cue_overlays``). The caller has checked both
+/// names (``is_valid_field_name``).
+void rewrite_field_token(Document& doc, std::string_view old_name, std::string_view new_name);
 
 /// Drop fields whose names could never be a token. Call on Save - unused but
 /// legal fields are the operator's to keep or delete.

@@ -371,13 +371,14 @@ template <auto Field, auto Line>
             read_member<&Object::paragraph, Field>, k_size_range, "expected a size"};
 }
 
-/// One of the shape's adjustment knobs, kept and read in the kind's window.
-template <auto Field>
+/// One of the shape's adjustment knobs: a value as ``ReadValue`` reads it,
+/// kept and shown in the kind's window.
+template <auto Field, auto ReadValue = &pv::number>
 [[nodiscard]] constexpr Property adjust_row(std::string_view name, Range range)
 {
     return {name,
             [](const Property&, Object& o, const json& v) {
-                const auto n = pv::number(v);
+                const auto n = ReadValue(v);
                 if (!n) {
                     return EditResult::fail("expected a number");
                 }
@@ -625,18 +626,7 @@ constexpr std::array k_properties = {
              },
              read_name<&Object::shape_kind>},
     adjust_row<&geom::ShapeAdjust::corner>("shape_corner", k_corner_range),
-    Property{"shape_points",
-             [](const Property&, Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a number of points");
-                 }
-                 auto adjust = o.shape_adjust;
-                 adjust.points = *n;
-                 o.shape_adjust = geom::clamp_adjust(o.shape_kind, adjust);
-                 return EditResult::success();
-             },
-             [](const Seen& s) -> json { return s.adjust.points; }, k_points_range},
+    adjust_row<&geom::ShapeAdjust::points, &pv::whole>("shape_points", k_points_range),
     adjust_row<&geom::ShapeAdjust::inner>("shape_inner", k_inner_range),
     adjust_row<&geom::ShapeAdjust::head>("shape_head", k_head_range),
     adjust_row<&geom::ShapeAdjust::thickness>("shape_thickness", k_thickness_range),

@@ -132,8 +132,8 @@ void note_own_media(const nlohmann::json& doc, std::set<std::string, std::less<>
 
 /// Remove each file of ``owner``'s folder that no document names (``named``,
 /// places as ``note_own_media`` gives them), and the folder once it is empty.
-/// A file an import is still copying is left alone. Returns how many went.
-int remove_unnamed_own_media(const std::filesystem::path& media_root, std::string_view owner,
-                             const std::set<std::string, std::less<>>& named);
+/// A file an import is still copying is left alone.
+void remove_unnamed_own_media(const std::filesystem::path& media_root, std::string_view owner,
+                              const std::set<std::string, std::less<>>& named);
 
 }  // namespace seventhslide::freeform

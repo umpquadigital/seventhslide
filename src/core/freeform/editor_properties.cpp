@@ -1,9 +1,7 @@
-// Editor: the selected object's properties (by the ribbon's names, through
-// object_properties) and text, and the slide's background and transitions.
+// Editor: typed text, and the slide's notes, background, animations and
+// transitions.
 
 #include "seventhslide/freeform/editor.hpp"
-
-#include "seventhslide/freeform/object_properties.hpp"
 
 #include <algorithm>
 #include <utility>

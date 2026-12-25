@@ -4,7 +4,6 @@
 
 #include "seventhslide/freeform/tokens.hpp"
 
-#include <algorithm>
 #include <map>
 #include <string>
 #include <string_view>
@@ -247,13 +246,7 @@ EditResult Editor::split_cue(std::string_view text)
 
 EditResult Editor::delete_cue()
 {
-    const int index = cue_index_;
-    const auto r = edit_cue(freeform::delete_cue);
-    if (r) {
-        cue_index_ = std::min(index, static_cast<int>(doc_.cues.size()) - 1);
-        clamp_view();
-    }
-    return r;
+    return edit_cue(freeform::delete_cue);
 }
 
 bool Editor::can_delete_cue() const noexcept

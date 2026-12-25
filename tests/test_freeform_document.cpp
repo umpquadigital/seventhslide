@@ -893,26 +893,19 @@ TEST_CASE("A field used in both forms is listed once", "[freeform][tokens]")
 TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][tokens]")
 {
     auto doc = doc_with_text("Hi {name}, {name} and {-name}. Not {Name} or {other}.");
-    REQUIRE(rewrite_field_token(doc, "name", "guest") == 3);
+    rewrite_field_token(doc, "name", "guest");
     REQUIRE(doc.decks[0].slides[0].objects[0].text
             == "Hi {guest}, {guest} and {-guest}. Not {Name} or {other}.");
 
     // Stripping removes the token text only - the surrounding punctuation and
     // spacing is the operator's, so it stays exactly as they typed it.
-    REQUIRE(rewrite_field_token(doc, "guest", {}) == 3);
+    rewrite_field_token(doc, "guest", {});
     REQUIRE(doc.decks[0].slides[0].objects[0].text == "Hi ,  and . Not {Name} or {other}.");
 
     // A text that is only the token is left empty.
     auto alone = doc_with_text("{name}{-name}");
-    REQUIRE(rewrite_field_token(alone, "name", {}) == 2);
+    rewrite_field_token(alone, "name", {});
     REQUIRE(alone.decks[0].slides[0].objects[0].text.empty());
-
-    // Illegal names on either side are a no-op, not a partial rewrite.
-    const auto before = doc;
-    REQUIRE(rewrite_field_token(doc, "other", "Bad") == 0);
-    REQUIRE(rewrite_field_token(doc, "Other", "fine") == 0);
-    REQUIRE(doc.decks[0].slides[0].objects[0].text
-            == before.decks[0].slides[0].objects[0].text);
 }
 
 TEST_CASE("A field's token, and a name no field has yet", "[freeform][tokens]")
