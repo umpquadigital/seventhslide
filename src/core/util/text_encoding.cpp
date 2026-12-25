@@ -138,15 +138,14 @@ bool is_printable(std::string_view text, std::size_t most)
 
 std::string decode_text(std::string_view bytes)
 {
-    if (bytes.starts_with("\xEF\xBB\xBF")) {
-        bytes.remove_prefix(3);
-        return is_valid_utf8(bytes) ? std::string(bytes) : from_cp1252(bytes);
-    }
     if (bytes.starts_with("\xFF\xFE")) {
         return from_utf16(bytes.substr(2), false);
     }
     if (bytes.starts_with("\xFE\xFF")) {
         return from_utf16(bytes.substr(2), true);
+    }
+    if (bytes.starts_with("\xEF\xBB\xBF")) {
+        bytes.remove_prefix(3);
     }
     return is_valid_utf8(bytes) ? std::string(bytes) : from_cp1252(bytes);
 }

@@ -77,10 +77,7 @@ namespace {
 std::string portable_file_name(std::string_view title, std::string_view fallback)
 {
     auto name = portable_or_empty(title);
-    if (name.empty()) {
-        name = portable_or_empty(fallback);
-    }
-    return name.empty() ? std::string("Untitled") : name;
+    return name.empty() ? std::string(fallback) : name;
 }
 
 std::string unique_file_name(std::string_view stem,
