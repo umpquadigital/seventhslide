@@ -122,7 +122,6 @@ qt_add_qml_module(seventhslide_ui
         editors/shared/StageBox.qml
         editors/shared/CanvasStage.qml
         settings/AppSettingsDialog.qml
-        settings/BibleTableRow.qml
         controls/TableGroove.qml
         controls/TableHeaderBar.qml
         controls/TableColumnHead.qml
