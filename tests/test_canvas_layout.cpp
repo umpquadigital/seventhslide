@@ -270,3 +270,20 @@ TEST_CASE("snap_many meets the canvas edges with the whole selection", "[canvas]
     CHECK(east.rects[0].x == Approx(100));
     CHECK(east.rects[1].x + east.rects[1].w == Approx(1920));
 }
+
+TEST_CASE("A selection with a locked box in it does not snap", "[canvas][layout]")
+{
+    const auto targets = snap_axis_targets(k_canvas, {}, {});
+    // Six pixels off the canvas's edge, where an unlocked box snaps.
+    Rect locked{"a", 6, 300, 100, 50};
+    locked.locked = true;
+    for (const std::vector<Rect>& rects : {std::vector<Rect>{locked},
+                                           std::vector<Rect>{{"b", 206, 400, 100, 50}, locked}}) {
+        for (const Handle handle : {Handle::Move, Handle::W}) {
+            const auto snapped = snap_many(rects, handle, targets, k_canvas, true);
+            CHECK(snapped.v_guide == -1);
+            CHECK(snapped.h_guide == -1);
+            CHECK(snapped.rects == rects);
+        }
+    }
+}
