@@ -189,17 +189,15 @@ AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
 
 bool AudioDecoder::seek(double position_sec)
 {
-    if (format_ == nullptr || codec_ == nullptr) {
-        return false;
-    }
     position_sec = std::max(0.0, position_sec);
     bool ok = false;
-    if (time_base_ > 0.0) {
+    if (format_ != nullptr && time_base_ > 0.0) {
         const auto ts = static_cast<std::int64_t>(std::llround((position_sec + start_sec_) / time_base_));
         ok = avformat_seek_file(format_.get(), stream_, INT64_MIN, ts, ts, 0) >= 0;
     }
     if (!ok) {
-        // A file that cannot seek starts again and decodes up to the target.
+        // A file that cannot seek, or did not open again at the last seek,
+        // starts again and decodes up to the target.
         if (!open(path_)) {
             return false;
         }

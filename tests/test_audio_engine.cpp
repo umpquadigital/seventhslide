@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mixer_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
@@ -49,6 +50,7 @@ extern "C" {
 
 #if !defined(_WIN32)
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -1223,6 +1225,46 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
         player.unload();
         CHECK(std::chrono::steady_clock::now() - start < 1500ms);
         CHECK_FALSE(player.has_media());
+    }
+}
+
+TEST_CASE("AudioFilePlayer plays a file again that was gone as a seek opened it anew", "[audio][player]")
+{
+    constexpr std::size_t frames = audio::k_sample_rate;
+    const seventhslide::test::TempDir dir;
+    const auto kept = write_ramp_wav(dir.path, "kept.wav", frames);
+    // Read from a pipe, which cannot seek: a seek back opens the file again.
+    const auto path = dir.path / "sound.wav";
+    REQUIRE(::mkfifo(path.c_str(), 0600) == 0);
+    const int writer = ::open(path.c_str(), O_RDWR | O_NONBLOCK);
+    REQUIRE(writer >= 0);
+    const std::jthread feed([writer, bytes = seventhslide::test::file_bytes(kept)](const std::stop_token& stop) {
+        for (std::size_t done = 0; done < bytes.size() && !stop.stop_requested();) {
+            pollfd room{.fd = writer, .events = POLLOUT, .revents = 0};
+            (void)::poll(&room, 1, 10);
+            const auto wrote = ::write(writer, bytes.data() + done, bytes.size() - done);
+            done += static_cast<std::size_t>(std::max<ssize_t>(wrote, 0));
+        }
+        ::close(writer);  // the end of the file
+    });
+
+    audio::AudioFilePlayer player;
+    REQUIRE(player.load(path.string(), false));
+    // Half a second is decoded: the pipe's start is long read.
+    REQUIRE(player.wait_buffered(5s));
+    REQUIRE(player.has_media());
+
+    std::filesystem::remove(path);
+    player.seek(0.0);
+    player.play();
+    REQUIRE(all_are(read_frames(player, k_block), 0.0f));
+
+    std::filesystem::rename(kept, path);
+    player.seek(0.0);
+    player.play();
+    const auto heard = read_frames(player, k_block);
+    for (std::size_t f = 0; f < k_block; ++f) {
+        REQUIRE(heard[f * 2] == ramp_at(f, frames));
     }
 }
 #endif
