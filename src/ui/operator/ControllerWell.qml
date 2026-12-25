@@ -44,6 +44,12 @@ ColumnLayout {
     /// advance scrolls exactly once per move.
     property int lastFollowedCursor: -1
     property double lastFollowedItem: -1
+    // Another side's lines are put in place as they are listed: its next move
+    // is a move, not other content.
+    onViewChanged: {
+        well.lastFollowedCursor = well.view ? well.view.lineCursor : -1
+        well.lastFollowedItem = well.view ? well.view.serviceItemId : -1
+    }
     /// Set by local line/thumb clicks so the follow scroll leaves the list in place.
     property bool skipFollowOnce: false
     /// The side's lines were listed anew (other content, or the same edited)
