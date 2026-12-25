@@ -5,9 +5,10 @@
 // listing shows and what an import brings; what is made is told back on the
 // GUI thread.
 //
-// Jobs run one at a time on a thread of their own. A library that closes
-// cancels its jobs (``cancel``): the one running stops after its file, so
-// nothing writes into an outgoing library's media folder past it.
+// Each file is a job of its own, a few at a time, at a low priority where the
+// system has one (Linux does not). A library that closes cancels its jobs
+// (``cancel``): those running finish their file, so nothing writes into an
+// outgoing library's media folder past them.
 
 #include "open_library.hpp"
 
@@ -37,7 +38,7 @@ class MediaThumbWarmer final : public QObject {
 
 public:
     explicit MediaThumbWarmer(const OpenLibrary& library, QObject* parent = nullptr);
-    /// Cancels, then waits for the job running, so teardown never waits on a
+    /// Cancels, then waits for the jobs running, so teardown never waits on a
     /// backlog.
     ~MediaThumbWarmer() override;
 
@@ -57,9 +58,9 @@ public:
     void forget(const std::string& filename) { queued_.erase(filename); }
     /// Nothing is queued: another library is open. Jobs already queued run.
     void forget_all() { queued_.clear(); }
-    /// Drop queued jobs and stop the running one after its current file, and
-    /// forget what was queued. Call before the media folder they write into
-    /// goes away.
+    /// Drop queued jobs, and forget what was queued. Those running finish
+    /// their file, and tell nothing. Call before the media folder they write
+    /// into goes away.
     void cancel();
 
 signals:
@@ -76,9 +77,9 @@ private:
                                 const std::string& filename, bool own);
 
     const OpenLibrary& library_;
-    /// One job at a time. Each job holds the cancel flag of the batch it was
-    /// queued in by shared_ptr, so the flag outlives this object for as long as
-    /// any job can read it.
+    /// Each job holds the cancel flag of the batch it was queued in by
+    /// shared_ptr, so the flag outlives this object for as long as any job can
+    /// read it.
     QThreadPool pool_;
     std::shared_ptr<std::atomic<bool>> cancelled_ = std::make_shared<std::atomic<bool>>(false);
     /// Images and videos this library has already queued.

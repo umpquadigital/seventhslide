@@ -10,6 +10,7 @@
 #include "file_time_string.hpp"
 #include "fixture_files.hpp"
 #include "test_qt_app.hpp"
+#include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,6 +22,7 @@
 #include "image_lru_cache.hpp"
 #include "media_thumb_cache.hpp"
 #include "media_thumb_provider.hpp"
+#include "media_thumb_warmer.hpp"
 #include "open_library.hpp"
 #include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
@@ -34,8 +36,10 @@
 #include <QString>
 #include <QUrl>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -44,6 +48,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -479,6 +484,42 @@ TEST_CASE("ensure_video_thumbs fails cleanly for a file with no picture", "[app]
     // Nothing written that could later look fresh.
     REQUIRE_FALSE(fs::exists(video_thumb_path(root, "junk.mp4", k_media_thumb_tier_sm)));
     REQUIRE_FALSE(ensure_video_thumbs(root, root / "videos" / "gone.mp4", "gone.mp4"));
+}
+
+TEST_CASE("A canceled batch of thumbnails starts no more files, and the next batch runs",
+          "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    TempDir tmp;
+    const fs::path root = tmp.path / "media";
+    // Large enough that they are not all made before the cancel.
+    constexpr int k_images = 24;
+    std::vector<std::string> names;
+    for (int i = 0; i < k_images; ++i) {
+        names.push_back("old_" + std::to_string(i) + ".png");
+        write_source_image(root / "images", names.back(), 1600, 1600);
+    }
+    write_source_image(root / "images", "new.png", 80, 60);
+    const auto made = [&] {
+        return std::ranges::count_if(names, [&](const std::string& name) {
+            return fs::exists(media_thumb_path(root, name, k_media_thumb_tier_lg));
+        });
+    };
+
+    OpenLibrary library;
+    library.set_media_root(root);
+    std::ptrdiff_t before = 0;
+    {
+        MediaThumbWarmer warmer(library);
+        warmer.warm(MediaKind::Image, names);
+        warmer.cancel();
+        before = made();
+        warmer.warm(MediaKind::Image, {"new.png"});
+        REQUIRE(seventhslide::test::wait_until(
+            [&] { return fs::exists(media_thumb_path(root, "new.png", k_media_thumb_tier_lg)); }));
+    }
+    // At most four were being made, a thread each.
+    CHECK(made() <= before + 4);
 }
 
 // --- freeform stamps -----------------------------------------------------
