@@ -266,9 +266,7 @@ Item {
                         tags: root.edit && dialog.isTheme ? root.edit.theme.tags : []
                         onAdded: function (text) { dialog.setTags(root.edit.theme.tags.concat([text])) }
                         onRemoved: function (index) {
-                            const next = root.edit.theme.tags.slice()
-                            next.splice(index, 1)
-                            dialog.setTags(next)
+                            dialog.setTags(root.edit.theme.tags.filter((tag, i) => i !== index))
                         }
                     }
                     RibbonButton {

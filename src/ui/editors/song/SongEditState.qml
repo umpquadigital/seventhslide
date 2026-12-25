@@ -300,11 +300,7 @@ QtObject {
     }
 
     function removeTopic(index) {
-        if (index < 0 || index >= state.topics.length)
-            return
-        const next = state.topics.slice()
-        next.splice(index, 1)
-        state.topics = next
+        state.topics = state.topics.filter((topic, i) => i !== index)
     }
 
     function loadThemeMap(data) {
