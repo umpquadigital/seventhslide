@@ -30,6 +30,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 
 namespace {
@@ -39,11 +40,7 @@ constexpr const char* k_lyrics =
 
 std::int64_t add_library_song(SessionFacade& facade, const char* title)
 {
-    seventhslide::model::Song song;
-    song.title = title;
-    song.lyrics = k_lyrics;
-    song.verse_order = "v1 v2";
-    return facade.song_repo()->insert(song);
+    return insert_song(facade, title, k_lyrics, "v1 v2");
 }
 
 qint64 item_id_at(SessionFacade& facade, int row)

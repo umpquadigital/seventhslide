@@ -64,6 +64,7 @@
 using seventhslide::test::DiskFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::app::MediaBrowserModel;
@@ -215,10 +216,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     BuiltFacade facade(dir.path);
     const Library& lib = facade.lib;
     // Not in the service, so it can be deleted.
-    seventhslide::model::Song spare;
-    spare.title = "Echo";
-    spare.lyrics = "[V1]\nLine";
-    const auto echo = facade.song_repo()->insert(spare);
+    const auto echo = insert_song(facade, "Echo", "[V1]\nLine", "");
     facade.refresh_library();
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");

@@ -591,11 +591,8 @@ TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app]
     REQUIRE(fs::exists(data_dir / "libraries" / "default" / "seventhslide.db"));
     REQUIRE_FALSE(fs::exists(data_dir / "seventhslide.db"));
 
-    Song sunday;
-    sunday.title = "Sunday Only";
-    sunday.lyrics = "[V1]\nline";
     REQUIRE(facade.song_repo() != nullptr);
-    (void)facade.song_repo()->insert(sunday);
+    (void)insert_song(facade, "Sunday Only", "[V1]\nline", "");
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->songs()->rowCount() == 1);
 

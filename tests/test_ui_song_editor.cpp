@@ -48,6 +48,7 @@ using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
+using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
@@ -101,11 +102,7 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -233,11 +230,8 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Numbers";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
-    song.verse_order = "v1 v2 c1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Numbers",
+                                "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus", "v1 v2 c1");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -297,12 +291,9 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Three Verses";
-    song.lyrics = "---[Verse:1]---\nAmazing grace\n---[Verse:2]---\nHow sweet the sound\n"
-                  "---[Verse:3]---\nThat saved a wretch";
-    song.verse_order = "v1 v2 v3";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Three Verses",
+                                "---[Verse:1]---\nAmazing grace\n---[Verse:2]---\nHow sweet the sound\n"
+                                "---[Verse:3]---\nThat saved a wretch", "v1 v2 v3");
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
@@ -491,10 +482,7 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Picks";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Picks", "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus", "");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -631,11 +619,8 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Places";
-    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
-    song.verse_order = "v1 c1 v1 T1 c1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Places",
+                                "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus", "v1 c1 v1 T1 c1");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -785,10 +770,7 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Chords";
-    song.lyrics = "---[Verse:1]---\nAmazing grace";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Chords", "---[Verse:1]---\nAmazing grace", "");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -835,10 +817,7 @@ TEST_CASE("The song editor's verse picker is worked by the mouse and from the ke
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Verses";
-    song.lyrics = "---[Verse:1]---\nAmazing grace";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Verses", "---[Verse:1]---\nAmazing grace", "");
 
     OperatorUi ui(facade);
     const auto editor = ui.open_song(id);
@@ -858,11 +837,7 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Plain";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Plain", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -894,11 +869,7 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Plain";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Plain", "---[Verse:1]---\nOne");
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
     OperatorUi ui(facade);
@@ -1461,11 +1432,8 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "No key";
-    song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "No key",
+                                "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -1685,11 +1653,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Rename";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Rename", "---[Verse:1]---\nOne");
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
@@ -1726,11 +1690,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Unchanged";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Unchanged", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -1764,11 +1724,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Keys";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Keys", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -1888,11 +1844,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Typing";
-    song.lyrics = "---[Verse:1]---\nOne";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Typing", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -1932,11 +1884,7 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
     const QString output = QString::fromStdString(facade.library_show().session().outputs().front().id);
     const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
@@ -1985,11 +1933,8 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "---[Verse:1]---\nAmazing grace\n---[Chorus:1]---\nMy chains are gone";
-    song.verse_order = "v1 c1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Amazing Grace",
+                                "---[Verse:1]---\nAmazing grace\n---[Chorus:1]---\nMy chains are gone", "v1 c1");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -2035,11 +1980,8 @@ TEST_CASE("The song editor shows the verses that play", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Sections";
-    song.lyrics = "---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n---[Chorus:1]---\nThree";
-    song.verse_order = "v1 c1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Sections",
+                                "---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n---[Chorus:1]---\nThree", "v1 c1");
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);

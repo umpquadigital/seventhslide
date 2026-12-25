@@ -28,7 +28,7 @@
 #include "profile_controller.hpp"
 #include "sample_library.hpp"
 #include "stack_controller.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "wav_fixture.hpp"
 
@@ -36,7 +36,6 @@
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/sync/now_utc.hpp>
@@ -56,6 +55,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::insert_song;
 
 namespace {
 
@@ -79,13 +79,9 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     seventhslide::db::BibleRepository(*facade.open_library().database()).note_bundled_taken();
 
     for (int i = 1; i <= extra_songs; ++i) {
-        seventhslide::model::Song song;
         char title[16];
         std::snprintf(title, sizeof title, "Hymn %03d", i);
-        song.title = title;
-        song.lyrics = "[V1]\nOne line";
-        song.verse_order = "v1";
-        REQUIRE(facade.song_repo()->insert(song) > 0);
+        REQUIRE(insert_song(facade, title, "[V1]\nOne line") > 0);
     }
 
     // Media to play: the sample's cannot be read, but for one short video.
