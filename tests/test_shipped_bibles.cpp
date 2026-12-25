@@ -14,6 +14,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 
+#include <QDir>
 #include <QElapsedTimer>
 #include <QString>
 #include <QTest>
@@ -38,7 +39,6 @@
 using seventhslide::app::ILibrarySwitcher;
 using seventhslide::app::read_shipped_bibles;
 using seventhslide::app::SessionFacade;
-using seventhslide::app::shipped_bible_abbreviations;
 using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
@@ -194,9 +194,10 @@ struct Held {
 TEST_CASE("Every shipped Bible reads in full, named for its abbreviation", "[bible][app]")
 {
     const auto dir = source_bibles_dir();
-    CHECK(shipped_bible_abbreviations(dir) == std::vector<std::string>{"ASV", "BSB", "KJV"});
     const auto bibles = read_shipped_bibles(dir);
     REQUIRE(bibles.size() == 3);
+    // None is left out for not reading.
+    CHECK(QDir(dir).entryList({QStringLiteral("*.xml")}, QDir::Files).size() == 3);
     const std::vector<std::pair<std::string, std::string>> names{
         {"ASV", "American Standard Version"},
         {"BSB", "Berean Standard Bible"},
