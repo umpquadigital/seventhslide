@@ -390,7 +390,7 @@
     </message>
 </context>
 <context>
-    <name>SettingsStacksPanel</name>
+    <name>SettingsStackDetails</name>
     <message numerus="yes">
         <source>%n item type(s)</source>
         <translation>

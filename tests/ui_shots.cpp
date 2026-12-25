@@ -2609,16 +2609,7 @@ std::vector<Scene> settings_scenes()
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"),
                          "selectedStackId", id);
                      Shooter::settle(*ui.window());
-                     call(drawn_component(dialog, "IconPickerCell"), "clicked");
-                 }});
-
-    // A stack's icon under the pointer: the cell's fill, its glyph brighter.
-    s.push_back({"settings_stacks_icon_hover", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = open_settings(ui, "stacks");
-                     Shooter::settle(*ui.window());
-                     QQuickItem* cell = drawn_component(dialog, "IconPickerCell");
-                     REQUIRE(cell != nullptr);
-                     QTest::mouseMove(ui.window(), seventhslide::test::centre_of(cell));
+                     call(drawn_component(dialog, "IconPickerButton"), "clicked");
                  }});
 
     // A stack's Default reception checklist, open: on the fallback stack, what it has
@@ -2627,6 +2618,20 @@ std::vector<Scene> settings_scenes()
                      QObject* dialog = open_settings(ui, "stacks");
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "ChecklistField"), "clicked");
+                 }});
+
+    // More stacks than the stage has room for: it scrolls, one in the middle
+    // picked and those in front of it thinned.
+    s.push_back({"settings_stacks_many", [](F& facade, OperatorUi& ui, const L&) {
+                     auto* stacks = facade.library_show().stacks();
+                     for (const char* name : {"Lyrics", "Lower Thirds", "Logo", "Announcements for the week",
+                                              "Clock", "Alerts", "Captions", "Web"}) {
+                         REQUIRE(stacks->addStack(QString::fromLatin1(name), QStringLiteral("layers"))
+                                     .isEmpty());
+                     }
+                     open_settings(ui, "stacks");
+                     set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"), "selectedStackId",
+                         stacks->stacks().at(4).toMap().value(QStringLiteral("id")));
                  }});
     return s;
 }

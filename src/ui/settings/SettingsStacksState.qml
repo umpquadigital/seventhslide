@@ -48,6 +48,11 @@ QtObject {
         return state.stackRows.findIndex(row => row.id === id)
     }
 
+    /// Stack ``id``'s entry in ``stackRows``, or null.
+    function stackRow(id) {
+        return state.stackRows.find(row => row.id === id) ?? null
+    }
+
     function stackName(id) {
         const i = state.stackDisplayIndex(id)
         return i >= 0 ? String(state.stackRows[i].name || id) : ""
@@ -57,6 +62,42 @@ QtObject {
     function receivedKeys(stackId) {
         const td = state.typeDefaults || {}
         return state.stackTypeItems.filter(item => td[item.key] === stackId).map(item => item.key)
+    }
+
+    /// The glyphs of the types that play on ``stackId``.
+    function receivedGlyphs(stackId) {
+        const td = state.typeDefaults || {}
+        return state.stackTypeItems.filter(item => td[item.key] === stackId).map(item => item.icon)
+    }
+
+    /// Which of Style's stack colors each stack has, by id: given as a stack
+    /// is first seen, back to front, and its own from then on, wherever it is
+    /// moved. A new one takes the first color no other listed stack has.
+    property var colorIndices: ({})
+    function giveColors() {
+        const next = {}
+        const taken = new Set()
+        for (const row of state.stackRows) {
+            if (state.colorIndices[row.id] !== undefined) {
+                next[row.id] = state.colorIndices[row.id]
+                taken.add(next[row.id])
+            }
+        }
+        const colors = Style.stackColors.length
+        for (const row of state.stackRows.slice().reverse()) {
+            if (next[row.id] !== undefined)
+                continue
+            let at = 0
+            while (at < colors && taken.has(at))
+                ++at
+            next[row.id] = at < colors ? at : Object.keys(next).length % colors
+            taken.add(next[row.id])
+        }
+        state.colorIndices = next
+    }
+    onStackRowsChanged: state.giveColors()
+    function stackColor(id) {
+        return Style.stackColors[state.colorIndices[id] ?? 0]
     }
 
     /// The Receives checklist for ``stackId``: { id, label, glyph, locked }
@@ -95,17 +136,19 @@ QtObject {
         state.selectedStackId = id
     }
 
+    /// Add a stack in front and pick it. Whether it was added.
     function addNewStack() {
         if (!state.show)
-            return
+            return false
         const err = state.show.stacks.addStack(qsTr("Stack"), "layers")
         state.reported(err)
         if (err.length)
-            return
+            return false
         // add_stack puts the new stack in front: the top row here. Pick it.
         const rows = state.stackRows
         if (rows.length)
             state.selectedStackId = rows[0].id
+        return true
     }
 
     /// Name stack ``id`` ``value``, when it is a change.
@@ -174,13 +217,19 @@ QtObject {
         return Reorder.canStep(state.stackDisplayIndex(id), state.stackRows.length, step)
     }
 
-    /// Move stack ``id`` ``step`` rows (-1 up, 1 down). Core wants the
-    /// reversed (back-to-front) id list.
+    /// Move stack ``id`` ``step`` rows (-1 up, 1 down).
     function moveStack(id, step) {
-        if (!state.show || !state.canMoveStack(id, step))
-            return
+        if (state.canMoveStack(id, step))
+            state.moveStackTo(id, state.stackDisplayIndex(id) + step)
+    }
+
+    /// Move stack ``id`` to row ``to``. Core wants the reversed
+    /// (back-to-front) id list.
+    function moveStackTo(id, to) {
         const from = state.stackDisplayIndex(id)
-        const rows = Reorder.moved(state.stackRows, from, from + step)
+        if (!state.show || from < 0 || to < 0 || to >= state.stackRows.length || to === from)
+            return
+        const rows = Reorder.moved(state.stackRows, from, to)
         state.reported(state.show.stacks.reorderStacks(rows.map(row => row.id).reverse()))
     }
 }

@@ -469,15 +469,15 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     const auto toggle = [sheet] { return visible_named(sheet, QStringLiteral("stackPreview")); };
     REQUIRE(toggle() != nullptr);
     CHECK_FALSE(toggle()->property("checked").toBool());
-    click(ui.window(), centre_of(toggle()));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(toggle() != nullptr);
     CHECK(toggle()->property("checked").toBool());
 
     // Nothing cued: off at once.
-    click(ui.window(), centre_of(toggle()));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     CHECK(facade.library_show().session().preview_stack_ids().empty());
-    click(ui.window(), centre_of(toggle()));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     REQUIRE(facade.library_show().session().preview_stack_ids().contains(main));
 
     // Something cued: asked first, and nothing goes until the operator says
@@ -490,7 +490,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
     QObject* confirm = dialog_titled(dialog, QStringLiteral("Turn Preview off"));
     REQUIRE(confirm != nullptr);
-    click(ui.window(), centre_of(toggle()));
+    click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
     CHECK(confirm->property("open").toBool());
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));

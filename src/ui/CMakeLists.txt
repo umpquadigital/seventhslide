@@ -227,7 +227,6 @@ qt_add_qml_module(seventhslide_ui
         controls/RoundedImage.qml
         controls/RowKeys.qml
         controls/IconPickerButton.qml
-        controls/IconPickerCell.qml
         controls/IconGridMenu.qml
         controls/Avatar.qml
         controls/BadgeText.qml
@@ -284,6 +283,8 @@ qt_add_qml_module(seventhslide_ui
         settings/SettingsOutputsState.qml
         settings/SettingsLibraryState.qml
         settings/SettingsStacksPanel.qml
+        settings/SettingsStackStage.qml
+        settings/SettingsStackDetails.qml
         settings/SettingsRemotePanel.qml
         settings/SettingsRemoteState.qml
         settings/SettingsSyncPanel.qml

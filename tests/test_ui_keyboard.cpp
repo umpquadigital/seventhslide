@@ -127,7 +127,7 @@ Window {
     Column {
         Ui.AppButton { objectName: "first"; label: "First" }
         Ui.AppButton { objectName: "off"; label: "Off"; enabled: false }
-        Ui.IconPickerCell { objectName: "icons"; icons: ["music"]; current: "music" }
+        Ui.IconPickerButton { objectName: "icons"; icons: ["music"]; current: "music" }
         Ui.AppButton { objectName: "last"; label: "Last"; primary: true }
     }
 }

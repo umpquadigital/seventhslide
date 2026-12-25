@@ -4,263 +4,112 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Stacks page of Settings, laid out as Bibles is: a dark well holding a table
-// of the stacks front to back, Order, Icon, Name, Default reception, P/P
-// (whether it has a Preview) and, for a signage program, Loop, and over it
-// arrows that move the picked stack up
-// and down, then Delete and New. Each row leads with its place (1 in front); a
-// double click on the name edits it in place, and its icon, what it receives
-// and whether it has a Preview are set in their cells. Its state and actions
-// live on SettingsStacksState; the confirms are the dialog's.
-Item {
+// Stacks page of Settings: the stacks across the top as layers, one over the
+// next as the screens show them (SettingsStackStage), in a well under the
+// arrows that move the one picked, Delete and New; and below, the settings of
+// the one picked (SettingsStackDetails). Its state and actions live on
+// SettingsStacksState; the confirms are the dialog's.
+ScrollPage {
     id: panel
 
     required property SettingsStacksState dialog
     /// ``dialog.show``, typed, so calls on it are checked.
     readonly property ShowConsole show: panel.dialog.show
-    /// The stack whose name is open for editing, or "".
-    property string editingId: ""
-    /// The columns but Order and Name, header and rows alike, padding and all.
-    readonly property int receivesW: 175
-    readonly property int iconW: Style.iconColumnW
-    readonly property int previewW: 72
-    readonly property int loopW: 72
     /// The show's stacks each have a Loop (a signage program's).
     readonly property bool loopsKept: !!panel.show && panel.show.stacks.loopsKept
 
-    /// Close the name open, keeping ``text`` when ``keep``. Kept a moment
-    /// later: the list rebuilding its rows closes an edit, and a rename then
-    /// would change the list in the middle of that.
-    function endEdit(keep, text) {
-        const id = panel.editingId
-        if (!id.length)
-            return
-        panel.editingId = ""
-        if (keep)
-            Qt.callLater(panel.dialog.renameStack, id, text)
-    }
+    interactive: !stage.dragId.length
+    stickyGutter: false
 
-    /// Move the stack picked ``step`` rows (-1 up, 1 down), keeping it in view.
+    /// What the page has left for the well with the rest of it in view.
+    readonly property real _wellRoom: height - bleedTop - bleedBottom - header.implicitHeight
+                                      - tools.height - gap.height - details.implicitHeight
+
+    /// Move the stack picked ``step`` places (-1 forward, 1 back), keeping it
+    /// in view.
     function moveShown(step) {
         const id = panel.dialog.shownStackId
         panel.dialog.moveStack(id, step)
-        stackList.positionViewAtIndex(panel.dialog.stackDisplayIndex(id), ListView.Contain)
+        stage.show(id)
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 14
+    PageHeader {
+        id: header
+        width: panel.columnWidth
+        title: qsTr("Stacks")
+        text: qsTr("A higher stack shows over the ones beneath it. Drag a stack to move it.")
+    }
 
-        PageHeader {
-            Layout.fillWidth: true
-            title: qsTr("Stacks")
-            text: qsTr("Stacks let more than one thing show on a screen at the same time. Stacks "
-                       + "higher in the list show in front of the ones below them.")
+    // Forward and back for the stack picked, then Delete and New, over the well.
+    RowLayout {
+        id: tools
+        width: panel.columnWidth
+        height: 14 + Style.controlH + 10
+        spacing: 6
+
+        AppButton {
+            objectName: "stackMoveUp"
+            hint: qsTr("Move forward")
+            size: "control"
+            iconSource: Icons.url("up", ink)
+            enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
+            onClicked: panel.moveShown(-1)
         }
-
-        // Up and Down for the stack picked, then Delete and New, over the well.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            AppButton {
-                objectName: "stackMoveUp"
-                hint: qsTr("Move up")
-                size: "control"
-                iconSource: Icons.url("up", ink)
-                enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
-                onClicked: panel.moveShown(-1)
-            }
-            AppButton {
-                objectName: "stackMoveDown"
-                hint: qsTr("Move down")
-                size: "control"
-                iconSource: Icons.url("down", ink)
-                enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
-                onClicked: panel.moveShown(1)
-            }
-            Item { Layout.fillWidth: true }
-            AppButton {
-                hint: qsTr("Delete")
-                size: "control"
-                iconSource: Icons.url("trash", ink)
-                enabled: panel.dialog.stackRows.length > 1 && panel.dialog.shownStackId.length > 0
-                onClicked: panel.dialog.beginDeleteStack(panel.dialog.shownStackId)
-            }
-            AppButton {
-                size: "control"
-                primary: true
-                label: qsTr("New")
-                iconSource: Icons.url("plus", ink)
-                enabled: !!panel.show
-                onClicked: panel.dialog.addNewStack()
+        AppButton {
+            objectName: "stackMoveDown"
+            hint: qsTr("Move back")
+            size: "control"
+            iconSource: Icons.url("down", ink)
+            enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
+            onClicked: panel.moveShown(1)
+        }
+        Item { Layout.fillWidth: true }
+        AppButton {
+            objectName: "stackDelete"
+            hint: qsTr("Delete")
+            size: "control"
+            iconSource: Icons.url("trash", ink)
+            enabled: panel.dialog.stackRows.length > 1 && panel.dialog.shownStackId.length > 0
+            onClicked: panel.dialog.beginDeleteStack(panel.dialog.shownStackId)
+        }
+        AppButton {
+            objectName: "stackNew"
+            size: "control"
+            primary: true
+            label: qsTr("New")
+            iconSource: Icons.url("plus", ink)
+            enabled: !!panel.show
+            onClicked: {
+                if (panel.dialog.addNewStack())
+                    details.editName()
             }
         }
+    }
+    ListWell {
+        width: panel.columnWidth
+        // All the page has room for, and more when that would hide some of
+        // the stacks: then the page scrolls a little, and past ``most`` the
+        // stacks do too.
+        readonly property int most: 236
+        height: Math.floor(Math.max(panel._wellRoom, Math.min(most, stage.wholeH + 2 * edge)))
 
-        ListWell {
+        SettingsStackStage {
+            id: stage
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: -4
-
-            WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                showHeader: false
-
-                TableHeaderBar {
-                    rightInset: Style.scrollGutter(stackList)
-
-                    // The places' column; the rows' inset from the well's
-                    // edge with it, so the grooves line up.
-                    TableColumnHead {
-                        Layout.preferredWidth: Style.orderColumnW + stackList.leftMargin
-                        label: qsTr("Order")
-                    }
-                    TableGroove {}
-                    TableColumnHead {
-                        Layout.preferredWidth: panel.iconW
-                        label: qsTr("Icon")
-                    }
-                    TableGroove {}
-                    TableColumnHead {
-                        Layout.fillWidth: true
-                        label: qsTr("Name")
-                    }
-                    TableGroove {}
-                    TableColumnHead {
-                        Layout.preferredWidth: panel.receivesW
-                        label: qsTr("Default reception")
-                    }
-                    TableGroove {}
-                    TableColumnHead {
-                        Layout.preferredWidth: panel.previewW + 6
-                        label: qsTr("P/P")
-                    }
-                    TableGroove { visible: panel.loopsKept }
-                    TableColumnHead {
-                        visible: panel.loopsKept
-                        Layout.preferredWidth: panel.loopW + 6
-                        label: qsTr("Loop")
-                    }
-                }
-
-                WellList {
-                    id: stackList
-                    model: panel.dialog.stackRows
-
-                    delegate: TableRow {
-                        id: stack
-                        required property int index
-                        required property var modelData
-                        readonly property string stackId: stack.modelData.id
-
-                        implicitHeight: Style.groupRowH
-                        selected: panel.dialog.shownStackId === stack.stackId
-                        onClicked: panel.dialog.selectStack(stack.stackId)
-                        onDoubleClicked: function (x) {
-                            if (x >= nameCell.x && x < nameCell.x + nameCell.width) {
-                                panel.dialog.selectStack(stack.stackId)
-                                panel.editingId = stack.stackId
-                            }
-                        }
-
-                        // Its place, front to back, a column of its own.
-                        TableTextCell {
-                            Layout.preferredWidth: Style.orderColumnW
-                            text: qsTr("#%1").arg(stack.index + 1)
-                            ink: Style.textSoft
-                            centered: true
-                        }
-                        TableGroove {}
-                        // Its icon.
-                        Item {
-                            Layout.preferredWidth: panel.iconW
-                            Layout.fillHeight: true
-                            IconPickerCell {
-                                anchors.fill: parent
-                                anchors.margins: 5
-                                accessibleName: qsTr("%1, icon").arg(stack.rowLabel)
-                                icons: panel.show ? panel.show.stacks.iconIds() : []
-                                current: stack.modelData.icon
-                                onPicked: function (id) {
-                                    panel.dialog.selectStack(stack.stackId)
-                                    panel.dialog.setStackIcon(stack.stackId, id)
-                                }
-                            }
-                        }
-                        TableGroove {}
-                        TableTextCell {
-                            id: nameCell
-                            Layout.fillWidth: true
-                            text: stack.modelData.name || stack.stackId
-                            open: panel.editingId === stack.stackId
-                            ink: Style.textBright
-                            bold: true
-                            onCommitted: function (text) { panel.endEdit(true, text) }
-                            onCanceled: panel.endEdit(false, "")
-                        }
-                        TableGroove {}
-                        Item {
-                            Layout.preferredWidth: panel.receivesW
-                            Layout.fillHeight: true
-                            ChecklistField {
-                                id: receivesField
-                                accessibleName: qsTr("%1, default reception").arg(stack.rowLabel)
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                anchors.verticalCenter: parent.verticalCenter
-                                manyText: qsTr("%n item type(s)", "", receivesField.checkedCount)
-                                model: panel.dialog.receivesModel(stack.stackId).map(function (item) {
-                                    item.icon = Icons.url(item.glyph, Style.iconIdle, 2)
-                                    return item
-                                })
-                                checkedIds: panel.dialog.receivedKeys(stack.stackId)
-                                onToggled: function (key) {
-                                    panel.dialog.selectStack(stack.stackId)
-                                    panel.dialog.toggleReceives(stack.stackId, key)
-                                }
-                            }
-                        }
-                        TableGroove {}
-                        Item {
-                            Layout.preferredWidth: panel.previewW
-                            Layout.fillHeight: true
-                            ToggleSwitch {
-                                objectName: "stackPreview"
-                                accessibleName: qsTr("%1, preview").arg(stack.rowLabel)
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                checked: !!stack.modelData.preview
-                                onToggled: {
-                                    panel.dialog.selectStack(stack.stackId)
-                                    panel.dialog.setPreview(stack.stackId, !stack.modelData.preview)
-                                }
-                            }
-                        }
-                        TableGroove { visible: panel.loopsKept }
-                        Item {
-                            visible: panel.loopsKept
-                            Layout.preferredWidth: panel.loopW
-                            Layout.fillHeight: true
-                            ToggleSwitch {
-                                objectName: "stackLoop"
-                                accessibleName: qsTr("%1, loop").arg(stack.rowLabel)
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                checked: !!stack.modelData.loop
-                                onToggled: {
-                                    panel.dialog.selectStack(stack.stackId)
-                                    panel.dialog.setLoop(stack.stackId, !stack.modelData.loop)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            dialog: panel.dialog
         }
+    }
+
+    Item {
+        id: gap
+        width: 1
+        height: 14
+    }
+    SettingsStackDetails {
+        id: details
+        width: panel.columnWidth
+        dialog: panel.dialog
+        loopsKept: panel.loopsKept
     }
 }

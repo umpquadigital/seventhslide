@@ -1,10 +1,9 @@
 import QtQuick
 import SeventhSlide
 
-// A row's icon choice in a form (an output's): a button showing the current
-// glyph and a caret, opening a grid of glyphs lined up with the button's right
-// edge. ``icons`` are glyph ids (a stack's list, an output's). In a table's
-// cell, IconPickerCell is the same choice without the button's face.
+// A row's icon choice in a form (a stack's, an output's): a button showing the
+// current glyph and a caret, opening a grid of glyphs lined up with the
+// button's right edge. ``icons`` are glyph ids.
 AppButton {
     id: button
     property var icons: []

@@ -163,7 +163,8 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     // A new program's stack loops; switched off in its row, it does not.
     REQUIRE(loop_toggle() != nullptr);
     CHECK(loop_toggle()->property("checked").toBool());
-    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(loop_toggle()));
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(
+                                               seventhslide::test::scrolled_to(loop_toggle())));
     CHECK_FALSE(facade.shown_show().stacks()->stacks().front().toMap()
                     .value(QStringLiteral("loop")).toBool());
 
