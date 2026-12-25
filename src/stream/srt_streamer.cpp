@@ -467,15 +467,17 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
         if (now - due > k_resync_after) {
             frame = (now - start) / period;
         }
+        bool changed = false;
         {
             std::lock_guard lock(picture_mu);
-            if (picture_serial != seen) {
+            changed = picture_serial != seen;
+            if (changed) {
                 std::swap(picture_now, picture);
                 seen = picture_serial;
             }
         }
         if (!video.encode(picture_now.bytes.data(), picture_now.stride, picture_now.width,
-                          picture_now.height, frame, video_out)) {
+                          picture_now.height, changed, frame, video_out)) {
             lost = true;
             break;
         }

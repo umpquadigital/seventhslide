@@ -173,12 +173,8 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
     return true;
 }
 
-bool VideoEncoder::encode(const std::uint8_t* bgrx, int stride, int width, int height,
-                          std::int64_t pts, const PacketSink& out)
+bool VideoEncoder::convert(const std::uint8_t* bgrx, int stride, int width, int height)
 {
-    if (ctx_ == nullptr || bgrx == nullptr || width <= 0 || height <= 0) {
-        return false;
-    }
     if (sws_ == nullptr || width != sws_width_ || height != sws_height_) {
         sws_.reset(sws_getContext(width, height, AV_PIX_FMT_BGR0, ctx_->width, ctx_->height,
                                   static_cast<AVPixelFormat>(converted_->format), SWS_BILINEAR,
@@ -198,6 +194,19 @@ bool VideoEncoder::encode(const std::uint8_t* bgrx, int stride, int width, int h
     const std::uint8_t* src[] = {bgrx};
     const int src_stride[] = {stride};
     sws_scale(sws_.get(), src, src_stride, 0, height, converted_->data, converted_->linesize);
+    return true;
+}
+
+bool VideoEncoder::encode(const std::uint8_t* bgrx, int stride, int width, int height,
+                          bool changed, std::int64_t pts, const PacketSink& out)
+{
+    if (ctx_ == nullptr || bgrx == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    // ``sws_`` is null until the first picture after ``open``.
+    if ((changed || sws_ == nullptr) && !convert(bgrx, stride, width, height)) {
+        return false;
+    }
 
     AVFrame* picture = converted_.get();
     audio::FramePtr uploaded;
