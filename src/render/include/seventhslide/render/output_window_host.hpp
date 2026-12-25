@@ -408,11 +408,9 @@ private:
     /// takes effect, disabling it if that fails; then announce the edit.
     /// Returns false when it could not reopen.
     bool commit(Destination& dest, bool reopen);
-    /// The destination list or a destination's settings changed.
-    void announce_edit();
-    /// The screens or what is open changed; ``edited``: the destination list
-    /// or a destination's settings too.
-    void announce(bool edited);
+    /// The destination list or a destination's settings changed; without
+    /// ``edited``, only the screens or what is open.
+    void announce(bool edited = true);
     bool open_dest_window(Destination& dest);
     /// Open Window destination ``dest`` where it was left
     /// (``desktop_window_geometry``).
