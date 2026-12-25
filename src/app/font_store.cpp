@@ -10,6 +10,7 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFont>
@@ -17,7 +18,6 @@
 #include <QRawFont>
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <iterator>
 #include <set>
@@ -51,13 +51,6 @@ void remove_font_file(const std::filesystem::path& folder, std::string_view file
     }
 }
 
-[[nodiscard]] std::int64_t now_ms()
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-        .count();
-}
-
 }  // namespace
 
 FontStore::FontStore(db::Database& db, std::filesystem::path media_root)
@@ -68,36 +61,26 @@ FontStore::FontStore(db::Database& db, std::filesystem::path media_root)
 FontStore::Checked FontStore::check_and_write(const std::filesystem::path& path,
                                                const std::filesystem::path& media_root)
 {
-    Checked refused;
     std::error_code ec;
     const auto size = std::filesystem::file_size(path, ec);
-    if (ec) {
-        refused.error = QObject::tr("This font file could not be read.").toStdString();
-        return refused;
-    }
-    if (size > static_cast<std::uintmax_t>(fonts::k_max_font_file_bytes)) {
-        refused.error = QObject::tr("This font file is too large.").toStdString();
-        return refused;
+    if (!ec && size > static_cast<std::uintmax_t>(fonts::k_max_font_file_bytes)) {
+        return {.error = QObject::tr("This font file is too large.").toStdString()};
     }
     try {
         const auto bytes = util::read_file(path, fonts::k_max_font_file_bytes);
         if (!bytes) {
-            refused.error = QObject::tr("This font file could not be read.").toStdString();
-            return refused;
+            return {.error = QObject::tr("This font file could not be read.").toStdString()};
         }
         auto read = fonts::read_font_file(*bytes);
         if (!read.refusal.empty()) {
-            refused.error = std::move(read.refusal);
-            return refused;
+            return {.error = std::move(read.refusal)};
         }
         if (!std::ranges::all_of(read.faces, [](const auto& f) { return engine_opens(f.bytes); })) {
-            refused.error = QObject::tr("This font file is damaged.").toStdString();
-            return refused;
+            return {.error = QObject::tr("This font file is damaged.").toStdString()};
         }
         return write_faces(std::move(read.faces), media_root / model::k_fonts_subdir);
     } catch (const std::exception& ex) {
-        refused.error = report_entry_error("reading a font file", ex).toStdString();
-        return refused;
+        return {.error = report_entry_error("reading a font file", ex).toStdString()};
     }
 }
 
@@ -117,10 +100,8 @@ FontStore::Checked FontStore::write_faces(std::vector<fonts::FontFileFace> faces
         if (!held || *held != face.bytes) {
             if (!util::write_file_atomically(file, face.bytes)) {
                 discard(checked);
-                Checked failed;
-                failed.error =
-                    QObject::tr("The font could not be saved to the library's folder.").toStdString();
-                return failed;
+                return {.error = QObject::tr("The font could not be saved to the library's folder.")
+                                     .toStdString()};
             }
             checked.written.push_back(file);
         }
@@ -131,7 +112,7 @@ FontStore::Checked FontStore::write_faces(std::vector<fonts::FontFileFace> faces
                                                .bold = face.bold,
                                                .italic = face.italic,
                                                .variable = face.variable,
-                                               .added_at = now_ms()});
+                                               .added_at = QDateTime::currentMSecsSinceEpoch()});
     }
     return checked;
 }
@@ -207,21 +188,16 @@ FontStore::Added FontStore::import_file(const std::filesystem::path& path)
     return add_checked(check_and_write(path, folder_.parent_path()));
 }
 
-std::string FontStore::remove_rows(const std::vector<db::LibraryFont>& rows)
+void FontStore::remove_rows(const std::vector<db::LibraryFont>& rows)
 {
-    try {
-        db::Transaction tx(db_);
-        for (const auto& row : rows) {
-            fonts_.remove(row.filename);
-        }
-        tx.commit();
-    } catch (const std::exception& ex) {
-        return report_entry_error("removing a font", ex).toStdString();
+    db::Transaction tx(db_);
+    for (const auto& row : rows) {
+        fonts_.remove(row.filename);
     }
+    tx.commit();
     for (const auto& row : rows) {
         remove_font_file(folder_, row.filename);
     }
-    return {};
 }
 
 std::string FontStore::remove_faces(const std::vector<std::string>& filenames)
@@ -239,7 +215,8 @@ std::string FontStore::remove_faces(const std::vector<std::string>& filenames)
             });
             rows.insert(rows.end(), slot.begin(), slot.end());
         }
-        return remove_rows(rows);
+        remove_rows(rows);
+        return {};
     } catch (const std::exception& ex) {
         return report_entry_error("removing a font", ex).toStdString();
     }
@@ -248,7 +225,8 @@ std::string FontStore::remove_faces(const std::vector<std::string>& filenames)
 std::string FontStore::remove_family(std::string_view family)
 {
     try {
-        return remove_rows(fonts_.list_family(family));
+        remove_rows(fonts_.list_family(family));
+        return {};
     } catch (const std::exception& ex) {
         return report_entry_error("removing a font", ex).toStdString();
     }
@@ -338,35 +316,29 @@ std::optional<std::vector<std::string>> FontStore::bundled_to_take()
 FontStore::Checked FontStore::write_bundled(const std::vector<std::string>& families,
                                             const std::filesystem::path& media_root)
 {
-    try {
-        const auto shipped = shipped_index();
-        std::vector<fonts::FontFileFace> faces;
-        for (const auto& family : families) {
-            const auto entries = shipped.find(util::to_lower(family));
-            if (entries == shipped.end()) {
+    const auto shipped = shipped_index();
+    std::vector<fonts::FontFileFace> faces;
+    for (const auto& family : families) {
+        const auto entries = shipped.find(util::to_lower(family));
+        if (entries == shipped.end()) {
+            continue;
+        }
+        for (const auto& entry : entries->second) {
+            QFile file(QString::fromStdString(entry.path.string()));
+            if (!file.open(QIODevice::ReadOnly)) {
                 continue;
             }
-            for (const auto& entry : entries->second) {
-                QFile file(QString::fromStdString(entry.path.string()));
-                if (!file.open(QIODevice::ReadOnly)) {
-                    continue;
-                }
-                const auto bytes = file.readAll();
-                auto read = fonts::read_font_file(std::string_view(bytes.constData(), bytes.size()));
-                // The folder names the family: a file may call itself otherwise
-                // ("EB Garamond 08" ships as EB Garamond).
-                for (auto& face : read.faces) {
-                    face.family = family;
-                }
-                std::ranges::move(read.faces, std::back_inserter(faces));
+            const auto bytes = file.readAll();
+            auto read = fonts::read_font_file(std::string_view(bytes.constData(), bytes.size()));
+            // The folder names the family: a file may call itself otherwise
+            // ("EB Garamond 08" ships as EB Garamond).
+            for (auto& face : read.faces) {
+                face.family = family;
             }
+            std::ranges::move(read.faces, std::back_inserter(faces));
         }
-        return write_faces(std::move(faces), media_root / model::k_fonts_subdir);
-    } catch (const std::exception& ex) {
-        Checked failed;
-        failed.error = report_entry_error("copying the shipped fonts", ex).toStdString();
-        return failed;
     }
+    return write_faces(std::move(faces), media_root / model::k_fonts_subdir);
 }
 
 FontStore::Added FontStore::take_bundled(const Checked& checked)
@@ -380,18 +352,6 @@ FontStore::Added FontStore::take_bundled(const Checked& checked)
         }
     }
     return added;
-}
-
-FontStore::Added FontStore::take_bundled()
-{
-    try {
-        const auto families = bundled_to_take();
-        return families ? take_bundled(write_bundled(*families, folder_.parent_path())) : Added{};
-    } catch (const std::exception& ex) {
-        Added failed;
-        failed.error = report_entry_error("copying the shipped fonts", ex).toStdString();
-        return failed;
-    }
 }
 
 }  // namespace seventhslide::app

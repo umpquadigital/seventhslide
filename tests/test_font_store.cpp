@@ -81,6 +81,15 @@ fs::path another_version(const fs::path& dir)
     return path;
 }
 
+/// Copy the shipped fonts into the library of ``media_root``, as the
+/// application does when one opens.
+FontStore::Added take_shipped(FontStore& store, const fs::path& media_root)
+{
+    const auto families = store.bundled_to_take();
+    return families ? store.take_bundled(FontStore::write_bundled(*families, media_root))
+                    : FontStore::Added{};
+}
+
 }  // namespace
 
 TEST_CASE("A slot shows the face added last, on every computer alike", "[fonts][db]")
@@ -259,7 +268,7 @@ TEST_CASE("A library takes a copy of what is shipped once, and its own stay", "[
     // The library's own font of a shipped name is not touched.
     fonts.add(row("mine.ttf", "Liberation Serif", false, 1));
 
-    const auto added = store.take_bundled();
+    const auto added = take_shipped(store, dir.path);
     CHECK(added.error.empty());
     CHECK(added.replaced == 0);
     CHECK(names_of(fonts.list_family("Liberation Sans")).size() == 4);
@@ -270,10 +279,10 @@ TEST_CASE("A library takes a copy of what is shipped once, and its own stay", "[
 
     // A second time, and after a family has been taken out, nothing comes back.
     const auto before = fonts.list_all();
-    CHECK(store.take_bundled().faces.empty());
+    CHECK(take_shipped(store, dir.path).faces.empty());
     CHECK(fonts.list_all() == before);
     CHECK(store.remove_family("Carlito").empty());
-    const auto again = store.take_bundled();
+    const auto again = take_shipped(store, dir.path);
     CHECK(again.error.empty());
     CHECK(again.faces.empty());
     CHECK(fonts.list_family("Carlito").empty());
@@ -288,12 +297,12 @@ TEST_CASE("A library that could not take its copy tries again", "[fonts][app]")
     // Its folder's name is taken by a file.
     { std::ofstream(dir.path / "fonts") << "in the way"; }
     FontStore store(db, dir.path);
-    CHECK_FALSE(store.take_bundled().error.empty());
+    CHECK_FALSE(take_shipped(store, dir.path).error.empty());
     CHECK(fonts.list_all().empty());
     CHECK_FALSE(fonts.bundled_taken());
 
     std::filesystem::remove(dir.path / "fonts");
-    CHECK(store.take_bundled().error.empty());
+    CHECK(take_shipped(store, dir.path).error.empty());
     CHECK_FALSE(fonts.list_all().empty());
     CHECK(fonts.bundled_taken());
 }
@@ -313,7 +322,7 @@ TEST_CASE("Every shipped font is what its folder says, and a library takes it", 
         INFO(family);
         CHECK(std::ranges::find(families, family) != families.end());
     }
-    REQUIRE(store.take_bundled().error.empty());
+    REQUIRE(take_shipped(store, dir.path).error.empty());
     FontRepository fonts(db);
     for (const auto& family : families) {
         INFO(family);
@@ -348,7 +357,7 @@ TEST_CASE("EB Garamond ships as EB Garamond 08's Regular and Italic, by the fold
     REQUIRE(regular != nullptr);
     CHECK(regular->path.string() == ":/bundled_fonts/EB Garamond/EBGaramond08-Regular.otf");
 
-    REQUIRE(store.take_bundled().error.empty());
+    REQUIRE(take_shipped(store, dir.path).error.empty());
     FontRepository fonts(db);
     CHECK(fonts.list_family("EB Garamond 08").empty());
     std::map<std::pair<bool, bool>, std::string> faces_by_slot;
