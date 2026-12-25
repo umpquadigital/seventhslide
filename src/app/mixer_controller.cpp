@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 namespace {
@@ -66,7 +68,7 @@ MixerController::MixerController(const session::Session& session, audio::Mixer& 
     connect(meter_timer_, &QTimer::timeout, this, &MixerController::metersTick);
     save_timer_->setSingleShot(true);
     save_timer_->setInterval(k_save_delay_ms);
-    connect(save_timer_, &QTimer::timeout, this, [this]() { (void)save_now(); });
+    connect(save_timer_, &QTimer::timeout, this, &MixerController::save_now);
 }
 
 MixerController::~MixerController()
@@ -109,7 +111,7 @@ void MixerController::open(IShowSetup* setup)
         // Kept at once: closing the library before any change must not
         // bring the first-use rule back next time.
         if (kept_by != nullptr) {
-            (void)save_now();
+            save_now();
         }
     }
     set_every_strip_ = true;
@@ -246,23 +248,19 @@ void MixerController::flush()
 {
     if (save_timer_->isActive()) {
         save_timer_->stop();
-        (void)save_now();
+        save_now();
     }
 }
 
-bool MixerController::save_now()
+void MixerController::save_now()
 {
     auto* setup = kept_in();
     if (setup == nullptr) {
-        return true;
+        return;
     }
-    if (const auto why = setup->save_mix(mix_)) {
-        if (!why->isEmpty()) {
-            emit errorOccurred(*why);
-        }
-        return false;
+    if (const auto why = setup->save_mix(mix_); why && !why->isEmpty()) {
+        emit errorOccurred(*why);
     }
-    return true;
 }
 
 template <typename Edit>
