@@ -131,7 +131,8 @@ SessionFacade::SessionFacade(QObject* parent)
           open_library_, library_engine_->session(), previews_,
           [this] { return live_freeform_documents(); }, this))
     , web_library_(std::make_unique<WebLibraryController>(open_library_, this))
-    , live_library_(std::make_unique<LiveLibraryController>(open_library_, this))
+    , live_library_(std::make_unique<LiveLibraryController>(
+          open_library_, library_engine_->live_sources(), this))
     , library_console_(std::make_unique<ShowConsole>(
           QString::fromLatin1(ShowConsole::k_library_id), *library_engine_,
           LibraryTabs{*library_, *bibles_, *freeform_library_, *media_, *web_library_,
@@ -165,7 +166,6 @@ SessionFacade::SessionFacade(QObject* parent)
     slide_edit_->set_background_copier(bg_copier_.get());
     slide_edit_->set_media(media_.get());
     live_library_->set_receiver_factory(resources_.live_receiver_factory());
-    live_library_->set_live_sources(library_console_->live_sources());
     // Until main() asks for a device, the shows' sound keeps time on a timer.
     audio_->start_timer();
     wire_controllers();
