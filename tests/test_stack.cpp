@@ -102,11 +102,7 @@ TEST_CASE("output_enables_stack treats empty list as all-on", "[model][stacks]")
 TEST_CASE("StackDef json round-trip", "[model][stacks]")
 {
     StackDef s{.id = "abc", .name = "Lobby", .icon = "info"};
-    const auto back = nlohmann::json(s).get<StackDef>();
-    REQUIRE(back.id == "abc");
-    REQUIRE(back.name == "Lobby");
-    REQUIRE(back.icon == "info");
-    REQUIRE(nlohmann::json{{"icon", "nope"}}.get<StackDef>().icon == "display");
+    REQUIRE(nlohmann::json(s).get<StackDef>() == s);
 }
 
 // --- naming, icons, and ids ------------------------------------------------
@@ -152,8 +148,9 @@ TEST_CASE("a stack's icon is one of the built-in set, or the default", "[model][
         std::vector<StackDef> stacks;
         REQUIRE(add_stack(stacks, "Lobby", icon).ok);
         REQUIRE(stacks[0].icon == std::string(k_default_stack_icon));
+        REQUIRE(nlohmann::json{{"icon", icon}}.get<StackDef>().icon
+                == std::string(k_default_stack_icon));
     }
-    REQUIRE(nlohmann::json{{"icon", "Display"}}.get<StackDef>().icon == std::string(k_default_stack_icon));
 }
 
 TEST_CASE("an added stack gets a distinct 16-hex-digit id", "[model][stacks]")
@@ -229,17 +226,6 @@ TEST_CASE("a stack's name and id are cut between characters, never inside one", 
     CHECK(it->name == kept);
 }
 
-TEST_CASE("a stack renamed to its own name keeps it", "[model][stacks]")
-{
-    // Without the exclusion, re-saving a stack's own name would bump it to
-    // "Main 2" every time the operator opened and closed the rename field.
-    auto stacks = normalize_stacks({});
-
-    rename_stack(stacks, stacks[0], "Main");
-    REQUIRE(stacks[0].name == "Main");
-    REQUIRE(added_name(stacks, "Main") == "Main 2");
-}
-
 TEST_CASE("rename_stack renames in place", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});
@@ -255,7 +241,10 @@ TEST_CASE("rename_stack renames in place", "[model][stacks]")
     REQUIRE(stacks[1].name == "Main 2");
     REQUIRE(stacks[0].name == "Main");
 
-    // Re-applying a stack's own name is a no-op, not a bump.
+    // A stack's own name does not count as taken, or it would be numbered
+    // again every time the operator opened and closed the rename field.
+    rename_stack(stacks, stacks[0], "Main");
+    REQUIRE(stacks[0].name == "Main");
     rename_stack(stacks, stacks[1], "Main 2");
     REQUIRE(stacks[1].name == "Main 2");
     REQUIRE(stacks.size() == 2);

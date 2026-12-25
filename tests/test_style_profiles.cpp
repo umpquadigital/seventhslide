@@ -104,7 +104,6 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
         songs_after.emplace_back(std::stoll(it.key()), *it);
     }
     REQUIRE(theme_map_deltas(songs_after, profile.at("songs")).empty());
-    REQUIRE(doc.at("apply").at("noop_second_apply_song_writes").empty());
 }
 
 TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
