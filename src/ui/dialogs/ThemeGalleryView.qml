@@ -164,7 +164,6 @@ Item {
 
         PageHeader {
             visible: view.title.length > 0
-            Layout.fillWidth: true
             title: view.title
             text: view.hint
         }
@@ -197,13 +196,9 @@ Item {
         // In a dark well whose bar is the height of Settings' wells' bars:
         // what they are, and how many.
         ListWell {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.topMargin: -4
 
             WellPane {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 title: qsTr("Gallery")
                 tools: Text {
                     text: view.countText
