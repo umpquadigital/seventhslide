@@ -1,9 +1,12 @@
+#include "scene_test_helpers.hpp"
+
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +16,7 @@ using seventhslide::model::reorder_outputs;
 using seventhslide::model::sanitize_output_name;
 using seventhslide::model::unique_output_name;
 using seventhslide::model::update_output_settings;
+using seventhslide::test::output_names;
 
 namespace {
 
@@ -136,6 +140,7 @@ TEST_CASE("every output gets a stable id that no other output shares", "[model][
     outs[0].id = "keep";
     outs[1].id = "keep";  // duplicate: the later one is re-issued
     // outs[2] has none
+    auto again = outs;
 
     REQUIRE(seventhslide::model::ensure_output_ids(outs));
     REQUIRE(outs[0].id == "keep");
@@ -144,25 +149,15 @@ TEST_CASE("every output gets a stable id that no other output shares", "[model][
     REQUIRE(outs[1].id != "keep");
     REQUIRE(outs[1].id != outs[2].id);
 
+    // The same outputs get the same ids: a library this computer only views
+    // is put right on every open and never written.
+    REQUIRE(seventhslide::model::ensure_output_ids(again));
+    CHECK(std::ranges::equal(outs, again, {}, &OutputConfig::id, &OutputConfig::id));
+
     // Already valid: nothing to do.
     REQUIRE_FALSE(seventhslide::model::ensure_output_ids(outs));
     REQUIRE(seventhslide::model::find_output_by_id(outs, outs[2].id) == &outs[2]);
     REQUIRE(seventhslide::model::find_output_by_id(outs, "") == nullptr);
-}
-
-TEST_CASE("the same outputs put right twice get the same ids", "[model][outputs]")
-{
-    // A library this computer only views is put right on every open and
-    // never written.
-    std::vector<OutputConfig> outs(3);
-    outs[0].id = "keep";
-    outs[1].id = "keep";
-    auto again = outs;
-    REQUIRE(seventhslide::model::ensure_output_ids(outs));
-    REQUIRE(seventhslide::model::ensure_output_ids(again));
-    for (std::size_t i = 0; i < outs.size(); ++i) {
-        CHECK(outs[i].id == again[i].id);
-    }
 }
 
 TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][outputs]")
@@ -181,19 +176,6 @@ TEST_CASE("renaming an output keeps its id, and the id is persisted", "[model][o
     REQUIRE(reloaded.id == added.id);
     REQUIRE(reloaded.name == "Stage");
 }
-
-namespace {
-
-[[nodiscard]] std::vector<std::string> output_names(const std::vector<OutputConfig>& outs)
-{
-    std::vector<std::string> names;
-    for (const auto& oc : outs) {
-        names.push_back(oc.name);
-    }
-    return names;
-}
-
-}  // namespace
 
 TEST_CASE("a rejected output reorder leaves the list untouched", "[model][outputs]")
 {

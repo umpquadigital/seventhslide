@@ -28,6 +28,7 @@
 using namespace seventhslide::test::facade;
 using seventhslide::session::Land;
 using seventhslide::test::MemoryShowSetup;
+using seventhslide::test::output_names;
 
 namespace {
 
@@ -37,16 +38,6 @@ std::unique_ptr<MemoryShowSetup> setup_with(const std::string& name)
     auto setup = std::make_unique<MemoryShowSetup>();
     setup->outputs = {seventhslide::theme::new_output(name, {})};
     return setup;
-}
-
-/// The names of ``show``'s outputs, in order.
-std::vector<std::string> output_names(const ShowConsole& show)
-{
-    std::vector<std::string> names;
-    for (const auto& output : show.session().outputs()) {
-        names.push_back(output.name);
-    }
-    return names;
 }
 
 /// The title of the song ``show`` has live on its focused stack; empty for none.
@@ -67,7 +58,7 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
     auto& library = facade.library_show();
     library.live()->play_song(demo_song(), Land::Live);
     QCoreApplication::processEvents();
-    const auto library_outputs = output_names(library);
+    const auto library_outputs = output_names(library.session().outputs());
     const auto library_stacks = library.session().stack_defs().size();
     const auto main_id = QString::fromStdString(library.session().outputs().front().id);
     auto* presenter = host.hold_presenter(main_id);
@@ -83,7 +74,7 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
     CHECK(other->id() != library.id());
     CHECK(facade.find_show(other->id()) == other);
     CHECK(facade.find_show(library.id()) == &library);
-    CHECK(output_names(*other) == std::vector<std::string>{"Lobby"});
+    CHECK(output_names(other->session().outputs()) == std::vector<std::string>{"Lobby"});
 
     // Work the second show as an operator would: play, edit its outputs,
     // stacks and themes, take, clear it, and its rundown.
@@ -106,12 +97,12 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
     // The library show plays what it did, on its outputs as they were, and
     // its outputs show it still.
     CHECK(live_title(library) == "Test Song");
-    CHECK(output_names(library) == library_outputs);
+    CHECK(output_names(library.session().outputs()) == library_outputs);
     CHECK(library.session().stack_defs().size() == library_stacks);
     CHECK(library.session().service_items().empty());
     CHECK(presenter->has_content());
     CHECK(presenter->current_frame() == shown_before);
-    CHECK(output_names(*other) == std::vector<std::string>{"Lobby", "Foyer"});
+    CHECK(output_names(other->session().outputs()) == std::vector<std::string>{"Lobby", "Foyer"});
 
     SECTION("closing it shows the library show again, as it plays")
     {
@@ -128,7 +119,7 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
         auto* next = facade.open_show(setup_with("Stage"));
         REQUIRE(next != nullptr);
         CHECK(next->id() != first_id);
-        CHECK(output_names(*next) == std::vector<std::string>{"Stage"});
+        CHECK(output_names(next->session().outputs()) == std::vector<std::string>{"Stage"});
         CHECK(live_title(library) == "Test Song");
     }
     host.release_presenter(main_id);

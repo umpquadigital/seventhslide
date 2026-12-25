@@ -136,15 +136,6 @@ TEST_CASE("The body and title boxes paint at their elements' places", "[scene][p
                                       "object:in:20"});
 }
 
-TEST_CASE("On equal z the body, title boxes and media paint under the objects",
-          "[scene][paint_order]")
-{
-    auto frame = picture_frame(10, {object_at("tie", 10)});
-    CHECK(describe(paint_order(frame)) == std::vector<std::string>{"media:in:10", "object:in:10"});
-    frame = song_frame(10, {object_at("tie", 10)});
-    CHECK(describe(paint_order(frame)) == std::vector<std::string>{"body:in:10", "object:in:10"});
-}
-
 TEST_CASE("A change shares objects by id and the same media", "[scene][paint_order]")
 {
     const auto outgoing = picture_frame(10, {object_at("te10", 20), object_at("gone", 25)});
@@ -205,16 +196,12 @@ TEST_CASE("A blank side of a change paints only the objects it kept", "[scene][p
           == std::vector<std::string>{"body:in:0", "object:both:20", "object:in:30"});
 }
 
-TEST_CASE("On equal z the body is under the title boxes, and both under the media",
+TEST_CASE("On equal z the body is under the title boxes, then the media, then the objects",
           "[scene][paint_order]")
 {
-    // A hand-edited file's tie: the body, then a title box, then the media,
-    // then the objects.
+    // A hand-edited file's tie.
     auto frame = picture_frame(10, {object_at("tie", 10)});
-    seventhslide::scene::SceneTextContent text;
-    text.z = 10;
-    text.lines.emplace_back();
-    frame.text = std::move(text);
+    frame.text = song_frame(10, {}).text;
     seventhslide::layout::OverlayBox title;
     title.z = 10;
     frame.overlay.boxes.push_back(title);

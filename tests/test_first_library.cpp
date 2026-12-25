@@ -4,6 +4,7 @@
 
 #include "facade_helpers.hpp"
 #include "fixture_files.hpp"
+#include "scene_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -21,6 +22,7 @@
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::TempDir;
+using seventhslide::test::output_names;
 
 namespace fs = std::filesystem;
 namespace model = seventhslide::model;
@@ -52,15 +54,6 @@ struct Started : private seventhslide::test::QtBootstrap, SessionFacade {
     }
 };
 
-[[nodiscard]] std::vector<std::string> names(const std::vector<model::OutputConfig>& outputs)
-{
-    std::vector<std::string> out;
-    for (const auto& oc : outputs) {
-        out.push_back(oc.name);
-    }
-    return out;
-}
-
 /// The name of ``oc``'s default theme of ``kind``.
 [[nodiscard]] std::string default_theme(const model::OutputConfig& oc, theme::ThemeKind kind)
 {
@@ -80,7 +73,7 @@ struct Started : private seventhslide::test::QtBootstrap, SessionFacade {
 /// Its one output is a plain Main, and Main its one stack.
 void check_plain(Started& facade)
 {
-    CHECK(names(facade.outputs()) == std::vector<std::string>{"Main"});
+    CHECK(output_names(facade.outputs()) == std::vector<std::string>{"Main"});
     CHECK(facade.outputs().front().disabled_content_types.empty());
     CHECK(facade.open_library().settings().stacks.size() == 1);
     CHECK(file_count(facade.pictures_dir()) == 0);
@@ -96,7 +89,7 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
     {
         Started facade(tmp.path);
         first = facade.outputs();
-        REQUIRE(names(first) == std::vector<std::string>{"Main", "Foldback", "Lower Thirds"});
+        REQUIRE(output_names(first) == std::vector<std::string>{"Main", "Foldback", "Lower Thirds"});
 
         CHECK(default_theme(first[0], theme::ThemeKind::Song) == "SeventhSlide");
         CHECK(default_theme(first[1], theme::ThemeKind::Song) == "Current & Next");
@@ -157,7 +150,7 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
                     .isEmpty());
     }
     Started again(tmp.path);
-    REQUIRE(names(again.outputs()) == std::vector<std::string>{"Main", "Lower Thirds"});
+    REQUIRE(output_names(again.outputs()) == std::vector<std::string>{"Main", "Lower Thirds"});
     CHECK(again.outputs().front().id == first.front().id);
     CHECK(again.open_library().settings().stacks.size() == 2);
 }
