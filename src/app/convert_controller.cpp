@@ -37,7 +37,6 @@ QVariantMap probe_map(const media::MediaProbe& probe)
 {
     return {
         {QStringLiteral("ok"), true},
-        {QStringLiteral("error"), QString{}},
         {QStringLiteral("width"), probe.width},
         {QStringLiteral("height"), probe.height},
         {QStringLiteral("fps"), probe.fps},

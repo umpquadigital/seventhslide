@@ -904,15 +904,9 @@ std::string_view codec_key(AudioCodec codec) noexcept
 std::string codec_display_name(std::string_view ffmpeg_name)
 {
     static constexpr std::pair<std::string_view, std::string_view> k_names[] = {
-        {"h264", "H.264"},     {"hevc", "H.265"},      {"h265", "H.265"},
-        {"vp8", "VP8"},
-        {"vp9", "VP9"},        {"av1", "AV1"},         {"prores", "ProRes"},
-        {"mpeg4", "MPEG-4"},   {"mpeg2video", "MPEG-2"}, {"mjpeg", "JPEG"},
-        {"png", "PNG"},        {"webp", "WebP"},       {"gif", "GIF"},
-        {"bmp", "BMP"},        {"tiff", "TIFF"},       {"aac", "AAC"},
-        {"mp3", "MP3"},        {"opus", "Opus"},       {"vorbis", "Vorbis"},
-        {"flac", "FLAC"},      {"alac", "ALAC"},       {"ac3", "AC-3"},
-        {"eac3", "E-AC-3"},
+        {"h264", "H.264"},   {"hevc", "H.265"},        {"h265", "H.265"}, {"prores", "ProRes"},
+        {"mpeg4", "MPEG-4"}, {"mpeg2video", "MPEG-2"}, {"mjpeg", "JPEG"}, {"webp", "WebP"},
+        {"opus", "Opus"},    {"vorbis", "Vorbis"},     {"ac3", "AC-3"},   {"eac3", "E-AC-3"},
     };
     if (ffmpeg_name.empty()) {
         return {};
@@ -1052,8 +1046,7 @@ std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
     if (line == "progress=end") {
         return 1.0;
     }
-    // ffmpeg writes microseconds under both names.
-    if (!line.starts_with("out_time_us=") && !line.starts_with("out_time_ms=")) {
+    if (!line.starts_with("out_time_us=")) {
         return std::nullopt;
     }
     const std::string_view value = line.substr(12);

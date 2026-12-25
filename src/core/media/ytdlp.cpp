@@ -162,8 +162,7 @@ std::optional<double> YtdlpProgress::read(std::string_view line)
         within = *downloaded / stream_total;
     }
     within = std::clamp(within, 0.0, 1.0);
-    const double fraction =
-        std::clamp((std::clamp(index, 1, count) - 1 + within) / count, 0.0, 1.0);
+    const double fraction = (std::clamp(index, 1, count) - 1 + within) / count;
     // Never backwards: a stream whose size was not known can only be
     // guessed at.
     best_ = std::max(best_, fraction);
