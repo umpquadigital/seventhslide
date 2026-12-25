@@ -56,6 +56,12 @@ TEST_CASE("A typed address becomes the page to load", "[web]")
     // A host and port is a site, not a scheme; a path from / is a file.
     CHECK(web_url_from_text("localhost:8080/clock") == "https://localhost:8080/clock");
     CHECK(web_url_from_text("/home/me/wall.html") == "file:///home/me/wall.html");
+    // Another address in a site's path or query is part of it, not its scheme.
+    CHECK(web_url_from_text("example.com/login?next=https://other.com")
+          == "https://example.com/login?next=https://other.com");
+    CHECK(web_url_from_text("localhost:8080/?u=http://a") == "https://localhost:8080/?u=http://a");
+    CHECK(web_url_from_text("example.com#file:///home/me/a.html") == "https://example.com#file:///home/me/a.html");
+    CHECK(web_url_from_text("[::1]:8080/clock") == "https://[::1]:8080/clock");
     // A path is the file's name, whatever it holds: what an address reads
     // otherwise is escaped.
     CHECK(web_url_from_text("/home/me/My Slides/wall #2?.html")
@@ -86,10 +92,18 @@ TEST_CASE("A typed address becomes the page to load", "[web]")
     CHECK_FALSE(web_url_from_text("about:blank"));
     CHECK_FALSE(web_url_from_text("ftp://example.com/file"));
     CHECK_FALSE(web_url_from_text("data://x"));
+    // So with another address in them.
+    CHECK_FALSE(web_url_from_text("javascript:open('http://a')"));
+    CHECK_FALSE(web_url_from_text("javascript:/a/;'http://a'"));
+    CHECK_FALSE(web_url_from_text("data:text/html,http://a"));
+    CHECK_FALSE(web_url_from_text("file:/home/me/a.html?u=http://a"));
+    CHECK_FALSE(web_url_from_text("mailto:a@example.com?body=http://a"));
     // A web address names its site; a file's names a path.
     CHECK_FALSE(web_url_from_text("https://"));
     CHECK_FALSE(web_url_from_text("https:///home/me/wall.html"));
     CHECK_FALSE(web_url_from_text("http://user@:8080/"));
+    CHECK_FALSE(web_url_from_text("?u=http://a"));
+    CHECK_FALSE(web_url_from_text("http://[::1/"));
     CHECK_FALSE(web_url_from_text("file://"));
 }
 
@@ -107,6 +121,7 @@ TEST_CASE("A stored page's size and zoom stay in range, and it always has a name
 
     // No name: the site's.
     CHECK(normalized(page("", "https://user@www.example.com:8443/a?b")).name == "www.example.com");
+    CHECK(normalized(page("", "http://user@[::1]:8080/")).name == "[::1]");
     CHECK(normalized(page(" ", "file:///wall.html")).name == "file:///wall.html");
 }
 

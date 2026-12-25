@@ -23,10 +23,13 @@ std::string_view host_of(std::string_view url)
     if (const auto at = rest.rfind('@'); at != std::string_view::npos) {
         rest.remove_prefix(at + 1);
     }
+    if (rest.starts_with('[')) {
+        return rest.substr(0, rest.find(']') + 1);  // an IPv6 address, colons and all
+    }
     return rest.substr(0, rest.find(':'));
 }
 
-/// ``text`` starts with a scheme and no ``//``: ``mailto:a@b``,
+/// ``text`` starts with a scheme that no ``//`` follows: ``mailto:a@b``,
 /// ``javascript:…``. A host and port (``localhost:8080``) is not one.
 bool names_scheme(std::string_view text)
 {
@@ -104,7 +107,8 @@ std::optional<std::string> web_url_from_text(std::string_view text)
         // "\\", "\\\server": a share's path with no server; no site's address
         // starts so.
         return std::nullopt;
-    } else if (const auto sep = t.find("://"); sep != std::string_view::npos) {
+    } else if (const auto sep = t.find("://"); sep < t.find_first_of("/?#")) {
+        // A scheme's, not that of another address in this one's path or query.
         const auto scheme = util::to_lower(t.substr(0, sep));
         if (scheme != "http" && scheme != "https" && scheme != "file") {
             return std::nullopt;
