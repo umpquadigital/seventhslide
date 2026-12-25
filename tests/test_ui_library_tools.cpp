@@ -884,6 +884,56 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     ui.check_no_warnings();
 }
 
+TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over the window's keys",
+          "[ui][library-tools]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    OperatorUi ui(facade);
+    auto* w = ui.window();
+    w->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(w));
+    QObject* panel = ui.find_component("LibraryPanel");
+    const auto select_tab = [&](int tab) {
+        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, tab)));
+        laid_out(w);
+    };
+    select_tab(2);
+    REQUIRE(facade.library_show().live()->playBible(16, 20, true));
+    QObject* tab = active_tab(panel);
+    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
+    REQUIRE(popup != nullptr);
+    const auto shown = [&] { return popup->property("visible").toBool(); };
+    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
+    REQUIRE(search != nullptr);
+    click(w, centre_of(search));
+    seventhslide::test::type_text(w, QStringLiteral("Jo"));
+    REQUIRE(shown());
+
+    select_tab(0);
+    select_tab(2);
+    REQUIRE(search->property("text").toString() == QStringLiteral("Jo"));
+    CHECK_FALSE(shown());
+    auto* program = facade.library_show().program();
+    const int line = program->lineCursor();
+    QTest::keyClick(w, Qt::Key_Right);
+    CHECK(program->lineCursor() == line + 1);
+    // Nor with another translation picked.
+    REQUIRE(QMetaObject::invokeMethod(tab, "pickBible",
+                                      Q_ARG(QVariant, facade.bibles()->property("selectedBibleId"))));
+    CHECK_FALSE(shown());
+
+    // Return in the field, and typing on, offer them.
+    click(w, centre_of(search));
+    QTest::keyClick(w, Qt::Key_Return);
+    CHECK(shown());
+    QTest::keyClick(w, Qt::Key_Escape);
+    REQUIRE_FALSE(shown());
+    seventhslide::test::type_text(w, QStringLiteral("h"));
+    CHECK(shown());
+    ui.check_no_warnings();
+}
+
 TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][library-tools]")
 {
     const seventhslide::test::TempDir dir;
