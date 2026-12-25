@@ -31,16 +31,11 @@ namespace seventhslide::db {
 /// the list is spaced out again.
 inline constexpr std::int64_t k_order_gap = 4096;
 
-/// ``count`` numbers, rising, strictly between ``low`` and ``high`` (either
-/// absent: no neighbour on that side); nullopt when there is no room.
-[[nodiscard]] std::optional<std::vector<std::int64_t>> orders_between(
-    std::optional<std::int64_t> low, std::optional<std::int64_t> high, int count);
-
-/// The numbers for rows numbered ``now``, listed in the order wanted, that put
-/// them in that order changing as few as can be: the longest run already in
-/// order keeps its numbers, and each row between takes one between theirs.
-/// When there is no room, every row is spaced out afresh.
-[[nodiscard]] std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now);
+/// The numbers for rows numbered ``now`` (a new row has none yet), listed in
+/// the order wanted, that put them in that order changing as few as can be: the
+/// longest run already in order keeps its numbers, and each row between takes
+/// one between theirs. When there is no room, every row is spaced out afresh.
+[[nodiscard]] std::vector<std::int64_t> reordered(const std::vector<std::optional<std::int64_t>>& now);
 
 /// Where ``table``'s rows of one list keep their order: the number column, the
 /// column naming the list (NULL for the root), and that list. With no such
@@ -74,13 +69,10 @@ private:
 /// the rows that move. An id not in the list is ignored.
 void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::int64_t>& ids);
 
-/// Numbers for ``count`` new rows of ``list`` at ``at_index`` (nullopt, or
-/// past the end: last), between their neighbours'. When there is no room the
-/// list is spaced out first, a gap apart in its order. For a list whose rows
-/// have uids, which list rows with the same number alike everywhere.
-[[nodiscard]] std::vector<std::int64_t> insert_orders(Database& db,
-                                                      const OrderedList& list,
-                                                      std::optional<int> at_index,
-                                                      int count);
+/// The number for a new row of ``list`` at ``at_index`` (nullopt, or past the
+/// end: last), between its neighbors'. When there is no room the list is
+/// spaced out first, a gap apart in its order. For a list whose rows have
+/// uids, which list rows with the same number alike everywhere.
+[[nodiscard]] std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index);
 
 }  // namespace seventhslide::db

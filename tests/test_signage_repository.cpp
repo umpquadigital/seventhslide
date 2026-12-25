@@ -212,6 +212,28 @@ TEST_CASE("A program's outputs keep their rows however their list is edited", "[
     CHECK(repo.load_outputs(program.id).size() == 2);
 }
 
+TEST_CASE("A program's new outputs go where they are put among those it had", "[db][signage]")
+{
+    Database db = memory_library();
+    SignageRepository repo(db);
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    made.outputs.push_back(program_output("Side"));
+    const auto program = repo.create_program(made);
+    const auto had = repo.load_outputs(program.id);
+    REQUIRE(had.size() == 2);
+
+    // One first and two side by side in the middle: only those are written.
+    db.exec("DELETE FROM sync_outbox");
+    repo.save_outputs(program.id, {program_output("Foyer"), had[0], program_output("Door"),
+                                   program_output("Window"), had[1]});
+    std::vector<std::string> names;
+    for (const auto& output : repo.load_outputs(program.id)) {
+        names.push_back(output.name);
+    }
+    CHECK(names == std::vector<std::string>{"Foyer", "Main", "Door", "Window", "Side"});
+    CHECK(db.query_int("SELECT COUNT(*) FROM sync_outbox", -1) == 3);
+}
+
 TEST_CASE("A program's schedule is kept in the order set, and each entry edited alone",
           "[db][signage]")
 {
