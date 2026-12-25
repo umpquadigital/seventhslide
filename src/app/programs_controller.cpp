@@ -28,7 +28,6 @@ namespace {
             {QStringLiteral("name"), QString::fromStdString(row.name)},
             {QStringLiteral("timeZone"), QString::fromStdString(row.time_zone)},
             {QStringLiteral("autoSend"), row.auto_send},
-            {QStringLiteral("createdAt"), QString::fromStdString(row.created_at)},
             {QStringLiteral("itemCount"), QVariant::fromValue<qint64>(row.entries)}};
 }
 

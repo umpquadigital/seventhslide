@@ -80,7 +80,7 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
     const auto stored = repo.create_program(made);
     CHECK(stored.id > 0);
     CHECK(stored.uid.size() == 32);
-    CHECK_FALSE(stored.created_at.empty());
+    CHECK(db.query_int("SELECT COUNT(*) FROM signage_programs WHERE created_at LIKE '____-__-__T__:__:__'") == 1);
     REQUIRE(stored.entries.size() == 2);
     CHECK(stored.entries[0].id > 0);
     CHECK(stored.entries[0].uid.size() == 32);
@@ -109,6 +109,8 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
     const auto list = repo.list_programs();
     REQUIRE(list.size() == 2);
     CHECK(list[0].name == "Lobby");
+    CHECK(list[0].entries == 2);
+    CHECK(list[1].entries == 0);
     CHECK(list[1].name == "Foyer");
     CHECK(list[1].id == second.id);
     CHECK(repo.delete_program(stored.id));

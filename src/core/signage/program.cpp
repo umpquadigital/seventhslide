@@ -75,7 +75,6 @@ DuplicatedProgram duplicate_program(const model::SignageProgram& from,
     auto program = from;
     program.id = 0;
     program.uid.clear();
-    program.created_at.clear();
     program.name = std::move(name);
     for (auto& output : program.outputs) {
         auto dict = output.to_persist_dict();

@@ -53,8 +53,6 @@ struct SignageProgram {
     /// Its name on every computer; empty for one not stored.
     std::string uid;
     std::string name;
-    /// When it was made: local ``yyyy-MM-ddTHH:mm:ss``.
-    std::string created_at;
     /// Where its times are: an IANA name ("Europe/London").
     std::string time_zone;
     std::vector<StackDef> stacks = normalize_stacks({});

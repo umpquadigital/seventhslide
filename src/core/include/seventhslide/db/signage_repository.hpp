@@ -57,7 +57,6 @@ struct SignageProgramRow {
     std::int64_t id = 0;
     std::string uid;
     std::string name;
-    std::string created_at;
     std::string time_zone;
     /// As ``model::SignageProgram::auto_send``.
     bool auto_send = false;
@@ -74,9 +73,9 @@ public:
     // --- Programs ---
     /// Store ``program`` as a new program, last in the list, with its outputs
     /// and entries; the ids and uids it has of its own and its entries' are
-    /// passed over, and ``created_at`` is now when it has none. Each output's
-    /// id must be a program output id (``model::is_program_output_id``) no
-    /// output has yet. Returns it as stored.
+    /// passed over. Each output's id must be a program output id
+    /// (``model::is_program_output_id``) no output has yet. Returns it as
+    /// stored.
     [[nodiscard]] model::SignageProgram create_program(model::SignageProgram program);
     /// In the order they were made. Programs made on computers that had not
     /// synced can stand either way round, the same on every computer.
