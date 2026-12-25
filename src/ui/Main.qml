@@ -21,10 +21,10 @@ Window {
 
     /// The show the operator panels work: the library show, or a second show
     /// while one is open.
-    readonly property ShowConsole show: root.session ? root.session.shownShow : null
+    readonly property ShowConsole show: root.session.shownShow
     /// The library show. Global Blank and Freeze and the Live switch are its,
     /// whatever show is shown; so are the songs the dialogs edit.
-    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
+    readonly property ShowConsole libraryShow: root.session.libraryShow
 
     /// Something else was worked: the library's search and the controller's
     /// address bar give up the keys, so the operator's shortcuts work again.
@@ -53,7 +53,7 @@ Window {
     // (arrows nudge the selected object) and must not move the live output.
     // Left/Right (and aliases) go through the controller so "Follow live line"
     // only runs for intentional next/prev - not for clicking a line.
-    readonly property bool operatorKeysEnabled: !!root.session && !Modals.open
+    readonly property bool operatorKeysEnabled: !Modals.open
 
     Component.onCompleted: Modals.overLive = true
 
@@ -453,7 +453,7 @@ Window {
     }
 
     Connections {
-        target: root.session ? root.session.slideEdit : null
+        target: root.session.slideEdit
         function onDocumentChanged() {
             if (root.session.slideEdit.active)
                 slideEditorLoader.load()
@@ -473,13 +473,13 @@ Window {
     // does not read as "my songs are gone".
     AppDialog {
         id: unopenedDialog
-        readonly property bool failed: !!root.session && !root.session.ready && !!root.session.databaseError
+        readonly property bool failed: !root.session.ready && !!root.session.databaseError
         onFailedChanged: unopenedDialog.open = unopenedDialog.failed
         // With the library list refused there is no library to name.
-        title: root.session && !root.session.libraries.activeId
+        title: !root.session.libraries.activeId
                ? qsTr("Could not read the library list") : qsTr("Could not open the library")
         acknowledge: true
-        blurb: root.session ? root.session.databaseError : ""
+        blurb: root.session.databaseError
     }
 
     // A command that failed with no way to say so in its own dialog (a save,
@@ -504,7 +504,7 @@ Window {
     // Settings › Sync asks too.
     AppDialog {
         id: apartDialog
-        readonly property var syncState: root.sync && root.session
+        readonly property var syncState: root.sync
                                          ? (root.sync.libraryStates[root.session.libraries.activeId] || ({}))
                                          : ({})
         readonly property bool asking: !!apartDialog.syncState.askNow
@@ -538,7 +538,7 @@ Window {
     // app only once it has quit: the window closes as it does when the user
     // closes it.
     Connections {
-        target: root.session ? root.session.updates : null
+        target: root.session.updates
         function onQuitForInstall() {
             root.close()
         }
@@ -553,7 +553,7 @@ Window {
     }
 
     Connections {
-        target: root.show ? root.show.outputSettings : null
+        target: root.show.outputSettings
         function onCanvasFitted(message) {
             canvasFittedDialog.ask(message)
         }
