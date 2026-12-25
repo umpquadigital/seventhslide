@@ -16,11 +16,15 @@ struct RowSignals {
         QObject::connect(&model, &QAbstractItemModel::rowsRemoved, &context, [this] { ++removes; });
         QObject::connect(&model, &QAbstractItemModel::rowsInserted, &context, [this] { ++inserts; });
         QObject::connect(&model, &QAbstractItemModel::rowsMoved, &context, [this] { ++moves; });
+        QObject::connect(&model, &QAbstractItemModel::layoutChanged, &context, [this] { ++layouts; });
         QObject::connect(&model, &QAbstractItemModel::dataChanged, &context, [this] { ++changes; });
     }
 
     /// Whether the same rows are in the same places; one may read otherwise.
-    [[nodiscard]] bool rows_untouched() const { return resets + removes + inserts + moves == 0; }
+    [[nodiscard]] bool rows_untouched() const { return resets + removes + inserts + moves + layouts == 0; }
+
+    /// How many were told, of any kind.
+    [[nodiscard]] int total() const { return resets + removes + inserts + moves + layouts + changes; }
 
     /// The connections end with it.
     QObject context;
@@ -28,6 +32,7 @@ struct RowSignals {
     int removes = 0;
     int inserts = 0;
     int moves = 0;
+    int layouts = 0;
     int changes = 0;
 };
 
