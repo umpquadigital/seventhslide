@@ -90,7 +90,7 @@ struct EditorWindow {
         if (found == nullptr) {
             // A ribbon tab is made the first time it shows: show each once.
             const auto was = state->property("ribbonTab");
-            for (const char* tab : {"home", "insert", "design", "transitions", "animations", "cues"}) {
+            for (const char* tab : {"home", "insert", "slide", "transitions", "animations", "cues"}) {
                 state->setProperty("ribbonTab", QString::fromLatin1(tab));
             }
             state->setProperty("ribbonTab", was);
@@ -933,7 +933,7 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK_FALSE(w.control("ribbonSlideChange")->property("enabled").toBool());
 }
 
-TEST_CASE("A background theme's Design tab chooses whether Blank hides it", "[ui][slide-editor]")
+TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui][slide-editor]")
 {
     EditorWindow w;
     const auto blanks = [&w] {
@@ -946,7 +946,7 @@ TEST_CASE("A background theme's Design tab chooses whether Blank hides it", "[ui
     };
 
     w.open_theme("bg");
-    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("design")));
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
     REQUIRE(offered());
     REQUIRE_FALSE(blanks());
     REQUIRE(QMetaObject::invokeMethod(w.control("ribbonBgBlanks"), "clicked"));
@@ -960,7 +960,7 @@ TEST_CASE("A background theme's Design tab chooses whether Blank hides it", "[ui
 
     // A text theme has no background to blank.
     w.open_theme("song");
-    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("design")));
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
     CHECK_FALSE(offered());
 }
 
@@ -2539,17 +2539,32 @@ TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
     CHECK(quick->cursor().shape() == Qt::PointingHandCursor);
 }
 
-// A background theme is a fill: no tabs for objects it cannot hold.
-TEST_CASE("A background theme opens on its fill, without Home and Insert", "[ui][slide-editor][theme]")
+TEST_CASE("The ribbon has only the tabs with something on them", "[ui][slide-editor][theme]")
 {
     EditorWindow w;
-    w.open_theme("bg");
-    QStringList ids;
-    for (const auto& tab : w.dialog->property("tabs").toList()) {
-        ids.push_back(tab.toMap().value(QStringLiteral("id")).toString());
+    const auto tabs = [&] {
+        QStringList ids;
+        for (const auto& tab : w.dialog->property("tabs").toList()) {
+            ids.push_back(tab.toMap().value(QStringLiteral("id")).toString());
+        }
+        return ids.join(QLatin1Char(' '));
+    };
+    w.open_freeform("Tabs");
+    CHECK(tabs() == QStringLiteral("home insert slide transitions animations cues"));
+    w.open_theme("song");
+    CHECK(tabs() == QStringLiteral("home insert slide transitions"));
+    w.edit()->setContext(QStringLiteral("titles"));
+    CHECK(tabs() == QStringLiteral("home insert slide transitions"));
+    for (const char* kind : {"bible", "media"}) {
+        INFO(kind);
+        w.open_theme(kind);
+        CHECK(tabs() == QStringLiteral("home insert transitions"));
     }
-    CHECK(ids == QStringList{QStringLiteral("design"), QStringLiteral("transitions")});
-    CHECK(w.state->property("ribbonTab").toString() == QStringLiteral("design"));
+    // A background theme is a fill: it opens on it.
+    w.edit()->cancel();
+    w.open_theme("bg");
+    CHECK(tabs() == QStringLiteral("slide transitions"));
+    CHECK(w.state->property("ribbonTab").toString() == QStringLiteral("slide"));
 }
 
 // Words typed into a new box look as they will be kept: plain, not in the type
@@ -2622,6 +2637,23 @@ TEST_CASE("Escape in a text box keeps what was typed", "[ui][slide-editor]")
     // The editor is still open: Escape ended the typing, not the window.
     CHECK(w.dialog->property("visible").toBool());
     CHECK(w.canvas_object(id).value(QStringLiteral("text")).toString() == QStringLiteral("hi"));
+}
+
+TEST_CASE("The slide buttons are on the Slide tab, for a Freeform item only", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Slides");
+    const auto shown = [&](const char* name) { return w.control(name)->property("visible").toBool(); };
+    CHECK(shown("ribbonDelete"));
+    CHECK_FALSE(shown("ribbonDeleteSlide"));
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
+    CHECK_FALSE(shown("ribbonDelete"));
+    CHECK(shown("ribbonDeleteSlide"));
+    // A theme has no slides to add or delete.
+    w.open_theme("song");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
+    CHECK(shown("ribbonTitleSlides"));
+    CHECK_FALSE(shown("ribbonDeleteSlide"));
 }
 
 TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]")
@@ -2804,7 +2836,7 @@ TEST_CASE("bench: slide editor", "[.bench]")
     });
     time("  and the gesture's end", 1, [&](int) { w.objects()->endGesture(); });
     time("switch ribbon tab", 20, [&](int i) {
-        static const char* tabs[] = {"insert", "design", "transitions", "animations", "home"};
+        static const char* tabs[] = {"insert", "slide", "transitions", "animations", "home"};
         REQUIRE(w.state->setProperty("ribbonTab", QString::fromLatin1(tabs[i % 5])));
     });
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));

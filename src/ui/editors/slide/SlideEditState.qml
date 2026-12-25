@@ -31,7 +31,7 @@ QtObject {
     readonly property int canvasH: state.edit && state.active ? state.edit.canvasHeight : 1080
 
     // ---- the window ------------------------------------------------------
-    /// home | insert | design | transitions | animations | cues.
+    /// home | insert | slide | transitions | animations | cues.
     property string ribbonTab: "home"
     /// properties | build | notes.
     property string sidebarTab: "properties"
@@ -856,7 +856,7 @@ QtObject {
 
     // ---- lifecycle -------------------------------------------------------
     function begin() {
-        state.ribbonTab = state.isBgTheme ? "design" : "home"
+        state.ribbonTab = state.isBgTheme ? "slide" : "home"
         state.sidebarTab = "properties"
         state.selectedAnimation = null
         state.drawTool = ""

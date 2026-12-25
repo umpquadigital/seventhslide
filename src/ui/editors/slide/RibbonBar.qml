@@ -85,7 +85,7 @@ Rectangle {
             // its page): until then its bindings cost nothing.
             RibbonTab { tab: "home"; RibbonHome { dialog: bar.dialog } }
             RibbonTab { tab: "insert"; RibbonInsert { dialog: bar.dialog } }
-            RibbonTab { tab: "design"; RibbonDesign { dialog: bar.dialog } }
+            RibbonTab { tab: "slide"; RibbonSlide { dialog: bar.dialog } }
             RibbonTab { tab: "transitions"; RibbonTransitions { dialog: bar.dialog } }
             RibbonTab { tab: "animations"; RibbonAnimations { dialog: bar.dialog } }
             RibbonTab { tab: "cues"; RibbonCues { dialog: bar.dialog } }

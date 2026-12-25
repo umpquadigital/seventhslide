@@ -98,15 +98,15 @@ Item {
     onVisibleChanged: root.followShown()
     Component.onCompleted: root.followShown()
 
-    readonly property var tabs: dialog.isFreeform
-        ? [{ id: "home", label: qsTr("Home") }, { id: "insert", label: qsTr("Insert") },
-           { id: "design", label: qsTr("Design") }, { id: "transitions", label: qsTr("Transitions") },
-           { id: "animations", label: qsTr("Animations") }, { id: "cues", label: qsTr("Cues") }]
-        : dialog.isBgTheme
-        // A background theme has nothing to type or put on it: its fill is all.
-        ? [{ id: "design", label: qsTr("Design") }, { id: "transitions", label: qsTr("Transitions") }]
-        : [{ id: "home", label: qsTr("Home") }, { id: "insert", label: qsTr("Insert") },
-           { id: "design", label: qsTr("Design") }, { id: "transitions", label: qsTr("Transitions") }]
+    /// The ribbon's tabs that have something on them for what is open.
+    readonly property var tabs: [
+        { id: "home", label: qsTr("Home"), shown: !dialog.isBgTheme },
+        { id: "insert", label: qsTr("Insert"), shown: !dialog.isBgTheme },
+        { id: "slide", label: qsTr("Slide"), shown: !dialog.isTextTheme || dialog.songContext },
+        { id: "transitions", label: qsTr("Transitions"), shown: true },
+        { id: "animations", label: qsTr("Animations"), shown: dialog.isFreeform },
+        { id: "cues", label: qsTr("Cues"), shown: dialog.isFreeform }
+    ].filter(tab => tab.shown)
 
     /// The outputs the picker offers: a Freeform's decks, or every output.
     function outputOptions() {

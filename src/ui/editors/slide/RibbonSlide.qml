@@ -2,8 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The Design tab: a slide's background (Freeform); a theme's title slides and
-// a background theme's fill, and whether Blank hides it.
+// The Slide tab: New slide, Duplicate and Delete slide, and the slide's
+// background (Freeform); a song theme's title slides; a background theme's
+// fill, and whether Blank hides it.
 Row {
     id: tab
     required property SlideEditState dialog
@@ -26,6 +27,33 @@ Row {
     // ---- a Freeform slide
     RibbonGroup {
         first: true
+        visible: tab.dialog.isFreeform
+        height: parent.height
+        row1: [
+            RibbonButton {
+                objectName: "ribbonNewSlide"
+                icon: "newSlide"
+                label: qsTr("New slide")
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.insert()) }
+            }
+        ]
+        row2: [
+            RibbonButton {
+                objectName: "ribbonDuplicateSlide"
+                icon: "copy"
+                label: qsTr("Duplicate")
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.duplicate()) }
+            },
+            RibbonButton {
+                objectName: "ribbonDeleteSlide"
+                icon: "trash"
+                hint: qsTr("Delete slide")
+                enabled: tab.dialog.edit.slides.count > 1
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.remove()) }
+            }
+        ]
+    }
+    RibbonGroup {
         visible: tab.dialog.isFreeform
         height: parent.height
         row1: [

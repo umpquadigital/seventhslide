@@ -11,7 +11,7 @@ import "../../js/ChordLabels.js" as ChordLabels
 // control) as thumbnails, picked, renamed and dragged into a new order. Shift
 // picks a run of slides, and Ctrl+A every slide, for Copy. Its drag and row
 // geometry are here, next to the list they measure. No header: the slide
-// commands are on the ribbon.
+// commands are on the ribbon's Slide tab.
 Rectangle {
     id: sorterPane
 

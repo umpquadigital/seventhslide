@@ -200,7 +200,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/RibbonBar.qml
         editors/slide/RibbonHome.qml
         editors/slide/RibbonInsert.qml
-        editors/slide/RibbonDesign.qml
+        editors/slide/RibbonSlide.qml
         editors/slide/RibbonTransitions.qml
         editors/slide/RibbonCues.qml
         editors/slide/RibbonGroup.qml

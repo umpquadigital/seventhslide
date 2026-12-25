@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The Home tab: the slide, the type, the paragraph and arranging. What is
-// done often and is not about the selection alone; the sidebar has the rest.
+// The Home tab: the type, the paragraph and arranging. What is done often
+// to the selection; the sidebar has the rest.
 Row {
     id: tab
     required property SlideEditState dialog
@@ -14,34 +14,6 @@ Row {
 
     RibbonGroup {
         first: true
-        visible: tab.dialog.isFreeform
-        height: parent.height
-        row1: [
-            RibbonButton {
-                objectName: "ribbonNewSlide"
-                icon: "newSlide"
-                label: qsTr("New slide")
-                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.insert()) }
-            }
-        ]
-        row2: [
-            RibbonButton {
-                objectName: "ribbonDuplicateSlide"
-                icon: "copy"
-                label: qsTr("Duplicate")
-                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.duplicate()) }
-            },
-            RibbonButton {
-                objectName: "ribbonDeleteSlide"
-                icon: "trash"
-                hint: qsTr("Delete slide")
-                enabled: tab.dialog.edit.slides.count > 1
-                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.remove()) }
-            }
-        ]
-    }
-    RibbonGroup {
-        first: !tab.dialog.isFreeform
         height: parent.height
         enabled: tab.text
         row1: [

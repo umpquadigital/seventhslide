@@ -2843,7 +2843,7 @@ std::vector<Scene> theme_designer_scenes()
                      open_theme(facade, ui, "song");
                      REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("shape")).isEmpty());
                  }});
-    for (const char* tab : {"insert", "design", "transitions"}) {
+    for (const char* tab : {"insert", "slide", "transitions"}) {
         s.push_back({std::string("designer_tab_") + tab, [tab, open_theme](F& facade, OperatorUi& ui, const L&) {
                          open_theme(facade, ui, "song");
                          REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("text")).isEmpty());
@@ -2979,7 +2979,7 @@ std::vector<Scene> freeform_editor_scenes()
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      facade.slideEdit()->objects()->selectAll();
                  }});
-    for (const char* tab : {"home", "insert", "design", "transitions", "cues"}) {
+    for (const char* tab : {"home", "insert", "slide", "transitions", "cues"}) {
         s.push_back({std::string("freeform_tab_") + tab, [tab](F& facade, OperatorUi& ui,
                                                                 const L& lib) {
                          REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
@@ -3476,7 +3476,7 @@ std::vector<Scene> deck_editor_scenes()
     std::vector<Scene> s;
     const auto open_theme = theme_opener();
     const auto mock_deck = deck_mocker();
-    for (const char* tab : {"home", "insert", "design", "transitions", "animations", "cues"}) {
+    for (const char* tab : {"home", "insert", "slide", "transitions", "animations", "cues"}) {
         s.push_back({std::string("ed_tab_") + tab, [tab, mock_deck](F& facade, OperatorUi& ui, const L&) {
                          mock_deck(facade);
                          set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
