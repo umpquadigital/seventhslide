@@ -55,6 +55,7 @@
 #include <filesystem>
 #include <functional>
 #include <iterator>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -101,6 +102,15 @@ struct EditorWindow {
     [[nodiscard]] seventhslide::app::SlideEditSession* edit() { return facade.slideEdit(); }
     [[nodiscard]] seventhslide::app::SlideObjectsSession* objects() { return edit()->objects(); }
     [[nodiscard]] QVariantMap selection() { return objects()->selection(); }
+    /// The open item's fields by name, in order.
+    [[nodiscard]] std::vector<std::string> field_names()
+    {
+        std::vector<std::string> names;
+        for (const auto& row : edit()->freeform_editor().field_rows()) {
+            names.push_back(row.name);
+        }
+        return names;
+    }
 
     [[nodiscard]] QObject* control(const char* name) const
     {
@@ -1489,7 +1499,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     REQUIRE(QMetaObject::invokeMethod(text_edit, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
     REQUIRE(w.control("fieldsFromSelection")->property("enabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(w.control("fieldsFromSelection"), "clicked"));
-    CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
+    CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
     CHECK(w.edit()->fields()->list()->rowCount() == 2);
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
     CHECK(fields->property("selectedName").toString() == QStringLiteral("field-1"));
@@ -1511,7 +1521,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
         return -1;
     };
     CHECK(QTest::qWaitFor([&] { return uses("speaker") == 2 && uses("field-1") == 1; }, 5000));
-    CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
+    CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
 }
 
 TEST_CASE("The Fields window's menus are worked while a box is typed into", "[ui][slide-editor][fields]")
@@ -1627,7 +1637,7 @@ TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-edito
 
     REQUIRE(QMetaObject::invokeMethod(w.control("fieldsNew"), "clicked"));
     QTest::qWait(50);  // the list makes its row
-    CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1")});
+    CHECK(w.field_names() == std::vector<std::string>{"field-1"});
     CHECK(fields->property("selectedName").toString() == QStringLiteral("field-1"));
     REQUIRE(w.control("slideEditorFields")->property("label").toString() == QStringLiteral("Fields · 1"));
 
@@ -1643,7 +1653,7 @@ TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-edito
     CHECK_FALSE(w.control("fieldsFromSelection")->property("enabled").toBool());
 
     REQUIRE(QMetaObject::invokeMethod(w.control("fieldsDelete"), "clicked"));
-    CHECK(w.edit()->fields()->names().isEmpty());
+    CHECK(w.field_names().empty());
     CHECK(fields->property("selectedName").toString().isEmpty());
 }
 

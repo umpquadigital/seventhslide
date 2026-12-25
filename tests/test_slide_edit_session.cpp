@@ -289,7 +289,8 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
     {
         REQUIRE(edit->fields()->add(QStringLiteral("speaker")).isEmpty());
         REQUIRE(edit->fields()->set(QStringLiteral("speaker"), QStringLiteral("Dan")).isEmpty());
-        CHECK(edit->fields()->names() == QStringList{QStringLiteral("speaker")});
+        REQUIRE(edit->freeform_editor().field_rows().size() == 1);
+        CHECK(edit->freeform_editor().field_rows().front().name == "speaker");
         CHECK(edit->fields()->usage(QStringLiteral("speaker")) == 0);
         CHECK(edit->fields()->sanitize(QStringLiteral("Sermon Title")) == QStringLiteral("sermon_title"));
         REQUIRE(edit->cues()->setLineControl(true).isEmpty());

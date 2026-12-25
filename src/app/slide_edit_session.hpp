@@ -530,7 +530,6 @@ public:
     /// ``raw`` as a field name: lowercased, spaces to ``_``, illegal
     /// characters dropped; empty when nothing legal is left.
     Q_INVOKABLE QString sanitize(const QString& raw) const;
-    Q_INVOKABLE QStringList names() const;
     /// A name no field has yet: ``field-1``, else the next number free.
     Q_INVOKABLE QString freshName() const;
     /// The token that shows field ``name``: ``{name}``, or with ``hide``
@@ -561,7 +560,6 @@ class SlideThemeSession final : public QObject {
     QML_ANONYMOUS
     /// text | bg.
     Q_PROPERTY(QString kind READ kind NOTIFY changed)
-    Q_PROPERTY(QString themeId READ themeId NOTIFY changed)
     Q_PROPERTY(QStringList tags READ tags NOTIFY changed)
     /// The theme-wide settings as playback reads them (behaviour, the
     /// background fill and fades), keyed as the style names them.
@@ -611,7 +609,6 @@ public:
     Q_INVOKABLE QString clearAsset(const QString& slot);
 
     [[nodiscard]] QString kind() const;
-    [[nodiscard]] QString themeId() const;
     [[nodiscard]] QStringList tags() const;
     [[nodiscard]] QVariantMap settings() const;
     [[nodiscard]] QVariantMap settingRanges() const;
@@ -669,9 +666,6 @@ class SlideEditSession : public QObject, public ElementDraftSource {
     Q_PROPERTY(seventhslide::app::SlideFieldsSession* fields READ fields CONSTANT)
     Q_PROPERTY(seventhslide::app::SlideAnimationsSession* animations READ animations CONSTANT)
     Q_PROPERTY(seventhslide::app::SlideThemeSession* theme READ theme CONSTANT)
-    /// The themes of the show whose outputs it edits for now: the show a
-    /// theme is opened in, the library show for a Freeform item.
-    Q_PROPERTY(seventhslide::app::ThemeController* themes READ themes NOTIFY documentChanged)
 
 public:
     /// ``themes`` are the library show's: a Freeform item is edited on its
@@ -694,6 +688,8 @@ public:
     Q_INVOKABLE bool openTheme(seventhslide::app::ThemeController* themes,
                                const QString& output_name, const QString& kind,
                                const QString& theme_id);
+    /// The themes of the show whose outputs it edits for now: the show a
+    /// theme is opened in, the library show for a Freeform item.
     [[nodiscard]] ThemeController* themes() const noexcept { return themes_; }
     /// The show whose themes ``themes`` are is closing: whatever is open in
     /// it goes unsaved, and the editor is the library show's again.
