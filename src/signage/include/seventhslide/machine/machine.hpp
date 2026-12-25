@@ -212,7 +212,6 @@ public:
     /// Its pairing, while it waits to be paired: the code it shows, and for
     /// which computer (``link::PairingHost``).
     [[nodiscard]] const link::PairingHost& pairing() const noexcept { return *pairing_; }
-    [[nodiscard]] const model::MachineHardware& hardware() const noexcept { return hardware_; }
     /// What it plays; none for nothing.
     [[nodiscard]] const std::optional<Playing>& playing() const noexcept { return playing_; }
     /// Why its library is not synced, or the last edition sent did not play;
@@ -251,9 +250,9 @@ public:
     /// (``Peer::share_signage_status``); none for a library it does
     /// not belong to.
     [[nodiscard]] std::optional<nlohmann::json> signage_status(const std::string& uid) const;
-    /// Everything ``seventhslide --signage status`` and its status screen
-    /// show: what it is, the library it belongs to and who of it is
-    /// connected, its hardware.
+    /// What ``seventhslide --signage status`` and its status screen show of
+    /// the machine itself: what it is, the library it belongs to and who of
+    /// it is connected, and how its updates stand.
     [[nodiscard]] nlohmann::json status() const;
 
 signals:

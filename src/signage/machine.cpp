@@ -859,18 +859,14 @@ json Machine::status() const
         }
         library = {{"uid", held_->uid},
                    {"name", held_->name},
-                   {"since", held_->since},
                    {"removed", removed()},
                    {"connected", connected}};
     }
     return {{"ok", true},
             {"name", identity().computer},
             {"app", std::string(version_string())},
-            {"port", port()},
             {"addresses", addresses()},
             {"library", std::move(library)},
-            {"hardware", hardware_.to_json()},
-            {"cannot", options_.cannot},
             {"update", updater_->status()}};
 }
 
