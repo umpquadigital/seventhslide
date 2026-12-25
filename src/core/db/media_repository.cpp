@@ -10,11 +10,9 @@
 #include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/audio_fades.hpp"
-#include "seventhslide/model/content.hpp"
 #include "seventhslide/model/static_media.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <unordered_set>
 
 #include <QSqlQuery>
@@ -228,20 +226,6 @@ std::vector<std::string> MediaRepository::unlist_files(
 
 namespace {
 
-/// The item_type of the items that show or play ``kind``'s files.
-[[nodiscard]] QString item_type_of(MediaKind kind)
-{
-    switch (kind) {
-    case MediaKind::Image:
-        return QString::fromUtf8(model::k_item_type_image);
-    case MediaKind::Video:
-        return QString::fromUtf8(model::k_item_type_video);
-    case MediaKind::Audio:
-        return QString::fromUtf8(model::k_item_type_audio);
-    }
-    throw std::invalid_argument("not a media kind");
-}
-
 /// Calls ``visit(name)`` for every ``kind`` file something shows or plays, as
 /// it names it (a name, or a path or URL ending in it). Rows whose data
 /// carries no string ``filename`` are skipped.
@@ -251,7 +235,7 @@ void visit_refs(Database& db, MediaKind kind, Visit&& visit)
     // Service rows and program entries keep their filenames in the data JSON.
     for (const auto table : k_item_data_tables) {
         auto q = exec(db, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
-                      {item_type_of(kind)}, "read media refs");
+                      {sql_text(media_item_type(kind))}, "read media refs");
         while (q.next()) {
             const auto data = parse_json_object(q.value(0).toString());
             if (const auto* name = json::find(data, "filename"); name != nullptr && name->is_string()) {
@@ -449,7 +433,7 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
     // The image, video or audio rows of services and programs.
     for (const auto table : k_item_data_tables) {
         changed += edit_json_rows(
-            db_, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"), {item_type_of(kind)},
+            db_, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"), {sql_text(media_item_type(kind))},
             in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), "retarget an item",
             [&](nlohmann::json& data) {
                 auto* file = json::member(data, "filename");

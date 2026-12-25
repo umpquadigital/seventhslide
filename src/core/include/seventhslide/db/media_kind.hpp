@@ -13,7 +13,7 @@
 //
 // Code that treats the kinds differently asks a question of this header
 // (``max_import_bytes``) rather than testing for one kind, so a new kind is
-// a new row here.
+// a new row in media_kind.cpp.
 
 #include <array>
 #include <cstddef>
@@ -52,11 +52,14 @@ struct MediaTables {
     const char* folders;
     const char* items;
 };
-[[nodiscard]] MediaTables media_tables(MediaKind kind);
+[[nodiscard]] MediaTables media_tables(MediaKind kind) noexcept;
 
 /// The folder under the library's media folder that holds ``kind``'s files,
 /// which is also the ``/static/`` segment they are served under.
 [[nodiscard]] std::string_view media_subdir(MediaKind kind) noexcept;
+
+/// The ``item_type`` of the items that show or play ``kind``'s files.
+[[nodiscard]] std::string_view media_item_type(MediaKind kind) noexcept;
 
 /// The extensions ``kind`` imports and lists: lower case, with the dot.
 [[nodiscard]] std::span<const std::string_view> media_extensions(MediaKind kind) noexcept;
@@ -65,19 +68,7 @@ struct MediaTables {
 [[nodiscard]] bool is_media_filename(MediaKind kind, std::string_view name);
 
 /// The largest file of ``kind`` the library takes in.
-[[nodiscard]] constexpr std::uintmax_t max_import_bytes(MediaKind kind) noexcept
-{
-    constexpr std::uintmax_t mib = 1024ull * 1024ull;
-    switch (kind) {
-    case MediaKind::Image:
-        return 50ull * mib;
-    case MediaKind::Video:
-        return 8ull * 1024ull * mib;
-    case MediaKind::Audio:
-        return 2ull * 1024ull * mib;
-    }
-    return 0;
-}
+[[nodiscard]] std::uintmax_t max_import_bytes(MediaKind kind) noexcept;
 
 /// True when ``name`` ends in an extension of any kind.
 [[nodiscard]] bool is_any_media_filename(std::string_view name);
