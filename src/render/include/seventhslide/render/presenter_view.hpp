@@ -76,7 +76,9 @@ public:
     [[nodiscard]] bool is_ticking() const { return timer_->is_active(); }
 
     /// Look at the presenter now rather than when it next wakes the view or
-    /// on the next tick.
+    /// on the next tick (which does the same): advance any transition and ask
+    /// for a new picture when it moved. It keeps ticking while something
+    /// moves, and stops once nothing does.
     void refresh();
 
     /// Composite no taller than ``max_height`` device pixels (0: the item's
@@ -97,9 +99,6 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    /// Advance any transition and ask for a new picture when it moved; keep
-    /// ticking while something moves, and stop once nothing does.
-    void tick();
     /// Ask for a new picture if there is one: whether there was.
     bool look();
     /// The presenter's picture changed: look at once if not ticking, or on
