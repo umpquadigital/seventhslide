@@ -70,13 +70,14 @@ bool ObjectVideos::sync(qint64 now_ms)
         // Another showing starts it over; so does Loop, which a loaded player
         // cannot take.
         if (it != players_.end()
-            && (it->second.run != video.run || it->second.loop != video.loop)) {
+            && (it->second.run != video.run || it->second.av->loop() != video.loop)) {
             release(it->second);
             players_.erase(it);
             it = players_.end();
         }
         if (it == players_.end()) {
-            const auto path = resources_.resolve_media_path(model::k_videos_subdir, video.filename);
+            const std::string path =
+                resources_.resolve_media_path(model::k_videos_subdir, video.filename).string();
             if (path.empty()) {
                 qWarning("SeventhSlide: video file not found in the media folder: %s",
                          video.filename.c_str());
@@ -84,11 +85,9 @@ bool ObjectVideos::sync(qint64 now_ms)
             }
             Player player;
             static_cast<AvPlayer&>(player) = AvPlayer::make_video(on_frame_);
-            player.path = path.string();
-            player.loop = video.loop;
             player.run = video.run;
-            if (!player.av->load(player.path, video.loop)) {
-                qWarning("SeventhSlide: mpv failed to load video: %s", player.path.c_str());
+            if (!player.av->load(path, video.loop)) {
+                qWarning("SeventhSlide: failed to load video: %s", path.c_str());
                 continue;
             }
             player.picture_due_ms = now_ms + k_object_picture_wait_ms;

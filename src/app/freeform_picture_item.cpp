@@ -23,8 +23,6 @@ FreeformPictureItem::FreeformPictureItem(QQuickItem* parent)
     setAntialiasing(true);
     setAcceptedMouseButtons(Qt::NoButton);
     connect(this, &FreeformPictureItem::pictureChanged, this, [this] { update(); });
-    connect(this, &QQuickItem::widthChanged, this, [this] { update(); });
-    connect(this, &QQuickItem::heightChanged, this, [this] { update(); });
 }
 
 void FreeformPictureItem::connect_session(SessionFacade& session)

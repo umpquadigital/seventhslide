@@ -26,8 +26,6 @@ class MediaLibrary final : public FolderLibrary {
 public:
     MediaLibrary(MediaController& media, db::MediaKind kind, QObject* parent);
 
-    [[nodiscard]] db::MediaKind kind() const noexcept { return kind_; }
-
 protected:
     [[nodiscard]] bool attached() const override;
     /// The folder's files, as ``MediaController::media_file_rows`` lists
