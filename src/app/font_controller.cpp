@@ -105,9 +105,6 @@ void FontController::forget_library()
         discard_waiting();
         adding_waiting_.reset();
         adding_ = false;
-        // The worker is done with its files; one still reading keeps them
-        // until it reports (``finish_adding``).
-        adding_hold_.reset();
         emit addingChanged();
     }
     releasePreviews();
@@ -583,7 +580,7 @@ void FontController::addFiles(const QStringList& urls)
 
 void FontController::add_files_keeping(std::vector<std::filesystem::path> paths, std::shared_ptr<void> hold)
 {
-    // Nothing to add, or nowhere to: something live only makes it wait.
+    // Nothing to add, or nowhere to.
     if (paths.empty() || !store() || !may_write()) {
         return;
     }
@@ -654,7 +651,7 @@ void FontController::finish_adding(std::uint64_t generation, std::vector<AddingF
         adding_ended();
         return;
     }
-    if (!may_reload()) {
+    if (!adding_keeps_ && !may_reload()) {
         adding_waiting_ = std::move(files);
         return;
     }
@@ -668,7 +665,7 @@ void FontController::commit_adding(std::vector<AddingFile> files)
     QStringList titles;
     std::int64_t bytes = 0;
     // A library can turn view only on this computer while its files are read.
-    auto opened = store_to_change();
+    auto opened = adding_keeps_ && may_write() ? store() : store_to_change();
     const auto why = opened ? QString{} : why_not_change();
     for (const auto& file : files) {
         const auto name = QString::fromStdString(file.name);

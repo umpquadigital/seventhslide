@@ -482,14 +482,9 @@ TEST_CASE("An import's fonts that could not be added are told of, each reason on
     }
     SECTION("a library that turned view only, with another import waiting its turn")
     {
-        LiveNow now(fonts);
-        now.live = true;
         fonts.add_files_keeping({regular}, nullptr);
         fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")}, nullptr);
-        REQUIRE(wait_until([&] { return now.asked_live; }));
         library.facade.set_read_only(true);
-        now.live = false;
-        fonts.retry_waiting();
         REQUIRE(wait_until([&] { return !fonts.adding(); }));
         REQUIRE(errors.size() == 2);
         for (const auto& error : errors) {
@@ -498,9 +493,41 @@ TEST_CASE("An import's fonts that could not be added are told of, each reason on
                                     "This library is view only here."));
         }
         CHECK(library.files_held() == 0);
-        fonts.set_may_reload({});
     }
     CHECK(finished.isEmpty());
+}
+
+TEST_CASE("An import's fonts are the library's while something is live, and drawn once it stops",
+          "[fonts][app]")
+{
+    Library library;
+    auto& fonts = library.fonts();
+    LiveNow now(fonts);
+    now.live = true;
+    const int revision = fonts.revision();
+    const auto drawn = [&] { return library.resolved("SSFixture Sans").font.family(); };
+    const auto stand_in = drawn();
+    REQUIRE(stand_in != QStringLiteral("SSFixture Sans"));
+    fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")}, nullptr);
+    fonts.add_files_keeping({seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")}, nullptr);
+    REQUIRE(wait_until([&] { return !fonts.adding(); }));
+    CHECK(library.rows().list_family("SSFixture Sans").size() == 2);
+    CHECK(fonts.revision() == revision);
+    CHECK(drawn() == stand_in);
+    SECTION("it stops")
+    {
+        now.live = false;
+        fonts.retry_waiting();
+        CHECK(drawn() == QStringLiteral("SSFixture Sans"));
+    }
+    SECTION("the library is closed and opened again first")
+    {
+        fonts.library_closed();
+        fonts.library_opened();
+        CHECK(drawn() == QStringLiteral("SSFixture Sans"));
+        CHECK(library.files_held() == 2);
+    }
+    fonts.set_may_reload({});
 }
 
 TEST_CASE("Fonts come out of a library by the face and by the family", "[fonts][app]")
