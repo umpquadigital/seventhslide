@@ -209,13 +209,9 @@ using seventhslide::render::write_bgra;
     return direct ? img : img.convertToFormat(format);
 }
 
-/// ``image`` over black: RGB32 as it is, anything else premultiplied with
-/// alpha 255.
+/// ``image`` over black: premultiplied, with alpha 255.
 [[nodiscard]] QImage over_black(const QImage& image)
 {
-    if (image.format() == QImage::Format_RGB32) {
-        return image;
-    }
     QImage out = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     for (int y = 0; y < out.height(); ++y) {
         auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
@@ -253,17 +249,18 @@ TEST_CASE("pack_yuv422 packs any picture over black, byte for byte", "[render][p
     }
 }
 
-TEST_CASE("write_bgra writes Qt's ARGB32 or premultiplied copy, or the picture over black, "
-          "and clears the rest",
+TEST_CASE("write_bgra writes the premultiplied picture, Qt's straight copy of it, or it over "
+          "black, and clears the rest",
           "[render][pixelpack]")
 {
     for (const auto format : k_formats) {
         for (const auto alpha : {BgraAlpha::Opaque, BgraAlpha::Straight, BgraAlpha::Premultiplied}) {
             const QImage image = mixed(format, 37, 9);
-            const QImage want = alpha == BgraAlpha::Opaque ? over_black(image)
-                                : image.convertToFormat(alpha == BgraAlpha::Straight
-                                                            ? QImage::Format_ARGB32
-                                                            : QImage::Format_ARGB32_Premultiplied);
+            const QImage painted = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            const QImage want =
+                alpha == BgraAlpha::Opaque     ? over_black(painted)
+                : alpha == BgraAlpha::Straight ? painted.convertToFormat(QImage::Format_ARGB32)
+                                               : painted;
             REQUIRE_FALSE(want.isNull());
             INFO("format " << int(format) << ", alpha " << int(alpha));
 

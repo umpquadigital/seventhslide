@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <vector>
 
 namespace seventhslide::render {
 namespace {
@@ -22,7 +21,7 @@ constexpr Coefficients k_bt601{{66, 129, 25}, {-38, -74, 112}, {112, -94, -18}};
 constexpr Coefficients k_bt709{{47, 157, 16}, {-26, -86, 112}, {112, -102, -10}};
 
 /// Whether every pixel of a row of ``n`` is opaque. Such a row reads the
-/// same in RGB32, ARGB32 and ARGB32_Premultiplied.
+/// same in ARGB32 and ARGB32_Premultiplied.
 [[nodiscard]] bool opaque_row(const QRgb* line, int n) noexcept
 {
     QRgb all = 0xff000000U;
@@ -32,77 +31,11 @@ constexpr Coefficients k_bt709{{47, 157, 16}, {-26, -86, 112}, {112, -102, -10}}
     return (all & 0xff000000U) == 0xff000000U;
 }
 
-/// The format ``alpha`` reads as, and what other formats are converted to.
-[[nodiscard]] QImage::Format format_for(BgraAlpha alpha) noexcept
+/// Row ``y`` of ``src`` as Qt converts it to ARGB32.
+[[nodiscard]] QImage straight_row(const QImage& src, int y)
 {
-    return alpha == BgraAlpha::Straight ? QImage::Format_ARGB32
-                                        : QImage::Format_ARGB32_Premultiplied;
-}
-
-/// Row ``y`` of ``image`` (RGB32, ARGB32 or ARGB32_Premultiplied) with alpha
-/// as ``alpha`` says: an opaque row as it is, any other through Qt, so the
-/// bytes are always Qt's own. Over black is the premultiplied row with alpha
-/// 255; an RGB32 picture is opaque already, whatever its fourth byte holds.
-/// ``colour_only``: the row's alpha is not read, so over black need not set it.
-class RowReader {
-public:
-    RowReader(const QImage& image, BgraAlpha alpha, bool colour_only = false)
-        : image_(image)
-        , alpha_(alpha)
-        , to_(format_for(alpha))
-        , colour_only_(colour_only)
-    {
-    }
-
-    [[nodiscard]] const QRgb* row(int y)
-    {
-        const int width = image_.width();
-        const auto* line = reinterpret_cast<const QRgb*>(image_.constScanLine(y));
-        const bool as_it_is = alpha_ == BgraAlpha::Opaque
-                                  ? image_.format() == QImage::Format_RGB32
-                                  : image_.format() == to_;
-        if (as_it_is || opaque_row(line, width)) {
-            return line;
-        }
-        if (image_.format() != to_) {
-            const QImage one(image_.constScanLine(y), width, 1, image_.bytesPerLine(),
-                             image_.format());
-            converted_ = one.convertToFormat(to_);
-            if (converted_.isNull()) {
-                return nullptr;
-            }
-            line = reinterpret_cast<const QRgb*>(converted_.constScanLine(0));
-        }
-        if (alpha_ != BgraAlpha::Opaque || colour_only_) {
-            return line;
-        }
-        black_.resize(std::size_t(width));
-        for (int x = 0; x < width; ++x) {
-            black_[std::size_t(x)] = line[x] | 0xff000000U;
-        }
-        return black_.data();
-    }
-
-private:
-    const QImage& image_;
-    BgraAlpha alpha_;
-    QImage::Format to_;
-    bool colour_only_;
-    QImage converted_;
-    std::vector<QRgb> black_;
-};
-
-[[nodiscard]] bool reads_directly(QImage::Format format) noexcept
-{
-    return format == QImage::Format_RGB32 || format == QImage::Format_ARGB32
-           || format == QImage::Format_ARGB32_Premultiplied;
-}
-
-/// ``image`` in a format RowReader reads: itself, or converted to the one
-/// ``alpha`` reads as. Null when that fails.
-[[nodiscard]] QImage readable(const QImage& image, BgraAlpha alpha)
-{
-    return reads_directly(image.format()) ? image : image.convertToFormat(format_for(alpha));
+    const QImage row(src.constScanLine(y), src.width(), 1, src.bytesPerLine(), src.format());
+    return row.convertToFormat(QImage::Format_ARGB32);
 }
 
 /// One row of 4:2:2. Chroma is taken from the even pixel of each pair, which
@@ -149,36 +82,22 @@ void pack_row(const QRgb* line, int src_width, int even_width, Yuv422Order order
 bool pack_yuv422(const QImage& image, Yuv422Order order, YuvMatrix matrix, std::uint8_t* dst,
                  qsizetype dst_stride)
 {
-    if (image.isNull() || image.width() <= 0 || image.height() <= 0 || dst == nullptr) {
-        return false;
-    }
-    const int w = even_dim(image.width());
-    if (dst_stride < qsizetype(w) * 2) {
+    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const int w = even_dim(src.width());
+    if (src.isNull() || dst == nullptr || dst_stride < qsizetype(w) * 2) {
         return false;
     }
     const Coefficients& k = matrix == YuvMatrix::Bt709 ? k_bt709 : k_bt601;
-    const QImage src = readable(image, BgraAlpha::Opaque);
-    if (src.isNull()) {
-        return false;
-    }
-    // Over black: pack_row reads only the colour.
-    RowReader rows(src, BgraAlpha::Opaque, true);
+    // Over black: the premultiplied color, whatever the alpha.
     for (int y = 0; y < src.height(); ++y) {
-        const QRgb* line = rows.row(y);
-        if (line == nullptr) {
-            return false;
-        }
-        pack_row(line, src.width(), w, order, k, dst + dst_stride * qsizetype(y));
+        pack_row(reinterpret_cast<const QRgb*>(src.constScanLine(y)), src.width(), w, order, k,
+                 dst + dst_stride * qsizetype(y));
     }
     return true;
 }
 
 bool encode_yuyv_into(const QImage& image, QByteArray& out)
 {
-    if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
-        out.clear();
-        return false;
-    }
     const qsizetype stride = qsizetype(even_dim(image.width())) * 2;
     out.resize(stride * qsizetype(image.height()));
     if (!pack_yuv422(image, Yuv422Order::Yuyv, YuvMatrix::Bt601,
@@ -199,23 +118,34 @@ QByteArray encode_yuyv(const QImage& image)
 bool write_bgra(const QImage& image, BgraAlpha alpha, std::uint8_t* dst, qsizetype dst_stride,
                 int rows)
 {
-    if (image.isNull() || dst == nullptr || dst_stride < 0 || rows < 0) {
+    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (src.isNull() || dst == nullptr || dst_stride < 0 || rows < 0) {
         return false;
     }
-    const QImage src = readable(image, alpha);
-    if (src.isNull()) {
-        return false;
-    }
-    RowReader reader(src, alpha);
+    const int width = src.width();
     const int copy_rows = std::min(rows, src.height());
-    const qsizetype copy_bytes = std::min(dst_stride, qsizetype(src.width()) * 4);
+    const qsizetype copy_bytes = std::min(dst_stride, qsizetype(width) * 4);
+    // Held until the next row's is made, with straight_row's wrapper let go
+    // before the copy: otherwise the rows take up to a tenth longer at 4K on
+    // a Mac.
+    QImage straight;
     for (int y = 0; y < copy_rows; ++y) {
-        const QRgb* line = reader.row(y);
-        if (line == nullptr) {
-            return false;
-        }
+        const auto* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
         std::uint8_t* row = dst + dst_stride * qsizetype(y);
-        std::memcpy(row, line, std::size_t(copy_bytes));
+        if (alpha == BgraAlpha::Premultiplied || opaque_row(line, width)) {
+            std::memcpy(row, line, std::size_t(copy_bytes));
+        } else if (alpha == BgraAlpha::Straight) {
+            straight = straight_row(src, y);
+            if (straight.isNull()) {
+                return false;
+            }
+            std::memcpy(row, straight.constScanLine(0), std::size_t(copy_bytes));
+        } else {
+            auto* out = reinterpret_cast<QRgb*>(row);
+            for (qsizetype x = 0; x < copy_bytes / 4; ++x) {
+                out[x] = line[x] | 0xff000000U;
+            }
+        }
         // What the picture does not cover of the row is cleared.
         std::memset(row + copy_bytes, 0, std::size_t(dst_stride - copy_bytes));
     }
