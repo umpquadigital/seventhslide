@@ -16,7 +16,7 @@ RibbonDropdown {
     /// The other outputs: [{value: id, label}].
     readonly property var others: {
         const outputs = breaks.dialog.show ? breaks.dialog.show.outputs : null
-        const own = breaks.dialog.edit ? breaks.dialog.edit.output : ""
+        const own = breaks.dialog.edit.output
         const out = []
         for (let i = 0; outputs && i < outputs.ids.length; ++i) {
             if (outputs.names[i] !== own)

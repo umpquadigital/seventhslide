@@ -8,7 +8,7 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
-    readonly property var bg: tab.dialog.edit ? tab.dialog.edit.slides.background : ({})
+    readonly property var bg: tab.dialog.edit.slides.background
     /// What fades in place: an object, a background.
     readonly property var kinds: [
         { value: "cut", label: qsTr("Cut") },

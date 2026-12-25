@@ -383,7 +383,7 @@ class SlideCuesSession final : public QObject {
     Q_PROPERTY(bool lineControl READ lineControl NOTIFY changed)
     Q_PROPERTY(int index READ index NOTIFY changed)
     /// The selected cue: text, verse_type, verse_number, chapter, verse,
-    /// show_ref. Empty with none.
+    /// show_ref, section_start, can_start_section. A new cue's with none.
     Q_PROPERTY(QVariantMap current READ current NOTIFY changed)
     Q_PROPERTY(QStringList verseTypes READ verseTypes CONSTANT)
     /// The span each of a cue's numbers is held to, as ``{min, max}``:

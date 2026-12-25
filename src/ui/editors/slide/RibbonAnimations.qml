@@ -10,9 +10,9 @@ Row {
     id: tab
     required property SlideEditState dialog
     readonly property var current: tab.dialog.currentAnimation
-    readonly property SlideAnimationsSession animations: tab.dialog.edit ? tab.dialog.edit.animations : null
-    readonly property var effects: tab.animations ? tab.animations.effects : []
-    readonly property var ranges: tab.animations ? tab.animations.ranges : ({})
+    readonly property SlideAnimationsSession animations: tab.dialog.edit.animations
+    readonly property var effects: tab.animations.effects
+    readonly property var ranges: tab.animations.ranges
     readonly property var kinds: [
         { value: "entrance", label: qsTr("In") },
         { value: "emphasis", label: qsTr("Show") },
@@ -86,8 +86,8 @@ Row {
         row2: [
             DurationField {
                 objectName: "ribbonAnimationMs"
-                minValue: tab.ranges.duration_ms ? tab.ranges.duration_ms.min : null
-                maxValue: tab.ranges.duration_ms ? tab.ranges.duration_ms.max : null
+                minValue: tab.ranges.duration_ms.min
+                maxValue: tab.ranges.duration_ms.max
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.durationMs) : 500
                 onCommit: function (n) { tab.dialog.setAnimationField("duration_ms", n) }
@@ -95,8 +95,8 @@ Row {
             DurationField {
                 objectName: "ribbonAnimationDelay"
                 label: qsTr("Delay")
-                minValue: tab.ranges.delay_ms ? tab.ranges.delay_ms.min : null
-                maxValue: tab.ranges.delay_ms ? tab.ranges.delay_ms.max : null
+                minValue: tab.ranges.delay_ms.min
+                maxValue: tab.ranges.delay_ms.max
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.delayMs) : 0
                 onCommit: function (n) { tab.dialog.setAnimationField("delay_ms", n) }
