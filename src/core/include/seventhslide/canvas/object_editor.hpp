@@ -641,7 +641,8 @@ protected:
     }
 
     /// A new item from ``make(doc)``, on top of the stack and selected.
-    /// ``make`` runs inside the step, so ids it mints roll back with it.
+    /// ``make`` mints the item's id, inside the step, so a refused edit gives
+    /// it back.
     template <class Make>
     [[nodiscard]] EditResult add_item(Make&& make)
     {
@@ -653,9 +654,6 @@ protected:
                 return EditResult::fail("no slide selected");
             }
             Object& obj = object_of(item);
-            if (obj.id.empty()) {
-                obj.id = self().mint_id('o');
-            }
             obj.z = next_z(*list);
             new_id = obj.id;
             list->push_back(std::move(item));
