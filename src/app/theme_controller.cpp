@@ -501,22 +501,19 @@ QVariantList ThemeController::pickSlots(const QString& scope) const
                model::to_string(kind) == name) {
         offered = theme::pick_slots(kind);
     }
+    // A category's slots stand side by side.
     QVariantList groups;
-    for (const auto& slot : offered) {
-        const auto category = QString::fromUtf8(theme::to_string(slot.category));
-        if (groups.isEmpty()
-            || groups.back().toMap().value(QStringLiteral("category")).toString() != category) {
-            groups.push_back(QVariantMap{
-                {QStringLiteral("category"), category},
-                {QStringLiteral("label"), category_heading(slot.category)},
-                {QStringLiteral("slots"), QVariantList{}},
-            });
+    for (auto slot = offered.cbegin(); slot != offered.cend();) {
+        const auto category = slot->category;
+        QVariantList its_slots;
+        for (; slot != offered.cend() && slot->category == category; ++slot) {
+            its_slots.push_back(slot_map(*slot, slot_label(*slot)));
         }
-        auto group = groups.back().toMap();
-        auto list = group.value(QStringLiteral("slots")).toList();
-        list.push_back(slot_map(slot, slot_label(slot)));
-        group.insert(QStringLiteral("slots"), list);
-        groups.back() = group;
+        groups.push_back(QVariantMap{
+            {QStringLiteral("category"), QString::fromUtf8(theme::to_string(category))},
+            {QStringLiteral("label"), category_heading(category)},
+            {QStringLiteral("slots"), its_slots},
+        });
     }
     return groups;
 }
@@ -733,7 +730,7 @@ QString ThemeController::commit_asset(const QString& output_name,
 
 void ThemeController::prune_assets(const QString& output_name, const QString& theme_id)
 try {
-    const auto* oc = find_output_mutable(output_name);
+    const auto* oc = find_output(output_name);
     const auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id.toStdString()) : nullptr;
     if (theme != nullptr) {
@@ -745,9 +742,7 @@ try {
 
 void ThemeController::drop_draft_upload(qint64 request_id)
 {
-    if (request_id > 0 && request_id <= last_upload_id_) {
-        dropped_drafts_.insert(request_id);
-    }
+    dropped_drafts_.insert(request_id);
 }
 
 QStringList ThemeController::normalizeTags(const QVariant& raw) const
@@ -764,12 +759,10 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
                                               const QStringList& order) const
 {
     const auto* oc = find_output(outputName);
-    const auto needs = theme::theme_needs(model::ContentKind::Song);
-    if (oc == nullptr || !needs.theme) {
+    if (oc == nullptr) {
         return {};
     }
-    const QString text_kind =
-        QString::fromUtf8(theme::to_string(theme::text_kind_of(*needs.theme)));
+    const QString text_kind = QString::fromUtf8(theme::to_string(theme::ThemeKind::Song));
     const QString revision = QString::number(libraryRevision());
 
     // As the build plays the song (build::song_theme_segments): each run of
