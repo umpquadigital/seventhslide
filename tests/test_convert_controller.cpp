@@ -623,13 +623,15 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK(ConvertText::codecLabel(QStringLiteral("copy")) == QStringLiteral("Keep as is"));
     CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("WMV3"));
     const QVariantList options = ConvertText::codecOptions(
-        {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("vp9")},
+        {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("av1")},
         QStringLiteral("av1"));
     REQUIRE(options.size() == 3);
     CHECK(options.at(0).toMap().value(QStringLiteral("value")).toString() == QStringLiteral("auto"));
     CHECK(options.at(0).toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Automatic (AV1)"));
-    CHECK(options.at(2).toMap().value(QStringLiteral("label")).toString() == QStringLiteral("VP9"));
+    CHECK(options.at(1).toMap().value(QStringLiteral("label")).toString()
+          == QStringLiteral("Keep as is"));
+    CHECK(options.at(2).toMap().value(QStringLiteral("label")).toString() == QStringLiteral("AV1"));
     CHECK(ConvertText::codecOptions({QStringLiteral("auto")}, QStringLiteral("auto"))
               .front().toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Automatic"));
