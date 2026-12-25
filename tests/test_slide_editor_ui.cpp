@@ -59,6 +59,7 @@
 using Catch::Matchers::WithinAbs;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
 
 namespace {
@@ -2297,9 +2298,8 @@ TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slid
     song.lyrics = lyrics.toStdString();
     song.verse_order = order.trimmed().toStdString();
     const auto song_id = w.facade.song_repo()->insert(song);
-    const auto made = w.facade.saveSongAsFreeform(static_cast<qint64>(song_id), QStringLiteral("Long"));
-    REQUIRE(made.value(QStringLiteral("error")).toString().isEmpty());
-    REQUIRE(w.edit()->openFreeform(made.value(QStringLiteral("id")).toLongLong()));
+    REQUIRE(w.facade.saveSongAsFreeform(static_cast<qint64>(song_id), QStringLiteral("Long")).isEmpty());
+    REQUIRE(w.edit()->openFreeform(newest_freeform(w.facade)));
     REQUIRE(w.edit()->cues()->lineControl());
     auto* quick = w.exposed();
 

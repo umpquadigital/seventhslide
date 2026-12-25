@@ -381,15 +381,17 @@ public:
     // --- Library panels ---
     void refresh_library();
 
-    Q_INVOKABLE QVariantMap saveSongAsFreeform(qint64 song_id, const QString& name);
+    /// Save a library song as a new Freeform item. Why it was not; empty when
+    /// it was, or will be once its files are copied in (``save_converted``).
+    /// So for the two below.
+    Q_INVOKABLE QString saveSongAsFreeform(qint64 song_id, const QString& name);
     /// Snapshot the current browse-selection passage as a Freeform item.
-    Q_INVOKABLE QVariantMap saveBibleAsFreeform(int verse_start, int verse_end,
-                                               const QString& name);
+    Q_INVOKABLE QString saveBibleAsFreeform(int verse_start, int verse_end, const QString& name);
     /// The images directly in ``folder_ids``, then ``filenames``, as one
     /// Freeform item: a slide for each, as it plays.
-    Q_INVOKABLE QVariantMap saveImagesAsFreeform(const QStringList& filenames,
-                                                 const QVariantList& folder_ids,
-                                                 const QString& name);
+    Q_INVOKABLE QString saveImagesAsFreeform(const QStringList& filenames,
+                                             const QVariantList& folder_ids,
+                                             const QString& name);
     [[nodiscard]] SlideEditSession* slideEdit() noexcept { return slide_edit_.get(); }
     [[nodiscard]] ProgramsController* programs() noexcept { return programs_.get(); }
     [[nodiscard]] TimersController* timers() noexcept { return timers_.get(); }
@@ -527,16 +529,16 @@ private:
     void tell_store_problems();
     /// Build ``in``'s slides on the library show's outputs and themes, and save
     /// them (``save_converted``) as ``name``, or ``title`` when it is blank.
-    /// Refused while a font they name is on its way (``why_fonts_still_coming``).
-    QVariantMap save_built(build::SlideBuildInput in,
-                           scene::FreeformConvertOptions opts,
-                           const QString& name,
-                           const std::string& title);
+    QString save_built(build::SlideBuildInput in,
+                       scene::FreeformConvertOptions opts,
+                       const QString& name,
+                       const std::string& title);
     /// Save just-converted ``doc`` as a new item once its slides own their
-    /// background files. The result's ``id`` is -1 with no
-    /// ``error`` while a file is still being copied in; the item is saved
-    /// when it is, and anything that went wrong goes to ``errorOccurred``.
-    QVariantMap save_converted(freeform::Document doc);
+    /// background files. Refused while a font it names is on its way
+    /// (``why_fonts_still_coming``). Why it was not saved; empty too while a
+    /// file is still being copied in: the item is saved when it is, and
+    /// anything that went wrong goes to ``errorOccurred``.
+    QString save_converted(freeform::Document doc);
     /// Why ``doc``, laid out just now, cannot be saved yet: a font it names is
     /// on its way, and its words were measured in the stand-in. Empty when it
     /// can.

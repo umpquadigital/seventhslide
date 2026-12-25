@@ -46,17 +46,17 @@ AppPromptDialog {
     onAccepted: {
         if (!root.session)
             return
-        let result
+        let why
         if (root.songId >= 0)
-            result = root.session.saveSongAsFreeform(root.songId, root.value)
+            why = root.session.saveSongAsFreeform(root.songId, root.value)
         else if (root.bibleVerseStart > 0)
-            result = root.session.saveBibleAsFreeform(root.bibleVerseStart,
-                                                      root.bibleVerseEnd, root.value)
+            why = root.session.saveBibleAsFreeform(root.bibleVerseStart,
+                                                   root.bibleVerseEnd, root.value)
         else if (root.imageFiles.length || root.imageFolders.length)
-            result = root.session.saveImagesAsFreeform(root.imageFiles, root.imageFolders, root.value)
+            why = root.session.saveImagesAsFreeform(root.imageFiles, root.imageFolders, root.value)
         else
             return
-        if (result && result.error && result.error.length)
-            root.failed(result.error)
+        if (why.length)
+            root.failed(why)
     }
 }

@@ -1130,10 +1130,9 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
     const auto song_id = insert_song(facade, "Library Hymn", "[V1]\nBe thou my vision\nO Lord of my heart");
-    const auto result = facade.saveSongAsFreeform(static_cast<qint64>(song_id),
-                                                  QStringLiteral("Library Hymn (edit)"));
-    REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-    const auto id = result.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(facade.saveSongAsFreeform(static_cast<qint64>(song_id),
+                                      QStringLiteral("Library Hymn (edit)")).isEmpty());
+    const auto id = newest_freeform(facade);
     REQUIRE(id >= 0);
     REQUIRE(facade.library_show().live()->current_title() == live_title);
     REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
@@ -1170,27 +1169,22 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Downloading, 10, 100}}});
     const auto waiting = facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn"));
-    CHECK(waiting.value(QStringLiteral("id")).toLongLong() == -1);
-    CHECK(waiting.value(QStringLiteral("error")).toString().contains(QStringLiteral("SSFixture Sans")));
-    CHECK(waiting.value(QStringLiteral("error")).toString().contains(QStringLiteral("on its way")));
+    CHECK(waiting.contains(QStringLiteral("SSFixture Sans")));
+    CHECK(waiting.contains(QStringLiteral("on its way")));
     CHECK(items() == before);
     // A computer that has it is not connected yet: still on its way.
     facade.media()->set_arrivals({{path, {FileArrival::State::Waiting, 0, 100}}});
-    CHECK_FALSE(facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn"))
-                    .value(QStringLiteral("error")).toString().isEmpty());
+    CHECK_FALSE(facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn")).isEmpty());
 
     // On no computer connected: nothing to wait for, so it saves as before.
     facade.media()->set_arrivals({{path, {FileArrival::State::Nowhere, 0, 100}}});
-    const auto lost = facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn"));
-    CHECK(lost.value(QStringLiteral("error")).toString().isEmpty());
+    CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn")).isEmpty());
     CHECK(items() == before + 1);
 
     // Here, before sync has looked again: saved, laid out in it.
     std::filesystem::rename(aside, file);
     facade.media()->set_arrivals({{path, {FileArrival::State::Downloading, 100, 100}}});
-    const auto saved = facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn"));
-    CHECK(saved.value(QStringLiteral("error")).toString().isEmpty());
-    CHECK(saved.value(QStringLiteral("id")).toLongLong() >= 0);
+    CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn")).isEmpty());
     CHECK(items() == before + 2);
 }
 
@@ -1253,13 +1247,13 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
 
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 100}}});
-    const auto waiting = facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16"));
-    CHECK(waiting.value(QStringLiteral("id")).toLongLong() == -1);
-    CHECK(waiting.value(QStringLiteral("error")).toString().contains(QStringLiteral("SSFixture Sans")));
+    CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16"))
+              .contains(QStringLiteral("SSFixture Sans")));
+    CHECK(newest_freeform(facade) == -1);
 
     facade.media()->set_arrivals({});
-    CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16"))
-              .value(QStringLiteral("id")).toLongLong() >= 0);
+    CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16")).isEmpty());
+    CHECK(newest_freeform(facade) >= 0);
 }
 
 // Switching an output off leaves it out of the show only. Building a Freeform
@@ -1271,11 +1265,11 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
     const auto song_id = facade.song_repo()->insert(song);
 
     const auto saved_deck_slides = [&facade, song_id] {
-        const auto result = facade.saveSongAsFreeform(static_cast<qint64>(song_id),
-                                                      QStringLiteral("Copy"));
-        REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-        const auto item = facade.freeform_repo()->get_item(
-            result.value(QStringLiteral("id")).toLongLong());
+        const auto before = newest_freeform(facade);
+        REQUIRE(facade.saveSongAsFreeform(static_cast<qint64>(song_id), QStringLiteral("Copy")).isEmpty());
+        const auto id = newest_freeform(facade);
+        REQUIRE(id > before);
+        const auto item = facade.freeform_repo()->get_item(id);
         REQUIRE(item.has_value());
         const auto doc = seventhslide::freeform::load_document(item->document, "Copy");
         REQUIRE(doc.has_value());
@@ -1316,9 +1310,8 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
     REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
 
-    const auto result = facade.saveBibleAsFreeform(16, 17, QStringLiteral("John 3:16-17 (edit)"));
-    REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-    const auto id = result.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(facade.saveBibleAsFreeform(16, 17, QStringLiteral("John 3:16-17 (edit)")).isEmpty());
+    const auto id = newest_freeform(facade);
     REQUIRE(id >= 0);
     REQUIRE(facade.library_show().live()->current_title() == live_title);
     REQUIRE(facade.library_show().session().focused_stack().program.content_kind()

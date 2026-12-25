@@ -406,11 +406,10 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
     const auto empty = facade.media_repo()->folders(MediaKind::Image).create("Empty");
     facade.refresh_library();
 
-    const auto result = facade.saveImagesAsFreeform({QStringLiteral("loose.png")},
-                                                    {QVariant::fromValue<qint64>(folder)},
-                                                    QStringLiteral(" Set (edit) "));
-    REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-    const auto id = result.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(facade.saveImagesAsFreeform({QStringLiteral("loose.png")},
+                                        {QVariant::fromValue<qint64>(folder)},
+                                        QStringLiteral(" Set (edit) ")).isEmpty());
+    const auto id = newest_freeform(facade);
     REQUIRE(id >= 0);
     const auto doc = facade.freeformLibrary()->load_freeform_document(id);
     REQUIRE(doc);
@@ -446,9 +445,7 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
     // What is not there is refused, and nothing is made.
     const auto items = facade.freeform_repo()->list_items().size();
     const auto refused = [&](const QStringList& files, const QVariantList& folders) {
-        const auto r = facade.saveImagesAsFreeform(files, folders, QStringLiteral("No"));
-        CHECK(r.value(QStringLiteral("id")).toLongLong() == -1);
-        return !r.value(QStringLiteral("error")).toString().isEmpty();
+        return !facade.saveImagesAsFreeform(files, folders, QStringLiteral("No")).isEmpty();
     };
     CHECK(refused({}, {QVariant::fromValue<qint64>(empty)}));
     CHECK(refused({}, {QVariant::fromValue<qint64>(9999)}));
