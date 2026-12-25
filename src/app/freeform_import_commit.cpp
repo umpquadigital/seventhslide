@@ -493,10 +493,8 @@ private:
             if (const auto it = folder_of.find(key); it != folder_of.end()) {
                 return it->second;
             }
+            // There: ``read_manifest`` refuses a file that names a folder it has not.
             const auto f = std::ranges::find(m.folders, key, &exchange::BundleFolder::key);
-            if (f == m.folders.end()) {
-                return top;
-            }
             const auto parent = self(self, f->parent);
             const auto made = tree.create(unique_at(parent, f->name), parent);
             folder_of.emplace(key, made);
