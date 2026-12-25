@@ -23,9 +23,8 @@ namespace {
 constexpr std::array<const char*, 4> k_dropped = {"also_play", "stack_id", "autoplay", "loop"};
 
 /// For each of ``program``'s outputs, by place, the library output whose
-/// theme picks it takes, each given at most once: the one of the same id;
-/// else of the same name (case and surrounding spaces aside); else the first
-/// not given; else none.
+/// theme picks it takes, by the header's rules; each is given at most once.
+/// Null for none.
 [[nodiscard]] std::vector<const model::OutputConfig*> pick_sources(
     const std::vector<model::OutputConfig>& library,
     const std::vector<model::OutputConfig>& program)
@@ -55,10 +54,9 @@ constexpr std::array<const char*, 4> k_dropped = {"also_play", "stack_id", "auto
     return out;
 }
 
-/// The theme of ``kind`` on program output ``to`` that stands for ``from``'s
-/// theme ``id``: the one of the same id, else the first of the same name
-/// in its list (case and surrounding spaces aside); else ``k_inherit_above``, which leaves it to
-/// the program's default. ``k_inherit_above`` stays itself.
+/// The id of the theme of ``kind`` on program output ``to`` that stands for
+/// ``from``'s theme ``id``, by the header's rules; ``k_inherit_above`` for
+/// none, and for itself.
 [[nodiscard]] std::string program_theme(const model::OutputConfig& from,
                                         const model::OutputConfig& to,
                                         theme::ThemeKind kind,
@@ -80,10 +78,9 @@ constexpr std::array<const char*, 4> k_dropped = {"also_play", "stack_id", "auto
     return std::string(theme::k_inherit_above);
 }
 
-/// ``chip`` (``{<library output id>: picks}``) on the program's outputs:
-/// each program output takes the picks of its library output
-/// (``pick_sources``), each theme its own (``program_theme``). An id a pick
-/// leaves unset stays unset.
+/// ``chip`` (``{<library output id>: picks}``) on the program's outputs,
+/// each taking those of its library output in ``sources``
+/// (``pick_sources``).
 [[nodiscard]] nlohmann::json program_chip(const nlohmann::json& chip,
                                           const std::vector<const model::OutputConfig*>& sources,
                                           const std::vector<model::OutputConfig>& program)
