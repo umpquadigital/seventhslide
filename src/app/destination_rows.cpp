@@ -254,11 +254,9 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
 {
     QVariantMap m;
     m.insert(QStringLiteral("id"), d.id);
-    m.insert(QStringLiteral("output"), d.output_id);
     m.insert(QStringLiteral("type"), render::destination_kind_name(d.kind));
     m.insert(QStringLiteral("enabled"), d.enabled);
     m.insert(QStringLiteral("ignoreLive"), d.ignore_live);
-    m.insert(QStringLiteral("screenKey"), d.target_key);
     m.insert(QStringLiteral("targetKey"), d.target_key);
     m.insert(QStringLiteral("name"), title);
     m.insert(QStringLiteral("alpha"), d.alpha);
@@ -343,7 +341,6 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
         case render::DestinationKind::Srt:
             m.insert(QStringLiteral("streamState"),
                      status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
-            m.insert(QStringLiteral("encoder"), status.encoder);
             m.insert(QStringLiteral("encoderText"), stream_encoder_text(status.encoder));
             m.insert(QStringLiteral("bitrateKbps"), status.bitrate_kbps);
             m.insert(QStringLiteral("streamError"), status.error);
@@ -466,7 +463,6 @@ QVariantList virtual_camera_rows(const render::OutputWindowHost* host)
     for (const auto& info : render::list_virtual_camera_devices()) {
         QVariantMap m;
         m.insert(QStringLiteral("key"), info.path);
-        m.insert(QStringLiteral("name"), info.card);
         m.insert(QStringLiteral("label"), info.label);
         if (host != nullptr) {
             m.insert(QStringLiteral("assignedOutput"), assigned.value(info.path, QString{}));
@@ -485,7 +481,6 @@ QVariantList blackmagic_device_rows(const render::OutputWindowHost* host)
     for (const auto& d : render::bmd_list_devices()) {
         QVariantMap m;
         m.insert(QStringLiteral("key"), d.id);
-        m.insert(QStringLiteral("name"), d.name);
         m.insert(QStringLiteral("label"), d.label);
         m.insert(QStringLiteral("supportsInternalKeying"), d.supports_internal_key);
         m.insert(QStringLiteral("supportsExternalKeying"), d.supports_external_key);
@@ -578,13 +573,11 @@ QVariantList sound_device_rows(const QString& screen_label,
     // "None": the view names it.
     if (with_none) {
         out.push_back(QVariantMap{{QStringLiteral("key"), QString()},
-                                  {QStringLiteral("label"), QString()},
-                                  {QStringLiteral("suggested"), false}});
+                                  {QStringLiteral("label"), QString()}});
     }
     for (const auto& r : ranked) {
         out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromStdString(r.device->id)},
-                                  {QStringLiteral("label"), QString::fromStdString(r.device->name)},
-                                  {QStringLiteral("suggested"), r.shared > 0}});
+                                  {QStringLiteral("label"), QString::fromStdString(r.device->name)}});
     }
     return out;
 }

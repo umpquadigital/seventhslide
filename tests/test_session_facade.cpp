@@ -769,10 +769,8 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
 
     const auto titles = [](const seventhslide::render::OutputWindowHost& host) {
         QStringList out;
-        for (const auto& d : seventhslide::app::destination_rows(host)) {
-            const auto m = d.toMap();
-            out << m.value(QStringLiteral("output")).toString() + QLatin1Char('/')
-                       + m.value(QStringLiteral("name")).toString();
+        for (const auto& d : seventhslide::app::destination_states(host)) {
+            out << d.output_id + QLatin1Char('/') + d.name;
         }
         return out;
     };

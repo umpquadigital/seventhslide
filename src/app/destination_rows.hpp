@@ -83,8 +83,8 @@ struct BmdKeying {
 [[nodiscard]] std::optional<BmdKeying> bmd_keying_from_name(const QString& name,
                                                             const render::Destination& d);
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
-/// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,
-/// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
+/// ``title`` (``registry.titles()``): {id, type, enabled, ignoreLive,
+/// targetKey, name, alpha, audio, audioCapable, sizable,
 /// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, and of its kind
 /// modeKey with bmdKeying and premultiplied, audioDevice (a window's with
 /// keepAspect) or stream, and a sound device's, display's or window's sound
@@ -124,10 +124,10 @@ struct DestinationState {
 [[nodiscard]] QVariantList destination_size_rows(QSize canvas);
 /// Screens a display destination can show on ({key, label, assignedOutput}).
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
-/// v4l2loopback devices ({key, name, label, assignedOutput}); with no host,
+/// v4l2loopback devices ({key, label, assignedOutput}); with no host,
 /// no assignedOutput.
 [[nodiscard]] QVariantList virtual_camera_rows(const render::OutputWindowHost* host);
-/// Output-capable DeckLink devices ({key, name, label, supportsInternalKeying,
+/// Output-capable DeckLink devices ({key, label, supportsInternalKeying,
 /// supportsExternalKeying, assignedOutput}); with no host, no assignedOutput.
 /// Freshly enumerated.
 [[nodiscard]] QVariantList blackmagic_device_rows(const render::OutputWindowHost* host);
@@ -142,7 +142,7 @@ struct DestinationState {
 /// or is empty when it is ready.
 [[nodiscard]] QVariantMap bmd_runtime_row();
 /// What a display destination's sound can play on, for its dropdown
-/// ({key, label, suggested}): none (key and label "") first unless
+/// ({key, label}): none (key and label "") first unless
 /// ``with_none`` is false (a sound device destination, which is its device),
 /// then ``devices``, those whose names share words with ``screen_label``
 /// (likely the screen's own HDMI audio) ahead of the rest.

@@ -848,10 +848,8 @@ TEST_CASE("A display's sound devices list the likeliest first", "[render][audio]
     // None first, then the device whose name shares a word with the screen.
     CHECK(rows[0].toMap().value(QStringLiteral("key")).toString().isEmpty());
     CHECK(rows[1].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.hdmi"));
-    CHECK(rows[1].toMap().value(QStringLiteral("suggested")).toBool());
     // The rest keep the system's order.
     CHECK(rows[2].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.analog"));
-    CHECK_FALSE(rows[2].toMap().value(QStringLiteral("suggested")).toBool());
     CHECK(rows[3].toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Scarlett 2i2 3rd Gen"));
     // A screen with nothing in common leaves the order alone.
@@ -1036,6 +1034,7 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
     OutputWindowHost reloaded;
     reloaded.replace_destinations(host.destination_records());
     REQUIRE(seventhslide::app::destination_rows(reloaded) == seventhslide::app::destination_rows(host));
+    REQUIRE(reloaded.destination_records() == host.destination_records());
 
     // Replacing drops what was there: one library's setup never lingers in
     // the next one's.
@@ -1215,7 +1214,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // The fields every row has, plus ``extra``, sorted as ``keys`` sorts.
     const auto fields = [](const char* extra) {
         auto list = QStringLiteral("alpha,audio,audioCapable,closed,conflictOutput,enabled,frameRate,id,ignoreLive,live,maxHeight,"
-                                   "missing,name,output,screenKey,screenLabel,sizable,"
+                                   "missing,name,screenLabel,sizable,"
                                    "soundAloneCapable,targetKey,type,video")
                         .split(QLatin1Char(','));
         if (*extra != 0) {
@@ -1322,6 +1321,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     reloaded.set_output_names({{QStringLiteral("stage"), QStringLiteral("Stage")}});
     reloaded.replace_destinations(host.destination_records());
     REQUIRE(seventhslide::app::destination_rows(reloaded) == seventhslide::app::destination_rows(host));
+    REQUIRE(reloaded.destination_records() == host.destination_records());
 }
 
 // An audience window draws its output's shared presentation, as NDI, Blackmagic

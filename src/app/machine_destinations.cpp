@@ -672,7 +672,6 @@ QVariantList MachineDestinations::blackmagicDevices() const
     QVariantList out;
     for (const auto& deck : machines_.hardware(machine_.toStdString()).decklink) {
         out.push_back(QVariantMap{{QStringLiteral("key"), q(deck.id)},
-                                  {QStringLiteral("name"), q(deck.label)},
                                   {QStringLiteral("label"), q(deck.label)},
                                   {QStringLiteral("supportsInternalKeying"), false},
                                   {QStringLiteral("supportsExternalKeying"), false}});
