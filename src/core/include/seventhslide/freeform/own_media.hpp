@@ -16,6 +16,8 @@
 // stays as long as a document names it, an item or a service's copy of one,
 // and goes once none does (``remove_unnamed_own_media``).
 //
+// Also here: which other file a document may name (``library_file_of``).
+//
 // Seam: plain C++20, filesystem and nlohmann/json.
 
 #include "seventhslide/canvas/media_refs.hpp"
@@ -60,6 +62,21 @@ struct OwnMedia {
 
 /// The file at ``place`` ("<owner>/<name>"), or nullopt.
 [[nodiscard]] std::optional<OwnMedia> own_media_at(std::string_view place);
+
+/// A library picture or video, or a theme's background: file ``name`` in
+/// ``folder`` of the media folder.
+struct LibraryFile {
+    std::string_view folder;
+    std::string_view name;
+};
+
+/// The file ``ref`` names when it is no document's own: by its ``/static/``
+/// URL, or by its last part alone, in the folder of ``kind``. A document may
+/// have come from anyone, so nullopt for a name that is not plain and for any
+/// folder but those three. Only the text is looked at, not whether the file is
+/// there or where a link leads. ``name`` points into ``ref``, and so may
+/// ``folder``.
+[[nodiscard]] std::optional<LibraryFile> library_file_of(std::string_view ref, canvas::MediaRefKind kind);
 
 /// ``/static/freeform_media/<owner>/<name>``.
 [[nodiscard]] std::string own_media_url(const OwnMedia& file);

@@ -17,6 +17,8 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace ff = seventhslide::freeform;
 namespace fs = std::filesystem;
@@ -156,6 +158,50 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
     auto waiting = document("not-here.png", "");
     CHECK(ff::take_own_media(waiting, k_owner, root) == 0);
     CHECK(waiting.decks[0].slides[0].objects[0].filename == "not-here.png");
+}
+
+TEST_CASE("A document names a library file by one name in one of three folders", "[freeform][own-media]")
+{
+    using seventhslide::canvas::MediaRefKind;
+    struct Named {
+        std::string ref;
+        MediaRefKind kind;
+        std::string_view folder;
+        std::string_view name;
+    };
+    for (const auto& [ref, kind, folder, name] : std::vector<Named>{
+             {"ab12.png", MediaRefKind::Picture, "images", "ab12.png"},
+             {"ab12.mp4", MediaRefKind::Video, "videos", "ab12.mp4"},
+             // Without a URL only the last name counts.
+             {"../../ab12.png", MediaRefKind::Picture, "images", "ab12.png"},
+             {"/etc/passwd", MediaRefKind::Picture, "images", "passwd"},
+             {"C:\\Pictures\\ab12.png", MediaRefKind::Picture, "images", "ab12.png"},
+             // A URL says the folder itself.
+             {"/static/images/ab12.png", MediaRefKind::Video, "images", "ab12.png"},
+             {"/static/videos/ab12.mp4", MediaRefKind::Picture, "videos", "ab12.mp4"},
+             {"/static/theme_backgrounds/t1.png", MediaRefKind::Picture, "theme_backgrounds", "t1.png"},
+         }) {
+        CAPTURE(ref);
+        const auto file = ff::library_file_of(ref, kind);
+        REQUIRE(file);
+        CHECK(file->folder == folder);
+        CHECK(file->name == name);
+    }
+
+    const std::string own = "/static/freeform_media/" + k_owner;
+    for (const std::string& ref : std::vector<std::string>{
+             "", ".", "..", "images/", "images/..", "D:x.png",
+             "/static/", "/static/images", "/static/images/", "/static/images/.", "/static/images/..",
+             "/static/images/../fonts/x.ttf", "/static/images/a/b.png", "/static/images/a\\b.png",
+             "/static/images/D:x.png", "/static/../x.png", "/static//x.png", "/static/Images/x.png",
+             "/static/fonts/x.ttf", "/static/audio/x.mp3",
+             // A document's own file, well named or not, is no library file.
+             own + "/x.png", own + "/../x.png", own + "/my photo.png", "/static/freeform_media/x.png",
+         }) {
+        CAPTURE(ref);
+        CHECK_FALSE(ff::library_file_of(ref, MediaRefKind::Picture));
+        CHECK_FALSE(ff::library_file_of(ref, MediaRefKind::Video));
+    }
 }
 
 TEST_CASE("A drive-relative name is never taken into a document", "[freeform][own-media]")

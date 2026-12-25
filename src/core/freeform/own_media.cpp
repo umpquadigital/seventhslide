@@ -95,6 +95,29 @@ std::optional<OwnMedia> own_media_of(std::string_view ref)
     return own_media_at(ref.substr(prefix.size()));
 }
 
+std::optional<LibraryFile> library_file_of(std::string_view ref, canvas::MediaRefKind kind)
+{
+    constexpr std::string_view k_static = "/static/";
+    LibraryFile file;
+    if (ref.starts_with(k_static)) {
+        ref.remove_prefix(k_static.size());
+        const auto slash = ref.find('/');
+        if (slash == std::string_view::npos) {
+            return std::nullopt;
+        }
+        file = {ref.substr(0, slash), ref.substr(slash + 1)};
+    } else {
+        file = {kind == canvas::MediaRefKind::Video ? model::k_videos_subdir : model::k_images_subdir,
+                model::media_basename(ref)};
+    }
+    if (!is_plain_file_name(file.name)
+        || (file.folder != model::k_images_subdir && file.folder != model::k_videos_subdir
+            && file.folder != model::k_theme_backgrounds_subdir)) {
+        return std::nullopt;
+    }
+    return file;
+}
+
 std::string own_media_url(const OwnMedia& file)
 {
     return own_prefix() + file.place();
@@ -177,31 +200,8 @@ fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas
     fs::path path;
     if (const auto own = own_media_of(ref)) {
         path = own_media_path(media_root, *own);
-    } else if (ref.starts_with("/static/")) {
-        // A library file or a theme's background by URL: one folder, one name.
-        const auto rest = ref.substr(std::string_view("/static/").size());
-        const auto slash = rest.find('/');
-        if (slash == std::string_view::npos) {
-            return {};
-        }
-        const auto folder = rest.substr(0, slash);
-        const auto name = rest.substr(slash + 1);
-        if (!is_plain_file_name(name)) {
-            return {};
-        }
-        if (folder != model::k_images_subdir && folder != model::k_videos_subdir
-            && folder != model::k_theme_backgrounds_subdir) {
-            return {};
-        }
-        path = media_root / std::string(folder) / std::string(name);
-    } else {
-        const auto name = model::media_basename(ref);
-        if (!is_plain_file_name(name)) {
-            return {};
-        }
-        const auto folder =
-            kind == canvas::MediaRefKind::Video ? model::k_videos_subdir : model::k_images_subdir;
-        path = media_root / std::string(folder) / std::string(name);
+    } else if (const auto file = library_file_of(ref, kind)) {
+        path = media_root / file->folder / file->name;
     }
     std::error_code ec;
     return fs::is_regular_file(path, ec) ? path : fs::path();

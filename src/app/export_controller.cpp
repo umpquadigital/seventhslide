@@ -31,7 +31,6 @@
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
-#include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -1159,7 +1158,6 @@ namespace {
 {
     MediaIndex index;
     index.media_root = library.media_root();
-    index.theme_dir = theme::theme_assets_dir(index.media_root);
     if (auto* repo = media.media_repo()) {
         for (const auto& file : repo->list_files(db::MediaKind::Image, false)) {
             index.picture_titles.emplace(file.filename, file.title());
