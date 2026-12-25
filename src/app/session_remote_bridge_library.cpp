@@ -309,7 +309,7 @@ void list_service_tags(Listing& l)
     if (repo == nullptr) {
         return;
     }
-    for (const auto& tag : model::service_tag_counts(repo->list_services())) {
+    for (const auto& tag : db::service_tag_counts(repo->list_services())) {
         if (l.matches(tag.name) && l.rows.take()) {
             l.rows.add_item({{"name", tag.name}, {"count", tag.count}});
         }

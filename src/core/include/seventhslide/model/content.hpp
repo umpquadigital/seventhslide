@@ -94,18 +94,6 @@ struct Service {
     nlohmann::json audio_fades = nlohmann::json::object();
 };
 
-/// A tag and how many services carry it.
-struct TagCount {
-    std::string name;
-    int count = 0;
-
-    [[nodiscard]] bool operator==(const TagCount&) const = default;
-};
-
-/// The tags ``services`` use, each once (the first spelling met), by name
-/// ignoring case.
-[[nodiscard]] std::vector<TagCount> service_tag_counts(const std::vector<Service>& services);
-
 /// Known service-item type strings (the persisted form of ContentKind).
 inline constexpr std::string_view k_item_type_song = to_string(ContentKind::Song);
 inline constexpr std::string_view k_item_type_bible = to_string(ContentKind::Bible);

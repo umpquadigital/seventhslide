@@ -7,9 +7,7 @@
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/word_list.hpp"
 
-#include <algorithm>
 #include <string_view>
-#include <unordered_map>
 
 namespace seventhslide::model {
 namespace {
@@ -77,27 +75,6 @@ std::vector<std::string> normalize_service_tags(const std::vector<std::string>& 
     return util::normalize_word_list(tags, {.max_words = k_max_service_tags,
                                             .max_bytes = k_max_service_tag_bytes,
                                             .lower_case = false});
-}
-
-std::vector<TagCount> service_tag_counts(const std::vector<Service>& services)
-{
-    std::vector<TagCount> out;
-    std::unordered_map<std::string, std::size_t> at;
-    for (const auto& service : services) {
-        for (const auto& tag : service.tags) {
-            const auto key = util::to_lower(tag);
-            if (const auto it = at.find(key); it != at.end()) {
-                ++out[it->second].count;
-            } else {
-                at.emplace(key, out.size());
-                out.push_back({tag, 1});
-            }
-        }
-    }
-    std::ranges::sort(out, [](const TagCount& a, const TagCount& b) {
-        return util::to_lower(a.name) < util::to_lower(b.name);
-    });
-    return out;
 }
 
 std::vector<std::string> normalize_song_topics(const std::vector<std::string>& topics)

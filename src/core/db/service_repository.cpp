@@ -4,6 +4,7 @@
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
+#include "seventhslide/db/search_text.hpp"
 #include "seventhslide/db/timer_repository.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/action.hpp"
@@ -96,6 +97,26 @@ std::optional<std::string> service_at_from_text(std::string_view text)
         return std::nullopt;
     }
     return dt.toLocalTime().toString(k_service_at).toStdString();
+}
+
+std::vector<TagCount> service_tag_counts(const std::vector<model::Service>& services)
+{
+    std::vector<TagCount> out;
+    std::unordered_map<std::string, std::size_t> at;
+    for (const auto& service : services) {
+        for (const auto& tag : service.tags) {
+            const auto key = util::to_lower(tag);
+            if (const auto it = at.find(key); it != at.end()) {
+                ++out[it->second].count;
+            } else {
+                at.emplace(key, out.size());
+                out.push_back({tag, 1});
+            }
+        }
+    }
+    std::ranges::stable_sort(out, name_collator(),
+                             [](const TagCount& tag) { return sql_text(tag.name); });
+    return out;
 }
 
 std::int64_t ServiceRepository::create_service(std::string_view name)
