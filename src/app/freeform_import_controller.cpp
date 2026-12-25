@@ -69,18 +69,15 @@ constexpr auto k_progress_interval = std::chrono::milliseconds(100);
     return QStringLiteral("%1×%2").arg(size.width).arg(size.height);
 }
 
-/// "Easter / Sunday": where the file's folder ``key`` is.
+/// "Easter / Sunday": where the file's folder ``key`` is. Every folder named is
+/// there and none is in itself: ``read_manifest`` refuses a file otherwise.
 [[nodiscard]] QString folder_path(const exchange::Manifest& m, const std::string& key)
 {
     QStringList parts;
-    std::string at = key;
-    for (std::size_t steps = 0; !at.empty() && steps <= m.folders.size(); ++steps) {
-        const auto it = std::ranges::find(m.folders, at, &exchange::BundleFolder::key);
-        if (it == m.folders.end()) {
-            break;
-        }
-        parts.prepend(q(it->name));
-        at = it->parent;
+    for (std::string at = key; !at.empty();) {
+        const auto folder = std::ranges::find(m.folders, at, &exchange::BundleFolder::key);
+        parts.prepend(q(folder->name));
+        at = folder->parent;
     }
     return parts.join(QStringLiteral(" / "));
 }
