@@ -683,14 +683,9 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     return imported;
 }
 
-[[nodiscard]] std::vector<ImportedSong> parse_document(pugi::xml_document& doc,
+[[nodiscard]] std::vector<ImportedSong> parse_document(pugi::xml_node root,
                                                        std::string_view fallback_title)
 {
-    const auto root = doc.document_element();
-    if (!root) {
-        throw SongXmlError("Failed to parse XML: empty document");
-    }
-
     std::vector<pugi::xml_node> song_nodes;
     if (local_name_is(root, "song")) {
         song_nodes.push_back(root);
@@ -724,33 +719,18 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     return {std::move(imported)};
 }
 
-[[nodiscard]] std::vector<ImportedSong> parse_bytes(std::string_view data,
-                                                    std::string_view fallback_title)
-{
-    reject_doctype<SongXmlError>(data);
-
-    pugi::xml_document doc;
-    pugi::xml_parse_result result = doc.load_buffer(
-        data.data(),
-        data.size(),
-        // Keep whitespace-only text nodes between elements (spaces around
-        // <chord>/<b>/...). Default flags strip them.
-        pugi::parse_default | pugi::parse_ws_pcdata,
-        // Already UTF-8 (read_song_bytes decodes files first), whatever the
-        // declaration says.
-        pugi::encoding_utf8);
-    if (!result) {
-        throw SongXmlError(std::string("Failed to parse XML: ") + result.description());
-    }
-    reject_deep_nesting<SongXmlError>(doc);
-    return parse_document(doc, fallback_title);
-}
-
 }  // namespace
 
 std::vector<ImportedSong> read_openlyrics(std::string_view xml, std::string_view fallback_title)
 {
-    return with_xml_errors<SongXmlError>([&] { return parse_bytes(xml, fallback_title); });
+    return with_xml_errors<SongXmlError>([&] {
+        // Whitespace-only text between elements (the spaces around <chord>,
+        // <b>, ...) is kept: default flags strip it. The text is already UTF-8
+        // (read_song_bytes decodes files first), whatever its declaration says.
+        const auto doc =
+            load_xml(xml, pugi::parse_default | pugi::parse_ws_pcdata, pugi::encoding_utf8);
+        return parse_document(doc.document_element(), fallback_title);
+    });
 }
 
 }  // namespace seventhslide::parse

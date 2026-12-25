@@ -123,7 +123,6 @@ add_library(seventhslide_core STATIC
     parse/song_xml.cpp
     parse/song_xml_write.cpp
     parse/verse_ref.cpp
-    parse/xml_safe.cpp
     parse/xml_text.cpp
 
     canvas/interact.cpp

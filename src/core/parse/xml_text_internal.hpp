@@ -1,7 +1,7 @@
 #pragma once
 
-// The text of an XML element, as the song and Bible readers take it. Not
-// part of the public API.
+// Loading an uploaded XML file, and the text of an element in it, as the song
+// and Bible readers take them. Not part of the public API.
 // Seam: plain C++20 + pugixml (no Qt).
 
 #include <pugixml.hpp>
@@ -11,6 +11,16 @@
 #include <string_view>
 
 namespace seventhslide::parse {
+
+/// ``data`` as a document; every reader of uploaded XML loads through this.
+/// Refuses bytes that hold ``<!DOCTYPE`` (in any case, in a comment too; in
+/// UTF-16 it is not found, and pugixml passes over it), what pugixml cannot
+/// parse, and elements more than ``k_max_xml_depth`` deep (the document element
+/// is one deep). Throws std::runtime_error with the reason alone: call it
+/// within ``with_xml_errors``.
+[[nodiscard]] pugi::xml_document load_xml(std::string_view data,
+                                          unsigned flags,
+                                          pugi::xml_encoding encoding);
 
 /// The text in ``node`` and in the elements in it, in document order, markup
 /// and all (``King James <hi>Version</hi>``). An element named in ``dropped``

@@ -4,6 +4,7 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace seventhslide::parse {
 namespace {
@@ -13,7 +14,34 @@ namespace {
     return std::any_of(names.begin(), names.end(), [&](std::string_view n) { return util::iequals(n, name); });
 }
 
+/// Stops where an element is too deep. pugixml's traverse keeps its place
+/// through parent links, not the call stack; ``depth()`` is 0 for the document
+/// element.
+struct DepthCheck : pugi::xml_tree_walker {
+    bool for_each(pugi::xml_node& node) override
+    {
+        return node.type() != pugi::node_element || depth() < k_max_xml_depth;
+    }
+};
+
 }  // namespace
+
+pugi::xml_document load_xml(std::string_view data, unsigned flags, pugi::xml_encoding encoding)
+{
+    if (util::contains_ci(data, "<!DOCTYPE")) {
+        throw std::runtime_error("DOCTYPE/DTD declarations are not allowed");
+    }
+    pugi::xml_document doc;
+    if (const auto result = doc.load_buffer(data.data(), data.size(), flags, encoding); !result) {
+        throw std::runtime_error(result.description());
+    }
+    DepthCheck check;
+    if (!doc.traverse(check)) {
+        throw std::runtime_error("elements are nested more than " + std::to_string(k_max_xml_depth)
+                                 + " deep");
+    }
+    return doc;
+}
 
 std::string xml_text(pugi::xml_node node,
                      std::initializer_list<std::string_view> dropped,
