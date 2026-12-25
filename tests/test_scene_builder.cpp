@@ -1244,6 +1244,62 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
           == Shown{{"A Mighty Fortress\nGo"}, false});
 }
 
+TEST_CASE("A title slide's text box keeps its fill, outline and box shadow", "[scene][title]")
+{
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
+    ApproxTextMeasurer measurer;
+    const Transition fade{TransitionType::Fade, 500};
+    auto oc = make_song_oc();
+    th::set_look(oc, {{"transitions", th::every_transition(fade)}});
+    auto design = th::design_of(oc);
+    auto framed = th::title_text_element("{song-title}");
+    framed.object.id = "te_framed";
+    framed.object.fill.color = "#ff0000";
+    framed.object.line = {.color = "#0000ff", .width = 4};
+    framed.object.effects.shadow.on = true;
+    auto message = th::title_text_element("{alert-message}");
+    message.object.id = "te_message";
+    message.object.fill.color = "#00ff00";
+    message.ignore_blank = true;
+    auto plain = th::title_text_element("Plain");
+    plain.object.id = "te_plain";
+    design.titles = {framed, message, plain};
+    th::use_design(oc, design);
+    auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
+    in.song.title = "A Mighty Fortress";
+    const auto built = build_slides(in, measurer);
+    const auto title_slide = [&](std::string text) {
+        return frame_with_message(
+            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, song_extras(in.song), &measurer},
+            std::move(text));
+    };
+
+    auto frame = title_slide("Please stand");
+    CHECK(element_text(frame, "te_framed") == "A Mighty Fortress");
+    const auto* title = object(frame, "te_framed");
+    REQUIRE(title != nullptr);
+    REQUIRE(title->object.has_value());
+    CHECK(title->object->fill == framed.object.fill);
+    CHECK(title->object->line == framed.object.line);
+    CHECK(title->object->effects == framed.object.effects);
+    CHECK(title->transition == fade);
+    // A box with no frame stays a title box.
+    REQUIRE(frame.overlay.boxes.size() == 1);
+    CHECK(seventhslide::model::plain_text_lines(frame.overlay.boxes[0].lines) == "Plain");
+
+    const auto* sent = object(frame, "te_message");
+    REQUIRE(sent != nullptr);
+    REQUIRE(sent->object.has_value());
+    CHECK(sent->object->fill == message.object.fill);
+    CHECK(object(title_slide(""), "te_message") == nullptr);
+
+    seventhslide::scene::apply_scene_blank(frame);
+    REQUIRE(frame.objects.size() == 1);
+    CHECK(frame.objects[0].id == "te_message");
+    CHECK(frame.objects[0].object.has_value());
+}
+
 TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "[scene][message][freeform]")
 {
     ApproxTextMeasurer measurer;

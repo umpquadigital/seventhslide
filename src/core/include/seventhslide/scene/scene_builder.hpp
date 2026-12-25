@@ -118,9 +118,9 @@ using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform:
  * Upcoming box shows what ``upcoming`` gives it.
  *
  * ``skip_static_text`` leaves authored text boxes out: in playback the Titles
- * context paints those through the overlay, in place of the song's opening
- * lines. ``suppress_id`` drops one element - the theme designer paints the box
- * it is editing itself.
+ * context has those from ``theme::title_boxes``, in place of the song's
+ * opening lines. ``suppress_id`` drops one element - the theme designer paints
+ * the box it is editing itself.
  * ``tokens`` fills the text boxes (``layout::fill_tokens``); with
  * none at all, they show their text as written.
  *

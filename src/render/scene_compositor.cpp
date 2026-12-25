@@ -558,7 +558,7 @@ void paint_dissolving(QPainter& painter,
     const bool going = blend.outgoing > 0.0;
     // Canvas objects carry stable ids and their own transitions, so they
     // change object by object; the body, the title boxes and objects without
-    // ids have neither and change with their side.
+    // ids change with their side.
     const bool per_object = scene_objects_have_ids(current) || scene_objects_have_ids(outgoing);
     const auto order =
         scene::paint_order(outgoing, current,
