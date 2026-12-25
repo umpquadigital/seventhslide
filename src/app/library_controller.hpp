@@ -254,10 +254,8 @@ private:
     SongListModel songs_model_;
     ServiceListModel services_model_;
 
-    /// The service marked open in the list: the one open in the library
-    /// show (``set_open_service``).
-    std::optional<std::int64_t> open_service_id_;
-    /// Its uid; empty when none is open.
+    /// The uid of the service open in the library show
+    /// (``set_open_service``); empty when none is.
     std::string open_service_uid_;
 
     /// What the shipped-Bible calls above pass to; not owned.

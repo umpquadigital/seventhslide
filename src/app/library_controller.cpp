@@ -37,16 +37,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-QVariantMap json_object_to_qvariant(const nlohmann::json& object)
-{
-    const auto v = to_qvariant(object);
-    return v.isValid() ? v.toMap() : QVariantMap{};
-}
-
-}  // namespace
-
 void LibraryController::attach(db::Database& db)
 {
     db_ = &db;
@@ -99,12 +89,10 @@ void LibraryController::refresh_services()
         return;
     }
     services_model_.set_services(service_repo_->list_services());
-    services_model_.set_open_service_id(open_service_id_);
 }
 
 void LibraryController::set_open_service(std::optional<std::int64_t> service_id)
 {
-    open_service_id_ = service_id;
     open_service_uid_ =
         db_ != nullptr && service_id
             ? db::RecordUids(*db_).uid_of("services", *service_id).value_or(std::string())
@@ -157,18 +145,15 @@ void LibraryController::song_changed(std::int64_t song_id)
 
 QVariantMap LibraryController::getSong(qint64 song_id)
 try {
-    if (!song_repo_ || song_id < 0) {
-        return {};
-    }
-    const auto song = song_repo_->get(song_id);
-    if (!song) {
+    const auto found = song(song_id);
+    if (!found) {
         return {};
     }
     const auto uid = db::RecordUids(*db_).uid_of("songs", song_id);
     if (!uid) {
         return {};
     }
-    auto out = song_to_qml(*song);
+    auto out = song_to_qml(*found);
     out.insert(QStringLiteral("songId"), song_id);
     out.insert(QStringLiteral("uid"), QString::fromStdString(*uid));
     return out;
@@ -190,16 +175,13 @@ QVariantMap LibraryController::createSong(const QString& title,
                                              const QString& verse_order,
                                              const QVariantMap& meta)
 try {
-    QVariantMap out;
     if (!song_repo_) {
-        out.insert(QStringLiteral("error"), refusal::no_library());
-        return out;
+        return {{QStringLiteral("error"), refusal::no_library()}};
     }
 
     SongWords text;
     if (const auto err = read_song_words(title, lyrics, verse_order, text)) {
-        out.insert(QStringLiteral("error"), *err);
-        return out;
+        return {{QStringLiteral("error"), *err}};
     }
     auto song = song_with_qml_fields({}, meta);
     song.title = std::move(text.title);
@@ -207,8 +189,7 @@ try {
     song.verse_order = std::move(text.verse_order);
     const auto id = song_repo_->insert(song);
     song_changed(id);
-    out.insert(QStringLiteral("songId"), static_cast<qint64>(id));
-    return out;
+    return {{QStringLiteral("songId"), static_cast<qint64>(id)}};
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
 }
@@ -221,9 +202,6 @@ QString LibraryController::updateSong(qint64 song_id,
 try {
     if (!song_repo_) {
         return refusal::no_library();
-    }
-    if (song_id < 0) {
-        return refusal::song_gone();
     }
     auto song = song_repo_->get(song_id);
     if (!song) {
@@ -287,25 +265,18 @@ QVariantMap import_result(int count, const QStringList& errors, const QStringLis
             {QStringLiteral("warnings"), warnings}};
 }
 
-/// The song file at ``raw``. The user is told a file is damaged; what the
-/// parser said of it stays in the log.
-parse::SongFile read_song_file_logged(const QString& raw)
-{
-    auto file = parse::read_song_file(local_path_from_qml(raw));
-    if (!file.detail.empty()) {
-        qWarning("SeventhSlide: %s: %s", file.name.c_str(), file.detail.c_str());
-    }
-    return file;
-}
-
-/// The song files at ``paths``, read.
+/// The song files at ``paths``, read. The user is told a file is damaged;
+/// what the parser said of it stays in the log.
 std::vector<parse::SongFile> read_song_files(const QStringList& paths)
 {
     SEVENTHSLIDE_EXPECT_OFF_GUI("Reading song files");
     std::vector<parse::SongFile> out;
     out.reserve(static_cast<std::size_t>(paths.size()));
     for (const auto& raw : paths) {
-        out.push_back(read_song_file_logged(raw));
+        const auto& file = out.emplace_back(parse::read_song_file(local_path_from_qml(raw)));
+        if (!file.detail.empty()) {
+            qWarning("SeventhSlide: %s: %s", file.name.c_str(), file.detail.c_str());
+        }
     }
     return out;
 }
@@ -393,7 +364,6 @@ qint64 LibraryController::readSongFiles(const QStringList& local_paths)
 QVariantList LibraryController::hold_song_files(const OffGui<std::vector<parse::SongFile>>& files,
                                                 std::uint64_t generation)
 try {
-    read_songs_.clear();
     if (files.error) {
         emit errorOccurred(files.error_text("readSongFiles"));
         return {};
@@ -556,9 +526,7 @@ try {
     }
     std::optional<theme::OutputThemeMap> themes;
     if (has("themeMap")) {
-        const auto map = value("themeMap");
-        themes = map.isValid() && !map.isNull() ? theme::service_themes_from_json(to_json(map))
-                                                : theme::OutputThemeMap{};
+        themes = theme::service_themes_from_json(to_json(value("themeMap")));
     }
     std::optional<std::vector<model::Timer>> timers;
     std::vector<std::string> timers_removed;
@@ -643,12 +611,12 @@ QStringList LibraryController::withServiceTag(const QStringList& tags, const QSt
 
 QVariantMap LibraryController::serviceDetails(qint64 service_id)
 try {
-    if (!service_repo_ || service_id < 0) {
+    const auto svc = service(service_id);
+    if (!svc) {
         return {};
     }
-    const auto svc = service_repo_->get_service(service_id);
     const auto uid = db::RecordUids(*db_).uid_of("services", service_id);
-    if (!svc || !uid) {
+    if (!uid) {
         return {};
     }
     const QDateTime at = db::service_date(svc->service_at);
@@ -664,7 +632,7 @@ try {
         {QStringLiteral("timeLabel"),
          at.isValid() ? QLocale().toString(at.time(), QLocale::ShortFormat) : QString()},
         {QStringLiteral("tags"), tags},
-        {QStringLiteral("audioFades"), json_object_to_qvariant(svc->audio_fades)},
+        {QStringLiteral("audioFades"), to_qvariant(svc->audio_fades).toMap()},
     };
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -693,14 +661,11 @@ try {
 
 QVariantMap LibraryController::getServiceThemeMap(qint64 service_id)
 try {
-    if (!service_repo_ || service_id < 0) {
-        return {};
-    }
-    const auto svc = service_repo_->get_service(service_id);
+    const auto svc = service(service_id);
     if (!svc) {
         return {};
     }
-    return json_object_to_qvariant(theme::service_themes_from_json(svc->theme_map).to_json());
+    return to_qvariant(theme::service_themes_from_json(svc->theme_map).to_json()).toMap();
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
@@ -710,9 +675,6 @@ QString LibraryController::deleteService(qint64 service_id)
 try {
     if (!service_repo_) {
         return refusal::no_library();
-    }
-    if (service_id < 0) {
-        return refusal::service_gone();
     }
     if (!service_repo_->delete_service(service_id)) {
         return refusal::service_gone();
