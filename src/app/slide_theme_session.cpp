@@ -10,7 +10,6 @@
 
 #include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/model/transition.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -105,7 +104,7 @@ void SlideThemeSession::setContextTransition(const QString& type, int duration_m
     if (!owner_.text_theme_mode()) {
         return;
     }
-    const auto spec = spec_from_qml(type, duration_ms, direction).value_or(model::Transition{});
+    const auto spec = spec_from_qml(type, duration_ms, direction);
     auto style = owner_.theme_editor_.design().style;
     theme::set_context_transition(style, theme::element_context_from_string(owner_.theme_context_),
                                   spec);
