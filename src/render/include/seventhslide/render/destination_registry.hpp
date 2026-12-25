@@ -86,9 +86,6 @@ private:
     /// alone with ``enabled_only``.
     [[nodiscard]] QSet<QString> claimed_targets(DestinationKind kind, bool enabled_only) const;
     [[nodiscard]] QString unused_screen_key() const;
-    /// Operator title for a new dest: "Display 1", "Display 2", "NDI 1", ...
-    [[nodiscard]] QString unique_title(DestinationKind kind, const QString& output_id,
-                                       const QString& exclude_id = {}) const;
     /// Point a new destination at a target of its kind nothing else uses.
     void choose_target(Destination& dest);
 

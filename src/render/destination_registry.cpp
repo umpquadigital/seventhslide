@@ -21,14 +21,10 @@ namespace {
 [[nodiscard]] QString unique_destination_title(DestinationKind kind,
                                                const QStringList& taken_titles)
 {
-    QSet<QString> taken;
-    for (const QString& t : taken_titles) {
-        taken.insert(t.trimmed().toLower());
-    }
     const QString base = destination_kind_title(kind);
     for (int n = 1;; ++n) {
         const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
-        if (!taken.contains(candidate.toLower())) {
+        if (!taken_titles.contains(candidate, Qt::CaseInsensitive)) {
             return candidate;
         }
     }
@@ -182,8 +178,10 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     // A sound device is its output's sound, with no picture.
     d.video = destination_kind_has_picture(kind);
     choose_target(d);
-    d.name = unique_title(d.kind, output_id);
     destinations_.push_back(std::move(d));
+    // What the list calls it: last there, it is numbered past every title
+    // shown, a stored name or not.
+    destinations_.back().name = titles().back();
     return destinations_.back();
 }
 
@@ -315,22 +313,6 @@ QStringList DestinationRegistry::titles() const
     return out;
 }
 
-QString DestinationRegistry::unique_title(DestinationKind kind, const QString& output_id,
-                                          const QString& exclude_id) const
-{
-    QStringList taken;
-    for (const auto& d : destinations_) {
-        if (d.output_id != output_id || d.id == exclude_id) {
-            continue;
-        }
-        if (DeviceCatalog::opaque_name(d.name)) {
-            continue;
-        }
-        taken.push_back(d.name);
-    }
-    return unique_destination_title(kind, taken);
-}
-
 QSet<QString> DestinationRegistry::claimed_targets(DestinationKind kind, bool enabled_only) const
 {
     QSet<QString> claimed;
@@ -385,25 +367,12 @@ QString DestinationRegistry::unused_camera_key() const
 QString DestinationRegistry::unused_ndi_name(const QString& output_id,
                                              const QString& exclude_id) const
 {
-    QSet<QString> claimed;
-    for (const auto& d : destinations_) {
-        if (d.kind != DestinationKind::Ndi || d.id == exclude_id) {
-            continue;
-        }
-        if (!d.target_key.isEmpty()) {
-            claimed.insert(d.target_key.trimmed().toLower());
-        }
-    }
     const QString base = ndi_default_source_name(output_label(output_id));
-    if (!claimed.contains(base.toLower())) {
-        return base;
+    QString name = base;
+    for (int n = 2; ndi_name_taken(name, exclude_id); ++n) {
+        name = QStringLiteral("%1 %2").arg(base).arg(n);
     }
-    for (int n = 2;; ++n) {
-        const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
-        if (!claimed.contains(candidate.toLower())) {
-            return candidate;
-        }
-    }
+    return name;
 }
 
 QString DestinationRegistry::unused_bmd_device() const
@@ -568,10 +537,9 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         }
         destinations_.push_back(std::move(d));
     }
-    for (auto& d : destinations_) {
-        if (DeviceCatalog::opaque_name(d.name)) {
-            d.name = unique_title(d.kind, d.output_id, d.id);
-        }
+    const QStringList shown = titles();
+    for (qsizetype i = 0; i < shown.size(); ++i) {
+        destinations_[i].name = shown[i];
     }
 }
 
