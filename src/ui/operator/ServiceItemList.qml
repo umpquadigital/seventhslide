@@ -53,7 +53,7 @@ ListView {
         anchors.fill: parent
         anchors.margins: Style.wellPad
         clip: true
-        model: itemList.panel.show ? itemList.panel.show.rundown.items : null
+        model: itemList.panel.show.rundown.items
         spacing: Style.listGap
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
@@ -79,7 +79,7 @@ ListView {
         }
         // A folded panel's list keeps the keys it had but answers none.
         Keys.onPressed: function (event) {
-            if (!itemList.visible || !itemList.panel.show)
+            if (!itemList.visible)
                 return
             const picked = itemList.panel.itemSelection
             if (ListKeys.isActivate(event)) {
@@ -165,7 +165,7 @@ ListView {
             readonly property bool sectionShut: row.isDivider && itemList.isCollapsed(row.itemId)
             /// A divider whose section can be played: not in a program's
             /// show, whose stacks go by its schedule.
-            readonly property bool sectionPlayable: row.isDivider && !!itemList.panel.show
+            readonly property bool sectionPlayable: row.isDivider
                                                     && !itemList.panel.show.stacks.loopsKept
             /// A divider whose section plays (show.sections).
             readonly property bool sectionPlaying: row.sectionPlayable
@@ -338,7 +338,7 @@ ListView {
                     ArrivalMark {
                         Layout.maximumWidth: row.width / 2
                         maxWidth: row.width / 2
-                        arrival: itemList.panel.session && row.mediaKind >= 0
+                        arrival: row.mediaKind >= 0
                                  ? itemList.panel.session.media.arrival(row.mediaKind, row.mediaFile,
                                                                         itemList.panel.session.media.arrivalsRevision)
                                  : ({})

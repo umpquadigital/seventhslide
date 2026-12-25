@@ -35,14 +35,11 @@ AppDialog {
 
     /// Ask for a new divider, as a divider starts.
     function openToAdd() {
-        if (root.show)
-            root.load(-1, root.show.rundown.divider(-1))
+        root.load(-1, root.show.rundown.divider(-1))
     }
 
     /// Edit divider ``which``.
     function openToEdit(which) {
-        if (!root.show)
-            return
         const kept = root.show.rundown.divider(which)
         if (kept.title !== undefined)
             root.load(which, kept)
@@ -57,8 +54,6 @@ AppDialog {
     }
 
     onAccepted: {
-        if (!root.show)
-            return
         const ending = root._endings[root.ending]
         const section = { advanceMs: root.advanceMs, loop: ending.loop, playNext: ending.playNext }
         if (root.adding) {

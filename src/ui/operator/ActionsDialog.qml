@@ -32,8 +32,6 @@ AppDialog {
     cardWidth: Style.modalWideW
 
     function openFor(which) {
-        if (!root.show)
-            return
         const found = root.show.rundown.itemActions(which)
         if (!found.actions)
             return
@@ -81,8 +79,6 @@ AppDialog {
     }
 
     onAccepted: {
-        if (!root.show)
-            return
         const err = root.show.rundown.setItemActions(root.itemId, root.draft)
         if (err.length)
             root.failed(err)
