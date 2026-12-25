@@ -815,8 +815,8 @@ private:
     qint64 item_id_ = -1;
     /// Its uid, which finds it again (``items_changed``).
     std::string item_uid_;
-    /// Bumped whenever a document opens or closes, so a background copy that
-    /// lands later knows whether it is still wanted.
+    /// Bumped whenever a document closes, which opening one does first, so a
+    /// background copy that lands later knows whether it is still wanted.
     std::uint64_t opened_ = 0;
     BackgroundThemeCopier* bg_copier_ = nullptr;
     MediaController* media_ = nullptr;
