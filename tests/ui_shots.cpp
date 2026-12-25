@@ -267,19 +267,13 @@ int run_number()
     return number;
 }
 
-/// This run's mark on the files it keeps in the temp folder: none while it
-/// is alone, else "-2", "-3"...
-std::string run_mark()
-{
-    const int n = run_number();
-    return n == 1 ? std::string() : "-" + std::to_string(n);
-}
-
-/// ``name`` then ``extension``, with this run's mark between, in the temp
-/// folder.
+/// ``name`` then ``extension`` in the temp folder, with this run's mark
+/// between: none while the run is alone, else "-2", "-3"...
 fs::path run_temp(const std::string& name, const std::string& extension = {})
 {
-    return QDir(QDir::tempPath()).filesystemPath() / (name + run_mark() + extension);
+    const int n = run_number();
+    const std::string mark = n == 1 ? std::string() : "-" + std::to_string(n);
+    return QDir(QDir::tempPath()).filesystemPath() / (name + mark + extension);
 }
 
 /// The app's own yt-dlp (a stand-in that reads 2025.10.22), and a check a
@@ -312,6 +306,9 @@ fs::path fixture_dir()
 }
 
 using Library = seventhslide::test::SampleLibrary;
+// Every scene is given one of each.
+using F = SessionFacade;
+using L = Library;
 
 /// The sample library at the fixed path, with the first song of the open
 /// service live on its third line.
@@ -369,17 +366,15 @@ public:
             unsettled_.push_back(name + " ("
                                  + describe_change(settled.before_last, settled.last) + ")");
         }
-        QImage last = std::move(settled.last);
         // The software renderer draws a few anti-aliased edge pixels of
         // rounded rectangles differently from one render to the next; each
         // pixel's most common value over several renders is the stable one.
-        std::vector<QImage> grabs{std::move(last)};
+        std::vector<QImage> grabs{std::move(settled.last)};
         for (int i = 1; i < k_votes; ++i) {
             QTest::qWait(20);
             grabs.push_back(grab(window));
         }
-        last = majority(grabs);
-        REQUIRE(last.save(QString::fromStdString((out_ / (name + ".png")).string()), "PNG"));
+        REQUIRE(majority(grabs).save(QString::fromStdString((out_ / (name + ".png")).string()), "PNG"));
         ++count_;
     }
 
@@ -681,62 +676,54 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     auto* themes = facade.library_show().themes();
     const fs::path pictures = facade.media_root() / "theme_backgrounds";
     fs::create_directories(pictures);
-    const auto make_bg = [&](const QString& output, const char* name, QColor top,
-                             QColor bottom) {
+    // A theme of ``kind``: the stock one, its style as ``change`` leaves it.
+    const auto make = [&](const QString& output, const QString& kind, const char* name,
+                          const std::function<void(const QString& id, QVariantMap& style)>& change) {
         const QString title = QString::fromUtf8(name);
-        const QString id = themes->create(output, QStringLiteral("bg"), title)
-                               .value(QStringLiteral("id"))
-                               .toString();
+        const QString id = themes->create(output, kind, title).value(QStringLiteral("id")).toString();
         REQUIRE_FALSE(id.isEmpty());
-        const auto picture =
-            seventhslide::theme::new_owned_asset_name(id.toStdString(), "bg", ".png");
-        QImage img(640, 360, QImage::Format_RGB32);
-        QPainter p(&img);
-        QLinearGradient g(0, 0, 640, 360);
-        g.setColorAt(0, top);
-        g.setColorAt(1, bottom);
-        p.fillRect(img.rect(), g);
-        p.end();
-        REQUIRE(img.save(QString::fromStdString((pictures / picture).string()), "PNG"));
-        auto style = themes->theme_map(output, QStringLiteral("bg"), id)
-                         .value(QStringLiteral("style"))
-                         .toMap();
-        style.insert(QStringLiteral("background_image"),
-                     QString::fromStdString("/static/theme_backgrounds/" + picture));
-        style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
+        auto style = themes->theme_map(output, kind, id).value(QStringLiteral("style")).toMap();
+        change(id, style);
         REQUIRE(themes
-                    ->update_theme(output, QStringLiteral("bg"), id, title,
+                    ->update_theme(output, kind, id, title,
                                    seventhslide::app::to_json(QVariant(style)), {}, false)
                     .isEmpty());
         return id;
     };
+    const auto make_bg = [&](const QString& output, const char* name, QColor top,
+                             QColor bottom) {
+        return make(output, QStringLiteral("bg"), name, [&](const QString& id, QVariantMap& style) {
+            const auto picture =
+                seventhslide::theme::new_owned_asset_name(id.toStdString(), "bg", ".png");
+            QImage img(640, 360, QImage::Format_RGB32);
+            QPainter p(&img);
+            QLinearGradient g(0, 0, 640, 360);
+            g.setColorAt(0, top);
+            g.setColorAt(1, bottom);
+            p.fillRect(img.rect(), g);
+            p.end();
+            REQUIRE(img.save(QString::fromStdString((pictures / picture).string()), "PNG"));
+            style.insert(QStringLiteral("background_image"),
+                         QString::fromStdString("/static/theme_backgrounds/" + picture));
+            style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
+        });
+    };
     // A text theme whose lyrics box is ``lyrics`` over the stock one.
     const auto make_text = [&](const QString& output, const char* name, const QVariantMap& lyrics) {
-        const QString title = QString::fromUtf8(name);
-        const QString id = themes->create(output, QStringLiteral("song"), title)
-                               .value(QStringLiteral("id"))
-                               .toString();
-        REQUIRE_FALSE(id.isEmpty());
-        auto style = themes->theme_map(output, QStringLiteral("song"), id)
-                         .value(QStringLiteral("style"))
-                         .toMap();
-        auto elements = style.value(QStringLiteral("elements")).toMap();
-        auto song_els = elements.value(QStringLiteral("song")).toList();
-        for (auto& el : song_els) {
-            auto m = el.toMap();
-            if (m.value(QStringLiteral("id")).toString() == QStringLiteral("te_lyrics")) {
-                for (auto it = lyrics.begin(); it != lyrics.end(); ++it)
-                    m.insert(it.key(), it.value());
-                el = m;
+        return make(output, QStringLiteral("song"), name, [&](const QString&, QVariantMap& style) {
+            auto elements = style.value(QStringLiteral("elements")).toMap();
+            auto song_els = elements.value(QStringLiteral("song")).toList();
+            for (auto& el : song_els) {
+                auto m = el.toMap();
+                if (m.value(QStringLiteral("id")).toString() == QStringLiteral("te_lyrics")) {
+                    for (auto it = lyrics.begin(); it != lyrics.end(); ++it)
+                        m.insert(it.key(), it.value());
+                    el = m;
+                }
             }
-        }
-        elements.insert(QStringLiteral("song"), song_els);
-        style.insert(QStringLiteral("elements"), elements);
-        REQUIRE(themes
-                    ->update_theme(output, QStringLiteral("song"), id, title,
-                                   seventhslide::app::to_json(QVariant(style)), {}, false)
-                    .isEmpty());
-        return id;
+            elements.insert(QStringLiteral("song"), song_els);
+            style.insert(QStringLiteral("elements"), elements);
+        });
     };
     const QVariantMap hymn{{QStringLiteral("font_size"), 64}, {QStringLiteral("x"), 160.0},
                            {QStringLiteral("w"), 1600.0}, {QStringLiteral("y"), 240.0},
@@ -809,66 +796,83 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     wait_for_pictures(ui);
 }
 
-/// The scenes' ``open_theme``: the Main output's first theme of ``kind``
-/// open in the slide editor.
-auto theme_opener()
+/// Properties of the slide editor's selected objects, set in this order.
+using Props = std::vector<std::pair<const char*, QVariant>>;
+
+/// Set ``props`` on what is selected in the slide editor.
+void set_all(SessionFacade& facade, const Props& props)
 {
-    using F = SessionFacade;
-    return [](F& facade, OperatorUi& ui, const char* kind) {
-        ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
-        call(state_of(ui, "OutputEditDialog", "OutputEditState"), "enterDesign", first_theme_id(facade, kind));
-        REQUIRE(facade.slideEdit()->active());
-    };
+    for (const auto& [name, value] : props) {
+        INFO("property " << name);
+        REQUIRE(facade.slideEdit()
+                    ->objects()
+                    ->setSelectedProperty(QString::fromLatin1(name), value)
+                    .isEmpty());
+    }
 }
 
-/// The scenes' ``mock_deck``: a deck of four slides, the second open with
-/// its title box selected.
-auto deck_mocker()
+/// The first object of the slide being edited whose ``key`` is ``value``.
+QVariantMap object_where(SessionFacade& facade, const char* key, const char* value)
 {
-    using F = SessionFacade;
-    return [](F& facade) {
-        using namespace seventhslide::freeform;
-        const auto main_id = facade.library_show().session().outputs().front().id;
-        auto doc = make_document("Welcome", {main_id});
-        auto& deck = doc.decks.front();
-        deck.slides.resize(4);
-        const auto text_box = [](const char* id, const char* text, int y, int h, int size) {
-            Object box;
-            box.id = id;
-            box.type = ObjectType::Text;
-            box.x = 300;
-            box.y = y;
-            box.w = 1320;
-            box.h = h;
-            box.font_size = size;
-            box.text = text;
-            return box;
-        };
-        deck.slides[0].id = "s1";
-        deck.slides[0].objects.push_back(text_box("o1", "Welcome to worship", 440, 200, 64));
-        deck.slides[1].id = "s2";
-        deck.slides[1].objects.push_back(text_box("title", "Announcements", 200, 240, 64));
-        deck.slides[1].objects.push_back(
-            text_box("body", "Potluck after the service\nPrayer meeting Wednesday 7 pm", 620, 240, 44));
-        deck.slides[2].id = "s3";
-        deck.slides[2].objects.push_back(text_box("o2", "Prayer requests", 440, 200, 64));
-        deck.slides[3].id = "s4";
-        normalize(doc);
-        const auto id = facade.freeformLibrary()->add_document(std::move(doc));
-        REQUIRE(id >= 0);
-        REQUIRE(facade.slideEdit()->openFreeform(id));
-        auto* fe = facade.slideEdit();
-        fe->slides()->select(1);
-        auto* objects = fe->objects();
-        objects->selectObject(QStringLiteral("body"));
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#1a1a1a")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke"), QStringLiteral("#555555")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke_width"), 2).isEmpty());
-        objects->selectObject(QStringLiteral("title"));
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#0a1420")).isEmpty());
+    for (const auto& object : facade.slideEdit()->objects()->canvasObjects()) {
+        const auto map = object.toMap();
+        if (map.value(QLatin1String(key)).toString() == QLatin1String(value)) {
+            return map;
+        }
+    }
+    INFO(key << " " << value);
+    FAIL("no such object on the slide");
+    return {};
+}
+
+/// The Main output's first theme of ``kind`` open in the slide editor.
+void open_theme(SessionFacade& facade, OperatorUi& ui, const char* kind)
+{
+    ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
+    call(state_of(ui, "OutputEditDialog", "OutputEditState"), "enterDesign", first_theme_id(facade, kind));
+    REQUIRE(facade.slideEdit()->active());
+}
+
+/// A deck of four slides, the second open with its title box selected.
+void mock_deck(SessionFacade& facade)
+{
+    using namespace seventhslide::freeform;
+    const auto main_id = facade.library_show().session().outputs().front().id;
+    auto doc = make_document("Welcome", {main_id});
+    auto& deck = doc.decks.front();
+    deck.slides.resize(4);
+    const auto text_box = [](const char* id, const char* text, int y, int h, int size) {
+        Object box;
+        box.id = id;
+        box.type = ObjectType::Text;
+        box.x = 300;
+        box.y = y;
+        box.w = 1320;
+        box.h = h;
+        box.font_size = size;
+        box.text = text;
+        return box;
     };
+    deck.slides[0].id = "s1";
+    deck.slides[0].objects.push_back(text_box("o1", "Welcome to worship", 440, 200, 64));
+    deck.slides[1].id = "s2";
+    deck.slides[1].objects.push_back(text_box("title", "Announcements", 200, 240, 64));
+    deck.slides[1].objects.push_back(
+        text_box("body", "Potluck after the service\nPrayer meeting Wednesday 7 pm", 620, 240, 44));
+    deck.slides[2].id = "s3";
+    deck.slides[2].objects.push_back(text_box("o2", "Prayer requests", 440, 200, 64));
+    deck.slides[3].id = "s4";
+    normalize(doc);
+    const auto id = facade.freeformLibrary()->add_document(std::move(doc));
+    REQUIRE(id >= 0);
+    REQUIRE(facade.slideEdit()->openFreeform(id));
+    auto* fe = facade.slideEdit();
+    fe->slides()->select(1);
+    auto* objects = fe->objects();
+    objects->selectObject(QStringLiteral("body"));
+    set_all(facade, {{"fill_kind", "solid"}, {"fill", "#1a1a1a"}, {"stroke", "#555555"}, {"stroke_width", 2}});
+    objects->selectObject(QStringLiteral("title"));
+    set_all(facade, {{"fill_kind", "solid"}, {"fill", "#0a1420"}});
 }
 
 /// Three timers in the open service: one over its limit, one as it was made
@@ -911,8 +915,6 @@ void add_timers(SessionFacade& facade, const Library& lib)
 /// The operator window: the Library's tabs, the panels and their menus.
 std::vector<Scene> main_window_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     const auto library_tab = [](int tab) {
         return [tab](F&, OperatorUi& ui, const L&) {
@@ -1529,8 +1531,6 @@ std::vector<Scene> main_window_scenes()
 /// and a new, empty service.
 std::vector<Scene> live_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     s.push_back({"live_bible", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library_show().live()->selectServiceItem(3));
@@ -1590,8 +1590,6 @@ QObject* open_many_tags(SessionFacade& facade, OperatorUi& ui)
 /// signage, a schedule entry, and service settings.
 std::vector<Scene> service_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     s.push_back({"service_picker", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServicePickerDialog"), "show");
@@ -1905,8 +1903,6 @@ std::vector<Scene> service_scenes()
 /// The song editor.
 std::vector<Scene> song_editor_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     for (const char* tab : {"lyrics", "authors", "topics"}) {
         s.push_back({std::string("song_edit_") + tab, [tab](F&, OperatorUi& ui, const L& lib) {
@@ -2149,8 +2145,6 @@ std::vector<Scene> song_editor_scenes()
 /// Convert, on files a probe has read; and Download from the internet.
 std::vector<Scene> convert_download_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     // The card's picture: a sunrise of sorts, the same on every run.
     const QString frame_url = [] {
@@ -2329,8 +2323,6 @@ std::vector<Scene> convert_download_scenes()
 /// The app's settings.
 std::vector<Scene> settings_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     for (const char* tab : {"general", "library", "outputs", "stacks", "remote", "bibles", "fonts"}) {
         s.push_back({std::string("settings_") + tab, [tab](F&, OperatorUi& ui, const L&) {
@@ -2639,8 +2631,6 @@ std::vector<Scene> settings_scenes()
 /// An output's settings: its pages, theme galleries and destinations.
 std::vector<Scene> output_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
     for (const char* tab : {"general", "song", "bible", "media", "bg", "destinations"}) {
         s.push_back({std::string("output_") + tab, [tab](F&, OperatorUi& ui, const L&) {
@@ -2844,19 +2834,16 @@ std::vector<Scene> output_scenes()
 /// The slide editor on a theme.
 std::vector<Scene> theme_designer_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
-    const auto open_theme = theme_opener();
-    s.push_back({"designer_text", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_text", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                  }});
-    s.push_back({"designer_text_selected", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_text_selected", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("shape")).isEmpty());
                  }});
     for (const char* tab : {"insert", "slide", "transitions"}) {
-        s.push_back({std::string("designer_tab_") + tab, [tab, open_theme](F& facade, OperatorUi& ui, const L&) {
+        s.push_back({std::string("designer_tab_") + tab, [tab](F& facade, OperatorUi& ui, const L&) {
                          open_theme(facade, ui, "song");
                          REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("text")).isEmpty());
                          set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
@@ -2865,23 +2852,17 @@ std::vector<Scene> theme_designer_scenes()
     }
     // The lyrics box with chords on: the sidebar's Chords section, and the
     // preview paints the sample song's chords.
-    s.push_back({"designer_chords", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_chords", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
-                     REQUIRE(facade.slideEdit()
-                                 ->objects()
-                                 ->setSelectedProperty(QStringLiteral("show_chords"), true)
-                                 .isEmpty());
+                     set_all(facade, {{"show_chords", true}});
                  }});
     // The lyrics box set to capo shapes, for a musicians' screen: the preview
     // paints the sample song's D shapes (it is in G, a capo on 5).
-    s.push_back({"designer_chords_capo", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_chords_capo", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
-                     auto* objects = facade.slideEdit()->objects();
-                     objects->selectObject(QStringLiteral("te_lyrics"));
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("chord_shapes"), QStringLiteral("capo"))
-                                 .isEmpty());
+                     facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
+                     set_all(facade, {{"show_chords", true}, {"chord_shapes", "capo"}});
                      // The Chords section open, Lines closed so it is in view.
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
                          QVariantMap{{QStringLiteral("text"), true},
@@ -2891,29 +2872,23 @@ std::vector<Scene> theme_designer_scenes()
     // Follow-lines on, the lyrics box selected: the Active line and Other
     // lines sections, and the preview paints the first line in its own type
     // (bold, larger) over the following two (smaller, slanted, grey).
-    s.push_back({"designer_active_lines", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_active_lines", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->theme()->setSetting(QStringLiteral("follow_lines"), 2);
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
-                     const auto set = [&facade](const char* name, const QVariant& value) {
-                         REQUIRE(facade.slideEdit()
-                                     ->objects()
-                                     ->setSelectedProperty(QString::fromLatin1(name), value)
-                                     .isEmpty());
-                     };
-                     set("active_line_bold", true);
-                     set("active_line_size", 64);
-                     set("other_lines_size", 40);
-                     set("other_lines_italic", true);
-                     set("other_lines_color", "#9aa5b1");
+                     set_all(facade, {{"active_line_bold", true},
+                                      {"active_line_size", 64},
+                                      {"other_lines_size", 40},
+                                      {"other_lines_italic", true},
+                                      {"other_lines_color", "#9aa5b1"}});
                  }});
     // The Lyrics box selected: the most sections the sidebar shows.
-    s.push_back({"designer_behavior_lyrics", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_behavior_lyrics", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
     // The Lyrics box showing another output's slides.
-    s.push_back({"designer_slide_breaks", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_slide_breaks", [](F& facade, OperatorUi& ui, const L&) {
                      auto* settings = facade.library_show().outputSettings();
                      const auto stage = QStringLiteral("Stage");
                      REQUIRE(settings->createOutput(stage).contains(QStringLiteral("name")));
@@ -2923,26 +2898,23 @@ std::vector<Scene> theme_designer_scenes()
                          settings->getOutputSettings(stage).value(QStringLiteral("id")));
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
-    s.push_back({"designer_indicator", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_indicator", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      REQUIRE(facade.slideEdit()
                                  ->objects()
                                  ->insert(QStringLiteral("indicator"),
                                           {{QStringLiteral("binding"), QStringLiteral("indicator")}})
                                  .isEmpty());
-                     REQUIRE(facade.slideEdit()
-                                 ->objects()
-                                 ->setSelectedProperty(QStringLiteral("indicator_gap"), 2.5)
-                                 .isEmpty());
+                     set_all(facade, {{"indicator_gap", 2.5}});
                  }});
     // A video's design: its area filling the canvas.
-    s.push_back({"designer_media", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_media", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->setContext(QStringLiteral("video"));
                  }});
     // A media design: its area as the output paints it before the picture
     // comes, under a shape placed over it.
-    s.push_back({"designer_media_image", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_media_image", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "media");
                      facade.slideEdit()->setContext(QStringLiteral("image"));
                      REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("shape")).isEmpty());
@@ -2951,7 +2923,7 @@ std::vector<Scene> theme_designer_scenes()
     // signal is lost, each choice.
     for (const char* loss : {"hold", "clear"}) {
         s.push_back({std::string("designer_live_") + loss,
-                     [loss, open_theme](F& facade, OperatorUi& ui, const L&) {
+                     [loss](F& facade, OperatorUi& ui, const L&) {
                          open_theme(facade, ui, "media");
                          facade.slideEdit()->setContext(QStringLiteral("live"));
                          facade.slideEdit()->theme()->setSetting(
@@ -2961,16 +2933,16 @@ std::vector<Scene> theme_designer_scenes()
     }
     // Audio's: nothing to design, its slide change on the Transitions tab;
     // the other tabs' controls greyed.
-    s.push_back({"designer_audio", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_audio", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->setContext(QStringLiteral("audio"));
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
                          QStringLiteral("transitions"));
                  }});
-    s.push_back({"designer_bg", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_bg", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "bg");
                  }});
-    s.push_back({"designer_large", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_large", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                  },
                  1600, 1000});
@@ -2980,10 +2952,7 @@ std::vector<Scene> theme_designer_scenes()
 /// The slide editor on a Freeform item, and its sidebar's sections whole.
 std::vector<Scene> freeform_editor_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
-    const auto open_theme = theme_opener();
     s.push_back({"freeform_editor", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                  }});
@@ -3020,9 +2989,7 @@ std::vector<Scene> freeform_editor_scenes()
                                  ->insert(QStringLiteral("video"),
                                           {{QStringLiteral("filename"), QStringLiteral("welcome loop.mp4")}})
                                  .isEmpty());
-                     REQUIRE(fe->objects()
-                                 ->setSelectedProperty(QStringLiteral("video_start"), QStringLiteral("on_click"))
-                                 .isEmpty());
+                     set_all(facade, {{"video_start", "on_click"}});
                  }});
     // A clock that counts down to the service: what it follows and what it
     // does at zero.
@@ -3030,13 +2997,8 @@ std::vector<Scene> freeform_editor_scenes()
                      auto* fe = facade.slideEdit();
                      REQUIRE(facade.library()->updateService(lib.service, {{QStringLiteral("at"), QString()}}).isEmpty());
                      REQUIRE(fe->openFreeform(lib.freeform));
-                     auto* objects = fe->objects();
-                     REQUIRE(objects->insert(QStringLiteral("clock")).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_mode"), QStringLiteral("timer"))
-                                 .isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_at_end"),
-                                                          QStringLiteral("keep_counting"))
-                                 .isEmpty());
+                     REQUIRE(fe->objects()->insert(QStringLiteral("clock")).isEmpty());
+                     set_all(facade, {{"clock_mode", "timer"}, {"clock_at_end", "keep_counting"}});
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
                          QVariantMap{{QStringLiteral("geometry"), true}});
                  }});
@@ -3054,8 +3016,7 @@ std::vector<Scene> freeform_editor_scenes()
                      REQUIRE(fe->objects()
                                  ->draw({QVariantList{200, 900}, QVariantList{700, 760}}, false, false)
                                  .isEmpty());
-                     REQUIRE(fe->objects()->setSelectedProperty(QStringLiteral("line_end"), QStringLiteral("arrow"))
-                                 .isEmpty());
+                     set_all(facade, {{"line_end", "arrow"}});
                  }});
     // A gradient shape, words in two columns, and a table.
     const auto fills_tables = [](F& facade, const L& lib, bool table_selected) {
@@ -3064,35 +3025,35 @@ std::vector<Scene> freeform_editor_scenes()
         auto* objects = fe->objects();
         REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
         const auto shape = objects->selection().value(QStringLiteral("id")).toString();
-        for (const auto& [name, value] : std::vector<std::pair<QString, QVariant>>{
-                 {QStringLiteral("x"), 80}, {QStringLiteral("y"), 620}, {QStringLiteral("width"), 520},
-                 {QStringLiteral("height"), 380}, {QStringLiteral("fill_kind"), QStringLiteral("gradient")},
-                 {QStringLiteral("gradient_from"), QStringLiteral("#2a6fdb")},
-                 {QStringLiteral("gradient_to"), QStringLiteral("#7b2cbf")},
-                 {QStringLiteral("gradient_angle"), 45}}) {
-            REQUIRE(objects->setSelectedProperty(name, value).isEmpty());
-        }
+        set_all(facade, {{"x", 80},
+                         {"y", 620},
+                         {"width", 520},
+                         {"height", 380},
+                         {"fill_kind", "gradient"},
+                         {"gradient_from", "#2a6fdb"},
+                         {"gradient_to", "#7b2cbf"},
+                         {"gradient_angle", 45}});
         REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
         const auto words = objects->selection().value(QStringLiteral("id")).toString();
         REQUIRE(objects->setText(words, QStringLiteral("Welcome\nFamily time\nPrayer\nOffering\nSermon\nBenediction"),
                                  false, false, false)
                     .isEmpty());
-        for (const auto& [name, value] : std::vector<std::pair<QString, QVariant>>{
-                 {QStringLiteral("x"), 660}, {QStringLiteral("y"), 620}, {QStringLiteral("width"), 520},
-                 {QStringLiteral("height"), 180}, {QStringLiteral("font_size"), 40},
-                 {QStringLiteral("columns"), 2}, {QStringLiteral("column_gap"), 30}}) {
-            REQUIRE(objects->setSelectedProperty(name, value).isEmpty());
-        }
+        set_all(facade, {{"x", 660},
+                         {"y", 620},
+                         {"width", 520},
+                         {"height", 180},
+                         {"font_size", 40},
+                         {"columns", 2},
+                         {"column_gap", 30}});
         REQUIRE(objects->insert(QStringLiteral("table")).isEmpty());
-        for (const auto& [name, value] : std::vector<std::pair<QString, QVariant>>{
-                 {QStringLiteral("x"), 1240}, {QStringLiteral("y"), 620}, {QStringLiteral("width"), 600},
-                 {QStringLiteral("height"), 300}, {QStringLiteral("table_banding"), true},
-                 {QStringLiteral("table_cells"),
-                  QVariantList{QStringLiteral("Role"), QStringLiteral("Name"), QStringLiteral("Week"),
-                               QStringLiteral("Reader"), QStringLiteral("Ana"), QStringLiteral("1"),
-                               QStringLiteral("Prayer"), QStringLiteral("Ben"), QStringLiteral("1")}}}) {
-            REQUIRE(objects->setSelectedProperty(name, value).isEmpty());
-        }
+        set_all(facade, {{"x", 1240},
+                         {"y", 620},
+                         {"width", 600},
+                         {"height", 300},
+                         {"table_banding", true},
+                         {"table_cells", QVariantList{"Role", "Name", "Week",
+                                                      "Reader", "Ana", "1",
+                                                      "Prayer", "Ben", "1"}}});
         if (!table_selected) {
             objects->selectObject(shape);
         }
@@ -3110,7 +3071,7 @@ std::vector<Scene> freeform_editor_scenes()
                      const auto objects = fe->objects()->canvasObjects();
                      REQUIRE_FALSE(objects.isEmpty());
                      fe->objects()->selectObject(objects.front().toMap().value(QStringLiteral("id")).toString());
-                     REQUIRE(fe->objects()->setSelectedProperty(QStringLiteral("rotation"), 330).isEmpty());
+                     set_all(facade, {{"rotation", 330}});
                  }});
     // Paragraphs with settings of their own, and a radial gradient off centre,
     // selected to show its Centre row.
@@ -3126,22 +3087,19 @@ std::vector<Scene> freeform_editor_scenes()
                                                           "<p=align:right,before:40>Prayer"),
                                            false, false, false)
                                  .isEmpty());
-                     for (const auto& [name, value] : std::vector<std::pair<QString, QVariant>>{
-                              {QStringLiteral("x"), 760}, {QStringLiteral("y"), 620}, {QStringLiteral("width"), 1000},
-                              {QStringLiteral("height"), 340}, {QStringLiteral("font_size"), 60}}) {
-                         REQUIRE(objects->setSelectedProperty(name, value).isEmpty());
-                     }
+                     set_all(facade,
+                             {{"x", 760}, {"y", 620}, {"width", 1000}, {"height", 340}, {"font_size", 60}});
                      REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
-                     for (const auto& [name, value] : std::vector<std::pair<QString, QVariant>>{
-                              {QStringLiteral("x"), 120}, {QStringLiteral("y"), 620}, {QStringLiteral("width"), 560},
-                              {QStringLiteral("height"), 340}, {QStringLiteral("fill_kind"), QStringLiteral("gradient")},
-                              {QStringLiteral("gradient_kind"), QStringLiteral("radial")},
-                              {QStringLiteral("gradient_from"), QStringLiteral("#ffd166")},
-                              {QStringLiteral("gradient_to"), QStringLiteral("#7b2cbf")},
-                              {QStringLiteral("gradient_center_x"), 0.2},
-                              {QStringLiteral("gradient_center_y"), 0.25}}) {
-                         REQUIRE(objects->setSelectedProperty(name, value).isEmpty());
-                     }
+                     set_all(facade, {{"x", 120},
+                                      {"y", 620},
+                                      {"width", 560},
+                                      {"height", 340},
+                                      {"fill_kind", "gradient"},
+                                      {"gradient_kind", "radial"},
+                                      {"gradient_from", "#ffd166"},
+                                      {"gradient_to", "#7b2cbf"},
+                                      {"gradient_center_x", 0.2},
+                                      {"gradient_center_y", 0.25}});
                  }});
     s.push_back({"freeform_indicator", [](F& facade, OperatorUi&, const L& lib) {
                      auto* fe = facade.slideEdit();
@@ -3153,8 +3111,7 @@ std::vector<Scene> freeform_editor_scenes()
                      fe->cues()->select(1);
                      REQUIRE(fe->cues()->setVerse(QStringLiteral("Chorus"), 1).isEmpty());
                      REQUIRE(fe->objects()->insert(QStringLiteral("indicator")).isEmpty());
-                     REQUIRE(fe->objects()->setSelectedProperty(QStringLiteral("indicator_gap"), 0.5)
-                                 .isEmpty());
+                     set_all(facade, {{"indicator_gap", 0.5}});
                  }});
     // A song saved as Freeform: cues with chords, a linked box that shows
     // them with the next cue following. Selected, on the Cues tab.
@@ -3205,13 +3162,7 @@ std::vector<Scene> freeform_editor_scenes()
                      open_chord_doc(facade);
                      QObject* state = state_of(ui, "SlideEditorWindow", "SlideEditState");
                      set(state, "ribbonTab", QStringLiteral("cues"));
-                     QVariant box;
-                     for (const auto& obj : facade.slideEdit()->objects()->canvasObjects()) {
-                         if (obj.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("t1")) {
-                             box = obj;
-                         }
-                     }
-                     REQUIRE(box.isValid());
+                     const QVariantMap box = object_where(facade, "id", "t1");
                      // As a double-click on the selected box starts it.
                      QTest::qWait(50);
                      call(state, "beginTextEdit", box);
@@ -3224,109 +3175,71 @@ std::vector<Scene> freeform_editor_scenes()
     // and the frame on the stage and in the sorter's thumbnail.
     s.push_back({"freeform_fill_line", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
-                     auto* objects = facade.slideEdit()->objects();
-                     for (const auto& obj : objects->canvasObjects()) {
-                         if (obj.toMap().value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
-                             objects->selectObject(obj.toMap().value(QStringLiteral("id")).toString());
-                         }
-                     }
-                     REQUIRE(objects->hasSelection());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#2a3f5f")).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke"), QStringLiteral("#ffd166")).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke_width"), 6).isEmpty());
-                     REQUIRE(objects->setSelectedProperty(QStringLiteral("line_dash"), QStringLiteral("dash")).isEmpty());
+                     facade.slideEdit()->objects()->selectObject(
+                         object_where(facade, "type", "text").value(QStringLiteral("id")).toString());
+                     set_all(facade, {{"fill_kind", "solid"},
+                                      {"fill", "#2a3f5f"},
+                                      {"stroke", "#ffd166"},
+                                      {"stroke_width", 6},
+                                      {"line_dash", "dash"}});
                  }});
     // Effects: the words with an outline and a shadow over a glowing frame,
     // and the ellipse with a shadow; the Effects section open on the text.
     s.push_back({"freeform_effects", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
-                     QString text_id;
-                     QString shape_id;
-                     for (const auto& obj : objects->canvasObjects()) {
-                         const auto m = obj.toMap();
-                         if (m.value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
-                             text_id = m.value(QStringLiteral("id")).toString();
-                         } else if (m.value(QStringLiteral("type")).toString() == QStringLiteral("shape")) {
-                             shape_id = m.value(QStringLiteral("id")).toString();
-                         }
-                     }
-                     REQUIRE(!text_id.isEmpty());
-                     REQUIRE(!shape_id.isEmpty());
-                     const auto set = [objects](const char* name, const QVariant& value) {
-                         REQUIRE(objects->setSelectedProperty(QString::fromLatin1(name), value).isEmpty());
-                     };
-                     objects->selectObject(shape_id);
-                     set("shadow_on", true);
-                     set("shadow_blur", 16);
-                     set("shadow_distance", 14);
-                     set("soft_edge", 6);
-                     objects->selectObject(text_id);
-                     set("fill_kind", QStringLiteral("solid"));
-                     set("fill", QStringLiteral("#1f2a44"));
-                     set("glow_on", true);
-                     set("glow_color", QStringLiteral("#80ffd166"));
-                     set("glow_size", 18);
-                     set("text_outline_width", 3);
-                     set("text_outline_color", QStringLiteral("#000000"));
-                     set("text_shadow_on", true);
-                     set("text_shadow_distance", 6);
+                     objects->selectObject(object_where(facade, "type", "shape").value(QStringLiteral("id")).toString());
+                     set_all(facade, {{"shadow_on", true},
+                                      {"shadow_blur", 16},
+                                      {"shadow_distance", 14},
+                                      {"soft_edge", 6}});
+                     objects->selectObject(object_where(facade, "type", "text").value(QStringLiteral("id")).toString());
+                     set_all(facade, {{"fill_kind", "solid"},
+                                      {"fill", "#1f2a44"},
+                                      {"glow_on", true},
+                                      {"glow_color", "#80ffd166"},
+                                      {"glow_size", 18},
+                                      {"text_outline_width", 3},
+                                      {"text_outline_color", "#000000"},
+                                      {"text_shadow_on", true},
+                                      {"text_shadow_distance", 6}});
                  }});
     // Paragraphs: a numbered list with an indent and margins in a framed box.
     s.push_back({"freeform_paragraphs", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
-                     QString text_id;
-                     for (const auto& obj : objects->canvasObjects()) {
-                         const auto m = obj.toMap();
-                         if (m.value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
-                             text_id = m.value(QStringLiteral("id")).toString();
-                         }
-                     }
-                     REQUIRE(!text_id.isEmpty());
+                     const QString text_id = object_where(facade, "type", "text").value(QStringLiteral("id")).toString();
                      objects->selectObject(text_id);
                      REQUIRE(objects->setText(text_id, QStringLiteral("Welcome and announcements\nThe offering, with thanks\nPrayer requests"), false, false, false).isEmpty());
-                     const auto set = [objects](const char* name, const QVariant& value) {
-                         REQUIRE(objects->setSelectedProperty(QString::fromLatin1(name), value).isEmpty());
-                     };
-                     set("align", QStringLiteral("left"));
-                     set("height", 480);
-                     set("fill_kind", QStringLiteral("solid"));
-                     set("fill", QStringLiteral("#2a3f5f"));
-                     set("bullets", QStringLiteral("number"));
-                     set("space_after", 16);
-                     set("margin_left", 40);
-                     set("margin_top", 24);
+                     set_all(facade, {{"align", "left"},
+                                      {"height", 480},
+                                      {"fill_kind", "solid"},
+                                      {"fill", "#2a3f5f"},
+                                      {"bullets", "number"},
+                                      {"space_after", 16},
+                                      {"margin_left", 40},
+                                      {"margin_top", 24}});
                  }});
     // Pictures: a cropped, tinted, see-through picture beside the ellipse
     // filled with another; the Picture section open.
     s.push_back({"freeform_pictures", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
-                     const auto set = [objects](const char* name, const QVariant& value) {
-                         REQUIRE(objects->setSelectedProperty(QString::fromLatin1(name), value).isEmpty());
-                     };
-                     for (const auto& obj : objects->canvasObjects()) {
-                         const auto m = obj.toMap();
-                         if (m.value(QStringLiteral("type")).toString() == QStringLiteral("shape")) {
-                             objects->selectObject(m.value(QStringLiteral("id")).toString());
-                             set("fill_picture_file", QStringLiteral("ocean.png"));
-                             set("x", 1100);
-                             set("width", 600);
-                             set("height", 500);
-                         }
-                     }
+                     objects->selectObject(object_where(facade, "type", "shape").value(QStringLiteral("id")).toString());
+                     set_all(facade, {{"fill_picture_file", "ocean.png"},
+                                      {"x", 1100},
+                                      {"width", 600},
+                                      {"height", 500}});
                      REQUIRE(objects->insert(QStringLiteral("image"), {{QStringLiteral("filename"), QStringLiteral("sunrise.png")}}).isEmpty());
-                     set("x", 200);
-                     set("y", 500);
-                     set("width", 700);
-                     set("height", 400);
-                     set("crop_left", 0.3);
-                     set("recolor", QStringLiteral("tint"));
-                     set("tint", QStringLiteral("#ffd166"));
-                     set("picture_transparency", 0.3);
-                     set("shadow_on", true);
+                     set_all(facade, {{"x", 200},
+                                      {"y", 500},
+                                      {"width", 700},
+                                      {"height", 400},
+                                      {"crop_left", 0.3},
+                                      {"recolor", "tint"},
+                                      {"tint", "#ffd166"},
+                                      {"picture_transparency", 0.3},
+                                      {"shadow_on", true}});
                  }});
     // The sidebar's Notes tab, with the slide's speaker notes.
     s.push_back({"freeform_notes", [](F& facade, OperatorUi& ui, const L& lib) {
@@ -3347,18 +3260,8 @@ std::vector<Scene> freeform_editor_scenes()
     // column shot a page at a time down to its foot, each selection with the
     // switches on that show the most rows ---
     using Setup = std::function<void(F&, OperatorUi&, const L&)>;
-    using Props = std::vector<std::pair<const char*, QVariant>>;
-    const auto set_all = [](F& facade, const Props& props) {
-        for (const auto& [name, value] : props) {
-            INFO("property " << name);
-            REQUIRE(facade.slideEdit()
-                        ->objects()
-                        ->setSelectedProperty(QString::fromLatin1(name), value)
-                        .isEmpty());
-        }
-    };
-    const auto freeform_with = [set_all](const char* type, const QVariantMap& options, Props props) -> Setup {
-        return [type, options, props = std::move(props), set_all](F& facade, OperatorUi&, const L& lib) {
+    const auto freeform_with = [](const char* type, const QVariantMap& options, Props props) -> Setup {
+        return [type, options, props = std::move(props)](F& facade, OperatorUi&, const L& lib) {
             REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
             REQUIRE(facade.slideEdit()->objects()->insert(QString::fromLatin1(type), options).isEmpty());
             set_all(facade, props);
@@ -3423,7 +3326,7 @@ std::vector<Scene> freeform_editor_scenes()
     sidebar_pages("sidebar_clock", freeform_with("clock", {}, {}));
     sidebar_pages("sidebar_linked", [open_chord_doc](F& facade, OperatorUi&, const L&) { open_chord_doc(facade); });
     // A theme's lyrics box, lines not following: fluid, balanced, chords on.
-    sidebar_pages("sidebar_designer_lyrics", [open_theme, set_all](F& facade, OperatorUi& ui, const L&) {
+    sidebar_pages("sidebar_designer_lyrics", [](F& facade, OperatorUi& ui, const L&) {
         open_theme(facade, ui, "song");
         auto* theme = facade.slideEdit()->theme();
         theme->setSetting(QStringLiteral("fluid_slides"), true);
@@ -3431,18 +3334,18 @@ std::vector<Scene> freeform_editor_scenes()
         facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
         set_all(facade, {{"show_chords", true}});
     });
-    sidebar_pages("sidebar_designer_follow", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    sidebar_pages("sidebar_designer_follow", [](F& facade, OperatorUi& ui, const L&) {
         open_theme(facade, ui, "song");
         facade.slideEdit()->theme()->setSetting(QStringLiteral("follow_lines"), 2);
         facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
     });
-    sidebar_pages("sidebar_designer_passage", [open_theme, set_all](F& facade, OperatorUi& ui, const L&) {
+    sidebar_pages("sidebar_designer_passage", [](F& facade, OperatorUi& ui, const L&) {
         open_theme(facade, ui, "bible");
         facade.slideEdit()->objects()->selectObject(QStringLiteral("te_bible_text"));
         set_all(facade, {{"verse_numbers", true}});
     });
     // Shown on the first N slides, only with the song's copyright.
-    sidebar_pages("sidebar_designer_rule", [open_theme, set_all](F& facade, OperatorUi& ui, const L&) {
+    sidebar_pages("sidebar_designer_rule", [](F& facade, OperatorUi& ui, const L&) {
         open_theme(facade, ui, "song");
         facade.slideEdit()->objects()->selectObject(QStringLiteral("te_copyright"));
         set_all(facade, {{"rule", QStringLiteral("first")}, {"count", 2}});
@@ -3462,13 +3365,7 @@ std::vector<Scene> freeform_editor_scenes()
                      REQUIRE(fields->set(QStringLiteral("speaker"), QStringLiteral("Pastor Dan")).isEmpty());
                      REQUIRE(fields->add(QStringLiteral("sermon-title")).isEmpty());
                      REQUIRE(fields->set(QStringLiteral("sermon-title"), QStringLiteral("Steadfast")).isEmpty());
-                     QVariant box;
-                     for (const auto& obj : facade.slideEdit()->objects()->canvasObjects()) {
-                         if (obj.toMap().value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
-                             box = obj;
-                         }
-                     }
-                     REQUIRE(box.isValid());
+                     const QVariantMap box = object_where(facade, "type", "text");
                      QObject* state = state_of(ui, "SlideEditorWindow", "SlideEditState");
                      QTest::qWait(50);
                      call(state, "beginTextEdit", box);
@@ -3483,13 +3380,9 @@ std::vector<Scene> freeform_editor_scenes()
 /// The slide editor with a deck open; and a theme's tokens.
 std::vector<Scene> deck_editor_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
-    const auto open_theme = theme_opener();
-    const auto mock_deck = deck_mocker();
     for (const char* tab : {"home", "insert", "slide", "transitions", "animations", "cues"}) {
-        s.push_back({std::string("ed_tab_") + tab, [tab, mock_deck](F& facade, OperatorUi& ui, const L&) {
+        s.push_back({std::string("ed_tab_") + tab, [tab](F& facade, OperatorUi& ui, const L&) {
                          mock_deck(facade);
                          set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
                              QString::fromLatin1(tab));
@@ -3497,7 +3390,7 @@ std::vector<Scene> deck_editor_scenes()
     }
     // With builds on it, one of them with the one before: the Animations tab's
     // fields live.
-    s.push_back({"ed_tab_animations_build", [mock_deck](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"ed_tab_animations_build", [](F& facade, OperatorUi& ui, const L&) {
                      mock_deck(facade);
                      auto* builds = facade.slideEdit()->animations();
                      QObject* state = state_of(ui, "SlideEditorWindow", "SlideEditState");
@@ -3510,7 +3403,7 @@ std::vector<Scene> deck_editor_scenes()
                      set(state, "ribbonTab", QStringLiteral("animations"));
                      set(state, "sidebarTab", QStringLiteral("build"));
                  }, 1600, 1000});
-    s.push_back({"ed_sidebar_notes", [mock_deck](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"ed_sidebar_notes", [](F& facade, OperatorUi& ui, const L&) {
                      mock_deck(facade);
                      REQUIRE(facade.slideEdit()
                                  ->slides()
@@ -3521,7 +3414,7 @@ std::vector<Scene> deck_editor_scenes()
                  }, 1600, 1000});
     // The font list: as it opens, and searched.
     for (const auto& [name, search] : {std::pair{"ed_menu_fontFamily", ""}, std::pair{"ed_menu_fontSearch", "sans"}}) {
-        s.push_back({name, [search, mock_deck](F& facade, OperatorUi& ui, const L&) {
+        s.push_back({name, [search](F& facade, OperatorUi& ui, const L&) {
                          mock_deck(facade);
                          // A menu places itself by what it hangs from, laid out by now.
                          QTest::qWait(100);
@@ -3535,7 +3428,7 @@ std::vector<Scene> deck_editor_scenes()
     for (const auto& menu : {std::pair{"output", "slideEditorOutput"},
                              std::pair{"align", "ribbonAlign"}, std::pair{"order", "ribbonOrder"}}) {
         const char* control = menu.second;
-        s.push_back({std::string("ed_menu_") + menu.first, [control, mock_deck](F& facade, OperatorUi& ui, const L&) {
+        s.push_back({std::string("ed_menu_") + menu.first, [control](F& facade, OperatorUi& ui, const L&) {
                          mock_deck(facade);
                          // A menu places itself by what it hangs from, laid out by now.
                          QTest::qWait(100);
@@ -3544,7 +3437,7 @@ std::vector<Scene> deck_editor_scenes()
                          set(opener, "open", true);
                      }, 1600, 1000});
     }
-    s.push_back({"ed_fields", [mock_deck](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"ed_fields", [](F& facade, OperatorUi& ui, const L&) {
                      mock_deck(facade);
                      auto* fields = facade.slideEdit()->fields();
                      for (const auto& [name, value] : {std::pair{"speaker", "Pastor Dan Williams"},
@@ -3594,7 +3487,7 @@ std::vector<Scene> deck_editor_scenes()
                  }, 1600, 1000});
     // A theme's: the tokens a service fills in, name only, with each of the
     // library's songbooks' own.
-    s.push_back({"designer_tokens", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"designer_tokens", [](F& facade, OperatorUi& ui, const L&) {
                      seventhslide::model::Song song;
                      song.title = "Amazing Grace";
                      song.lyrics = "---[Verse:1]---\nAmazing grace, how sweet the sound";
@@ -3639,11 +3532,7 @@ void open_theme_picker(SessionFacade& facade, OperatorUi& ui)
 /// Small dialogs, and windows stacked over windows.
 std::vector<Scene> dialog_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
-    const auto open_theme = theme_opener();
-    const auto mock_deck = deck_mocker();
     s.push_back({"error_dialog", [](F& facade, OperatorUi&, const L&) {
                      emit facade.errorOccurred(QStringLiteral("The file could not be read."));
                  }});
@@ -3665,12 +3554,12 @@ std::vector<Scene> dialog_scenes()
                      call(gallery, "toggleFilterMenu");
                  }});
     // Insert › Image in the slide editor, over a document.
-    s.push_back({"image_picker", [mock_deck](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"image_picker", [](F& facade, OperatorUi& ui, const L&) {
                      mock_deck(facade);
                      call(state_of(ui, "SlideEditorWindow", "SlideEditState"), "insert",
                           QStringLiteral("image"), QString());
                  }, 1600, 1000});
-    s.push_back({"color_picker", [open_theme](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"color_picker", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("shape")).isEmpty());
                      Shooter::settle(*ui.window());
@@ -3741,8 +3630,8 @@ qint64 divider_id(SessionFacade& facade, const std::string& title)
 }
 
 /// The rundown in sections: Pre-service and its walk-in music, both
-/// looping, before the sample service's.
-void add_sections(SessionFacade& facade, const Library& lib)
+/// looping, before the sample service's; the Library column folded away.
+void add_sections(SessionFacade& facade, OperatorUi& ui, const Library& lib)
 {
     auto* rundown = facade.library_show().rundown();
     const QVariantMap looping{{QStringLiteral("loop"), true}};
@@ -3755,6 +3644,7 @@ void add_sections(SessionFacade& facade, const Library& lib)
     REQUIRE(add_audio(*rundown, QStringLiteral("Gathering pad.wav"), 7));
     REQUIRE(add_audio(*rundown, QStringLiteral("Postlude.flac"), 8));
     REQUIRE(rundown->addDivider(QStringLiteral("Worship"), 9));
+    ui.dock_layout()->setCollapsed(QStringLiteral("library"), true);
 }
 
 /// The pointer on the rundown row of divider ``title``.
@@ -3784,57 +3674,45 @@ void hover_divider(OperatorUi& ui, const QString& title)
 
 std::vector<Scene> section_scenes()
 {
-    using F = SessionFacade;
-    using L = Library;
     std::vector<Scene> s;
-    const auto service_column = [](OperatorUi& ui) {
-        ui.dock_layout()->setCollapsed(QStringLiteral("library"), true);
-    };
-    s.push_back({"sections", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                  }});
-    s.push_back({"sections_collapsed", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections_collapsed", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                      call(component(ui, "ServiceItemList"), "toggleSection",
                           QVariant::fromValue(divider_id(facade, "Pre-service")));
                      hover_divider(ui, QStringLiteral("Walk-in music"));
                  }});
-    s.push_back({"sections_hover", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections_hover", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                      hover_divider(ui, QStringLiteral("Pre-service"));
                  }});
-    s.push_back({"sections_playing", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections_playing", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                      REQUIRE(facade.library_show()
                                  .sections()
                                  ->play(divider_id(facade, "Walk-in music"))
                                  .isEmpty());
                      hover_divider(ui, QStringLiteral("Pre-service"));
                  }});
-    s.push_back({"sections_edit", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections_edit", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                      call(state_of(ui, "ServicePanel", "DividerDialog"), "openToEdit",
                           QVariant::fromValue(divider_id(facade, "Pre-service")));
                  }});
-    s.push_back({"sections_add", [service_column](F& facade, OperatorUi& ui, const L& lib) {
-                     add_sections(facade, lib);
-                     service_column(ui);
+    s.push_back({"sections_add", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, ui, lib);
                      call(state_of(ui, "ServicePanel", "DividerDialog"), "openToAdd");
                  }});
     // Actions on a divider, a song and a picture, the song selected.
-    const auto add_actions = [service_column](F& facade, OperatorUi& ui, const L& lib) {
+    const auto add_actions = [](F& facade, OperatorUi& ui, const L& lib) {
         auto& show = facade.library_show();
         REQUIRE(show.stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("audio")).isEmpty());
         const seventhslide::model::ClearAction clear_audio{show.session().stack_defs().back().id};
         REQUIRE(show.stacks()->setStackTypeDefault(QStringLiteral("audio"),
                                                    QString::fromStdString(clear_audio.stack_id)).isEmpty());
-        add_sections(facade, lib);
-        service_column(ui);
+        add_sections(facade, ui, lib);
         const auto& items = show.session().service_items();
         const auto song = *std::ranges::find(items, "song", &seventhslide::model::ServiceItem::item_type)->item_id;
         auto& rundown = *show.rundown();
