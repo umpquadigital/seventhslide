@@ -6,18 +6,16 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <unordered_set>
 #include <utility>
-#include <type_traits>
 
 namespace seventhslide::freeform {
 namespace {
 
-bool is_name_char(unsigned char c) noexcept
+bool is_name_char(char c) noexcept
 {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    return util::is_lower(c) || util::is_digit(c) || c == '_' || c == '-';
 }
 
 /// The one brace walk. Calls ``fn(start, end, name, hide)`` for every well-formed
@@ -41,12 +39,9 @@ void for_each_token(std::string_view text, auto&& fn)
 }
 
 /// Every text string a token can live in: text objects on every deck's slides,
-/// plus the cue list while line control owns the lines.
-/// ``Doc`` is ``Document`` or ``const Document``; ``fn`` gets the text with
-/// the same constness.
-template <class Doc>
-    requires std::same_as<std::remove_const_t<Doc>, Document>
-void for_each_document_text(Doc& doc, auto&& fn)
+/// plus the cue list while line control owns the lines. ``fn`` gets the text
+/// const when ``doc`` is.
+void for_each_document_text(auto& doc, auto&& fn)
 {
     for (auto& deck : doc.decks) {
         for (auto& slide : deck.slides) {
@@ -72,14 +67,8 @@ void for_each_document_text(Doc& doc, auto&& fn)
 
 bool is_valid_field_name(std::string_view name) noexcept
 {
-    if (name.empty() || name.size() > static_cast<std::size_t>(k_max_field_name)) {
-        return false;
-    }
-    const unsigned char first = static_cast<unsigned char>(name[0]);
-    if (first < 'a' || first > 'z') {
-        return false;
-    }
-    return std::ranges::all_of(name.substr(1), is_name_char);
+    return !name.empty() && name.size() <= k_max_field_name && util::is_lower(name.front())
+        && std::ranges::all_of(name, is_name_char);
 }
 
 std::string sanitize_field_name(std::string_view raw)
@@ -89,20 +78,17 @@ std::string sanitize_field_name(std::string_view raw)
     out.reserve(trimmed.size());
     for (const char ch : trimmed) {
         const char c = util::to_lower(ch);
-        if (is_name_char(static_cast<unsigned char>(c))) {
+        if (is_name_char(c)) {
             out.push_back(c);
         } else if (util::is_space(c)) {
             out.push_back('_');
         }
     }
-    while (!out.empty() && (out.front() < 'a' || out.front() > 'z')) {
+    while (!out.empty() && !util::is_lower(out.front())) {
         out.erase(out.begin());
     }
-    if (out.size() > static_cast<std::size_t>(k_max_field_name)) {
-        out.resize(static_cast<std::size_t>(k_max_field_name));
-    }
-    if (!is_valid_field_name(out)) {
-        return {};
+    if (out.size() > k_max_field_name) {
+        out.resize(k_max_field_name);
     }
     return out;
 }

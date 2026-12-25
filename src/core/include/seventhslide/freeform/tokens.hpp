@@ -5,6 +5,7 @@
 
 #include "seventhslide/freeform/document.hpp"
 
+#include <cstddef>
 #include <map>
 #include <string>
 #include <string_view>
@@ -13,11 +14,12 @@
 namespace seventhslide::freeform {
 
 /// ``[a-z][a-z0-9_-]{0,27}`` - lowercase, no spaces, max 28 chars.
-inline constexpr int k_max_field_name = 28;
+inline constexpr std::size_t k_max_field_name = 28;
 
 [[nodiscard]] bool is_valid_field_name(std::string_view name) noexcept;
 
-/// Lowercase, spaces to ``_``, drop illegal chars, max 28. Empty if not valid.
+/// Lowercase, spaces to ``_``, drop illegal chars and all before the first of
+/// a-z, max 28. Empty if it has none of a-z.
 [[nodiscard]] std::string sanitize_field_name(std::string_view raw);
 
 /// The token that shows field ``name``: ``{name}``, or with ``hide``

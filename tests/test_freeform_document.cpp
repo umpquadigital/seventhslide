@@ -1378,6 +1378,7 @@ TEST_CASE("sanitize_field_name lowercases and strips illegal chars", "[freeform]
     REQUIRE(sanitize_field_name("Title") == "title");
     REQUIRE(sanitize_field_name(" Song Title ") == "song_title");
     REQUIRE(sanitize_field_name("CCLI Song Number") == "ccli_song_number");
+    REQUIRE(sanitize_field_name("1" + std::string(40, 'a')) == std::string(28, 'a'));
     REQUIRE(sanitize_field_name("1abc") == "abc");
     REQUIRE(sanitize_field_name("!!!") == "");
 }
