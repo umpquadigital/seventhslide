@@ -41,8 +41,8 @@ void ShowConsole::set_output_host(render::OutputWindowHost* host)
     });
     QObject::connect(host_, &render::OutputWindowHost::destinationsEdited, this,
                      &ShowConsole::save_output_destinations);
-    QObject::connect(host_, &render::OutputWindowHost::sinkStatusChanged, destinations_.get(),
-                     &DestinationsController::statusChanged);
+    QObject::connect(host_, &render::OutputWindowHost::sinkStatusChanged, this,
+                     [this]() { emit destinations_->statusChanged(); });
 }
 
 void ShowConsole::hand_out_output_host(render::OutputWindowHost* host)

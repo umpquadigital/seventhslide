@@ -53,7 +53,7 @@ const model::OutputConfig* DestinationsController::find_output(const QString& ou
 void DestinationsController::set_output_host(render::OutputWindowHost* host)
 {
     // By its handle: the host may be one going (its destroyed handler calls
-    // here), and the session connects it to this controller too.
+    // here).
     disconnect(live_connection_);
     host_ = host;
     if (host_ != nullptr) {
