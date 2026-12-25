@@ -55,10 +55,8 @@ enum class FlipAxis {
 /// freeze the whole set: the start rects are returned unchanged.
 [[nodiscard]] std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& start,
                                                         double dx, double dy,
-                                                        geom::CanvasSize canvas,
-                                                        const Limits& limits = {});
+                                                        geom::CanvasSize canvas);
 
-/// Snap the union of ``rects`` and apply the same delta to every member.
 struct SnapManyResult {
     std::vector<Rect> rects;
     double v_guide = -1;
@@ -67,7 +65,7 @@ struct SnapManyResult {
 
 [[nodiscard]] SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode,
                                        const AxisTargets& targets, geom::CanvasSize canvas,
-                                       bool enabled, const Limits& limits = {});
+                                       bool enabled);
 
 /// One selected -> align to ``frame`` (the canvas). Two or more -> align to the
 /// selection's union. Locked members freeze the set.
@@ -78,7 +76,7 @@ struct SnapManyResult {
 
 /// Translate by ``dx``/``dy`` and clamp. Locked members freeze the set.
 [[nodiscard]] std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
-                                            geom::CanvasSize canvas, const Limits& limits = {});
+                                            geom::CanvasSize canvas);
 
 /// Mirror positions around the union centre and toggle each rect's flip flag.
 /// A single object's box stays put; its ``flip_h`` / ``flip_v`` still toggles.

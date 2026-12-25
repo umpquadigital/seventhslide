@@ -15,44 +15,38 @@
 namespace seventhslide::canvas {
 namespace {
 
-/// The sides of a box a handle drags.
+/// The side a handle drags on each axis: -1 the west or north one, 1 the east
+/// or south one, 0 neither.
 struct HandleSides {
-    bool west = false;
-    bool east = false;
-    bool north = false;
-    bool south = false;
+    int x = 0;
+    int y = 0;
 };
 
 [[nodiscard]] constexpr HandleSides sides_of(Handle handle) noexcept
 {
     switch (handle) {
     case Handle::N:
-        return {.north = true};
+        return {0, -1};
     case Handle::NE:
-        return {.east = true, .north = true};
+        return {1, -1};
     case Handle::E:
-        return {.east = true};
+        return {1, 0};
     case Handle::SE:
-        return {.east = true, .south = true};
+        return {1, 1};
     case Handle::S:
-        return {.south = true};
+        return {0, 1};
     case Handle::SW:
-        return {.west = true, .south = true};
+        return {-1, 1};
     case Handle::W:
-        return {.west = true};
+        return {-1, 0};
     case Handle::NW:
-        return {.west = true, .north = true};
+        return {-1, -1};
     case Handle::None:
     case Handle::Pending:
     case Handle::Move:
         break;
     }
     return {};
-}
-
-[[nodiscard]] bool finite_pos(double v) noexcept
-{
-    return std::isfinite(v);
 }
 
 /// Each handle's name; None, the first, is no name and what an unknown one reads as.
@@ -79,19 +73,13 @@ bool point_in_rect(double cx, double cy, const Rect& rect) noexcept
 {
     double x = cx;
     double y = cy;
-    if (rect.rotation != 0.0) {
-        const double ocx = rect.x + rect.w * 0.5;
-        const double ocy = rect.y + rect.h * 0.5;
-        rotate_about(ocx, ocy, -rect.rotation, x, y);
-    }
+    rotate_about(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5, -rect.rotation, x, y);
     return x >= rect.x && y >= rect.y && x <= rect.x + rect.w && y <= rect.y + rect.h;
 }
 
-Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, double scale,
-                  double hit_px) noexcept
+Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, double scale) noexcept
 {
-    const double s = scale > 0.0 && finite_pos(scale) ? scale : 1.0;
-    const double hit = hit_px > 0.0 ? hit_px : k_default_handle_hit;
+    const double s = scale > 0.0 && std::isfinite(scale) ? scale : 1.0;
     const double x = canvas_rect.x;
     const double y = canvas_rect.y;
     const double w = canvas_rect.w;
@@ -113,13 +101,10 @@ Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, doubl
         {Handle::SW, x * s, (y + h) * s},
         {Handle::W, x * s, (y + h / 2.0) * s},
     };
-    if (canvas_rect.rotation != 0.0) {
-        for (auto& spec : specs) {
-            rotate_about(cx, cy, canvas_rect.rotation, spec.hx, spec.hy);
-        }
-    }
-    for (const auto& spec : specs) {
-        if (std::abs(stage_x - spec.hx) <= hit && std::abs(stage_y - spec.hy) <= hit) {
+    for (auto& spec : specs) {
+        rotate_about(cx, cy, canvas_rect.rotation, spec.hx, spec.hy);
+        if (std::abs(stage_x - spec.hx) <= k_handle_hit
+            && std::abs(stage_y - spec.hy) <= k_handle_hit) {
             return spec.handle;
         }
     }
@@ -136,77 +121,46 @@ const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects)
     return nullptr;
 }
 
-Rect clamp_rect(Rect rect, geom::CanvasSize canvas, const Limits& limits)
+Rect clamp_rect(Rect rect, geom::CanvasSize canvas)
 {
-    const double hang = limits.overhang >= 0.0 ? limits.overhang : k_overhang;
     const auto [cw, ch] = geom::canvas_or_reference(canvas);
-    if (rect.x + rect.w < hang) {
-        rect.x = hang - rect.w;
-    }
-    if (rect.y + rect.h < hang) {
-        rect.y = hang - rect.h;
-    }
-    if (rect.x > cw - hang) {
-        rect.x = cw - hang;
-    }
-    if (rect.y > ch - hang) {
-        rect.y = ch - hang;
-    }
+    rect.x = std::min(std::max(rect.x, k_overhang - rect.w), cw - k_overhang);
+    rect.y = std::min(std::max(rect.y, k_overhang - rect.h), ch - k_overhang);
     return rect;
 }
 
 Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
-                        geom::CanvasSize canvas, const Limits& limits)
+                        geom::CanvasSize canvas)
 {
-    const double min_w = limits.min_w > 0.0 ? limits.min_w : k_min_width;
-    const double min_h = limits.min_h > 0.0 ? limits.min_h : k_min_height;
-    Handle effective = mode;
-    if (effective == Handle::Pending || effective == Handle::None) {
-        effective = Handle::Move;
-    }
     Rect next = start;
-    if (effective == Handle::Move) {
+    if (moves(mode)) {
         next.x = start.x + dx;
         next.y = start.y + dy;
-        return clamp_rect(std::move(next), canvas, limits);
+        return clamp_rect(std::move(next), canvas);
     }
-    const auto [west, east, north, south] = sides_of(effective);
     // A turned box's handle drags its own sides: the pointer's travel is
     // taken along them.
     double along_w = dx;
     double along_h = dy;
     rotate_about(0.0, 0.0, -start.rotation, along_w, along_h);
-    if (west) {
-        next.x = start.x + along_w;
-        next.w = start.w - along_w;
-    }
-    if (east) {
-        next.w = start.w + along_w;
-    }
-    if (north) {
-        next.y = start.y + along_h;
-        next.h = start.h - along_h;
-    }
-    if (south) {
-        next.h = start.h + along_h;
-    }
-    // No side gets shorter than the minimum, or than it was if it was shorter.
-    const double least_w = std::min(min_w, start.w);
-    const double least_h = std::min(min_h, start.h);
-    if (next.w < least_w) {
-        if (west) {
-            next.x = start.x + start.w - least_w;
+    // No side gets shorter than ``least``, or than it was if it was shorter,
+    // and the side opposite the dragged one stays.
+    const auto drag = [&](double Rect::*at, double Rect::*length, int side, double along,
+                          double least) {
+        if (side == 0) {
+            return;
         }
-        next.w = least_w;
-    }
-    if (next.h < least_h) {
-        if (north) {
-            next.y = start.y + start.h - least_h;
+        next.*length =
+            std::max(start.*length + side * along, std::min(least, start.*length));
+        if (side < 0) {
+            next.*at = start.*at + (start.*length - next.*length);
         }
-        next.h = least_h;
-    }
+    };
+    const auto sides = sides_of(mode);
+    drag(&Rect::x, &Rect::w, sides.x, along_w, k_min_width);
+    drag(&Rect::y, &Rect::h, sides.y, along_h, k_min_height);
     if (start.rotation != 0.0) {
-        // The box turns about its centre, which the resize moves: placed so,
+        // The box turns about its center, which the resize moves: placed so,
         // the sides the handle does not hold stay where they are on screen.
         double cx = next.x + next.w / 2.0;
         double cy = next.y + next.h / 2.0;
@@ -214,7 +168,7 @@ Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
         next.x = cx - next.w / 2.0;
         next.y = cy - next.h / 2.0;
     }
-    return clamp_rect(std::move(next), canvas, limits);
+    return clamp_rect(std::move(next), canvas);
 }
 
 AxisTargets snap_axis_targets(geom::CanvasSize canvas, const std::vector<Rect>& objects,
@@ -264,18 +218,18 @@ struct SpanSnap {
     double start = 0;
 };
 
-/// Snap the span ``start`` .. ``start + size`` on one axis: its start, centre
-/// and end are tried against ``guides``, and the closest within ``threshold``
-/// wins, the earlier of those three on a tie. Nothing when none is in reach.
+/// Snap the span ``start`` .. ``start + size`` on one axis: its start, center
+/// and end are tried against ``guides``, and the closest within the snap
+/// distance wins, the earlier of those three on a tie. Nothing when none is in
+/// reach.
 [[nodiscard]] std::optional<SpanSnap> snap_span(double start, double size,
-                                                const std::vector<double>& guides,
-                                                double threshold)
+                                                const std::vector<double>& guides)
 {
     std::optional<SpanSnap> best;
-    double best_dist = threshold + 1.0;
+    double best_dist = k_snap_distance + 1.0;
     for (const double offset : {0.0, size / 2.0, size}) {
         const double edge = start + offset;
-        const auto g = nearest_snap(edge, guides, threshold);
+        const auto g = nearest_snap(edge, guides, k_snap_distance);
         if (!g) {
             continue;
         }
@@ -291,81 +245,46 @@ struct SpanSnap {
 } // namespace
 
 SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
-                     geom::CanvasSize canvas, bool enabled, const Limits& limits)
+                     geom::CanvasSize canvas, bool enabled)
 {
     SnapResult out;
     out.rect = rect;
-    if (!enabled) {
-        out.rect = clamp_rect(out.rect, canvas, limits);
-        return out;
+    // One axis of the box: a move snaps it whole, a resize the side the handle
+    // holds. The side opposite stays: a box at its narrowest stops short of the
+    // guide rather than pushing that side out.
+    const auto snap = [&](double Rect::*at, double Rect::*length, int side,
+                          const std::vector<double>& guides, double least, double& guide) {
+        const double start = rect.*at;
+        const double end = start + rect.*length;
+        if (moves(mode)) {
+            if (const auto hit = snap_span(start, rect.*length, guides)) {
+                guide = hit->guide;
+                out.rect.*at = hit->start;
+            }
+            return;
+        }
+        if (side == 0) {
+            return;
+        }
+        const auto g = nearest_snap(side < 0 ? start : end, guides, k_snap_distance);
+        if (!g) {
+            return;
+        }
+        guide = *g;
+        least = std::min(least, rect.*length);
+        out.rect.*length = std::max(side < 0 ? end - *g : *g - start, least);
+        if (side < 0) {
+            out.rect.*at = std::min(*g, end - least);
+        }
+    };
+    // A turned box's sides do not run along the guides, so its resize does
+    // not snap.
+    if (enabled && (moves(mode) || rect.rotation == 0.0)) {
+        const auto sides = sides_of(mode);
+        snap(&Rect::x, &Rect::w, sides.x, targets.xs, k_min_width, out.v_guide);
+        snap(&Rect::y, &Rect::h, sides.y, targets.ys, k_min_height, out.h_guide);
     }
-    const double thr = limits.snap_threshold > 0.0 ? limits.snap_threshold : k_default_snap;
-    // A snapped side gets no shorter than the minimum, or than it is if it is
-    // shorter.
-    const double least_w = std::min(limits.min_w > 0.0 ? limits.min_w : k_min_width, rect.w);
-    const double least_h = std::min(limits.min_h > 0.0 ? limits.min_h : k_min_height, rect.h);
-    Handle effective = mode;
-    if (effective == Handle::Pending) {
-        effective = Handle::Move;
-    }
-    if (effective == Handle::Move || effective == Handle::None) {
-        if (const auto hit = snap_span(rect.x, rect.w, targets.xs, thr)) {
-            out.v_guide = hit->guide;
-            out.rect.x = hit->start;
-        }
-        if (const auto hit = snap_span(rect.y, rect.h, targets.ys, thr)) {
-            out.h_guide = hit->guide;
-            out.rect.y = hit->start;
-        }
-    } else if (rect.rotation == 0.0) {
-        // A turned box's sides do not run along the guides, so its resize
-        // does not snap.
-        const auto sides = sides_of(effective);
-        if (sides.west) {
-            if (const auto g = nearest_snap(rect.x, targets.xs, thr)) {
-                // The east edge stays: a box at its narrowest stops short of
-                // the guide rather than pushing that edge out.
-                const double right = rect.x + rect.w;
-                if (right - *g >= least_w) {
-                    out.rect.x = *g;
-                    out.rect.w = right - *g;
-                } else {
-                    out.rect.w = least_w;
-                    out.rect.x = right - least_w;
-                }
-                out.v_guide = *g;
-            }
-        }
-        if (sides.east) {
-            const double right = rect.x + rect.w;
-            if (const auto g = nearest_snap(right, targets.xs, thr)) {
-                out.rect.w = std::max(least_w, *g - rect.x);
-                out.v_guide = *g;
-            }
-        }
-        if (sides.north) {
-            if (const auto g = nearest_snap(rect.y, targets.ys, thr)) {
-                // The south edge stays, as the east does above.
-                const double bottom = rect.y + rect.h;
-                if (bottom - *g >= least_h) {
-                    out.rect.y = *g;
-                    out.rect.h = bottom - *g;
-                } else {
-                    out.rect.h = least_h;
-                    out.rect.y = bottom - least_h;
-                }
-                out.h_guide = *g;
-            }
-        }
-        if (sides.south) {
-            const double bottom = rect.y + rect.h;
-            if (const auto g = nearest_snap(bottom, targets.ys, thr)) {
-                out.rect.h = std::max(least_h, *g - rect.y);
-                out.h_guide = *g;
-            }
-        }
-    }
-    out.rect = clamp_rect(out.rect, canvas, limits);
+    out.rect = clamp_rect(std::move(out.rect), canvas);
     return out;
 }
 

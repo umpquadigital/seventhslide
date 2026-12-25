@@ -139,69 +139,54 @@ std::vector<std::string> hit_marquee(const Rect& marquee, const std::vector<Rect
 }
 
 std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& start, double dx,
-                                          double dy, geom::CanvasSize canvas, const Limits& limits)
+                                          double dy, geom::CanvasSize canvas)
 {
     if (start.empty() || any_locked(start)) {
         return start;
     }
-    Handle effective = mode;
-    if (effective == Handle::Pending || effective == Handle::None) {
-        effective = Handle::Move;
-    }
     if (start.size() == 1) {
-        return {geometry_from_drag(effective, start.front(), dx, dy, canvas, limits)};
+        return {geometry_from_drag(mode, start.front(), dx, dy, canvas)};
     }
     const Rect origin = union_bounds(start);
     if (origin.w <= 0.0 || origin.h <= 0.0) {
         return start;
     }
-    const Rect next = geometry_from_drag(effective, origin, dx, dy, canvas, limits);
-    if (effective == Handle::Move) {
-        const double mx = next.x - origin.x;
-        const double my = next.y - origin.y;
-        std::vector<Rect> out;
-        out.reserve(start.size());
-        for (const Rect& r : start) {
-            out.push_back(clamp_rect(with_delta(r, mx, my), canvas, limits));
-        }
-        return out;
-    }
+    const Rect next = geometry_from_drag(mode, origin, dx, dy, canvas);
     std::vector<Rect> out;
     out.reserve(start.size());
     for (const Rect& r : start) {
-        out.push_back(clamp_rect(scaled_into(r, origin, next), canvas, limits));
+        out.push_back(clamp_rect(moves(mode)
+                                     ? with_delta(r, next.x - origin.x, next.y - origin.y)
+                                     : scaled_into(r, origin, next),
+                                 canvas));
     }
     return out;
 }
 
 SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const AxisTargets& targets,
-                         geom::CanvasSize canvas, bool enabled, const Limits& limits)
+                         geom::CanvasSize canvas, bool enabled)
 {
     SnapManyResult out;
     if (rects.empty()) {
         return out;
     }
     if (rects.size() == 1) {
-        const auto one = snap_rect(rects.front(), mode, targets, canvas, enabled, limits);
+        const auto one = snap_rect(rects.front(), mode, targets, canvas, enabled);
         out.rects = {one.rect};
         out.v_guide = one.v_guide;
         out.h_guide = one.h_guide;
         return out;
     }
     const Rect origin = union_bounds(rects);
-    const auto snapped = snap_rect(origin, mode, targets, canvas, enabled, limits);
+    const auto snapped = snap_rect(origin, mode, targets, canvas, enabled);
     out.v_guide = snapped.v_guide;
     out.h_guide = snapped.h_guide;
-    Handle effective = mode;
-    if (effective == Handle::Pending || effective == Handle::None) {
-        effective = Handle::Move;
-    }
-    if (effective == Handle::Move || !(origin.w > 0.0 && origin.h > 0.0)) {
+    if (moves(mode) || !(origin.w > 0.0 && origin.h > 0.0)) {
         out.rects = geometry_from_drag_many(mode, rects, snapped.rect.x - origin.x,
-                                            snapped.rect.y - origin.y, canvas, limits);
+                                            snapped.rect.y - origin.y, canvas);
     } else {
         for (const Rect& r : rects) {
-            out.rects.push_back(clamp_rect(scaled_into(r, origin, snapped.rect), canvas, limits));
+            out.rects.push_back(clamp_rect(scaled_into(r, origin, snapped.rect), canvas));
         }
     }
     return out;
@@ -279,13 +264,13 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
 }
 
 std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
-                              geom::CanvasSize canvas, const Limits& limits)
+                              geom::CanvasSize canvas)
 {
     if (rects.empty() || any_locked(rects) || (dx == 0.0 && dy == 0.0)) {
         return rects;
     }
     for (Rect& r : rects) {
-        r = clamp_rect(with_delta(r, dx, dy), canvas, limits);
+        r = clamp_rect(with_delta(r, dx, dy), canvas);
     }
     return rects;
 }
