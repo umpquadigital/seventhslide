@@ -25,16 +25,16 @@ using seventhslide::util::message_for_people;
 
 namespace {
 
-/// The DatabaseError ``run`` throws.
-template <typename Run>
-DatabaseError refused(Run run)
+/// The ``Error`` ``run`` throws.
+template <typename Error = DatabaseError, typename Run>
+Error refused(Run run)
 {
     try {
         run();
-    } catch (const DatabaseError& ex) {
+    } catch (const Error& ex) {
         return ex;
     }
-    FAIL("no DatabaseError");
+    FAIL("the error expected was not thrown");
     throw std::logic_error("unreachable");
 }
 
@@ -94,24 +94,17 @@ TEST_CASE("A library's failure is said plainly; SeventhSlide's own words are sho
     {
         const seventhslide::test::TempDir dir;
         const auto missing = dir.path / "gone.mp4";
-        try {
-            (void)std::filesystem::file_size(missing);
-            FAIL("no filesystem_error");
-        } catch (const std::filesystem::filesystem_error& ex) {
-            CHECK(message_for_people(ex)
-                  == "A file could not be used (No such file or directory): " + missing.string());
-        }
+        const auto ex = refused<std::filesystem::filesystem_error>(
+            [&] { return std::filesystem::file_size(missing); });
+        CHECK(message_for_people(ex)
+              == "A file could not be used (No such file or directory): " + missing.string());
     }
     SECTION("JSON")
     {
-        try {
-            // Kept, not cast to void: GCC still warns (unused-result) for a cast.
-            [[maybe_unused]] const auto parsed = nlohmann::json::parse("{not json");
-            FAIL("no json exception");
-        } catch (const nlohmann::json::exception& ex) {
-            CHECK(message_for_people(ex)
-                  == "Some data could not be read: it is not in the form SeventhSlide expects.");
-        }
+        const auto ex =
+            refused<nlohmann::json::parse_error>([] { return nlohmann::json::parse("{not json"); });
+        CHECK(message_for_people(ex)
+              == "Some data could not be read: it is not in the form SeventhSlide expects.");
     }
     SECTION("memory")
     {
