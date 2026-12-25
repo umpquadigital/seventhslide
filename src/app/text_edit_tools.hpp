@@ -28,10 +28,9 @@ public:
     using QObject::QObject;
 
     /// Apply CSS line-height (``ceil(font_px * factor)`` as FixedHeight) to a
-    /// TextEdit. ``cssFactor`` is unitless (1.15). ``documentMargin`` < 0
-    /// leaves the document margin unchanged; 0 matches QML Text.
-    Q_INVOKABLE void setLineHeight(QObject* edit, qreal cssFactor,
-                                   qreal documentMargin = -1.0) const;
+    /// TextEdit, with no document margin, as QML Text. ``cssFactor`` is
+    /// unitless (1.15).
+    Q_INVOKABLE void setLineHeight(QObject* edit, qreal cssFactor) const;
     /// Plain text of a RichText TextEdit, straight from its QTextDocument.
     /// Scraping the ``text`` property's serialized HTML instead inserts a blank
     /// line per paragraph, because Qt writes each block tag on its own line.
@@ -77,11 +76,9 @@ public:
 /// Each block gets ``FixedHeight = ceil(max_font_px * factor)`` - Qt's unitless
 /// CSS ``line-height`` is ProportionalHeight (font leading), which is taller than
 /// the painter's ``size_px * factor`` and makes upcoming lines overflow the box.
-/// ``css_factor`` is unitless (1.15).
-/// ``document_margin`` < 0 leaves the margin unchanged; 0 matches QQuickText.
-/// ``fallback_pixel_size`` is used when a block has no explicit px size (TextEdit font).
-void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor,
-                                 qreal document_margin = -1.0,
-                                 qreal fallback_pixel_size = -1.0);
+/// The document's margin is 0, as QQuickText's. ``css_factor`` is unitless (1.15).
+/// ``fallback_pixel_size`` is used when a block has no explicit px size (TextEdit
+/// font); the document's own font when that is not above 0.
+void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal fallback_pixel_size);
 
 }  // namespace seventhslide::app

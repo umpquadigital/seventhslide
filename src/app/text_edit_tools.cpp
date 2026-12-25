@@ -14,19 +14,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace seventhslide::app {
 
 namespace {
-
-[[nodiscard]] qreal char_format_font_px(const QTextCharFormat& fmt)
-{
-    const QFont font = fmt.font();
-    if (font.pixelSize() > 0) {
-        return static_cast<qreal>(font.pixelSize());
-    }
-    return 0.0;
-}
 
 [[nodiscard]] qreal block_max_font_px(const QTextBlock& block, qreal fallback)
 {
@@ -36,7 +28,7 @@ namespace {
         if (!frag.isValid()) {
             continue;
         }
-        best = std::max(best, char_format_font_px(frag.charFormat()));
+        best = std::max(best, static_cast<qreal>(frag.charFormat().font().pixelSize()));
     }
     return best > 0.0 ? best : fallback;
 }
@@ -56,9 +48,6 @@ namespace {
     if (explicit_px > 0.0) {
         return explicit_px;
     }
-    if (doc == nullptr) {
-        return 48.0;
-    }
     const int ps = doc->defaultFont().pixelSize();
     return ps > 0 ? static_cast<qreal>(ps) : 48.0;
 }
@@ -76,10 +65,9 @@ QTextDocument* qml_text_document(QObject* edit)
 }
 
 /// Both ends are the cursor's place when nothing is selected.
-void selection_range(QObject* edit, int& start, int& end)
+[[nodiscard]] std::pair<int, int> selection_range(const QObject* edit)
 {
-    start = edit->property("selectionStart").toInt();
-    end = edit->property("selectionEnd").toInt();
+    return {edit->property("selectionStart").toInt(), edit->property("selectionEnd").toInt()};
 }
 
 void layout_verse_edit(QObject* edit)
@@ -98,19 +86,13 @@ void layout_verse_edit(QObject* edit)
 
 }  // namespace
 
-void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal document_margin,
-                                 qreal fallback_pixel_size)
+void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal fallback_pixel_size)
 {
     if (!doc) {
         return;
     }
     const double factor = css_line_height_factor(css_factor);
-    if (!(factor > 0.0) && document_margin < 0.0) {
-        return;
-    }
-    if (document_margin >= 0.0) {
-        doc->setDocumentMargin(document_margin);
-    }
+    doc->setDocumentMargin(0);
 
     const qreal fallback = document_fallback_font_px(doc, fallback_pixel_size);
 
@@ -155,7 +137,7 @@ void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal doc
     doc->setUndoRedoEnabled(undo);
 }
 
-void TextEditTools::setLineHeight(QObject* edit, qreal css_factor, qreal document_margin) const
+void TextEditTools::setLineHeight(QObject* edit, qreal css_factor) const
 {
     QTextDocument* doc = qml_text_document(edit);
     if (!doc) {
@@ -172,7 +154,7 @@ void TextEditTools::setLineHeight(QObject* edit, qreal css_factor, qreal documen
     }
 
     const int user_pos = edit->property("cursorPosition").toInt();
-    apply_text_edit_line_height(doc, css_factor, document_margin, fallback);
+    apply_text_edit_line_height(doc, css_factor, fallback);
     edit->setProperty("cursorPosition", user_pos);
 }
 
@@ -213,9 +195,7 @@ void VerseEditor::toggleFormat(QObject* edit, const QString& tag) const
     if (!doc) {
         return;
     }
-    int start = 0;
-    int end = 0;
-    selection_range(edit, start, end);
+    const auto [start, end] = selection_range(edit);
     toggle_verse_format(doc, start, end, tag);
 }
 
@@ -225,9 +205,7 @@ bool VerseEditor::hasFormat(QObject* edit, const QString& tag) const
     if (!doc) {
         return false;
     }
-    int start = 0;
-    int end = 0;
-    selection_range(edit, start, end);
+    const auto [start, end] = selection_range(edit);
     return verse_has_format(doc, start, end, tag);
 }
 
@@ -247,9 +225,7 @@ void VerseEditor::insertPlain(QObject* edit, const QString& text) const
     if (!doc || text.isEmpty()) {
         return;
     }
-    int start = 0;
-    int end = 0;
-    selection_range(edit, start, end);
+    const auto [start, end] = selection_range(edit);
     edit->setProperty("cursorPosition", insert_verse_plain_text(doc, start, end, text));
 }
 
@@ -259,9 +235,7 @@ void VerseEditor::setChord(QObject* edit, const QString& chord) const
     if (!doc) {
         return;
     }
-    int start = 0;
-    int end = 0;
-    selection_range(edit, start, end);
+    const auto [start, end] = selection_range(edit);
     set_verse_chord(doc, start, end, chord);
     layout_verse_edit(edit);
 }
@@ -273,11 +247,7 @@ void VerseEditor::applySpacing(QObject* edit) const
 
 bool VerseEditor::inBreak(QObject* edit) const
 {
-    QTextDocument* doc = qml_text_document(edit);
-    if (!doc) {
-        return false;
-    }
-    return verse_pos_in_break(doc, edit->property("cursorPosition").toInt());
+    return edit != nullptr && breakAt(edit, edit->property("cursorPosition").toInt());
 }
 
 bool VerseEditor::breakAt(QObject* edit, int pos) const

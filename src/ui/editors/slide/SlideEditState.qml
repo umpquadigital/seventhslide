@@ -317,7 +317,7 @@ QtObject {
         if (!state.edit || !editItem)
             return
         const chords = state.editChordRoom ? state.edit.objects.chordRoom / Number(state.sel.font_size) : 0
-        TextEditTools.setLineHeight(editItem, state.objectLineHeight(state.sel) + chords, 0)
+        TextEditTools.setLineHeight(editItem, state.objectLineHeight(state.sel) + chords)
     }
 
     function refreshEditHtml() {
