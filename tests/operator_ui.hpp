@@ -101,7 +101,7 @@ public:
     // The same under ``root``; null when there is none.
     static QObject* component_under(QObject* root, const char* name)
     {
-        if (QObject* found = built_under(root, name)) {
+        if (QObject* found = qml_object(root, name)) {
             return found;
         }
         for (QObject* o : root->findChildren<QObject*>(QString::fromLatin1(name))) {
@@ -144,12 +144,7 @@ public:
     // The first instance of a QML-defined component made so far.
     [[nodiscard]] QObject* built_component(const char* name) const
     {
-        return built_under(window(), name);
-    }
-
-    static QObject* built_under(QObject* root, const char* name)
-    {
-        return qml_object(root, name);
+        return qml_object(window(), name);
     }
 
 private:
