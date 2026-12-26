@@ -1414,9 +1414,9 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
             REQUIRE(settings->isAncestorOf(at));
             round = reached.contains(at);
             reached.insert(at);
+            CHECK_FALSE(name_of(at).empty());
             if (!at->inherits("QQuickTextInput") && !at->inherits("QQuickTextEdit")) {
                 CHECK(ringed(at));
-                CHECK_FALSE(name_of(at).empty());
             }
         }
         CHECK(round);
