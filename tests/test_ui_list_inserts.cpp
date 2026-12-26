@@ -5,16 +5,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "library_controller.hpp"
-#include "media_controller.hpp"
 #include "media_library.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QAbstractItemModel>

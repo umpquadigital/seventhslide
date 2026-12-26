@@ -6,11 +6,7 @@
 #include "audio_meter_item.hpp"
 #include "dock_layout.hpp"
 #include "facade_helpers.hpp"
-#include "live_controller.hpp"
-#include "media_controller.hpp"
-#include "mixer_controller.hpp"
 #include "operator_ui.hpp"
-#include "stack_controller.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 

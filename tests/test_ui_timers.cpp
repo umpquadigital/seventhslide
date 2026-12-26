@@ -5,13 +5,11 @@
 
 #include "dock_layout.hpp"
 #include "facade_helpers.hpp"
-#include "library_controller.hpp"
 #include "operator_ui.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 
 #include <QQuickItem>

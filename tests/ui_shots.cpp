@@ -24,16 +24,10 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "rundown_adds.hpp"
-#include "slide_edit_session.hpp"
-#include "freeform_library_controller.hpp"
-#include "library_controller.hpp"
-#include "media_controller.hpp"
-#include "service_item_model.hpp"
 #include "shipped_fonts.hpp"
 #include "show_engine.hpp"
 #include "operator_ui.hpp"
 #include "output_host_test_helpers.hpp"
-#include "programs_controller.hpp"
 #include "release_notes.hpp"
 #include "signage_machines_controller.hpp"
 #include "sample_library.hpp"
@@ -45,7 +39,6 @@
 #include "ui_test_helpers.hpp"
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
-#include "theme_controller.hpp"
 #include "timers_controller.hpp"
 #include "qvariant_json.hpp"
 #include "tools_controller.hpp"
@@ -54,14 +47,12 @@
 #include "download_controller.hpp"
 #include "live_library_controller.hpp"
 #include "live_receiver.hpp"
-#include "web_library_controller.hpp"
 #include "web_renderer.hpp"
 #include "web_thumbs.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/crypto/signing.hpp>
-#include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>

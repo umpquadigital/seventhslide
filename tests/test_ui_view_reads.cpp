@@ -12,19 +12,13 @@
 #include "facade_helpers.hpp"
 #include "font_controller.hpp"
 #include "glyphs.hpp"
-#include "library_controller.hpp"
 #include "library_models.hpp"
-#include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "remote_controller.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "shipped_fonts.hpp"
-#include "output_list_model.hpp"
-#include "profile_controller.hpp"
-#include "service_item_model.hpp"
 #include "service_thumbs.hpp"
-#include "stack_controller.hpp"
 #include "facade_all.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -32,11 +26,8 @@
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 
-#include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/db/font_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
@@ -68,6 +59,8 @@ using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
+using seventhslide::app::FileArrival;
+using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
@@ -114,7 +107,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto& it = lib.items;
-    using seventhslide::app::ServiceItemModel;
     const auto* items = facade.library_show().rundown()->items();
     const QString lower = new_stack(facade, "Lower", "layers");
     REQUIRE(facade.library_show().rundown()->setItemsStack({it[1]}, lower).isEmpty());
@@ -263,7 +255,6 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     };
     REQUIRE(marks().isEmpty());
 
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({
         {"images/a.png", {FileArrival::State::Downloading, 500, 1000}},
         {"images/c.png", {FileArrival::State::Nowhere, 0, 0}},
@@ -296,7 +287,6 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     const auto notes = [&] { return visible_qml_items_of(ui.window()->contentItem(), "ControllerArrivalNote"); };
     REQUIRE(notes().empty());
 
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{"images/a.png", {FileArrival::State::Downloading, 250, 1000}}});
     const int row = facade.library_show().rundown()->items()->rowCount() - 1;
     REQUIRE(facade.library_show().live()->selectServiceItem(row));
@@ -521,7 +511,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     }
     REQUIRE_FALSE(bold_italic.empty());
     std::filesystem::remove(facade.media_root() / "fonts" / bold_italic);
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{"fonts/" + bold_italic, {FileArrival::State::Downloading, 1, 2}}});
     press_style(QStringLiteral("Bold Italic"), Qt::NoModifier);
     CHECK(picked() == 1);
@@ -1746,7 +1735,6 @@ TEST_CASE("Service panel: the divider button asks for a new divider", "[ui][serv
 TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there are two stacks",
           "[ui][services]")
 {
-    using seventhslide::app::ServiceItemModel;
     SampleFacade facade;
     auto& show = facade.library_show();
     const auto side = new_stack(facade, "Side");
@@ -1843,7 +1831,6 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
 TEST_CASE("Service panel: Live sends the selected item straight live, past a Preview",
           "[ui][services][preview]")
 {
-    using seventhslide::app::ServiceItemModel;
     SampleFacade facade;
     auto& show = facade.library_show();
     OperatorUi ui(facade);
@@ -2875,7 +2862,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     const auto ids = [&] {
         QVariantList out;
         for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole));
+            out.push_back(rundown_row(facade, r, ServiceItemModel::ItemIdRole));
         }
         return out;
     };
@@ -2888,7 +2875,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     call(panel, "applyStackToMenuIds", QStringLiteral("main"));
     CHECK(reloads.size() == 1);
     for (int r = 0; r < 3; ++r) {
-        CHECK(rundown_row(facade, r, seventhslide::app::ServiceItemModel::StackIdRole).toString() == QStringLiteral("main"));
+        CHECK(rundown_row(facade, r, ServiceItemModel::StackIdRole).toString() == QStringLiteral("main"));
     }
 
     reloads.clear();

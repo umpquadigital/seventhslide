@@ -64,12 +64,14 @@
 
 using Catch::Matchers::ContainsSubstring;
 using nlohmann::json;
+using seventhslide::link::PairingGuest;
 using seventhslide::machine::Machine;
 using seventhslide::machine::MachineController;
 using seventhslide::machine::MachineOptions;
 using seventhslide::model::MachineHardware;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
+using seventhslide::test::wait_until;
 using namespace seventhslide::test::link_fixture;
 using namespace seventhslide::test::server_fixture;
 using namespace seventhslide::test::signage_machine;
@@ -121,7 +123,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     // The server hears it, finds it on its network, and writes what it has.
     auto library = host.database(church.uid);
     const auto id = machine.node().identity(church.uid).machine;
-    REQUIRE(seventhslide::test::wait_until([&] { return row_of(library, id).has_value(); }, 30000));
+    REQUIRE(wait_until([&] { return row_of(library, id).has_value(); }, 30000));
     const auto row = *row_of(library, id);
     CHECK(row.name == "Lobby screen");
     CHECK(row.hardware == hardware);
@@ -162,8 +164,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
         // A screen plugged in: written, once.
         hardware = screens(2);
         machine.refresh_hardware();
-        REQUIRE(seventhslide::test::wait_until([&] { return row_of(library, id)->hardware.displays.size() == 2; },
-                                               20000));
+        REQUIRE(wait_until([&] { return row_of(library, id)->hardware.displays.size() == 2; }, 20000));
         REQUIRE(settle_all({&church}, host));
         CHECK(own_files() == before + 1);
         // And the church has the row.
@@ -178,9 +179,9 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     {
         CHECK(machine.rename("  ").size() > 0);
         REQUIRE(machine.rename("Foyer screen").empty());
-        REQUIRE(seventhslide::test::wait_until([&] { return row_of(library, id)->name == "Foyer screen"; }, 20000));
+        REQUIRE(wait_until([&] { return row_of(library, id)->name == "Foyer screen"; }, 20000));
         REQUIRE(settle_all({&church}, host));
-        REQUIRE(seventhslide::test::wait_until(
+        REQUIRE(wait_until(
             [&] {
                 const auto now = church.list();
                 return now.find(id) != nullptr && now.find(id)->name == "Foyer screen";
@@ -207,7 +208,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
                              }
                          });
         CHECK(machine.rename("Porch screen").empty());
-        REQUIRE(seventhslide::test::wait_until(
+        REQUIRE(wait_until(
             [&] { return std::ranges::find(through, "Porch screen") != through.end(); }, 20000));
         CHECK(std::ranges::none_of(church.link.peers(),
                                    [&](const auto* peer) { return peer->machine_in(church.uid) == id; }));
@@ -216,13 +217,13 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     {
         QSignalSpy told(&church.link, &seventhslide::link::Link::signage_status);
         church.link.connect_to("127.0.0.1", machine.port(), std::nullopt);
-        REQUIRE(seventhslide::test::wait_until(
+        REQUIRE(wait_until(
             [&] {
                 return std::ranges::any_of(church.link.peers(),
                                            [&](const auto* peer) { return peer->machine_in(church.uid) == id; });
             },
             20000));
-        CHECK(seventhslide::test::wait_until([&] { return !told.isEmpty(); }, 20000));
+        CHECK(wait_until([&] { return !told.isEmpty(); }, 20000));
     }
 }
 
@@ -240,7 +241,7 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
 
     // Linked to no library, it says it waits to be paired: the server hears it.
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(wait_until(
         [&] {
             const auto waiting = host->discovery()->pairable();
             return std::ranges::any_of(waiting, [&](const auto& m) {
@@ -252,11 +253,10 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
                                                        QHostAddress::LocalHost, machine.port()};
 
     // The church asks its name, then has it show a code.
-    seventhslide::link::PairingGuest guest(church.link, here);
-    REQUIRE(seventhslide::test::wait_until([&] { return guest.name() == "Lobby screen"; }, 20000));
+    PairingGuest guest(church.link, here);
+    REQUIRE(wait_until([&] { return guest.name() == "Lobby screen"; }, 20000));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return guest.showing() && !machine.pairing().code().isEmpty(); },
-                                           20000));
+    REQUIRE(wait_until([&] { return guest.showing() && !machine.pairing().code().isEmpty(); }, 20000));
     const auto code = machine.pairing().code().toStdString();
     CHECK(code.size() == 6);
     // Until the code is typed, the machine names the computer by its key.
@@ -270,11 +270,11 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     // Another computer, meanwhile, is told to wait.
     {
         Computer hall{"hall", "Hall PC"};
-        seventhslide::link::PairingGuest other(hall.link, here);
-        QSignalSpy refused(&other, &seventhslide::link::PairingGuest::refused);
-        REQUIRE(seventhslide::test::wait_until([&] { return !other.name().empty(); }, 20000));
+        PairingGuest other(hall.link, here);
+        QSignalSpy refused(&other, &PairingGuest::refused);
+        REQUIRE(wait_until([&] { return !other.name().empty(); }, 20000));
         other.begin();
-        REQUIRE(seventhslide::test::wait_until([&] { return !refused.isEmpty(); }, 20000));
+        REQUIRE(wait_until([&] { return !refused.isEmpty(); }, 20000));
         CHECK_THAT(refused.front().front().toString().toStdString(), ContainsSubstring("another code"));
         CHECK_FALSE(other.showing());
         CHECK(machine.pairing().code().toStdString() == code);
@@ -283,21 +283,21 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     // The code typed, with a space: the machine reveals its nonce, which makes
     // that code, and names the computer now.
     REQUIRE(guest.prove(code.substr(0, 3) + " " + code.substr(3)));
-    REQUIRE(seventhslide::test::wait_until([&] { return guest.proven(); }, 20000));
+    REQUIRE(wait_until([&] { return guest.proven(); }, 20000));
     CHECK(machine.pairing().proven());
     CHECK(machine.pairing().with() == QStringLiteral("Church PC"));
 
     // The invite sent: it joins.
-    QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
+    QSignalSpy ended(&guest, &PairingGuest::ended);
     guest.send_invite(church.members().invite(Role::Signage, k_expires, founded.admin));
-    REQUIRE(seventhslide::test::wait_until([&] { return !ended.isEmpty(); }, 30000));
+    REQUIRE(wait_until([&] { return !ended.isEmpty(); }, 30000));
     CHECK(ended.front().front().toString().isEmpty());
     REQUIRE(machine.library().has_value());
     CHECK(machine.library()->uid == church.uid);
     CHECK(machine.pairing().code().isEmpty());
 
     // Linked, it waits no more, and lets no pairing in.
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(wait_until(
         [&] {
             const auto waiting = host->discovery()->pairable();
             return std::ranges::none_of(waiting, [&](const auto& m) {
@@ -305,9 +305,9 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
             });
         },
         20000));
-    seventhslide::link::PairingGuest late(church.link, here);
-    QSignalSpy late_ended(&late, &seventhslide::link::PairingGuest::ended);
-    REQUIRE(seventhslide::test::wait_until([&] { return !late_ended.isEmpty(); }, 20000));
+    PairingGuest late(church.link, here);
+    QSignalSpy late_ended(&late, &PairingGuest::ended);
+    REQUIRE(wait_until([&] { return !late_ended.isEmpty(); }, 20000));
     CHECK(late.name().empty());
 }
 
@@ -332,7 +332,7 @@ struct RawPairing {
                              }
                          });
         peer = computer.link.connect_to_pair(QStringLiteral("127.0.0.1"), port);
-        REQUIRE(seventhslide::test::wait_until([this] { return ready; }));
+        REQUIRE(wait_until([this] { return ready; }));
     }
 
     /// Send ``m``: the first answer to it.
@@ -341,7 +341,7 @@ struct RawPairing {
         got.clear();
         REQUIRE(peer);
         peer->send_pairing(m);
-        REQUIRE(seventhslide::test::wait_until([this] { return !got.empty(); }));
+        REQUIRE(wait_until([this] { return !got.empty(); }));
         return got.front();
     }
     json begin() { return ask({{"type", "pair_begin"}, {"nonce", seventhslide::signage::new_pairing_nonce()}}); }
@@ -366,10 +366,8 @@ std::string other_than(const std::string& code)
 TEST_CASE("A computer sends its invite only to a machine that committed once, to the nonce that makes the code typed",
           "[signage][machine]")
 {
-    using seventhslide::link::PairingGuest;
     using seventhslide::signage::new_pairing_nonce;
     using seventhslide::signage::pairing_code;
-    using seventhslide::test::wait_until;
     Computer church{"church", "Church PC"};
     // A machine with a script of its own.
     Computer hostile{"hostile", "Lobby screen"};
@@ -517,12 +515,12 @@ TEST_CASE("A signage machine shows a new code only twice as long after a wrong o
 
     // A computer that pairs as one does is told how long.
     Computer church{"church", "Church PC"};
-    seventhslide::link::PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
-                                                         QHostAddress::LocalHost, machine.port()});
-    QSignalSpy refused(&guest, &seventhslide::link::PairingGuest::refused);
-    REQUIRE(seventhslide::test::wait_until([&] { return !guest.name().empty(); }));
+    PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
+                                     QHostAddress::LocalHost, machine.port()});
+    QSignalSpy refused(&guest, &PairingGuest::refused);
+    REQUIRE(wait_until([&] { return !guest.name().empty(); }));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return !refused.isEmpty(); }));
+    REQUIRE(wait_until([&] { return !refused.isEmpty(); }));
     CHECK_THAT(refused.front().front().toString().toStdString(), ContainsSubstring("8 min"));
 }
 
@@ -530,8 +528,6 @@ TEST_CASE("A computer that has not typed the code gives way to another after a w
           "and one that typed it does not",
           "[signage][machine]")
 {
-    using seventhslide::link::PairingGuest;
-    using seventhslide::test::wait_until;
     Computer screen{"screen", "Lobby screen"};
     screen.link.shared().pairs = [] { return true; };
     std::vector<std::string> invites;
@@ -593,21 +589,20 @@ TEST_CASE("A machine shows a computer a new code only so often", "[signage][mach
     auto options = options_in(dir.path / "machine", &hardware);
     options.discovery = false;
     Machine machine(std::move(options));
-    seventhslide::link::PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
-                                                         QHostAddress::LocalHost, machine.port()});
-    QSignalSpy refused(&guest, &seventhslide::link::PairingGuest::refused);
-    REQUIRE(seventhslide::test::wait_until([&] { return !guest.name().empty(); }, 20000));
+    PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
+                                     QHostAddress::LocalHost, machine.port()});
+    QSignalSpy refused(&guest, &PairingGuest::refused);
+    REQUIRE(wait_until([&] { return !guest.name().empty(); }, 20000));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return guest.showing() && !machine.pairing().code().isEmpty(); },
-                                           20000));
+    REQUIRE(wait_until([&] { return guest.showing() && !machine.pairing().code().isEmpty(); }, 20000));
     guest.cancel();
-    REQUIRE(seventhslide::test::wait_until([&] { return machine.pairing().code().isEmpty(); }, 20000));
+    REQUIRE(wait_until([&] { return machine.pairing().code().isEmpty(); }, 20000));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return !refused.isEmpty(); }, 20000));
+    REQUIRE(wait_until([&] { return !refused.isEmpty(); }, 20000));
     CHECK_FALSE(guest.showing());
     CHECK(machine.pairing().code().isEmpty());
     // Asked again once it may be.
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(wait_until(
         [&] {
             guest.begin();
             return guest.showing();
@@ -708,7 +703,7 @@ TEST_CASE("A signage machine whose library's folder cannot be read says so, and 
 
     std::filesystem::remove(members);
     std::filesystem::rename(data / "members", members);
-    CHECK(seventhslide::test::wait_until([&] { return machine.node().library(net.uid()) != nullptr; }, 10000));
+    CHECK(wait_until([&] { return machine.node().library(net.uid()) != nullptr; }, 10000));
     CHECK(machine.problem().empty());
 }
 
@@ -734,7 +729,7 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
     std::thread asker([&] {
         status = seventhslide::machine::ask_machine(dir.path / "machine", {{"command", "status"}}, 10000);
     });
-    REQUIRE(seventhslide::test::wait_until([&] { return status.has_value(); }, 10000));
+    REQUIRE(wait_until([&] { return status.has_value(); }, 10000));
     asker.join();
     CHECK(status->value("name", std::string()) == "Lobby screen");
     CHECK(status->value("app", std::string()) == seventhslide::version_string());
@@ -747,7 +742,7 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
     std::thread quitter([&] {
         quitting = seventhslide::machine::ask_machine(dir.path / "machine", {{"command", "quit"}}, 10000);
     });
-    REQUIRE(seventhslide::test::wait_until([&] { return quitting.has_value(); }, 10000));
+    REQUIRE(wait_until([&] { return quitting.has_value(); }, 10000));
     quitter.join();
     CHECK(quitting->value("ok", false));
     CHECK(quitting->value("pid", qint64{0}) == QCoreApplication::applicationPid());
@@ -837,7 +832,7 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     auto* window = shown.window;
     // The project's logo, how it is added, and under that the machine.
     REQUIRE(shown.item("logo") != nullptr);
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(wait_until(
         [&] { return shown.item("logo")->property("status").toInt() == 1; }, 5000));  // Image.Ready
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
     CHECK(shown.text("machineLine") == QStringLiteral("Lobby screen @ 192.168.1.40"));
@@ -992,7 +987,7 @@ TEST_CASE("A signage machine says on its screens how its updates stand", "[signa
     OnNetwork net(nullptr, older.options());
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
-    REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
+    REQUIRE(wait_until([&] { return !older.installer.asked.empty(); }, 30000));
     const auto version = QString::fromLatin1(OlderMachine::k_newer);
     CHECK(shown.text("headline") == QStringLiteral("Updating to SeventhSlide %1…").arg(version));
     CHECK(shown.item("headline")->isVisible());
@@ -1035,23 +1030,23 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     MachineWindow shown(controller);
     shown.window->setVisibility(QWindow::Windowed);
     shown.window->resize(1280, 720);
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(wait_until(
         [&] { return shown.item("logo")->property("status").toInt() == 1; }, 5000));  // Image.Ready
     shoot(shown.window, "signage_machine_waiting");
 
     const seventhslide::link::Discovery::Pairable here{machine.identity().key.public_key().fingerprint(),
                                                        QHostAddress::LocalHost, machine.port()};
-    seventhslide::link::PairingGuest guest(church.link, here);
-    REQUIRE(seventhslide::test::wait_until([&] { return !guest.name().empty(); }, 20000));
+    PairingGuest guest(church.link, here);
+    REQUIRE(wait_until([&] { return !guest.name().empty(); }, 20000));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return !controller.pairingCode().isEmpty(); }, 20000));
+    REQUIRE(wait_until([&] { return !controller.pairingCode().isEmpty(); }, 20000));
     shoot(shown.window, "signage_machine_pairing");
 
     REQUIRE(guest.prove(controller.pairingCode().toStdString()));
-    REQUIRE(seventhslide::test::wait_until([&] { return guest.proven(); }, 20000));
-    QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
+    REQUIRE(wait_until([&] { return guest.proven(); }, 20000));
+    QSignalSpy ended(&guest, &PairingGuest::ended);
     guest.send_invite(church.members().invite(Role::Signage, k_expires, founded.admin));
-    REQUIRE(seventhslide::test::wait_until([&] { return !ended.isEmpty(); }, 30000));
+    REQUIRE(wait_until([&] { return !ended.isEmpty(); }, 30000));
     REQUIRE(controller.joined());
     shoot(shown.window, "signage_machine_idle");
 
@@ -1063,7 +1058,7 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     MachineWindow second(updating);
     second.window->setVisibility(QWindow::Windowed);
     second.window->resize(1280, 720);
-    REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
+    REQUIRE(wait_until([&] { return !older.installer.asked.empty(); }, 30000));
     shoot(second.window, "signage_machine_updating");
     const QStringList warnings = shown.warnings + second.warnings;
     INFO(warnings.join(QStringLiteral("\n")).toStdString());

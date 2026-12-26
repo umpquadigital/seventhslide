@@ -9,22 +9,14 @@
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "rundown_adds.hpp"
-#include "slide_edit_session.hpp"
-#include "freeform_library_controller.hpp"
 #include "glyphs.hpp"
-#include "library_controller.hpp"
 #include "operator_ui.hpp"
-#include "output_settings_controller.hpp"
 #include "facade_all.hpp"
-#include "stack_controller.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
-#include "theme_controller.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/song_repository.hpp>
-#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/transition.hpp>
 

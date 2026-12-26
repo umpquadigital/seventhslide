@@ -8,21 +8,15 @@
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "freeform_test_helpers.hpp"
-#include "slide_edit_session.hpp"
-#include "freeform_library_controller.hpp"
 #include "library_models.hpp"
-#include "media_controller.hpp"
 #include "operator_ui.hpp"
-#include "output_settings_controller.hpp"
 #include "pixel_compare.hpp"
 #include "facade_all.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
-#include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/transition.hpp>

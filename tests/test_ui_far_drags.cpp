@@ -18,7 +18,6 @@
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <QAbstractItemModel>

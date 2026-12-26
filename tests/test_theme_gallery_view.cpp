@@ -21,7 +21,9 @@
 #include <cmath>
 
 using seventhslide::test::call;
+using seventhslide::test::centre_of;
 using seventhslide::test::need;
+using seventhslide::test::visible_text_under;
 
 namespace {
 
@@ -152,8 +154,6 @@ TEST_CASE("Theme gallery view lists its tags by name, numbers by value", "[ui][g
 
 TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui][gallery]")
 {
-    using seventhslide::test::centre_of;
-    using seventhslide::test::visible_text_under;
     GalleryWindow g;
     auto* window = g.window;
     QTest::qWait(50);
@@ -256,7 +256,6 @@ TEST_CASE("Theme gallery view keeps its card list while only the selection moves
 
 TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][gallery]")
 {
-    using seventhslide::test::visible_text_under;
     GalleryWindow g;
     g.view->setProperty("searchText", QStringLiteral("no such theme"));
     auto* window = g.window;
@@ -298,8 +297,6 @@ TEST_CASE("Theme gallery view closes its tag menu when asked", "[ui][gallery]")
 
 TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui][gallery]")
 {
-    using seventhslide::test::centre_of;
-    using seventhslide::test::visible_text_under;
     GalleryWindow g;
     g.view->setProperty("editable", true);
     auto* window = g.window;
