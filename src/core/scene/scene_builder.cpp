@@ -32,21 +32,6 @@ namespace seventhslide::scene {
 
 namespace {
 
-/// Where the theme puts a picture, video, page or live source on the frame.
-/// The fit is the caller's: only some media take one.
-[[nodiscard]] SceneMediaArea scene_area_of(const theme::MediaRect& rect) noexcept
-{
-    // Every field bound by name: one added to MediaRect stops this compiling
-    // until it is copied here or left out on purpose.
-    [[maybe_unused]] const auto& [enabled, x, y, width, height, z, fit] = rect;
-    return {.enabled = rect.enabled,
-            .x = rect.x,
-            .y = rect.y,
-            .width = rect.width,
-            .height = rect.height,
-            .z = rect.z};
-}
-
 /// The text theme context a frame of ``mode`` is designed and transitions
 /// in; none for a Freeform (it has its own), an empty output, or audio, which
 /// paints nothing and so cuts what its stack showed, as a stack cleared does.
@@ -87,20 +72,20 @@ namespace {
 void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme)
 {
     if (frame.image) {
-        frame.image->area = scene_area_of(theme.image);
+        frame.image->area = theme.image;
         frame.image->fit = theme.image.fit;
     }
     if (frame.video) {
-        frame.video->area = scene_area_of(theme.video);
+        frame.video->area = theme.video;
     }
     if (frame.web) {
-        frame.web->area = scene_area_of(theme.web);
+        frame.web->area = theme.web;
         frame.web->fit = theme.web.fit;
     }
     // A live source fills the Video area, as a video does, and its theme says
     // what shows once its signal is lost.
     if (frame.live) {
-        frame.live->area = scene_area_of(theme.live);
+        frame.live->area = theme.live;
         frame.live->clear_when_lost =
             theme.behavior.live_signal_loss == theme::LiveSignalLoss::Clear;
     }

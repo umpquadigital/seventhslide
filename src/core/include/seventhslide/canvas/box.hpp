@@ -1,8 +1,9 @@
 #pragma once
 
-// The one box geometry, the one box type style and the one resolved text box.
-// Freeform objects, theme elements, theme body boxes and scene paint objects
-// embed these instead of each keeping a copy of the same fields.
+// The one box geometry, the one box type style, the one resolved text box and
+// the one media area. Freeform objects, theme elements, theme body boxes and
+// scene paint objects embed these instead of each keeping a copy of the same
+// fields.
 // Seam: plain C++20.
 
 #include "seventhslide/canvas/parts.hpp"
@@ -30,6 +31,35 @@ struct BoxFrame : BoxRect {
     bool flip_v = false;
 
     [[nodiscard]] bool operator==(const BoxFrame&) const noexcept = default;
+};
+
+/// Where a picture, video, page or live source sits on a canvas. ``enabled``
+/// false: there is no area for it, and it shows nowhere. A width or height that
+/// is not positive means the whole canvas on that axis (see on_canvas).
+struct MediaArea {
+    bool enabled = true;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    /// Its place in the stack, among the canvas's objects.
+    int z = 0;
+
+    /// This area on a ``canvas_width`` x ``canvas_height`` canvas: an unset
+    /// (not positive) width or height becomes the canvas's.
+    [[nodiscard]] MediaArea on_canvas(int canvas_width, int canvas_height) const noexcept
+    {
+        MediaArea out = *this;
+        if (out.width <= 0) {
+            out.width = canvas_width;
+        }
+        if (out.height <= 0) {
+            out.height = canvas_height;
+        }
+        return out;
+    }
+
+    [[nodiscard]] bool operator==(const MediaArea&) const noexcept = default;
 };
 
 /// The type a box has when it names none.

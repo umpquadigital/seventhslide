@@ -156,35 +156,9 @@ struct SceneTextContent {
     [[nodiscard]] bool operator==(const SceneTextContent&) const noexcept = default;
 };
 
-/// Where the theme places media on the canvas. ``enabled`` false: the theme
-/// has no area for it. A width or height that is not positive means the
-/// whole canvas on that axis (see on_canvas).
-struct SceneMediaArea {
-    bool enabled = true;
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    /// Its place in the frame's stack, among the objects (``paint_order``):
-    /// the z of the theme's area element.
-    int z = 0;
-
-    /// This area on a ``canvas_width`` x ``canvas_height`` frame: an unset
-    /// (not positive) width or height becomes the canvas's.
-    [[nodiscard]] SceneMediaArea on_canvas(int canvas_width, int canvas_height) const noexcept
-    {
-        SceneMediaArea out = *this;
-        if (out.width <= 0) {
-            out.width = canvas_width;
-        }
-        if (out.height <= 0) {
-            out.height = canvas_height;
-        }
-        return out;
-    }
-
-    [[nodiscard]] bool operator==(const SceneMediaArea&) const noexcept = default;
-};
+/// Where the theme places media on the canvas. Its ``z`` is the theme's area
+/// element's, among the frame's objects (``paint_order``).
+using SceneMediaArea = canvas::MediaArea;
 
 struct SceneImageMedia {
     std::string url;
