@@ -282,6 +282,7 @@ seventhslide_add_tests(media
         test_pixel_pack.cpp
         test_presenter_cut.cpp
         test_presenter_view.cpp
+        test_qt_listener.cpp
         test_render_smoke.cpp
         test_song_fit_audit.cpp
         test_stream.cpp
@@ -399,6 +400,7 @@ seventhslide_add_tests(app APP
 # The web remote's server, without the app, so the sanitizers run it. The link
 # is here for its rule of what counts as one source, which the remote shares.
 seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURCES
+        test_qt_listener.cpp
         test_remote_auth.cpp
         test_remote_http_util.cpp
         test_remote_protocol.cpp
@@ -415,6 +417,7 @@ target_compile_definitions(seventhslide_tests_remote
 # (remote_web_fixture.cpp).
 seventhslide_add_tests(remote_app APP LIBS seventhslide_flat_style SOURCES
         remote_web_fixture.cpp
+        test_qt_listener.cpp
         test_remote_controller.cpp
         test_session_remote_bridge.cpp
         test_show_events.cpp
@@ -505,6 +508,7 @@ seventhslide_add_tests(ui QML
         test_download_dialog.cpp
         test_icon_provider.cpp
         test_modal_scrim.cpp
+        test_qt_listener.cpp
         test_reorder_js.cpp
         test_rich_edit_bridge.cpp
         test_signage_machine.cpp
@@ -559,6 +563,7 @@ seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style Qt6::Svg SOURCES
         bench_presenter_view.cpp
         bench_startup.cpp
         bench_theme_gallery.cpp
+        test_qt_listener.cpp
         ui_shots.cpp
 )
 # The view's texture benchmark goes through QRhi, in Qt's GuiPrivate.
