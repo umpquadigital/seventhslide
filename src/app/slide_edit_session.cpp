@@ -302,20 +302,18 @@ try {
 
 QString SlideEditSession::setName(const QString& name)
 {
-    if (freeform_mode()) {
-        return apply(freeform_.set_name(name.trimmed().toStdString()));
-    }
-    if (!theme_mode()) {
+    if (!freeform_mode() && !theme_mode()) {
         return refusal::nothing_open();
     }
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty()) {
         return refusal::name_required();
     }
-    if (trimmed.toStdString() == theme_editor_.design().name) {
+    if (trimmed == this->name()) {
         return {};
     }
-    return apply(theme_editor_.set_name(trimmed.toStdString()));
+    return apply(freeform_mode() ? freeform_.set_name(trimmed.toStdString())
+                                 : theme_editor_.set_name(trimmed.toStdString()));
 }
 
 void SlideEditSession::setOutput(const QString& name)
