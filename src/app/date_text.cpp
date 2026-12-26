@@ -2,7 +2,6 @@
 
 #include <QDate>
 #include <QDateTime>
-#include <QTimeZone>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QStringList>
@@ -194,13 +193,6 @@ namespace {
         at = when.toString().isEmpty()
                  ? QDateTime()
                  : QDateTime::fromString(when.toString().trimmed(), Qt::ISODateWithMs);
-        break;
-    case QMetaType::Double:
-    case QMetaType::Int:
-    case QMetaType::LongLong:
-    case QMetaType::UInt:
-    case QMetaType::ULongLong:
-        at = QDateTime::fromMSecsSinceEpoch(when.toLongLong(), QTimeZone::UTC);
         break;
     default:
         break;
