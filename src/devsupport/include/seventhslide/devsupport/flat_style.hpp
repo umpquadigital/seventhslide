@@ -20,11 +20,11 @@ namespace seventhslide::devsupport {
  */
 [[nodiscard]] theme::ElementSet elements_from_flat_style(const nlohmann::json& style);
 
-/// Give ``oc`` a theme of every kind described by ``flat``, and defaults
+/// Give ``oc`` a theme of every kind described by ``style``, and defaults
 /// naming them. Each text theme holds only its own kind's contexts of the
 /// design, as a stored theme does. The flat keys stay on every theme, so a
 /// test that adds more later describes the same look. No-op when ``oc``
 /// already has any theme.
-void install_flat_style(model::OutputConfig& oc, const nlohmann::json& flat);
+void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style);
 
 }  // namespace seventhslide::devsupport
