@@ -5,6 +5,7 @@
 #include "media_controller.hpp"
 #include "media_importer.hpp"
 #include "open_library.hpp"
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "tools_controller.hpp"
 
@@ -567,11 +568,7 @@ QVariantList ConvertController::jobs() const
 
 QStringList ConvertController::missing_encoders() const
 {
-    QStringList out;
-    for (const auto& encoder : missing_) {
-        out << QString::fromStdString(encoder);
-    }
-    return out;
+    return to_qt_list(missing_);
 }
 
 bool ConvertController::reading_encoders() const noexcept

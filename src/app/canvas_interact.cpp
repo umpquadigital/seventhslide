@@ -61,13 +61,7 @@ bool CanvasInteract::pointInRect(qreal canvasX, qreal canvasY, const QVariantMap
 
 QStringList CanvasInteract::hitMarquee(qreal x, qreal y, qreal w, qreal h) const
 {
-    const auto ids = canvas::hit_marquee(canvas::Rect{"", x, y, w, h}, rects_from_list(objects_));
-    QStringList out;
-    out.reserve(static_cast<int>(ids.size()));
-    for (const auto& id : ids) {
-        out.push_back(QString::fromStdString(id));
-    }
-    return out;
+    return to_qt_list(canvas::hit_marquee(canvas::Rect{"", x, y, w, h}, rects_from_list(objects_)));
 }
 
 QVariantMap CanvasInteract::unionBounds(const QVariantList& rects) const

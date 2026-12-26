@@ -4,7 +4,6 @@
 #include "role_rows.hpp"
 
 #include <QString>
-#include <QStringList>
 
 namespace seventhslide::app {
 
@@ -33,13 +32,8 @@ QVariant ServiceListModel::data(const QModelIndex& index, int role) const
         return QString::fromStdString(s.name);
     case IsOpenRole:
         return open_id_.has_value() && s.id.has_value() && *s.id == *open_id_;
-    case TagsRole: {
-        QStringList tags;
-        for (const auto& t : s.tags) {
-            tags.push_back(QString::fromStdString(t));
-        }
-        return tags;
-    }
+    case TagsRole:
+        return to_qt_list(s.tags);
     case CreatedAtRole:
         return QString::fromStdString(s.created_at);
     case ServiceAtRole:

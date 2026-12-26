@@ -1,6 +1,7 @@
 #include "timers_controller.hpp"
 
 #include "entry_error.hpp"
+#include "qml_ids.hpp"
 #include "refusals.hpp"
 #include "store_problems.hpp"
 #include "timer_fields.hpp"
@@ -460,10 +461,7 @@ try {
     }
     // The first few by name: enough to know which.
     constexpr std::size_t k_named = 3;
-    QStringList where;
-    for (const auto& one : found | std::views::take(k_named)) {
-        where.push_back(QString::fromUtf8(one));
-    }
+    const auto where = to_qt_list(found | std::views::take(k_named));
     auto list = QLocale().createSeparatedList(where);
     if (found.size() > k_named) {
         list = tr("%1 and %n more", "", static_cast<int>(found.size() - k_named)).arg(where.join(QStringLiteral(", ")));
