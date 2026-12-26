@@ -49,8 +49,7 @@ class TimerRunStore : public PerLibraryStore {
 public:
     explicit TimerRunStore(const std::filesystem::path& data_dir);
 
-    /// ``library_id``'s runs here. A missing, unreadable or damaged file reads
-    /// as none, and a run that makes no sense is left out.
+    /// ``library_id``'s runs here. A run that makes no sense is left out.
     [[nodiscard]] TimerRuns load(std::string_view library_id) const;
     /// Replace ``library_id``'s runs. Other libraries keep theirs. False on
     /// I/O failure, and while the file is refused.

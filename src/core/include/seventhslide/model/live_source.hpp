@@ -1,9 +1,9 @@
 #pragma once
 
-// A live video source - an NDI source on the network, later a capture card, a
-// DeckLink input or a stream - as a service item and a stack remember it: by
-// its kind and its name, not by anything that lasts only while it is on. A
-// camera that is off when the service is built shows as soon as it is on.
+// A live video source, of one of the kinds below, as a service item and a
+// stack remember it: by its kind and its name, not by anything that lasts
+// only while it is on. A camera that is off when the service is built shows
+// as soon as it is on.
 // Plain C++20 (no Qt).
 
 #include <nlohmann/json_fwd.hpp>

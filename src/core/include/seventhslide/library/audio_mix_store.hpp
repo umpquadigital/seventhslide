@@ -72,9 +72,8 @@ class AudioMixStore : public PerLibraryStore {
 public:
     explicit AudioMixStore(const std::filesystem::path& data_dir);
 
-    /// ``library_id``'s mixer, or nullopt when this computer has never kept
-    /// one for it (then ``LibraryMix::first_use`` applies). A missing,
-    /// unreadable or damaged file reads as none kept.
+    /// ``library_id``'s mixer, or nullopt when none is kept for it here
+    /// (then ``LibraryMix::first_use`` applies).
     [[nodiscard]] std::optional<LibraryMix> load(std::string_view library_id) const;
 
     /// Replace ``library_id``'s mixer. The library stays known even when every

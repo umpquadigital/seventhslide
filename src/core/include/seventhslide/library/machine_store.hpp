@@ -34,7 +34,7 @@ public:
     /// Its file is ``machine.json`` in ``data_dir``.
     explicit MachineStore(const std::filesystem::path& data_dir);
 
-    [[nodiscard]] std::filesystem::path file() const;
+    [[nodiscard]] std::filesystem::path file() const { return file_.path(); }
 
     /// Read the file, and give this computer its id the first time (no file
     /// there), writing it at once. A file that is there but cannot be read, or
