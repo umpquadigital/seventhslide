@@ -60,6 +60,22 @@ static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementCont
 static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::Upcoming) + 1);
 static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
 
+/// The canvas a stored element model is laid out on; the reference canvas when
+/// it names none an output may declare.
+[[nodiscard]] geom::CanvasSize stored_canvas(const nlohmann::json& blob)
+{
+    const auto* c = seventhslide::json::find(blob, "canvas");
+    if (c == nullptr || !c->is_object()) {
+        return geom::k_reference_canvas;
+    }
+    return geom::canvas_or_reference(int_or(*c, "width", 0), int_or(*c, "height", 0));
+}
+
+[[nodiscard]] nlohmann::json canvas_json(geom::CanvasSize canvas)
+{
+    return {{"width", canvas.width}, {"height", canvas.height}};
+}
+
 }  // namespace
 
 std::string_view to_string(ElementContext ctx) noexcept
@@ -244,8 +260,7 @@ void from_json(const nlohmann::json& j, Element& v)
     }
     v.ignore_blank = bool_or(j, "ignore_blank", false);
 
-    const auto& body = j.contains("body") && j.at("body").is_object() ? j.at("body")
-                                                                     : nlohmann::json::object();
+    const auto body = seventhslide::json::object_or_empty(j, "body");
     for (const auto& row : body_fields()) {
         row.read(row, body, v.body);
     }
@@ -293,15 +308,9 @@ std::string ElementSet::mint_id()
 nlohmann::json ElementSet::to_json() const
 {
     nlohmann::json j = nlohmann::json::object();
-    j["canvas"] = {{"width", canvas.width}, {"height", canvas.height}};
+    j["canvas"] = canvas_json(canvas);
     for (const auto ctx : k_element_contexts) {
-        nlohmann::json arr = nlohmann::json::array();
-        for (const auto& el : at(ctx)) {
-            nlohmann::json ej;
-            theme::to_json(ej, el);
-            arr.push_back(std::move(ej));
-        }
-        j[to_string(ctx)] = std::move(arr);
+        j[to_string(ctx)] = at(ctx);
     }
     j["next_id"] = next_id;
     return j;
@@ -313,13 +322,15 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
     if (!j.is_object()) {
         return set;
     }
-    if (const auto* c = seventhslide::json::find(j, "canvas"); c != nullptr && c->is_object()) {
-        set.canvas = geom::canvas_or_reference(int_or(*c, "width", 0), int_or(*c, "height", 0));
-    }
+    set.canvas = stored_canvas(j);
     int highest = 0;
-    const auto read_list = [&highest](const nlohmann::json& arr) {
-        std::vector<Element> list;
-        for (const auto& ej : arr) {
+    for (const auto ctx : k_element_contexts) {
+        const auto* stored = seventhslide::json::find(j, to_string(ctx));
+        if (stored == nullptr || !stored->is_array()) {
+            continue;
+        }
+        auto& list = set.at(ctx);
+        for (const auto& ej : *stored) {
             if (list.size() == k_max_elements) {
                 break;
             }
@@ -328,7 +339,7 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
             if (el.object.id.empty()) {
                 continue;
             }
-            if (el.object.id.rfind("te", 0) == 0) {
+            if (el.object.id.starts_with("te")) {
                 // A hand-edited id need not parse; ids only have to be unique.
                 // One at the top of an int is no number mint_id counts out.
                 if (const auto n = util::parse_leading_int(el.object.id.substr(2));
@@ -338,14 +349,6 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
             }
             list.push_back(std::move(el));
         }
-        return list;
-    };
-    for (const auto ctx : k_element_contexts) {
-        const auto key = to_string(ctx);
-        if (!j.contains(key) || !j.at(key).is_array()) {
-            continue;
-        }
-        set.at(ctx) = read_list(j.at(key));
     }
     set.next_id = std::max({int_or(j, "next_id", 1), highest + 1, 1});
     return set;
@@ -629,24 +632,6 @@ void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to)
     map_element(el, geom::CanvasMapping::resize(from, to));
     canvas::keep_proportions(el.object, before, from, to);
 }
-
-namespace {
-
-[[nodiscard]] geom::CanvasSize stored_canvas(const nlohmann::json& blob)
-{
-    const auto* c = seventhslide::json::find(blob, "canvas");
-    if (c == nullptr || !c->is_object()) {
-        return geom::k_reference_canvas;
-    }
-    return geom::canvas_or_reference(int_or(*c, "width", 0), int_or(*c, "height", 0));
-}
-
-[[nodiscard]] nlohmann::json canvas_json(geom::CanvasSize canvas)
-{
-    return {{"width", canvas.width}, {"height", canvas.height}};
-}
-
-}  // namespace
 
 bool fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
 {
