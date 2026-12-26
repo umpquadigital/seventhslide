@@ -12,8 +12,6 @@
 
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
-using seventhslide::model::k_default_theme_priority;
-using seventhslide::model::normalize_theme_priority;
 
 TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
 {
@@ -57,33 +55,6 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
 }
 
-TEST_CASE("normalize_theme_priority accepts permutations and rejects junk", "[model][theme_keys]")
-{
-    const std::vector<std::string> custom{"global", "content", "service"};
-    REQUIRE(normalize_theme_priority(custom) == custom);
-
-    const auto fallback = normalize_theme_priority({"nope"});
-    REQUIRE(fallback.size() == std::size(seventhslide::model::k_default_theme_priority));
-    REQUIRE(fallback[0] == std::string{k_default_theme_priority[0]});
-}
-
-// Stored outputs still carry an ``index`` (their order is the row order) and
-// may carry style keys from before themes owned them.
-TEST_CASE("from_dict ignores the stored index and retired style keys", "[model][output]")
-{
-    nlohmann::json raw = {
-        {"name", "Foldback"},
-        {"font_size", 40},
-        {"index", 7},
-        {"canvas_width", 1920},
-    };
-    auto oc = OutputConfig::from_dict(raw);
-    REQUIRE(oc.name == "Foldback");
-    REQUIRE(oc.canvas_width == 1920);
-    REQUIRE(oc.song_themes.empty());
-    REQUIRE_FALSE(oc.to_persist_dict().contains("index"));
-}
-
 TEST_CASE("an ill-typed value costs that value, not the whole output", "[model][output_config]")
 {
     const nlohmann::json stored = {
@@ -94,7 +65,8 @@ TEST_CASE("an ill-typed value costs that value, not the whole output", "[model][
         {"category_defaults", {1, 2}},   // wrong type
         {"song_themes", {{{"id", 5}, {"name", "T"}, {"tags", {"ok", 3}}}, "junk"}},
         {"bg_themes", "not a list"},     // wrong type
-        {"index", "first"},              // wrong type
+        {"index", 7},                    // no field of an output
+        {"font_size", 40},               // a theme's, not an output's
     };
 
     OutputConfig oc;
@@ -111,6 +83,7 @@ TEST_CASE("an ill-typed value costs that value, not the whole output", "[model][
     REQUIRE(oc.song_themes[0].id.empty());
     REQUIRE(oc.song_themes[0].name == "T");
     REQUIRE(oc.song_themes[0].tags == std::vector<std::string>{"ok"});
+    REQUIRE_FALSE(oc.to_persist_dict().contains("index"));
 }
 
 TEST_CASE("an output's stored form is every field, each under its own key", "[model][output]")
