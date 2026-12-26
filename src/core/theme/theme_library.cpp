@@ -401,8 +401,7 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
         return ThemeMutationResult::fail("Missing theme id");
     }
     auto& list = theme_list(oc, kind);
-    const auto it = std::find_if(
-        list.begin(), list.end(), [&](const model::ThemeEntry& t) { return t.id == theme_id; });
+    const auto it = std::ranges::find(list, theme_id, &model::ThemeEntry::id);
     if (it == list.end()) {
         return ThemeMutationResult::fail("Theme not found");
     }

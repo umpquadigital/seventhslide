@@ -130,9 +130,7 @@ bool Listener::State::make_room(const QString& address)
         return false;
     }
     // open is oldest first.
-    const auto oldest = std::find_if(open.begin(), open.end(), [&](const Guard* g) {
-        return g->address() == most->first;
-    });
+    const auto oldest = std::ranges::find(open, most->first, &Guard::address);
     (*oldest)->close();
     return true;
 }
