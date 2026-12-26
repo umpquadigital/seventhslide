@@ -140,8 +140,8 @@ void RemoteController::wire_facade_signals()
         // most four times a second.
         connect(view, &SideView::webStateChanged, this, mark_state);
         connect(view, &SideView::liveSourceStateChanged, this, mark_state);
-        // Line-map updates fire *before* present_frames. Flush now so the remote
-        // sees the new cursor without waiting for the output render to finish.
+        // The lines tell of a move before the outputs are presented: send it at
+        // once, so the remote's cursor does not wait for the painting.
         const auto push_lines = [this, mark_side] {
             mark_side();
             server_.flush_now();

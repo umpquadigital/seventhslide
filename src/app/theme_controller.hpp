@@ -96,8 +96,8 @@ public:
                                      const QString& kind,
                                      const QString& theme_id) const;
     Q_INVOKABLE QVariantMap categoryDefaults(const QString& output_name);
-    /// Create a theme; ``duplicateFromId`` copies style / tags. Returns the
-    /// theme map or {error}.
+    /// Create a theme (``theme::create_theme``; empty ``tags`` are none
+    /// given). Returns the theme map or {error}.
     Q_INVOKABLE QVariantMap create(const QString& output_name,
                                    const QString& kind,
                                    const QString& name,
