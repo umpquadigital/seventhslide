@@ -11,8 +11,11 @@
 #include <cmath>
 
 namespace seventhslide::render {
+namespace {
 
-QImage recolored(const QImage& picture, canvas::Recolor recolor, std::string_view tint)
+/// ``picture`` recolored: itself for none, its gray for grayscale, its gray
+/// in ``tint`` for a tint (an unreadable tint color leaves it gray).
+[[nodiscard]] QImage recolored(const QImage& picture, canvas::Recolor recolor, std::string_view tint)
 {
     if (recolor == canvas::Recolor::None || picture.isNull()) {
         return picture;
@@ -47,6 +50,8 @@ QImage recolored(const QImage& picture, canvas::Recolor recolor, std::string_vie
     }
     return *kept.insert(key, out);
 }
+
+}  // namespace
 
 QImage shrunk_to_show(const QImage& picture, double width, double height)
 {
@@ -90,19 +95,6 @@ void paint_picture(QPainter& painter, const QImage& picture, const QRectF& box,
         painter.setOpacity(painter.opacity() * (1.0 - transparency));
     }
     painter.drawImage(place.target, shown, place.source.translated(sx, sy));
-    painter.restore();
-}
-
-void paint_picture_fill(QPainter& painter, const QPainterPath& path, const QImage& picture,
-                        const canvas::PictureFill& fill)
-{
-    if (path.isEmpty() || picture.isNull()) {
-        return;
-    }
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setClipPath(path, Qt::IntersectClip);
-    paint_picture(painter, picture, path.boundingRect(), fill.fit, fill.crop);
     painter.restore();
 }
 

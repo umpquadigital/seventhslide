@@ -11,15 +11,16 @@
 #include <QPen>
 #include <QPolygonF>
 #include <QRadialGradient>
-#include <QString>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace seventhslide::render {
+namespace {
 
-QPainterPath to_painter_path(const geom::ShapePath& path)
+/// A core outline (design px, box-local) as a Qt path.
+[[nodiscard]] QPainterPath to_painter_path(const geom::ShapePath& path)
 {
     QPainterPath out;
     // Where parts of an outline overlap (a cloud's bubbles) they are all inside.
@@ -40,11 +41,7 @@ QPainterPath to_painter_path(const geom::ShapePath& path)
     return out;
 }
 
-QPainterPath shape_painter_path(geom::ShapeKind kind, double w, double h,
-                                const geom::ShapeAdjust& adjust)
-{
-    return to_painter_path(geom::build_shape_path(kind, w, h, adjust));
-}
+}  // namespace
 
 QPen line_pen(const canvas::Line& line, double scale)
 {
@@ -70,7 +67,12 @@ QPen line_pen(const canvas::Line& line, double scale)
     return pen;
 }
 
-QBrush gradient_brush(const canvas::Gradient& gradient, const QRectF& bounds)
+namespace {
+
+/// ``gradient`` across ``bounds``: a linear one along its angle, corner to
+/// corner of the box that way; a radial one from its center to the farthest
+/// corner.
+[[nodiscard]] QBrush gradient_brush(const canvas::Gradient& gradient, const QRectF& bounds)
 {
     QGradientStops stops;
     for (const auto& stop : gradient.stops) {
@@ -96,8 +98,17 @@ QBrush gradient_brush(const canvas::Gradient& gradient, const QRectF& bounds)
     return QBrush(linear);
 }
 
+/**
+ * Fill and stroke ``path`` from the object's parts: the fill when it paints
+ * (canvas::fill_paints; a gradient across the path's bounds, a picture fill
+ * paints ``picture`` fitted and clipped to the path), then the
+ * line, centered on the outline (PowerPoint behavior).
+ *
+ * Assumes the caller already applied the object's translate / rotate / opacity.
+ */
 void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canvas::Fill& fill,
-                         const canvas::Line& line, double line_scale, const QImage* picture)
+                         const canvas::Line& line, double line_scale,
+                         const QImage* picture = nullptr)
 {
     if (path.isEmpty()) {
         return;
@@ -118,7 +129,10 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     if (has_picture) {
-        paint_picture_fill(painter, path, *picture, fill.picture);
+        painter.save();
+        painter.setClipPath(path, Qt::IntersectClip);
+        paint_picture(painter, *picture, path.boundingRect(), fill.picture.fit, fill.picture.crop);
+        painter.restore();
     }
     if (has_fill) {
         painter.setPen(Qt::NoPen);
@@ -133,6 +147,8 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
     }
     painter.restore();
 }
+
+}  // namespace
 
 double line_reach(const canvas::Line& line) noexcept
 {
@@ -202,15 +218,14 @@ void paint_shape_outline(QPainter& painter, geom::ShapeKind kind, double w, doub
                          const geom::ShapeAdjust& adjust, const canvas::Fill& fill,
                          const canvas::Line& line, double line_scale, const QImage* picture)
 {
+    const auto outline = geom::build_shape_path(kind, w, h, adjust);
+    const QPainterPath path = to_painter_path(outline);
     if (!geom::is_open(kind, adjust)) {
-        paint_fill_and_line(painter, shape_painter_path(kind, w, h, adjust), fill, line,
-                            line_scale, picture);
+        paint_fill_and_line(painter, path, fill, line, line_scale, picture);
         return;
     }
     // An open outline is a line: no fill, and its ends as the line has them.
-    const auto outline = geom::build_shape_path(kind, w, h, adjust);
-    paint_fill_and_line(painter, to_painter_path(outline), canvas::Fill{.kind = canvas::FillKind::None},
-                        line, line_scale);
+    paint_fill_and_line(painter, path, canvas::Fill{.kind = canvas::FillKind::None}, line, line_scale);
     if (outline.empty() || outline.subpaths.front().segments.empty() || !canvas::line_paints(line)) {
         return;
     }

@@ -9,17 +9,11 @@
 
 #include <QImage>
 #include <QPainter>
-#include <QPainterPath>
 #include <QRectF>
 
 #include <string_view>
 
 namespace seventhslide::render {
-
-/// ``picture`` recoloured: itself for none, its grey for grayscale, its grey
-/// in ``tint`` for a tint (an unreadable tint colour leaves it grey).
-[[nodiscard]] QImage recolored(const QImage& picture, canvas::Recolor recolor,
-                               std::string_view tint);
 
 /// ``picture`` brought down to about ``width`` x ``height`` device pixels
 /// (it keeps its shape, never grows), for a preview a good deal smaller than
@@ -34,10 +28,5 @@ namespace seventhslide::render {
 void paint_picture(QPainter& painter, const QImage& picture, const QRectF& box,
                    std::string_view fit, const canvas::Crop& crop,
                    const canvas::Picture& adjust = {});
-
-/// ``fill``'s picture (already decoded as ``picture``) inside ``path``: fitted
-/// to the path's bounds and clipped to it.
-void paint_picture_fill(QPainter& painter, const QPainterPath& path, const QImage& picture,
-                        const canvas::PictureFill& fill);
 
 }  // namespace seventhslide::render
