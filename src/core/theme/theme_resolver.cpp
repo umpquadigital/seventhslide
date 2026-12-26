@@ -1,7 +1,5 @@
 #include "seventhslide/theme/theme_resolver.hpp"
 
-#include "seventhslide/util/find.hpp"
-
 #include <optional>
 #include <vector>
 
@@ -33,12 +31,6 @@ ThemeIds resolve_theme_ids(const model::OutputConfig& oc, const ThemeSelection& 
     };
     return {.theme_id = first(needs.theme, ThemeField::Theme),
             .bg_id = first(needs.bg, ThemeField::Bg)};
-}
-
-const model::ThemeEntry* find_theme(const std::vector<model::ThemeEntry>& themes,
-                                    std::string_view theme_id)
-{
-    return theme_id.empty() ? nullptr : util::find_by(themes, theme_id, &model::ThemeEntry::id);
 }
 
 } // namespace seventhslide::theme

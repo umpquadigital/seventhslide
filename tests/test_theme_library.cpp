@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if !defined(_WIN32)
@@ -92,6 +93,24 @@ TEST_CASE("Each theme list an output stores is named for its kind", "[theme]")
         REQUIRE(stored.contains(std::string(lists[i].key)));
         CHECK(stored.at(std::string(lists[i].key)).size() == 1);
     }
+}
+
+TEST_CASE("A theme is found by its id, and an empty id finds none", "[theme]")
+{
+    OutputConfig oc;
+    oc.song_themes = {ThemeEntry{.name = "No id"},
+                      ThemeEntry{.id = "a", .name = "A"},
+                      ThemeEntry{.id = "a", .name = "A again"}};
+    const auto check = [](auto& output) {
+        CHECK(find_theme(output, ThemeKind::Song, "") == nullptr);
+        CHECK(find_theme(output, ThemeKind::Song, "missing") == nullptr);
+        CHECK(find_theme(output, ThemeKind::Bible, "a") == nullptr);
+        const auto* found = find_theme(output, ThemeKind::Song, "a");
+        REQUIRE(found != nullptr);
+        CHECK(found->name == "A");
+    };
+    check(oc);
+    check(std::as_const(oc));
 }
 
 TEST_CASE("An output given its Base themes twice gets the same ids", "[theme]")

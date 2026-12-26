@@ -141,13 +141,3 @@ TEST_CASE("a text theme's title-slide switch wins over the output's", "[theme][t
     oc.category_defaults = {{"song", {{"theme", "t_quiet"}, {"bg", "b"}}}};
     REQUIRE(shows_title_slides());
 }
-
-TEST_CASE("ThemeResolver find_theme and empty id", "[theme]")
-{
-    OutputConfig oc;
-    oc.song_themes = {ThemeEntry{"a", "A", {{"font_size", 10}}}};
-    REQUIRE(seventhslide::theme::find_theme(oc.song_themes, "") == nullptr);
-    REQUIRE(seventhslide::theme::find_theme(oc.song_themes, "missing") == nullptr);
-    REQUIRE(seventhslide::theme::find_theme(oc.song_themes, "a")->name == "A");
-}
-
