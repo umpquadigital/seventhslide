@@ -370,10 +370,7 @@ TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][off
 
 TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    auto sink = std::make_unique<RecordingSink>();
-    REQUIRE(sink->start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    auto sink = std::make_unique<StartedSink>();
 
     // The sink has no animation framework: its keepalive is what walks the
     // fade forward, so it must re-render while one is in flight, on the
@@ -385,8 +382,7 @@ TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[re
         // nothing mid-fade too. A keepalive that does not re-render mid-fade
         // fails both.
         WARN("No picture mid-fade (" << mid_fade << "); fading again");
-        sink = std::make_unique<RecordingSink>();
-        REQUIRE(sink->start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+        sink = std::make_unique<StartedSink>();
         mid_fade = pictures_mid_fade(*sink);
     }
     CHECK(mid_fade > 0);
@@ -493,15 +489,9 @@ TEST_CASE("republishing the same video frame is not a new picture", "[render][of
 
     SECTION("the same image again does not move the revision")
     {
+        // Each call hands over a copy that shares the pixels, as mpv would.
         presenter.set_source_frames(video_picture(a));
         presenter.set_source_frames(video_picture(a));
-        REQUIRE(presenter.revision() == after_first);
-    }
-
-    SECTION("a shallow copy is the same pixels, so it does not move it either")
-    {
-        QImage shared = a;  // implicit sharing: the data mpv would hand back
-        presenter.set_source_frames(video_picture(shared));
         REQUIRE(presenter.revision() == after_first);
     }
 
@@ -690,7 +680,6 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
     REQUIRE(presenter.revision() == before);
 
     // Another stack's video, which this output does not show, does not move it.
-    before = presenter.revision();
     presenter.set_source_frames({{"content 1", {clip, {}}}, {"content 2", {motion, {}}}});
     REQUIRE(presenter.revision() == before);
 
@@ -827,8 +816,7 @@ TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-throug
     CHECK_FALSE(sink.solid_key());
 
     // Not keyed, an opaque picture is only a picture.
-    RecordingSink plain;
-    REQUIRE(plain.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink plain;
     plain.present(seventhslide::scene::share_frame(make_frame("#ffffff", false, 0, "#000000")));
     plain.settle();
     CHECK_FALSE(plain.solid_key());
