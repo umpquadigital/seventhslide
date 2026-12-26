@@ -23,8 +23,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     library_controller.cpp
     bible_library_controller.cpp
     bible_reference.cpp
-    library_tab_layout.cpp
-    controller_layout.cpp
+    operator_layout.cpp
     library_resources.cpp
     default_outputs.cpp
     library_setup.cpp

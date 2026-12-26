@@ -1,6 +1,6 @@
 // The Controller's gallery: how many slides or images stand side by side,
 // set from its header and kept on this computer, and the edge that marks the
-// live one.
+// live one. And the names the operator window's layout is kept under.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -36,7 +36,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::app::ControllerLayout;
+using seventhslide::app::OperatorLayout;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
@@ -114,27 +114,64 @@ int columns(const QQuickItem* gallery)
 TEST_CASE("How many the gallery shows side by side is kept on this computer", "[app][gallery]")
 {
     seventhslide::test::ensure_qt_application();
-    ControllerLayout().setGalleryColumns(0);
+    OperatorLayout().setGalleryColumns(0);
 
-    ControllerLayout layout;
-    QSignalSpy changed(&layout, &ControllerLayout::galleryColumnsChanged);
+    OperatorLayout layout;
+    QSignalSpy changed(&layout, &OperatorLayout::galleryColumnsChanged);
     CHECK(layout.galleryColumns() == 0);
 
     layout.setGalleryColumns(5);
     CHECK(layout.galleryColumns() == 5);
     CHECK(changed.count() == 1);
-    CHECK(ControllerLayout().galleryColumns() == 5);
+    CHECK(OperatorLayout().galleryColumns() == 5);
     layout.setGalleryColumns(5);
     CHECK(changed.count() == 1);
 
     layout.setGalleryColumns(-3);
     CHECK(layout.galleryColumns() == 0);
-    CHECK(ControllerLayout().galleryColumns() == 0);
+    CHECK(OperatorLayout().galleryColumns() == 0);
 
     // A setting no column count can be read from is as many as fit.
     QSettings().setValue(QStringLiteral("controller/galleryColumns"), QStringLiteral("many"));
-    CHECK(ControllerLayout().galleryColumns() == 0);
+    CHECK(OperatorLayout().galleryColumns() == 0);
     QSettings().remove(QStringLiteral("controller/galleryColumns"));
+}
+
+// The names are those a computer already has its layout under.
+TEST_CASE("The operator window's layout is kept under names that stay", "[app][library][gallery]")
+{
+    const auto tab = QStringLiteral("library/tab");
+    const auto order = QStringLiteral("library/tabOrder");
+    const auto hidden = QStringLiteral("library/hiddenTabs");
+    const auto shown = QStringLiteral("library/tabsShown");
+    const auto columns_kept = QStringLiteral("controller/galleryColumns");
+    QSettings settings;
+    settings.setValue(tab, QStringLiteral("bibles"));
+    settings.setValue(order, QStringList{"live", "songs"});
+    settings.setValue(hidden, QStringList{"audio"});
+    settings.setValue(shown, 4);
+    settings.setValue(columns_kept, 3);
+
+    OperatorLayout layout;
+    CHECK(layout.shownTab() == QStringLiteral("bibles"));
+    CHECK(layout.tabOrder() == QStringList{"live", "songs"});
+    CHECK(layout.hiddenTabs() == QStringList{"audio"});
+    CHECK(layout.tabsShown() == 4);
+    CHECK(layout.galleryColumns() == 3);
+
+    layout.setShownTab(QStringLiteral("images"));
+    layout.setTabOrder({"videos", "bibles"});
+    layout.setHiddenTabs({"browser"});
+    layout.setTabsShown(5);
+    layout.setGalleryColumns(2);
+    CHECK(settings.value(tab).toString() == QStringLiteral("images"));
+    CHECK(settings.value(order).toStringList() == QStringList{"videos", "bibles"});
+    CHECK(settings.value(hidden).toStringList() == QStringList{"browser"});
+    CHECK(settings.value(shown).toInt() == 5);
+    CHECK(settings.value(columns_kept).toInt() == 2);
+    for (const auto& name : {tab, order, hidden, shown, columns_kept}) {
+        settings.remove(name);
+    }
 }
 
 TEST_CASE("The Controller's size slider sets how many images stand side by side",
@@ -145,7 +182,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     seventhslide::test::activate(window);
-    auto* layout = facade.controllerLayout();
+    auto* layout = facade.operatorLayout();
 
     // Nothing live: no gallery to size.
     CHECK(shown_named(window->contentItem(), QStringLiteral("gallerySize")).empty());

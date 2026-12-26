@@ -37,11 +37,11 @@ Item {
                                               imageBrowser, audioBrowser, browserTab, liveTab]
     /// How many tabs the strip shows at once at most, as Settings left it; the
     /// rest are behind its arrow.
-    readonly property int stripTabCount: root.session.libraryTabLayout.tabsShown
+    readonly property int stripTabCount: root.session.operatorLayout.tabsShown
     readonly property LibraryTab activeTab: root.tabs[root.tabIndex] ?? songsTab
     /// The tabs on the strip, in order, as Settings left them on this computer.
     readonly property list<string> shownTabIds:
-        LibraryTabs.shown(root.session.libraryTabLayout.tabOrder, root.session.libraryTabLayout.hiddenTabs)
+        LibraryTabs.shown(root.session.operatorLayout.tabOrder, root.session.operatorLayout.hiddenTabs)
 
     /// The index of the tab ``id`` names; Songs for one there is not.
     function tabIndexOf(id) {
@@ -51,7 +51,7 @@ Item {
     // The tab showing when the app last closed, on this computer; the strip's
     // first if that one is hidden now.
     Component.onCompleted: {
-        const id = root.session.libraryTabLayout.shownTab
+        const id = root.session.operatorLayout.shownTab
         const idx = root.tabIndexOf(root.shownTabIds.indexOf(id) >= 0 ? id : root.shownTabIds[0])
         if (idx !== root.tabIndex) {
             root.tabIndex = idx
@@ -92,7 +92,7 @@ Item {
         root.clearFieldFocus()
         root.activeTab.leave()
         root.tabIndex = idx
-        root.session.libraryTabLayout.shownTab = root.activeTab.tabId
+        root.session.operatorLayout.shownTab = root.activeTab.tabId
         root.clearSelection()
         root.activeTab.enter()
         root.syncSearchField()

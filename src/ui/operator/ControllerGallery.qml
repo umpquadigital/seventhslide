@@ -22,7 +22,7 @@ GridView {
     readonly property int layoutW: width - gap
     /// How many stand side by side: those asked for, or as many as fit.
     readonly property int columnCount:
-        Math.min(galleryView.well.session.controllerLayout.galleryColumns, galleryView.mostColumns)
+        Math.min(galleryView.well.session.operatorLayout.galleryColumns, galleryView.mostColumns)
         || galleryView.fittingColumns
     /// The most this one shows: up to 8, while each is at least
     /// shortestThumb tall, and never fewer than fit. A count asked for in a

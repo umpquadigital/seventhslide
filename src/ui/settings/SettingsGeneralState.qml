@@ -89,7 +89,7 @@ QtObject {
 
     /// Whether the Library tabs differ from what the panel has.
     function tabsChanged() {
-        const layout = state.session.libraryTabLayout
+        const layout = state.session.operatorLayout
         const stored = LibraryTabs.arranged(layout.tabOrder)
         return JSON.stringify([state.tabOrder, state.hiddenTabs, state.tabsShown])
             !== JSON.stringify([stored, LibraryTabs.hidden(layout.hiddenTabs),
@@ -97,11 +97,11 @@ QtObject {
     }
 
     /// Hand the Library tabs to the panel. Not app settings: they are kept on
-    /// this computer (LibraryTabLayout).
+    /// this computer (OperatorLayout).
     function saveTabs() {
-        state.session.libraryTabLayout.tabOrder = state.tabOrder
-        state.session.libraryTabLayout.hiddenTabs = state.hiddenTabs
-        state.session.libraryTabLayout.tabsShown = state.tabsShown
+        state.session.operatorLayout.tabOrder = state.tabOrder
+        state.session.operatorLayout.hiddenTabs = state.hiddenTabs
+        state.session.operatorLayout.tabsShown = state.tabsShown
     }
 
     /// Where Listen plays: a sound device's key, empty for the system's
@@ -144,8 +144,8 @@ QtObject {
         state.autoplayVideos = !!d.autoplayVideos
         state.listenDevice = d.listenDevice || ""
         state.listenOff = !!d.listenOff
-        state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)
-        state.hiddenTabs = LibraryTabs.hidden(state.session.libraryTabLayout.hiddenTabs)
-        state.tabsShown = Math.min(state.session.libraryTabLayout.tabsShown, state.tabOrder.length)
+        state.tabOrder = LibraryTabs.arranged(state.session.operatorLayout.tabOrder)
+        state.hiddenTabs = LibraryTabs.hidden(state.session.operatorLayout.hiddenTabs)
+        state.tabsShown = Math.min(state.session.operatorLayout.tabsShown, state.tabOrder.length)
     }
 }

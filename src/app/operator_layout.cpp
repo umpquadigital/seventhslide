@@ -1,6 +1,8 @@
-#include "library_tab_layout.hpp"
+#include "operator_layout.hpp"
 
 #include <QSettings>
+
+#include <algorithm>
 
 namespace seventhslide::app {
 
@@ -10,6 +12,7 @@ const QString k_tab_setting = QStringLiteral("library/tab");
 const QString k_tab_order_setting = QStringLiteral("library/tabOrder");
 const QString k_hidden_tabs_setting = QStringLiteral("library/hiddenTabs");
 const QString k_tabs_shown_setting = QStringLiteral("library/tabsShown");
+const QString k_gallery_columns_setting = QStringLiteral("controller/galleryColumns");
 
 /// How many tabs the strip shows at once, as stored; unset or nonsense is six.
 int normalized_tabs_shown(int count)
@@ -27,16 +30,17 @@ QString normalized_tab(const QString& tab)
 
 }  // namespace
 
-LibraryTabLayout::LibraryTabLayout(QObject* parent)
+OperatorLayout::OperatorLayout(QObject* parent)
     : QObject(parent)
     , shown_tab_(normalized_tab(QSettings().value(k_tab_setting).toString()))
     , tab_order_(QSettings().value(k_tab_order_setting).toStringList())
     , hidden_tabs_(QSettings().value(k_hidden_tabs_setting).toStringList())
     , tabs_shown_(normalized_tabs_shown(QSettings().value(k_tabs_shown_setting).toInt()))
+    , gallery_columns_(std::max(0, QSettings().value(k_gallery_columns_setting).toInt()))
 {
 }
 
-void LibraryTabLayout::setShownTab(const QString& tab)
+void OperatorLayout::setShownTab(const QString& tab)
 {
     const auto next = normalized_tab(tab);
     if (shown_tab_ == next) {
@@ -47,7 +51,7 @@ void LibraryTabLayout::setShownTab(const QString& tab)
     emit shownTabChanged();
 }
 
-void LibraryTabLayout::setTabOrder(const QStringList& order)
+void OperatorLayout::setTabOrder(const QStringList& order)
 {
     if (tab_order_ == order) {
         return;
@@ -57,7 +61,7 @@ void LibraryTabLayout::setTabOrder(const QStringList& order)
     emit tabLayoutChanged();
 }
 
-void LibraryTabLayout::setHiddenTabs(const QStringList& hidden)
+void OperatorLayout::setHiddenTabs(const QStringList& hidden)
 {
     if (hidden_tabs_ == hidden) {
         return;
@@ -67,7 +71,7 @@ void LibraryTabLayout::setHiddenTabs(const QStringList& hidden)
     emit tabLayoutChanged();
 }
 
-void LibraryTabLayout::setTabsShown(int count)
+void OperatorLayout::setTabsShown(int count)
 {
     const int next = normalized_tabs_shown(count);
     if (tabs_shown_ == next) {
@@ -76,6 +80,17 @@ void LibraryTabLayout::setTabsShown(int count)
     tabs_shown_ = next;
     QSettings().setValue(k_tabs_shown_setting, tabs_shown_);
     emit tabLayoutChanged();
+}
+
+void OperatorLayout::setGalleryColumns(int count)
+{
+    const int next = std::max(0, count);
+    if (gallery_columns_ == next) {
+        return;
+    }
+    gallery_columns_ = next;
+    QSettings().setValue(k_gallery_columns_setting, gallery_columns_);
+    emit galleryColumnsChanged();
 }
 
 } // namespace seventhslide::app
