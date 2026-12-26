@@ -352,14 +352,10 @@ public:
     QImage cut(const Snapshot& snap, const PresenterCut& part)
     {
         forget_unused_cuts(snap, &part);
-        auto it = std::find_if(cuts_.begin(), cuts_.end(),
-                               [&](const CutSurface& s) { return s.cut == part; });
+        auto it = std::ranges::find(cuts_, part, &CutSurface::cut);
         if (it == cuts_.end()) {
             if (!snap.seated && cuts_.size() >= k_max_surfaces) {
-                cuts_.erase(std::min_element(cuts_.begin(), cuts_.end(),
-                                             [](const CutSurface& a, const CutSurface& b) {
-                                                 return a.revision < b.revision;
-                                             }));
+                cuts_.erase(std::ranges::min_element(cuts_, {}, &CutSurface::revision));
             }
             cuts_.push_back(CutSurface{});
             it = std::prev(cuts_.end());
@@ -440,10 +436,7 @@ private:
             if (!snap.seated && surfaces_.size() >= k_max_surfaces) {
                 // Evict the shape composited longest ago - a destination that
                 // was resized leaves its old shape behind otherwise.
-                const auto oldest = std::min_element(
-                    surfaces_.begin(), surfaces_.end(),
-                    [](const Surface& a, const Surface& b) { return a.revision < b.revision; });
-                surfaces_.erase(oldest);
+                surfaces_.erase(std::ranges::min_element(surfaces_, {}, &Surface::revision));
             }
             surfaces_.push_back(Surface{});
             it = std::prev(surfaces_.end());
@@ -746,8 +739,7 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
     layers_.clear();
     bool changed = false;
     for (auto& [key, layer_frame] : split_layers(frame)) {
-        auto it = std::find_if(previous.begin(), previous.end(),
-                               [&key](const Layer& l) { return l.key == key; });
+        auto it = std::ranges::find(previous, key, &Layer::key);
         Layer layer;
         if (it != previous.end() && !kept[static_cast<std::size_t>(it - previous.begin())]) {
             kept[static_cast<std::size_t>(it - previous.begin())] = true;

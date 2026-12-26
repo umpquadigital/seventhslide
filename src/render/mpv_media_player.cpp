@@ -647,14 +647,11 @@ struct MpvMediaPlayer::Impl {
     /// place can still change. Null once the load has gone.
     [[nodiscard]] Request* waiting_start()
     {
-        const auto load = std::ranges::find_if(
-            requests, [this](const Request& r) { return r.id == load_request; });
+        const auto load = std::ranges::find(requests, load_request, &Request::id);
         if (load == requests.end()) {
             return nullptr;
         }
-        const auto start = std::find_if(requests.begin(), load, [](const Request& r) {
-            return r.property == "start";
-        });
+        const auto start = std::ranges::find(requests.begin(), load, "start", &Request::property);
         if (start != load) {
             return &*start;
         }
