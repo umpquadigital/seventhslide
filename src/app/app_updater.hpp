@@ -91,9 +91,7 @@ class AppUpdater : public QObject {
     /// The newer release's version and its page.
     Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY changed)
     Q_PROPERTY(QString releaseUrl READ releaseUrl NOTIFY changed)
-    /// Its notes, in blocks of plain text: ``kind`` (heading, item,
-    /// paragraph or code), ``text``, a list item's ``marker`` (a bullet or
-    /// its number) and ``depth`` (how far it is nested).
+    /// Its notes (``notes_list``, release_notes.hpp).
     Q_PROPERTY(QVariantList notes READ notes NOTIFY changed)
     /// The newer release has this build's own file, with a digest to check
     /// it against, so the app can download and install it.

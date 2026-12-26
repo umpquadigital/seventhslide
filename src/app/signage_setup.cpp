@@ -190,7 +190,6 @@ std::optional<library::LibraryMix> SignageSetup::mix()
     if (!here && levels == library::LibraryMix{}) {
         return std::nullopt;
     }
-    // The program's levels and mutes, and this computer's Listen.
     auto out = levels;
     if (here) {
         for (const auto& [id, strip] : here->stacks) {

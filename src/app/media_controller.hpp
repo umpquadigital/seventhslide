@@ -277,8 +277,7 @@ public:
     /// token. Does not rebuild
     /// browsers; the caller does that with ``refresh`` after the new root is set.
     void on_library_switched();
-    /// Drop queued thumbnail jobs (MediaThumbWarmer::cancel). Call before the
-    /// media folder they write into goes away.
+    /// ``MediaThumbWarmer::cancel``.
     void cancel_thumb_warmers();
     /// Whether thumbnails are still being made in a library that has closed.
     [[nodiscard]] bool thumbs_ending() const { return warmer_.ending(); }

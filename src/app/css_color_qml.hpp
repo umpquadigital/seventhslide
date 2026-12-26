@@ -20,8 +20,7 @@ class CssColor : public QObject {
 public:
     using QObject::QObject;
 
-    /// ``#rrggbb``, or ``#aarrggbb`` when the color is translucent.
-    /// Empty when ``css`` is not a color.
+    /// ``render::css_color_hex``.
     Q_INVOKABLE QString canonical(const QString& css) const;
 };
 

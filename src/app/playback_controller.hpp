@@ -122,11 +122,9 @@ public:
     /// theme's background video is ``sync_background_video``'s, from the
     /// frames the outputs are given.
     void sync_backends();
-    /// Play the background video the first of ``frames`` shows (a theme's),
-    /// or stop the one playing when none does. It plays beside a content video
-    /// for an output with something else on top: a video's own frame has a plain
-    /// background. Takes the frames composed for the outputs, so nothing is
-    /// composed only to find it.
+    /// Play a theme's background video, or stop it (``BackgroundVideo::sync``).
+    /// Takes the frames composed for the outputs, so none is composed only to
+    /// find the video.
     void sync_background_video(const std::vector<scene::SharedSceneFrame>& frames);
     /// The video objects' latest pictures, by ``scene::video_object_key``.
     [[nodiscard]] const render::SourceFrames& object_frames() const noexcept

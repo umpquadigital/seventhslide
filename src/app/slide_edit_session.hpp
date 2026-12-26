@@ -503,7 +503,7 @@ public:
     Q_INVOKABLE QString set(const QString& object_id, int order, const QString& field,
                             const QVariant& value);
     Q_INVOKABLE QString remove(const QString& object_id, int order);
-    /// The animation at ``from`` in the slide's order, to ``to``.
+    /// ``freeform::Editor::move_animation``.
     Q_INVOKABLE QString move(int from, int to);
 
     /// Play the current slide as the output would: it comes in, then each
@@ -548,8 +548,7 @@ public:
     Q_INVOKABLE QString sanitize(const QString& raw) const;
     /// A name no field has yet: ``field-1``, else the next number free.
     Q_INVOKABLE QString freshName() const;
-    /// The token that shows field ``name``: ``{name}``, or with ``hide``
-    /// ``{-name}``, which hides its line while the field is empty.
+    /// ``freeform::field_token``.
     Q_INVOKABLE [[nodiscard]] static QString tokenFor(const QString& name, bool hide = false);
     /// The tokens for the verse playing (``parse::k_section_tokens``), each
     /// ``{name, example}``. The examples are for verse 1 with verse 2 next.
