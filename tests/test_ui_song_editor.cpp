@@ -494,6 +494,49 @@ TEST_CASE("Looking through a song in the song editor changes none of its words",
     ui.check_no_warnings();
 }
 
+// However quickly verses are typed into and picked, each keeps its own words
+// and what was typed in it.
+TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto id = insert_song(facade, "Quick",
+                                "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Verse:3]---\nThree",
+                                "v1 v2 v3");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    QQuickItem* words = focused_words(dialog, state);
+    const auto pick = [&](int verse) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, verse)));
+    };
+    // Typed as soon as the verse's own words show, with no wait for more.
+    const auto type_in = [&](const QString& own, const QString& typed) {
+        auto* document = words->property("textDocument").value<QQuickTextDocument*>()->textDocument();
+        for (int turn = 0; turn < 50 && document->toPlainText() != own; ++turn) {
+            QCoreApplication::sendPostedEvents();
+        }
+        REQUIRE(document->toPlainText() == own);
+        type_text(ui.window(), typed);
+    };
+    type_text(ui.window(), QStringLiteral("ab"));
+    pick(1);
+    type_in(QStringLiteral("Two"), QStringLiteral("cd"));
+    // Three picked with no turn between: the last one loads.
+    pick(2);
+    pick(0);
+    pick(2);
+    type_in(QStringLiteral("Three"), QStringLiteral("e"));
+    pick(0);
+    type_in(QStringLiteral("abOne"), QStringLiteral("f"));
+    REQUIRE(QMetaObject::invokeMethod(state, "setSelectedVerseNumber", Q_ARG(QVariant, 2)));
+    type_text(ui.window(), QStringLiteral("g"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
+          == QStringLiteral("---[Verse:2]---\nfgabOne\n\n---[Verse:1]---\ncdTwo\n\n---[Verse:3]---\neThree\n"));
+    ui.check_no_warnings();
+}
+
 // A slide break is one thing to the keys: Backspace just after it, and
 // Backspace or Delete on it, take it out whole, and a letter typed on it goes
 // after it.

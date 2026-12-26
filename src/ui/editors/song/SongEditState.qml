@@ -110,7 +110,6 @@ QtObject {
     /// for the chord's label; later lines get theirs from ``VerseEditor.applySpacing``.
     readonly property bool draftFirstLineHasChord: SongText.firstLineHasChord(state.draftContent)
     property bool verseEditorLoading: false
-    property int verseEditorEpoch: 0
     readonly property bool hasVerseSelection: state.selectedVerse >= 0
                                               && state.selectedVerse < state.verses.length
     readonly property int selectedTypeIndex: state.hasVerseSelection
@@ -219,7 +218,6 @@ QtObject {
         state.itemShow = library ? null : state.show
         state.openUid = data.uid || ""
         state.verseEditorLoading = true
-        state.verseEditorEpoch += 1
         state.titleText = data.title || ""
         state.rawLyrics = data.lyrics || ""
         state.rawOrder = data.verseOrder || ""
