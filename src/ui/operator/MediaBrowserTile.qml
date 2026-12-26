@@ -51,25 +51,6 @@ Item {
                       ? Style.listAccentSel
                       : (tileHover.containsMouse ? Style.listAccentHover : "transparent")
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 2
-            z: 5
-            visible: tile.browser.insertMarkerFor(tile.kind, tile.entryId, "before")
-            color: Style.accent
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 2
-            z: 5
-            visible: tile.browser.insertMarkerFor(tile.kind, tile.entryId, "after")
-            color: Style.accent
-        }
-
         Column {
             anchors.fill: parent
             anchors.leftMargin: tile.inset

@@ -5,7 +5,8 @@ import SeventhSlide
 // library row's press (LibraryRowPress) whose drag moves the entries
 // selected among the browser's folders, or carries them to the service or a
 // stack's tab; a double-click opens or plays it. The ".." row selects only
-// itself and is not dragged.
+// itself and is not dragged. It also draws the line on the side of the entry
+// where a drag would land.
 LibraryRowPress {
     id: area
     /// Typed as the layer MediaBrowser is built on, since MediaBrowser makes
@@ -34,5 +35,17 @@ LibraryRowPress {
     }
     onActivated: function (live) {
         area.browser.activateEntry(area.kind, area.entryId, area.filename, live)
+    }
+
+    // Where entries dragged beside this one would land: above it or below it.
+    Rectangle {
+        readonly property bool below: area.browser.insertMarkerFor(area.kind, area.entryId, "after")
+        objectName: "mediaDropLine"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: below ? parent.height - height : 0
+        height: 2
+        visible: below || area.browser.insertMarkerFor(area.kind, area.entryId, "before")
+        color: Style.accent
     }
 }

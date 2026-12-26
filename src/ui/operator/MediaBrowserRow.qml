@@ -32,25 +32,6 @@ Item {
         border.width: row.dropHere ? 1 : 0
         border.color: row.dropHere ? Style.listAccentSel : "transparent"
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 2
-            z: 5
-            visible: rowWrap.browser.insertMarkerFor(rowWrap.kind, rowWrap.entryId, "before")
-            color: Style.accent
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 2
-            z: 5
-            visible: rowWrap.browser.insertMarkerFor(rowWrap.kind, rowWrap.entryId, "after")
-            color: Style.accent
-        }
-
         // 16:9 thumb / folder / parent glyph
         Rectangle {
             id: listThumbBox
@@ -109,11 +90,7 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             verticalAlignment: Text.AlignVCenter
-            text: {
-                if (rowWrap.kind === "parent")
-                    return ".."
-                return rowWrap.name
-            }
+            text: rowWrap.kind === "parent" ? ".." : rowWrap.name
             textFormat: Text.PlainText
             color: row.selected ? Style.textStrong : Style.text
             font.pixelSize: Style.fontBody
