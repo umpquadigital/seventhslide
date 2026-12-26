@@ -16,8 +16,6 @@ struct CanvasFit {
     int canvas_height = 0;
     int viewport_width = 0;
     int viewport_height = 0;
-
-    [[nodiscard]] bool operator==(const CanvasFit&) const noexcept = default;
 };
 
 /**

@@ -10,7 +10,6 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/audio/mixer_link.hpp>
 
-#include <QByteArray>
 #include <QImage>
 #include <QString>
 
@@ -121,7 +120,6 @@ private:
     std::unique_ptr<AudioPath> audio_;
     audio::MixerLink link_{*this};
 
-    QByteArray name_utf8_;  // must outlive send_create
     /// While live: sends the pictures.
     std::unique_ptr<VideoPath> pictures_;
 };
