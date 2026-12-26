@@ -29,8 +29,6 @@
 #include <fstream>
 #include <numbers>
 
-using namespace seventhslide::test::facade;
-
 using seventhslide::app::WebRenderer;
 using seventhslide::test::wait_until;
 using seventhslide::test::write_file;

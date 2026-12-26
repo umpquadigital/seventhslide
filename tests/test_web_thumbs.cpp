@@ -12,7 +12,6 @@
 
 #include <filesystem>
 
-using namespace seventhslide::test::facade;
 using seventhslide::app::WebThumbs;
 using seventhslide::model::WebPage;
 using seventhslide::test::FakeWebRenderers;

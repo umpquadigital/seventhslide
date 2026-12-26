@@ -16,8 +16,6 @@
 using seventhslide::canvas::ClockEnd;
 using seventhslide::canvas::ClockFollows;
 using seventhslide::canvas::ClockTimer;
-using seventhslide::library::TimerRun;
-using seventhslide::library::TimerRuns;
 using seventhslide::model::Timer;
 using seventhslide::model::TimerKind;
 using seventhslide::scene::ClockReading;

@@ -341,7 +341,6 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
 
 TEST_CASE("mapping an object carries every pixel size its parts hold", "[freeform][document][parts]")
 {
-    namespace cv = seventhslide::canvas;
     // A table: it holds every part that has a size, the border included.
     seventhslide::freeform::Object obj;
     obj.type = ObjectType::Table;
