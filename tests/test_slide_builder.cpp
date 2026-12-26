@@ -184,14 +184,12 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
 
 TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
 {
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    oc.song_themes = {
-        ThemeEntry{"t_big", "Big", seventhslide::test::flat_style({{"font_size", 72}, {"align", "left"}})},
-    };
-    oc.bg_themes = {
-        ThemeEntry{"b1", "BG", {{"background_color", "#112233"}}},
-    };
-    oc.category_defaults = {{"song", {{"theme", "t_big"}, {"bg", "b1"}}}};
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .song_themes = {ThemeEntry{"t_big", "Big",
+                                   seventhslide::test::flat_style({{"font_size", 72}, {"align", "left"}})}},
+        .bg_themes = {ThemeEntry{"b1", "BG", {{"background_color", "#112233"}}}},
+        .category_defaults = {{"song", {{"theme", "t_big"}, {"bg", "b1"}}}}};
 
     const auto in = song_input("---[Verse:1]---\nHello world\n", "v1", {oc});
 
@@ -406,15 +404,12 @@ TEST_CASE("A song on no output has no lines to walk", "[session]")
 
 TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
 {
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    oc.song_themes = {
-        ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
-        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})},
-    };
-    oc.bg_themes = {
-        ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
-        ThemeEntry{"b-b", "BB", {{"background_color", "#222222"}}},
-    };
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
+                        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})}},
+        .bg_themes = {ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
+                      ThemeEntry{"b-b", "BB", {{"background_color", "#222222"}}}}};
 
     auto in = song_input(
         "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the song\n",
@@ -464,15 +459,12 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
 // nothing (Previous), and leaves a theme to the service where it says Above.
 TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][theme_chips]")
 {
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    oc.song_themes = {
-        ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
-        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})},
-    };
-    oc.bg_themes = {
-        ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
-        ThemeEntry{"b-s", "BS", {{"background_color", "#333333"}}},
-    };
+    const OutputConfig oc{
+        .id = "out-main", .name = "Main",
+        .song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
+                        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})}},
+        .bg_themes = {ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
+                      ThemeEntry{"b-s", "BS", {{"background_color", "#333333"}}}}};
 
     auto in = song_input(
         "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the "

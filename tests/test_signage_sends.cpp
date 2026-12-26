@@ -36,13 +36,11 @@ constexpr auto k_church = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 Send stop_at(std::string sent_at, std::string sender = k_church)
 {
-    Send send;
-    send.uid = seventhslide::signage::new_send_uid();
-    send.library = k_library;
-    send.machine = k_machine;
-    send.sent_at = std::move(sent_at);
-    send.sender = std::move(sender);
-    return send;
+    return {.uid = seventhslide::signage::new_send_uid(),
+            .library = k_library,
+            .machine = k_machine,
+            .sent_at = std::move(sent_at),
+            .sender = std::move(sender)};
 }
 
 }  // namespace

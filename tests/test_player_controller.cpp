@@ -29,10 +29,7 @@ PlayerController controller_from_maps(const json& maps, int total_lines)
 {
     std::vector<OutputNavState> outs;
     for (auto it = maps.begin(); it != maps.end(); ++it) {
-        OutputNavState oc;
-        oc.output_id = it.key();
-        oc.line_to_slide = it->get<std::vector<int>>();
-        outs.push_back(std::move(oc));
+        outs.push_back({.output_id = it.key(), .line_to_slide = it->get<std::vector<int>>()});
     }
     PlayerController p;
     p.reset_maps(std::move(outs), total_lines);

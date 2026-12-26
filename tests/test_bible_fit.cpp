@@ -122,17 +122,17 @@ TEST_CASE("bible verse fits a theme that leaves the verse font on inherit", "[la
 {
     // A text theme stores 0 / "" for every field its author never touched: the
     // fit pass measures the verse at ``font_size`` then, as paint draws it.
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.bible_themes = {ThemeEntry{"t1", "Verse",
-                                 seventhslide::test::flat_style(
-                                     json{{"font_size", 60},
-                                          {"font_family", "Helvetica"},
-                                          {"bible_text_box_width", 900},
-                                          {"bible_text_box_height", 300},
-                                          {"bible_main_font_size", 0},
-                                          {"bible_main_font_family", ""}})}};
-    oc.category_defaults = json{{"bible", {{"theme", "t1"}}}};
+    const OutputConfig oc{
+        .name = "Main",
+        .bible_themes = {ThemeEntry{"t1", "Verse",
+                                    seventhslide::test::flat_style(
+                                        json{{"font_size", 60},
+                                             {"font_family", "Helvetica"},
+                                             {"bible_text_box_width", 900},
+                                             {"bible_text_box_height", 300},
+                                             {"bible_main_font_size", 0},
+                                             {"bible_main_font_family", ""}})}},
+        .category_defaults = json{{"bible", {{"theme", "t1"}}}}};
     // A passage with no font of its own has the song's.
     auto design = ElementSet::from_json(oc.bible_themes[0].style.at("elements"));
     REQUIRE(seventhslide::test::element_in(design.bible, "te_bible_text").object.font_family == "Helvetica");
