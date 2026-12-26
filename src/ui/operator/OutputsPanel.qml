@@ -317,19 +317,18 @@ Rectangle {
                             PreviewCtrlBtn {
                                 hint: qsTr("Freeze")
                                 icon: "freeze"
-                                active: cardShell.isFrozen
+                                toggled: cardShell.isFrozen
                                 onClicked: root.show.live.toggleOutputFreeze(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
                                 hint: qsTr("Blank")
                                 icon: "blank"
-                                active: cardShell.isBlank
+                                toggled: cardShell.isBlank
                                 onClicked: root.show.live.toggleOutputBlank(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
                                 hint: qsTr("Output settings")
                                 icon: "settings"
-                                active: false
                                 onClicked: root.outputSettingsRequested(cardShell.name)
                             }
                         }
@@ -373,16 +372,12 @@ Rectangle {
         }
     }
 
-    // Shared square control - web Feather SVGs, tinted by active state.
+    // A card's button: a small square, in its own color while it is on.
     component PreviewCtrlBtn: AppButton {
-        property bool active: false
         size: "compact"
-        implicitWidth: 24
-        implicitHeight: 22
         width: 24
         height: 22
-        toggled: active
-        toggledKind: icon === "blank" || icon === "freeze" ? icon : ""
+        toggledKind: icon
         onPressed: root.interacted()
     }
 
