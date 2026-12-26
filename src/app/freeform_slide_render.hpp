@@ -17,16 +17,18 @@
 #include <QSize>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::app {
 
-/// Lay ``doc`` out for ``outputs`` with the live session's ``theme_priority``.
-/// Only those outputs' decks are laid out.
+/// Lay ``doc`` out for ``outputs`` with the live session's ``theme_priority``
+/// and ``organization_name``. Only those outputs' decks are laid out.
 [[nodiscard]] build::SlideBuildResult build_freeform_slides(
     const freeform::Document& doc,
     const std::vector<model::OutputConfig>& outputs,
     const std::vector<std::string>& theme_priority,
+    std::string_view organization_name,
     PreviewResources& previews);
 
 /// Slide ``slide_index`` of ``rt``, whose output's canvas is ``canvas``, at

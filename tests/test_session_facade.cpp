@@ -88,6 +88,7 @@ TEST_CASE("App settings are saved and read back", "[app]")
 
     REQUIRE(facade.remote_enabled());
     REQUIRE(facade.library_show().session().ccli_licence_number() == "998877");
+    REQUIRE(facade.library_show().session().organization_name() == "Grace Church");
     REQUIRE(facade.library_show().session().theme_priority().front() == "global");
 
     cur = facade.getAppSettings();

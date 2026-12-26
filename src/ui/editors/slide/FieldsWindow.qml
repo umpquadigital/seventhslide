@@ -9,7 +9,8 @@ import SeventhSlide
 // row, which puts the field's token at the caret (its split arrow offers the
 // form that hides the line when the field is empty), and From selection,
 // which makes a field of the text selected and puts its token in its place.
-// Verse lists the tokens for the verse playing, which are not fields.
+// Verse lists the tokens for the verse playing, which are not fields; nor is
+// the organization's name, which has its own button.
 // A theme has no fields of its own: the same window lists the tokens filled in
 // as it plays, name only, with the same + column; a songbook's tokens come
 // once for each book in the library (``tune:Hymnal``).
@@ -84,7 +85,7 @@ Item {
                     name => ({ name: name, value: "" }))
     }
 
-    // The insert arrow's menu, for the row that opened it.
+    // The insert arrow's menu, for the row or the button that opened it.
     AppMenu {
         id: insertMenu
         property string forName: ""
@@ -94,6 +95,7 @@ Item {
             onTriggered: { insertMenu.close(); root.insertToken(insertMenu.forName, false) }
         }
         MenuItemRow {
+            objectName: "fieldsInsertHidden"
             label: qsTr("Insert, hiding the line when empty")
             onTriggered: { insertMenu.close(); root.insertToken(insertMenu.forName, true) }
         }
@@ -161,6 +163,21 @@ Item {
                 menuOpen: verseMenu.visible
                 enabled: root.typing
                 onClicked: verseMenu.toggle()
+            }
+            AppButton {
+                id: organizationButton
+                objectName: "fieldsOrganization"
+                size: "compact"
+                label: qsTr("Organization name")
+                splitMenu: true
+                menuOpen: insertMenu.visible && insertMenu.anchorItem === organizationButton
+                enabled: root.typing
+                onClicked: root.insertToken("organization-name", false)
+                onMenuClicked: {
+                    insertMenu.forName = "organization-name"
+                    insertMenu.anchorItem = organizationButton
+                    insertMenu.openAt()
+                }
             }
             Item { Layout.fillWidth: true }
             AppButton {

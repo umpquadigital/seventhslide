@@ -14,6 +14,7 @@
 #include "show_engine.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/editions_in.hpp>
@@ -237,6 +238,10 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     const auto made = program_of(net, net.id(), "image", "red.png", display);
     const auto& program = made.first;
     const auto output = made.second;
+    {
+        auto db = net.host.database(net.uid());
+        seventhslide::db::ConfigRepository(db).set_setting("organization_name", "Grace");
+    }
 
     const auto edition = edition_for(net, program.id, net.id());
     CHECK(send_and_wait(net, edition).empty());
@@ -264,6 +269,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     // On its screen: the picture, over the whole output.
     REQUIRE(screens.player.engine() != nullptr);
     CHECK(screens.player.engine()->anything_live());
+    CHECK(screens.player.engine()->session().organization_name() == "Grace");
     REQUIRE(seventhslide::test::wait_until(
         [&] {
             auto* window = screens.host.window(QString::fromStdString(output));

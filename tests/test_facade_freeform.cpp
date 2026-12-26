@@ -15,6 +15,9 @@
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
 
+#include <seventhslide/db/config_repository.hpp>
+#include <seventhslide/sync/changed.hpp>
+
 #include <filesystem>
 #include <memory>
 #include <utility>
@@ -790,6 +793,27 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
     CHECK(tile_fresh(again, id, url));
 }
 
+TEST_CASE("The pictures of themes and Freeform slides follow the organization's name", "[app][freeform]")
+{
+    MemoryFacade facade;
+    REQUIRE(facade.freeformLibrary()->createFreeform(QStringLiteral("Card")) >= 0);
+    const auto tile = [&facade] { return freeform_tile_url(facade, QStringLiteral("Card")); };
+    const auto save = [&facade](const QString& name) {
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), name}}).isEmpty());
+    };
+    save(QStringLiteral("Grace"));
+    const auto themes = facade.library_show().themes()->libraryRevision();
+    const auto before = tile();
+
+    save(QStringLiteral("Hope"));
+    CHECK(facade.library_show().themes()->libraryRevision() > themes);
+    CHECK(tile() != before);
+
+    const auto kept = facade.library_show().themes()->libraryRevision();
+    save(QStringLiteral("Hope"));
+    CHECK(facade.library_show().themes()->libraryRevision() == kept);
+}
+
 TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[app][freeform]")
 {
     MediaFacade facade;
@@ -1109,6 +1133,35 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     facade.slideEdit()->cancel();
 }
 
+TEST_CASE("A song or passage saved as Freeform has the organization's name its theme shows", "[app][freeform]")
+{
+    MemoryFacade facade;
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), QStringLiteral("Grace")}}).isEmpty());
+    auto& session = facade.library_show().session();
+    auto outputs = session.outputs();
+    auto design = seventhslide::test::design_of(outputs.front());
+    auto box = seventhslide::test::title_text_element("At {organization-name}");
+    box.object.id = "te_name";
+    seventhslide::test::add_element(design.song, box);
+    seventhslide::test::add_element(design.bible, box);
+    seventhslide::test::use_design(outputs.front(), design);
+    session.set_outputs(outputs);
+
+    SECTION("a song")
+    {
+        const auto song = static_cast<qint64>(insert_song(facade, "Hymn", "[V1]\nBe thou my vision"));
+        REQUIRE(facade.saveSongAsFreeform(song, QStringLiteral("Saved")).isEmpty());
+    }
+    SECTION("a passage")
+    {
+        choose_john_3(facade);
+        REQUIRE(facade.saveBibleAsFreeform(16, 16, QStringLiteral("Saved")).isEmpty());
+    }
+    const auto saved = facade.freeform_repo()->get_item(newest_freeform(facade));
+    REQUIRE(saved.has_value());
+    CHECK(saved->document.dump().find("At Grace") != std::string::npos);
+}
+
 TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][freeform][fonts]")
 {
     const seventhslide::test::TempDir dir;
@@ -1271,6 +1324,55 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
     REQUIRE(gaps.size() == 2);
     CHECK(gaps[0].toInt() == 0);
     CHECK(gaps[1].toInt() == 30);
+}
+
+TEST_CASE("The Freeform canvas shows the organization's name in a linked box", "[app][freeform]")
+{
+    MemoryFacade facade;
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), QStringLiteral("Grace")}}).isEmpty());
+    auto doc = linked_doc({"Welcome to {organization-name}"}, {0});
+    doc.decks[0].output_id = facade.library_show().session().primary_output()->id;
+    REQUIRE(facade.slideEdit()->openFreeform(store_freeform(facade, "Welcome", doc.to_json())));
+
+    const auto objects = facade.slideEdit()->objects()->canvasObjects();
+    REQUIRE(objects.size() == 1);
+    CHECK(objects.front().toMap().value(QStringLiteral("text")).toString() == QStringLiteral("Welcome to Grace"));
+
+    // Changed on another computer with the editor open, it follows. That is no
+    // edit, which would interrupt typing and stop a preview.
+    QSignalSpy edits(facade.slideEdit(), &seventhslide::app::SlideEditSession::documentChanged);
+    facade.open_library().config()->set_setting("organization_name", "Hope");
+    seventhslide::sync::Changed name;
+    name.add("app_settings", "organization_name");
+    facade.reload_after_sync(name);
+    CHECK(facade.slideEdit()->objects()->canvasObjects().front().toMap().value(QStringLiteral("text")).toString()
+          == QStringLiteral("Welcome to Hope"));
+    CHECK(edits.isEmpty());
+}
+
+TEST_CASE("Typing in a linked box counts the lines after it as the organization's name leaves room",
+          "[app][freeform]")
+{
+    MemoryFacade facade;
+    auto doc = linked_doc({"{organization-name}", "Next"}, {0, 1});
+    doc.decks[0].output_id = facade.library_show().session().primary_output()->id;
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.show_upcoming = true;
+    box.w = 600;
+    box.h = 300;
+    box.font_size = 48;
+    const auto id = store_freeform(facade, "Welcome", doc.to_json());
+    const auto upcoming = [&](const QString& name) {
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("organizationName"), name}}).isEmpty());
+        REQUIRE(facade.slideEdit()->openFreeform(id));
+        facade.slideEdit()->objects()->selectObject(QStringLiteral("t1"));
+        const auto info = facade.slideEdit()->cues()->linkedEditInfo();
+        facade.slideEdit()->cancel();
+        REQUIRE_FALSE(info.isEmpty());
+        return info.value(QStringLiteral("upcoming")).toInt();
+    };
+    CHECK(upcoming(QStringLiteral("Grace")) == 1);
+    CHECK(upcoming(QStringLiteral("Grace ").repeated(80)) == 0);
 }
 
 TEST_CASE("Slides picked in the slide editor copy and paste onto another output",

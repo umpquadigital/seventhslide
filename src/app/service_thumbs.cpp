@@ -74,6 +74,7 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::source_of(qint64 id) const
     src.output = *output;
     src.theme_priority = session_.theme_priority();
     src.ccli_licence_number = session_.ccli_licence_number();
+    src.organization_name = session_.organization_name();
     src.service_themes = theme::service_themes_from_json(service->theme_map);
     key_source(src, service->theme_map);
     return src;
@@ -105,6 +106,7 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::program_source_of(qint64 id)
     src.output = program->outputs.front();
     src.theme_priority = program->theme_priority;
     src.ccli_licence_number = session_.ccli_licence_number();
+    src.organization_name = session_.organization_name();
     key_source(src, nlohmann::json::object());
     return src;
 }
@@ -112,8 +114,9 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::program_source_of(qint64 id)
 void ServiceThumbs::key_source(Source& src, const nlohmann::json& theme_map) const
 {
     // The key covers what the picture is drawn from: the output's whole
-    // saved config, the theme priority, the licence line, the service's
-    // themes and its rows; and the themes themselves, by their revision.
+    // saved config, the theme priority, the licence line, the organization's
+    // name, the service's themes and its rows; and the themes themselves, by
+    // their revision.
     QCryptographicHash hash(QCryptographicHash::Sha1);
     const auto add = [&hash](const std::string& text) {
         hash.addData(QByteArray::fromStdString(text));
@@ -124,6 +127,7 @@ void ServiceThumbs::key_source(Source& src, const nlohmann::json& theme_map) con
         add(name);
     }
     add(src.ccli_licence_number);
+    add(src.organization_name);
     add(theme_map.dump());
     for (const auto& row : src.rows) {
         add(row.item_type);
@@ -207,7 +211,8 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
                     previews = &previews_]() -> std::optional<render::StillPaint> {
             const std::vector<model::OutputConfig> outputs{src.output};
             const session::StackBuildContext ctx{previews->measurer(), outputs, src.theme_priority,
-                                                 src.ccli_licence_number, src.service_themes};
+                                                 src.ccli_licence_number, src.organization_name,
+                                                 src.service_themes};
             for (const auto& row : src.rows) {
                 auto frame = session::first_still_frame(row, ctx, src.output.id);
                 if (!frame) {

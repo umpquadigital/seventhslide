@@ -377,9 +377,9 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
     // The stack's own, step by step, as the session reads it.
     const auto check_stack = [&] {
         const auto frames = stack.scene_frames(
-            {measurer, session.outputs_on(), {}, {}, seventhslide::theme::OutputThemeMap{}});
+            {measurer, session.outputs_on(), {}, {}, {}, seventhslide::theme::OutputThemeMap{}});
         const auto timings = stack.change_timing(
-            {measurer, session.outputs_on(), {}, {}, seventhslide::theme::OutputThemeMap{}});
+            {measurer, session.outputs_on(), {}, {}, {}, seventhslide::theme::OutputThemeMap{}});
         REQUIRE(frames.size() == timings.size());
         for (std::size_t i = 0; i < frames.size(); ++i) {
             CHECK(timings[i].output_id == frames[i].output_id);

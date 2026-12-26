@@ -1679,7 +1679,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     auto front = band("te_front", 30, "#0000ff");
     front.object.transition = {TransitionType::Fade, 1000};
     th::add_element(design.image, front);
-    auto place = th::title_text_element("{media-title} {slide-num}/{slide-count}");
+    auto place = th::title_text_element("{organization-name}: {media-title} {slide-num}/{slide-count}");
     place.object.id = "te_place";
     place.object.z = 40;
     th::add_element(design.image, place);
@@ -1693,7 +1693,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     th::set_look(in.outputs[1], {{"transitions", th::every_transition({TransitionType::Push, 400})}});
 
     const auto built = build_slides(in, measurer);
-    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter",
+    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter", "Grace",
                                             {{.filename = "a.png", .display_name = "Lilies"},
                                              {.filename = "b.png", .display_name = {}}});
     CHECK(doc.name == "Easter");
@@ -1733,7 +1733,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     const auto& next = doc.decks[0].slides[1];
     REQUIRE(next.objects.size() == main.objects.size() + 1);
     CHECK(next.objects.back().text.find("Later") != std::string::npos);
-    CHECK(main.objects.back().text.find("Lilies 1/2") != std::string::npos);
+    CHECK(main.objects.back().text.find("Grace: Lilies 1/2") != std::string::npos);
     CHECK(next.objects[main.objects.size() - 1].text.find("b.png 2/2") != std::string::npos);
     for (std::size_t i = 0; i < main.objects.size(); ++i) {
         INFO(i);
@@ -1774,7 +1774,7 @@ TEST_CASE("document_from_pictures keeps only a theme text's message token live",
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
-    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter",
+    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter", "Grace",
                                             {{.filename = "a.png", .display_name = {}}});
     REQUIRE(doc.decks.size() == 1);
     REQUIRE(doc.decks[0].slides.size() == 1);

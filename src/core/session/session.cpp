@@ -26,6 +26,7 @@ StackBuildContext Session::build_context() const
         outputs_on(),
         theme_priority_,
         ccli_licence_number_,
+        organization_name_,
         service_themes_,
         message_,
     };
@@ -291,6 +292,15 @@ void Session::set_ccli_licence_number(std::string number)
     }
     ccli_licence_number_ = std::move(number);
     // Its values are read when a song is built (``StackRuntime::sync_values``).
+    rebuild();
+}
+
+void Session::set_organization_name(std::string name)
+{
+    if (name == organization_name_) {
+        return;
+    }
+    organization_name_ = std::move(name);
     rebuild();
 }
 

@@ -646,6 +646,17 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     CHECK(tile() != drawn);
     CHECK(told() == std::vector<int>{0, 0, 0, 0, 1, 0});
 
+    // The organization's name, which a tile may show: the same, built once.
+    const QString unnamed = tile();
+    config->set_setting(seventhslide::model::k_setting_organization_name, "Grace");
+    seventhslide::sync::Changed name;
+    name.add("app_settings", seventhslide::model::k_setting_organization_name);
+    const auto before_name = facade.freeformLibrary()->browser_builds();
+    facade.reload_after_sync(name);
+    CHECK(facade.freeformLibrary()->browser_builds() == before_name + 1);
+    CHECK(tile() != unnamed);
+    CHECK(facade.library_show().session().organization_name() == "Grace");
+
     // A setting and a Freeform item together: the tiles are still built once.
     seventhslide::sync::Changed both;
     both.add("app_settings", "ccli_licence_number");

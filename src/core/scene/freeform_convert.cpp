@@ -3,6 +3,7 @@
 #include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/freeform/background_copy.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
@@ -626,6 +627,7 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
                                           const std::vector<model::OutputConfig>& outputs,
                                           layout::ITextMeasurer& measurer,
                                           std::string name,
+                                          std::string_view organization_name,
                                           const std::vector<model::MediaFile>& pictures)
 {
     freeform::Document doc;
@@ -651,7 +653,9 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
         for (std::size_t i = 0; i < pictures.size(); ++i) {
             req.extras.image = SceneImageMedia{.index = static_cast<int>(i),
                                                .count = static_cast<int>(pictures.size())};
-            req.extras.values = {{"media-title", pictures[i].title()}};
+            req.extras.values = {{"media-title", pictures[i].title()},
+                                 {std::string(layout::k_organization_token),
+                                  std::string(organization_name)}};
             const auto frame = build_scene_frame(req);
             freeform::Slide slide;
             slide.id = freeform::alloc_id(doc, 's');

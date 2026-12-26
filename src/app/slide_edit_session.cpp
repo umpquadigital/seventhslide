@@ -14,6 +14,7 @@
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -518,6 +519,16 @@ void SlideEditSession::on_theme_library_changed()
     }
     slides_->reload();
     slides_->mark_preview_dirty();
+    // Cue-linked boxes on the canvas show the organization's name. The document
+    // is as it was, so typing and a preview playing go on.
+    objects_->rebuild_canvas();
+}
+
+freeform::Document SlideEditSession::document_to_lay_out() const
+{
+    auto doc = freeform_.document();
+    freeform::set_organization_name(doc, session_->organization_name());
+    return doc;
 }
 
 std::string SlideEditSession::output_id_for(const QString& name) const

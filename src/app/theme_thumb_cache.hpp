@@ -35,6 +35,7 @@ struct ThemeThumbView {
     int canvas_width = 0;
     int canvas_height = 0;
     std::string_view output_name;
+    std::string_view organization_name;
     /// The size it is painted at.
     QSize size;
     /// Painted over the transparency checkerboard (a gallery thumb), or on

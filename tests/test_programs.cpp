@@ -12,6 +12,7 @@
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -437,6 +438,17 @@ TEST_CASE("A program changed or deleted on another computer is shown as it is no
     CHECK(output_names(facade.shown_show().session().outputs())
           == std::vector<std::string>{"Main", "Window"});
     CHECK(facade.openProgramName() == QStringLiteral("Front lobby"));
+
+    // The library's organization name, which the program's slides and the
+    // pictures of its themes show.
+    REQUIRE(facade.open_library().config() != nullptr);
+    facade.open_library().config()->set_setting(seventhslide::model::k_setting_organization_name, "Grace");
+    QSignalSpy redrawn(facade.shown_show().themes(), &seventhslide::app::ThemeController::libraryChanged);
+    seventhslide::sync::Changed name;
+    name.add("app_settings", seventhslide::model::k_setting_organization_name);
+    facade.reload_after_sync(name);
+    CHECK(facade.shown_show().session().organization_name() == "Grace");
+    CHECK(redrawn.count() == 1);
 
     // Deleted there, with the library's settings changed in the same sync:
     // it closes here, before anything reads it.

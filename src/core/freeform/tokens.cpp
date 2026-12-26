@@ -2,6 +2,7 @@
 
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/layout/overlays.hpp"
+#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -151,7 +152,15 @@ bool is_section_token(const Document& doc, std::string_view name)
 bool is_live_token(const Document& doc, std::string_view name)
 {
     return is_section_token(doc, name)
-           || (name == layout::k_message_token && !doc.fields.contains(std::string(name)));
+           || ((name == layout::k_message_token || name == layout::k_organization_token)
+               && !doc.fields.contains(std::string(name)));
+}
+
+void set_organization_name(Document& doc, std::string_view name)
+{
+    // Not over a field of the document's own. A field is markup; the name is
+    // plain text.
+    doc.fields.try_emplace(std::string(layout::k_organization_token), model::escape_markup_text(name));
 }
 
 bool uses_section_tokens(const Document& doc, const Object& obj)

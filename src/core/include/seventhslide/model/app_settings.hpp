@@ -18,8 +18,8 @@
 
 namespace seventhslide::model {
 
-/// The church's or organization's name. Nothing shows it yet; it is kept for
-/// the slide editors to insert.
+/// The church's or organization's name, which themes and Freeform slides show
+/// where they have ``layout::k_organization_token``.
 inline constexpr std::string_view k_setting_organization_name = "organization_name";
 inline constexpr std::string_view k_setting_ccli_licence = "ccli_licence_number";
 inline constexpr std::string_view k_setting_theme_priority = "theme_priority";

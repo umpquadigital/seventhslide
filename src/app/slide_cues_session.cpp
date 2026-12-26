@@ -149,8 +149,8 @@ QVariantMap SlideCuesSession::linkedEditInfo() const
         return {};
     }
     const auto& doc = editor.document();
-    const auto edit =
-        freeform::linked_edit(doc, *deck, editor.slide_index(), *obj, owner_.previews_.measurer());
+    const auto edit = freeform::linked_edit(owner_.document_to_lay_out(), *deck, editor.slide_index(),
+                                            *obj, owner_.previews_.measurer());
     if (edit.owned <= 0) {
         return {};
     }

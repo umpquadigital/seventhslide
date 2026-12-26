@@ -1155,11 +1155,11 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     // Laid out and painted by whoever finishes the job, from copies.
     PreviewJob job{
         .lay_out = [draft = draft_shared, context, width = cw, height = ch, name = oc->name,
-                    paint_size, pictures, checkerboard,
-                    previews = &previews_]() -> std::optional<render::StillPaint> {
+                    organization = library_.settings().organization_name, paint_size, pictures,
+                    checkerboard, previews = &previews_]() -> std::optional<render::StillPaint> {
             render::StillPaint still = still_of(
                 scene::build_theme_draft_frame(*draft, context, previews->measurer(), width,
-                                               height, name),
+                                               height, name, false, {}, organization),
                 paint_size, checkerboard, *previews);
             if (!checkerboard) {
                 // A look is over the default fill, as an output shows where
@@ -1190,8 +1190,9 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
         // shown as read back from the disk whenever it is there, so it looks
         // the same painted now as read back later, or by another view asking
         // at the same moment; painted, only when it could not be kept.
-        job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name, root,
-                     want, paint_size, checkerboard, families = std::move(families),
+        job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name,
+                     organization = library_.settings().organization_name, root, want,
+                     paint_size, checkerboard, families = std::move(families),
                      fonts_key = fonts.key, previews = &previews_, cache = preview_cache_,
                      generation](const std::function<QImage()>& paint) {
             const auto thumb_path = theme_thumb_path(
@@ -1201,6 +1202,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
                                                     .canvas_width = width,
                                                     .canvas_height = height,
                                                     .output_name = name,
+                                                    .organization_name = organization,
                                                     .size = paint_size,
                                                     .checkerboard = checkerboard,
                                                     .fonts = fonts_key},

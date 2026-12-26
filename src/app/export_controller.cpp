@@ -159,6 +159,7 @@ struct StillsJob {
     std::size_t lead_only = 0;
     std::vector<std::string> theme_priority;
     std::string ccli_licence_number;
+    std::string organization_name;
     theme::OutputThemeMap service_themes;
     std::vector<StillEntry> entries;
     fs::path file;
@@ -179,7 +180,8 @@ struct LaidOut {
 {
     ExportOutcome out;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
-                                         job.ccli_licence_number, job.service_themes};
+                                         job.ccli_licence_number, job.organization_name,
+                                         job.service_themes};
 
     // Lay everything out first, so the painting knows how much there is.
     std::vector<LaidOut> laid;
@@ -347,6 +349,7 @@ struct LaidOut {
     }
     job.theme_priority = session.theme_priority();
     job.ccli_licence_number = session.ccli_licence_number();
+    job.organization_name = session.organization_name();
     QString why;
     const auto path = archive_path(file, ".zip", {".zip"}, why);
     if (!path) {
@@ -1148,6 +1151,7 @@ void fill_header(BundleJob& job, const session::Session& session, db::Database& 
     job.outputs = session.outputs();
     job.theme_priority = session.theme_priority();
     job.ccli_licence_number = session.ccli_licence_number();
+    job.organization_name = session.organization_name();
     job.source.made_by = "SeventhSlide " + std::string(version_string());
     job.source.made_at = sync::now_utc();
     job.source.source_library = db::library_uid(db);

@@ -69,6 +69,7 @@ enum class DraftContext {
  * thumbnail: a picture element with no picture yet gets a stand-in so it can
  * be seen and picked, and ``suppress_id`` leaves out the one element the
  * designer is drawing itself (the box whose text is being typed).
+ * ``organization_name`` fills its token on a gallery thumbnail.
  */
 [[nodiscard]] SceneFrame build_theme_draft_frame(
     const nlohmann::json& style,
@@ -78,7 +79,8 @@ enum class DraftContext {
     int canvas_height = geom::k_reference_canvas.height,
     std::string_view output_name = "preview",
     bool designer_stage = false,
-    std::string_view suppress_id = {});
+    std::string_view suppress_id = {},
+    std::string_view organization_name = {});
 
 
 /// A draft frame in three layers, for a drag on the designer stage: what

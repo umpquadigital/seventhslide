@@ -105,6 +105,8 @@ public:
     {
         return ccli_licence_number_;
     }
+    void set_organization_name(std::string name);
+    [[nodiscard]] const std::string& organization_name() const noexcept { return organization_name_; }
     /// The stage message (``SceneExtras::message``) from the next frame on;
     /// empty takes it down. It is not saved, and builds nothing.
     void set_message(std::string message) { message_ = std::move(message); }
@@ -583,6 +585,7 @@ private:
     bool blank_backgrounds_ = false;
     bool autoplay_videos_ = true;
     std::string ccli_licence_number_;
+    std::string organization_name_;
     std::string message_;
 
     std::vector<model::StackDef> stack_defs_;

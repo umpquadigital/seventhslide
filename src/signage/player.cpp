@@ -183,6 +183,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     session.set_stacks(stacks.defs, stacks.type_defaults);
     session.set_theme_priority(program.theme_priority);
     session.set_ccli_licence_number(content.ccli_licence);
+    session.set_organization_name(content.organization_name);
     engine.mixer().open(&show_->setup);
     engine.follow_factories();
 

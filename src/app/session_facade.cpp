@@ -492,6 +492,7 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
 {
     auto& session = show.session();
     session.set_ccli_licence_number(open_library_.settings().ccli_licence_number);
+    session.set_organization_name(open_library_.settings().organization_name);
     session.set_theme_priority(show.engine().setup().theme_priority());
     session.set_blank_backgrounds(open_library_.settings().blank_backgrounds);
     session.set_audio_file_fades(media_->audio_file_fades());
@@ -1059,7 +1060,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         signage_machines_->refresh();
     }
     // Whatever came may be in what a machine is sent: its program, a file,
-    // a font, the CCLI number.
+    // a font, the CCLI number, the organization's name.
     signage_machines_->library_changed();
     const bool themes_changed = touched({"outputs", "app_settings", "style_profiles"});
     if (themes_changed) {
@@ -1108,8 +1109,10 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
     }
     library_console_->after_mutation(true);
     if (auto* show = other_show(); show != nullptr && changed.touches("app_settings")) {
-        // Its slides show the library's CCLI number.
+        // Its slides show the library's CCLI number and organization name, and
+        // its themes' pictures the name.
         show->session().rebuild();
+        show->themes()->library_changed();
         show->after_mutation(true);
     }
 }
@@ -1300,10 +1303,17 @@ try {
         config->save_settings(next.to_json());
 
         const bool ccli_changed = next.ccli_licence_number != settings.ccli_licence_number;
+        const bool name_changed = next.organization_name != settings.organization_name;
         const bool priority_changed = next.theme_priority != settings.theme_priority;
         const bool blank_changed = next.blank_backgrounds != settings.blank_backgrounds;
         settings = std::move(next);
-        apply_app_settings_live(ccli_changed || priority_changed || blank_changed);
+        apply_app_settings_live(ccli_changed || name_changed || priority_changed || blank_changed);
+        if (name_changed) {
+            // The pictures of themes and Freeform slides show it.
+            for (auto* show : shows()) {
+                show->themes()->library_changed();
+            }
+        }
     }
     return {};
 } catch (const std::exception& ex) {

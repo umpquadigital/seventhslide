@@ -102,6 +102,8 @@ QString SessionFacade::save_built(build::SlideBuildInput in,
 {
     in.selection.theme_priority = library_engine_->session().theme_priority();
     in.outputs = library_engine_->session().outputs();
+    opts.values.insert_or_assign(std::string(layout::k_organization_token),
+                                 open_library_.settings().organization_name);
     const auto built = build::build_slides(in, previews_.measurer());
     const auto trimmed = name.trimmed();
     opts.name = trimmed.isEmpty() ? title : trimmed.toStdString();
@@ -148,7 +150,9 @@ try {
     }
     const auto built = build::build_slides(in, previews_.measurer());
     return save_converted(scene::document_from_pictures(built, in.outputs, previews_.measurer(),
-                                                        name.trimmed().toStdString(), pictures));
+                                                        name.trimmed().toStdString(),
+                                                        open_library_.settings().organization_name,
+                                                        pictures));
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
