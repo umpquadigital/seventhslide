@@ -302,9 +302,7 @@ std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::s
     if (children == j.end() || !children->is_array()) {
         return std::nullopt;
     }
-    if (const auto axis = j.find("axis"); axis != j.end() && axis->is_string()) {
-        n.axis = axis->get<std::string>() == "column" ? Axis::Column : Axis::Row;
-    }
+    n.axis = json::str_or(j, "axis") == "column" ? Axis::Column : Axis::Row;
     for (const auto& c : *children) {
         if (auto child = read_node(c, seen)) {
             n.children.push_back(std::move(*child));
