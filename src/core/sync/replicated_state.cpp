@@ -56,7 +56,21 @@ void join_record(RecordState& into, const RecordState& other)
     for (const auto& [field, writes] : other.owners) {
         join_latest(into.owners[field], writes);
     }
-    into.deleted_by.insert(other.deleted_by.begin(), other.deleted_by.end());
+}
+
+/// ``into`` with those parts of ``other``, its delete ``id``, that it lacks.
+void join_delete(ReplicatedState& into, const FileId& id, const Delete& other)
+{
+    auto& mine = into.deletes.try_emplace(id, Delete{other.seen, other.parts, {}}).first->second;
+    for (const auto& [number, part] : other.parts_here) {
+        if (number > mine.parts || !mine.parts_here.try_emplace(number, part).second) {
+            continue;
+        }
+        for (const auto& [record, ties] : part.records) {
+            auto& named_in = into.records[record].deleted_by.try_emplace(id, number).first->second;
+            named_in = std::min(named_in, number);
+        }
+    }
 }
 
 void join_values(RecordValues& into, const RecordValues& other)
@@ -101,16 +115,6 @@ bool Delete::complete() const
     return parts_here.size() == static_cast<std::size_t>(parts);
 }
 
-const DeletePart* Delete::part_of(const RecordId& record) const
-{
-    for (const auto& [number, part] : parts_here) {
-        if (part.records.contains(record)) {
-            return &part;
-        }
-    }
-    return nullptr;
-}
-
 void join(ReplicatedState& into, const ReplicatedState& other)
 {
     const auto not_read = [&into](const RecordId& id) { return into.records.contains(id) && !into.values.contains(id); };
@@ -121,8 +125,7 @@ void join(ReplicatedState& into, const ReplicatedState& other)
     }
     join_greatest(into.absorbed, other.absorbed);
     into.greatest_counter = std::max(into.greatest_counter, other.greatest_counter);
-    // A file's context, and a content by its fingerprint, are the same
-    // wherever they are.
+    // What is here stands.
     into.contexts.insert(other.contexts.begin(), other.contexts.end());
     into.contents.insert(other.contents.begin(), other.contents.end());
     for (const auto& [machine, counts] : other.built_on) {
@@ -137,9 +140,14 @@ void join(ReplicatedState& into, const ReplicatedState& other)
         join_record(into.records[id], record);
     }
     for (const auto& [id, deleted] : other.deletes) {
-        // A delete never changes: only more of its parts come.
-        auto& mine = into.deletes.try_emplace(id, deleted).first->second;
-        mine.parts_here.insert(deleted.parts_here.begin(), deleted.parts_here.end());
+        join_delete(into, id, deleted);
+    }
+    // One that only a part not taken names is no record.
+    for (const auto& [id, record] : other.records) {
+        if (into.records.at(id) == RecordState{}) {
+            into.records.erase(id);
+            into.values.erase(id);
+        }
     }
     for (const auto& [path, digest] : other.media) {
         join_media(into.media.try_emplace(path, digest).first->second, digest);

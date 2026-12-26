@@ -1,7 +1,9 @@
 // The replicated state kept in a library's database (sync/state_storage.hpp).
 
+#include "change_samples.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
+#include "whole_state.hpp"
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/sync/file_changes.hpp"
@@ -15,6 +17,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide;
@@ -84,6 +87,40 @@ TEST_CASE("A state folded file by file is kept whole, and read again as it was",
             }
         });
         check_same(storage, storage.load(), whole);
+    }
+}
+
+TEST_CASE("What contradicts the state kept is kept as it joins, and read again so", "[db][sync][storage]")
+{
+    for (unsigned seed = 0; seed < 20; ++seed) {
+        CAPTURE(seed);
+        test::ChangeSamples samples(seed);
+        samples.uids = 3;
+        samples.machines = {"ada", "ben", "cam"};
+        auto db = test::state_library();
+        StateStorage storage(db);
+        ReplicatedState whole;
+        for (int state = 0; state < 3; ++state) {
+            // The same files' numbers, and each time something else in them.
+            ReplicatedState another;
+            for (const auto* machine : {"ada", "ben"}) {
+                std::int64_t next = 1;
+                for (auto goes = 1 + samples.below(3); goes > 0; --goes) {
+                    for (const auto& file : samples.capture({machine, next})) {
+                        join(another, changes_of(file));
+                        next = file.file.sequence + 1;
+                    }
+                }
+            }
+            // As read, with only the contexts asked for.
+            auto held = storage.load();
+            storage.fold(held, another);
+            join(whole, another);
+            drop_values_past_rescue(whole);
+            check_same(storage, storage.load(), whole);
+            check_same(storage, std::move(held), whole);
+        }
+        test::check_whole(whole);
     }
 }
 

@@ -73,7 +73,8 @@ public:
     void fold(ReplicatedState& state, const ReplicatedState& changes);
 
 private:
-    void save_records(const ReplicatedState& state, const ReplicatedState& changes);
+    void read_contexts(ReplicatedState& state, const std::set<FileId>& files);
+    void save_records(const ReplicatedState& state, const std::set<RecordId>& records);
     void save_values(const ReplicatedState& state, const std::set<RecordId>& records);
 
     db::Database& db_;

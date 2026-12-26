@@ -7,6 +7,7 @@
 #include "sent_files.hpp"
 #include "state_library.hpp"
 #include "sync_test_helpers.hpp"
+#include "whole_state.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -196,6 +197,70 @@ TEST_CASE("Files however odd show the same on every computer, and work goes on o
     CHECK(shown > 0);
     CHECK(from_first > 0);
     CHECK(from_second > 0);
+}
+
+TEST_CASE("States that contradict each other join to one that holds together", "[sync][state][hostile]")
+{
+    seventhslide::test::ensure_qt_application();
+    const int first = seventhslide::test::env_number("SEVENTHSLIDE_SEED", 1);
+    const int seeds = seventhslide::test::env_number("SEVENTHSLIDE_SEEDS", 60);
+    const auto joined = [](sync::ReplicatedState into, const sync::ReplicatedState& other) {
+        join(into, other);
+        return into;
+    };
+    for (int seed = first; seed < first + seeds; ++seed) {
+        CAPTURE(seed);
+        ChangeSamples samples(static_cast<std::uint64_t>(seed));
+        samples.uids = 3;
+        samples.machines = {"ada", "ben", "zoe"};
+        // The same files' numbers, and each time something else in them.
+        const auto made = [&] {
+            sync::ReplicatedState out;
+            for (const auto* machine : {"ada", "ben"}) {
+                for (const auto& go : sent_by(machine, samples)) {
+                    for (const auto& file : go) {
+                        join(out, changes_of(file));
+                    }
+                }
+            }
+            return out;
+        };
+        const auto a = made();
+        const auto b = made();
+        const auto c = made();
+        for (const auto& state : {joined(a, b), joined(b, a), joined(joined(a, b), c)}) {
+            seventhslide::test::check_whole(state);
+            CHECK(joined(state, a) == state);
+            CHECK(joined(state, b) == state);
+        }
+    }
+}
+
+TEST_CASE("Work goes on over files that contradict each other", "[sync][file][hostile]")
+{
+    // As a forged snapshot joined to files of its own computers' may.
+    seventhslide::test::ensure_qt_application();
+    const int first = seventhslide::test::env_number("SEVENTHSLIDE_SEED", 1);
+    const int seeds = seventhslide::test::env_number("SEVENTHSLIDE_SEEDS", 10);
+    std::size_t sent = 0;
+    for (int seed = first; seed < first + seeds; ++seed) {
+        CAPTURE(seed);
+        ChangeSamples samples(static_cast<std::uint64_t>(seed));
+        samples.uids = 3;
+        samples.machines = {"ada", "ben", "zoe"};
+        const std::vector<Sent> one{sent_by("ada", samples), sent_by("ben", samples)};
+        const std::vector<Sent> other{sent_by("ada", samples), sent_by("ben", samples)};
+        for (const auto& [before, then] : {std::pair(one, other), std::pair(other, one)}) {
+            Library here;
+            here.take_mixed(before, samples);
+            here.take_mixed(then, samples);
+            work(here.db, samples);
+            const auto done = here.send("zoe");
+            sent += done.size();
+            here.take_in(done);
+        }
+    }
+    CHECK(sent > 0);
 }
 
 TEST_CASE("Work that odd files beat is sent and shown by the others as here", "[sync][file][hostile]")
