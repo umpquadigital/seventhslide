@@ -224,8 +224,7 @@ signals:
     void timersChanged();
     /// Service ``serviceId`` was deleted.
     void serviceDeleted(qint64 serviceId);
-    /// An entry point failed and has no return value to carry the reason:
-    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    /// See entry_error.hpp.
     void errorOccurred(const QString& message);
     /// What ``importSongs`` request ``requestId`` came to.
     void songsImported(qint64 requestId, const QVariantMap& result);

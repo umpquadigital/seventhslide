@@ -178,8 +178,7 @@ signals:
     void sought();
     /// Something moved. ``rebuildModels``: rows were added or removed.
     void liveChanged(bool rebuildModels);
-    /// An entry point failed and has no return value to carry the reason:
-    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    /// See entry_error.hpp.
     void errorOccurred(const QString& message);
 
 private:
