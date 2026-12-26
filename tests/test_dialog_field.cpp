@@ -11,6 +11,7 @@
 #include <QUrl>
 
 using seventhslide::test::call;
+using seventhslide::test::text_input_in;
 using seventhslide::test::type_text;
 
 namespace {
@@ -125,20 +126,9 @@ Window {
 }
 )QML";
 
-QObject* text_input(QObject& window)
-{
-    for (QObject* o : window.findChildren<QObject*>()) {
-        if (o->inherits("QQuickTextInput")) {
-            return o;
-        }
-    }
-    FAIL("no TextInput in the window");
-    return nullptr;
-}
-
 QString typed_text(QObject& window)
 {
-    return text_input(window)->property("text").toString();
+    return text_input_in(&window)->property("text").toString();
 }
 
 struct FieldWindow {
@@ -246,7 +236,7 @@ TEST_CASE("A number field steps on from the number typed", "[ui][number-field]")
                           more->mapToScene(QPointF(more->width() / 2, more->height() / 2)).toPoint());
     };
     const auto type_over = [&](const char* text) {
-        REQUIRE(QMetaObject::invokeMethod(text_input(*w.window), "selectAll"));
+        REQUIRE(QMetaObject::invokeMethod(text_input_in(w.window), "selectAll"));
         type_text(w.window, text);
     };
     w.focus();
@@ -323,7 +313,7 @@ TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog
 {
     FieldWindow w(k_password_prompt_qml);
     call(w.field, "ask", QString());
-    QObject* input = text_input(*w.window);
+    QQuickItem* input = text_input_in(w.window);
     REQUIRE(seventhslide::test::wait_until([&] { return input->property("activeFocus").toBool(); }));
 
     type_text(w.window, "secret");
@@ -339,8 +329,7 @@ TEST_CASE("A rename shows the file's extension in the field and keeps the prompt
     QQuickWindow* window = w.window;
     QObject* prompt = w.field;
     call(prompt, "ask", QStringLiteral("a"));
-    auto* input = qobject_cast<QQuickItem*>(text_input(*window));
-    REQUIRE(input != nullptr);
+    QQuickItem* input = text_input_in(window);
     QQuickItem* field = input->parentItem();
     // The name is selected once the prompt has settled; a drawn frame is laid out.
     REQUIRE(seventhslide::test::wait_until(

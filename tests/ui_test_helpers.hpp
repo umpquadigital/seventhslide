@@ -235,6 +235,20 @@ inline QQuickItem* visible_button_under(QQuickItem* root, const QString& name)
     return nullptr;
 }
 
+/// The first visible text input under ``root``: what a field is typed in. The
+/// test fails when there is none.
+inline QQuickItem* text_input_in(QObject* root,
+                                 std::source_location at = std::source_location::current())
+{
+    for (QQuickItem* item : root->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickTextInput") && item->isVisible()) {
+            return item;
+        }
+    }
+    FAIL("no visible text input, asked for at " << at.file_name() << ':' << at.line());
+    return nullptr;
+}
+
 /// The visible view (ListView, GridView or Repeater) under ``root`` that
 /// shows ``model``; null when none does.
 inline QQuickItem* shown_view_of(QObject* root, const QObject* model)

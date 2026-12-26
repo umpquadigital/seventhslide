@@ -1610,13 +1610,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     // Enter in the folder field imports, as Import does.
     auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
     REQUIRE(folder != nullptr);
-    QQuickItem* folder_input = nullptr;
-    for (auto* item : folder->findChildren<QQuickItem*>()) {
-        if (item->inherits("QQuickTextInput")) {
-            folder_input = item;
-        }
-    }
-    REQUIRE(folder_input != nullptr);
+    QQuickItem* folder_input = seventhslide::test::text_input_in(folder);
     folder_input->forceActiveFocus();
     REQUIRE(folder_input->hasActiveFocus());
     QTest::keyClick(ui.window(), Qt::Key_Return);

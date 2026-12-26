@@ -64,6 +64,7 @@ using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::rundown_row;
+using seventhslide::test::text_input_in;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
@@ -750,14 +751,7 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     };
     open();
     CHECK(ui.window()->activeFocusItem() == dialog);
-    QQuickItem* typing = nullptr;
-    for (auto* item : dialog->findChildren<QQuickItem*>()) {
-        if (item->inherits("QQuickTextInput") && item->isVisible()) {
-            typing = item;
-            break;
-        }
-    }
-    REQUIRE(typing != nullptr);
+    QQuickItem* typing = text_input_in(dialog);
     typing->forceActiveFocus();
     REQUIRE(typing->hasActiveFocus());
     REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
@@ -1696,13 +1690,7 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
     auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
     REQUIRE(pin != nullptr);
-    QQuickItem* input = nullptr;
-    for (auto* item : pin->findChildren<QQuickItem*>()) {
-        if (item->inherits("QQuickTextInput")) {
-            input = item;
-        }
-    }
-    REQUIRE(input != nullptr);
+    QQuickItem* input = text_input_in(pin);
     input->forceActiveFocus();
     REQUIRE(input->hasActiveFocus());
     type_text(ui.window(), QStringLiteral("4321"));
