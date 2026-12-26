@@ -66,14 +66,18 @@ Item {
     }
     /// Cancel as the operator asks for it: unsaved work is not lost unasked.
     function requestCancel() {
+        // What is typed in a field lands as it is left, and counts as unsaved.
+        if (!dialog.editorDirty)
+            root.forceActiveFocus()
         if (dialog.editorDirty)
             discardConfirm.open = true
         else
             root.cancelEditor()
     }
     function saveEditor() {
-        // A drag still in hand lands first, as typing does.
+        // A drag still in hand lands first, as typing does, in a box or a field.
         stage.finishGesture()
+        root.forceActiveFocus()
         dialog.save()
     }
     /// The editing begins as the window shows and ends as it hides. Made the
@@ -222,6 +226,7 @@ Item {
                         font.pixelSize: Style.fontBody
                     }
                     DialogField {
+                        id: nameField
                         objectName: "slideEditorName"
                         Layout.preferredWidth: 220
                         text: root.edit.name
@@ -235,6 +240,7 @@ Item {
                         font.pixelSize: Style.fontBody
                     }
                     TagField {
+                        id: tagField
                         objectName: "slideEditorTags"
                         visible: dialog.isTheme
                         Layout.preferredWidth: 220
@@ -453,7 +459,7 @@ Item {
                     FooterButtons {
                         cancelName: "slideEditorCancel"
                         acceptName: "slideEditorSave"
-                        acceptEnabled: dialog.editorDirty
+                        acceptEnabled: dialog.editorDirty || nameField.typedText !== root.edit.name || tagField.typing
                         saveKeyScope: root
                         onAccepted: root.saveEditor()
                         onCanceled: root.requestCancel()
