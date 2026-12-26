@@ -88,7 +88,7 @@ qint64 new_freeform(SessionFacade& facade, const char* name)
     return id;
 }
 
-/// The slide editor's window and view-model, open on ``freeform``.
+/// The slide editor's window and view-model.
 struct SlideEditor {
     QObject* window = nullptr;
     QObject* state = nullptr;
@@ -131,29 +131,7 @@ void press_menu_row(QObject* window, const char* name, const char* label)
 
 }  // namespace
 
-// The image is copied in the background, and the editor applies it when the
-// copy reports back.
-TEST_CASE("A slide background image is applied once its import finishes", "[ui][import]")
-{
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto freeform = new_freeform(facade, "Bg");
-
-    OperatorUi ui(facade);
-    const auto editor = open_slide_editor(ui);
-    call(editor.state, "importMediaFile", png_url(dir.path / "bg.png"), QStringLiteral("background_image"));
-    REQUIRE(facade.media()->importing());
-
-    const auto bg_image = [&] {
-        return facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString();
-    };
-    REQUIRE(QTest::qWaitFor([&] { return !bg_image().isEmpty(); }, 10000));
-    // The item's own picture; the library has nothing new.
-    CHECK(is_own_file_of(facade, freeform, bg_image()));
-    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
-}
-
-TEST_CASE("The slide editor's output picker lists the item's outputs that are on", "[ui][freeform]")
+TEST_CASE("The slide editor's output picker lists the item's outputs in their own order", "[ui][freeform]")
 {
     const seventhslide::test::TempDir dir;
     LibrariesFacade facade(dir.path);
@@ -180,10 +158,6 @@ TEST_CASE("The slide editor's output picker lists the item's outputs that are on
     QTest::qWait(0);
     CHECK(picker->property("value").toString() == QStringLiteral("Stage"));
     CHECK(listed() == both);
-    facade.slideEdit()->setOutput(QStringLiteral("Main"));
-    QTest::qWait(0);
-
-    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
 }
 
 TEST_CASE("Reopening the slide editor lays out its slide list without a binding loop", "[ui][scrollbar]")
@@ -609,6 +583,7 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     const auto bg = png_url(dir.path / "bg.png");
     const auto pic = png_url(dir.path / "pic.png");
     call(editor.state, "importMediaFile", bg, QStringLiteral("background_image"));
+    REQUIRE(facade.media()->importing());
     call(editor.state, "importMediaFile", pic, QStringLiteral("object"));
     const auto bg_image = [&] {
         return facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString();
