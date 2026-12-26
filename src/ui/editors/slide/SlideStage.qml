@@ -92,6 +92,9 @@ Rectangle {
         if (!stage.dialog.textEditing)
             return
         const at = stageEdit.selectionStart
+        // The words selected go, and what was kept of the selection with them.
+        stageEdit.frozenSelStart = 0
+        stageEdit.frozenSelEnd = 0
         stageEdit.remove(at, stageEdit.selectionEnd)
         stageEdit.insert(at, text)
     }
@@ -529,8 +532,17 @@ Rectangle {
                         return
                     const keepA = stage.dialog.editSelStart
                     const keepB = stage.dialog.editSelEnd
+                    // New text puts the caret at its start. It goes back
+                    // before the words it was before, or as near as there is;
+                    // a box just opened has it at the start.
+                    const at = stageEdit.cursorPosition
+                    const after = stageEdit.getText(at, stageEdit.length)
                     stage.dialog.editHtmlSuppress = true
                     stageEdit.text = stage.dialog.editHtml
+                    const words = stageEdit.getText(0, stageEdit.length)
+                    if (at > 0)
+                        stageEdit.cursorPosition = words.endsWith(after) ? words.length - after.length
+                                                                         : Math.min(at, words.length)
                     // The caret placed afresh takes its type from the words
                     // it sits in: over empty text a TextEdit keeps the last
                     // text's, and typing would show in it.
@@ -558,10 +570,8 @@ Rectangle {
                     }
                     stage.dialog.editSelStart = stageEdit.selectionStart
                     stage.dialog.editSelEnd = stageEdit.selectionEnd
-                    if (stageEdit.selectionEnd > stageEdit.selectionStart) {
-                        stageEdit.frozenSelStart = stageEdit.selectionStart
-                        stageEdit.frozenSelEnd = stageEdit.selectionEnd
-                    }
+                    stageEdit.frozenSelStart = stageEdit.selectionStart
+                    stageEdit.frozenSelEnd = stageEdit.selectionEnd
                     stage.dialog.editSelTick = stage.dialog.editSelTick + 1
                 }
                 onTextChanged: {
