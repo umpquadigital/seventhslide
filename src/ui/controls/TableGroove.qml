@@ -7,7 +7,6 @@ import SeventhSlide
 // line of the well behind them, as the gaps between the rows are.
 Rectangle {
     implicitWidth: 1
-    Layout.preferredWidth: 1
     Layout.fillHeight: true
     color: Style.wellBg
 }
