@@ -55,12 +55,13 @@ public:
         }
     }
 
-    void draw(const QColor& colour)
+    /// A picture all of ``color``; ``full`` is its size but in a preview.
+    void draw(const QColor& color, QSize full = QSize(1280, 720))
     {
         // As NDI's preview stream is: smaller.
         QImage next = quality_ == app::LiveQuality::Preview ? QImage(640, 360, QImage::Format_RGB32)
-                                                            : QImage(1280, 720, QImage::Format_RGB32);
-        next.fill(colour);
+                                                            : QImage(full, QImage::Format_RGB32);
+        next.fill(color);
         const bool first = frame_.isNull();
         frame_ = std::move(next);
         // Found again, as the app's receivers are: not lost, then the picture.

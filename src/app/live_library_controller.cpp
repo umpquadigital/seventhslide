@@ -11,6 +11,7 @@
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/render/bmd_input.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
@@ -270,13 +271,9 @@ void LiveLibraryController::take_stills()
     // Contained in 16:9 over black.
     const auto still_of = [](const QImage& picture) {
         QImage thumb(k_thumb_w, k_thumb_h, QImage::Format_RGB32);
-        thumb.fill(Qt::black);
         QPainter p(&thumb);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        const QSize fitted = picture.size().scaled(k_thumb_w, k_thumb_h, Qt::KeepAspectRatio);
-        p.drawImage(QRect((k_thumb_w - fitted.width()) / 2, (k_thumb_h - fitted.height()) / 2,
-                          fitted.width(), fitted.height()),
-                    picture);
+        render::paint_plate(p, QRectF(thumb.rect()), &picture, "contain");
         p.end();
         return thumb;
     };
