@@ -33,6 +33,7 @@ inline constexpr std::string_view k_default_output_icon = "display";
 struct ThemeEntry {
     std::string id;
     std::string name;
+    /// Always an object.
     nlohmann::json style = nlohmann::json::object();
     std::vector<std::string> tags;
     /// When it was made (local time, ``YYYY-MM-DDTHH:MM:SS``); empty when
