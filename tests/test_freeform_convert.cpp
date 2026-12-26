@@ -1444,7 +1444,7 @@ TEST_CASE("Showing numbers on a screen without them keeps its look and takes the
                       measurer),
         "plain");
     // Words unbolded there by hand, in a box that is bold.
-    style_words(editor, measurer, "For God so loved", "For God so <u>loved</u>");
+    style_words(editor, measurer, "For God so loved", "</b>For God so <u>loved</u><b>");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(true));
     const auto line = box_of(editor, measurer).lines.at(0);

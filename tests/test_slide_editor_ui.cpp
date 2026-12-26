@@ -4026,6 +4026,29 @@ TEST_CASE("The ribbon's chord field sets the caret's chord once", "[ui][slide-ed
     CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Amazing"));
 }
 
+// Its own lines take the box's bold beside the lines to come, which are styled,
+// and are the cues' own words still.
+TEST_CASE("A bold linked box opened and closed as it was is no edit", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    auto doc = seventhslide::test::linked_doc({"Amazing grace", "How sweet"}, {0, 1});
+    auto& box = doc.decks.front().slides.front().objects.front();
+    box.bold = true;
+    box.show_upcoming = true;
+    w.open_document(doc);
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    REQUIRE(w.state->property("editUpcoming").toInt() == 1);
+    CHECK(w.flag_shown("bold"));
+    // The line to come takes it too.
+    w.state->setProperty("editSelStart", 18);
+    w.state->setProperty("editSelEnd", 18);
+    REQUIRE(w.state->property("textEditDraft").toString() == QStringLiteral("Amazing grace\nHow sweet"));
+    CHECK(w.flag_shown("bold"));
+    w.end_typing(true);
+    CHECK(w.state->property("errorText").toString().isEmpty());
+    CHECK_FALSE(w.edit()->canUndo());
+}
+
 // Superscript on a whole linked box styles the slide's own lines, one that
 // starts with chords alone among them, and leaves the words and chords alone.
 TEST_CASE("Superscript takes a linked box whose line starts with chords alone", "[ui][slide-editor][chords]")

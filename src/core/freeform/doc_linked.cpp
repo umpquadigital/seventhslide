@@ -385,11 +385,14 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     }
     const CueSpan span = *found;
     const std::string plain = markup_plain_joined(display_markup);
+    const auto painted = [flags = line_flags(obj, false)](std::string_view markup) {
+        return model::parse_editor_lines(markup, flags.bold, flags.italic, flags.underline);
+    };
     // Characters [start, end) of ``plain`` become ``cue``'s overlay, unless the
     // box draws the cue that way anyway.
     const auto keep = [&](const Cue& cue, std::size_t start, std::size_t end) {
         std::string overlay = slice_markup_plain_range(display_markup, start, end);
-        if (overlay != box_cue_markup(deck, obj, cue)) {
+        if (painted(overlay) != painted(box_cue_markup(deck, obj, cue))) {
             out[cue.id] = std::move(overlay);
         }
     };

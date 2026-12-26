@@ -300,13 +300,13 @@ TEST_CASE("The type at a place is the run's there, else the box's", "[app][canva
                          {QStringLiteral("after"), -1.0},
                          {QStringLiteral("indent"), -1.0},
                          {QStringLiteral("lineHeight"), -1.0}});
-    // At the line's end, and in the empty line.
+    // At the line's end, and in the empty line, which has the box's own flags.
     for (const int offset : {8, 9}) {
         INFO(offset);
         const auto there = at(offset);
         CHECK(there.value(QStringLiteral("size")).toInt() == 40);
-        CHECK_FALSE(there.value(QStringLiteral("bold")).toBool());
-        CHECK_FALSE(there.value(QStringLiteral("italic")).toBool());
+        CHECK(there.value(QStringLiteral("bold")).toBool() == (offset == 9));
+        CHECK(there.value(QStringLiteral("italic")).toBool() == (offset == 9));
         CHECK(there.value(QStringLiteral("color")).toString() == QStringLiteral("#123456"));
         CHECK(there.value(QStringLiteral("family")).toString() == QStringLiteral("Liberation Sans"));
     }
