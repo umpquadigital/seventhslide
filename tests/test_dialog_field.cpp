@@ -293,6 +293,38 @@ TEST_CASE("A number field steps on from the number typed", "[ui][number-field]")
     }
 }
 
+TEST_CASE("A number field tells of a number typed that it has not committed", "[ui][number-field]")
+{
+    FieldWindow w(k_number_field_qml);
+    w.field->setProperty("unit", QStringLiteral("px"));
+    const auto uncommitted = [&] { return w.field->property("uncommitted").toBool(); };
+    const auto type_over = [&](const char* text) {
+        REQUIRE(QMetaObject::invokeMethod(text_input_in(w.window), "selectAll"));
+        type_text(w.window, text);
+    };
+    w.focus();
+    REQUIRE(typed_text(*w.window) == QStringLiteral("12 px"));
+    CHECK_FALSE(uncommitted());
+    type_over("40");
+    CHECK(uncommitted());
+    CHECK(w.window->property("value").toDouble() == 12);
+    // The number it was, written another way.
+    type_over("12");
+    CHECK_FALSE(uncommitted());
+    // Not a number: leaving the field puts back the one it was.
+    type_over("x");
+    CHECK_FALSE(uncommitted());
+    type_over("40");
+    REQUIRE(QMetaObject::invokeMethod(w.field, "forceActiveFocus"));
+    CHECK(w.window->property("value").toDouble() == 40);
+    CHECK_FALSE(uncommitted());
+    // Past the limit it is held to already.
+    w.window->setProperty("value", 2000);
+    w.focus();
+    type_over("5000");
+    CHECK_FALSE(uncommitted());
+}
+
 TEST_CASE("A number field shows a change made elsewhere, even mid-edit", "[ui][number-field]")
 {
     FieldWindow w(k_number_field_qml);

@@ -59,8 +59,8 @@ Rectangle {
     property alias horizontalAlignment: input.horizontalAlignment
     /// Whether the caret is in the field.
     readonly property alias inputFocused: input.activeFocus
-    /// What the field holds as it is typed, which may not be the caller's yet.
-    readonly property alias typedText: input.text
+    /// What is typed is not the caller's ``text`` (yet).
+    readonly property bool uncommitted: input.text !== field.text
     signal edited(string value)
     signal committed(string value)
     /// Enter was pressed in the field (and not focus moved away): for a field

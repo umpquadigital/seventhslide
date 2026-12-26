@@ -4,6 +4,7 @@
 // reached the document.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "canvas_test_helpers.hpp"
@@ -3112,6 +3113,89 @@ TEST_CASE("A tag typed and not yet added is saved with its theme", "[ui][slide-e
     CHECK(themes.front().toMap().value(QStringLiteral("tags")).toStringList().contains(QStringLiteral("hymn")));
 }
 
+TEST_CASE("A value typed and not yet left is saved with its slide, or asked about", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    const auto id = w.open_freeform("Rota");
+    REQUIRE(w.objects()->insert(QStringLiteral("table")).isEmpty());
+    const auto table = w.sel("id").toString();
+    REQUIRE(w.edit()->save().isEmpty());
+    const auto reopen = [&] {
+        REQUIRE(w.edit()->openFreeform(id));
+        w.objects()->selectObject(table);
+    };
+    reopen();
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    auto* quick = w.exposed();
+    activate(quick);
+    auto* save = w.item("slideEditorSave");
+    REQUIRE_FALSE(save->isEnabled());
+
+    // A number in the sidebar, or a cell of the table.
+    const bool number = GENERATE(true, false);
+    CAPTURE(number);
+    const char* key = number ? "table_columns" : "table_cells";
+    const QString typed = number ? QStringLiteral("5") : QStringLiteral("r");
+    const QString before = number ? QStringLiteral("3") : QString();
+    QObject* field = nullptr;
+    if (number) {
+        field = w.control("sideTableColumns");
+    } else {
+        for (QQuickItem* cell : w.item("sideTableCells")->childItems()) {
+            if (cell->property("index").isValid() && cell->property("index").toInt() == 0) {
+                field = cell;
+            }
+        }
+    }
+    REQUIRE(field != nullptr);
+    const auto kept = [&] {
+        const auto value = w.sel(key);
+        return value.typeId() == QMetaType::QVariantList ? value.toList().front().toString() : value.toString();
+    };
+    REQUIRE(kept() == before);
+    const auto type_over = [&](const QString& text) {
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(quick, Qt::Key_Backspace);
+        seventhslide::test::type_text(quick, text);
+    };
+    call(field, "focusInput");
+    CHECK_FALSE(save->isEnabled());
+    type_over(typed);
+    REQUIRE(save->isEnabled());
+    // Typing alone writes nothing to undo.
+    CHECK_FALSE(w.edit()->canUndo());
+    type_over(before);
+    CHECK_FALSE(save->isEnabled());
+    type_over(typed);
+    REQUIRE(save->isEnabled());
+
+    SECTION("by the button")
+    {
+        w.press("slideEditorSave");
+        REQUIRE_FALSE(w.dialog->property("visible").toBool());
+        reopen();
+        CHECK(kept() == typed);
+    }
+    SECTION("by the key")
+    {
+        QTest::keySequence(quick, QKeySequence(QKeySequence::Save));
+        REQUIRE_FALSE(w.dialog->property("visible").toBool());
+        reopen();
+        CHECK(kept() == typed);
+    }
+    SECTION("closing asks first")
+    {
+        w.press("slideEditorCancel");
+        CHECK(w.dialog->property("visible").toBool());
+        CHECK(w.control("slideEditorDiscardConfirm")->property("open").toBool());
+        // What was typed is one step.
+        CHECK(kept() == typed);
+        REQUIRE(w.edit()->undo().isEmpty());
+        CHECK(kept() == before);
+        CHECK_FALSE(w.edit()->canUndo());
+    }
+}
+
 // What is typed in the title bar's name field gives way to the document's own
 // name when the field is left with one that is refused, or when that name changes.
 TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide-editor]")
@@ -4450,6 +4534,16 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         open();
         call(chord, "focusInput");
         QTest::keyClick(quick, 'G');
+        QTest::keyClick(quick, Qt::Key_Escape);
+        CHECK(shell->property("open").toBool());
+        CHECK(w.control("cuesDiscardConfirm")->property("open").toBool());
+    }
+    SECTION("Escape asks before a number being typed is lost")
+    {
+        REQUIRE(cues->setVerse(QStringLiteral("Verse"), 1).isEmpty());
+        open();
+        call(w.control("cuesLabelNumber"), "focusInput");
+        QTest::keyClick(quick, Qt::Key_7);
         QTest::keyClick(quick, Qt::Key_Escape);
         CHECK(shell->property("open").toBool());
         CHECK(w.control("cuesDiscardConfirm")->property("open").toBool());
