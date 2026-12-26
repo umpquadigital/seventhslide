@@ -132,6 +132,19 @@ TEST_CASE("slide rules select which slides an element paints on", "[theme][eleme
     REQUIRE_FALSE(rule_covers_slide(vis, 4, 5));
 }
 
+TEST_CASE("A stored element's slide count reads within its range", "[theme][elements][visibility]")
+{
+    const auto read = [](int count) {
+        return nlohmann::json{{"id", "te1"}, {"slide_rule", "first"}, {"slide_count", count}}
+            .get<Element>()
+            .visibility.count;
+    };
+    CHECK(read(0) == 1);
+    CHECK(read(-5) == 1);
+    CHECK(read(3) == 3);
+    CHECK(read(250) == 99);
+}
+
 TEST_CASE("visible_elements applies the slide rule and z order", "[theme][elements][visibility]")
 {
     ElementSet set;
@@ -179,6 +192,13 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     set.next_id = 4;
 
     REQUIRE(ElementSet::from_json(set.to_json()) == set);
+}
+
+TEST_CASE("An element set with no usable counter counts its ids from 1", "[theme][elements][json]")
+{
+    auto set = ElementSet::from_json({{"next_id", -7}});
+    CHECK(set.mint_id() == "te1");
+    CHECK(set.mint_id() == "te2");
 }
 
 TEST_CASE("the copyright notice paints only when the song opts in", "[theme][elements][show_when]")
