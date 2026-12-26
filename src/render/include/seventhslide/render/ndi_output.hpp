@@ -14,7 +14,6 @@
 #include <QString>
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -85,11 +84,6 @@ public:
     /// The mixer's clock thread: ``count`` interleaved stereo frames of the
     /// output's mix.
     void push(const float* frames, std::size_t count) override;
-
-    // ---- For tests ----------------------------------------------------
-    [[nodiscard]] bool alpha_enabled() const noexcept { return alpha_; }
-    /// Sound frames sent (one per channel) since the sound last started.
-    [[nodiscard]] std::uint64_t audio_frames_sent() const noexcept;
 
 protected:
     bool on_start(QSize size) override;

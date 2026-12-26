@@ -186,7 +186,6 @@ static_assert(offsetof(recv_create_v3_t, p_ndi_recv_name) == 32);
 /// marked optional is non-null once ``ndi_runtime_available()``.
 struct Api {
     bool (*initialize)() = nullptr;
-    void (*destroy)() = nullptr;
     const char* (*version)() = nullptr;
     bool (*is_supported_CPU)() = nullptr;
 

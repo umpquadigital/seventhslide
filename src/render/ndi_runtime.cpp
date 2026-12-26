@@ -6,7 +6,6 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QProcessEnvironment>
 #include <QSaveFile>
 #include <QStringList>
@@ -175,27 +174,11 @@ template <typename Fn>
 #endif
 }
 
-/// Best-effort absolute path of a loaded handle, for support logs.
-[[nodiscard]] QString resolved_path(LibHandle handle, const QString& tried)
-{
-#if defined(_WIN32)
-    wchar_t buf[MAX_PATH] = {};
-    if (::GetModuleFileNameW(handle, buf, MAX_PATH) > 0) {
-        return QString::fromWCharArray(buf);
-    }
-#else
-    Q_UNUSED(handle);
-#endif
-    const QFileInfo info(tried);
-    return info.isAbsolute() ? info.absoluteFilePath() : tried;
-}
-
 struct Runtime {
     ndi::Api api;
     bool available = false;
     bool probed = false;
     QString version;
-    QString path;
     /// What it was set up to send over as it loaded.
     NdiTransport transport = NdiTransport::Automatic;
 };
@@ -284,7 +267,6 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
         entry = resolve<std::remove_reference_t<decltype(entry)>>(handle, name);
     };
     load(api->initialize, "NDIlib_initialize");
-    load(api->destroy, "NDIlib_destroy");
     load(api->version, "NDIlib_version");
     load(api->is_supported_CPU, "NDIlib_is_supported_CPU");
     load(api->send_create, "NDIlib_send_create");
@@ -309,7 +291,7 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
     load(api->recv_free_video_v2, "NDIlib_recv_free_video_v2");
     load(api->recv_free_audio_v3, "NDIlib_recv_free_audio_v3");
 
-    return api->initialize != nullptr && api->destroy != nullptr && api->version != nullptr
+    return api->initialize != nullptr && api->version != nullptr
            && api->is_supported_CPU != nullptr && api->send_create != nullptr
            && api->send_destroy != nullptr && api->send_send_video_async_v2 != nullptr;
 }
@@ -341,7 +323,6 @@ void probe_locked()
         g_runtime.api = api;
         g_runtime.available = true;
         g_runtime.transport = transport;
-        g_runtime.path = resolved_path(handle, path);
         const char* v = api.version();
         g_runtime.version = v != nullptr ? QString::fromUtf8(v).trimmed() : QString{};
         return;
@@ -369,11 +350,6 @@ bool ndi_runtime_available()
 QString ndi_runtime_version()
 {
     return probed(&Runtime::version);
-}
-
-QString ndi_runtime_path()
-{
-    return probed(&Runtime::path);
 }
 
 QStringList ndi_runtime_candidates()

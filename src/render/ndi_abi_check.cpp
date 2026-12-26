@@ -179,7 +179,6 @@ static_assert(std::is_pointer_v<NDIlib_find_instance_t>);
 static_assert(std::is_pointer_v<NDIlib_recv_instance_t>);
 
 SAME_CALL(initialize);
-SAME_CALL(destroy);
 SAME_CALL(version);
 SAME_CALL(is_supported_CPU);
 SAME_CALL(send_create);

@@ -16,7 +16,6 @@ using seventhslide::render::ndi_api;
 using seventhslide::render::ndi_missing_message;
 using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_runtime_candidates;
-using seventhslide::render::ndi_runtime_path;
 using seventhslide::render::ndi_runtime_refresh;
 using seventhslide::render::ndi_runtime_version;
 
@@ -35,18 +34,15 @@ TEST_CASE("NDI runtime probe is safe with no runtime installed", "[render][ndi]"
         const auto* api = ndi_api();
         REQUIRE(api != nullptr);
         REQUIRE(api->initialize != nullptr);
-        REQUIRE(api->destroy != nullptr);
         REQUIRE(api->version != nullptr);
         REQUIRE(api->is_supported_CPU != nullptr);
         REQUIRE(api->send_create != nullptr);
         REQUIRE(api->send_destroy != nullptr);
         REQUIRE(api->send_send_video_async_v2 != nullptr);
         REQUIRE_FALSE(ndi_runtime_version().isEmpty());
-        REQUIRE_FALSE(ndi_runtime_path().isEmpty());
     } else {
         REQUIRE(ndi_api() == nullptr);
         REQUIRE(ndi_runtime_version().isEmpty());
-        REQUIRE(ndi_runtime_path().isEmpty());
     }
 }
 

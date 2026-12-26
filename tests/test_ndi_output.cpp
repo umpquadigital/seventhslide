@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ndi_test_receiver.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -28,6 +29,7 @@ using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_sanitize_source_name;
 using seventhslide::test::ToneEngine;
 using seventhslide::test::run_events_for;
+using seventhslide::test::wait_until;
 
 namespace {
 
@@ -129,13 +131,17 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
 
     SECTION("alpha can be toggled on a live sender")
     {
-        REQUIRE_FALSE(sink.alpha_enabled());
+        // A picture with nothing see-through is a solid key only with alpha on.
+        sink.present(seventhslide::scene::share_frame(seventhslide::test::plain_frame(
+            seventhslide::scene::SceneMode::Song, 640, 360, "#336699")));
+        run_events_for(100);
+        REQUIRE_FALSE(sink.solid_key());
         sink.set_alpha_enabled(true);
-        REQUIRE(sink.alpha_enabled());
+        REQUIRE(wait_until([&] { return sink.solid_key(); }));
         run_events_for(100);
         REQUIRE(sink.is_live());
         sink.set_alpha_enabled(false);
-        run_events_for(100);
+        REQUIRE(wait_until([&] { return !sink.solid_key(); }));
         REQUIRE(sink.is_live());
     }
 
@@ -191,7 +197,6 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     // Left and right arrive as sent, each on its own side.
     CHECK(std::abs(peak(settled, 0) - 0.5f) < 0.02f);
     CHECK(std::abs(peak(settled, 1) - 0.25f) < 0.02f);
-    CHECK(sink.audio_frames_sent() >= 48000);
 
     // The output's fader acts on what is sent: -6 dB is half.
     engine.mixer().set_strip(audio::StripKind::Output, "out",
@@ -354,5 +359,4 @@ TEST_CASE("NdiSink sends pictures only without a mixer", "[render][ndi][audio]")
     CHECK_FALSE(sink.sending_audio());
     sink.set_audio(nullptr, "out", true);
     CHECK_FALSE(sink.sending_audio());
-    CHECK(sink.audio_frames_sent() == 0);
 }
