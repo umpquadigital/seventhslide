@@ -39,117 +39,41 @@ Rectangle {
         return index >= 0 ? sorter.itemAtIndex(index) : null
     }
 
-    /// The row (its delegate) made at ``contentY``, a point in the sorter's
-    /// content, or the row whose gap below holds it; null when there is none.
-    function sorterMadeRowAt(contentY) {
+    /// The row (its delegate) at ``contentY``, a point in view: the row there,
+    /// or the one whose gap below holds it. Above the first row it is the
+    /// first, below the last the last. Null when there are no rows.
+    function sorterRowAt(contentY) {
         let i = sorter.indexAt(1, contentY)
         if (i < 0)
             i = sorter.indexAt(1, contentY - sorter.spacing)
-        return sorterPane.sorterMadeRow(i)
-    }
-
-    /// The row at ``contentY``, a point in the sorter's content: the row
-    /// there, or the one whose gap below holds it. Above the first row it is
-    /// the first, below the last the last. A made row is its delegate; one
-    /// the sorter has not made is read off the list, with its ``index``,
-    /// ``y`` and ``height`` worked out from the rows above it. Null when
-    /// there are no rows.
-    function sorterRowAt(contentY) {
-        if (sorter.count <= 0)
-            return null
-        const row = sorterPane.sorterMadeRowAt(contentY)
-        if (row)
-            return row
+        if (i >= 0)
+            return sorterPane.sorterMadeRow(i)
         const first = sorter.itemAtIndex(0)
-        if (first && contentY < first.y)
-            return first
-        const last = sorter.itemAtIndex(sorter.count - 1)
-        if (last && contentY >= last.y)
-            return last
-        const m = sorterPane.dialog.edit.slides.list
-        let y = sorter.topMargin
-        for (let i = 0; i < sorter.count; ++i) {
-            const listed = m.rowAt(i)
-            const h = sorterPane.sorterRowHeight(listed)
-            if (contentY < y + h + sorter.spacing || i === sorter.count - 1) {
-                return {
-                    index: i,
-                    kind: listed ? listed.kind : "",
-                    slideIndex: listed ? listed.slideIndex : -1,
-                    cueIndex: listed ? listed.cueIndex : -1,
-                    y: y,
-                    height: h
-                }
-            }
-            y += h + sorter.spacing
-        }
-        return null
+        return first && contentY < first.y ? first : sorter.itemAtIndex(sorter.count - 1)
     }
 
-    /// The cue whose row ends nearest ``contentY``; -1 when there are none.
-    /// Read off the rows the sorter has made: the nearest cue ending above
-    /// the point and the nearest ending below it. Only when the rows made
-    /// run out before a cue does it go through every row.
+    /// The cue whose row ends nearest ``contentY``, a point in view; -1 when
+    /// there are none.
     function sorterLastCueAt(contentY) {
-        if (sorter.count <= 0)
-            return -1
         const at = sorterPane.sorterRowAt(contentY)
-        if (at) {
-            let above = null
-            let aboveKnown = false
-            for (let i = at.index; i >= 0; --i) {
-                const row = sorter.itemAtIndex(i)
-                if (!row)
-                    break
-                if (row.kind === "cue" && row.y + row.height <= contentY) {
-                    above = row
-                    break
-                }
-                if (i === 0)
-                    aboveKnown = true
-            }
-            let below = null
-            let belowKnown = false
-            for (let i = at.index; i < sorter.count; ++i) {
-                const row = sorter.itemAtIndex(i)
-                if (!row)
-                    break
-                if (row.kind === "cue" && row.y + row.height > contentY) {
-                    below = row
-                    break
-                }
-                if (i === sorter.count - 1)
-                    belowKnown = true
-            }
-            if ((above || aboveKnown) && (below || belowKnown)) {
-                if (!above && !below)
-                    return -1
-                if (!below)
-                    return above.cueIndex
-                if (!above)
-                    return below.cueIndex
-                const up = contentY - (above.y + above.height)
-                const down = below.y + below.height - contentY
-                return up <= down ? above.cueIndex : below.cueIndex
-            }
-        }
-        const m = sorterPane.dialog.edit.slides.list
-        let y = sorter.topMargin
-        let best = -1
-        let bestDist = Number.POSITIVE_INFINITY
-        for (let i = 0; i < sorter.count; ++i) {
-            const row = m.rowAt(i)
-            y += sorterPane.sorterRowHeight(row)
-            if (row && row.kind === "cue") {
-                const dist = Math.abs(contentY - y)
-                if (dist < bestDist) {
-                    bestDist = dist
-                    best = row.cueIndex
-                }
-            }
-            y += sorter.spacing
-        }
-        return best
+        if (!at)
+            return -1
+        // Out from the row there by each row's height: the list knows where a
+        // row is only once it has made it.
+        const rows = sorterPane.dialog.edit.slides.list
+        const step = i => sorterPane.sorterRowHeight(rows.rowAt(i)) + sorter.spacing
+        const isCue = i => rows.rowAt(i).kind === "cue"
+        let above = at.index
+        let aboveEnd = at.y + at.height
+        while (above >= 0 && !(aboveEnd <= contentY && isCue(above)))
+            aboveEnd -= step(above--)
+        let below = at.index
+        let belowEnd = at.y + at.height
+        while (below < sorter.count && !(belowEnd > contentY && isCue(below)))
+            belowEnd += step(++below)
+        const nearest = below >= sorter.count
+                        || (above >= 0 && contentY - aboveEnd <= belowEnd - contentY) ? above : below
+        return nearest >= 0 ? rows.rowAt(nearest).cueIndex : -1
     }
 
     /// Where a drop at ``contentY`` lands: above or below the view, at the edge
@@ -172,29 +96,16 @@ Rectangle {
         sorterPane.sorterDragSlide = -1
     }
 
-    function sorterRestoreScroll(y) {
-        const restore = function () {
-            if (!sorter)
-                return
-            const maxY = Math.max(0, sorter.contentHeight - sorter.height)
-            sorter.contentY = Math.max(0, Math.min(maxY, y))
-        }
-        restore()
-        Qt.callLater(restore)
-    }
-
     /// Drop the dragged slide at ``contentY``: after the cue there in line
     /// control, else between two slides.
     function sorterDrop(contentY) {
         const from = sorterPane.sorterDragSlide
-        const y = sorter.contentY
         const at = sorterPane.sorterInView(contentY)
         sorterPane.sorterClearDrag()
-        const moved = sorterPane.lineControl
-                      ? sorterPane.dialog.placeSlideThumb(from, sorterPane.sorterLastCueAt(at))
-                      : sorterPane.dialog.reorderSlide(from, Reorder.slotInView(sorter, at))
-        if (moved)
-            sorterPane.sorterRestoreScroll(y)
+        if (sorterPane.lineControl)
+            sorterPane.dialog.placeSlideThumb(from, sorterPane.sorterLastCueAt(at))
+        else
+            sorterPane.dialog.reorderSlide(from, Reorder.slotInView(sorter, at))
     }
 
     Connections {
