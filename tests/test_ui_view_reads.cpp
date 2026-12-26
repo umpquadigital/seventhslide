@@ -751,7 +751,6 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
     BuiltFacade facade(dir.path);  // a service of songs, Alpha first
     OperatorUi ui(facade);
     QObject* well = seventhslide::test::program_well(ui.window());
-    REQUIRE(well != nullptr);
     auto* content = ui.window()->contentItem();
 
     // A song: the line list and the slide transport.

@@ -220,10 +220,15 @@ inline QQuickItem* item(QQuickWindow* window, const char* name)
 
 /// The Controller's well of what is live (its Program's), under ``root``
 /// (the window): what a test of the live page, video or source looks in, as
-/// a stack with Preview on has a second well beside it.
-inline QQuickItem* program_well(QObject* root)
+/// a stack with Preview on has a second well beside it. The test fails when
+/// there is none.
+inline QQuickItem* program_well(QObject* root,
+                                std::source_location at = std::source_location::current())
 {
-    return root->findChild<QQuickItem*>(QStringLiteral("programWell"));
+    auto* well = root->findChild<QQuickItem*>(QStringLiteral("programWell"));
+    INFO("the Controller's live well, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(well != nullptr);
+    return well;
 }
 
 /// The visible item under ``root`` whose objectName is ``name``; null when
