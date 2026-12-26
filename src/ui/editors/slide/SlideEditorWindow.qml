@@ -76,8 +76,12 @@ Item {
     function saveEditor() {
         // A drag still in hand lands first, as typing does, in a box or a field.
         stage.finishGesture()
+        // A field refused as it is left (an empty name) stops the save, the
+        // footer saying why. An older refusal there does not.
+        dialog.error.clear()
         root.forceActiveFocus()
-        dialog.save()
+        if (!dialog.errorText.length)
+            dialog.save()
     }
     /// The editing begins as the window shows and ends as it hides. Made the
     /// first time a document opens (Main's LazyLoader), it may be showing
