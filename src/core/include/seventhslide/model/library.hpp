@@ -30,7 +30,7 @@ struct MediaFile {
 
 /// A nestable folder: image, video and Freeform folders all have this shape.
 struct Folder {
-    std::optional<std::int64_t> id;
+    std::int64_t id = 0;
     std::string name;
     std::optional<std::int64_t> parent_id;
 

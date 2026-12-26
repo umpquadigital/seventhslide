@@ -116,7 +116,7 @@ template <class Folders>
 void add_folders(Listing& l, std::string_view table, const Folders& folders)
 {
     for (const auto& folder : folders) {
-        if (folder.id && l.matches(folder.name) && l.rows.take()) {
+        if (l.matches(folder.name) && l.rows.take()) {
             l.rows.add_folder(l.ids.uid(table, folder.id), folder.name);
         }
     }

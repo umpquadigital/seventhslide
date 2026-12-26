@@ -137,12 +137,9 @@ std::vector<MediaBrowserEntry> FolderBrowser::folder_entries(
         entries.push_back(std::move(parent));
     }
     for (const auto& folder : folders) {
-        if (!folder.id) {
-            continue;
-        }
         MediaBrowserEntry e;
         e.kind = MediaBrowserEntry::Kind::Folder;
-        e.id = *folder.id;
+        e.id = folder.id;
         e.name = folder.name;
         entries.push_back(std::move(e));
     }

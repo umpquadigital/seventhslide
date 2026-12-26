@@ -608,7 +608,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto folders = to.media_repo()->folders(MediaKind::Image).children(std::nullopt);
     REQUIRE(folders.size() == 1);
     CHECK(folders[0].name == "Sunday 30 November");
-    const auto pictures = to.media_repo()->list_folder_filenames(MediaKind::Image, *folders[0].id);
+    const auto pictures = to.media_repo()->list_folder_filenames(MediaKind::Image, folders[0].id);
     REQUIRE(pictures.size() == 2);
     CHECK(rows[5].data["filename"] == pictures[0]);
     CHECK(rows[6].data["filename"] == pictures[1]);
@@ -1035,7 +1035,7 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     const auto folders = to.media_repo()->folders(MediaKind::Image).children(std::nullopt);
     REQUIRE(folders.size() == 1);
     CHECK(folders[0].name == "Morning");
-    const auto in_folder = to.media_repo()->list_folder_filenames(MediaKind::Image, *folders[0].id);
+    const auto in_folder = to.media_repo()->list_folder_filenames(MediaKind::Image, folders[0].id);
     REQUIRE(in_folder.size() == 3);
     CHECK(in_folder[0] == green_name);
     CHECK(rows[2].data["filename"] == in_folder[1]);

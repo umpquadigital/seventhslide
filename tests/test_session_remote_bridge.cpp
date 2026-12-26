@@ -2308,7 +2308,7 @@ TEST_CASE("Bridge: a web page is made where it is asked for, read, changed and d
 
     // An address alone: the site's name, the usual size, and the top level,
     // whatever folder the console shows.
-    const auto inside = web->repo()->folders().children(std::nullopt).front().id.value();
+    const auto inside = web->repo()->folders().children(std::nullopt).front().id;
     web->setFolder(inside);
     const auto plain = make({{"url", " example.com/clock "}});
     CHECK(read(plain)
