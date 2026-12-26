@@ -14,12 +14,11 @@
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/word_list.hpp>
 
+#include <QDateTime>
+#include <QString>
+
 #include <algorithm>
-#include <chrono>
-#include <ctime>
-#include <iomanip>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -159,17 +158,7 @@ std::string default_theme_name(std::string_view name)
 
 std::string now_iso_local()
 {
-    const auto now = std::chrono::system_clock::now();
-    const std::time_t t = std::chrono::system_clock::to_time_t(now);
-    std::tm tm{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    std::ostringstream oss;
-    oss << std::put_time(&tm, "%Y-%m-%dT%H:%M:%S");
-    return oss.str();
+    return QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
 }
 
 } // namespace
