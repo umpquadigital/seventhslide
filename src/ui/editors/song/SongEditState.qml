@@ -52,7 +52,6 @@ QtObject {
     /// their yes, call rewriteChordsAsPlayed.
     signal chordRewriteAsked()
 
-
     // Details (library songs only): the authors and songbooks are in their
     // models above, which hold the row picked (PickedRowsModel).
     property string copyrightText: ""
@@ -224,8 +223,6 @@ QtObject {
         state.titleText = data.title || ""
         state.rawLyrics = data.lyrics || ""
         state.rawOrder = data.verseOrder || ""
-        state.selectedVerse = -1
-        state.draftContent = ""
         state.lyricsMode = "guided"
         state.syncRawToGuided()
         state.loadDetails(data)
@@ -308,8 +305,7 @@ QtObject {
 
     /// The theme map Save stores for the arrangements (SongText.packThemeMap).
     function packedThemeMap() {
-        state.persistActiveArrangement()
-        return SongText.packThemeMap(state.arrangements, state.activeArrangementId)
+        return SongText.packThemeMap(state.arrangementsAsEdited(), state.activeArrangementId)
     }
 
     /// An arrangement's name as the editor shows it: the unnamed default reads
@@ -363,20 +359,17 @@ QtObject {
         // follows the authors and songbooks.
         if (state.authorModel.revision < 0 || state.songbookModel.revision < 0)
             return ({})
-        return {
+        return Object.assign({
             authors: state.authorModel.authors(),
             songbooks: state.songbookModel.songbooks(),
             copyright: state.copyrightText,
             ccliSongNumber: state.ccliSongNumber,
             key: state.keyText,
-            transpose: state.transposeSteps,
-            capo: state.capoFret,
-            playSpelling: state.playSpelling,
             meter: state.meterText,
             showCopyright: state.showCopyright,
             topics: state.topics,
             comments: state.commentsText
-        }
+        }, state.playFields())
     }
 
     /// How it is played, as Save keeps it (a service item's own).
@@ -517,13 +510,11 @@ QtObject {
     function setLyricsMode(mode) {
         if (state.lyricsMode === mode)
             return
-        if (state.lyricsMode === "guided" && mode === "raw")
+        if (mode === "raw")
             state.syncGuidedToRaw()
-        else if (state.lyricsMode === "raw" && mode === "guided")
+        else
             state.syncRawToGuided()
         state.lyricsMode = mode
-        if (mode === "guided")
-            state.verseEditorReloadRequested()
     }
 
     /// Make the selected verse ``typeName`` ``number``, the order following it
@@ -852,7 +843,7 @@ QtObject {
     function savedForm() {
         const lyrics = state.lyricsAsEdited()
         const order = state.lyricsMode === "guided" ? state.orderChips.join(" ") : state.rawOrder
-        const themes = SongText.packThemeMap(state.arrangementsAsEdited(), state.activeArrangementId)
+        const themes = state.packedThemeMap()
         const rest = state.libraryMode ? Object.assign(state.detailFields(), { themeMap: themes })
                                        : { themeMap: themes, play: state.playFields() }
         return JSON.stringify([state.titleText, lyrics, order, rest])
