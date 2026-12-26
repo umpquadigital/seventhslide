@@ -308,9 +308,6 @@ private:
     /// dropped.
     [[nodiscard]] std::optional<PresenterCut> cut_for(QSize size, QRgb letterbox,
                                                       const OutputView& view) const;
-    /// The sizes and letterboxes the seated destinations last asked for;
-    /// none while nothing is seated.
-    [[nodiscard]] std::optional<std::vector<std::pair<QSize, QRgb>>> shapes_in_use() const;
     /// What moved the revision: anything, or only the picture of something
     /// that plays.
     enum class Moved { Anything, Picture };
