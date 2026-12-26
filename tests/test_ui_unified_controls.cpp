@@ -8,6 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QCursor>
+#include <QPoint>
+#include <QPointF>
+#include <QPointingDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QString>
@@ -21,7 +24,9 @@ namespace {
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::item;
+using seventhslide::test::point_in;
 using seventhslide::test::QmlScene;
+using seventhslide::test::row_of;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_items_of;
@@ -816,4 +821,122 @@ Window {
 
     REQUIRE(selection->setProperty("marqueeActive", false));
     CHECK_FALSE(marquee->isVisible());
+}
+
+TEST_CASE("A row pressed is clicked or, moved past a few pixels, dragged", "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 300; height: 200
+    property bool drags: true
+    /// What the rows said since it was last read, moves in a row as one.
+    property string said: ""
+    function say(what) {
+        if (what !== "moved" || !said.endsWith("moved "))
+            said += what + " "
+    }
+    ListView {
+        objectName: "rows"
+        x: 50; y: 50
+        width: 200; height: 100
+        model: 20
+        delegate: Ui.PickRow {
+            title: "Row"
+            draggable: win.drags
+            onClicked: win.say("clicked")
+            onDoubleClicked: win.say("doubleClicked")
+            onDragStarted: win.say("started")
+            onDragMoved: win.say("moved")
+            onDropped: win.say("dropped")
+            onDragCanceled: win.say("canceled")
+        }
+    }
+}
+)QML");
+    QQuickItem* rows = item(window, "rows");
+    const auto said = [window] {
+        const QString out = window->property("said").toString().trimmed();
+        window->setProperty("said", QString());
+        return out;
+    };
+    const auto press = [window](QPoint at) { QTest::mousePress(window, Qt::LeftButton, {}, at); };
+    const auto move = [window](QPoint to) { QTest::mouseMove(window, to); };
+    const auto release = [window](QPoint at) { QTest::mouseRelease(window, Qt::LeftButton, {}, at); };
+    const QPoint at = centre_of(row_of(rows, 1));
+
+    press(at);
+    release(at);
+    CHECK(said() == QStringLiteral("clicked"));
+    QTest::mouseDClick(window, Qt::LeftButton, {}, at);
+    CHECK(said() == QStringLiteral("clicked doubleClicked"));
+    QTest::mouseClick(window, Qt::RightButton, {}, at);
+    CHECK(said().isEmpty());
+
+    // Six pixels are no drag yet, and no click once they leave the row.
+    press(at);
+    move(at + QPoint(6, 0));
+    release(at + QPoint(6, 0));
+    CHECK(said() == QStringLiteral("clicked"));
+    const QPoint edge = point_in(row_of(rows, 0), QPointF(100, 3));
+    press(edge);
+    move(edge - QPoint(0, 6));
+    release(edge - QPoint(0, 6));
+    CHECK(said().isEmpty());
+
+    // Seven are, on the row and off it, and a drag's release is no click.
+    for (const QPoint to : {at + QPoint(20, 0), QPoint(290, 10)}) {
+        press(at);
+        move(at + QPoint(7, 0));
+        move(to);
+        release(to);
+        CHECK(said() == QStringLiteral("started moved dropped"));
+    }
+    press(at);
+    move(at + QPoint(7, 0));
+    move(at + QPoint(20, 0));
+    REQUIRE(window->mouseGrabberItem() != nullptr);
+    window->mouseGrabberItem()->ungrabMouse();
+    release(at);
+    CHECK(said() == QStringLiteral("started moved canceled"));
+    press(at);
+    release(at);
+    CHECK(said() == QStringLiteral("clicked"));
+
+    // A finger drags the row; the list stays. Each move is waited for, as the
+    // window hands on several that come between two frames as one.
+    static QPointingDevice* const finger = QTest::createTouchDevice();
+    const auto wait_for = [&](const char* what) {
+        return QTest::qWaitFor([&] { return window->property("said").toString().contains(QLatin1String(what)); });
+    };
+    QTest::touchEvent(window, finger).press(0, at);
+    QTest::touchEvent(window, finger).move(0, at - QPoint(0, 20));
+    REQUIRE(wait_for("started"));
+    REQUIRE(window->setProperty("said", QString()));
+    QTest::touchEvent(window, finger).move(0, at - QPoint(0, 40));
+    REQUIRE(wait_for("moved"));
+    CHECK(rows->property("contentY").toReal() == 0);
+    QTest::touchEvent(window, finger).release(0, at - QPoint(0, 40));
+    CHECK(said() == QStringLiteral("moved dropped"));
+
+    // A row that does not drag is clicked though it was moved sideways, and a
+    // finger scrolls its list.
+    REQUIRE(window->setProperty("drags", false));
+    press(at);
+    move(at + QPoint(20, 0));
+    release(at + QPoint(20, 0));
+    CHECK(said() == QStringLiteral("clicked"));
+    const QPoint low = centre_of(row_of(rows, 2));
+    QTest::touchEvent(window, finger).press(0, low);
+    int up = 0;
+    REQUIRE(QTest::qWaitFor([&] {
+        up += 5;
+        QTest::touchEvent(window, finger).move(0, low - QPoint(0, up));
+        return rows->property("contentY").toReal() > 0;
+    }));
+    QTest::touchEvent(window, finger).release(0, low - QPoint(0, up));
+    CHECK(said().isEmpty());
 }

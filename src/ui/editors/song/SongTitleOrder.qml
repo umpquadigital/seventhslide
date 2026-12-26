@@ -244,53 +244,31 @@ GroupList {
                                 }
                             }
 
-                            MouseArea {
+                            PressDragArea {
                                 id: chipDragArea
                                 anchors.fill: parent
                                 anchors.rightMargin: 13
                                 z: 2
-                                hoverEnabled: true
-                                preventStealing: true
                                 cursorShape: pressed || chip.isDragging ? Qt.ClosedHandCursor
                                                                         : Qt.OpenHandCursor
-
-                                property real pressX: 0
-                                property real pressY: 0
-                                property bool dragging: false
-
-                                onPressed: function (mouse) {
-                                    chipDragArea.pressX = mouse.x
-                                    chipDragArea.pressY = mouse.y
-                                    chipDragArea.dragging = false
-                                }
-                                onPositionChanged: function (mouse) {
-                                    if (!pressed)
-                                        return
-                                    const dx = mouse.x - chipDragArea.pressX
-                                    const dy = mouse.y - chipDragArea.pressY
-                                    if (!chipDragArea.dragging
-                                            && dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
-                                        chipDragArea.dragging = true
-                                        group.dialog.beginChipOrderDrag(chip.index)
-                                        group.panel.clearFieldFocus()
-                                        group.panel.updateChipOrderDrag(chip, mouse.x, mouse.y)
-                                    } else if (chipDragArea.dragging) {
-                                        group.panel.updateChipOrderDrag(chip, mouse.x, mouse.y)
-                                    }
-                                }
-                                onReleased: function (mouse) {
-                                    if (chipDragArea.dragging) {
-                                        group.panel.updateChipOrderDrag(chip, mouse.x, mouse.y)
-                                        group.dialog.finishChipOrderDrag()
-                                    } else {
+                                // Not onClicked: let go of just outside the
+                                // chip, a press picks it too.
+                                onReleased: {
+                                    if (!chipDragArea.dragged)
                                         group.dialog.selectOrderChip(chip.index)
-                                    }
-                                    chipDragArea.dragging = false
                                 }
-                                onCanceled: {
-                                    group.dialog.cancelOrderDrag()
-                                    chipDragArea.dragging = false
+                                onDragStarted: {
+                                    group.dialog.beginChipOrderDrag(chip.index)
+                                    group.panel.clearFieldFocus()
                                 }
+                                onDragMoved: function (x, y) {
+                                    group.panel.updateChipOrderDrag(chip, x, y)
+                                }
+                                onDropped: function (x, y) {
+                                    group.panel.updateChipOrderDrag(chip, x, y)
+                                    group.dialog.finishChipOrderDrag()
+                                }
+                                onDragCanceled: group.dialog.cancelOrderDrag()
                             }
 
                             Rectangle {

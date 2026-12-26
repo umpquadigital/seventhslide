@@ -74,49 +74,22 @@ Item {
         }
 
         // A click collapses or opens the panel; in Edit Mode a drag moves it.
-        MouseArea {
+        PressDragArea {
             id: titleArea
             anchors.fill: parent
-            hoverEnabled: true
-            preventStealing: true
+            draggable: panel.editing
             cursorShape: !panel.editing ? Qt.PointingHandCursor
-                       : (titleArea.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
-            property bool dragging: false
-            /// This press became a drag, so its release is not a click.
-            property bool moved: false
-            property point pressAt: Qt.point(0, 0)
-
-            onPressed: function (mouse) {
-                titleArea.moved = false
-                titleArea.pressAt = Qt.point(mouse.x, mouse.y)
-            }
-            onPositionChanged: function (mouse) {
-                if (!pressed || !panel.editing)
-                    return
-                const dx = mouse.x - titleArea.pressAt.x
-                const dy = mouse.y - titleArea.pressAt.y
-                if (!titleArea.dragging && dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
-                    titleArea.dragging = true
-                    titleArea.moved = true
-                    panel.area.beginPanelDrag(panel.dockId, panel.title)
-                }
-                if (titleArea.dragging)
-                    panel.area.updatePanelDrag(titleArea.mapToItem(panel.area, mouse.x, mouse.y))
-            }
-            onReleased: {
-                if (titleArea.dragging)
-                    panel.area.finishPanelDrag()
-                titleArea.dragging = false
-            }
+                       : (titleArea.pressed && titleArea.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
             onClicked: {
-                if (!titleArea.moved)
+                if (!titleArea.dragged)
                     panel.area.layout.setCollapsed(panel.dockId, !panel.collapsed)
             }
-            onCanceled: {
-                if (titleArea.dragging)
-                    panel.area.cancelPanelDrag()
-                titleArea.dragging = false
+            onDragStarted: panel.area.beginPanelDrag(panel.dockId, panel.title)
+            onDragMoved: function (x, y) {
+                panel.area.updatePanelDrag(titleArea.mapToItem(panel.area, x, y))
             }
+            onDropped: panel.area.finishPanelDrag()
+            onDragCanceled: panel.area.cancelPanelDrag()
         }
     }
 

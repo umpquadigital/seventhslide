@@ -83,11 +83,10 @@ WellPane {
                     listPane.panel.clearFieldFocus()
                 listPane.dialog.selectVerse(verseRow.index)
             }
-            onDragStarted: function (x, y) {
+            onDragStarted: {
                 verseList.currentIndex = verseRow.index
                 listPane.dialog.beginVerseOrderDrag(verseRow.index)
                 listPane.panel.clearFieldFocus()
-                listPane.panel.updateVerseOrderDrag(verseRow, x, y)
             }
             onDragMoved: function (x, y) { listPane.panel.updateVerseOrderDrag(verseRow, x, y) }
             onDropped: function (x, y) { listPane.drop(verseRow, x, y) }
