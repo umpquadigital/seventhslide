@@ -38,7 +38,6 @@
 #include <utility>
 #include <vector>
 
-using namespace seventhslide::test::facade;
 using seventhslide::app::MachineDestinations;
 using seventhslide::app::SignageMachinesController;
 using seventhslide::db::SignageRepository;

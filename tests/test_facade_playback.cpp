@@ -17,7 +17,7 @@
 
 #include <catch2/generators/catch_generators.hpp>
 
-#include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_library.hpp>

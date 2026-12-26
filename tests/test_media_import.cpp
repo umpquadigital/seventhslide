@@ -15,7 +15,6 @@
 #include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
-#include "test_wait.hpp"
 
 #include <QColor>
 #include <QElapsedTimer>
@@ -25,7 +24,6 @@
 #include <QUrl>
 #include <QThread>
 
-#include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/library/library.hpp>
