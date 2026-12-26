@@ -119,6 +119,26 @@ QVariantList places(const QVariantList& cues, const QString& draft)
     return out;
 }
 
+QVariantList numbers_among(const QVariantList& cues, const QString& draft, int from, int to)
+{
+    const auto words = [&](int start, int end) {
+        return start < end && !draft.mid(start, end - start).trimmed().isEmpty();
+    };
+    QVariantList out;
+    for (int i = 0; i < cues.size(); ++i) {
+        const QVariantMap cue = cue_at(cues, i);
+        const int length = field(cue, "number");
+        const int start = draft_pos(cues, draft, i, 0);
+        const int end = draft_pos(cues, draft, i, length);
+        if (length > 0 && from < end && to > start && (words(from, start) || words(end, to))) {
+            out.push_back(QVariantMap{{QStringLiteral("start"), start},
+                                      {QStringLiteral("end"), end},
+                                      {QStringLiteral("rise"), field(cue, "rise")}});
+        }
+    }
+    return out;
+}
+
 std::optional<Slot> slot_at(const QVariantList& cues, const QString& draft, int sel_start, int sel_end)
 {
     const int pos = std::max(0, std::min({sel_start, sel_end, static_cast<int>(draft.size())}));
