@@ -313,18 +313,12 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
                                               : theme::resolve_styles(draft, draft, canvas);
     frame.background = resolved.background;
 
-    // The raster is the real painter, so the designer sees what the audience
-    // will, every element at its own place in the stack: the sample body and
-    // the stand-ins too. QML adds only selection outlines, handles, and the
-    // caret - plus the one box it is typing into, which is left out of the
-    // raster here.
-    //
-    // Tokens are the exception, and only on the designer stage: there a box
-    // paints the ``{token}`` text it was authored with, because the box is
-    // being edited and its source is what the designer needs to see. Filling
-    // them would make the box say one thing while you look at it and another
-    // the moment you click into it. A gallery thumbnail is not being edited, so
-    // it keeps the sample fill and previews the finished result.
+    // Everything is painted here but the one box being typed into, which QML
+    // draws, with the selection outlines, the handles and the caret. On the
+    // designer stage a box paints the ``{token}`` text it was authored with:
+    // filled, it would say one thing while you look at it and another the
+    // moment you click into it. A gallery card, which is not edited, has its
+    // tokens filled from the sample.
     //
     // Every element shows on the stage, whatever slides and values it is for,
     // to be edited. A card has those that show for its sample. The body is on

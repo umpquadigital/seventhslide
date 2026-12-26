@@ -142,7 +142,6 @@ using detail::patiently;
     return sync_fd(fd);
 }
 
-/// Flush the file at ``path`` to the disk.
 [[nodiscard]] bool sync_path(const std::filesystem::path& path)
 {
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
@@ -199,9 +198,6 @@ using detail::patiently;
     return ::close(fd) == 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
 }
 
-/// Put ``from`` in place of ``to`` in one step, so a crash leaves either the
-/// old file or the new one - never neither. With ``sync``, return once the
-/// move is on the disk.
 [[nodiscard]] bool replace_file(const std::filesystem::path& from,
                                 const std::filesystem::path& to,
                                 bool sync)
@@ -227,7 +223,6 @@ using detail::patiently;
            && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
 }
 
-/// Put ``from`` at ``to`` in one step, unless ``to`` is there.
 [[nodiscard]] NewFile place_file(const std::filesystem::path& from,
                                  const std::filesystem::path& to,
                                  detail::Placement how)

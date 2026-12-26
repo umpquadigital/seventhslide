@@ -159,8 +159,6 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
     ran_out_.clear();
 
     const auto entries = plan_entries();
-    // A stack whose position was removed goes on after the entry that stood
-    // before it, as though it were still there.
     for (auto& [stack_id, state] : states_) {
         if (state.position
             && std::ranges::find(entries, *state.position, &PlanEntry::id) == entries.end()) {

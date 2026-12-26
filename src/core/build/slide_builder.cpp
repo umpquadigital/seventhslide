@@ -295,10 +295,6 @@ void build_song(SlideBuildResult& result,
         shells.push_back(working_output(outputs[i], inherit));
     }
 
-    // Whether the song has a title slide at all is the song's call - the slide
-    // is a line every output shares, so it cannot exist on some of them only.
-    // What each output *paints* there is its own theme's call: see
-    // ``scene::song_slide_context``.
     const bool title_mode = build::title_slide_mode_active(input.song.verse_order);
 
     // Every output laid out together per segment: they share the rows the

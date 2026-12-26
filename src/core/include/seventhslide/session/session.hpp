@@ -286,8 +286,7 @@ public:
     /// How long what ``stack_id`` shows now takes to come in, on the output
     /// it takes longest on: its content or background transition, whichever
     /// is longer; 0 for a cut. Auto-advance counts a slide's time from the
-    /// end of it, so a five-second slide is five seconds at full
-    /// strength.
+    /// end of it (AdvanceClock).
     [[nodiscard]] int transition_ms_on(std::string_view stack_id) const;
     /// How long what ``stack_id`` shows now takes to come in on each output
     /// that builds it, by output id: its content transition, 0 for a cut. A
