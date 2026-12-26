@@ -53,8 +53,10 @@ LibraryTab {
         view: verseList
     }
     readonly property var selectedVerses: tab.verseSelection.keys
-    /// How many service items Add makes: one per run of consecutive verses.
-    readonly property int addItemCount: MultiSelect.consecutiveRuns(tab.selectedVerses).length
+    /// The runs of consecutive verses selected, as ``{start, end}``.
+    readonly property var verseRuns: MultiSelect.consecutiveRuns(tab.selectedVerses)
+    /// How many service items Add makes: one for each run.
+    readonly property int addItemCount: tab.verseRuns.length
 
     /// Book names the typed reference could mean.
     property var suggestions: []
@@ -103,20 +105,16 @@ LibraryTab {
     function convertChosen(id) {
         if (!tab.canConvert)
             return
-        const runs = tab.verseRuns()
-        if (!runs.length)
-            return
-        const label = tab.dragLabel()
-        const name = label.length ? (label + qsTr(" (edit)")) : qsTr("Untitled")
-        tab.saveAsFreeformRequested(runs[0].start, runs[0].end, name)
+        const run = tab.verseRuns[0]
+        tab.saveAsFreeformRequested(run.start, run.end, tab.dragLabel() + qsTr(" (edit)"))
     }
 
     /// The selected verses as images: a passage per run of verses, as Add
     /// makes service items.
     function exportChosen(id) {
-        if (id !== "images" || !tab.canExport)
+        if (!tab.canExport)
             return
-        const ranges = tab.verseRuns().map(r => ({ verseStart: r.start, verseEnd: r.end }))
+        const ranges = tab.verseRanges()
         const label = tab.dragLabel()
         tab.exportImages(label, ranges.length > 1 ? qsTr("Bible passages") : qsTr("Bible passage"),
                          label, (outputId, file) =>
@@ -152,7 +150,7 @@ LibraryTab {
             tab.liveSearch()
             tab.refreshSuggestions()
         }
-        if (tab.session && tab.refResolved)
+        if (tab.refResolved)
             tab.show.live.playBible(tab.verseStart, tab.verseEnd)
         return true
     }
@@ -195,11 +193,7 @@ LibraryTab {
 
     function pickBible(id) {
         tab.session.bibles.selectBible(id)
-        tab.closeMenus()
-        tab.verseStart = 1
-        tab.verseEnd = 1
         tab.verseSelection.clear()
-        tab.refResolved = false
         tab.liveSearch()
     }
 
@@ -233,18 +227,17 @@ LibraryTab {
 
     /// Put the book ``name`` in place of the typed one, keeping the rest.
     function acceptSuggestion(name) {
-        if (!name || !name.length)
-            return
         tab.search = tab.session.bibles.withBibleBook(tab.search, name)
         tab.suggestions = []
     }
 
-    function verseRuns() {
-        return MultiSelect.consecutiveRuns(tab.selectedVerses)
+    /// ``verseRuns``, as the service and an export take them.
+    function verseRanges() {
+        return tab.verseRuns.map(run => ({ verseStart: run.start, verseEnd: run.end }))
     }
 
     function dragPayload() {
-        const ranges = tab.verseRuns().map(run => ({ verseStart: run.start, verseEnd: run.end }))
+        const ranges = tab.verseRanges()
         if (!ranges.length)
             return null
         if (ranges.length === 1)
@@ -262,11 +255,11 @@ LibraryTab {
     function dragLabel() {
         const book = tab.session.bibles.selectedBibleBook
         const ch = tab.session.bibles.selectedBibleChapter
-        const runs = tab.verseRuns()
-        if (!runs.length)
+        if (!tab.verseRuns.length)
             return qsTr("Bible")
         const prefix = book.length ? (book + " " + ch + ":") : ""
-        return prefix + runs.map(run => run.end > run.start ? run.start + "-" + run.end : run.start).join(", ")
+        return prefix + tab.verseRuns.map(run => run.end > run.start ? run.start + "-" + run.end
+                                                                     : run.start).join(", ")
     }
 
     TextMetrics {

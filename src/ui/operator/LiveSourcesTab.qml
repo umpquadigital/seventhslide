@@ -117,13 +117,9 @@ LibraryTab {
                                             : root.selectedName
     }
 
-    function createItem() {
-        root.streamDialog().openNew()
-    }
-
     function createChosen(id) {
         if (id === "stream")
-            root.createItem()
+            root.streamDialog().openNew()
         else if (id === "deviceSpecific")
             root.deviceSpecificDialog().openNew()
     }
@@ -144,6 +140,12 @@ LibraryTab {
                 : root.session.liveLibrary.deleteStream(root.selectedUrl)
     }
 
+    /// Select the source a dialog saved, as its ``result`` names it.
+    function selectSaved(result) {
+        if (!result.error && root.sourceOf(result.key))
+            root.selection.selectOnly(result.key)
+    }
+
     /// The stream dialog, made the first time it is asked for.
     function streamDialog(): StreamDialog {
         return streamLoader.load() as StreamDialog
@@ -159,10 +161,7 @@ LibraryTab {
         objectName: "DeviceSpecificDialog"
         sourceComponent: DeviceSpecificDialog {
             session: root.session
-            onSaved: function (result) {
-                if (!result.error && root.sourceOf(result.key))
-                    root.selection.selectOnly(result.key)
-            }
+            onSaved: result => root.selectSaved(result)
         }
     }
 
@@ -171,12 +170,7 @@ LibraryTab {
         objectName: "StreamDialog"
         sourceComponent: StreamDialog {
             session: root.session
-            onSaved: function (result) {
-                if (result.error)
-                    return
-                if (root.sourceOf(result.key))
-                    root.selection.selectOnly(result.key)
-            }
+            onSaved: result => root.selectSaved(result)
         }
     }
 
