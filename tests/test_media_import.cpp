@@ -19,7 +19,6 @@
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
-#include <QUrl>
 #include <QThread>
 
 #include <seventhslide/db/sync_records.hpp>
@@ -45,6 +44,7 @@ using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
+using seventhslide::test::url_of;
 using seventhslide::test::wait_for_import;
 using seventhslide::test::wait_for_reply;
 using seventhslide::test::write_filler_file;
@@ -582,7 +582,7 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     const auto upload = themes.upload_asset(QStringLiteral("Main"),
                                             bg_themes.front().toMap().value(QStringLiteral("id")).toString(),
                                             QStringLiteral("bg"),
-                                            QUrl::fromLocalFile(qpath(dir.path / "dawn.png")).toString());
+                                            url_of(dir.path / "dawn.png"));
     CHECK(wait_for_reply<QString>(themes, &seventhslide::app::ThemeController::assetUploadFinished, upload, 10000)
               .isEmpty());
     // Thumbnails are written in the background; let them land.
