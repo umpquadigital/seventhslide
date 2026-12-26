@@ -1274,7 +1274,7 @@ Window {
         anchors.fill: parent
         title: "Window"
         closeOnly: true
-        pages: [{ heading: "Group" }, { id: "one", label: "One", icon: "list" },
+        pages: [{ id: "one", label: "One", icon: "list" },
                 { id: "two", label: "Two", icon: "tv" }]
         page: win.page
         onPageActivated: id => win.page = id
@@ -1315,7 +1315,7 @@ Window {
         return window->property("ticks").value<QQuickItem*>()->property("chosen").toList().size();
     };
 
-    // The pages, past their heading.
+    // The pages.
     QTest::keyClick(window, Qt::Key_Tab);
     CHECK(said(focus())->role() == QAccessible::PageTab);
     CHECK(name_of(focus()) == "One");

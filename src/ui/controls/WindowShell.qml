@@ -9,9 +9,8 @@ import SeventhSlide
 // left, the page itself, and a footer bar with Cancel and Save. The window's
 // scrim, keys and confirms stay with the window; this is only the box. Size and centre it where the window puts it.
 //
-// ``pages`` are { id, label, icon, count } (icon: an Icons glyph; count,
-// when given, sits at the right) or { heading } for a quiet label between
-// groups of pages; none, no rail. A long rail scrolls.
+// ``pages`` are { id, label, icon } (icon: an Icons glyph); none, no rail. A
+// long rail scrolls.
 // The window owns which page shows: bind ``page`` and switch on
 // ``pageActivated``. What is declared inside is the page area, inset by the
 // page padding.
@@ -57,29 +56,24 @@ Rectangle {
     /// The page area, for layers that place things in its coordinates.
     readonly property alias body: body
 
-    // A page in the rail, or a heading between groups of them.
+    // A page in the rail.
     component RailItem: Rectangle {
         id: railItem
         required property var modelData
-        /// The page showing: the shell's.
-        property string current: ""
-        signal activated(string id)
-        readonly property bool heading: modelData.heading !== undefined
-        readonly property bool on: !heading && modelData.id === railItem.current
-        readonly property bool counted: !heading && modelData.count !== undefined
+        readonly property bool on: modelData.id === shell.page
 
         function activate() {
-            if (!railItem.heading && !railItem.on)
-                railItem.activated(railItem.modelData.id)
+            if (!railItem.on)
+                shell.pageActivated(railItem.modelData.id)
         }
 
-        Accessible.role: railItem.heading ? Accessible.StaticText : Accessible.PageTab
-        Accessible.name: railItem.heading ? railItem.modelData.heading : railItem.modelData.label
-        Accessible.selectable: !railItem.heading
+        Accessible.role: Accessible.PageTab
+        Accessible.name: railItem.modelData.label
+        Accessible.selectable: true
         Accessible.selected: railItem.on
         Accessible.focusable: railItem.activeFocusOnTab
         Accessible.onPressAction: railItem.activate()
-        activeFocusOnTab: !railItem.heading && Modals.tabReaches(railItem)
+        activeFocusOnTab: Modals.tabReaches(railItem)
         Keys.forwardTo: [ring]
 
         FocusRing {
@@ -88,26 +82,13 @@ Rectangle {
         }
 
         width: parent ? parent.width : 0
-        height: heading ? 30 : 32
+        height: 32
         radius: Style.radiusSmall
         color: railItem.on ? Style.railItemOn
-             : (railHover.containsMouse && !railItem.heading ? Style.ghostHover
-                                                             : "transparent")
-        // A heading sits at the rail's edge, over the pages' own edges.
-        Text {
-            visible: railItem.heading
-            x: 1
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            text: railItem.heading ? railItem.modelData.heading : ""
-            color: Style.textFaint
-            font.pixelSize: Style.fontSmall
-            font.bold: true
-        }
+             : (railHover.containsMouse ? Style.ghostHover : "transparent")
         Row {
-            visible: !railItem.heading
             x: 10
-            width: parent.width - 10 - (countLabel.visible ? countLabel.width + 14 : 8)
+            width: parent.width - 18
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
             Image {
@@ -115,7 +96,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 16
                 height: 16
-                source: railItem.heading ? "" : Icons.url(railItem.modelData.icon,
+                source: Icons.url(railItem.modelData.icon,
                                   railItem.on ? Style.textBright
                                   : (railHover.containsMouse ? Style.textHover
                                                              : Style.textCaption), 2)
@@ -124,7 +105,7 @@ Rectangle {
             Text {
                 width: parent.width - railIcon.width - parent.spacing
                 anchors.verticalCenter: parent.verticalCenter
-                text: railItem.heading ? "" : railItem.modelData.label
+                text: railItem.modelData.label
                 color: railItem.on ? Style.textStrong
                      : (railHover.containsMouse ? Style.textHover : Style.textCaption)
                 font.pixelSize: Style.fontUi
@@ -132,20 +113,9 @@ Rectangle {
                 elide: Text.ElideRight
             }
         }
-        Text {
-            id: countLabel
-            visible: railItem.counted
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            text: railItem.counted ? String(railItem.modelData.count) : ""
-            color: Style.textFaint
-            font.pixelSize: Style.fontSmall
-        }
         MouseArea {
             id: railHover
             anchors.fill: parent
-            enabled: !railItem.heading
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: railItem.activate()
@@ -232,10 +202,7 @@ Rectangle {
 
                     Repeater {
                         model: shell.pages
-                        delegate: RailItem {
-                            current: shell.page
-                            onActivated: function (id) { shell.pageActivated(id) }
-                        }
+                        delegate: RailItem {}
                     }
                 }
                 }
@@ -310,6 +277,5 @@ Rectangle {
         color: "transparent"
         border.color: Style.windowEdge
         z: 1000
-        enabled: false
     }
 }
