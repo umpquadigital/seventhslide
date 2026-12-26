@@ -3396,6 +3396,91 @@ TEST_CASE("The Fields window's error stays until a field edit goes through",
     CHECK(error().isEmpty());
 }
 
+// A name is written as its field is left: before the card closes, or its
+// refusal would be told on a card out of sight.
+TEST_CASE("The Fields card stays open for a name it refuses, however it is closed", "[ui][slide-editor][fields]")
+{
+    EditorWindow w;
+    w.open_freeform("Fields");
+    REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
+    REQUIRE(w.edit()->fields()->add(QStringLiteral("title")).isEmpty());
+    // With a box open on the slide, it has the keys back as the card closes.
+    const bool typing = GENERATE(false, true);
+    CAPTURE(typing);
+    w.add_text(QStringLiteral("{speaker}"));
+    if (typing) {
+        w.begin_typing();
+    }
+    auto* quick = w.exposed();
+    activate(quick);
+    REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+    QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
+    auto* card = qobject_cast<QQuickItem*>(need_qml_object(fields, "AppDialog"));
+    REQUIRE(card != nullptr);
+    const auto error = [&] { return fields->property("errorText").toString(); };
+    const auto is_open = [&] { return fields->property("open").toBool(); };
+    auto* list = w.item("fieldsList");
+    REQUIRE(seventhslide::test::wait_until([&] { return made_row(list, 1) != nullptr; }));
+    /// Type ``text`` over the name "speaker".
+    const auto type_name = [&](const char* text) {
+        auto* row = seventhslide::test::row_of(list, 0);
+        REQUIRE(row->property("name").toString() == QStringLiteral("speaker"));
+        call(need(row->findChild<QObject*>(QStringLiteral("fieldName"))), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QString::fromLatin1(text));
+    };
+    const std::string way = GENERATE("Close", "Escape", "a click outside");
+    CAPTURE(way);
+    const auto close = [&] {
+        if (way == "Close") {
+            for (QQuickItem* button : visible_qml_items_of(card, "AppButton")) {
+                if (button->property("label").toString() == QStringLiteral("Close")) {
+                    QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(button));
+                    return;
+                }
+            }
+            FAIL("no Close button");
+        } else if (way == "Escape") {
+            QTest::keyClick(quick, Qt::Key_Escape);
+        } else {
+            // On the scrim, beside the card.
+            QTest::mouseClick(quick, Qt::LeftButton, {}, QPoint(10, 10));
+        }
+    };
+
+    SECTION("a name another field has")
+    {
+        type_name("title");
+        close();
+        REQUIRE(is_open());
+        CHECK_FALSE(error().isEmpty());
+        CHECK(card->hasActiveFocus());
+        CHECK(w.field_names() == std::vector<std::string>{"speaker", "title"});
+        // Told once: with nothing typed since, it closes.
+        close();
+        CHECK_FALSE(is_open());
+    }
+    SECTION("a free name")
+    {
+        type_name("preacher");
+        close();
+        CHECK_FALSE(is_open());
+        CHECK(w.field_names() == std::vector<std::string>{"preacher", "title"});
+        if (typing) {
+            CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{preacher}"));
+        }
+    }
+    SECTION("nothing typed, an older refusal showing")
+    {
+        CHECK_FALSE(call(fields, "report", w.edit()->fields()->add(QStringLiteral("speaker"))).toBool());
+        REQUIRE_FALSE(error().isEmpty());
+        close();
+        CHECK_FALSE(is_open());
+    }
+    auto* keys = typing ? w.item("stageTextEdit") : need(qobject_cast<QQuickItem*>(w.dialog));
+    CHECK(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == keys; }));
+}
+
 // A cue just inserted is open for its words: typing goes into it.
 TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
 {
