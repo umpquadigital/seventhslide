@@ -199,7 +199,6 @@ Rectangle {
                 font.pixelSize: Style.fontUi
                 font.bold: true
                 Layout.rightMargin: 6
-                Layout.alignment: Qt.AlignVCenter
             }
 
             // Stack tabs: every tab shows its icon and name. Tabs fill the strip in
@@ -219,7 +218,6 @@ Rectangle {
                 session: root.session
                 gallery: programWell.showsGallery ? programWell.gallery : previewWell.gallery
                 compact: root.width < root.gallerySliderWidth
-                Layout.alignment: Qt.AlignVCenter
                 onInteracted: root.interacted()
             }
 
@@ -232,7 +230,6 @@ Rectangle {
                 icon: "advance"
                 toggled: root.focusedAdvance.enabled
                 enabled: root.focusedAdvanceId.length > 0
-                Layout.alignment: Qt.AlignVCenter
                 onPressed: root.interacted()
                 onClicked: root.patchFocusedAdvance({ enabled: !root.focusedAdvance.enabled })
             }
@@ -246,7 +243,6 @@ Rectangle {
                 strokeWidth: 2
                 toggled: root.scheduled && root.show.schedule.running
                 toggledKind: "on"
-                Layout.alignment: Qt.AlignVCenter
                 onPressed: root.interacted()
                 onClicked: root.runSchedule(!root.show.schedule.running)
             }
@@ -257,7 +253,6 @@ Rectangle {
                 objectName: "stackTargetButton"
                 show: root.show
                 visible: active && !root.scheduled
-                Layout.alignment: Qt.AlignVCenter
             }
 
             // Not for a signage program, which plays by its schedule.
@@ -265,7 +260,6 @@ Rectangle {
                 objectName: "messageButton"
                 visible: !root.scheduled
                 show: root.show
-                Layout.alignment: Qt.AlignVCenter
                 onPressed: root.interacted()
             }
 
@@ -275,7 +269,6 @@ Rectangle {
                 hint: qsTr("Options")
                 size: "compact"
                 z: 20
-                Layout.alignment: Qt.AlignVCenter
                 toggled: ctrlMenu.visible
                 icon: "more"
                 onPressed: root.interacted()

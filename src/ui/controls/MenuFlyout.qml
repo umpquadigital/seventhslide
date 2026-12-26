@@ -24,8 +24,6 @@ Popup {
 
     parent: Overlay.overlay
     padding: Style.menuPad
-    modal: false
-    dim: false
     closePolicy: Popup.NoAutoClose
 
     onClosed: flyout._held = false

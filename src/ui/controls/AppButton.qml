@@ -195,7 +195,6 @@ Rectangle {
     }
 
     radius: Style.btnRadius
-    border.width: 1
     border.color: root._face.edge
     opacity: enabled ? 1 : 0.4
     clip: true

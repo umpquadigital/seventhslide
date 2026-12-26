@@ -66,7 +66,6 @@ ModalWindow {
         id: modalBox
         width: Math.min(Style.outputWindowW, parent.width - 40)
         height: Math.min(Style.outputWindowH, parent.height - 40)
-        color: Style.panelBg
         title: qsTr("Output")
         // General, a gallery per theme library, then Destinations, which an
         // output previewed here only has none of. A text theme's library has

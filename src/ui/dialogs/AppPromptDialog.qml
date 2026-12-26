@@ -58,7 +58,6 @@ AppDialog {
         field.selectAll()
     }
 
-    acceptLabel: qsTr("OK")
     // Nothing typed is nothing to accept, by the button or by Enter.
     acceptEnabled: root.trimmedValue.length > 0
 

@@ -98,7 +98,6 @@ Item {
     Layout.fillWidth: true
     Layout.preferredWidth: 0
     Layout.preferredHeight: 26
-    Layout.alignment: Qt.AlignVCenter
     clip: true
 
     // The focused stack's face: its tab's, or "+N more" while it is in there.
@@ -143,7 +142,6 @@ Item {
                 gradient: stackTab.active ? lifted : null
                 color: (!stackTab.active && (stackTab.hovered || stackTab.dropTarget))
                        ? Style.ghostHover : "transparent"
-                border.width: 1
                 border.color: stackTab.dropTarget ? Style.accent
                               : (stackTab.active ? Style.btnEdge : "transparent")
 
@@ -246,7 +244,6 @@ Item {
             gradient: moreBtn.lit ? lifted : null
             color: (!moreBtn.lit && moreBtn.hovered)
                    ? Style.ghostHover : "transparent"
-            border.width: 1
             border.color: moreBtn.lit ? Style.btnEdge : "transparent"
 
             Row {

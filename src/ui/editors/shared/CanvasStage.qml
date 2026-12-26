@@ -148,7 +148,6 @@ Item {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
         preventStealing: true
         z: root.editingId.length ? 1 : 10
         cursorShape: {

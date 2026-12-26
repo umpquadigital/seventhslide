@@ -613,7 +613,6 @@ Rectangle {
                     height: 9
                     radius: 4.5
                     color: Style.unreadDot
-                    border.width: 1
                     border.color: button.lit ? Qt.tint(Style.appBarBg, Style.ghostHover)
                                                            : Style.appBarBg
                 }

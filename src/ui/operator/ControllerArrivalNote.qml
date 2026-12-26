@@ -23,7 +23,6 @@ Rectangle {
     visible: note.arrivals.length > 0
     implicitHeight: visible ? lines.implicitHeight + 12 : 0
     color: Style.panelRow
-    border.width: 1
     border.color: Style.controlEdge
     radius: Style.radius
 

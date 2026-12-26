@@ -243,7 +243,6 @@ GridView {
                             color: cell.isCurrent && mark.index <= cell.currentStep
                                    ? Style.textBright : "transparent"
                             border.color: Style.textBright
-                            border.width: 1
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -3

@@ -132,7 +132,6 @@ ModalWindow {
         // As tall as its sections, up to the window's room; then they scroll.
         height: Math.min(page.contentHeight + 2 * Style.windowBarH + 2, parent.height - 40)
         title: card.invite ? qsTr("Edit Invite") : qsTr("Edit Computer")
-        acceptLabel: qsTr("Save")
         note: card.invite || card.canAdmin ? "" : qsTr("Only a computer holding the admin key changes roles.")
         onCanceled: card.cancel()
         onAccepted: card.submit()

@@ -32,7 +32,6 @@ Rectangle {
     radius: Style.radiusSmall
     opacity: 0.92
     color: ghost.divider ? Style.sectionBand : (ghost.live ? Style.liveRow : Style.panelRowSel)
-    border.width: 1
     border.color: Style.accent
 
     RowLayout {
