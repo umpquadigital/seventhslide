@@ -156,8 +156,7 @@ Rectangle {
         root.keyedWell.toggleMedia()
     }
 
-    /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for
-    /// none. The Service panel's row and Library drags drop there.
+    /// ControllerStackStrip.stackAt, for the Service panel's row and Library drags.
     function stackTabAt(mapItem, mx, my) {
         return stackStrip.stackAt(mapItem, mx, my)
     }

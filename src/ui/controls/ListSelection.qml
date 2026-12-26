@@ -19,7 +19,6 @@ import "../js/MultiSelect.js" as MultiSelect
 QtObject {
     id: sel
 
-    /// The rows.
     property var model: null
     /// The model role that names a row, by the model's enum (e.g.
     /// ``SongListModel.SongIdRole``). Required, so a list cannot forget it; a

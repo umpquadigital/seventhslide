@@ -13,7 +13,6 @@ import "../js/ThemeMap.js" as ThemeMap
 QtObject {
     id: editor
 
-    /// The show whose outputs' themes it shows.
     required property ShowConsole show
     /// The picker a slot opens.
     required property ThemePickerDialog picker

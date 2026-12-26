@@ -35,7 +35,6 @@ QtObject {
         state.draftTags = details.tags
     }
 
-    /// Whether anything differs from what was opened.
     function hasChanges() {
         return state.draftName.trim() !== state.saved.name
             || state.draftDate !== state.saved.date
