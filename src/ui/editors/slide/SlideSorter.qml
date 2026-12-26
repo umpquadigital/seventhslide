@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
+import "../../js/Reorder.js" as Reorder
 
 // The slide editor's sorter: the deck's slides (and cues, under line
 // control) as thumbnails, picked, renamed and dragged into a new order. Shift
@@ -16,8 +16,7 @@ Rectangle {
 
     /// The editor's state.
     required property SlideEditState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: sorterPane.dialog.session
+    readonly property bool lineControl: sorterPane.dialog.edit.cues.lineControl
 
     property int sorterDragSlide: -1
     property bool sorterDragging: false
@@ -25,18 +24,13 @@ Rectangle {
     property int sorterDropLastCue: -1
     property int sorterHoverIndex: -1
 
-    /// Inset around the sorter ListView (Style.wellPad). Lives on the
-    /// layout, not Flickable left/rightMargin, so the scrollbar sits in the
-    /// usual content->gap->bar rhythm instead of a stacked dead column.
-    readonly property int sorterListPad: Style.wellPad
-
     /// How tall a row of the sorter is, from its ``kind``. The rows'
     /// delegate takes its height from here.
     function sorterRowHeight(row) {
         if (!row || row.kind === "cue")
             return 28
         const w = Math.max(1, sorter.width - Style.scrollGutter(sorter))
-        const scale = (sorterPane.session && sorterPane.dialog.edit.cues.lineControl) ? 0.55 : 1
+        const scale = sorterPane.lineControl ? 0.55 : 1
         return Math.max(36, Math.round(w * sorterPane.dialog.canvasH / Math.max(1, sorterPane.dialog.canvasW) * scale))
     }
 
@@ -49,16 +43,6 @@ Rectangle {
         return i >= 0 ? sorter.itemAtIndex(i) : null
     }
 
-    /// The ``kind`` of ``row``, a row the sorter made; "" when there is none.
-    function sorterRowKind(row) {
-        return row ? row.kind : ""
-    }
-
-    /// Whether ``row`` is the cue being renamed in place.
-    function sorterRowRenaming(row) {
-        return !!row && row.kind === "cue" && row.cueIndex === sorterPane.dialog.cueInlineRenameIndex
-    }
-
     /// The row at ``contentY``, a point in the sorter's content: the row
     /// there, or the one whose gap below holds it. Above the first row it is
     /// the first, below the last the last. A made row is its delegate; one
@@ -66,7 +50,7 @@ Rectangle {
     /// ``y`` and ``height`` worked out from the rows above it. Null when
     /// there are no rows.
     function sorterRowAt(contentY) {
-        if (!sorterPane.session || sorter.count <= 0)
+        if (sorter.count <= 0)
             return null
         const row = sorterPane.sorterMadeRowAt(contentY)
         if (row)
@@ -102,7 +86,7 @@ Rectangle {
     /// the point and the nearest ending below it. Only when the rows made
     /// run out before a cue does it go through every row.
     function sorterLastCueAt(contentY) {
-        if (!sorterPane.session || sorter.count <= 0)
+        if (sorter.count <= 0)
             return -1
         const at = sorterPane.sorterRowAt(contentY)
         if (at) {
@@ -163,22 +147,14 @@ Rectangle {
         return best
     }
 
-    function sorterInsertBeforeAt(contentY) {
-        const n = sorterPane.dialog.edit.slides.count
-        if (n <= 0)
-            return 0
-        if (contentY <= 0)
-            return 0
-        const row = sorterPane.sorterRowAt(contentY)
-        if (!row || row.slideIndex < 0)
-            return n
-        if (row.kind === "cue")
-            return row.slideIndex
-        return (contentY - row.y) > row.height / 2 ? row.slideIndex + 1 : row.slideIndex
+    /// Where a drop at ``contentY`` lands: above or below the view, at the edge
+    /// of what shows.
+    function sorterInView(contentY) {
+        return Math.max(sorter.contentY, Math.min(sorter.contentY + sorter.height, contentY))
     }
 
     Keys.onPressed: function (event) {
-        if (event.matches(StandardKey.SelectAll) && sorterPane.session) {
+        if (event.matches(StandardKey.SelectAll)) {
             sorterPane.dialog.edit.slides.selectAll()
             event.accepted = true
         }
@@ -207,10 +183,11 @@ Rectangle {
     function sorterDrop(contentY) {
         const from = sorterPane.sorterDragSlide
         const y = sorter.contentY
+        const at = sorterPane.sorterInView(contentY)
         sorterPane.sorterClearDrag()
-        const moved = sorterPane.dialog.edit.cues.lineControl
-                      ? sorterPane.dialog.placeSlideThumb(from, sorterPane.sorterLastCueAt(contentY))
-                      : sorterPane.dialog.reorderSlide(from, sorterPane.sorterInsertBeforeAt(contentY))
+        const moved = sorterPane.lineControl
+                      ? sorterPane.dialog.placeSlideThumb(from, sorterPane.sorterLastCueAt(at))
+                      : sorterPane.dialog.reorderSlide(from, Reorder.slotInView(sorter, at))
         if (moved)
             sorterPane.sorterRestoreScroll(y)
     }
@@ -233,24 +210,19 @@ Rectangle {
     radius: Style.radiusLarge
     border.color: Style.wellEdge
     clip: true
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
         ListView {
             id: sorter
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: sorterPane.sorterListPad
-            Layout.rightMargin: sorterPane.sorterListPad
-            Layout.topMargin: sorterPane.sorterListPad
-            Layout.bottomMargin: sorterPane.sorterListPad
+            x: Style.wellPad
+            y: Style.wellPad
+            width: Math.max(0, sorterPane.width - 2 * Style.wellPad)
+            height: Math.max(0, sorterPane.height - 2 * Style.wellPad)
             clip: true
-            spacing: (sorterPane.session && sorterPane.dialog.edit.cues.lineControl) ? 3 : 8
+            spacing: sorterPane.lineControl ? 3 : 8
             highlightFollowsCurrentItem: false
             interactive: !sorterDrag.pressed && !sorterPane.sorterDragging
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: AppScrollBar { z: 30 }
-            model: sorterPane.session ? sorterPane.dialog.edit.slides.list : null
+            model: sorterPane.dialog.edit.slides.list
             delegate: Item {
                 id: sortRow
                 required property int index
@@ -278,8 +250,7 @@ Rectangle {
                     anchors.top: parent.top
                     height: 2
                     z: 30
-                    visible: sorterPane.sorterDragging
-                             && !(sorterPane.session && sorterPane.dialog.edit.cues.lineControl)
+                    visible: sorterPane.sorterDragging && !sorterPane.lineControl
                              && sorterPane.sorterDropInsertBefore === sortRow.slideIndex
                     color: Style.accent
                 }
@@ -289,8 +260,7 @@ Rectangle {
                     anchors.bottom: parent.bottom
                     height: 2
                     z: 30
-                    visible: sorterPane.sorterDragging
-                             && !!(sorterPane.session && sorterPane.dialog.edit.cues.lineControl)
+                    visible: sorterPane.sorterDragging && sorterPane.lineControl
                              && sortRow.kind === "cue"
                              && sortRow.cueIndex === sorterPane.sorterDropLastCue
                     color: Style.accent
@@ -383,12 +353,8 @@ Rectangle {
                                     sorterPane.dialog.cueInlineRenameDraft = text
                             }
                             onActiveFocusChanged: {
-                                if (activeFocus) {
-                                    sorterPane.dialog.cueInlineRenameFocused = true
-                                } else if (sorterPane.dialog.cueInlineRenameFocused
-                                           && sorterPane.dialog.cueInlineRenameIndex === sortRow.cueIndex) {
+                                if (!activeFocus && sorterPane.dialog.cueInlineRenameIndex === sortRow.cueIndex)
                                     sorterPane.dialog.commitCueInlineRename()
-                                }
                             }
                             Keys.onReturnPressed: sorterPane.dialog.commitCueInlineRename()
                             Keys.onEnterPressed: sorterPane.dialog.commitCueInlineRename()
@@ -451,41 +417,40 @@ Rectangle {
                     if (sorterPane.sorterDragging || (pressed && pressOnSlide))
                         return Qt.ClosedHandCursor
                     const hovered = sorter.itemAtIndex(sorterPane.sorterHoverIndex)
-                    const kind = sorterPane.session ? sorterPane.sorterRowKind(hovered) : ""
-                    if (kind === "slide")
+                    if (!hovered)
+                        return Qt.ArrowCursor
+                    if (hovered.kind === "slide")
                         return Qt.OpenHandCursor
                     // A cue being renamed is a text field: the I-beam, as this
                     // area over the rows hides the field's own cursor.
-                    if (kind === "cue")
-                        return sorterPane.sorterRowRenaming(hovered) ? Qt.IBeamCursor : Qt.PointingHandCursor
-                    return Qt.ArrowCursor
+                    return hovered.cueIndex === sorterPane.dialog.cueInlineRenameIndex
+                           ? Qt.IBeamCursor : Qt.PointingHandCursor
                 }
-                function contentYAt(mx, my) {
-                    return mapToItem(sorter.contentItem, mx, my).y
+                /// The place in the sorter's content at ``y`` of the view.
+                function contentYAt(y) {
+                    return sorter.contentY + y
                 }
-                function updateHover(mx, my) {
-                    const row = sorterPane.sorterRowAt(contentYAt(mx, my))
+                function updateHover(y) {
+                    const row = sorterPane.sorterRowAt(contentYAt(y))
                     sorterPane.sorterHoverIndex = row ? row.index : -1
                 }
-                function updateDrop(mx, my) {
-                    const viewY = my
-                    MultiSelect.autoScrollView(sorter, viewY, 28, 16)
-                    const cy = contentYAt(mx, my)
-                    if (sorterPane.session && sorterPane.dialog.edit.cues.lineControl) {
-                        sorterPane.sorterDropLastCue = sorterPane.sorterLastCueAt(cy)
-                    } else {
-                        sorterPane.sorterDropInsertBefore = sorterPane.sorterInsertBeforeAt(cy)
-                    }
+                function updateDrop(y) {
+                    MultiSelect.autoScrollView(sorter, y, 28, 16)
+                    // What is under the pointer now, after the scroll.
+                    const at = sorterPane.sorterInView(contentYAt(y))
+                    if (sorterPane.lineControl)
+                        sorterPane.sorterDropLastCue = sorterPane.sorterLastCueAt(at)
+                    else
+                        sorterPane.sorterDropInsertBefore = Reorder.slotInView(sorter, at)
                 }
                 onPressed: function (mouse) {
                     // Read off the row before anything here can remake it.
-                    const row = sorterPane.sorterRowAt(contentYAt(mouse.x, mouse.y))
+                    const row = sorterPane.sorterRowAt(contentYAt(mouse.y))
                     const kind = row ? row.kind : ""
                     const slideIndex = row ? row.slideIndex : -1
                     const cueIndex = row ? row.cueIndex : -1
                     if (sorterPane.dialog.cueInlineRenameIndex >= 0) {
-                        const same = kind === "cue" && cueIndex === sorterPane.dialog.cueInlineRenameIndex
-                        if (same) {
+                        if (kind === "cue" && cueIndex === sorterPane.dialog.cueInlineRenameIndex) {
                             mouse.accepted = false
                             return
                         }
@@ -497,21 +462,15 @@ Rectangle {
                     pressOnSlide = kind === "slide"
                     sorterPane.sorterClearDrag()
                     sorterPane.sorterDragSlide = pressOnSlide ? slideIndex : -1
-                    if (pressOnSlide) {
-                        mouse.accepted = true
-                        return
-                    }
                     if (kind === "cue") {
                         sorterPane.dialog.edit.cues.select(cueIndex)
                         sorterPane.dialog.ribbonTab = "cues"
-                        mouse.accepted = true
-                        return
                     }
-                    mouse.accepted = false
+                    mouse.accepted = pressOnSlide || kind === "cue"
                 }
                 onPositionChanged: function (mouse) {
                     if (!pressed) {
-                        updateHover(mouse.x, mouse.y)
+                        updateHover(mouse.y)
                         return
                     }
                     if (!pressOnSlide)
@@ -519,20 +478,18 @@ Rectangle {
                     if (!sorterPane.sorterDragging && Math.abs(mouse.y - pressY) > Style.dragStart)
                         sorterPane.sorterDragging = true
                     if (sorterPane.sorterDragging)
-                        updateDrop(mouse.x, mouse.y)
+                        updateDrop(mouse.y)
                 }
                 onReleased: function (mouse) {
                     if (sorterPane.sorterDragging) {
-                        sorterPane.sorterDrop(contentYAt(mouse.x, mouse.y))
-                    } else if (pressOnSlide && sorterPane.sorterDragSlide >= 0 && sorterPane.session) {
+                        sorterPane.sorterDrop(contentYAt(mouse.y))
+                    } else if (pressOnSlide) {
                         if (mouse.modifiers & Qt.ShiftModifier)
                             sorterPane.dialog.edit.slides.extendTo(sorterPane.sorterDragSlide)
                         else
                             sorterPane.dialog.edit.slides.select(sorterPane.sorterDragSlide)
-                        sorterPane.sorterClearDrag()
-                    } else {
-                        sorterPane.sorterClearDrag()
                     }
+                    sorterPane.sorterClearDrag()
                     pressOnSlide = false
                 }
                 onCanceled: {
@@ -544,22 +501,12 @@ Rectangle {
                         sorterPane.sorterHoverIndex = -1
                 }
                 onDoubleClicked: function (mouse) {
-                    const row = sorterPane.sorterRowAt(contentYAt(mouse.x, mouse.y))
+                    const row = sorterPane.sorterRowAt(contentYAt(mouse.y))
                     const cueIndex = row && row.kind === "cue" ? row.cueIndex : -1
                     if (cueIndex >= 0) {
                         sorterPane.dialog.beginCueInlineRename(cueIndex)
                         mouse.accepted = true
                     }
-                }
-            }
-
-            WheelHandler {
-                onWheel: function (event) {
-                    sorter.contentY = Math.max(
-                        0,
-                        Math.min(Math.max(0, sorter.contentHeight - sorter.height),
-                                 sorter.contentY - event.angleDelta.y / 8))
-                    event.accepted = true
                 }
             }
 
@@ -591,10 +538,8 @@ Rectangle {
                 height: 2
                 color: Style.accent
                 z: 30
-                visible: sorterPane.sorterDragging
-                         && !(sorterPane.session && sorterPane.dialog.edit.cues.lineControl)
+                visible: sorterPane.sorterDragging && !sorterPane.lineControl
                          && sorterPane.sorterDropInsertBefore >= sorterPane.dialog.edit.slides.count
             }
         }
-    }
 }
