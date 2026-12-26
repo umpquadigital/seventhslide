@@ -3,11 +3,8 @@
 // live output whatever was clicked last.
 
 #include "facade_helpers.hpp"
-#include "live_controller.hpp"
-#include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
-#include "stack_controller.hpp"
 #include "test_qml.hpp"
 #include "timers_controller.hpp"
 #include "ui_library_fixture.hpp"

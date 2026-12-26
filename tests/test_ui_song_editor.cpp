@@ -8,16 +8,13 @@
 #include "facade_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "songbook_list_model.hpp"
-#include "library_controller.hpp"
 #include "operator_ui.hpp"
 #include "qvariant_json.hpp"
 #include "facade_all.hpp"
-#include "theme_controller.hpp"
 #include "theme_test_helpers.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/theme/song_theme_pack.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/music/key.hpp>
@@ -55,7 +52,6 @@ using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::open_dialog;
-using seventhslide::test::qml_object;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::scrolled_to;

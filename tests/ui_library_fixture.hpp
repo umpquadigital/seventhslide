@@ -6,17 +6,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "library_controller.hpp"
 #include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
-#include "media_controller.hpp"
-#include "service_item_model.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QPoint>
@@ -122,6 +117,5 @@ inline QPoint below_rows(QQuickItem* view)
     return seventhslide::test::point_in(
         view, [](QSizeF size) { return QPointF(size.width() / 2, size.height() - 6); });
 }
-
 
 }  // namespace seventhslide::test::ui

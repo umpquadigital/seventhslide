@@ -12,19 +12,15 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
-#include "freeform_library_controller.hpp"
 #include "freeform_test_helpers.hpp"
 #include "image_providers.hpp"
-#include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "text_edit_tools.hpp"
-#include "theme_controller.hpp"
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/content.hpp>

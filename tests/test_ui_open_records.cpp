@@ -6,17 +6,12 @@
 
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
-#include "library_controller.hpp"
 #include "operator_ui.hpp"
 #include "refusals.hpp"
 #include "returned_records.hpp"
 #include "rundown_adds.hpp"
-#include "slide_edit_session.hpp"
 #include "ui_test_helpers.hpp"
-#include "web_library_controller.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QObject>

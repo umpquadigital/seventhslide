@@ -8,20 +8,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "library_controller.hpp"
-#include "live_controller.hpp"
-#include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "sample_library.hpp"
-#include "stack_controller.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
-#include "web_library_controller.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
