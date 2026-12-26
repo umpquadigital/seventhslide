@@ -507,25 +507,29 @@ TEST_CASE("The next change of a frame's clocks is the soonest of them", "[render
     CHECK(next_clock_change_ms(above, now) == 250);
 }
 
-TEST_CASE("clock objects honour bold and italic", "[render]")
+TEST_CASE("clock objects honor bold, italic and underline", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
-    auto render = [&](bool bold, bool italic) {
+    auto render = [&](bool bold, bool italic, bool underline) {
         auto frame = clock_frame(40);
         frame.objects[0].object->bold = bold;
         frame.objects[0].object->italic = italic;
+        frame.objects[0].object->underline = underline;
         return paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
     };
 
-    const QImage plain = render(false, false);
-    const QImage bold = render(true, false);
-    const QImage italic = render(false, true);
+    const QImage plain = render(false, false, false);
+    const QImage bold = render(true, false, false);
+    const QImage italic = render(false, true, false);
+    const QImage underline = render(false, false, true);
     REQUIRE(count_ink(plain) > 0);
-    // Bold is heavier, italic is merely different - both must move the raster.
+    // Bold is heavier and an underline is a bar more; italic is merely
+    // different. Each must move the raster.
     REQUIRE(count_ink(bold) > count_ink(plain));
     REQUIRE(italic != plain);
+    REQUIRE(count_ink(underline) > count_ink(plain));
 }
 
 TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold]")

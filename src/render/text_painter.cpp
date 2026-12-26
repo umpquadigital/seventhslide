@@ -727,7 +727,7 @@ void paint_clock_object(QPainter& painter, const canvas::Object& clock,
     box.line_height = canvas::k_default_line_height;
     box.effects = clock.effects;
     box.lines.push_back(layout::styled_line(model::RichLine{model::TextSpan{face.text, {}}},
-                                            clock.bold, clock.italic, false));
+                                            clock.bold, clock.italic, clock.underline));
 
     painter.save();
     if (clock.opacity < 1.0) {

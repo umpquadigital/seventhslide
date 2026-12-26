@@ -667,7 +667,8 @@ TEST_CASE("Text indicator and clock objects store their typeface and only their 
     for (const char* key : {"bold", "italic", "underline", "line_height", "line_gap", "letter_spacing"}) {
         CHECK(text.contains(key));
     }
-    // An indicator has no weight or slant of its own; a clock paints both.
+    // An indicator has no weight or slant of its own; a clock paints both, and
+    // an underline, stored only when it is on.
     CHECK_FALSE(indicator.contains("bold"));
     CHECK_FALSE(indicator.contains("italic"));
     CHECK(clock.contains("bold"));
@@ -675,6 +676,12 @@ TEST_CASE("Text indicator and clock objects store their typeface and only their 
     CHECK_FALSE(clock.contains("underline"));
     CHECK(indicator.contains("indicator_fallback"));
     CHECK_FALSE(clock.contains("indicator_fallback"));
+
+    auto underlined = make_clock_object(doc, {1920, 1080});
+    underlined.underline = true;
+    const auto stored = nlohmann::json(underlined);
+    CHECK(stored.at("underline") == true);
+    CHECK(stored.get<Object>() == underlined);
 }
 
 TEST_CASE("indicator object json round-trips without baked text", "[freeform][document]")

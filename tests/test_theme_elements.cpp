@@ -168,11 +168,12 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     body.body.show_chords = true;
     body.body.chords = {.size_pct = 90, .gap_pct = 20, .color = "#00ccff"};
     body.body.chord_shapes = seventhslide::theme::ChordShapes::Capo;
-    // A clock has no markup to carry weight and slant, so its object flags have
-    // to survive the round trip.
+    // A clock has no markup to carry weight, slant and underline, so its object
+    // flags have to survive the round trip.
     auto clock = make_element(ObjectType::Clock, ElementBinding::Static, "te3", {1920, 1080});
     clock.object.bold = true;
     clock.object.italic = true;
+    clock.object.underline = true;
     clock.object.clock_24h = true;
     set.song = {text, body, clock};
     set.next_id = 4;
