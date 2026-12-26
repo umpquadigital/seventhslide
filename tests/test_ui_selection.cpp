@@ -9,6 +9,7 @@
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
+#include "row_signals.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -27,8 +28,8 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::role_values;
 using seventhslide::test::row_of;
-using seventhslide::test::rundown_row;
 using namespace seventhslide::test::ui;
 
 
@@ -292,11 +293,8 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     auto* w = ui.window();
     const auto order = [&facade] {
-        std::vector<qint64> out;
-        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
-        }
-        return out;
+        return role_values<std::vector<qint64>>(*facade.library_show().rundown()->items(),
+                                                seventhslide::app::ServiceItemModel::ItemIdRole);
     };
     // Of a row from row_of, which waits for the list's layout.
     const auto lower_half = [](QQuickItem* row) {

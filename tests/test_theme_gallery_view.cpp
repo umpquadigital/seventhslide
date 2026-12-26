@@ -6,6 +6,7 @@
 
 #include "facade_all.hpp"
 #include "image_providers.hpp"
+#include "row_values.hpp"
 #include "test_qml.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
@@ -23,6 +24,7 @@
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::need;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
 
 namespace {
@@ -137,11 +139,7 @@ TEST_CASE("Theme gallery view lists its tags by name, numbers by value", "[ui][g
     g.view->setProperty("themes", QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("a")},
                                                            {QStringLiteral("name"), QStringLiteral("Alpha")},
                                                            {QStringLiteral("tags"), tags}}});
-    QStringList listed;
-    for (const auto& tag : g.view->property("tagCatalog").toList()) {
-        listed << tag.toMap().value(QStringLiteral("name")).toString();
-    }
-    CHECK(listed
+    CHECK(values_of(g.view->property("tagCatalog").toList(), "name")
           == QStringList{QStringLiteral("\u00e9clat"), QStringLiteral("set 2"), QStringLiteral("set 10"),
                          QStringLiteral("zion")});
 

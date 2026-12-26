@@ -13,6 +13,7 @@
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
 #include "pixel_compare.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -36,6 +37,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
+using seventhslide::test::cell;
 using seventhslide::test::centre_of;
 using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
@@ -298,7 +300,7 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
     const auto below = [&] { return list->property("contentHeight").toReal() - list->height() - top(); };
     REQUIRE(below() > 400);
     const auto id_at = [&](int row) {
-        return model->data(model->index(row, 0), seventhslide::app::MediaBrowserModel::IdRole).toLongLong();
+        return cell(*model, row, seventhslide::app::MediaBrowserModel::IdRole).toLongLong();
     };
     const auto marker = [&] { return browser->property("dropInsertKey").toString(); };
 
@@ -457,7 +459,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     QQuickItem* list = list_view_of(panel, on);
     REQUIRE(list->property("count").toInt() == count);
     const auto name_at = [on](int row) {
-        return on->data(on->index(row, 0), seventhslide::app::OutputListModel::NameRole).toString();
+        return cell(*on, row, seventhslide::app::OutputListModel::NameRole).toString();
     };
     const QString last = name_at(count - 1);
 

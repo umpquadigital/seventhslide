@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
@@ -81,10 +82,8 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
     for (const auto id : lib.songs) {
         REQUIRE(rundown_adds::add_song(*facade.library_show().rundown(), id));
     }
-    for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-        lib.items.push_back(
-            rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
-    }
+    lib.items = role_values<std::vector<qint64>>(*facade.library_show().rundown()->items(),
+                                                 app::ServiceItemModel::ItemIdRole);
     REQUIRE(lib.items.size() == 4);
     return lib;
 }

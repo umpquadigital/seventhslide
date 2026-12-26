@@ -14,6 +14,7 @@
 #include "font_store.hpp"
 #include "freeform_test_helpers.hpp"
 #include "image_providers.hpp"
+#include "row_values.hpp"
 #include "test_qml.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -64,6 +65,7 @@ using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_qml_items_of;
 
 namespace {
@@ -1051,11 +1053,7 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     // output's (its General page).
     CHECK_FALSE(w.edit()->theme()->settings().contains(QStringLiteral("audio")));
     // A picture area goes only where pictures play.
-    bool image_area = false;
-    for (const auto& kind : w.edit()->theme()->insertKinds()) {
-        image_area = image_area || kind.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("image_area");
-    }
-    CHECK_FALSE(image_area);
+    CHECK_FALSE(values_of(w.edit()->theme()->insertKinds(), "id").contains(QStringLiteral("image_area")));
 
     // Saved and opened again, each context keeps its own.
     REQUIRE(w.edit()->save().isEmpty());
@@ -1272,11 +1270,7 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
 {
     EditorWindow w;
     const auto choices = [&w](const char* name) {
-        QStringList out;
-        for (const auto& option : w.control(name)->property("options").toList()) {
-            out.push_back(option.toMap().value(QStringLiteral("value")).toString());
-        }
-        return out;
+        return values_of(w.control(name)->property("options").toList(), "value");
     };
     const auto setting = [&w](const char* key) {
         return w.edit()->theme()->settings().value(QString::fromLatin1(key));
@@ -2217,9 +2211,7 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
     // The shape palette ends in the drawing tools (a Freeform's; a theme has none).
     const auto cells = w.control("ribbonInsertShape")->property("cells").toList();
-    REQUIRE(std::ranges::any_of(cells, [](const QVariant& cell) {
-        return cell.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("draw:polyline");
-    }));
+    REQUIRE(values_of(cells, "id").contains(QStringLiteral("draw:polyline")));
     call(w.state, "startDrawing", QStringLiteral("line"));
     CHECK(w.visible("stageDraw"));
     // A line by its two ends: a box round them, at least 8 px tall.
@@ -3268,11 +3260,7 @@ TEST_CASE("The ribbon has only the tabs with something on them", "[ui][slide-edi
 {
     EditorWindow w;
     const auto tabs = [&] {
-        QStringList ids;
-        for (const auto& tab : w.dialog->property("tabs").toList()) {
-            ids.push_back(tab.toMap().value(QStringLiteral("id")).toString());
-        }
-        return ids.join(QLatin1Char(' '));
+        return values_of(w.dialog->property("tabs").toList(), "id").join(QLatin1Char(' '));
     };
     w.open_freeform("Tabs");
     CHECK(tabs() == QStringLiteral("home insert slide transitions animations cues"));
@@ -4265,13 +4253,7 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
 
     auto* words = w.item("cuesWords");
     auto* chord = w.control("cuesChord");
-    const auto texts = [&] {
-        QStringList out;
-        for (const auto& row : cues->rows()) {
-            out << row.toMap().value(QStringLiteral("text")).toString();
-        }
-        return out;
-    };
+    const auto texts = [&] { return values_of(cues->rows(), "text"); };
     const auto open = [&] {
         w.press("ribbonEditCues");
         REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));

@@ -8,6 +8,7 @@
 #include "media_library.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
+#include "row_signals.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -181,7 +182,7 @@ QString row_text(const QAbstractItemModel& model, int row, const QByteArray& rol
     const auto roles = model.roleNames();
     const int id = roles.key(role, -1);
     REQUIRE(id >= 0);
-    return model.data(model.index(row, 0), id).toString();
+    return seventhslide::test::cell(model, row, id).toString();
 }
 
 std::string three_digits(int n)

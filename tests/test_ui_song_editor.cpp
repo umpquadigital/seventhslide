@@ -6,6 +6,8 @@
 
 #include "author_list_model.hpp"
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "songbook_list_model.hpp"
 #include "operator_ui.hpp"
@@ -44,6 +46,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
+using seventhslide::test::cell;
 using seventhslide::test::centre_of;
 using seventhslide::test::chip_pack;
 using seventhslide::test::click;
@@ -53,9 +56,12 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::open_dialog;
 using seventhslide::test::point_in;
+using seventhslide::test::role_values;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
@@ -354,13 +360,7 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     QTest::qWait(20);
-    const auto labels = [&] {
-        QStringList out;
-        for (const auto& v : state->property("verses").toList()) {
-            out.push_back(v.toMap().value(QStringLiteral("label")).toString());
-        }
-        return out;
-    };
+    const auto labels = [&] { return values_of(state->property("verses").toList(), "label"); };
     const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
     const auto call = [&](const char* fn, const QVariant& arg) {
         return QMetaObject::invokeMethod(state, fn, Q_ARG(QVariant, arg));
@@ -1330,13 +1330,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     show_page(state, "authors");
     auto* authors = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
     REQUIRE(authors != nullptr);
-    const auto types_at = [&](int row) {
-        QStringList out;
-        for (const auto& r : authors->credits_at(row)) {
-            out.push_back(r.toMap().value(QStringLiteral("type")).toString());
-        }
-        return out;
-    };
+    const auto types_at = [&](int row) { return values_of(authors->credits_at(row), "type"); };
     QQuickItem* view = seventhslide::test::list_view_of(dialog, authors);
     REQUIRE(view != nullptr);
     const auto field_of = [&](int row) {
@@ -1791,9 +1785,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto row = facade.library_show().rundown()->items()->index(0);
-    const auto item_id =
-        facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+    const auto item_id = rundown_row(facade, 0, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
@@ -1884,11 +1876,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     REQUIRE(authors != nullptr);
     REQUIRE(books != nullptr);
     const auto author_names = [&] {
-        QStringList out;
-        for (int row = 0; row < authors->count(); ++row) {
-            out.push_back(authors->name_at(row));
-        }
-        return out;
+        return role_values(*authors, seventhslide::app::AuthorListModel::NameRole);
     };
     QQuickItem* root = ui.window()->contentItem();
     QQuickItem* up = seventhslide::test::visible_button_under(root, QStringLiteral("authorUp"));
@@ -1955,7 +1943,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     seventhslide::test::click(ui.window(), at);
     QTest::qWait(20);
     REQUIRE(books->count() == 4);
-    CHECK(books->data(books->index(2), seventhslide::app::SongbookListModel::NameRole).toString()
+    CHECK(cell(*books, 2, seventhslide::app::SongbookListModel::NameRole).toString()
           == QStringLiteral("Zed"));
     CHECK(books->empty_at(3));
     CHECK(panel->property("editingSongbook").toInt() == 3);
@@ -1984,7 +1972,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     auto* model = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
     REQUIRE(model != nullptr);
     CHECK(model->rowCount() == 1);
-    CHECK(model->index(0, 0).data(seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Ada"));
+    CHECK(cell(*model, 0, seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Ada"));
     CHECK(state->property("selectedAuthorIndex").toInt() == 0);
 
     // Escape leaves the field with what was typed, as every field here does.
@@ -1992,7 +1980,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     QTest::qWait(20);
     type_text(ui.window(), QStringLiteral("Bob"));
     QTest::keyClick(ui.window(), Qt::Key_Escape);
-    CHECK(model->index(1, 0).data(seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Bob"));
+    CHECK(cell(*model, 1, seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Bob"));
     CHECK(dialog->property("open").toBool());
 
     // One added and left without a name goes when its row closes.

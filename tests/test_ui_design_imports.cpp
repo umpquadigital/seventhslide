@@ -12,6 +12,7 @@
 #include "operator_ui.hpp"
 #include "pixel_compare.hpp"
 #include "facade_all.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
@@ -61,6 +62,7 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::point_in;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -163,13 +165,7 @@ TEST_CASE("The slide editor's output picker lists the item's outputs in their ow
     auto* picker = need(editor.window->findChild<QObject*>(QStringLiteral("slideEditorOutput")));
     // In the outputs' own order, whichever is picked: the menu does not
     // reorder under the pointer.
-    const auto listed = [&] {
-        QStringList names;
-        for (const auto& option : picker->property("options").toList()) {
-            names << option.toMap().value(QStringLiteral("value")).toString();
-        }
-        return names;
-    };
+    const auto listed = [&] { return values_of(picker->property("options").toList(), "value"); };
     const QStringList both{QStringLiteral("Main"), QStringLiteral("Stage")};
     REQUIRE(listed() == both);
     REQUIRE(picker->property("value").toString() == QStringLiteral("Main"));
@@ -811,13 +807,7 @@ TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arran
     }
     SECTION("Order: one place, or all the way")
     {
-        const auto order = [&] {
-            QStringList out;
-            for (const auto& o : objects->canvasObjects()) {
-                out << o.toMap().value(QStringLiteral("id")).toString();
-            }
-            return out;
-        };
+        const auto order = [&] { return values_of(objects->canvasObjects(), "id"); };
         objects->selectObject(first);
         press("ribbonOrder", "Bring forward");
         CHECK(order() == QStringList{second, first, third});
