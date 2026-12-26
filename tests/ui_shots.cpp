@@ -121,6 +121,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::first_output_id;
+using seventhslide::test::need;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::rundown_row;
@@ -534,8 +535,7 @@ QObject* shown_component(QObject* root, const char* name)
 /// children.
 QQuickItem* drawn_component(QObject* root, const char* name)
 {
-    auto* item = qobject_cast<QQuickItem*>(root);
-    REQUIRE(item != nullptr);
+    auto* item = need(qobject_cast<QQuickItem*>(root));
     QQuickItem* found = seventhslide::test::visible_qml_items_of(item, name).value(0);
     INFO("component " << name);
     REQUIRE(found != nullptr);
@@ -955,8 +955,7 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(host.set_destination_enabled(window, true));
                      facade.library_show().destinations()->setLiveOn(true);
                      REQUIRE(QTest::qWaitFor([&host] { return host.live_off_stops_any(); }, 5000));
-                     QObject* live = ui.window()->findChild<QObject*>(QStringLiteral("liveButton"));
-                     REQUIRE(live != nullptr);
+                     QObject* live = need(ui.window()->findChild<QObject*>(QStringLiteral("liveButton")));
                      call(live, "clicked");
                      REQUIRE(ui.window()->findChild<QObject*>(QStringLiteral("liveOffConfirm"))
                                  ->property("open").toBool());
@@ -1121,8 +1120,7 @@ std::vector<Scene> main_window_scenes()
     // The services' menu, at the end of the open service's name.
     s.push_back({"main_service_menu", [](F&, OperatorUi& ui, const L&) {
                      Shooter::settle(*ui.window());
-                     QObject* button = ui.window()->findChild<QObject*>(QStringLiteral("serviceMenuButton"));
-                     REQUIRE(button != nullptr);
+                     QObject* button = need(ui.window()->findChild<QObject*>(QStringLiteral("serviceMenuButton")));
                      call(button, "clicked");
                  }});
     s.push_back({"main_two_outputs", [](F& facade, OperatorUi&, const L&) {
@@ -1322,8 +1320,7 @@ std::vector<Scene> main_window_scenes()
                      ui.open_library_tab(6);
                      Shooter::settle(*ui.window());
                      QObject* browser = seventhslide::test::browser_of(ui.window(), "isWeb");
-                     QObject* dialog = OperatorUi::component_under(browser, "WebPageDialog");
-                     REQUIRE(dialog != nullptr);
+                     QObject* dialog = need(OperatorUi::component_under(browser, "WebPageDialog"));
                      call(dialog, "openFor", facade.webLibrary()->page(lib.web_page));
                  }});
     // A page live: the Controller shows it, with Reload.
@@ -1548,8 +1545,7 @@ std::vector<Scene> service_scenes()
                      QObject* page = seventhslide::test::need_qml_object(dialog, "SignageProgramsPage");
                      call(page, "createProgram");
                      QObject* settings = component(ui, "ProgramSettingsDialog");
-                     auto* field = settings->findChild<QObject*>(QStringLiteral("programTimeZoneField"));
-                     REQUIRE(field != nullptr);
+                     auto* field = need(settings->findChild<QObject*>(QStringLiteral("programTimeZoneField")));
                      Shooter::settle(*ui.window());  // The dialog puts the keys in its name first.
                      call(field, "clicked");
                      seventhslide::test::type_text(ui.window(), QStringLiteral("america"));
@@ -1644,8 +1640,7 @@ std::vector<Scene> service_scenes()
                      repo.save_outputs(id, outputs);
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("signage"));
-                     QObject* send = OperatorUi::component_under(dialog, "SendProgramDialog");
-                     REQUIRE(send != nullptr);
+                     QObject* send = need(OperatorUi::component_under(dialog, "SendProgramDialog"));
                      call(send, "openFor", QVariant::fromValue(id), QStringLiteral("Front Lobby"),
                           QStringLiteral("lobby"));
                  }});
@@ -1825,8 +1820,7 @@ void chord_on_first_word(QObject* dialog, const char* chord)
     REQUIRE(QTest::qWaitFor([state] { return !state->property("verseEditorLoading").toBool(); }, 5000));
     QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
     QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
-    auto* text = editor->property("textEdit").value<QObject*>();
-    REQUIRE(text != nullptr);
+    auto* text = need(editor->property("textEdit").value<QObject*>());
     set(text, "cursorPosition", 2);
     call(panel, "applyVerseChord", QString::fromUtf8(chord));
 }
@@ -1992,13 +1986,11 @@ std::vector<Scene> song_editor_scenes()
                          song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
                          song.verse_order = "v1";
                          const auto id = facade.song_repo()->insert(song);
-                         QObject* dialog = component(ui, "SongEditDialog");
-                         call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                         QObject* dialog = ui.open_song(id).dialog;
                          set(dialog, "tab", QStringLiteral("authors"));
                          Shooter::settle(*ui.window());
-                         QQuickItem* item = seventhslide::test::visible_named(
-                             ui.window()->contentItem(), QLatin1String(field));
-                         REQUIRE(item != nullptr);
+                         auto* item = need(seventhslide::test::visible_named(ui.window()->contentItem(),
+                                                                             QLatin1String(field)));
                          QTest::mouseClick(ui.window(), Qt::LeftButton, {}, seventhslide::test::centre_of(item));
                      }});
     }
@@ -2268,8 +2260,7 @@ std::vector<Scene> settings_scenes()
                      call(state, "selectFamily", QStringLiteral("SSFixture Sans"));
                      const auto faces = state->property("shownFaces").toList();
                      REQUIRE(faces.size() == 2);
-                     auto* selection = state->property("faceSelection").value<QObject*>();
-                     REQUIRE(selection != nullptr);
+                     auto* selection = need(state->property("faceSelection").value<QObject*>());
                      call(selection, "selectOnly", faces.back().toMap().value(QStringLiteral("filename")));
                  }});
     // The missing family, and where it is used: one of each kind.
@@ -2389,8 +2380,7 @@ std::vector<Scene> settings_scenes()
     // day.
     s.push_back({"settings_remote_tokens", [](F& facade, OperatorUi& ui, const L&) {
                      facade.load_libraries(fixture_dir() / "data");
-                     auto* store = facade.open_library().api_token_store();
-                     REQUIRE(store != nullptr);
+                     auto* store = need(facade.open_library().api_token_store());
                      REQUIRE(store->make("Stream Deck", {"control"}, "2026-12-03T15:20:00Z"));
                      store->note_used(store->list().front().id, "2026-12-17T10:31:00Z");
                      REQUIRE(store->make("Captions PC", {}, "2026-11-09T19:02:00Z"));
@@ -2617,8 +2607,7 @@ std::vector<Scene> output_scenes()
     s.push_back({"output_destinations_new_menu", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      Shooter::settle(*ui.window());
-                     auto* button = dialog->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
-                     REQUIRE(button != nullptr);
+                     auto* button = need(dialog->findChild<QObject*>(QStringLiteral("destinationsNewButton")));
                      call(button, "clicked");
                  }});
     // A destination sent smaller than the output, its size menu open.
@@ -3317,8 +3306,7 @@ std::vector<Scene> deck_editor_scenes()
                          mock_deck(facade);
                          // A menu places itself by what it hangs from, laid out by now.
                          QTest::qWait(100);
-                         QObject* font = ui.window()->findChild<QObject*>(QStringLiteral("ribbonFontFamily"));
-                         REQUIRE(font != nullptr);
+                         QObject* font = need(ui.window()->findChild<QObject*>(QStringLiteral("ribbonFontFamily")));
                          call(font, "clicked");
                          seventhslide::test::type_text(ui.window(), QString::fromLatin1(search));
                      }, 1600, 1000});
@@ -3331,8 +3319,7 @@ std::vector<Scene> deck_editor_scenes()
                          mock_deck(facade);
                          // A menu places itself by what it hangs from, laid out by now.
                          QTest::qWait(100);
-                         QObject* opener = ui.window()->findChild<QObject*>(QString::fromLatin1(control));
-                         REQUIRE(opener != nullptr);
+                         QObject* opener = need(ui.window()->findChild<QObject*>(QString::fromLatin1(control)));
                          call(seventhslide::test::need_qml_object(opener, "AppMenu"), "openAt");
                      }, 1600, 1000});
     }
@@ -3542,8 +3529,7 @@ std::vector<Scene> dialog_scenes()
                          row(9, "What a Friend", "Plain text", ""),
                          row(10, "When I Survey", "SongSelect text", ""),
                      });
-                     QObject* ticks = dialog->findChild<QObject*>(QStringLiteral("songImportTicks"));
-                     REQUIRE(ticks != nullptr);
+                     QObject* ticks = need(dialog->findChild<QObject*>(QStringLiteral("songImportTicks")));
                      call(ticks, "toggle", 2);
                      set(dialog, "open", true);
                  }});
@@ -3557,8 +3543,7 @@ std::vector<Scene> dialog_scenes()
     // A confirm over the song editor, as closing it with changes asks.
     s.push_back({"stacked_confirm_over_song", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* song = ui.open_song(lib.first_song).dialog;
-                     QObject* confirm = song->findChild<QObject*>(QStringLiteral("songDiscardConfirm"));
-                     REQUIRE(confirm != nullptr);
+                     QObject* confirm = need(song->findChild<QObject*>(QStringLiteral("songDiscardConfirm")));
                      set(confirm, "open", true);
                  }});
     return s;
@@ -3661,8 +3646,7 @@ std::vector<Scene> section_scenes()
         Shooter::settle(*ui.window());
     };
     const auto press = [](OperatorUi& ui, const char* name) {
-        auto* item = component(ui, "ServicePanel")->findChild<QQuickItem*>(QString::fromUtf8(name));
-        REQUIRE(item != nullptr);
+        auto* item = need(component(ui, "ServicePanel")->findChild<QQuickItem*>(QString::fromUtf8(name)));
         QTest::mouseClick(ui.window(), Qt::LeftButton, {},
                           item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
     };
