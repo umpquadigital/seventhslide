@@ -10,13 +10,7 @@
 
 namespace seventhslide::app {
 
-/**
- * QML: ``LiveVideoItem { show: root.show; view: well.view }``
- *
- * Shows the current frame of the video its view's side shows, stretched to
- * the item. Its implicit size is the frame's, so a parent can fit it by
- * aspect; both are zero until a frame arrives.
- */
+/// QML: ``LiveVideoItem { show: root.show; view: well.view }``
 class LiveVideoItem : public LiveFrameItem {
     Q_OBJECT
     QML_ELEMENT

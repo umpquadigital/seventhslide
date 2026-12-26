@@ -1,8 +1,8 @@
 #pragma once
 
 // The media tools the app runs beside itself - ffmpeg, ffprobe and yt-dlp:
-// where each was found and which version it is, for Settings › Tools and
-// for the jobs that convert and download media (``jobs()``).
+// where each was found and which version it is, for Settings › Updates &
+// Tools and for the jobs that convert and download media (``jobs()``).
 //
 // Nothing is looked for until ``refresh`` is called (Settings calls it when
 // its page opens; a job's caller calls ``ensure_refreshed`` first), so
