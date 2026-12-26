@@ -374,6 +374,88 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
     CHECK(facade.media_repo()->list_folder_tree_filenames(kind, under).empty());
 }
 
+TEST_CASE("Media held just outside its view is over no entry there, and lands nowhere", "[ui][drag]")
+{
+    const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
+    const bool above = GENERATE(true, false);
+    CAPTURE(mode.toStdString(), above);
+    InOwnFolder<DiskFacade> facade;
+    constexpr auto kind = seventhslide::db::MediaKind::Image;
+    auto images = facade.media_repo()->folders(kind);
+    for (int i = 0; i < 60; ++i) {
+        REQUIRE(images.create(QStringLiteral("Folder %1").arg(i, 2, 10, QLatin1Char('0')).toStdString()) > 0);
+    }
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(mode);
+    OperatorUi ui(facade);
+    QObject* panel = ui.open_library_tab(4);
+    QObject* browser = browser_of(panel, "isImage");
+    auto* model = facade.media()->browser(kind);
+    QQuickItem* list = list_view_of(browser, model);
+    REQUIRE(list->property("count").toInt() == 60);
+    const auto top = [&] { return list->property("contentY").toReal(); };
+    const auto entries = [&] {
+        return seventhslide::test::role_values<std::vector<qint64>>(
+            *model, seventhslide::app::MediaBrowserModel::IdRole);
+    };
+    const auto listed = entries();
+    // The entry made at ``y`` of the view, in it or not; null for none.
+    const auto entry_at = [&](qreal y) {
+        QQuickItem* entry = nullptr;
+        REQUIRE(QMetaObject::invokeMethod(list, "itemAt", Q_RETURN_ARG(QQuickItem*, entry),
+                                          Q_ARG(qreal, 30.0), Q_ARG(qreal, top() + y)));
+        return entry != nullptr && entry->contains(entry->mapFromItem(list, QPointF(30, y))) ? entry
+                                                                                             : nullptr;
+    };
+
+    // Scrolled, the view keeps entries made out of its sight on both sides: one
+    // is past where a drag still scrolls (8 px off the edge).
+    list->setProperty("contentY", 300);
+    laid_out(ui.window());
+    qreal outside = 0;
+    REQUIRE(wait_until([&] {
+        for (int off = 12; off < 60; ++off) {
+            outside = above ? -off : list->height() + off;
+            if (entry_at(outside) != nullptr) {
+                return true;
+            }
+        }
+        return false;
+    }));
+    qreal inside = list->height() / 2;
+    while (entry_at(inside) == nullptr) {
+        ++inside;
+    }
+
+    QQuickWindow* w = list->window();
+    const QPoint from = list->mapToScene(QPointF(30, inside)).toPoint();
+    const QPoint to = list->mapToScene(QPointF(30, outside)).toPoint();
+    QTest::mousePress(w, Qt::LeftButton, {}, from);
+    QTest::mouseMove(w, from - QPoint(0, 40));
+    REQUIRE(browser->property("dragging").toBool());
+    QTest::mouseMove(w, to);
+    CHECK(browser->property("dropHighlightId").isNull());
+    CHECK(browser->property("dropInsertKey").toString().isEmpty());
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    CHECK_FALSE(browser->property("dragging").toBool());
+    CHECK(entries() == listed);
+
+    // Back in the view, over another entry, that takes the drop.
+    const QPoint again = centre_of(entry_at(inside));
+    qreal other = inside;
+    while (entry_at(other) == nullptr || entry_at(other) == entry_at(inside)) {
+        --other;
+    }
+    QTest::mousePress(w, Qt::LeftButton, {}, again);
+    QTest::mouseMove(w, again - QPoint(0, 40));
+    QTest::mouseMove(w, to);
+    QTest::mouseMove(w, centre_of(entry_at(other)));
+    CHECK((!browser->property("dropHighlightId").isNull()
+           || !browser->property("dropInsertKey").toString().isEmpty()));
+    QTest::mouseMove(w, to);
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+}
+
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
 {
     InOwnFolder<BuiltFacade> facade;
@@ -478,6 +560,39 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     QObject* told = need(seventhslide::test::dialog_titled(ui.window(), QStringLiteral("That did not work")));
     CHECK(told->property("open").toBool());
     CHECK_FALSE(told->property("blurb").toString().isEmpty());
+}
+
+TEST_CASE("A rundown row held outside its list lands at the edge of what shows", "[ui][drag]")
+{
+    const bool above = GENERATE(true, false);
+    CAPTURE(above);
+    InOwnFolder<BuiltFacade> facade;
+    auto* rundown = facade.library_show().rundown();
+    for (int i = 0; i < 100; ++i) {
+        REQUIRE(rundown->addDivider(QStringLiteral("Part %1").arg(i)));
+    }
+    OperatorUi ui(facade);
+    QQuickItem* list = list_view_of(ui.find_component("ServicePanel"), rundown->items());
+    // The list has its size before it is scrolled.
+    laid_out(ui.window());
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, 50),
+                                      Q_ARG(int, 1 /* ListView.Center */)));
+
+    const QPoint from = centre_of(row_of(list, 50));
+    QTest::mousePress(ui.window(), Qt::LeftButton, {}, from);
+    QTest::mouseMove(ui.window(), from - QPoint(0, 40));
+    REQUIRE(list->property("dragActive").toBool());
+    const qreal top = list->property("contentY").toReal();
+    const QPointF outside(list->width() / 2, above ? -120 : list->height() + 120);
+    QTest::mouseMove(ui.window(), list->mapToScene(outside).toPoint());
+    const int slot = list->property("reorder").value<QObject*>()->property("insertBefore").toInt();
+    const QQuickItem* row = row_of(list, slot);
+    CAPTURE(slot, row->y(), top, list->height());
+    CHECK(row->y() + row->height() > top);
+    CHECK(row->y() < top + list->height() + row->height());
+    // Held there, it scrolls that way.
+    CHECK((list->property("contentY").toReal() < top) == above);
+    QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, list->mapToScene(outside).toPoint());
 }
 
 TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")

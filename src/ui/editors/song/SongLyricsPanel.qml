@@ -187,11 +187,14 @@ Item {
         panel.dialog.verseDropInsert = insert
     }
 
-    /// The chip a drop at the point lands beside. `anyHeight` leaves out the
+    /// The chip a drop at the point lands beside: past an end of the strip,
+    /// the one at the edge of what shows. `anyHeight` leaves out the
     /// check that the point is level with the chips, for a verse, whose
     /// caller has already found the point on the strip.
     function chipHitAt(item, localX, localY, anyHeight) {
         const pt = item.mapToItem(titleOrder.chips, localX, localY)
+        const left = titleOrder.stripFlick.contentX - titleOrder.chips.x
+        const x = Math.max(left, Math.min(left + titleOrder.stripFlick.width, pt.x))
         let rowHover = -1
         const kids = titleOrder.chips.children
         for (let i = 0; i < kids.length; ++i) {
@@ -203,7 +206,7 @@ Item {
                 continue
             if (!anyHeight && (pt.y < child.y - 3 || pt.y > child.y + child.height + 3))
                 continue
-            if (pt.x < child.x + child.width / 2)
+            if (x < child.x + child.width / 2)
                 return { hover: idx, before: true }
             rowHover = idx
         }
