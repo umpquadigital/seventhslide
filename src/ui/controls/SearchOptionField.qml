@@ -135,15 +135,13 @@ DropdownField {
             cursorShape: Qt.IBeamCursor
         }
     }
-    Image {
+    Glyph {
         visible: field.typed
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter
-        width: 12
-        height: 12
+        side: 12
         source: Icons.url("search", Style.fieldPlaceholder, 2)
-        sourceSize: Qt.size(12, 12)
     }
 
     AppMenu {

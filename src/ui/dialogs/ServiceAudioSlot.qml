@@ -33,12 +33,10 @@ Column {
         nameInk: audioSlot.adjusted ? Style.textBright : Style.textSoft
         onClicked: audioSlot.audioDialog.openFor(audioSlot.outputId, audioSlot.outputName)
 
-        Image {
+        Glyph {
             anchors.centerIn: parent
-            width: 16
-            height: 16
+            side: 16
             source: Icons.url("audio", audioSlot.adjusted ? Style.textSoft : Style.textCaption, 2)
-            sourceSize: Qt.size(16, 16)
         }
     }
 }

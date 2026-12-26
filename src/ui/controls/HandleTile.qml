@@ -21,12 +21,10 @@ Rectangle {
         id: hover
         enabled: tile.draggable
     }
-    Image {
+    Glyph {
         visible: tile.iconSource.length > 0
         anchors.centerIn: parent
-        width: 14
-        height: 14
+        side: 14
         source: tile.iconSource
-        sourceSize: Qt.size(14, 14)
     }
 }

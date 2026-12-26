@@ -273,13 +273,11 @@ ListView {
                     opacity: row.entry && row.entry.neverReached ? 0.55 : 1
 
                     // Collapses its section, or opens it.
-                    Image {
+                    Glyph {
                         visible: row.isDivider
-                        Layout.preferredWidth: 10
-                        Layout.preferredHeight: 10
+                        side: 10
                         Layout.rightMargin: 2
                         source: Icons.url(row.sectionShut ? "chevronRight" : "chevronDown", Style.textCaption, 2.5)
-                        sourceSize: Qt.size(10, 10)
                     }
 
                     Text {
@@ -290,13 +288,11 @@ ListView {
                         Layout.preferredWidth: implicitWidth
                     }
 
-                    Image {
+                    Glyph {
                         visible: !row.isDivider && row.iconKind.length > 0
-                        Layout.preferredWidth: 14
-                        Layout.preferredHeight: 14
+                        side: 14
                         source: itemList.panel.iconUrl(row.iconKind,
                                              row.selected || row.uiSelected ? Style.textStrong : Style.iconIdle)
-                        sourceSize: Qt.size(14, 14)
                     }
 
                     // A quiet label over its rows, below the panel's title
@@ -332,14 +328,12 @@ ListView {
                                  : ({})
                     }
 
-                    Image {
+                    Glyph {
                         objectName: "actionsMark"
                         visible: row.hasActions
-                        Layout.preferredWidth: 13
-                        Layout.preferredHeight: 13
+                        side: 13
                         source: Icons.url("bolt", row.selected ? Style.textStrong
                                                 : row.isDivider ? Style.textCaption : Style.textHover, 2)
-                        sourceSize: Qt.size(13, 13)
                     }
                 }
 
@@ -366,17 +360,15 @@ ListView {
 
                 // The stack it is pinned to, at the end of the row: in the
                 // middle of it, beside an entry's two lines as beside one.
-                Image {
+                Glyph {
                     objectName: "stackPin"
                     visible: row.hasStackPin
                     anchors.right: parent.right
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 14
-                    height: 14
+                    side: 14
                     opacity: row.entry && row.entry.neverReached ? 0.55 : 1
                     source: Icons.url(row.stackIcon, row.selected ? Style.textStrong : Style.textHover, 2)
-                    sourceSize: Qt.size(14, 14)
                 }
 
                 // An entry's speed and times, or what keeps it from playing.

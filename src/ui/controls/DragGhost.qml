@@ -45,12 +45,10 @@ Rectangle {
             color: ghost.live ? Style.textStrong : Style.textMuted
             font.pixelSize: Style.fontBody
         }
-        Image {
+        Glyph {
             visible: !ghost.divider && ghost.iconSource.toString().length > 0
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
+            side: 14
             source: ghost.iconSource
-            sourceSize: Qt.size(14, 14)
         }
         SectionTitle {
             visible: ghost.divider

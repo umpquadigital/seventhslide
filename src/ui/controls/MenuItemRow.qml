@@ -115,17 +115,15 @@ Rectangle {
                 sourceSize: Qt.size(14, 14)
             }
         }
-        Image {
+        Glyph {
             visible: entry.icon.length > 0 || entry.iconSource.length > 0
             // One size in every row, so labels line up down a menu that mixes
             // rows with a second line and rows without.
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
+            side: 14
             Layout.alignment: entry.detail.length ? Qt.AlignTop : Qt.AlignVCenter
             Layout.topMargin: entry.detail.length ? entry._onLabel(14) : 0
             source: entry.iconSource.length ? entry.iconSource
                                            : (entry.icon.length ? Icons.url(entry.icon, entry._glyphInk, 2) : "")
-            sourceSize: Qt.size(14, 14)
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -157,14 +155,12 @@ Rectangle {
             color: entry.enabled ? Style.textCaption : Style.textFaint
             font.pixelSize: Style.fontSmall
         }
-        Image {
+        Glyph {
             id: arrow
             visible: !!entry.flyout
-            Layout.preferredWidth: 10
-            Layout.preferredHeight: 10
+            side: 10
             Layout.leftMargin: 8
             source: visible ? Icons.url("chevronRight", entry._glyphInk, 2.5) : ""
-            sourceSize: Qt.size(10, 10)
         }
     }
     MouseArea {

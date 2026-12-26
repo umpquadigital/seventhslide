@@ -81,15 +81,13 @@ Rectangle {
         enabled: field.pickable
     }
 
-    Image {
+    Glyph {
         id: glyph
         visible: field.icon.length > 0
         x: 9
         anchors.verticalCenter: parent.verticalCenter
-        width: visible ? 12 : 0
-        height: 12
+        side: 12
         source: visible ? Icons.url(field.icon, Style.text, 2) : ""
-        sourceSize: Qt.size(12, 12)
     }
     Text {
         visible: !field.typed
@@ -116,17 +114,15 @@ Rectangle {
         color: Style.textFaint
         font.pixelSize: Style.fontSmall
     }
-    Image {
+    Glyph {
         id: chevron
         visible: field.pickable && !field.typed
         anchors.right: parent.right
         anchors.rightMargin: 9 + field.endRoom
         anchors.verticalCenter: parent.verticalCenter
-        width: 10
-        height: 10
+        side: 10
         rotation: field.open ? 180 : 0
         source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-        sourceSize: Qt.size(10, 10)
     }
     MouseArea {
         anchors.fill: parent

@@ -312,15 +312,13 @@ Item {
                                     }
                                     // An inherit tile's glyph, or failing
                                     // one its words.
-                                    Image {
+                                    Glyph {
                                         id: inheritGlyph
                                         anchors.centerIn: parent
-                                        width: grid.glyphSide
-                                        height: grid.glyphSide
+                                        side: grid.glyphSide
                                         visible: card.isInherit && card.modelData.icon.length > 0
                                         source: inheritGlyph.visible
                                                 ? Icons.url(card.modelData.icon, Style.iconIdle, 2) : ""
-                                        sourceSize: Qt.size(grid.glyphSide, grid.glyphSide)
                                     }
                                     Text {
                                         anchors.fill: parent

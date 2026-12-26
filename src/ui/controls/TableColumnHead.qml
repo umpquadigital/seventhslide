@@ -50,14 +50,12 @@ Item {
             font.pixelSize: Style.fontBody
             font.bold: true
         }
-        Image {
+        Glyph {
             visible: head.sorted
             anchors.verticalCenter: parent.verticalCenter
-            width: 10
-            height: 10
+            side: 10
             rotation: head.ascending ? 180 : 0
             source: Icons.url("chevronDown", head.ink, 2.5)
-            sourceSize: Qt.size(10, 10)
         }
     }
     MouseArea {

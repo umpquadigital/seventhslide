@@ -59,11 +59,9 @@ Rectangle {
                 elide: Text.ElideRight
             }
         }
-        Image {
-            Layout.preferredWidth: 10
-            Layout.preferredHeight: 10
+        Glyph {
+            side: 10
             source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-            sourceSize: Qt.size(10, 10)
         }
     }
 

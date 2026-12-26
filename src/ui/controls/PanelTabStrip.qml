@@ -156,12 +156,10 @@ Rectangle {
             anchors.fill: parent
             color: arrowHover.containsMouse ? Style.tabHoverBg : "transparent"
         }
-        Image {
+        Glyph {
             anchors.centerIn: parent
-            width: 12
-            height: 12
+            side: 12
             source: Icons.url(arrow.glyph, arrowHover.containsMouse ? Style.text : Style.textMuted, 2)
-            sourceSize: Qt.size(12, 12)
         }
         MouseArea {
             id: arrowHover

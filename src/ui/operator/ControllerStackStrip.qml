@@ -151,15 +151,13 @@ Item {
                     anchors.leftMargin: 8
                     spacing: 6
 
-                    Image {
+                    Glyph {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 12
-                        height: 12
+                        side: 12
                         source: Icons.url(
                                       stackTab.modelData.icon,
                                       stackTab.active ? Style.textStrong
                                       : (stackTab.hovered ? Style.textHover : Style.textMuted), 2)
-                        sourceSize: Qt.size(12, 12)
                     }
 
                     // Always shown, at the width reserved for DemiBold.
@@ -258,11 +256,9 @@ Item {
                     font.weight: moreBtn.lit ? Font.DemiBold : Font.Normal
                 }
 
-                Image {
+                Glyph {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 10
-                    height: 10
-                    sourceSize: Qt.size(10, 10)
+                    side: 10
                     source: Icons.url("caret", moreBtn.ink)
                 }
             }

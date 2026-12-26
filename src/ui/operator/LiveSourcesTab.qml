@@ -220,17 +220,15 @@ LibraryTab {
                     sourceKey: row.key
                     visible: thumbBox.pictured
                 }
-                Image {
+                Glyph {
                     anchors.centerIn: parent
                     visible: !thumbBox.pictured
-                    width: 18
-                    height: 18
+                    side: 18
                     source: Icons.url(row.kind === "device" ? "video"
                                       : row.kind === "decklink" ? "bmd"
                                       : row.kind === "stream" ? "cast"
                                       : row.kind === "device_specific" ? "tv" : "ndi",
                                       Style.textCaption)
-                    sourceSize: Qt.size(18, 18)
                 }
             }
             Column {

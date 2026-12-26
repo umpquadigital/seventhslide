@@ -45,13 +45,11 @@ Row {
                 font.pixelSize: swatch.compact ? Style.fontSmall : Style.ribbonFont - 1
                 font.bold: true
             }
-            Image {
+            Glyph {
                 visible: swatch.letter.length === 0
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: swatch.glyph
-                height: swatch.glyph
+                side: swatch.glyph
                 source: Icons.url(swatch.icon, button.ink, 2)
-                sourceSize: Qt.size(swatch.glyph, swatch.glyph)
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter

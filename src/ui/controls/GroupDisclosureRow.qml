@@ -48,11 +48,9 @@ GroupRow {
         color: Style.text
         font.pixelSize: Style.fontBody
     }
-    Image {
-        Layout.preferredWidth: 10
-        Layout.preferredHeight: 10
+    Glyph {
+        side: 10
         rotation: row.open ? 0 : -90
         source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-        sourceSize: Qt.size(10, 10)
     }
 }

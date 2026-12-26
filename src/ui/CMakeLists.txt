@@ -228,6 +228,7 @@ qt_add_qml_module(seventhslide_ui
         controls/GroupDisclosureRow.qml
         controls/EmptyListNote.qml
         controls/NoteText.qml
+        controls/Glyph.qml
         controls/HandleTile.qml
         controls/RoundedImage.qml
         controls/RowKeys.qml

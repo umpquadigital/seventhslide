@@ -34,14 +34,12 @@ MixerChannel {
         Row {
             anchors.centerIn: parent
             spacing: 4
-            Image {
+            Glyph {
                 id: glyph
                 anchors.verticalCenter: parent.verticalCenter
-                width: 12
-                height: 12
+                side: 12
                 visible: strip.icon.length > 0
                 source: strip.icon.length ? Icons.url(strip.icon, Style.cardLabel, 2) : ""
-                sourceSize: Qt.size(12, 12)
             }
             Text {
                 id: title

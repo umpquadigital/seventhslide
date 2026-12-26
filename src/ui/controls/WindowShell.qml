@@ -91,16 +91,14 @@ Rectangle {
             width: parent.width - 18
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
-            Image {
+            Glyph {
                 id: railIcon
                 anchors.verticalCenter: parent.verticalCenter
-                width: 16
-                height: 16
+                side: 16
                 source: Icons.url(railItem.modelData.icon,
                                   railItem.on ? Style.textBright
                                   : (railHover.containsMouse ? Style.textHover
                                                              : Style.textCaption), 2)
-                sourceSize: Qt.size(16, 16)
             }
             Text {
                 width: parent.width - railIcon.width - parent.spacing
