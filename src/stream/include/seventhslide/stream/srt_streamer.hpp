@@ -6,14 +6,14 @@
 // A thread of its own does everything that can wait - connecting, waiting
 // for a receiver, encoding, sending - so neither the GUI thread (which hands
 // in pictures) nor the mixer's clock (which hands in sound) ever does. It
-// keeps a steady 30 pictures a second by the system clock, the newest picture
-// each time. While connected, a second thread takes the sound that time
-// holds from a DriftBuffer in 10 ms blocks, as the buffer is made to be read,
-// and each picture is sent with the sound taken since the last, so the two
-// stay together however unevenly they arrive. A connection that is lost, or
-// a receiver that cannot be reached, is tried again every two seconds
-// (``Options``) until stopped; each connection starts its encoders afresh so
-// the receiver has a keyframe at once, of the picture being sent.
+// keeps the frame rate given to ``start`` steady by the system clock, the
+// newest picture each time. While connected, a second thread takes the sound
+// that time holds from a DriftBuffer in 10 ms blocks, as the buffer is made
+// to be read, and each picture is sent with the sound taken since the last,
+// so the two stay together however unevenly they arrive. A connection that is
+// lost, or a receiver that cannot be reached, is tried again every two
+// seconds (``Options``) until stopped; each connection starts its encoders
+// afresh so the receiver has a keyframe at once, of the picture being sent.
 // Seam: plain C++20 (FFmpeg behind it).
 
 #include "seventhslide/stream/encoder_catalog.hpp"

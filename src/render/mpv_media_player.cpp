@@ -92,7 +92,7 @@ constexpr std::uint64_t k_first_request = 1u << 16;
 constexpr auto k_restart_limit = std::chrono::seconds(2);
 
 /// What mpv last said about the file. A value it cannot give (no file yet,
-/// no video) reads 0 or false, as a failed read did.
+/// no video) reads 0 or false.
 struct State {
     int64_t dwidth = 0;
     int64_t dheight = 0;
