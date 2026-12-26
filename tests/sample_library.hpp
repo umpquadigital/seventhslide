@@ -1,13 +1,14 @@
 #pragma once
 
 // A small library with something in every list, for the tests that want a
-// realistic one rather than the least that works: the UI shots and the web
-// remote's browser tests. Songs, two services (one tagged), a Bible, images in
-// and out of a folder, two videos (one real, one that cannot be read), audio
-// files that cannot be read, a folder and two web pages, Freeform items and a
-// folder for them.
+// realistic one rather than the least that works: the UI shots, the view tests
+// and the web remote's browser tests. Songs, two services (one tagged), a
+// Bible, images in and out of a folder, two videos (one real, one that cannot
+// be read), audio files that cannot be read, a folder and two web pages,
+// Freeform items and a folder for them.
 
-#include "session_facade.hpp"
+#include "facade_helpers.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -36,6 +37,14 @@ struct SampleLibrary {
 /// with the sample content. "Sunday Service" is the open service; nothing is
 /// live.
 SampleLibrary fill_sample_library(app::SessionFacade& facade);
+
+/// A facade on the sample library, in the folder ``path``, which goes once
+/// the facade has closed; ``lib`` holds the library's ids.
+struct SampleFacade : TempDir, DiskFacade {
+    SampleFacade() : DiskFacade(path), lib(fill_sample_library(*this)) {}
+
+    const SampleLibrary lib;
+};
 
 /// The uid of ``table``'s record ``id`` in the library ``facade`` has open,
 /// read with a query of its own. The record must be there.

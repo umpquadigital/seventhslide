@@ -10,7 +10,6 @@
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "test_qt_app.hpp"
-#include "test_temp_dir.hpp"
 
 #include <seventhslide/model/content.hpp>
 
@@ -27,8 +26,8 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
-using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::SampleFacade;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 using seventhslide::test::rundown_row;
@@ -381,9 +380,8 @@ TEST_CASE("A library add is one write and one reading of the rundown", "[app][ru
 
 TEST_CASE("A library add of every kind lands in order as one change", "[app][rundown]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
+    const auto& lib = facade.lib;
     auto* media = facade.media_repo();
     const auto videos = media->folders(MediaKind::Video).create("Loops");
     REQUIRE(media->add_folder_item(MediaKind::Video, videos, "countdown.mp4"));

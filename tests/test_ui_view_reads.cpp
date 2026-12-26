@@ -74,6 +74,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::SampleFacade;
 using seventhslide::test::call;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
@@ -891,9 +892,8 @@ TEST_CASE("Stack settings list every content type a stack can default for", "[ui
 TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-click loads one",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
+    const auto& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
@@ -1124,14 +1124,12 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
 TEST_CASE("Service Settings: General keeps a service's title, date, time and tags on Save",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     QObject* general = need_qml_object(settings, "ServiceGeneralState");
-    const auto id = QVariant::fromValue<qint64>(lib.other_service);
-    const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
+    const auto id = QVariant::fromValue<qint64>(facade.lib.other_service);
+    const auto stored = [&] { return *facade.service_repo()->get_service(facade.lib.other_service); };
 
     // Opened on a service that is not the open one, on General.
     call(settings, "openFor", id, false);
@@ -1219,14 +1217,12 @@ TEST_CASE("Service Settings: General keeps a time written as the locale writes i
     } const restore{QLocale()};
     QLocale::setDefault(QLocale(name));
 
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     QObject* general = need_qml_object(settings, "ServiceGeneralState");
-    const auto id = QVariant::fromValue<qint64>(lib.other_service);
-    const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
+    const auto id = QVariant::fromValue<qint64>(facade.lib.other_service);
+    const auto stored = [&] { return *facade.service_repo()->get_service(facade.lib.other_service); };
 
     // Left as it opened, it is the time stored.
     call(settings, "openFor", id, false);
@@ -1308,13 +1304,11 @@ void type_into(QQuickWindow* window, QQuickItem* field, const QString& text)
 TEST_CASE("Service Settings: General's date is typed in three fields, each moving on to the next",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     QObject* general = need_qml_object(settings, "ServiceGeneralState");
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.other_service), false);
     REQUIRE(wait_until(
         [&] {
             return general->property("draftDate").toString() == QStringLiteral("2026-04-03")
@@ -1383,22 +1377,20 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
           "the output's",
           "[ui][services][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* root = qobject_cast<QQuickItem*>(settings);
-    const auto stored = [&] { return facade.service_repo()->get_service(lib.service)->audio_fades; };
+    const auto stored = [&] { return facade.service_repo()->get_service(facade.lib.service)->audio_fades; };
     const auto output = facade.library_show().session().outputs().front().id;
     const auto main_fades = [&] { return facade.library_show().session().audio_fades_on("main").at(output); };
     const auto open_themes = [&] {
-        call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+        call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
         REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
         REQUIRE(wait_until([&] { return service_audio_of(root, output) != nullptr; }, 5000));
     };
     // Not on General any more.
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(wait_until(
         [&] {
             return settings->property("open").toBool()
@@ -1462,9 +1454,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
           "and Escape closes their dialog first",
           "[ui][services][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     REQUIRE(facade.library_show().outputSettings()
                 ->createOutput(QStringLiteral("Stage"))
                 .value(QStringLiteral("error"))
@@ -1475,7 +1465,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     const auto stage_id = facade.library_show().session().outputs().back().id;
     // Stage has its own already.
     REQUIRE(facade.library()
-                ->updateService(lib.service,
+                ->updateService(facade.lib.service,
                                 {{QStringLiteral("audioFades"),
                                   QVariantMap{{QString::fromStdString(stage_id),
                                                QVariantMap{{QStringLiteral("overlap_ms"), 700}}}}}})
@@ -1483,7 +1473,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* root = qobject_cast<QQuickItem*>(settings);
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     REQUIRE(wait_until(
         [&] { return service_audio_of(root, main_id) != nullptr && service_audio_of(root, stage_id) != nullptr; },
@@ -1507,7 +1497,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     CHECK_FALSE(settings->property("open").toBool());
 
     // A fade set on Main alone is a change to ask about before it is lost.
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     REQUIRE(wait_until([&] { return service_audio_of(root, main_id) != nullptr; }, 5000));
     dialog = open_service_audio(ui.window(), settings, main_id);
@@ -1518,7 +1508,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     // Saved: Main's set, Stage's as it was.
     call(settings, "save");
     CHECK_FALSE(settings->property("open").toBool());
-    CHECK(facade.service_repo()->get_service(lib.service)->audio_fades
+    CHECK(facade.service_repo()->get_service(facade.lib.service)->audio_fades
           == nlohmann::json{{main_id, {{"fade_in_ms", 500}}}, {stage_id, {{"overlap_ms", 700}}}});
     ui.check_no_warnings();
 }
@@ -1528,9 +1518,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
 TEST_CASE("Service Settings makes its Themes and Export pages when they show",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* themes_page = settings->findChild<QObject*>(QStringLiteral("serviceThemesPage"));
@@ -1538,7 +1526,7 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     REQUIRE(themes_page != nullptr);
     REQUIRE(export_page != nullptr);
     const auto made = [](QObject* page) { return page->property("item").value<QQuickItem*>(); };
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     QTest::qWait(30);
     CHECK(made(themes_page) == nullptr);
     CHECK(made(export_page) == nullptr);
@@ -1580,9 +1568,7 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
 TEST_CASE("Service Settings shows each output's own themes in the slots left on Output Default",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     const QString stage = QStringLiteral("Stage");
     REQUIRE(facade.library_show().outputSettings()->createOutput(stage)
                 .value(QStringLiteral("error")).toString().isEmpty());
@@ -1594,7 +1580,7 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     const auto slots_shown = [&] {
         return seventhslide::test::visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "ThemeSlot");
@@ -1626,12 +1612,10 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
           "default",
           "[ui][services][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     REQUIRE(wait_until(
         [&] {
@@ -1702,9 +1686,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
 TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
           "[ui][media][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    (void)seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     const auto files = facade.media_repo()->list_files(seventhslide::db::MediaKind::Audio);
     REQUIRE_FALSE(files.empty());
@@ -1758,9 +1740,8 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
 TEST_CASE("Services: Settings opens Service Settings on the service picked; Delete asks first",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
+    const auto& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("ServicePickerDialog");
     QObject* state = need_qml_object(dialog, "ServicesState");
@@ -1805,9 +1786,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
 TEST_CASE("Service panel: the toolbar's menu configures, edits and closes services",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    (void)seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
 
@@ -1885,9 +1864,7 @@ TEST_CASE("Service panel: the toolbar's menu configures, edits and closes servic
 
 TEST_CASE("Service panel: the divider button asks for a new divider", "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    (void)seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
 
     auto* toolbar = qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar"));
@@ -1914,11 +1891,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
           "[ui][services]")
 {
     using seventhslide::app::ServiceItemModel;
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
-    (void)seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     auto& show = facade.library_show();
     const auto side = new_stack(facade, "Side");
     OperatorUi ui(facade);
@@ -2019,11 +1992,7 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
           "[ui][services][preview]")
 {
     using seventhslide::app::ServiceItemModel;
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     auto& show = facade.library_show();
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
@@ -2058,7 +2027,7 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
     CHECK_FALSE(show.preview()->occupied());
 
     // Another service opens with nothing selected to send.
-    REQUIRE(show.rundown()->openService(lib.other_service));
+    REQUIRE(show.rundown()->openService(facade.lib.other_service));
     CHECK_FALSE(send->isEnabled());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -2088,13 +2057,11 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
           "after the window closes",
           "[ui][services][export]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* root = qobject_cast<QQuickItem*>(settings);
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
     REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
     REQUIRE(wait_until(
         [&] {
@@ -2141,10 +2108,10 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     CHECK(visible_text_under(root, QStringLiteral("Slides as shown on")) == nullptr);
     // The sample's slides use a font the library does not have: the package
     // says so.
-    CHECK(export_to(dir.path / "package.zip").contains(QStringLiteral("Liberation Sans")));
+    CHECK(export_to(facade.path / "package.zip").contains(QStringLiteral("Liberation Sans")));
     {
         std::string why;
-        const auto opened = seventhslide::exchange::open_freeform_file(dir.path / "package.zip", why);
+        const auto opened = seventhslide::exchange::open_freeform_file(facade.path / "package.zip", why);
         INFO(why);
         REQUIRE(opened);
         CHECK(opened->package);
@@ -2154,8 +2121,8 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     REQUIRE(state->setProperty("kind", QStringLiteral("images")));
     REQUIRE(wait_until(
         [&] { return visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr; }, 5000));
-    CHECK(export_to(dir.path / "images.zip").isEmpty());
-    const auto images = entries_of(dir.path / "images.zip");
+    CHECK(export_to(facade.path / "images.zip").isEmpty());
+    const auto images = entries_of(facade.path / "images.zip");
     CHECK_FALSE(images.empty());
     CHECK(std::ranges::all_of(images, is_png));
 
@@ -2174,8 +2141,8 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
               .isEmpty());
 
     // One that fails once the window has closed still says why.
-    std::filesystem::create_directory(dir.path / "taken.zip");
-    call(state, "exportTo", url_of(dir.path / "taken.zip"));
+    std::filesystem::create_directory(facade.path / "taken.zip");
+    call(state, "exportTo", url_of(facade.path / "taken.zip"));
     call(settings, "close");
     REQUIRE(QTest::qWaitFor([notice] { return notice->property("open").toBool(); }, 60000));
     CHECK_FALSE(settings->property("open").toBool());
@@ -2185,9 +2152,9 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     call(notice, "close");
 
     // Opened again, on another service, the kind picked stays.
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.other_service), false);
     CHECK(state->property("kind").toString() == QStringLiteral("images"));
-    CHECK(facade.library()->serviceIdFor(state->property("serviceUid").toString()) == lib.other_service);
+    CHECK(facade.library()->serviceIdFor(state->property("serviceUid").toString()) == facade.lib.other_service);
     ui.check_no_warnings();
 }
 
@@ -2254,16 +2221,14 @@ TEST_CASE("Services: New on a library that takes no change says why, once", "[ui
 TEST_CASE("Service Settings: a change that cannot be kept whole keeps none of it",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     QObject* general = need_qml_object(settings, "ServiceGeneralState");
-    const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
+    const auto stored = [&] { return *facade.service_repo()->get_service(facade.lib.other_service); };
     const auto name_before = stored().name;
 
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
+    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.other_service), false);
     REQUIRE(wait_until(
         [&] {
             return settings->property("open").toBool()
@@ -2687,9 +2652,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
 
 TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
+    SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
@@ -2700,7 +2663,7 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
 
     // Deleting the only one leaves the empty page, not an empty list.
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
-    call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(lib.bible)));
+    call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(facade.lib.bible)));
     REQUIRE(wait_until(
         [&] {
             return visible_text_under(sheet, QStringLiteral("Sample Bible")) == nullptr
@@ -2712,10 +2675,8 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
 
 TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
-    const auto id = QVariant::fromValue(static_cast<qint64>(lib.bible));
+    SampleFacade facade;
+    const auto id = QVariant::fromValue(static_cast<qint64>(facade.lib.bible));
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
@@ -2748,16 +2709,14 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     const auto rows = visible_qml_items_of(sheet, "TableRow");
     REQUIRE(rows.size() == 1);
     CHECK_FALSE(rows.front()->property("on").toBool());
-    CHECK_FALSE(facade.bible_repo()->get(lib.bible)->enabled);
+    CHECK_FALSE(facade.bible_repo()->get(facade.lib.bible)->enabled);
     ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto lib = seventhslide::test::fill_sample_library(facade);
-    REQUIRE(facade.bibles()->setBibleAbbreviation(lib.bible, QStringLiteral("SB")).isEmpty());
+    SampleFacade facade;
+    REQUIRE(facade.bibles()->setBibleAbbreviation(facade.lib.bible, QStringLiteral("SB")).isEmpty());
     const seventhslide::model::BibleVerse verse{
         .book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved the world"};
     const auto second = facade.bible_repo()->import_bible("Another Bible", "", {verse});
@@ -2842,12 +2801,12 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(toggles.size() == 1);
     click(w, centre_of(toggles.front()));
     CHECK_FALSE(facade.bible_repo()->get(second)->enabled);
-    CHECK(facade.bible_repo()->get(lib.bible)->enabled);
+    CHECK(facade.bible_repo()->get(facade.lib.bible)->enabled);
     CHECK_FALSE(row(QStringLiteral("Another Bible"))->property("on").toBool());
     CHECK(shown() == QStringLiteral("Renamed Bible"));
 
     // Deleting the one showing shows the first that is left.
-    call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(lib.bible)));
+    call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(facade.lib.bible)));
     REQUIRE(wait_until([&] { return shown() == QStringLiteral("Another Bible"); }, 5000));
 
     // A search that leaves none.
