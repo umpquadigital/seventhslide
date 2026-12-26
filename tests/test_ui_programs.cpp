@@ -6,6 +6,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "facade_all.hpp"
+#include "glyphs.hpp"
 #include "live_library_controller.hpp"
 #include "operator_ui.hpp"
 #include "release_notes.hpp"
@@ -184,8 +185,9 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     call(window, "close");
     REQUIRE(seventhslide::test::wait_until([&] { return !window->property("open").toBool(); }, 5000));
 
-    // The Output window: a program's outputs are previewed here only, and
-    // have no Destinations page; the library's have.
+    // The Output window's pages, each with a glyph the app has: a program's
+    // outputs are previewed here only, and have no Destinations page; the
+    // library's have.
     QObject* output = ui.find_component("OutputEditDialog");
     const auto output_pages = [&] {
         ui.open_output(QString::fromStdString(facade.shown_show().session().outputs().front().name),
@@ -194,15 +196,21 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
         QObject* box = need_qml_object(output, "WindowShell");
         QStringList ids;
         for (const auto& tab : box->property("pages").toList()) {
-            ids.push_back(tab.toMap().value(QStringLiteral("id")).toString());
+            const auto entry = tab.toMap();
+            ids.push_back(entry.value(QStringLiteral("id")).toString());
+            INFO("page: " << ids.back().toStdString());
+            CHECK(seventhslide::app::glyphs::find(entry.value(QStringLiteral("icon")).toString().toStdString())
+                  != nullptr);
         }
         REQUIRE(QMetaObject::invokeMethod(output, "close"));
         return ids;
     };
-    CHECK_FALSE(output_pages().contains(QStringLiteral("destinations")));
+    const QStringList pages{QStringLiteral("general"), QStringLiteral("song"), QStringLiteral("bible"),
+                            QStringLiteral("media"), QStringLiteral("bg")};
+    CHECK(output_pages() == pages);
     facade.closeProgram();
     QTest::qWait(20);
-    CHECK(output_pages().contains(QStringLiteral("destinations")));
+    CHECK(output_pages() == pages + QStringList{QStringLiteral("destinations")});
     REQUIRE(facade.openProgram(id).isEmpty());
     QTest::qWait(20);
 

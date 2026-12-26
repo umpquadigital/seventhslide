@@ -10,7 +10,6 @@
 #include "stack_controller.hpp"
 #include "test_qml.hpp"
 #include "timers_controller.hpp"
-#include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
