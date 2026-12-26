@@ -114,9 +114,7 @@ ListView {
         readonly property ReorderDrag reorder: ReorderDrag {
             view: itemList
             count: itemList.count
-            onGhostMoved: function (item, x, y) {
-                itemList.reorder.placeGhost(itemList.ghost, item, x, y)
-            }
+            ghost: itemList.ghost
         }
         /// A row is being dragged.
         readonly property bool dragActive: itemList.reorder.active
@@ -449,7 +447,7 @@ ListView {
                             if (itemList.panel.trackRowStackDrop(itemList.reorder.from, rowDrag,
                                                                  mouse.x, mouse.y).length) {
                                 itemList.reorder.insertBefore = -1
-                                itemList.reorder.placeGhost(itemList.ghost, rowDrag, mouse.x, mouse.y)
+                                itemList.reorder.placeGhost(rowDrag, mouse.x, mouse.y)
                                 return
                             }
                             itemList.reorder.follow(cy, rowDrag, mouse.x, mouse.y)

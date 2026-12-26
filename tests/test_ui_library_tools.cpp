@@ -2120,9 +2120,14 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         // Images, after the order above, dropped in the upper half of the row
         // before it.
         REQUIRE(general->property("tabOrder").toStringList().at(5) == QStringLiteral("images"));
-        seventhslide::test::drag(ui.window(), centre_of(handles.at(5)),
-                                 centre_of(handles.at(4)) - QPoint(0, 8));
+        const QPoint above = centre_of(handles.at(4)) - QPoint(0, 8);
+        seventhslide::test::drag(ui.window(), centre_of(handles.at(5)), above);
         QTest::qWait(30);
+        // Its ghost went with the pointer.
+        const auto* ghost =
+            general->property("tabDrag").value<QObject*>()->property("ghost").value<QQuickItem*>();
+        REQUIRE(ghost != nullptr);
+        CHECK(ghost->contains(ghost->mapFromScene(above)));
         CHECK(general->property("tabOrder").toStringList()
               == QStringList{"live", "bibles", "songs", "freeform", "images", "videos", "audio",
                              "browser"});

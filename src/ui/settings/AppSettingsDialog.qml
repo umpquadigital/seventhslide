@@ -42,6 +42,7 @@ ModalWindow {
     SettingsGeneralState {
         id: generalState
         session: root.session
+        tabDrag.ghost: tabGhost
     }
 
     SettingsSignageState {
@@ -282,13 +283,6 @@ ModalWindow {
         }
         generalState.saveTabs()
         root.close()
-    }
-
-    Connections {
-        target: generalState.tabDrag
-        function onGhostMoved(item, x, y) {
-            generalState.tabDrag.placeGhost(tabGhost, item, x, y)
-        }
     }
 
     WindowShell {

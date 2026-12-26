@@ -102,6 +102,16 @@ void drop(QQuickItem* view, QPoint from, QPoint to)
     QTest::qWait(30);
 }
 
+/// Whether the ghost of ``list``'s drag shows under ``pointer``.
+bool ghost_under(const QQuickItem* list, QPoint pointer)
+{
+    const auto* reorder = list->property("reorder").value<QObject*>();
+    REQUIRE(reorder != nullptr);
+    const auto* ghost = reorder->property("ghost").value<QQuickItem*>();
+    REQUIRE(ghost != nullptr);
+    return ghost->isVisible() && ghost->contains(ghost->mapFromScene(pointer));
+}
+
 /// A point near the top of ``row``: a drop there lands before it.
 QPoint top_of(QQuickItem* row)
 {
@@ -441,6 +451,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     const QPoint from = centre_of(row_of(list, count - 1));
     lift(list, from);
     REQUIRE(list->property("dragActive").toBool());
+    CHECK(ghost_under(list, from - QPoint(0, 40)));
     scroll_away(list, count - 1);
 
     SECTION("dropped before the first row, it lands there")
@@ -507,6 +518,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     const QPoint from = seventhslide::test::point_in(row_of(list, count - 1), QPointF(20, 12));
     lift(list, from);
     REQUIRE(list->property("dragActive").toBool());
+    CHECK(ghost_under(list, from - QPoint(0, 40)));
     scroll_away(list, count - 1);
     CHECK(list->property("dragActive").toBool());
     drop(list, from, seventhslide::test::point_in(row_of(list, 0), QPointF(20, 4)));

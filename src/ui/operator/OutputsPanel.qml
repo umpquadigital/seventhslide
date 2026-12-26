@@ -111,9 +111,7 @@ Rectangle {
             readonly property ReorderDrag reorder: ReorderDrag {
                 view: outputList
                 count: outputList.count
-                onGhostMoved: function (item, x, y) {
-                    outputList.reorder.placeGhost(outputGhost, item, x, y)
-                }
+                ghost: outputGhost
             }
             /// A card is being dragged.
             readonly property bool dragActive: outputList.reorder.active
