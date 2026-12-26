@@ -4,7 +4,6 @@
 #include "freeform_model_test_helpers.hpp"
 #include "freeform_test_helpers.hpp"
 #include "row_signals.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
@@ -48,7 +47,6 @@ QVariantList canvas_rows(const CanvasObjectModel& model)
 
 TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.insert_slide());
@@ -79,7 +77,6 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
 
 TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.insert_slide());
 
@@ -101,7 +98,6 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
 
 TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.insert_slide());
@@ -130,7 +126,6 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
 
 TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.insert_slide());
 
@@ -151,7 +146,6 @@ TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[fre
 
 TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.set_line_control(true));
     REQUIRE(ed.set_cue_verse("Verse", 1));
@@ -166,7 +160,6 @@ TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][edi
 TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when it has none",
           "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto doc = make_document("Deck", {"out-main"});
     doc.line_control = true;
     doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "<b>Amazing</b> [G]grace"},
@@ -192,7 +185,6 @@ TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when 
 
 TEST_CASE("FreeformSlideListModel thumb URLs follow visual keys", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "Hello", false, false, false));
@@ -233,7 +225,6 @@ TEST_CASE("FreeformSlideListModel thumb URLs follow visual keys", "[freeform][ed
 
 TEST_CASE("FreeformSlideListModel line-control delete keeps cue identities", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.insert_slide());
@@ -257,7 +248,6 @@ TEST_CASE("FreeformSlideListModel line-control delete keeps cue identities", "[f
 
 TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     auto ed = editor_of(make_document("Deck", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}", false, false, false));
@@ -323,7 +313,6 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
 
 TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto a = QStringLiteral("a");
     const auto b = QStringLiteral("b");
     const auto c = QStringLiteral("c");
@@ -377,7 +366,6 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
 
 TEST_CASE("CanvasObjectModel keeps no row of an id that repeated before", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto a = QStringLiteral("a");
     const auto b = QStringLiteral("b");
 
@@ -411,7 +399,6 @@ TEST_CASE("CanvasObjectModel keeps no row of an id that repeated before", "[free
 
 TEST_CASE("CanvasObjectModel rows are always the objects it was given", "[freeform][editor][models]")
 {
-    seventhslide::test::ensure_qt_application();
     CanvasObjectModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
     const QStringList ids{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),

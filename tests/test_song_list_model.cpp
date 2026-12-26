@@ -2,7 +2,6 @@
 
 #include "row_signals.hpp"
 #include "song_list_model.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/model/content.hpp>
 
@@ -48,7 +47,6 @@ QStringList found(SongListModel& model, const char* text)
 
 TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     const std::vector<Song> songs{
         make_song(1, "Amazing Grace", {"Newton"}, {{"Hymnal", "45", {}}}),
         make_song(2, "How Great Thou Art", {"Hine"}),
@@ -76,7 +74,6 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
 
 TEST_CASE("SongListModel finds a song by one of its topics", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     auto advent = make_song(1, "O Come, O Come Emmanuel");
     advent.topics = {"Advent", "Second Coming"};
@@ -92,7 +89,6 @@ TEST_CASE("SongListModel finds a song by one of its topics", "[app][songs]")
 
 TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     seventhslide::test::RowSignals seen(model);
 
@@ -137,7 +133,6 @@ TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
 
 TEST_CASE("SongListModel changes by the rows that came and went, and keeps the view", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({make_song(1, "Beulah Land"), make_song(2, "Crown Him"), make_song(3, "Doxology")});
     std::vector<std::pair<int, int>> inserted;
@@ -186,7 +181,6 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
 
 TEST_CASE("SongListModel keeps the view through a refresh of the same rows", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     seventhslide::test::RowSignals seen(model);
     int about = 0;
@@ -238,7 +232,6 @@ QString line_at(const SongListModel& model, int row)
 
 TEST_CASE("SongListModel finds a song by a line of its lyrics", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({
         with(make_song(1, "Rock of Ages", {"Toplady"}),
@@ -268,7 +261,6 @@ TEST_CASE("SongListModel finds a song by a line of its lyrics", "[app][songs]")
 
 TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({
         with(make_song(1, "Joy to the World", {}, {{"Hymnal", "45", {}}}), "", {"Christmas"}, "D"),
@@ -295,7 +287,6 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
 
 TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto played = [](Song s, std::string key, int transpose) {
         s.key = std::move(key);
         s.transpose = transpose;
@@ -331,7 +322,6 @@ TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]
 
 TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({
         make_song(1, "Be Thou My Vision", {},
@@ -351,7 +341,6 @@ TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "
 
 TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({with(make_song(1, "Amazing Grace"), "[V1]\nHow sweet the sound"),
                      with(make_song(2, "Be Thou My Vision"), "[V1]\nO Lord of my heart"),

@@ -7,7 +7,6 @@
 #include "destination_rows.hpp"
 #include "destination_text.hpp"
 #include "row_values.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/render/destination.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
@@ -27,7 +26,6 @@ using seventhslide::test::values_of;
 TEST_CASE("The add-destination menu lists every kind in its order, each with its words",
           "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const QVariantList rows = destination_type_rows();
     QStringList types;
     for (const QVariant& v : rows) {
@@ -67,7 +65,6 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
 
 TEST_CASE("A sound is put on a pair or one channel of as many as its device has", "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto keys = [](int device_channels) {
         return values_of(DestinationText::soundChannels(device_channels), "key");
     };
@@ -127,7 +124,6 @@ TEST_CASE("A sound's layout is changed by its row's names, and brought into rang
 TEST_CASE("A stream's encoder is named as software or by its hardware's API",
           "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     CHECK(stream_encoder_text(QStringLiteral("libx264")) == QStringLiteral("software (x264)"));
     CHECK(stream_encoder_text(QStringLiteral("libx265")) == QStringLiteral("software (x265)"));
     CHECK(stream_encoder_text(QStringLiteral("hevc_vaapi")) == QStringLiteral("hardware (VAAPI)"));
@@ -141,7 +137,6 @@ TEST_CASE("A stream's encoder is named as software or by its hardware's API",
 TEST_CASE("Each kind is named without an editor, an unknown one as a display",
           "[app][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     CHECK(DestinationText::kind(QStringLiteral("ndi")) == destination_kind_row(DestinationKind::Ndi));
     CHECK(DestinationText::kind(QStringLiteral("smoke-signal"))
           == destination_kind_row(DestinationKind::Display));

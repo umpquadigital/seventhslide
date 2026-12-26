@@ -402,7 +402,6 @@ struct StoreEditor {
 
 TEST_CASE("The slide editor runs on any document store", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     StoreEditor w({make_main()});
     auto& edit = *w.edit;
     auto& host = w.host;
@@ -452,7 +451,6 @@ TEST_CASE("The slide editor runs on any document store", "[app][freeform]")
 
 TEST_CASE("Opening a Freeform item lays its decks out on their outputs' canvases", "[app][freeform][canvas]")
 {
-    seventhslide::test::ensure_qt_application();
     auto main = make_main();
     main.canvas_width = 1280;
     main.canvas_height = 720;
@@ -498,7 +496,6 @@ TEST_CASE("Opening a Freeform item lays its decks out on their outputs' canvases
 
 TEST_CASE("Freeform editor offers only the outputs that are on", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     const OutputConfig lobby{.id = "out-lobby", .name = "Lobby"};
     StoreEditor w({make_main(), stage, lobby});
@@ -531,7 +528,6 @@ TEST_CASE("Freeform editor offers only the outputs that are on", "[app][freeform
 TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and object picks only reselect",
           "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     StoreEditor w({make_main(), stage});
     w.host.stored = seventhslide::freeform::make_document("Promo", {"out-main", "out-stage"});
@@ -603,7 +599,6 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
 
 TEST_CASE("Freeform editor's background fields show only the kind the slide uses", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     StoreEditor w({make_main()});
     w.host.stored = seventhslide::freeform::make_document("Promo", {"out-main"});
     auto& edit = *w.edit;

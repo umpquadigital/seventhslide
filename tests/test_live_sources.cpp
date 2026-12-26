@@ -162,7 +162,6 @@ TEST_CASE("A live source is remembered by its kind and name", "[live]")
 
 TEST_CASE("A live source's picture fills the Video area, contained", "[live][render]")
 {
-    seventhslide::test::ensure_qt_application();
     // A square picture in the right half of the canvas.
     auto frame = camera_frame("ndi:CAM");
     QImage square(100, 100, QImage::Format_RGB32);
@@ -185,7 +184,6 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
 
 TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows", "[live][render]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace scene = seventhslide::scene;
     namespace render = seventhslide::render;
     using render::ScenePresentation;
@@ -281,7 +279,6 @@ TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows"
 TEST_CASE("The black behind a live source shown clear comes and goes with the change",
           "[live][render]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace scene = seventhslide::scene;
     namespace render = seventhslide::render;
     QImage square(100, 100, QImage::Format_RGB32);
@@ -351,7 +348,6 @@ TEST_CASE("The black behind a live source shown clear comes and goes with the ch
 
 TEST_CASE("An output repaints as its live source is lost, its picture the same", "[live][render]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace render = seventhslide::render;
     namespace scene = seventhslide::scene;
     QImage square(100, 100, QImage::Format_RGB32);
@@ -783,7 +779,6 @@ public:
 
 TEST_CASE("A source's thumbnail is its session's, and follows only the one it holds", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
     FakeLiveReceivers first_receivers;
     FakeLiveReceivers second_receivers;
     // The second's source gives no picture until the test draws one.
@@ -1158,7 +1153,6 @@ TEST_CASE("A source live on one stack and cued on another is received once, hear
 
 TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][receive]")
 {
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::render::ndi_receive_available()) {
         SKIP("no NDI runtime that receives");
     }
@@ -1426,7 +1420,6 @@ TEST_CASE("The sources added by hand are read as they are stored, and entries th
 
 TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffmpeg][stream]")
 {
-    seventhslide::test::ensure_qt_application();
     const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
     if (ffmpeg.isEmpty()) {
         SKIP("no ffmpeg to send a stream");

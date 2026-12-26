@@ -391,7 +391,6 @@ TEST_CASE("A library deleted just after a video played from it has no file of it
 
 TEST_CASE("A library list that cannot be read is reported at start and left on disk", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "libraries.json";
     const std::string bytes = "{ \"version\": 1, \"libraries\": [ {\"id\": \"kids\", ";
@@ -411,7 +410,6 @@ TEST_CASE("A library list that cannot be read is reported at start and left on d
 TEST_CASE("A damaged file of this computer's own is told once and left as it is",
           "[app][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const std::vector<std::pair<std::string, std::string>> files{
         {"audio_mixer.json", R"({"version": 1, "libraries": {"default": )"},
@@ -455,7 +453,6 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
 
 TEST_CASE("A damaged tokens file is told as damaged and left as it is", "[app][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto tokens_file = tmp.path / "api_tokens.json";
     // JSON, of this build's version, but its tokens are not a list.
@@ -745,7 +742,6 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
 // Two libraries whose outputs share a name ("Main") keep a setup each.
 TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto& data_dir = tmp.path;
 
@@ -962,7 +958,6 @@ namespace {
 /// no id and no themes, and no profile. Only the default library is one this
 /// computer views.
 struct ViewedLibrary {
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir tmp;
     SessionFacade facade;
     std::filesystem::path file;
@@ -1336,7 +1331,6 @@ TEST_CASE("A library switch tells of the profiles of the library it ends in", "[
 
 TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "broken.db";
 
@@ -1356,7 +1350,6 @@ TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]
 
 TEST_CASE("A library that fails to open leaves nothing of itself attached", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
     {
@@ -1623,7 +1616,6 @@ TEST_CASE("SRT codecs are found off the window's thread, and said when they are"
     // Opening a hardware encoder can take a second: the editor is answered
     // at once, empty while they are tried, and told when they are known.
     // (Known already when an earlier test in this run asked.)
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto* destinations = facade.library_show().destinations();
     bool ready = false;
@@ -1642,7 +1634,6 @@ TEST_CASE("SRT codecs are found off the window's thread, and said when they are"
 TEST_CASE("A trial of the SRT encoders that throws is tried again when next asked for", "[app][srt]")
 {
     using seventhslide::stream::set_encoder_trial_for_tests;
-    seventhslide::test::ensure_qt_application();
     struct PutBack {
         ~PutBack() { set_encoder_trial_for_tests({}); }
     } const put_back;

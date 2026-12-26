@@ -14,7 +14,6 @@
 #include "media_import_helpers.hpp"
 #include "shipped_fonts.hpp"
 #include "facade_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <QColor>
@@ -452,7 +451,6 @@ TEST_CASE("Each import reports once, in the order it was started", "[app][media]
 
 TEST_CASE("An import with no library open still reports", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& media = *facade.media();
     QSignalSpy finished(&media, &MediaController::importFinished);
@@ -567,7 +565,6 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     // What sync finds in a library folder: the database, each file a record
     // owns (db::k_sync_files), and what library::is_local_only names. Anything
     // else would be a file the app writes without saying how it syncs.
-    seventhslide::test::ensure_qt_application();
     // The shipped fonts' files are among those the app writes.
     const seventhslide::test::TakingShippedFonts taking;
     const seventhslide::test::TempDir dir;

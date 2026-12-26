@@ -1,8 +1,6 @@
 // The Live tab's rows: each new list of sources taken in by key, so a row
 // that stays keeps its place and its delegate.
 
-#include "test_qt_app.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "live_source_list_model.hpp"
@@ -40,7 +38,6 @@ QStringList names(const LiveSourceListModel& model)
 
 TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_rows]")
 {
-    seventhslide::test::ensure_qt_application();
     LiveSourceListModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
 
@@ -106,7 +103,6 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
 // Should a system list two sources under one name, both are "device:USB Video".
 TEST_CASE("The Live tab's rows: two sources with one key each have a row", "[app][live_rows]")
 {
-    seventhslide::test::ensure_qt_application();
     LiveSourceListModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
     const Row usb = source(QStringLiteral("USB Video"));

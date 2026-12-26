@@ -6,7 +6,6 @@
 // and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>

@@ -91,7 +91,6 @@ struct SoundHost {
         return *d;
     }
 
-    seventhslide::test::QtBootstrap qt;
     QString device;
     /// Before the host, which plays from it for as long as it lives.
     seventhslide::audio::Mixer mixer;
@@ -102,8 +101,6 @@ struct SoundHost {
 
 TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
@@ -129,8 +126,6 @@ TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[rende
 
 TEST_CASE("present_all routes each frame by its output id", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
@@ -151,8 +146,6 @@ TEST_CASE("present_all routes each frame by its output id", "[render]")
 
 TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#e04040")));
@@ -172,8 +165,6 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
 TEST_CASE("A preview-only host takes no destination, and presents to the previews",
           "[render][preview][shows]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost audience;
     const QString shown =
         seventhslide::test::open_on_first_display(audience, QStringLiteral("out-main"));
@@ -205,8 +196,6 @@ TEST_CASE("A preview-only host takes no destination, and presents to the preview
 
 TEST_CASE("A preview's hold keeps its output's presenter until the last release", "[render][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     SceneFrame frame = color_frame("#e04040");
     // Before anything holds it, an output with no destination presents nowhere,
@@ -248,7 +237,6 @@ TEST_CASE("A preview's hold keeps its output's presenter until the last release"
 
 TEST_CASE("A deleted output's last frame goes with it, destinations or none", "[render][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     const QSignalSpy changed(&host, &OutputWindowHost::changed);
     const QSignalSpy edited(&host, &OutputWindowHost::destinationsEdited);
@@ -267,7 +255,6 @@ TEST_CASE("A deleted output's last frame goes with it, destinations or none", "[
 
 TEST_CASE("An output draws a picture that arrives after it was drawn without it", "[render][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
 
@@ -305,7 +292,6 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
 TEST_CASE("A destination that will not start leaves nothing drawing its output",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::OutputSurfaces surfaces;
     const QString main = QStringLiteral("out-main");
     const auto frame = seventhslide::scene::share_frame(color_frame("#204060"));
@@ -333,8 +319,6 @@ TEST_CASE("A destination that will not start leaves nothing drawing its output",
 
 TEST_CASE("OutputWindowHost shutdown keeps assignment intent", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-foldback"));
@@ -359,8 +343,6 @@ TEST_CASE("OutputWindowHost shutdown keeps assignment intent", "[render]")
 
 TEST_CASE("A destination moves up and down its own output's list", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString main = QStringLiteral("out-main");
     const QString a = added_destination(host, main, QStringLiteral("display"));
@@ -392,8 +374,6 @@ TEST_CASE("A destination moves up and down its own output's list", "[render]")
 
 TEST_CASE("last_error is about the last edit, not one before it", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString main = QStringLiteral("out-main");
     const QString a = added_destination(host, main, QStringLiteral("display"));
@@ -442,8 +422,6 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
 
 TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     const QString id_a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
@@ -476,8 +454,6 @@ TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
 
 TEST_CASE("OutputWindowHost sends one output to two windows", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
     for (int i = 0; i < 2; ++i) {
@@ -507,8 +483,6 @@ TEST_CASE("OutputWindowHost sends one output to two windows", "[render]")
 
 TEST_CASE("OutputWindowHost enabling a display steals it from another output", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // One on a screen of its own, which is not plugged in.
     auto away = seventhslide::test::destination_record("away", "display", {{"key", "serial:nope"}});
     away["output"] = "out-lobby";
@@ -535,8 +509,6 @@ TEST_CASE("OutputWindowHost enabling a display steals it from another output", "
 
 TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     const auto types = seventhslide::app::destination_type_rows();
@@ -635,7 +607,6 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
 
 TEST_CASE("A new destination is numbered past every title the list shows", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     const auto name = [&host](qsizetype row) {
         return seventhslide::app::destination_rows(host, QStringLiteral("main"))
@@ -653,8 +624,6 @@ TEST_CASE("A new destination is numbered past every title the list shows", "[ren
 
 TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     if (!seventhslide::render::virtual_camera_implemented()) {
@@ -696,7 +665,6 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
 
 TEST_CASE("Device rows always say which output uses each device, and none with no host", "[render][vcam][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     const auto key = QStringLiteral("assignedOutput");
 
@@ -734,8 +702,6 @@ TEST_CASE("Device rows always say which output uses each device, and none with n
 
 TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
 
     const bool driver = seventhslide::render::bmd_runtime_available();
@@ -779,8 +745,6 @@ TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
 
 TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // A DeckLink output is locked to a broadcast mode, so the mode is part of
     // the destination's identity and has to survive a restart alongside the
     // device: it has to come back out of the stored records. A record loads
@@ -814,7 +778,6 @@ TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[re
 
 TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[render][ndi][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::render::ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
@@ -936,7 +899,6 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
 {
     using Backend = seventhslide::audio::AudioEngine::Backend;
     using seventhslide::test::wait_until;
-    seventhslide::test::ensure_qt_application();
     const auto devices = seventhslide::audio::playback_devices(Backend::Null);
     REQUIRE_FALSE(devices.empty());
     const QString device = QString::fromStdString(devices.front().id);
@@ -1085,8 +1047,6 @@ TEST_CASE("A display's sound comes back with its window when its screen does, as
 
 TEST_CASE("OutputWindowHost destinations round-trip through their records", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // What the owner stores is exactly what a host exports; loading it into
     // another host (the next launch, or switching back to a library) must give
     // the same destinations back.
@@ -1110,7 +1070,6 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
 TEST_CASE("A destination's part comes back with its record, and its window is given it",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
 
     // As a library's destinations.json, or a signage machine's records, are
@@ -1149,8 +1108,6 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
 TEST_CASE("Live off stops every destination but those that ignore it, and keeps them enabled",
           "[render][destinations][live]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
     const QString dest = seventhslide::test::open_on_first_display(host, out);
@@ -1197,8 +1154,6 @@ TEST_CASE("Live off stops every destination but those that ignore it, and keeps 
 TEST_CASE("A display enabled while Live is off takes its screen from another output's",
           "[render][destinations][live]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     host.set_live(false);
     const QString screen = seventhslide::test::first_display_key(host);
@@ -1222,8 +1177,6 @@ TEST_CASE("A display enabled while Live is off takes its screen from another out
 TEST_CASE("OutputWindowHost lists every kind of destination from its record",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Records load whatever the hardware, so each kind's row can be checked
     // here without a card, an NDI runtime or a loopback device. None of these
     // targets exists.
@@ -1394,8 +1347,6 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
 // whether a transition ran.
 TEST_CASE("An audience window shows its output's presenter mid-transition", "[render][window][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
     auto* win = host.window(QStringLiteral("out-main"));
@@ -1439,8 +1390,6 @@ TEST_CASE("An audience window shows its output's presenter mid-transition", "[re
 
 TEST_CASE("Closing an audience window leaves its destination on", "[render][window]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
     const QString dest = seventhslide::test::open_on_first_display(host, out);
@@ -1485,8 +1434,6 @@ TEST_CASE("Closing an audience window leaves its destination on", "[render][wind
 // and on again; one that ignores Live waits for its own switch.
 TEST_CASE("A window closed comes back with Live, unless it ignores Live", "[render][window][live]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
     const QString dest = seventhslide::test::open_on_first_display(host, out);
@@ -1519,7 +1466,6 @@ TEST_CASE("A window closed comes back with Live, unless it ignores Live", "[rend
 
 TEST_CASE("A window destination opens on the desktop where it was left", "[render][window]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
 
     OutputWindowHost host;
@@ -1579,8 +1525,6 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
 TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only it has a keyer",
           "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Records load without a card or driver.
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array(
@@ -1632,7 +1576,6 @@ TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only 
 TEST_CASE("A window destination showing part of its output keeps the part's shape",
           "[render][window][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
 
     OutputWindowHost host;
@@ -1659,7 +1602,6 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
 
 TEST_CASE("A window destination keeps its output's shape", "[render][window]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
 
     OutputWindowHost host;
@@ -1751,8 +1693,6 @@ TEST_CASE("A desktop window opens where it was left while it can be reached", "[
 // they open again at the next start.
 TEST_CASE("Quitting closes the audience windows and keeps their destinations on", "[render][window]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
@@ -1772,8 +1712,6 @@ TEST_CASE("Quitting closes the audience windows and keeps their destinations on"
 // only two buffers are ever used.
 TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][window]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OutputWindowHost host;
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
     auto* win = host.window(QStringLiteral("out-main"));
@@ -1799,7 +1737,6 @@ TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][w
 TEST_CASE("A display whose key is gone but whose screen is there is not missing",
           "[render][destinations][screens]")
 {
-    seventhslide::test::ensure_qt_application();
     QScreen* primary = QGuiApplication::primaryScreen();
     REQUIRE(primary != nullptr);
     const std::string bounds =
@@ -1828,7 +1765,6 @@ TEST_CASE("A display whose key is gone but whose screen is there is not missing"
 // screen found again by its bounds) never open two windows over it.
 TEST_CASE("Two outputs' displays on one screen open one window", "[render][destinations][screens]")
 {
-    seventhslide::test::ensure_qt_application();
     QScreen* primary = QGuiApplication::primaryScreen();
     REQUIRE(primary != nullptr);
     const std::string key = seventhslide::render::DeviceCatalog::screen_key(primary).toStdString();
