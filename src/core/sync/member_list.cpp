@@ -366,11 +366,11 @@ bool before(const std::vector<Placed>& placed, std::size_t a, std::size_t b)
 }
 
 /// ``p`` refused, for ``why``: with the key it was signed with as its
-/// computer, for an entry joining or moving.
+/// computer, for a first entry, joining or moving.
 Members::Refused refusal(const Parsed& p, std::string why)
 {
     Members::Refused out{p.machine, p.sequence, std::move(why), std::nullopt};
-    if (p.kind == "join" || p.kind == "move") {
+    if (p.sequence == 1 && (p.kind == "join" || p.kind == "move")) {
         if (const auto* key = p.envelope.signed_as(k_signed_as_computer)) {
             out.key = *key;
         }
@@ -454,8 +454,10 @@ std::string cancelled_why(const Effect& e)
 /// ended is not refused here: by its writer's lights it was good. It counts
 /// provisionally: its effect is noted, for the cancelling to weigh it
 /// against what ended its authority, but it changes nothing. The cancelling
-/// always settles it (what ended its authority cancels it, or it cancels
-/// that), and the next pass takes it as it is then.
+/// settles it (what ended its authority cancels it, or it cancels that), and
+/// the next pass takes it as it is then. But for a move from a machine id its
+/// computer left meanwhile, by another move or a join: nothing cancels that
+/// one, and it adds nobody (``resolve_parsed`` refuses it).
 class Resolver {
 public:
     Resolver(Members& out, const Entries& parsed, const std::vector<Placed>& placed,
@@ -473,6 +475,7 @@ public:
     void run(const std::vector<std::size_t>& in_order)
     {
         for (const auto i : in_order) {
+            note_keys(*parsed_[i]);
             if (cancelled_.contains(i)) {
                 continue;
             }
@@ -494,6 +497,26 @@ public:
     }
 
 private:
+    /// The keys ``p`` gives the list, if it is signed with one given before
+    /// it: where it does not count, invites were signed with them all the same.
+    void note_keys(const Parsed& p)
+    {
+        const auto* by_password = p.envelope.signed_as(k_signed_as_admin);
+        const auto* by_code = p.envelope.signed_as(k_signed_as_recovery);
+        const bool with_password = by_password != nullptr && out_.admins.contains(*by_password);
+        const bool with_code = by_code != nullptr && recoveries_.contains(*by_code);
+        try {
+            if (p.kind == "admin" && (with_password || with_code)) {
+                out_.admins.insert(key_of(p.envelope.body, "admin"));
+            }
+            if ((p.kind == "admin" && with_code) || (p.kind == "recovery" && with_password)) {
+                recoveries_.insert(key_of(p.envelope.body, "recovery"));
+            }
+        } catch (const Refusal&) {
+            // It gives none.
+        }
+    }
+
     [[nodiscard]] bool before(std::size_t a, std::size_t b) const
     {
         return sync::before(placed_, a, b);
@@ -538,6 +561,11 @@ private:
         if (computer_key == nullptr) {
             throw Refusal("not signed by a computer");
         }
+        // A machine id is one computer, its first entry's: the files under it
+        // would mix otherwise.
+        if (p.sequence != 1 && (p.kind == "found" || p.kind == "join" || p.kind == "move")) {
+            throw Refusal("a machine id joins once");
+        }
         if (p.kind == "found") {
             if (out_.founded()) {
                 throw Refusal("the library was founded already");
@@ -555,11 +583,11 @@ private:
             out_.admin = admin;
             out_.recovery = recovery;
             out_.admins.insert(admin);
+            recoveries_.insert(recovery);
             out_.founding = p.digest;
             founder.has_edited = true;
             founder.joined = time_of(b);
             founder.founded = true;
-            founder.join_entry = p.sequence;
             out_.members.emplace(founder.machine, std::move(founder));
             effect.founding = true;
             return;
@@ -661,7 +689,6 @@ private:
                 recovery_ended_.emplace(*out_.recovery, i);
                 out_.admin = admin;
                 out_.recovery = recovery;
-                out_.admins.insert(admin);
                 out_.invites.clear();  // signed with the key it ended, they admit no one
                 return;
             }
@@ -680,7 +707,6 @@ private:
                 }
                 admin_ended_.emplace(*out_.admin, i);
                 out_.admin = admin;
-                out_.admins.insert(admin);
                 out_.invites.clear();  // signed with the key it ended, they admit no one
                 return;
             }
@@ -848,12 +874,8 @@ private:
         if (left.removed) {
             return;  // off it by an entry the move had not seen
         }
-        if (out_.find(p.machine) != nullptr) {
-            throw Refusal("a machine id joins once");
-        }
         auto moved = left;
         moved.machine = p.machine;
-        moved.join_entry = p.sequence;
         moved.files_kept = edits(moved.role) ? k_all_files : 0;
         left.removed = true;
         left.files_kept = std::min(left.files_kept, kept);
@@ -862,9 +884,8 @@ private:
         out_.members.emplace(p.machine, std::move(moved));
     }
 
-    /// A machine id is one computer, and joins once (the files under it
-    /// would mix otherwise). A computer joining under a new one leaves those
-    /// of its ids on the list that its invite saw join.
+    /// A computer joining under a new machine id leaves those of its ids on
+    /// the list that its invite saw join.
     void join(std::size_t i, const crypto::PublicKey& computer_key)
     {
         const auto& p = *parsed_[i];
@@ -893,9 +914,6 @@ private:
         if (by == Standing::Provisional) {
             return;
         }
-        if (out_.find(joiner.machine) != nullptr) {
-            throw Refusal("a machine id joins once");
-        }
         auto& used = invites_used_[invite.invite.id];
         for (const auto earlier : used) {
             if (before(earlier, i)) {
@@ -910,8 +928,7 @@ private:
         // had not seen took one off first. One it had not seen join stays
         // beside it.
         for (auto& [machine, old] : out_.members) {
-            const auto saw = invite.invite.seen.find(machine);
-            if (old.key != joiner.key || saw == invite.invite.seen.end() || saw->second < old.join_entry) {
+            if (old.key != joiner.key || !invite.invite.seen.contains(machine)) {
                 continue;
             }
             const auto files = invite.invite.files.find(machine);
@@ -929,7 +946,6 @@ private:
         joiner.files_kept = edits(joiner.role) ? k_all_files : 0;
         joiner.has_edited = edits(joiner.role);
         joiner.joined = time_of(p.envelope.body);
-        joiner.join_entry = p.sequence;
         out_.members.emplace(joiner.machine, std::move(joiner));
         used.push_back(i);
         out_.invites_used.insert(invite.invite.id);
@@ -948,6 +964,8 @@ private:
     /// join under another). Every member ``removed`` is in ``removed_by_``.
     std::map<crypto::PublicKey, std::size_t> admin_ended_;
     std::map<crypto::PublicKey, std::size_t> recovery_ended_;
+    /// Every recovery key given the list, as ``Members::admins``.
+    std::set<crypto::PublicKey> recoveries_;
     std::map<std::string, std::size_t> removed_by_;
     /// Each machine id a computer moved on from, and the one it moved to.
     std::map<std::string, std::string> moved_to_;
@@ -1453,6 +1471,13 @@ Members resolve_parsed(std::string_view library, const Entries& parsed, std::vec
         if (more.empty()) {
             for (auto& [i, why] : reasons) {
                 resolver.refuse(i, std::move(why));
+            }
+            // What was to add a computer, and did not.
+            for (const auto i : in_order) {
+                if (parsed[i]->kind == "move" && resolver.effect(i) != nullptr
+                    && out.find(parsed[i]->machine) == nullptr) {
+                    resolver.refuse(i, "from a machine id its computer had left");
+                }
             }
             // A computer never let on the list changed nothing: no entry need
             // come after what it wrote.

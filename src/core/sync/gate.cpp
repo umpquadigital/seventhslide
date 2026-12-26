@@ -375,16 +375,21 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
         if (signer == nullptr) {
             refuse(what, "it is not signed by a computer");
         }
-        if (const auto* member = members_.find(machine)) {
-            if (*signer != member->key) {
-                refuse(what, "it is signed with a key that is not that computer's");
-            }
+        const auto* known = members_.key_of(machine);
+        if (known != nullptr && *signer != *known) {
+            refuse(what, "it is signed with a key that is not that computer's");
+        }
+        if (members_.find(machine) != nullptr) {
             return;
         }
-        // A computer not on the list yet: one joining, founding or moving
-        // gives its key in the entry.
-        if (kind != "join" && kind != "found" && kind != "move") {
-            not_yet(what, "it is from a computer this one does not know as a member");
+        // A computer not on the list: one joining, founding or moving gives
+        // its key in its first entry. What one whose join or move does not
+        // count writes after that is let in for the entries that have seen it.
+        if (sequence != 1 || (kind != "join" && kind != "found" && kind != "move")) {
+            if (known == nullptr) {
+                not_yet(what, "it is from a computer this one does not know");
+            }
+            return;
         }
         const auto computer = b.find("computer");
         const auto key = computer != b.end() && computer->is_object() && computer->contains("key")
@@ -416,8 +421,8 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
                 not_yet(what, "its invite is signed by an admin key this computer does not know");
             }
         } else {
-            const auto* from = members_.find(text_at("from"));
-            if (from == nullptr || from->key != *signer) {
+            const auto* from = members_.key_of(text_at("from"));
+            if (from == nullptr || *from != *signer) {
                 not_yet(what, "it moves from a computer this one does not know as its own");
             }
         }

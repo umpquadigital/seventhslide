@@ -2561,13 +2561,15 @@ TEST_CASE("The password changes on one computer, and the others follow", "[sync]
     CHECK_FALSE(s.church.members(s.library).unlock_admin(k_passphrase).has_value());
 
     // An invite made with the old password admits nobody now.
-    Computer office{"office"};
-    s.link.computers.push_back(&office);
-    office.members(s.library).join(seventhslide::sync::read_invite(
+    Computer stage{"stage"};
+    s.link.computers.push_back(&stage);
+    stage.members(s.library).join(seventhslide::sync::read_invite(
         s.church.members(s.library).invite(Role::Editor, k_expires, s.admin())));
     s.link.all();
-    CHECK(s.members().find("office") == nullptr);
+    CHECK(s.members().find("stage") == nullptr);
     // One made with the new one does.
+    Computer office{"office"};
+    s.link.computers.push_back(&office);
     office.members(s.library).join(seventhslide::sync::read_invite(
         s.church.members(s.library).invite(Role::Editor, k_expires, changed.admin)));
     s.link.all();

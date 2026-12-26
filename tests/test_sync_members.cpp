@@ -172,6 +172,31 @@ void copy_entries(FolderStore& from, FolderStore& to)
     }
 }
 
+/// The entries of ``from`` that ``to`` lacks, taken as the link takes them:
+/// each let in by the list ``to`` has then, asked for again while others come.
+void take_entries(FolderStore& from, FolderStore& to)
+{
+    for (bool took = true; took;) {
+        took = false;
+        for (const auto& machine : from.machines(Numbered::Members)) {
+            const auto have = to.sequences(Numbered::Members, machine);
+            for (const auto n : from.sequences(Numbered::Members, machine)) {
+                if (std::ranges::find(have, n) != have.end()) {
+                    continue;
+                }
+                const auto text = from.read(Numbered::Members, machine, n);
+                try {
+                    Gate(read_members(to, k_library)).member_entry(machine, n, text);
+                } catch (const seventhslide::sync::NotYet&) {
+                    continue;
+                }
+                to.write(Numbered::Members, machine, n, text);
+                took = true;
+            }
+        }
+    }
+}
+
 /// Every entry of ``from`` copied into ``to`` the other way round: the
 /// computers last to first, the newest of each first, the list read after
 /// each, as a link fetching them out of turn would leave it.
@@ -1292,8 +1317,9 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
                 {{seventhslide::sync::k_signed_as_invite, &one_time}});
     CHECK_THROWS_WITH(gate.member_entry("cheat", 1, other.read(Numbered::Members, "cheat", 1)),
                       ContainsSubstring("does not prove it holds an invite"));
-    write_entry(other, cheat, 2, json::object(), "join", {{"computer", computer}, {"invite", "none"}}, {});
-    CHECK_THROWS_WITH(gate.member_entry("cheat", 2, other.read(Numbered::Members, "cheat", 2)),
+    write_entry(other, again_as(cheat, "cheat-2"), 1, json::object(), "join",
+                {{"computer", computer}, {"invite", "none"}}, {});
+    CHECK_THROWS_WITH(gate.member_entry("cheat-2", 1, other.read(Numbered::Members, "cheat-2", 1)),
                       ContainsSubstring("could not be read"));
     // Moving from a machine id that is not its computer's: not yet.
     const auto mover = who("mover");
@@ -2004,6 +2030,164 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         CHECK(refused_for(m, "laptop", "admin key replaced meanwhile"));
         CHECK_FALSE(m.invites_withdrawn.contains(code.invite.id));
     }
+}
+
+TEST_CASE("Two computers agree on the list once each has the other's entries, those of a computer whose join does "
+          "not count too",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto stage = who("stage");
+    f.admit(laptop);
+    f.admit(stage);
+    const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    seventhslide::test::TempDir dir;
+    FolderStore laptop_store(dir.path / "sync");
+    copy_entries(f.store, laptop_store);
+    MemberLog on_laptop(laptop_store, laptop, k_library);
+    const auto server = who("server");
+    MemberLog on_server(laptop_store, server, k_library);
+    bool removed = false;
+    bool let_in = false;
+    std::string behind;
+
+    // Apart: a computer joins at the laptop, which goes on from there, and the
+    // church ends what let it in.
+    SECTION("its invite withdrawn, once it had said where it takes connections")
+    {
+        on_server.join(code);
+        on_server.set_addresses({"192.168.1.20:8766"});
+        on_laptop.remove("stage", f.admin());
+        f.log.withdraw_invite(code.invite.id, f.admin());
+        removed = true;
+    }
+    SECTION("the password changed")
+    {
+        on_server.join(code);
+        on_server.set_addresses({"192.168.1.20:8766"});
+        f.log.replace_admin("roses of sharon", f.admin(), k_quick);
+    }
+    SECTION("its invite withdrawn, once it had moved to another machine id")
+    {
+        on_server.join(code);
+        const auto moved = again_as(server, "server-2");
+        MemberLog(laptop_store, moved, k_library).move("server", 0);
+        MemberLog(laptop_store, moved, k_library).set_addresses({"192.168.1.20:8766"});
+        on_laptop.remove("stage", f.admin());
+        f.log.withdraw_invite(code.invite.id, f.admin());
+        removed = true;
+    }
+    SECTION("its invite made under a new password that another by the recovery code cancels")
+    {
+        const auto changed = on_laptop.replace_admin("roses of sharon", f.admin(), k_quick);
+        on_server.join(read_invite(on_laptop.invite(Role::Editor, k_expires, changed.admin)));
+        on_server.set_addresses({"192.168.1.20:8766"});
+        const auto recovery = seventhslide::sync::key_from_recovery_code(f.founded.recovery_code);
+        REQUIRE(recovery.has_value());
+        f.log.replace_admin("hyssop and myrrh", *recovery, k_quick);
+    }
+    SECTION("its library copied, and moved on by each copy")
+    {
+        MemberLog(f.store, server, k_library).join(code);
+        copy_entries(f.store, laptop_store);
+        let_in = true;
+        // Placed first at the church, and at the laptop.
+        const auto [at_church, at_laptop] = GENERATE(std::pair("a-1", "b-2"), std::pair("b-1", "a-2"));
+        behind = std::max<std::string>(at_church, at_laptop);
+        for (const auto& [store, id] : {std::pair(&f.store, at_church), std::pair(&laptop_store, at_laptop)}) {
+            const auto moved = again_as(server, id);
+            MemberLog(*store, moved, k_library).move("server", 0);
+            MemberLog(*store, moved, k_library).set_addresses({"192.168.1.20:8766"});
+        }
+    }
+    SECTION("moved on, and joined again by an invite that had not seen it move")
+    {
+        MemberLog(f.store, server, k_library).join(code);
+        copy_entries(f.store, laptop_store);
+        let_in = true;
+        behind = "server-2";
+        // The move is placed after the join.
+        for (int i = 0; i < 8; ++i) {
+            on_server.rename("Server");
+        }
+        const auto moved = again_as(server, "server-2");
+        MemberLog(laptop_store, moved, k_library).move("server", 0);
+        MemberLog(laptop_store, moved, k_library).set_addresses({"192.168.1.20:8766"});
+        const auto again = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+        MemberLog(f.store, again_as(server, "server-3"), k_library).join(again);
+    }
+    on_laptop.rename("Ada's laptop");
+
+    take_entries(laptop_store, f.store);
+    take_entries(f.store, laptop_store);
+    const auto at_church = f.members();
+    const auto at_laptop = read_members(laptop_store, k_library);
+    INFO(describe(at_church));
+    CHECK((at_church.find("server") != nullptr) == let_in);
+    CHECK((!let_in || at_church.find("server")->removed));
+    CHECK((behind.empty() || refused_for(at_church, behind, "had left")));
+    CHECK(at_church.find("laptop")->name == "Ada's laptop");
+    CHECK(at_church.find("stage")->removed == removed);
+    CHECK(at_church.waiting.empty());
+    CHECK(at_church.members == at_laptop.members);
+    CHECK(at_church.refused.size() == at_laptop.refused.size());
+    REQUIRE(f.store.machines(Numbered::Members) == laptop_store.machines(Numbered::Members));
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        CHECK(f.store.sequences(Numbered::Members, machine) == laptop_store.sequences(Numbered::Members, machine));
+    }
+}
+
+TEST_CASE("A computer whose join does not count has the key of its first entry, whatever another writes under its "
+          "machine id",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    const auto second = f.log.invite(Role::Editor, k_expires, f.admin());
+    seventhslide::test::TempDir dir;
+    FolderStore elsewhere(dir.path / "sync");
+    copy_entries(f.store, elsewhere);
+    const auto server = who("server");
+    MemberLog(elsewhere, server, k_library).join(code);
+    f.log.withdraw_invite(code.invite.id, f.admin());
+    copy_entries(elsewhere, f.store);
+
+    // Another computer joins by an invite of its own as number 2 of the
+    // server's.
+    const Identity stranger{"server", "Stranger", SigningKey::generate()};
+    const auto invite = read_invite(second);
+    REQUIRE(invite.secret.has_value());
+    const json computer{{"machine", "server"}, {"key", stranger.key.public_key().base64()}, {"name", "Stranger"}};
+    write_entry(f.store, stranger, 2, json{{"church", 1}}, "join",
+                json{{"computer", computer}, {"invite", invite.sealed}},
+                {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    const auto theirs = f.store.read(Numbered::Members, "server", 2);
+    CHECK_THROWS_WITH(Gate(read_members(elsewhere, k_library)).member_entry("server", 2, theirs),
+                      ContainsSubstring("not that computer's"));
+    // Nor is it taken where the server's first entry is not here yet.
+    seventhslide::test::TempDir other;
+    FolderStore without(other.path / "sync");
+    for (const auto n : f.store.sequences(Numbered::Members, "church")) {
+        without.write(Numbered::Members, "church", n, f.store.read(Numbered::Members, "church", n));
+    }
+    CHECK_THROWS_AS(Gate(read_members(without, k_library)).member_entry("server", 2, theirs),
+                    seventhslide::sync::NotYet);
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find("server") == nullptr);
+    REQUIRE(m.key_of("server") != nullptr);
+    CHECK(*m.key_of("server") == server.key.public_key());
+    // So the server's own next entry is taken, and no other's.
+    write_entry(elsewhere, server, 3, json::object(), "name", json{{"name", "Server"}}, {});
+    const auto own = elsewhere.read(Numbered::Members, "server", 3);
+    CHECK_NOTHROW(Gate(m).member_entry("server", 3, own));
+    write_entry(f.store, stranger, 3, json::object(), "name", json{{"name", "Mine"}}, {});
+    const auto not_own = f.store.read(Numbered::Members, "server", 3);
+    CHECK_THROWS_WITH(Gate(m).member_entry("server", 3, not_own), ContainsSubstring("not that computer's"));
 }
 
 TEST_CASE("Only a computer holding the admin key says an invite was made or withdrawn",
