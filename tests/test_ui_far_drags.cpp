@@ -9,6 +9,7 @@
 
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
+#include "library_models.hpp"
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
@@ -45,6 +46,7 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
 namespace {
@@ -309,6 +311,70 @@ TEST_CASE("Several media rows dragged over the service say how many they are", "
     const int before = rundown->items()->rowCount();
     QTest::mouseRelease(w, Qt::LeftButton, {}, to);
     CHECK(rundown->items()->rowCount() == before + 2);
+    ui.check_no_warnings();
+}
+
+TEST_CASE("A media entry held at the edge of its view scrolls it, and lands where the marker went",
+          "[ui][drag]")
+{
+    const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
+    CAPTURE(mode.toStdString());
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto images = facade.media_repo()->folders(seventhslide::db::MediaKind::Image);
+    for (int i = 0; i < 40; ++i) {
+        REQUIRE(images.create(QStringLiteral("Folder %1").arg(i, 2, 10, QLatin1Char('0')).toStdString()) > 0);
+    }
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(mode);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isImage");
+    auto* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
+    QQuickItem* list = list_view_of(browser, model);
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == 40);
+    const auto top = [&] { return list->property("contentY").toReal(); };
+    const auto below = [&] { return list->property("contentHeight").toReal() - list->height() - top(); };
+    REQUIRE(below() > 400);
+    const auto id_at = [&](int row) {
+        return model->data(model->index(row, 0), seventhslide::app::MediaBrowserModel::IdRole).toLongLong();
+    };
+    const auto marker = [&] { return browser->property("dropInsertKey").toString(); };
+
+    QQuickWindow* w = list->window();
+    const QPoint from = centre_of(row_of(list, 0));
+    const qint64 moved = id_at(0);
+    lift(list, from);
+    REQUIRE(browser->property("dragging").toBool());
+
+    // Held near the foot, the pointer still: down to the last entry, whose
+    // foot is then under it.
+    const auto near_edge = [&](qreal y) { return list->mapToScene(QPointF(30, y)).toPoint(); };
+    QTest::mouseMove(w, near_edge(list->height() - 8));
+    REQUIRE(wait_until([&] { return below() < 1; }));
+    int last = -1;
+    REQUIRE(QMetaObject::invokeMethod(list, "indexAt", Q_RETURN_ARG(int, last), Q_ARG(qreal, 30.0),
+                                      Q_ARG(qreal, top() + list->height() - 8)));
+    REQUIRE(last > 20);
+    CHECK(marker() == QStringLiteral("folder:%1:after").arg(id_at(last)));
+
+    // And near the head: back up to the first, which it is itself.
+    const qint64 first = id_at(1);
+    QTest::mouseMove(w, near_edge(4));
+    REQUIRE(wait_until([&] { return top() < 1; }));
+    CHECK(marker() == QStringLiteral("folder:%1:before").arg(moved));
+    // Let go at the foot, it lands after the last.
+    QTest::mouseMove(w, near_edge(list->height() - 8));
+    REQUIRE(wait_until([&] { return below() < 1; }));
+    const qint64 beside = id_at(last);
+    QTest::mouseRelease(w, Qt::LeftButton, {}, near_edge(list->height() - 8));
+    CHECK_FALSE(browser->property("dragging").toBool());
+    REQUIRE(id_at(0) == first);
+    CHECK(id_at(last - 1) == beside);
+    CHECK(id_at(last) == moved);
     ui.check_no_warnings();
 }
 
