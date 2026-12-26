@@ -54,6 +54,7 @@ using seventhslide::test::drag;
 using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::open_dialog;
 using seventhslide::test::qml_object;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
@@ -1155,17 +1156,14 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     OperatorUi ui(facade);
     // The prompt showing: its title and its button.
     const auto shown = [&]() -> std::pair<QString, QString> {
-        const QString prefix = QStringLiteral("AppPromptDialog_QMLTYPE_");
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix)
-                && o->property("open").toBool()) {
-                const std::pair<QString, QString> out{o->property("title").toString(),
-                                                      o->property("acceptLabel").toString()};
-                REQUIRE(QMetaObject::invokeMethod(o, "close"));
-                return out;
-            }
+        QObject* prompt = open_dialog(ui.window(), "AppPromptDialog");
+        if (prompt == nullptr) {
+            return {};
         }
-        return {};
+        const std::pair<QString, QString> out{prompt->property("title").toString(),
+                                              prompt->property("acceptLabel").toString()};
+        REQUIRE(QMetaObject::invokeMethod(prompt, "close"));
+        return out;
     };
     using Shown = std::pair<QString, QString>;
 
@@ -1889,7 +1887,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     auto* model = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
     REQUIRE(model != nullptr);
     CHECK(model->rowCount() == 1);
-    CHECK(model->index(0, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Ada"));
+    CHECK(model->index(0, 0).data(seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Ada"));
     CHECK(state->property("selectedAuthorIndex").toInt() == 0);
 
     // Escape leaves the field with what was typed, as every field here does.
@@ -1897,7 +1895,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     QTest::qWait(20);
     type_text(ui.window(), QStringLiteral("Bob"));
     QTest::keyClick(ui.window(), Qt::Key_Escape);
-    CHECK(model->index(1, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Bob"));
+    CHECK(model->index(1, 0).data(seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Bob"));
     CHECK(dialog->property("open").toBool());
 
     // One added and left without a name goes when its row closes.
