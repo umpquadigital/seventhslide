@@ -13,7 +13,7 @@ MediaBrowserActions {
     property ListView entryList: null
     property GridView entryGrid: null
     /// The view showing.
-    readonly property Flickable shownView: root.iconsMode ? root.entryGrid : root.entryList
+    readonly property ItemView shownView: root.iconsMode ? root.entryGrid : root.entryList
 
     /// Where a drop would go: into this entry (a folder's id, or "parent"),
     /// or beside the sibling that ``dropInsertKey`` names, as
@@ -28,10 +28,6 @@ MediaBrowserActions {
     /// What the ghost says is dragged: the pressed entry's name, or how many
     /// entries are.
     property string dragGhostLabel: ""
-    /// Edge auto-scroll while dragging (list + icon grid).
-    readonly property real dragScrollEdge: 36
-    readonly property real dragScrollStep: 14
-    property int dragScrollDir: 0  // -1 up, 0 none, +1 down
     /// Cursor position in root coords (stable while content scrolls under a held drag).
     property real dragPointerRootX: 0
     property real dragPointerRootY: 0
@@ -118,50 +114,23 @@ MediaBrowserActions {
         root.setDrop(null, "")
         root.libDragging = false
         root.dragGhostLabel = ""
-        root.dragScrollDir = 0
         root.serviceHost.cancelLibAddDrag()
     }
 
-    function updateDragScrollFromRoot() {
-        const view = root.shownView
-        if (!view || !root.dragging) {
-            root.dragScrollDir = 0
+    /// Scroll the view showing a step while the pointer is held near its top
+    /// or bottom, or just past it, unless the drag is out of the library.
+    function scrollAtEdge() {
+        if (root.serviceHost.libAddDragActive)
             return
-        }
+        const view = root.shownView
         const p = root.mapToItem(view, root.dragPointerRootX, root.dragPointerRootY)
-        if (p.x < -8 || p.x > view.width + 8 || p.y < -8 || p.y > view.height + 8) {
-            root.dragScrollDir = 0
+        if (p.x < -8 || p.x > view.width + 8 || p.y < -8 || p.y > view.height + 8)
             return
-        }
-        const prev = root.dragScrollDir
-        if (p.y < root.dragScrollEdge)
-            root.dragScrollDir = -1
-        else if (p.y > view.height - root.dragScrollEdge)
-            root.dragScrollDir = 1
-        else
-            root.dragScrollDir = 0
-        // First step immediately when entering an edge zone.
-        if (root.dragScrollDir !== 0 && prev === 0)
-            root.applyDragScrollStep()
-    }
-
-    function applyDragScrollStep() {
-        if (!root.dragging || root.dragScrollDir === 0)
-            return
-        const view = root.shownView
-        if (!view)
-            return
-        // Within the content, which may start short of 0 or past it.
-        const maxY = Math.max(0, view.contentHeight - view.height)
-        if (maxY <= 0)
-            return
-        const next = view.contentY + root.dragScrollDir * root.dragScrollStep
-        const clamped = Math.max(view.originY, Math.min(view.originY + maxY, next))
-        if (Math.abs(clamped - view.contentY) < 0.5)
-            return
-        view.contentY = clamped
+        const at = view.contentY
+        MultiSelect.autoScrollView(view, p.y, 36, 14)
         // Keep drop markers current under a held cursor while content moves.
-        root.refreshDragHover()
+        if (view.contentY !== at)
+            root.refreshDragHover()
     }
 
     function refreshDragHover() {
@@ -174,7 +143,6 @@ MediaBrowserActions {
         if (root.hoverServiceAddFrom(root, mx, my)) {
             root.setDrop(null, "")
             dragGhost.hide()
-            root.dragScrollDir = 0
             return
         }
         root.updateDropHighlightAt(root, mx, my)
@@ -198,31 +166,23 @@ MediaBrowserActions {
             root.setDrop(null, "")
     }
 
-    /// The entry among ``items`` (tiles or list rows) at ``p``, in their
-    /// parent's coordinates, with where on it a drop lands: "before", "on"
-    /// or "after". Null over none.
-    function entryAt(items, p) {
-        for (let i = 0; i < items.length; ++i) {
-            const c = items[i]
-            if (!c || !c.visible || c.width <= 0 || c.height <= 0)
-                continue
-            if (c.kind === undefined)
-                continue
-            if (p.x >= c.x && p.x < c.x + c.width && p.y >= c.y && p.y < c.y + c.height) {
-                const edge = (p.y - c.y) < c.height * 0.35 ? "before"
-                             : ((p.y - c.y) > c.height * 0.65 ? "after" : "on")
-                return { kind: c.kind, entryId: c.entryId, filename: c.filename || "",
-                         edge: edge }
-            }
-        }
-        return null
+    /// The entry ``item`` and where on it a drop at ``p``, a point of the
+    /// view's content, lands: "before", "on" or "after". Null for no item, and
+    /// over the gap after a tile, which its cell holds too.
+    function entryAt(item, p) {
+        if (!item || p.x >= item.x + item.width || p.y >= item.y + item.height)
+            return null
+        const at = (p.y - item.y) / item.height
+        return { kind: item.kind, entryId: item.entryId,
+                 edge: at < 0.35 ? "before" : at > 0.65 ? "after" : "on" }
     }
 
     /// The entry of the view showing at (``mx``, ``my``) in ``mapItem``, as
     /// entryAt() gives it.
     function hitTestDropTarget(mapItem, mx, my) {
         const view = root.shownView
-        return root.entryAt(view.contentItem.children, mapItem.mapToItem(view.contentItem, mx, my))
+        const p = mapItem.mapToItem(view.contentItem, mx, my)
+        return root.entryAt(view.itemAt(p.x, p.y), p)
     }
 
     function updateDragAt(mapItem, mx, my) {
@@ -236,13 +196,11 @@ MediaBrowserActions {
 
         if (root.hoverServiceAddFrom(mapItem, mx, my)) {
             root.setDrop(null, "")
-            root.dragScrollDir = 0
             // Hide local ghost while the service host ghost tracks the cursor.
             dragGhost.hide()
             return
         }
 
-        root.updateDragScrollFromRoot()
         root.updateDropHighlightAt(root, g.x, g.y)
     }
 
@@ -350,8 +308,8 @@ MediaBrowserActions {
     Timer {
         interval: 16
         repeat: true
-        running: root.dragging && root.dragScrollDir !== 0
-        onTriggered: root.applyDragScrollStep()
+        running: root.dragging
+        onTriggered: root.scrollAtEdge()
     }
 
     /// Put the ghost's middle under the pointer, at (x, y) in the browser.
