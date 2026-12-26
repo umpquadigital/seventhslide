@@ -23,9 +23,6 @@
 
 namespace seventhslide::freeform {
 
-/// The strict readers of a property value are canvas/property_value.hpp's.
-namespace property_value = canvas::property_value;
-
 // Field writers both property tables use (this one and the theme element's
 // on top of it), so a flag or a colour is refused in the same words in either
 // editor.

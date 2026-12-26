@@ -13,7 +13,7 @@
 namespace seventhslide::theme {
 namespace {
 
-namespace pv = freeform::property_value;
+namespace pv = canvas::property_value;
 using freeform::EditResult;
 using json = nlohmann::json;
 using canvas::Range;
