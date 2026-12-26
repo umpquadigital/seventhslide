@@ -2,7 +2,6 @@
 
 // The one format sound has inside SeventhSlide: every file is decoded to it,
 // every strip is mixed in it, and every output's mix leaves in it.
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 

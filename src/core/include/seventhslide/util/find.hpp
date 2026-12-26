@@ -2,8 +2,6 @@
 
 // Look an element up by one of its fields, or by an index that may be out of
 // range.
-//
-// Plain C++20 (no Qt).
 
 #include <algorithm>
 #include <functional>

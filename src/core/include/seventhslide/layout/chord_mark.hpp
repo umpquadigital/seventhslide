@@ -1,7 +1,6 @@
 #pragma once
 
 // Chord markers taken out of markup, with where they stood.
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 #include <string>

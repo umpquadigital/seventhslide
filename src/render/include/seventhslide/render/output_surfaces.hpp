@@ -9,7 +9,7 @@
 //
 // Knows destinations only as they are opened; which ones should be open, and
 // on what, is OutputWindowHost's to decide.
-// Seam: Qt Gui. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/destination.hpp"

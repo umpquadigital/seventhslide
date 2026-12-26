@@ -2,7 +2,6 @@
 
 // Compile a Freeform document into a playback snapshot.
 // ``build_slides(BuildKind::Freeform)`` maps this onto ``SlideBuildResult``.
-// Seam: plain C++20.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/freeform/builds.hpp"

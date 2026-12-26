@@ -16,8 +16,6 @@
 //
 // Beside the version asked for may be staged the one it replaces, to go back
 // to if the new one will not run.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/crypto/minisign.hpp"
 #include "seventhslide/update/releases.hpp"

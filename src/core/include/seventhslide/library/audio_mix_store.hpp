@@ -10,8 +10,6 @@
 // which survive a rename.
 //
 // The file is ``audio_mixer.json`` (``PerLibraryStore``).
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/per_library_store.hpp"
 

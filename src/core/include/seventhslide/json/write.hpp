@@ -2,8 +2,6 @@
 
 // Writes of one key into a JSON object, for stored forms that leave out what
 // is the default.
-//
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

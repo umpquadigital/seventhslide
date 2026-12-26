@@ -2,8 +2,7 @@
 
 // Blackmagic DeckLink sender sink. Works wherever the operator has installed
 // Desktop Video (see bmd_runtime.hpp). SeventhSlide never ships any part of it.
-// Seam: Qt Gui + the vendored DeckLink SDK, which stays behind the pimpl -
-// no SDK type appears in this header.
+// The DeckLink SDK stays behind the pimpl: no SDK type appears in this header.
 
 #include "seventhslide/render/bmd_runtime.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"

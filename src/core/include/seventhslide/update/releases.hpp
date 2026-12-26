@@ -19,8 +19,6 @@
 // release key (signed_release.hpp).
 //
 // Nothing here opens a connection: the app does, with these.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <compare>
 #include <cstdint>

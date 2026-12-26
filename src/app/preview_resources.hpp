@@ -8,9 +8,9 @@
 // once however many previews ask. SessionFacade owns it; the controllers that
 // render previews (themes, the Freeform editor and library) borrow it.
 //
-// Seam: Qt Gui. Set up and re-rooted on the GUI thread (see gui_thread.hpp);
-// a preview finishing on another thread may use the measurer, its faces and
-// the image cache (each locks itself) and read image_cache().
+// Set up and re-rooted on the GUI thread (see gui_thread.hpp); a preview
+// finishing on another thread may use the measurer, its faces and the image
+// cache (each locks itself) and read image_cache().
 
 #include "thumb_jobs.hpp"
 

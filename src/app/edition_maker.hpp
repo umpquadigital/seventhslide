@@ -5,7 +5,7 @@
 // they stand here, edits not yet synced among them, and its files' digests
 // worked out off the window's thread, one edition at a time.
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/signage/edition.hpp>
 

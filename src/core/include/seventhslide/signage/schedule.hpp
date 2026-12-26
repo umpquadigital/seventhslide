@@ -17,8 +17,6 @@
 // An entry's copy holds what it plays and nothing of how: its row plays with
 // ``autoplay`` and ``loop`` set from its speed (``play_data``), and they are
 // never stored (``content_data``).
-//
-// Seam: Qt Core (a time read as one) and nlohmann/json.
 
 #include "seventhslide/model/signage_program.hpp"
 

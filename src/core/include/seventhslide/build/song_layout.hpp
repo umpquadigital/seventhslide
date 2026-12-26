@@ -1,7 +1,6 @@
 #pragma once
 
 // Song slide layout: verses -> measured lines -> slide groups.
-// Seam: plain C++20; uses parse / wrap / chords / ITextMeasurer (no Qt).
 
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/slide_grouper.hpp"

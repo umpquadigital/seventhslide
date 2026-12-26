@@ -6,7 +6,6 @@
 // DriftBuffer between them keeps about ``target`` frames in hand and absorbs
 // both the chunks' jitter and the two clocks' drift. Sound at another rate
 // than the mixer's is resampled (linearly) on the way in.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
 #include "seventhslide/audio/audio_source.hpp"

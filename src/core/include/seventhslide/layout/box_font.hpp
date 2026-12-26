@@ -3,8 +3,6 @@
 // The font a line of a text box is measured and painted in. Layout fits the
 // rows with it and paint draws them with it, so both take it from here: rows
 // measured in one font and drawn in another wrap differently.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/layout/text_measurer.hpp"

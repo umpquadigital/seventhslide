@@ -13,8 +13,6 @@
 //
 // Rows with the same number are listed by something every computer has alike
 // (a uid, a file's name), never by their local id.
-//
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 

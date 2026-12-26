@@ -3,8 +3,6 @@
 // How a signage machine's updates are set, by an editor, and kept on the
 // machine: whether it installs them by itself, when, and from which release
 // channel.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/update/releases.hpp"
 #include "seventhslide/update/update_hours.hpp"

@@ -4,8 +4,6 @@
 // machine) ends the way the system asks a program to: its event loop
 // returns, and everything it holds is put away, rather than the process
 // simply being cut off.
-//
-// Seam: Qt Core; POSIX signals, or the Windows console and message queue.
 
 namespace seventhslide::platform {
 

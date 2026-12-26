@@ -12,7 +12,7 @@
 // plays (``signage::play_data``), and its copy is kept without that
 // (``signage::content_data``).
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "rundown_rows.hpp"
 

@@ -6,8 +6,6 @@
 // ones with a name (screens, projectors, portrait signs), in the order the
 // Output window's menu lists them. The menu offers the ``common`` ones; the
 // others are typed, and then shown by name. Any other size is "Custom".
-//
-// Plain C++20 (no Qt, no JSON).
 
 #include <seventhslide/geom/canvas.hpp>
 

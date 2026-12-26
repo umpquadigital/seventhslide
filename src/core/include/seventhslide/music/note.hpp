@@ -3,7 +3,6 @@
 // Notes as chord names and keys spell them: a letter and its sharps or
 // flats. One sound can be spelled two ways (F# and Gb); ``pitch_class``
 // says which sound a spelling is.
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 #include <cstdint>

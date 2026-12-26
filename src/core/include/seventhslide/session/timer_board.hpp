@@ -14,7 +14,8 @@
 // Every timer of the library is on the board, whichever service is open, so a
 // service opened by mistake and closed again does not lose the other's runs.
 //
-// Seam: Qt Core (QDateTime, for times of day and their daylight saving).
+// A timer to a time of day counts to that time on the clock, across daylight
+// saving too.
 
 #include "seventhslide/library/timer_run_store.hpp"
 #include "seventhslide/model/timer.hpp"

@@ -2,7 +2,6 @@
 
 // The key a song is played in: how its chords are moved from how they are
 // written, and what a theme's ``{key}`` shows for it.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/music/transpose.hpp"

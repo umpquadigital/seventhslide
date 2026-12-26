@@ -2,8 +2,6 @@
 
 // What this computer is called, for the name others see it by in sync until
 // the person gives it one.
-//
-// Seam: Qt Core (QSysInfo); macOS's SystemConfiguration.
 
 #include <string>
 

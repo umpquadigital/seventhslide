@@ -3,7 +3,6 @@
 // Keys: the note a song is built around and whether it is major or minor;
 // how a key spells each of the twelve sounds; which name a key takes when
 // a song moves into it; and a guess at a song's key from its chords.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/music/chord.hpp"
 #include "seventhslide/music/note.hpp"

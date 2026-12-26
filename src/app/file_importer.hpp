@@ -16,7 +16,7 @@
 // back exactly once, on the GUI thread, from the event loop. The report never
 // arrives from inside another call, so the session is not re-entered mid-change.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <QCoreApplication>
 #include <QObject>

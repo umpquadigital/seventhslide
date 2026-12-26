@@ -7,7 +7,7 @@
 // a time, when what it was sent or the library changed; a moment after, as
 // changes come many at once.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <QObject>
 #include <QTimer>

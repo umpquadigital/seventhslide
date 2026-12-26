@@ -9,8 +9,6 @@
 //
 // Only the prehashed form is taken ("ED", minisign's own since 0.11); the
 // legacy form, which signs the whole file, is refused.
-//
-// Plain C++20 over OpenSSL (no Qt).
 
 #include "seventhslide/crypto/signing.hpp"
 

@@ -1,7 +1,6 @@
 #pragma once
 
 // Freeform document mutations. Invariants live here, not in QML.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/canvas/edit_result.hpp"
 #include "seventhslide/freeform/document.hpp"

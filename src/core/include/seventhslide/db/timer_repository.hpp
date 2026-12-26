@@ -1,7 +1,6 @@
 #pragma once
 
 // The timers of a library: its own, and each service's.
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/timer.hpp"

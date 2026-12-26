@@ -14,8 +14,6 @@
 // outputs are saved row by row: a row's uid is its output's id, so an
 // output keeps its row however the list is edited. Entries are kept in the
 // order the operator sets (``list_order.hpp``).
-//
-// Seam: Qt SQL via Database; domain types from model::*.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/signage_machine.hpp"

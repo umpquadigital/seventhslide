@@ -6,8 +6,6 @@
 // (about a second, 128 MiB) so a stolen copy is slow to guess at; the secret
 // is sealed under that key with AES-256-GCM, so a wrong passphrase opens
 // nothing and a changed box is noticed.
-//
-// Plain C++20 over OpenSSL (no Qt); nlohmann/json for the file form.
 
 #include <nlohmann/json.hpp>
 

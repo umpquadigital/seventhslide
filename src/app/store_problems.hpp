@@ -14,8 +14,8 @@
 // Translated in a context of their own, "StoreProblem", as they belong to no
 // one class.
 //
-// Seam: Qt Core. Call on the thread the store is used on: the GUI thread, but
-// for the timers' (TimersController).
+// Call on the thread the store is used on: the GUI thread, but for the timers'
+// (TimersController).
 
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>

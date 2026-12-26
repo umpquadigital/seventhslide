@@ -1,7 +1,6 @@
 #pragma once
 
 // Platform path resolution.
-// Seam: plain C++20 + std::filesystem only - no Qt.
 
 #include <filesystem>
 #include <functional>

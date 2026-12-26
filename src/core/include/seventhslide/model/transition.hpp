@@ -3,7 +3,7 @@
 // How a picture changes into the next: the transition of a slide, a
 // background, an object, or a text theme context. Unset
 // optional transitions inherit where something says what from; nothing set
-// anywhere is a cut. Seam: plain C++20.
+// anywhere is a cut.
 
 #include <nlohmann/json.hpp>
 

@@ -23,7 +23,7 @@
 // (``Mixer::Feeds::ListenOnly``), which the engine runs on the same clock
 // while it is added: the Listen device plays the sum of every show's.
 //
-// Seam: plain C++20 (no Qt); miniaudio stays in the .cpp.
+// Devices open through miniaudio, whose own header stays out of this one.
 
 #include "seventhslide/audio/mixer.hpp"
 

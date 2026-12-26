@@ -4,8 +4,6 @@
 // options) by the names the theme designer uses, and every object
 // property through freeform::set_object_property, so the designer and the
 // Freeform editor accept the same values for the same field.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/theme/theme_elements.hpp"

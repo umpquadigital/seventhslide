@@ -10,7 +10,6 @@
 // it passes the sound through untouched. Far over its target, as after the
 // sink stalled, it drops back to the target at once, faded across; see
 // ``Backlog`` for what comes all at once after the sink ran dry.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
 #include "seventhslide/audio/frame_ring.hpp"

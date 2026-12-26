@@ -1,8 +1,6 @@
 #pragma once
 
 // Put a list into a caller-given order without ever losing an element.
-//
-// Plain C++20 (no Qt).
 
 #include <cstddef>
 #include <unordered_map>

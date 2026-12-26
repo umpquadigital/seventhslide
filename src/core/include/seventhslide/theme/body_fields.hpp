@@ -6,8 +6,6 @@
 // reading an element, carrying it onto another canvas, the designer's
 // properties and the boxes a resolved theme paints all read these rows, so a
 // new option is one row.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"

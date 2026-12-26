@@ -4,7 +4,7 @@
 // db::ServiceRepository keeps them. LibraryController makes one for the
 // service a rundown opens (``service_rows``).
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "rundown_rows.hpp"
 

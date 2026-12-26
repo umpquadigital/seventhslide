@@ -64,8 +64,6 @@
 // PIN on its own screen; where a terminal can
 // reach it, ``seventhslide --signage join|status|leave`` ask it over its
 // control socket.
-//
-// Seam: Qt Core and Network (the link, the commands' local socket).
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/discovery.hpp"

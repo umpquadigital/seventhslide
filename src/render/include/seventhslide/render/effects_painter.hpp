@@ -10,8 +10,6 @@
 // painter's own transform, so a raster of the element (ElementRasterCache)
 // and a direct draw agree exactly, and the stage's zoom scales an effect as
 // it scales the box.
-//
-// Seam: Qt Gui.
 
 #include "seventhslide/canvas/parts.hpp"
 

@@ -15,8 +15,6 @@
 //
 // The file is ``timers.json`` (``PerLibraryStore``):
 // library id -> timer uid -> run.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/per_library_store.hpp"
 

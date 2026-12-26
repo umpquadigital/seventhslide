@@ -6,8 +6,6 @@
 //
 // A library's timers can be used anywhere in it. A service's own are for that
 // service alone, and go when it does.
-//
-// Plain C++20 (no Qt).
 
 #include <cstdint>
 #include <optional>

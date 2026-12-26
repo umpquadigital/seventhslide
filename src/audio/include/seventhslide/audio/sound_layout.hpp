@@ -5,7 +5,6 @@
 // and right, or both sides summed when mono; a single channel always carries
 // both sides summed. The delay holds the sound back, to meet a picture that
 // reaches the screen late. The default is stereo on the first pair, on time.
-// Seam: plain C++20 (no Qt).
 
 namespace seventhslide::audio {
 

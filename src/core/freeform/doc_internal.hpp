@@ -1,7 +1,6 @@
 #pragma once
 
 // Helpers the doc_*.cpp files and compile.cpp share. Not part of the public API.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/freeform/document.hpp"
 

@@ -30,8 +30,6 @@
 // (``link::SyncNode::send``), which every computer of the library hands on.
 // A machine's newest Send is compared with what this computer would send it
 // (EditionComparer).
-//
-// Seam: Qt Core + Qt Sql through db/.
 
 #include "edition_comparer.hpp"
 #include "edition_maker.hpp"

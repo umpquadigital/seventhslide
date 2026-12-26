@@ -5,7 +5,6 @@
 // or the item, content kind and all, or a blank coming or going.
 // A stage message alone comes and goes at once.
 // Backgrounds change only when the fill payload does.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/scene/scene_frame.hpp"

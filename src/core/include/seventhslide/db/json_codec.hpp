@@ -1,7 +1,6 @@
 #pragma once
 
 // JSON <-> SQLite TEXT helpers for core/db repositories.
-// Seam: nlohmann/json + Qt SQL through query.hpp (db layer only).
 
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/json/parse.hpp"

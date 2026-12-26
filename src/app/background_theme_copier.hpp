@@ -10,7 +10,7 @@
 //
 // The editor's "From theme…" copies into one slide, and a song or passage
 // saved as Freeform has its slides' theme files copied before it is saved.
-// Seam: Qt Core. GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/freeform/background_copy.hpp>
 #include <seventhslide/freeform/document.hpp>

@@ -9,8 +9,6 @@
 // absent while it is the default. A fill's and a line's fields (``fill``,
 // ``fill_kind``, ``stroke``, ``line_dash``...) stand on the object itself
 // (object.hpp).
-//
-// Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/canvas/property_value.hpp"

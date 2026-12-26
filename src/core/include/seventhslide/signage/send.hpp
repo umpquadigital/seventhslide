@@ -11,9 +11,6 @@
 // ``sender``, then ``uid``. Every computer reads that alike from the same
 // rows. One dated ahead of the clock (``is_ahead``) is not one to be newer
 // than: the next Send made takes its place. A Stop is a Send of no program.
-//
-// Seam: the sync envelope (``sync::seal``), and db (the row a Send is kept
-// in).
 
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/signage_repository.hpp"

@@ -8,8 +8,6 @@
 // Geometry (x, y, width, height, rotation) is not in the property table: the
 // editors place objects through their geometry commands, which know about
 // locks and units. The geometry names are here (is_geometry_property).
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/document.hpp"

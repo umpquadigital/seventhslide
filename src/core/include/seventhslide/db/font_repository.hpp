@@ -10,7 +10,7 @@
 // are never merged. So which face a slot shows is decided here, by what the
 // rows hold, and is the same on every computer: the one added last.
 //
-// Seam: Qt SQL via Database. Disk unlink is the caller's job (``FontStore``).
+// Deleting the file is the caller's job (``FontStore``).
 
 #include "seventhslide/db/database.hpp"
 

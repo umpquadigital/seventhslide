@@ -8,7 +8,7 @@
 // SessionFacade implements it for LibraryRegistryController, which needs to
 // know whether an open worked so it can fall back to the previous library.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/library/library.hpp>
 

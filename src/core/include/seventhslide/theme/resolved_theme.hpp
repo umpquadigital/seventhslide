@@ -6,8 +6,6 @@
 // Resolve reads those once, fits the elements to the output's canvas, and
 // lands the body boxes, media rectangles and behaviour flags here. Layout and
 // the scene builder read this struct; they do not search the element list.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/property_value.hpp"

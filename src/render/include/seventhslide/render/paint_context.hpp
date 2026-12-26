@@ -2,8 +2,8 @@
 
 // What the element painters need besides the element itself.
 //
-// Seam: Qt Gui. Every field is optional; a default context paints text in
-// Qt's own fonts, skips images and draws every element live.
+// Every field is optional; a default context paints text in Qt's own fonts,
+// skips images and draws every element live.
 
 #include "seventhslide/render/source_frames.hpp"
 #include "seventhslide/scene/clock_timers.hpp"

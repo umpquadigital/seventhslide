@@ -13,8 +13,6 @@
 //                    pixel-compared.
 // Both give the fallback for a number no ``int`` holds, as ``num_or`` does
 // for one that is not finite (a value built in memory may be NaN).
-//
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/util/numbers.hpp"
 

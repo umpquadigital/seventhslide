@@ -1,8 +1,6 @@
 #pragma once
 
 // How many files this process may have open at once.
-//
-// Plain C++20 (no Qt).
 
 namespace seventhslide::util {
 

@@ -4,8 +4,6 @@
 // lines (width, baseline, where each run or chord sits) and every overlay box
 // (wrapped and placed, see layout::lay_out_overlay). Paint draws from these
 // and measures nothing for a frame that has them.
-//
-// Plain C++20 (no Qt). Measure via ITextMeasurer.
 
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/scene/scene_frame.hpp"

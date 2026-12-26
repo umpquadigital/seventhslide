@@ -1,8 +1,6 @@
 #pragma once
 
 // Signage programs as they are made: a new one, and a copy of another.
-//
-// Seam: plain C++20 + std::filesystem (a duplicate's theme files).
 
 #include "seventhslide/model/signage_program.hpp"
 #include "seventhslide/theme/theme_library.hpp"

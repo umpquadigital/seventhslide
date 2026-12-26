@@ -2,7 +2,7 @@
 
 // Something played into the mixer: an audio item's or a video's sound
 // (AudioFilePlayer), a live source's (StreamSource), or a web page's
-// (StreamMix). Seam: plain C++20 (no Qt).
+// (StreamMix).
 
 #include <cstddef>
 

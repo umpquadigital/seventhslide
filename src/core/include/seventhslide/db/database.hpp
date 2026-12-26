@@ -1,7 +1,7 @@
 #pragma once
 
-// SQLite access via Qt SQL (QSQLITE).
-// No QML. Repositories in this module own domain table access.
+// SQLite access via Qt SQL (QSQLITE). Repositories in this module own domain
+// table access.
 
 #include <cstdint>
 #include <filesystem>

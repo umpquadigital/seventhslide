@@ -4,7 +4,6 @@
 // Everything both canvas editors do lives in canvas::ObjectEditor; this adds outputs
 // and slides, objects of each kind, cues and fields, the slide background, and
 // a slide clipboard beside the object one.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/document.hpp"

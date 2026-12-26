@@ -1,7 +1,6 @@
 #pragma once
 
 // How a lyrics box draws chords: size, gap and colour.
-// Seam: plain C++20 (no Qt).
 
 #include <algorithm>
 #include <string>

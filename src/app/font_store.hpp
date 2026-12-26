@@ -10,8 +10,8 @@
 // changes how a library looks, and a computer on an older build still gets the
 // font by sync.
 //
-// Seam: Qt Gui (the font engine's own check) and db/. Call on the GUI thread,
-// with a QGuiApplication, but for ``check_and_write``.
+// Needs a QGuiApplication, for the font engine's own check. Call on the GUI
+// thread, but for the functions that say any thread.
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>

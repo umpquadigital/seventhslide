@@ -10,7 +10,7 @@
 //
 // LibraryResources (library_resources.hpp) is the open library's.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "live_receiver.hpp"
 #include "web_renderer.hpp"

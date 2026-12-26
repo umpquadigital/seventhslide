@@ -5,8 +5,6 @@
 // (``k_item_data_tables``). Anything that looks for, or repoints, a file a
 // document names walks them all through here.
 // Internal to src/core/db.
-//
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 

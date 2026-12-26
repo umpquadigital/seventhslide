@@ -2,8 +2,7 @@
 
 // Session - the live presentation command API.
 // Owns N StackRuntimes composited per output, and what the operator does to
-// each output's picture (blank / freeze), and which outputs are on. Seam:
-// plain C++20.
+// each output's picture (blank / freeze), and which outputs are on.
 
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/model/action.hpp"

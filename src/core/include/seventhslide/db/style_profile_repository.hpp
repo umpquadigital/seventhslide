@@ -1,7 +1,6 @@
 #pragma once
 
 // Style profile persistence. Default-profile seeding is app/session.
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/content.hpp"

@@ -6,8 +6,6 @@
 // The console and the phone remote both take references and share this one
 // parse, single-chapter-book rule, set of refusal messages and reference
 // formatting, so the two cannot disagree about what a reference means.
-//
-// Seam: BibleRepository (Qt SQL).
 
 #include "seventhslide/db/bible_repository.hpp"
 

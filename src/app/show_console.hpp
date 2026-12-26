@@ -19,7 +19,7 @@
 // and rundown controllers play it or add it to the show's rundown
 // (LibraryTabs).
 //
-// Seam: Qt Core + Qt Gui (the output host). Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "schedule_controller.hpp"
 #include "show_engine.hpp"

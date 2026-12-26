@@ -4,8 +4,7 @@
 // the list keeps - one destination per target, unique NDI source names, a
 // port of its own for each new SRT stream, a title for each. Holds no
 // windows or sinks (see OutputWindowHost).
-// Seam: Qt Gui (screens are looked up to choose a target). Stores nothing;
-// see library::DestinationStore.
+// Stores nothing; see library::DestinationStore.
 
 #include "seventhslide/render/destination.hpp"
 

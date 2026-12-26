@@ -1,7 +1,6 @@
 #pragma once
 
 // Title-slide overlays: positioned text boxes with ``{token}`` substitution.
-// Plain C++20 (no Qt).
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/layout/chords.hpp"

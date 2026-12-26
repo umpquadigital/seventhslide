@@ -30,8 +30,6 @@
 // time from now, a new speed from the next step; an entry removed, or moved
 // off its stack, is taken off. A stack whose position is removed goes on
 // after the entry that stood before it.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/session/advance_clock.hpp"
 #include "seventhslide/session/session.hpp"

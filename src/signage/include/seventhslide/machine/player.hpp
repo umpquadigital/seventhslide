@@ -15,8 +15,6 @@
 //
 // A new program takes the place of the one playing, all at once. With none,
 // its screens show black.
-//
-// Seam: Qt Gui (the output host), the app's show.
 
 #include "seventhslide/signage/edition.hpp"
 

@@ -1,7 +1,6 @@
 #pragma once
 
 // Bible XML import + free-text references.
-// Seam: plain C++20 + pugixml (no Qt).
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/library.hpp"

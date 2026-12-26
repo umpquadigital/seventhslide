@@ -9,7 +9,7 @@
 // is one. A wrong PIN given ``k_tries`` times running holds the next try
 // back a while; the controls lock again once left alone a while.
 //
-// Seam: Qt Core + Qt Qml. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "seventhslide/machine/machine.hpp"
 

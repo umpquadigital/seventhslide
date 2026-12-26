@@ -11,7 +11,6 @@
 // faster than real time (a test source) does not flood; one that arrives in
 // real time (a device, a network stream) is never held back behind the time
 // it arrives.
-// Seam: FFmpeg, Qt Gui (the pictures are QImages).
 
 #include <seventhslide/audio/stream_source.hpp>
 

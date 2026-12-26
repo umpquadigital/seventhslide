@@ -2,7 +2,6 @@
 
 // What a background paints: a background theme's, or a slide's own in its
 // place (a Freeform slide given a colour, an image or a theme's background).
-// Plain C++20 (no Qt).
 
 #include "seventhslide/model/transition.hpp"
 

@@ -12,8 +12,6 @@
 // "Semibold" could not be reached. A file naming a weight as its style all the
 // same, as a Mac collection's "Helvetica" and "Light" do, is read the same way:
 // family "Helvetica Light", style "Regular".
-//
-// Seam: plain C++20 (no Qt).
 
 #include <cstdint>
 #include <string>

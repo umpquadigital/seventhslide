@@ -24,9 +24,10 @@
 // composite, which has a hole for it and is neither painted nor uploaded again
 // when only the video's picture is new.
 //
-// Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
-// waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
-// never compositing on the window's thread or the render thread.
+// Used on the GUI thread, but for updatePaintNode, which runs on the render
+// thread while the GUI thread waits. The presenter's worker composites: this
+// asks for a picture and shows it when it comes, never compositing on the
+// window's thread or the render thread.
 
 #include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/output_view.hpp"

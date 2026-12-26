@@ -7,8 +7,6 @@
 // ``wrap_word_runs``), with two things lyrics do not need: whitespace between
 // words is kept as typed, and a word wider than the box is broken between
 // characters. Scene build lays every box out once; paint only draws.
-//
-// Plain C++20 (no Qt). Measure via ITextMeasurer.
 
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/text_measurer.hpp"

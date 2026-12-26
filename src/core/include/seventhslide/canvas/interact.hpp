@@ -4,7 +4,7 @@
 //
 // One implementation for the Freeform editor and the text-theme designer.
 // Coordinates: geometry is in canvas (design) pixels. ``scale`` maps those onto
-// the stage; handle hits are tested in stage pixels. Seam: plain C++20 (no Qt).
+// the stage; handle hits are tested in stage pixels.
 
 #include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/geom/canvas.hpp"

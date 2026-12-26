@@ -1,7 +1,7 @@
 #pragma once
 
 // Each media kind's registry (``<kind>_files``) and folder tree.
-// Seam: Qt SQL via Database. Disk unlink is the caller's job.
+// Deleting the file is the caller's job.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/folder_tree.hpp"

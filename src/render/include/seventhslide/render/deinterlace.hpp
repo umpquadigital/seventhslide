@@ -4,7 +4,7 @@
 // apart, and anything moving shows combed between them. One field is kept,
 // the lines of the other made from it (each the mean of the lines above and
 // below). Moving pictures stay clean at the cost of half the lines' detail;
-// for an operator's camera that is the right trade. Seam: Qt Gui.
+// for an operator's camera that is the right trade.
 
 #include <QImage>
 

@@ -2,7 +2,6 @@
 
 // CSS ``object-fit`` placement math.
 // ``contain`` / ``cover`` / ``fill`` into a destination rect.
-// Seam: Qt Core only (QRectF).
 
 #include <QRectF>
 

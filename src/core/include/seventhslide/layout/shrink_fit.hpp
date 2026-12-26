@@ -3,8 +3,6 @@
 // Shrink to fit: the sizes a box's type steps down through, and the search
 // for the largest that fits. Text boxes set to shrink and the body box of an
 // output showing another's slides use it.
-//
-// Plain C++20 (no Qt).
 
 #include <algorithm>
 #include <cstddef>

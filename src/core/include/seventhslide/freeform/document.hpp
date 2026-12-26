@@ -1,7 +1,7 @@
 #pragma once
 
 // Freeform document - source of truth for a library item.
-// Playback compiles this; the editor mutates it. Seam: plain C++20 + nlohmann/json.
+// Playback compiles this; the editor mutates it.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/geom/canvas.hpp"

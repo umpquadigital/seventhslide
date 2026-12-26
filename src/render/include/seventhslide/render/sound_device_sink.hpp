@@ -3,7 +3,7 @@
 // Sound device destination sink: an output's mix from the Audio Mixer on a
 // sound card or audio interface of its own (audio::DeviceSink), and no
 // picture: it is never given its output's presenter, and draws nothing.
-// Seam: Qt Gui, as OffscreenSink. The device is miniaudio's, inside audio::DeviceSink.
+// The device is miniaudio's, inside audio::DeviceSink.
 
 #include "seventhslide/render/offscreen_sink.hpp"
 

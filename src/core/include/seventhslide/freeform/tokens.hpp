@@ -1,7 +1,6 @@
 #pragma once
 
 // Freeform ``{token}`` / ``{-token}`` discovery and substitution.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/freeform/document.hpp"
 

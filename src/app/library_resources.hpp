@@ -7,7 +7,7 @@
 // SessionFacade owns one. Every show it runs, the library's and any other,
 // draws and plays through it.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "show_resources.hpp"
 

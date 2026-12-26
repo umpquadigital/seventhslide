@@ -4,8 +4,6 @@
 // with. Made the first time it is needed and kept in the data directory beside
 // ``MachineStore``'s file, readable by this user only (``StoreFile``). A
 // reinstalled computer has a new key, and is invited again.
-//
-// Seam: std::filesystem and the crypto module.
 
 #include "seventhslide/crypto/signing.hpp"
 

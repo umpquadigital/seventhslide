@@ -22,8 +22,6 @@
 // by exactly 1 and a 90 degree turn leaves it as it was. Stock layouts are
 // authored once on a reference canvas and carried onto the output's by
 // ``resize`` too.
-//
-// Plain C++20 (no Qt, no JSON).
 
 #include <algorithm>
 #include <cmath>

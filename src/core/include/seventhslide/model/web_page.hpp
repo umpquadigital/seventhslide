@@ -3,7 +3,6 @@
 // A web page saved in the library's Browser tab: shown on the outputs as a
 // picture of the page, drawn at its own size and zoom whatever size it is
 // shown at.
-// Plain C++20 (no Qt).
 
 #include <nlohmann/json_fwd.hpp>
 

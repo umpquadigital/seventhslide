@@ -18,7 +18,7 @@
 // LibrarySetup (library_setup.hpp) is the library's, SignageSetup
 // (signage_setup.hpp) a signage program's.
 //
-// Seam: plain C++. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>

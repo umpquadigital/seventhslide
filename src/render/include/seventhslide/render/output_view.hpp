@@ -9,8 +9,6 @@
 // every destination of a wall shares one composite and a transition crosses
 // the wall as one picture. The soft edges are multiplied in after
 // (``blend_factors``).
-//
-// Plain C++20 (no Qt).
 
 #include <vector>
 

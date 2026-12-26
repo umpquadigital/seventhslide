@@ -9,8 +9,6 @@
 // A link always follows ``--`` on yt-dlp's command line, so what was pasted
 // is never read as one of its options; and yt-dlp reads no config file, so
 // one of the user's cannot move or rename what it writes.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <array>
 #include <filesystem>

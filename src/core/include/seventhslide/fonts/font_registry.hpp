@@ -7,8 +7,6 @@
 //
 // The tables are handed in as plain data: this module knows nothing of libraries
 // or databases (``app::FontController`` fills them). Any thread may look up.
-//
-// Seam: plain C++20 + std::filesystem (no Qt).
 
 #include <cstdint>
 #include <filesystem>

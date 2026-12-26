@@ -15,8 +15,6 @@
 //
 // Files read are untrusted. Nothing here makes a path from an entry's name;
 // the caller says where an entry goes.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/util/file_copy.hpp"
 

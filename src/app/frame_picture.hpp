@@ -4,7 +4,7 @@
 // each new picture goes to the GPU once, into the same texture while it keeps
 // its size. LiveFrameItem's and LiveThumbItem's.
 //
-// Seam: Qt Quick. Render thread for ``paint``; the GUI thread otherwise.
+// ``paint`` is called on the render thread, the rest on the GUI thread.
 
 #include <QImage>
 

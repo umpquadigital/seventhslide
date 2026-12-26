@@ -11,8 +11,6 @@
 // On equal z the body, the title boxes and the media paint under the objects.
 // Nothing the editor saves ties: it renumbers z on every reorder and gives a
 // new element the next one. The rule only settles a hand-edited file.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/scene/scene_frame.hpp"
 

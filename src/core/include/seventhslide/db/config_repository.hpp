@@ -1,7 +1,6 @@
 #pragma once
 
 // Outputs + app_settings persistence.
-// Seam: Qt SQL via Database; OutputConfig via model::to_persist_dict / from_dict.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/output_config.hpp"

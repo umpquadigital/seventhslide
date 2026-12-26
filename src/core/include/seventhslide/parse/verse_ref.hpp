@@ -1,7 +1,6 @@
 #pragma once
 
 // Verse references within a book: ``chapter:verse``, read and written.
-// Seam: plain C++20 (no Qt).
 
 #include <optional>
 #include <string>

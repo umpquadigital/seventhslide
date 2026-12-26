@@ -17,9 +17,8 @@
 // A service's package is a ZIP holding a bundle with a rundown, and the
 // service's pictures, videos and audio as files of their own, under Media/.
 //
-// The types here and their codecs are plain C++20 + nlohmann/json. Every
-// read is of an untrusted file: it is checked whole, and refused in words
-// for people.
+// Every read is of an untrusted file: it is checked whole, and refused in
+// words for people.
 
 #include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/geom/canvas.hpp"

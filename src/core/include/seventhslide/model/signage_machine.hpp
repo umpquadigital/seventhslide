@@ -6,8 +6,6 @@
 // says so in its status (``signage_status``); an editor that hears it writes
 // it here when it differs. Its member list entry says who it is and that it
 // is a signage machine; this says what it has.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

@@ -3,8 +3,7 @@
 // Receiving NDI: the sources on the network, and one source's pictures and
 // sound. The runtime is the one the sender loads (ndi_runtime.hpp), never
 // linked; a runtime without the find and receive entry points finds nothing
-// and receives nothing. Seam: Qt Gui (the pictures are QImages), the NDI
-// runtime.
+// and receives nothing.
 
 #include <seventhslide/audio/stream_source.hpp>
 

@@ -4,7 +4,6 @@
 // error, and an owner for each of its objects. The audio module, the stream
 // module and the app use it. FFmpeg's own headers stay out of it, so it
 // declares the objects by name only.
-// Seam: FFmpeg.
 
 #include <memory>
 #include <string>

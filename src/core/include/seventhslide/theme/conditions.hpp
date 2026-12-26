@@ -2,7 +2,6 @@
 
 // When a theme element shows, by the values of the slide it is on: "current
 // verse number is more than 1". Beside its slide rule (``SlideRule``).
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

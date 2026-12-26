@@ -1,8 +1,6 @@
 #pragma once
 
 // Where Windows looks for a library the process loads by name.
-//
-// Plain C++20 (no Qt).
 
 namespace seventhslide::platform {
 

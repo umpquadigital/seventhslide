@@ -27,7 +27,7 @@
 //
 // ToolsController owns one: `session.tools.ytdlp`.
 //
-// Seam: Qt Core + Qt Network. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "verified_download.hpp"
 

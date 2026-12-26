@@ -2,7 +2,6 @@
 
 // Theme designer draft preview: SceneFrame from in-memory style +
 // fixture sample content, laid out as a live slide is.
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/layout/text_measurer.hpp"

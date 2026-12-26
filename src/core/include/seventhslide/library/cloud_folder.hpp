@@ -15,8 +15,6 @@
 // synced folder renamed to something unrecognisable is missed, and a folder
 // that only looks like one gets a warning it did not need; both are
 // acceptable for a warning.
-//
-// Seam: plain C++20 + std::filesystem (no Qt).
 
 #include <filesystem>
 #include <string>

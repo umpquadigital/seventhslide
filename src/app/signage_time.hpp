@@ -8,7 +8,7 @@
 // gap; a time that occurs twice is its first occurrence. So the repeated hour
 // at the end of daylight saving never moves anything backwards.
 //
-// Seam: Qt Core (QTimeZone). Call on any thread.
+// Call on any thread.
 
 #include <seventhslide/signage/plan.hpp>
 

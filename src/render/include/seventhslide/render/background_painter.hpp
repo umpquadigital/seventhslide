@@ -2,7 +2,6 @@
 
 // Scene background painter - color / image / video / transparent.
 // Image + video use CSS ``background-size: cover`` + center.
-// Seam: Qt Gui (QPainter / QImage).
 
 #include "seventhslide/render/canvas_fit.hpp"
 #include "seventhslide/render/paint_context.hpp"

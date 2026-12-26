@@ -1,7 +1,6 @@
 #pragma once
 
 // Content DTOs: Song, Service, ServiceItem, BiblePassage, StyleProfile.
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/author.hpp"

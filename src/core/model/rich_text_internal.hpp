@@ -2,7 +2,6 @@
 
 // Helpers the rich text sources share: the markup's entities, the formatting
 // tag names and how a colour is written in its tag. Not part of the public API.
-// Seam: plain C++20 (no Qt).
 
 #include <seventhslide/util/strings.hpp>
 

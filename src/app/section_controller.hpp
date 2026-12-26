@@ -10,7 +10,7 @@
 // once that change is done, never inside it. What it lands it announces as
 // any controller does (liveChanged).
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/session/section_play.hpp>
 

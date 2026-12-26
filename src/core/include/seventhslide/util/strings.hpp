@@ -7,8 +7,6 @@
 // Turkish locale and single-byte locales rewrite UTF-8 continuation bytes.
 // Verse labels, style keys, and tag names are ASCII, and text passes through
 // untouched above 0x7F.
-//
-// Plain C++20 (no Qt).
 
 #include <algorithm>
 #include <charconv>

@@ -16,7 +16,7 @@
 // it to the device's channels; any other opens it with all its own channels
 // and writes silence to the rest.
 //
-// Seam: plain C++20 (no Qt); miniaudio stays in the .cpp.
+// Devices open through miniaudio, whose own header stays out of this one.
 
 #include "seventhslide/audio/audio_engine.hpp"
 #include "seventhslide/audio/drift_buffer.hpp"

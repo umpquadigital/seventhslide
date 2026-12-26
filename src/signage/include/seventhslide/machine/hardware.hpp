@@ -8,8 +8,6 @@
 // Its screens and the NDI sources it sees are asked on the GUI thread, where
 // they are at hand; its devices, which may take a while to list, anywhere
 // (``hardware_devices``), so a machine playing is not held up by the listing.
-//
-// Seam: Qt Gui (the screens), the render and audio modules.
 
 #include "seventhslide/model/signage_machine.hpp"
 

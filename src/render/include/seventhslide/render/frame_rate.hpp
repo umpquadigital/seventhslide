@@ -7,7 +7,7 @@
 // rate tick together, and one of 30 ticks on every other tick of one of 60:
 // what one has had composited, the other can take as it is.
 //
-// Seam: Qt Core. A BeatTimer is used on its own thread.
+// Use a BeatTimer on the thread it lives on.
 
 #include <QObject>
 

@@ -7,7 +7,6 @@
 // (inside main()), waits for each in turn, five seconds at most for all of
 // them; a wait that runs out says so in the log. Work started after it has
 // run is not waited for.
-// Seam: Qt Core.
 
 #include <chrono>
 #include <functional>

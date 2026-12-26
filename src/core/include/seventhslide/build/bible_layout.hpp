@@ -1,7 +1,6 @@
 #pragma once
 
 // Bible chunking - shared verse chunks -> per-output slides.
-// Seam: plain C++20 (no Qt). Measure via ITextMeasurer.
 
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/layout/word_wrap.hpp"

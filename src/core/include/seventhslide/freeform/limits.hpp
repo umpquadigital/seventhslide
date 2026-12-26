@@ -9,8 +9,6 @@
 // past them is refused before anything is built from it (document_refusal),
 // and the editor refuses an edit that would take one past them, so a document
 // the app made always loads again.
-//
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/output_library.hpp"

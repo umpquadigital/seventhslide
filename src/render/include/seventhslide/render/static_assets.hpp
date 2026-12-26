@@ -1,7 +1,6 @@
 #pragma once
 
 // Resolve `/static/...` theme/media URLs to filesystem paths.
-// Seam: plain C++20 + filesystem (no Qt).
 
 #include <filesystem>
 #include <optional>

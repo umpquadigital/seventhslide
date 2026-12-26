@@ -1,7 +1,6 @@
 #pragma once
 
 // Slide grouper: packs measured lines into slides (with follow-lines).
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 #include <vector>

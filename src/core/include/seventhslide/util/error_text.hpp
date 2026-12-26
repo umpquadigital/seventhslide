@@ -7,8 +7,6 @@
 // database driver's text ("UNIQUE constraint failed: songs.id"), a JSON
 // library's, the file system's. Those keep their words for the log and say
 // something plainer to the person.
-//
-// Plain C++20 (no Qt).
 
 #include <exception>
 #include <stdexcept>

@@ -2,7 +2,6 @@
 
 // Loading an uploaded XML file, and the text of an element in it, as the song
 // and Bible readers take them. Not part of the public API.
-// Seam: plain C++20 + pugixml (no Qt).
 
 #include <pugixml.hpp>
 

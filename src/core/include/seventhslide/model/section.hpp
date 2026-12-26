@@ -5,8 +5,6 @@
 // after the one before, each slide shown for ``advance_ms``. At its end it
 // starts again if ``loop`` is set; otherwise the next section plays if
 // ``play_next`` is set; otherwise it stops.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/model/content.hpp"
 

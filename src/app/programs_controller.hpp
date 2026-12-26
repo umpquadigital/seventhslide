@@ -10,7 +10,7 @@
 // (``deleting``). SessionFacade owns one and exposes it as
 // `session.programs`.
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "file_importer.hpp"
 #include "open_library.hpp"

@@ -1,7 +1,7 @@
 #pragma once
 
 // What every canvas edit answers with, the z-order moves, and how an editor
-// writes a geometry. Seam: plain C++20.
+// writes a geometry.
 
 #include <string>
 #include <utility>

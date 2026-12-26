@@ -1,7 +1,6 @@
 #pragma once
 
 // Chord-aware layout: chord lines processed into structured cells.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/layout/chord_mark.hpp"
 #include "seventhslide/layout/chord_style.hpp"

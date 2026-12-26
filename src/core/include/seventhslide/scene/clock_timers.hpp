@@ -3,8 +3,6 @@
 // The timers as a clock on a frame reads them. The show's are
 // session::TimerBoard; a frame carries them (SceneFrame::clock_timers), so
 // whatever paints it, on any thread, reads the same ones.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/canvas/clock_timer.hpp"
 

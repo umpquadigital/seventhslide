@@ -5,7 +5,6 @@
 // the top, with no boost; the taper is OBS Studio's logarithmic one, so a
 // strip handles as an OBS fader does. A strip's meter is drawn on the same
 // taper, so one scale of marks reads both.
-// Seam: plain C++20 (no Qt).
 
 #include <string>
 

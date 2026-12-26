@@ -32,8 +32,6 @@
 //   <kept>/went-back               the version gone back from; until another
 //                                  is installed
 //   <kept>/failed                  why the last install failed, in words
-//
-// Seam: Qt Core (QProcess), POSIX.
 
 #include "seventhslide/machine/run.hpp"
 #include "seventhslide/machine/updater.hpp"

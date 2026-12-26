@@ -2,7 +2,6 @@
 
 // What a section of the play order (a song's verse, a passage's verse) is
 // called, and the tokens that name the current and the next one in a text box.
-// Seam: plain C++20 (no Qt).
 
 #include <array>
 #include <map>

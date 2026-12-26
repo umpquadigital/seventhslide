@@ -5,8 +5,6 @@
 // both ways, and hex and base64url (RFC 4648, no padding), one way. Decoding
 // refuses anything that is not exactly the encoding, and returns
 // ``std::nullopt``.
-//
-// Plain C++20 (no Qt, no OpenSSL).
 
 #include <optional>
 #include <string>

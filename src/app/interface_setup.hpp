@@ -2,8 +2,6 @@
 
 // What every interface of this program, the operator's and a signage
 // machine's, sets up once its QGuiApplication is made.
-//
-// Seam: the app layer.
 
 #include <QFont>
 

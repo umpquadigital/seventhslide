@@ -2,7 +2,6 @@
 
 // Canvas letterbox / pillarbox fit.
 // Uniform scale = min(vw/cw, vh/ch), centred in the viewport.
-// Seam: plain C++20 (no Qt) - painters apply the result.
 
 namespace seventhslide::render {
 

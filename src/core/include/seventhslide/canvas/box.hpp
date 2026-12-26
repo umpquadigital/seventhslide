@@ -4,7 +4,6 @@
 // the one media area. Freeform objects, theme elements, theme body boxes and
 // scene paint objects embed these instead of each keeping a copy of the same
 // fields.
-// Seam: plain C++20.
 
 #include "seventhslide/canvas/parts.hpp"
 

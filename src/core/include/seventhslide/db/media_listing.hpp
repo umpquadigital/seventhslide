@@ -6,8 +6,6 @@
 // agree on the rules - which files a folder holds, that the root shows only
 // unfiled ones, and of those only the visible. Those rules live here so there
 // is one copy to change.
-//
-// Seam: MediaRepository (Qt SQL).
 
 #include "seventhslide/db/media_kind.hpp"
 #include "seventhslide/db/media_repository.hpp"

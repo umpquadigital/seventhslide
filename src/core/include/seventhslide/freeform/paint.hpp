@@ -6,8 +6,8 @@
 // convert here: a field the painter reads cannot be carried on one path and
 // forgotten on the other. Empty style fields fall back to the defaults the
 // editors show (painted_type).
-// Seam: plain C++20. Lives with Freeform so scene/ does not have to be
-// included to compile a document.
+// Lives with Freeform so scene/ does not have to be included to compile a
+// document.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/freeform/document.hpp"

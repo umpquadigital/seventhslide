@@ -3,7 +3,7 @@
 // Laying out and painting one Freeform slide outside the live session: the
 // Freeform editor's slide previews and the Freeform library's tiles.
 //
-// Seam: Qt Gui. Any thread, given copies of what they read (see
+// Call these on any thread, given copies of what they read (see
 // preview_resources.hpp).
 
 #include "preview_resources.hpp"

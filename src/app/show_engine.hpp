@@ -24,7 +24,7 @@
 // SessionFacade owns the library show's, and one for a second show while it
 // is open.
 //
-// Seam: Qt Core + Qt Gui (the output host). Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "show_resources.hpp"
 #include "show_setup.hpp"

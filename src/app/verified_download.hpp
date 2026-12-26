@@ -18,7 +18,7 @@
 // releases, a checksums file, a signature.
 //
 // The owner deletes one with deleteLater, never in a slot of its own
-// ``finished``. Seam: Qt Core + Qt Network. Call on the GUI thread.
+// ``finished``. Call on the GUI thread.
 
 #include <seventhslide/crypto/sha256.hpp>
 

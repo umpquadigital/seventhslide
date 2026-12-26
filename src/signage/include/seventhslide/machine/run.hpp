@@ -8,8 +8,6 @@
 // folder (``--data``, which they take too), over its control socket, under a
 // ``QCoreApplication``. ``quit`` waits until that process has ended: what a
 // service stopping it runs.
-//
-// Seam: Qt Gui, Qt Qml.
 
 #include <cstdint>
 #include <filesystem>

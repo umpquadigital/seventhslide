@@ -2,7 +2,6 @@
 
 // Text files from other programs, as UTF-8, and text from elsewhere as it may
 // be shown.
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 #include <string>

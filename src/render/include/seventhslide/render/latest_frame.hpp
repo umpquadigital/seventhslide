@@ -5,7 +5,6 @@
 // copier), which converts and sends it there. A newer picture replaces one not
 // yet taken, so a slow transport shows the newest frame and never a backlog; a
 // keepalive asks for the last again and never replaces a picture still waiting.
-// Seam: Qt Gui only.
 
 #include <QImage>
 

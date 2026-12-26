@@ -2,7 +2,6 @@
 
 // Services (tagged) and their items, each a copy of what it plays, and the
 // tags in use.
-// Seam: Qt SQL via Database; domain types from model::*.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/content.hpp"

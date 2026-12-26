@@ -15,7 +15,7 @@
 // the file it is writing), then terminates, then kills after a grace period.
 // A cancelled job reports Cancelled whatever its exit code was.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <QObject>
 #include <QPointer>

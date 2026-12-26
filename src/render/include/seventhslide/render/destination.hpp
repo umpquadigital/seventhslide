@@ -3,7 +3,6 @@
 // One place an output is sent: a screen, a window on the desktop, an NDI
 // source, a DeckLink output, a virtual camera, an SRT stream or a sound
 // device. The record and what each kind is.
-// Seam: Qt Core.
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>

@@ -5,8 +5,6 @@
 // theme choice (an output's defaults, a service, a song's theme chip, a
 // rundown item) picks per family, and the resolver asks this table which
 // family's pick a slide uses.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/model/content_kind.hpp"
 

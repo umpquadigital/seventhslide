@@ -12,8 +12,6 @@
 // same bytes it always was. At most ``k_zip_max_entries`` entries. Names are
 // UTF-8, flagged as such and, when not plain ASCII, repeated in Info-ZIP's
 // Unicode Path field, so every unzip reads them alike.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/util/file_copy.hpp"
 
