@@ -22,6 +22,7 @@
 #include <vector>
 
 using seventhslide::app::SlideEditSession;
+using seventhslide::test::map_with;
 using seventhslide::test::values_of;
 
 namespace {
@@ -94,29 +95,19 @@ void write_picture(SessionFacade& facade, const std::string& name, Qt::GlobalCol
 /// The id of the open text theme's lyrics box, selected.
 QString select_lyrics(SlideEditSession* edit)
 {
-    for (const auto& v : edit->objects()->canvasObjects()) {
-        const auto m = v.toMap();
-        if (m.value(QStringLiteral("binding")).toString() == QStringLiteral("lyrics")) {
-            const QString id = m.value(QStringLiteral("id")).toString();
-            edit->objects()->selectObject(id);
-            return id;
-        }
-    }
-    FAIL("the theme has no lyrics box");
-    return {};
+    const auto box = map_with(edit->objects()->canvasObjects(), "binding", QStringLiteral("lyrics"));
+    REQUIRE_FALSE(box.isEmpty());
+    const QString id = box.value(QStringLiteral("id")).toString();
+    edit->objects()->selectObject(id);
+    return id;
 }
 
 /// ``id``'s left edge on the open theme's stage.
 double element_x(SlideEditSession* edit, const QString& id)
 {
-    for (const auto& v : edit->objects()->canvasObjects()) {
-        const auto m = v.toMap();
-        if (m.value(QStringLiteral("id")).toString() == id) {
-            return m.value(QStringLiteral("x")).toDouble();
-        }
-    }
-    FAIL("no such element");
-    return 0;
+    const auto element = map_with(edit->objects()->canvasObjects(), "id", id);
+    REQUIRE_FALSE(element.isEmpty());
+    return element.value(QStringLiteral("x")).toDouble();
 }
 
 QString setting(SlideEditSession* edit, const char* key)

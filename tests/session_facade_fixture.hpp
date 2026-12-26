@@ -14,6 +14,7 @@
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
+#include "row_values.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -171,12 +172,7 @@ inline void set_output(SessionFacade& facade, const QString& output, const QVari
 /// cued on it.
 [[nodiscard]] inline QVariantMap entry_of(SessionFacade& facade, const QString& id)
 {
-    for (const auto& row : facade.library_show().stacks()->occupiedStacks()) {
-        if (row.toMap().value(QStringLiteral("id")).toString() == id) {
-            return row.toMap();
-        }
-    }
-    return {};
+    return map_with(facade.library_show().stacks()->occupiedStacks(), "id", id);
 }
 
 /// Take what is cued on ``stack`` live by a ``type`` transition of ``ms``.
@@ -212,15 +208,9 @@ inline ServiceItem make_song_item(std::string title, std::string lyrics)
 inline qint64 new_profile(SessionFacade& facade, const QString& name)
 {
     REQUIRE(facade.profiles()->createProfile(name).isEmpty());
-    qint64 id = -1;
-    for (const auto& row : facade.profiles()->styleProfiles()) {
-        const auto profile = row.toMap();
-        if (profile.value(QStringLiteral("name")).toString() == name) {
-            id = profile.value(QStringLiteral("id")).toLongLong();
-        }
-    }
-    REQUIRE(id >= 0);
-    return id;
+    const auto profile = map_with(facade.profiles()->styleProfiles(), "name", name);
+    REQUIRE_FALSE(profile.isEmpty());
+    return profile.value(QStringLiteral("id")).toLongLong();
 }
 
 /// A new background theme of Main's in one flat ``color``; its id.

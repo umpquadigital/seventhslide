@@ -7,6 +7,7 @@
 
 #include "destination_rows.hpp"
 #include "output_host_test_helpers.hpp"
+#include "row_values.hpp"
 #include "srt_test_receiver.hpp"
 #include "test_wait.hpp"
 
@@ -33,13 +34,10 @@ using seventhslide::test::wait_until;
 
 [[nodiscard]] QVariantMap row_of(const OutputWindowHost& host, const QString& id)
 {
-    for (const auto& r : seventhslide::app::destination_rows(host)) {
-        if (r.toMap().value(QStringLiteral("id")).toString() == id) {
-            return r.toMap();
-        }
-    }
-    FAIL("no row " << id.toStdString());
-    return {};
+    INFO("row " << id.toStdString());
+    const auto row = seventhslide::test::map_with(seventhslide::app::destination_rows(host), "id", id);
+    REQUIRE_FALSE(row.isEmpty());
+    return row;
 }
 
 }  // namespace

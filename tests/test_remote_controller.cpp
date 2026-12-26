@@ -10,6 +10,7 @@
 #include "facade_helpers.hpp"
 #include "library_switcher.hpp"
 #include "remote_controller.hpp"
+#include "row_values.hpp"
 #include "sample_library.hpp"
 #include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -50,6 +51,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::session::Land;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::demo_song;
+using seventhslide::test::map_with;
 
 namespace {
 
@@ -229,12 +231,7 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     const auto access_of = [&](const QStringList& scopes) {
         const QString name = (QStringList{QStringLiteral("Program")} + scopes).join(QLatin1Char(' '));
         REQUIRE(remote.makeToken(name, scopes).contains(QStringLiteral("secret")));
-        for (const QVariant& token : remote.tokens()) {
-            if (token.toMap().value(QStringLiteral("name")).toString() == name) {
-                return token.toMap().value(QStringLiteral("access")).toString();
-            }
-        }
-        return QString();
+        return map_with(remote.tokens(), "name", name).value(QStringLiteral("access")).toString();
     };
     CHECK(access_of({}) == QStringLiteral("Read"));
     CHECK(access_of({QStringLiteral("rundown")}) == QStringLiteral("Services"));

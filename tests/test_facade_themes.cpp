@@ -41,6 +41,7 @@ using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
+using seventhslide::test::map_with;
 using seventhslide::test::placed;
 using seventhslide::test::values_of;
 
@@ -304,13 +305,7 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
     REQUIRE_FALSE(edit->dirty());
 
     auto x_of = [objects](const QString& want) {
-        for (const auto& v : objects->canvasObjects()) {
-            const auto m = v.toMap();
-            if (m.value(QStringLiteral("id")).toString() == want) {
-                return m.value(QStringLiteral("x")).toDouble();
-            }
-        }
-        return -1.0;
+        return map_with(objects->canvasObjects(), "id", want).value(QStringLiteral("x"), -1.0).toDouble();
     };
 
     SECTION("undo steps a command back and redo puts it forward again")

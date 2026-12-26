@@ -41,6 +41,7 @@ using seventhslide::app::MachineDestinations;
 using seventhslide::app::SignageMachinesController;
 using seventhslide::db::SignageRepository;
 using seventhslide::sync::Role;
+using seventhslide::test::map_with;
 using seventhslide::test::values_of;
 
 namespace {
@@ -54,21 +55,10 @@ void add_member(seventhslide::sync::Members& list, const std::string& machine, c
                                       .name = name, .role = role});
 }
 
-/// The map in ``list`` whose ``key`` is ``value``; empty when there is none.
-QVariantMap map_with(const QVariantList& list, const QString& key, const QString& value)
-{
-    for (const auto& each : list) {
-        if (each.toMap().value(key).toString() == value) {
-            return each.toMap();
-        }
-    }
-    return {};
-}
-
 /// The machine listed as ``machine``; empty when it is not.
 QVariantMap listed(const SignageMachinesController& machines, const QString& machine)
 {
-    return map_with(machines.all(), QStringLiteral("machine"), machine);
+    return map_with(machines.all(), "machine", machine);
 }
 
 /// Machine ``machine``'s destinations, as the table lists them.
@@ -125,7 +115,7 @@ struct Lobby : SignagePage {
     /// Destination ``id`` as the machine's table lists it; empty when it is not.
     [[nodiscard]] QVariantMap row(const QString& id) const
     {
-        return map_with(editor.list(machine), QStringLiteral("id"), id);
+        return map_with(editor.list(machine), "id", id);
     }
 };
 
@@ -421,7 +411,7 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
     lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
     record_lobby();
     const auto sound_type = [&] {
-        return map_with(editor.types(), QStringLiteral("type"), QStringLiteral("audio"));
+        return map_with(editor.types(), "type", QStringLiteral("audio"));
     };
 
     // No sound output said: none to add, and why.

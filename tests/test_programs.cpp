@@ -3,6 +3,7 @@
 // The library's live content plays on throughout, and nothing of the
 // library's changes.
 
+#include "row_values.hpp"
 #include "session_facade_fixture.hpp"
 
 #include "live_library_controller.hpp"
@@ -28,6 +29,7 @@
 using namespace seventhslide::test::facade;
 using seventhslide::db::SignageRepository;
 using seventhslide::session::Land;
+using seventhslide::test::map_with;
 using seventhslide::test::output_names;
 
 namespace {
@@ -170,12 +172,7 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
     const auto ticker = kept->stacks.back().id;
     CHECK(seventhslide::model::stack_loops(*kept, ticker));
     const auto loop_row = [&](const QString& stack) {
-        for (const auto& row : program.stacks()->stacks()) {
-            if (row.toMap().value(QStringLiteral("id")).toString() == stack) {
-                return row.toMap().value(QStringLiteral("loop")).toBool();
-            }
-        }
-        return false;
+        return map_with(program.stacks()->stacks(), "id", stack).value(QStringLiteral("loop")).toBool();
     };
     CHECK(program.stacks()->loopsKept());
     CHECK(loop_row(QString::fromStdString(ticker)));

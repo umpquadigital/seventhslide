@@ -7,6 +7,7 @@
 #include "pixel_compare.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "show_engine.hpp"
@@ -50,6 +51,8 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::map_with;
+using seventhslide::test::values_of;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
 
@@ -312,9 +315,7 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
     std::ofstream(kids / "media" / "song.png") << "picture";
 
     const auto listed = [&](const QString& id) {
-        return std::ranges::any_of(libraries->libraries(), [&](const QVariant& row) {
-            return row.toMap().value(QStringLiteral("id")).toString() == id;
-        });
+        return values_of(libraries->libraries(), "id").contains(id);
     };
 
     // Not the name: nothing happens.
@@ -606,12 +607,10 @@ TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app]
 
     // A library whose folder went away says so.
     const auto missing = [&](const QString& id) {
-        for (const auto& row : restarted.libraries()->libraries()) {
-            if (row.toMap().value(QStringLiteral("id")).toString() == id)
-                return row.toMap().value(QStringLiteral("missing")).toBool();
-        }
-        FAIL("no library " << id.toStdString());
-        return false;
+        const auto row = map_with(restarted.libraries()->libraries(), "id", id);
+        INFO("library " << id.toStdString());
+        REQUIRE_FALSE(row.isEmpty());
+        return row.value(QStringLiteral("missing")).toBool();
     };
     REQUIRE_FALSE(missing(QStringLiteral("default")));
     fs::remove_all(data_dir / "libraries" / "default");
@@ -1539,21 +1538,9 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto* stacks = facade.library_show().stacks();
-    const auto names = [stacks]() {
-        QStringList out;
-        for (const auto& row : stacks->stacks()) {
-            out << row.toMap().value(QStringLiteral("name")).toString();
-        }
-        return out;
-    };
+    const auto names = [stacks]() { return values_of(stacks->stacks(), "name"); };
     const auto id_of = [stacks](const QString& name) {
-        for (const auto& row : stacks->stacks()) {
-            const auto m = row.toMap();
-            if (m.value(QStringLiteral("name")).toString() == name) {
-                return m.value(QStringLiteral("id")).toString();
-            }
-        }
-        return QString();
+        return map_with(stacks->stacks(), "name", name).value(QStringLiteral("id")).toString();
     };
     const QStringList start = names();
     REQUIRE(start.size() == 1);
@@ -1586,11 +1573,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
 
     // Saved: a second session on the same library reads the same stacks.
     DiskFacade again(dir.path);
-    QStringList reread;
-    for (const auto& row : again.library_show().stacks()->stacks()) {
-        reread << row.toMap().value(QStringLiteral("name")).toString();
-    }
-    CHECK(reread == names());
+    CHECK(values_of(again.library_show().stacks()->stacks(), "name") == names());
 }
 
 TEST_CASE("SRT codecs are found off the window's thread, and said when they are", "[app][srt]")
@@ -1647,12 +1630,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     using seventhslide::session::StackSide;
     const seventhslide::test::TempDir tmp;
     const auto row_of = [](SessionFacade& f, const QString& id) {
-        for (const auto& row : f.library_show().stacks()->stacks()) {
-            if (row.toMap().value(QStringLiteral("id")).toString() == id) {
-                return row.toMap();
-            }
-        }
-        return QVariantMap{};
+        return map_with(f.library_show().stacks()->stacks(), "id", id);
     };
     const auto previews = [](SessionFacade& f) { return f.library_show().session().preview_stack_ids(); };
     using Ids = std::set<std::string, std::less<>>;
