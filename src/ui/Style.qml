@@ -126,7 +126,7 @@ QtObject {
     /// Configure Programs: its rail (Services, Signage), and beside it the
     /// services' table.
     readonly property int servicesWindowW: 620 + windowRailW
-    /// The Output window while it browses (its theme designer is larger).
+    /// The Output window.
     readonly property int outputWindowW: 880
     readonly property int outputWindowH: 640
     /// The Collaboration window: no rail, so its page is about as wide as
@@ -150,8 +150,8 @@ QtObject {
     readonly property int cuesWindowW: 820
     readonly property int cuesWindowH: 560
 
-    /// Settings-dialog surfaces (Output / App Settings / Song / Services).
-    /// Lifted a few steps above the #0d0d0d dimmer so the sheet reads as a card.
+    /// The face of a dialog's card (AppDialog, the color picker), a few steps
+    /// above the dim so that it reads as a card, and of the AlreadyRunning window.
     readonly property color dialogBg: "#161616"
     /// Round a colour bar on a swatch button.
     readonly property color swatchRing: Qt.rgba(1, 1, 1, 0.15)
@@ -226,8 +226,7 @@ QtObject {
     /// Title ink on dialog cards - a step brighter than body text.
     readonly property color dialogTitle: "#ffffff"
 
-    /// The window's dim (ModalScrim's tint), which only the first modal open
-    /// paints: one stacked over it never darkens the window again.
+    /// The window's dim (ModalScrim's tint).
     /// A small modal dialog (AppDialog / AppPromptDialog: confirms, prompts,
     /// pick-one sheets) opened straight over the operator window dims it
     /// lightly; a full settings sheet (Output / Song / App / Services) deeply.
@@ -388,9 +387,10 @@ QtObject {
     readonly property color rule: "#3a3a3a"
 
     /// Edges.
-    /// Outline of an idle card or toggle track.
+    /// Outline of a slide in the slide sorter that is not selected.
     readonly property color edgeQuiet: "#333333"
-    /// Outline of idle chips and switches.
+    /// The face of the tab over a live web page, "Click to use the page",
+    /// while it is not in use.
     readonly property color edgeIdle: "#444444"
     /// Outline of tiles and chips that stand out; its hover.
     readonly property color edgeStrong: "#555555"
@@ -398,7 +398,7 @@ QtObject {
     readonly property color edgeSelected: "#9a9a9a"
     /// Outline of a gallery card under the pointer.
     readonly property color edgeHoverAccent: "#5a7d9e"
-    /// A row under the pointer; a shown line's rule.
+    /// The rule after the label of a line shown with the live one.
     readonly property color rowHoverBar: style.listAccentHover
 
     /// Controls.
@@ -413,17 +413,18 @@ QtObject {
     readonly property color toggleOff: "#333333"
     /// A switch's outline when off.
     readonly property color toggleOffEdge: "#4a4a4a"
-    /// Video seek knob.
+    /// A slider (the video seek bar, the gallery size, the slide editor's
+    /// zoom): its knob.
     readonly property color sliderKnob: "#d8d8d8"
-    /// Video seek knob under the pointer.
+    /// Its knob under the pointer.
     readonly property color sliderKnobHover: "#f0f0f0"
-    /// Video seek knob while dragged.
+    /// Its knob while dragged.
     readonly property color sliderKnobPressed: "#ffffff"
-    /// Video seek knob outline; a checked switch's outline.
+    /// Its knob's outline.
     readonly property color sliderKnobEdge: "#002a58"
-    /// Video seek track.
+    /// Its track.
     readonly property color sliderTrack: "#2a2a2a"
-    /// Video seek track outline.
+    /// Its track's outline.
     readonly property color sliderTrackEdge: "#1a1a1a"
     /// Ribbon stepper button under the pointer.
     readonly property color stepperBgHover: "#2e2e2e"

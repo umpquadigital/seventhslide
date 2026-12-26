@@ -7,11 +7,9 @@ import SeventhSlide
 // left click on the scrim itself; the dialog decides whether that closes it.
 // A dialog's card goes above it (declared after it, or as a child).
 //
-// ``tint`` is how it dims the window, but the window dims only once: while it
-// is visible (it and every ancestor) it registers in Modals, and only the
-// first tinted scrim shown paints (Modals.dimmer). One stacked over it takes
-// input and draws nothing, so stacked dialogs never darken the window further;
-// a faint shadow round each (ModalShadow) sets it apart from the one below.
+// ``tint`` is how it dims the window, when it is Modals.dimmer. It registers in
+// Modals while it is visible (it and every ancestor); one that is not the
+// dimmer takes input and draws nothing.
 Item {
     id: scrim
 
