@@ -137,7 +137,7 @@ SessionFacade::SessionFacade(QObject* parent)
                       *live_library_},
           open_library_, this))
     , slide_edit_(std::make_unique<SlideEditSession>(previews_, *freeform_library_,
-                                                     *library_console_->themes(), this))
+                                                     *library_console_->themes(), *media_, this))
     , profile_ctl_(std::make_unique<ProfileController>(open_library_, this))
     , library_reg_(std::make_unique<LibraryRegistryController>(open_library_, *this, this))
     , service_thumbs_(std::make_unique<ServiceThumbs>(library_engine_->session(), *library_, open_library_,
@@ -161,7 +161,6 @@ SessionFacade::SessionFacade(QObject* parent)
     bg_copier_ = std::make_unique<BackgroundThemeCopier>(library_engine_->session(), open_library_,
                                                          *media_, this);
     slide_edit_->set_background_copier(bg_copier_.get());
-    slide_edit_->set_media(media_.get());
     live_library_->set_receiver_factory(resources_.live_receiver_factory());
     // Until main() asks for a device, the shows' sound keeps time on a timer.
     audio_->start_timer();

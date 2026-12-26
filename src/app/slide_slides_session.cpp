@@ -19,17 +19,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-[[nodiscard]] const freeform::SlideBackground* current_slide_background(
-    const freeform::Editor& editor)
-{
-    const auto* slide = editor.current_slide();
-    return slide ? &slide->background : nullptr;
-}
-
-}  // namespace
-
 SlideSlidesSession::SlideSlidesSession(SlideEditSession& owner)
     : QObject(&owner)
     , owner_(owner)
@@ -126,22 +115,22 @@ QString SlideSlidesSession::setBackground(const QString& kind, const QString& va
     freeform::SlideBackground bg;
     bg.kind = freeform::slide_background_kind_from_string(kind.toStdString());
     const auto v = value.toStdString();
+    const auto* now = owner_.freeform_.current_slide();
     switch (bg.kind) {
     case freeform::SlideBackgroundKind::Video:
         bg.video = v;
         // Another video loops as the one before it did.
-        if (const auto* now = current_slide_background(owner_.freeform_)) {
-            bg.video_loop_fade_ms = now->video_loop_fade_ms;
+        if (now != nullptr) {
+            bg.video_loop_fade_ms = now->background.video_loop_fade_ms;
         }
         break;
     case freeform::SlideBackgroundKind::Color:
         // No colour given: keep the slide's, or start on what an empty one paints.
         if (!v.empty()) {
             bg.color = v;
-        } else if (const auto* now = current_slide_background(owner_.freeform_);
-                   now != nullptr && now->kind == freeform::SlideBackgroundKind::Color
-                   && !now->color.empty()) {
-            bg.color = now->color;
+        } else if (now != nullptr && now->background.kind == freeform::SlideBackgroundKind::Color
+                   && !now->background.color.empty()) {
+            bg.color = now->background.color;
         } else {
             bg.color = layout::k_default_fill_color;
         }
@@ -226,13 +215,12 @@ QString SlideSlidesSession::setNotes(const QString& notes)
 QVariantMap SlideSlidesSession::background() const
 {
     QVariantMap m;
-    const auto* bg = current_slide_background(owner_.freeform_);
-    m.insert(QStringLiteral("kind"),
-             bg ? QString::fromUtf8(freeform::to_string(bg->kind)) : QStringLiteral("inherit"));
-    m.insert(QStringLiteral("color"), bg ? QString::fromStdString(bg->color) : QString());
-    m.insert(QStringLiteral("image"), bg ? QString::fromStdString(bg->image) : QString());
-    m.insert(QStringLiteral("video"), bg ? QString::fromStdString(bg->video) : QString());
     const auto* slide = owner_.freeform_.current_slide();
+    const auto bg = slide ? slide->background : freeform::SlideBackground{};
+    m.insert(QStringLiteral("kind"), QString::fromUtf8(freeform::to_string(bg.kind)));
+    m.insert(QStringLiteral("color"), QString::fromStdString(bg.color));
+    m.insert(QStringLiteral("image"), QString::fromStdString(bg.image));
+    m.insert(QStringLiteral("video"), QString::fromStdString(bg.video));
     // Unset is a cut: nothing of a theme's reaches a Freeform.
     const auto tr = slide && slide->background_transition ? *slide->background_transition
                                                           : model::Transition{};
@@ -303,9 +291,8 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, const QSiz
     if (!shared) {
         return {};
     }
-    const auto canvas = model::output_canvas(owner_.session_->outputs(), output_id);
-    QSize want = size_or(
-        size, QSize(320, std::max(1, 320 * canvas.height / std::max(1, canvas.width))));
+    const auto canvas = model::output_canvas(shared->output);
+    QSize want = size_or(size, QSize(320, std::max(1, 320 * canvas.height / canvas.width)));
     const int max_edge = std::max(want.width(), want.height());
     if (max_edge > 512) {
         want = want.scaled(512, 512, Qt::KeepAspectRatio);

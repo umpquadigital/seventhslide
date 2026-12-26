@@ -11,6 +11,9 @@
 //                              the current slide, its background
 //   session.slideEdit.cues     line control, the cues and cue-linked text
 //   session.slideEdit.fields   a Freeform item's fields
+//   session.slideEdit.animations
+//                              the current slide's animations, and a
+//                              preview that plays them
 //   session.slideEdit.theme    a theme's tags, settings, draft and assets
 //
 // Both canvas editors are core's (freeform::Editor, theme::Editor); the
@@ -101,8 +104,9 @@ class SlideObjectsSession final : public QObject {
     Q_PROPERTY(QString selectedType READ selectedType NOTIFY selectionChanged)
     /// Which controls change how the selected object paints, by
     /// theme::ObjectControls' names (runs, weight, font, color, align, fit,
-    /// shape, clock, indicator, effects, fill), with shrink and grow for
-    /// fit_type; all off with nothing selected.
+    /// shape, clock, indicator, effects, fill, and ignore_blank for a theme's
+    /// element), with shrink and grow for fit_type; all off with nothing
+    /// selected.
     Q_PROPERTY(QVariantMap supports READ supports NOTIFY selectionChanged)
     /// The span each number property of the selection is held to, by its
     /// name in ``selection``: {min, max}, in the units ``selection`` reads
@@ -139,9 +143,11 @@ public:
     // selection afterwards is ``selectedIds``.
 
     // --- objects --------------------------------------------------------
-    /// A new object, selected. ``type``: text | image | shape | indicator |
-    /// clock. ``options``: filename (image), shapeKind (shape), binding (a
-    /// theme element's: lyrics, bible_text, upcoming, indicator, countdown,
+    /// A new object, selected. ``type``: text | image | video | shape |
+    /// table | indicator | clock | message (a text box that shows the
+    /// message). ``options``: shapeKind (shape); for a Freeform item filename
+    /// (image, video), rows and columns (table; 3 of each when not given); for
+    /// a theme binding (lyrics, bible_text, upcoming, indicator, countdown,
     /// video_area, image_area, web_area; static otherwise).
     Q_INVOKABLE QString insert(const QString& type, const QVariantMap& options = {});
     /// A shape drawn through ``points`` (each [x, y] in canvas px): a curve
@@ -277,7 +283,8 @@ class SlideSlidesSession final : public QObject {
     /// The current slide's background: kind (none | color | image | video),
     /// color, image, video, transition_type (cut | fade | fade_through_black:
     /// a cut when unset), transition_ms; and the slide's own transition,
-    /// slide_transition_type and slide_transition_ms.
+    /// slide_transition_type, slide_transition_ms and
+    /// slide_transition_direction (right | left | up | down).
     Q_PROPERTY(QVariantMap background READ background NOTIFY changed)
     /// The current slide's speaker notes.
     Q_PROPERTY(QString notes READ notes NOTIFY changed)
@@ -561,7 +568,7 @@ private:
 class SlideThemeSession final : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    /// text | bg.
+    /// song | bible | media | bg; empty with no theme open.
     Q_PROPERTY(QString kind READ kind NOTIFY changed)
     Q_PROPERTY(QStringList tags READ tags NOTIFY changed)
     /// The theme-wide settings as playback reads them (behaviour, the
@@ -656,7 +663,9 @@ class SlideEditSession : public QObject {
     Q_PROPERTY(int canvasHeight READ canvasHeight NOTIFY documentChanged)
     /// The output being edited (a Freeform deck's), or the theme's output.
     Q_PROPERTY(QString output READ output NOTIFY documentChanged)
-    /// A theme's design context: song | bible | media | titles | bg.
+    /// A theme's design context: song | titles (a song theme's), bible,
+    /// image | video | web | live (a media theme's), bg (a background
+    /// theme's); empty with no theme open.
     Q_PROPERTY(QString context READ context NOTIFY documentChanged)
     Q_PROPERTY(QStringList contexts READ contexts NOTIFY documentChanged)
     /// Counts the document's changes: what QML asks of it by a call (how
@@ -675,6 +684,7 @@ public:
     SlideEditSession(PreviewResources& previews,
                      IFreeformDocumentStore& documents,
                      ThemeController& themes,
+                     MediaController& media,
                      QObject* parent = nullptr);
     ~SlideEditSession() override;
 
@@ -743,9 +753,6 @@ public:
     /// What copies a background theme into slides; null in tests that need
     /// none (a copy then fails, saying so).
     void set_background_copier(BackgroundThemeCopier* copier) noexcept { bg_copier_ = copier; }
-    /// What copies files into the open item (``importMedia``); null in tests
-    /// that need none.
-    void set_media(MediaController* media) noexcept { media_ = media; }
 
 signals:
     void documentChanged();
@@ -810,6 +817,8 @@ private:
     /// schedule's entries.
     IFreeformDocumentStore* documents_;
     ThemeController* themes_;
+    /// What copies files into the open item (``importMedia``).
+    MediaController& media_;
 
     SlideEditMode mode_ = SlideEditMode::None;
     /// The editor of each kind of document. ``close_document`` empties both,
@@ -824,7 +833,6 @@ private:
     /// background copy that lands later knows whether it is still wanted.
     std::uint64_t opened_ = 0;
     BackgroundThemeCopier* bg_copier_ = nullptr;
-    MediaController* media_ = nullptr;
 
     // A theme: where it lives. What it holds (its elements, style, name and
     // tags) is theme_editor_'s design, and the context shown its context.

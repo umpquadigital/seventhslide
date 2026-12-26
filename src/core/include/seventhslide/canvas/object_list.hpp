@@ -225,9 +225,6 @@ template <class List>
 template <class List>
 [[nodiscard]] EditResult list_erase(List& list, const std::vector<std::string>& ids)
 {
-    if (ids.empty()) {
-        return EditResult::fail("nothing selected");
-    }
     const auto before = list.size();
     std::erase_if(list,
                   [&](const auto& item) { return detail::holds_id(ids, object_of(item).id); });

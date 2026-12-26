@@ -370,7 +370,7 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
         CHECK(edit->slides()->currentId().isEmpty());
         CHECK(edit->slides()->notes().isEmpty());
         CHECK(edit->slides()->deckOutputs().isEmpty());
-        CHECK(edit->slides()->background().value(QStringLiteral("kind")).toString() == QStringLiteral("inherit"));
+        CHECK(edit->slides()->background().value(QStringLiteral("kind")).toString() == QStringLiteral("none"));
         CHECK_FALSE(edit->cues()->lineControl());
         CHECK(edit->cues()->index() == -1);
         CHECK_FALSE(edit->cues()->canDelete());
