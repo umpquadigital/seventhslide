@@ -386,8 +386,8 @@ json previews()
         const auto& style = context == DraftContext::Bible ? audience.bible_themes.front().style
                                                            : audience.song_themes.front().style;
         out[name] = frame_json(seventhslide::scene::build_theme_draft_frame(
-            seventhslide::scene::isolate_text_preview_style(style), context, audience.canvas_width,
-            audience.canvas_height, "preview", &measurer));
+            seventhslide::scene::isolate_text_preview_style(style), context, measurer,
+            audience.canvas_width, audience.canvas_height));
     }
     return out;
 }

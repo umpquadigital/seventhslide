@@ -150,10 +150,6 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
                                                 const canvas::BoxRect& at,
                                                 geom::CanvasSize canvas);
 
-/// ``box``, a resolved theme's body box, as painted: line height and letter
-/// spacing within what paint draws.
-[[nodiscard]] SceneTextBoxStyle painted_box(SceneTextBoxStyle box);
-
 /**
  * The painted rows of one song slide (``group_index`` into ``layout.groups``):
  * follow-line roles and colours, verse gaps, and re-wraps at the paint size.

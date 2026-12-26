@@ -9,7 +9,6 @@
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
-#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
@@ -88,18 +87,6 @@ constexpr const char* k_surface_keys[] = {
     "background_video",
 };
 
-void append_plain_line(SceneTextContent& content,
-                       std::string_view text,
-                       SceneLineRole role = SceneLineRole::Normal,
-                       const canvas::LineType& type = {})
-{
-    SceneTextLine line;
-    line.runs = model::parse_inline_markup(text);
-    line.role = role;
-    line.type = type;
-    content.lines.push_back(std::move(line));
-}
-
 /// The lyric lines of the sample song, without its section header or chords.
 [[nodiscard]] std::vector<std::string> sample_song_lines()
 {
@@ -132,35 +119,7 @@ void append_plain_line(SceneTextContent& content,
             lines.begin() + static_cast<std::ptrdiff_t>(to)};
 }
 
-/// Without a measurer there is no layout: the sample lines, one row each.
-/// Following shows the first line live and, unless the theme shows the active
-/// lines only, the next two following it.
-[[nodiscard]] SceneTextContent sample_song_text_unwrapped(const theme::ResolvedTheme& theme,
-                                                          bool follow_demo)
-{
-    SceneTextContent content;
-    content.box = painted_box(theme.song);
-    content.z = theme.song.z;
-    content.chords = theme.song.chords;
-    const auto lines = sample_song_lines();
-    if (!(follow_demo || theme.behavior.follow_lines > 0)) {
-        for (const auto& line : lines) {
-            append_plain_line(content, line);
-        }
-        return content;
-    }
-    const std::size_t follow_demo_lines = theme.behavior.active_lines_only ? 1 : 3;
-    for (std::size_t i = 0; i < std::min(follow_demo_lines, lines.size()); ++i) {
-        if (i == 0) {
-            append_plain_line(content, lines[i], SceneLineRole::Active, theme.song.active_line);
-        } else {
-            append_plain_line(content, lines[i], SceneLineRole::Follow, theme.song.other_lines);
-        }
-    }
-    return content;
-}
-
-/// The sample song's first content slide, laid out and painted the way the
+/// The sample song's first slide, laid out and painted the way the
 /// audience frame would be.
 [[nodiscard]] SceneTextContent sample_song_text_laid_out(theme::ResolvedTheme theme,
                                                          bool follow_demo,
@@ -178,16 +137,8 @@ void append_plain_line(SceneTextContent& content,
     const build::SongChords chords{layout::song_transposition(sample),
                                    layout::capo_shapes_transposition(sample)};
     const auto layout = build::compute_song_layout(theme, measurer, k_sample_song_lyrics, "v1", false, chords);
-
-    // First content slide (skip a title slide if present).
-    std::size_t group_i = 0;
-    while (group_i < layout.groups.size() && layout.groups[group_i].is_title) {
-        ++group_i;
-    }
-    if (group_i >= layout.groups.size()) {
-        group_i = 0;
-    }
-    return build_song_slide_text(layout, theme, static_cast<int>(group_i), &measurer);
+    // One verse and no title, so the first slide is the verse's.
+    return build_song_slide_text(layout, theme, 0, &measurer);
 }
 
 /// What an Upcoming box in a Bible design previews, whatever it is set to
@@ -201,15 +152,6 @@ void append_plain_line(SceneTextContent& content,
                 + std::to_string(k_sample_bible_first_verse + 1) + ' ' + verse;
     }
     return {verse};
-}
-
-[[nodiscard]] SceneTextContent sample_bible_text_unwrapped(const theme::ResolvedTheme& theme)
-{
-    SceneTextContent content;
-    content.box = painted_box(theme.bible);
-    content.z = theme.bible.z;
-    append_plain_line(content, k_sample_bible_verses[0]);
-    return content;
 }
 
 [[nodiscard]] SceneTextContent sample_bible_text_laid_out(const theme::ResolvedTheme& theme,
@@ -353,26 +295,20 @@ std::optional<theme::ElementContext> element_context_of(DraftContext context) no
     return std::nullopt;
 }
 
-namespace {
-
-/// The draft frame, its text not yet measured (see build_theme_draft_frame).
-[[nodiscard]] SceneFrame assemble_draft_frame(const nlohmann::json& style,
-                                              DraftContext context,
-                                              int canvas_width,
-                                              int canvas_height,
-                                              std::string_view output_name,
-                                              layout::ITextMeasurer* measurer,
-                                              bool designer_stage,
-                                              std::string_view suppress_id)
+SceneFrame build_theme_draft_frame(const nlohmann::json& style,
+                                   DraftContext context,
+                                   layout::ITextMeasurer& measurer,
+                                   int canvas_width,
+                                   int canvas_height,
+                                   std::string_view output_name,
+                                   bool designer_stage,
+                                   std::string_view suppress_id)
 {
     SceneFrame frame;
     frame.output_name = std::string(output_name);
     const auto canvas = geom::canvas_or_reference(canvas_width, canvas_height);
     frame.canvas_width = canvas.width;
     frame.canvas_height = canvas.height;
-    frame.slide_index = 0;
-    frame.is_blank = false;
-    frame.is_frozen = false;
 
     // ``Behavior`` is the song design with the wrap / follow controls in front
     // of it, so it previews the song elements.
@@ -401,10 +337,7 @@ namespace {
     // Every element shows on the stage, whatever slides and values it is for,
     // to be edited. A card has those that show for its sample. The body is on
     // both.
-    const auto append_elements = [&]() {
-        if (!elements_ctx) {
-            return;
-        }
+    if (elements_ctx) {
         // A picture not chosen yet shows where it is on the stage, the one
         // place it can be picked; a card shows what will paint, which is none.
         const auto picture_stand_in =
@@ -432,31 +365,25 @@ namespace {
         const auto& all = resolved.elements.at(*elements_ctx);
         const auto sample = designer_stage ? std::map<std::string, std::string>{}
                                            : sample_token_pool(*elements_ctx, output_name);
-        auto objects = build_theme_element_objects(
+        frame.objects = build_theme_element_objects(
             designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
             false, suppress_id, picture_stand_in, upcoming);
-        frame.objects.insert(frame.objects.end(), std::make_move_iterator(objects.begin()),
-                             std::make_move_iterator(objects.end()));
-    };
+    }
 
     switch (context) {
     case DraftContext::Titles:
         // Playback routes title boxes through the overlay, in place of the
         // song's opening lines; here they paint as objects like everything
         // else, so the designer can select them the same way.
-        frame.mode = SceneMode::Empty;
-        break;
     case DraftContext::Background:
         // Surface only. The clock is a text-theme element, so a bg preview never
         // paints one - the Freeform editor uses this image as its backdrop under
         // the document's own Clock objects.
-        frame.mode = SceneMode::Empty;
         break;
     case DraftContext::Bible:
         frame.mode = SceneMode::Bible;
         if (resolved.bible.shown) {
-            frame.text = measurer != nullptr ? sample_bible_text_laid_out(resolved, *measurer)
-                                             : sample_bible_text_unwrapped(resolved);
+            frame.text = sample_bible_text_laid_out(resolved, measurer);
         }
         break;
     case DraftContext::Image:
@@ -519,18 +446,16 @@ namespace {
         // ``Behavior`` is a settings demo, not a proxy for a live slide: its wrap /
         // follow controls need the sample body even when the song context hides it.
         if (follow_demo || resolved.song.shown) {
-            frame.text = measurer != nullptr
-                             ? sample_song_text_laid_out(resolved, follow_demo, *measurer)
-                             : sample_song_text_unwrapped(resolved, follow_demo);
+            frame.text = sample_song_text_laid_out(resolved, follow_demo, measurer);
         }
         break;
     }
     }
-    append_elements();
+    // Measured once, like a live frame: the designer repaints this raster on
+    // every drag tick.
+    lay_out_frame_text(frame, measurer);
     return frame;
 }
-
-}  // namespace
 
 std::optional<DraftLayers> split_draft_layers(const SceneFrame& frame,
                                               const std::vector<theme::Element>& elements,
@@ -597,25 +522,6 @@ std::optional<DraftLayers> split_draft_layers(const SceneFrame& frame,
         return std::nullopt;
     }
     return out;
-}
-
-SceneFrame build_theme_draft_frame(const nlohmann::json& style,
-                                   DraftContext context,
-                                   int canvas_width,
-                                   int canvas_height,
-                                   std::string_view output_name,
-                                   layout::ITextMeasurer* measurer,
-                                   bool designer_stage,
-                                   std::string_view suppress_id)
-{
-    auto frame = assemble_draft_frame(style, context, canvas_width, canvas_height, output_name,
-                                      measurer, designer_stage, suppress_id);
-    // Measured once, like a live frame: the designer repaints this raster on
-    // every drag tick.
-    if (measurer != nullptr) {
-        lay_out_frame_text(frame, *measurer);
-    }
-    return frame;
 }
 
 }  // namespace seventhslide::scene
