@@ -176,8 +176,6 @@ OutputConfig make_output(std::string name, int width, int height, int follow_lin
 /// width cache has seen). The same tag twice is the warm case.
 Song long_song(int tag = 0)
 {
-    Song song;
-    song.title = "A Mighty Fortress Is Our God";
     std::string lyrics;
     for (int v = 1; v <= 8; ++v) {
         lyrics += "---[Verse:" + std::to_string(v) + "]---\n";
@@ -186,9 +184,9 @@ Song long_song(int tag = 0)
                       + std::to_string(l) + " " + std::to_string(tag) + "\n";
         }
     }
-    song.lyrics = lyrics;
-    song.verse_order = "v1 v2 v3 v4 v5 v6 v7 v8";
-    return song;
+    return {.title = "A Mighty Fortress Is Our God",
+            .lyrics = std::move(lyrics),
+            .verse_order = "v1 v2 v3 v4 v5 v6 v7 v8"};
 }
 
 seventhslide::model::BiblePassage long_passage()
@@ -857,10 +855,7 @@ TEST_CASE("bench: remote", "[.bench]")
                }
            }));
     for (const int width : {320, 640}) {
-        seventhslide::remote::ThumbRequest r;
-        r.kind = "output";
-        r.name = "out-Main";
-        r.width = width;
+        const seventhslide::remote::ThumbRequest r{.kind = "output", .name = "out-Main", .width = width};
         // The server runs the render on the GUI thread and the encode on a
         // worker; only the first is GUI-thread time.
         const std::string render = "output thumb " + std::to_string(width) + ": render (GUI)";
@@ -995,9 +990,7 @@ TEST_CASE("bench: library refresh", "[.bench]")
     REQUIRE(facade.open_memory_database());
 
     for (int i = 0; i < 300; ++i) {
-        seventhslide::model::Song song;
-        song.title = "Song " + std::to_string(i);
-        song.lyrics = long_song().lyrics;
+        Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
         (void)facade.song_repo()->insert(song);
     }
     using seventhslide::db::MediaKind;
@@ -1083,11 +1076,9 @@ TEST_CASE("bench: window thread load", "[.bench]")
         file.counter = 1;
         for (int i = 0; i < 3000; ++i) {
             const std::string n = std::to_string(i);
-            seventhslide::sync::Change change;
-            change.table = "songs";
-            change.key = std::string(32 - n.size(), '0') + n;
-            change.document = {{"title", "Song " + n}, {"lyrics", long_song().lyrics}};
-            file.changes.push_back(std::move(change));
+            file.changes.push_back({.table = "songs",
+                                    .key = std::string(32 - n.size(), '0') + n,
+                                    .document = {{"title", "Song " + n}, {"lyrics", long_song().lyrics}}});
         }
         const auto text = seventhslide::sync::seal(
             seventhslide::sync::change_file_to_json(file),
@@ -1111,9 +1102,8 @@ TEST_CASE("bench: window thread load", "[.bench]")
             seventhslide::db::SongRepository songs(db);
             seventhslide::db::Transaction tx(db);
             for (int i = 0; i < 2000; ++i) {
-                Song song;
-                song.title = "Song " + std::to_string(i);
-                song.lyrics = long_song().lyrics + std::string(8000, 'x');
+                Song song{.title = "Song " + std::to_string(i),
+                          .lyrics = long_song().lyrics + std::string(8000, 'x')};
                 (void)songs.insert(song);
             }
             tx.commit();
@@ -1690,10 +1680,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     images.set_static_root(root.path);
     const QSize sizes[] = {QSize(1920, 1080), QSize(3840, 2160)};
 
-    Effects shadow;
-    shadow.shadow.on = true;
-    shadow.shadow.blur = 16;
-    shadow.shadow.distance = 12;
+    const Effects shadow{.shadow = {.on = true, .blur = 16, .distance = 12}};
     Effects shadow_glow = shadow;
     shadow_glow.glow.on = true;
     shadow_glow.glow.size = 20;
