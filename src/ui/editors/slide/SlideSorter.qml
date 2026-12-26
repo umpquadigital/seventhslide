@@ -238,7 +238,6 @@ Rectangle {
                         color: Style.textOnAccent
                         font.pixelSize: Style.fontBody
                         verticalAlignment: TextInput.AlignVCenter
-                        selectByMouse: true
                         clip: true
                         function startEditing() {
                             if (sortRow.cueIndex < 0
@@ -318,7 +317,6 @@ Rectangle {
             hoverEnabled: true
             preventStealing: true
             propagateComposedEvents: true
-            acceptedButtons: Qt.LeftButton
             property real pressY: 0
             property bool pressOnSlide: false
             cursorShape: {
