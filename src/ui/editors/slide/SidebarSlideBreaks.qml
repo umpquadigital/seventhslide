@@ -34,7 +34,7 @@ RibbonDropdown {
         if (mode === breaks.mode)
             return
         const output = mode === "output" ? breaks.others[0].value : ""
-        breaks.dialog.themeEdit(() => breaks.dialog.edit.theme.setSlideBreaks(mode, output))
+        breaks.dialog.report(breaks.dialog.edit.theme.setSlideBreaks(mode, output))
     }
 
     compact: true

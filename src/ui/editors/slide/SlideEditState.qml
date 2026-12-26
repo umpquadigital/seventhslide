@@ -35,6 +35,13 @@ QtObject {
     property string ribbonTab: "home"
     /// properties | build | notes.
     property string sidebarTab: "properties"
+    // The Animations tab works with Build, the other tabs with Properties.
+    onRibbonTabChanged: {
+        if (state.ribbonTab === "animations")
+            state.sidebarTab = "build"
+        else if (state.sidebarTab === "build")
+            state.sidebarTab = "properties"
+    }
 
     // ---- builds -------------------------------------------------------------
     /// The current slide's animations, in its order (edit.animations.list).
@@ -314,7 +321,7 @@ QtObject {
     }
 
     function applyCanvasTextLayout(editItem) {
-        if (!state.edit || !editItem)
+        if (!state.edit)
             return
         const chords = state.editChordRoom ? state.edit.objects.chordRoom / Number(state.sel.font_size) : 0
         TextEditTools.setLineHeight(editItem, state.sel.line_height + chords)
@@ -386,32 +393,26 @@ QtObject {
         // away, and the style would not follow the edits.
         if (!state.textEditing || state.editSelTick < 0)
             return ({})
-        return state.styleAtOffset(Math.min(state.editSelStart, state.editSelEnd))
+        return state.styleAtOffset(state.editSelStart)
     }
     /// Change the text being edited with ``change()``, a richEdit call, and
-    /// show it. Returns true: the text took it.
+    /// show it.
     function editRich(change) {
         state.richEdit.reconcile(state.textEditDraft)
         state.textEditDraft = state.richEdit.plain
         change()
         state.editSelTick = state.editSelTick + 1
         state.refreshEditHtml()
-        return true
     }
     function applySelectionFormat(attrs) {
-        const a = Math.min(state.editSelStart, state.editSelEnd)
-        const b = Math.max(state.editSelStart, state.editSelEnd)
-        if (b <= a)
-            return false
-        return state.editRich(() => state.richEdit.applySelection(a, b, attrs))
+        state.editRich(() => state.richEdit.applySelection(state.editSelStart, state.editSelEnd, attrs))
     }
     /// The typed range at ``absPx``, as a share of the box's size (the rich
     /// text holds the share to its range).
     function applySelectionFontSize(absPx) {
         const fs = Number(state.sel.font_size)
-        if (!(fs > 0))
-            return false
-        return state.applySelectionFormat({ scalePct: Math.round((absPx / fs) * 100) })
+        if (fs > 0)
+            state.applySelectionFormat({ scalePct: Math.round((absPx / fs) * 100) })
     }
     // ---- a paragraph's own settings, while its text is open; otherwise the
     // box's. ``name`` is the box's property.
@@ -429,47 +430,35 @@ QtObject {
     /// ``name`` on the paragraphs the selection touches, while text is open;
     /// else on the box.
     function setParagraphProp(name, value) {
-        if (!state.textEditing)
-            return state.setProp(name, value)
+        if (!state.textEditing) {
+            state.setProp(name, value)
+            return
+        }
         const attrs = {}
         attrs[state.paragraphKeys[name]] = value
-        return state.editRich(() => state.richEdit.applyParagraph(
-                                  state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size)))
+        state.editRich(() => state.richEdit.applyParagraph(
+                           state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size)))
     }
     function applyAllFormat(attrs) {
         state.editRich(() => state.richEdit.applyAll(attrs))
     }
     /// Whether ``key`` (bold, italic, underline) is on: at the start of the
     /// typed range while text is open, else on the object.
-    function flagOn(key) {
-        if (state.textEditing)
-            return !!state.caretStyle[key]
-        return !!state.sel[key]
-    }
+    function flagOn(key) { return !!(state.textEditing ? state.caretStyle : state.sel)[key] }
     function superOn() {
         return state.textEditing ? (state.caretStyle.baselineRise || 0) > 0
                                  : !!(state.edit && state.edit.objects.selectionSuperscript)
     }
-    function fontSizeShown() {
-        if (state.textEditing && state.editSelEnd > state.editSelStart)
-            return state.caretStyle.size
-        return state.sel.font_size
-    }
-    function fontColorShown() {
-        if (state.textEditing)
-            return state.caretStyle.color
-        return state.sel.font_color
-    }
-    function fontFamilyShown() {
-        if (state.textEditing && state.editSelEnd > state.editSelStart)
-            return state.caretStyle.family
-        return state.sel.font_family
-    }
+    /// Whether part of the open text is selected.
+    readonly property bool rangeOpen: state.textEditing && state.editSelEnd > state.editSelStart
+    function fontSizeShown() { return state.rangeOpen ? state.caretStyle.size : state.sel.font_size }
+    function fontColorShown() { return state.textEditing ? state.caretStyle.color : state.sel.font_color }
+    function fontFamilyShown() { return state.rangeOpen ? state.caretStyle.family : state.sel.font_family }
     /// A text style where the operator means it: the typed range while text
     /// is open, all of the text when only the caret is in it, else the object
     /// through ``stored`` (applyStoredFormat when none is given).
     function applyTextStyle(attrs, stored) {
-        if (state.textEditing && state.editSelEnd > state.editSelStart)
+        if (state.rangeOpen)
             state.applySelectionFormat(attrs)
         else if (state.textEditing)
             state.applyAllFormat(attrs)
@@ -491,12 +480,10 @@ QtObject {
             return
         const linked = !!state.sel.cue_linked
         if (state.selType !== "text" || (linked && attrs.baselineRise === undefined)) {
-            if (attrs.bold !== undefined)
-                state.setProp("bold", !!attrs.bold)
-            if (attrs.italic !== undefined)
-                state.setProp("italic", !!attrs.italic)
-            if (attrs.underline !== undefined)
-                state.setProp("underline", !!attrs.underline)
+            for (const flag of ["bold", "italic", "underline"]) {
+                if (attrs[flag] !== undefined)
+                    state.setProp(flag, attrs[flag])
+            }
             return
         }
         if (state.isTheme) {
@@ -516,7 +503,7 @@ QtObject {
     /// ``font_size`` range there.
     function commitFontSize(n) {
         const px = Math.round(Number(n))
-        if (state.textEditing && state.editSelEnd > state.editSelStart) {
+        if (state.rangeOpen) {
             state.applySelectionFontSize(px)
             return
         }
@@ -765,25 +752,10 @@ QtObject {
     /// The span each number in ``settings`` is held to, by its key.
     readonly property var settingRanges: state.edit && state.isTheme ? state.edit.theme.settingRanges : ({})
     function setting(key) { return state.settings[key] }
-    /// A theme-wide edit (``change``), which answers only a refusal, through
-    /// ``errorOccurred``: one that went through moves the document on, and
-    /// that clears the error.
-    function themeEdit(change) {
-        if (!state.edit || !state.isTheme)
-            return
-        const before = state.edit.revision
-        change()
-        if (state.edit.revision !== before)
-            state.error.clear()
-    }
-    function setSetting(key, value) {
-        state.themeEdit(function () { state.edit.theme.setSetting(key, value) })
-    }
-    function setTags(tags) {
-        state.themeEdit(function () { state.edit.theme.setTags(tags) })
-    }
+    function setSetting(key, value) { state.report(state.edit.theme.setSetting(key, value)) }
+    function setTags(tags) { state.report(state.edit.theme.setTags(tags)) }
     function setContextTransition(type, ms, direction) {
-        state.themeEdit(function () { state.edit.theme.setContextTransition(type, ms, direction) })
+        state.report(state.edit.theme.setContextTransition(type, ms, direction))
     }
     /// Paint the draft again; the box being typed into is left to QML.
     function refreshDraft() {
@@ -796,24 +768,6 @@ QtObject {
     /// them as three layers, and moves the middle one with the pointer.
     readonly property bool draftLifted: !!(state.show && state.show.themes.draftLifted)
     readonly property int liftRevision: state.show ? state.show.themes.liftRevision : 0
-    /// A drag of the elements ``ids`` on the stage has begun; ``moving`` when
-    /// it moves them rather than resizing or turning them.
-    function dragBegan(moving, ids) {
-        if (moving && state.edit && state.isTextTheme)
-            state.edit.theme.liftDraft(ids)
-    }
-    /// The draft painted with the elements at ``geometries``: a drag not
-    /// lifted, shown as it goes. The theme is edited when the drag ends.
-    function previewGeometries(geometries) {
-        if (state.edit && state.isTextTheme)
-            state.edit.theme.previewGeometries(geometries)
-    }
-    /// A drag is over and its edit, if any, has landed (and painted the
-    /// draft again): the stage shows the whole draft.
-    function dragEnded() {
-        if (state.edit && state.isTextTheme)
-            state.edit.theme.dropLift()
-    }
     /// The tint over a selected stand-in on a theme's stage: a media area, or
     /// a picture not chosen yet. The raster paints the stand-in itself, at its
     /// place in the stack; this is chrome that says what kind of box it is.
@@ -883,7 +837,8 @@ QtObject {
     }
     readonly property Connections editorWatch: Connections {
         target: state.edit
-        /// What the session refuses on its own: a theme-wide edit, an upload.
+        /// What no command answers: an upload or a copied background that
+        /// failed, a document that would not open.
         function onErrorOccurred(message) { state.report(message) }
         function onDocumentChanged() {
             if (state.textEditing)

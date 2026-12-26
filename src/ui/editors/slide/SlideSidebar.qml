@@ -58,17 +58,6 @@ Item {
     readonly property int tabIndex: side.tab === "notes" ? 2 : side.tab === "build" ? 1 : 0
     readonly property var tabIds: ["properties", "build", "notes"]
 
-    // The Animations tab works with Build, the other tabs with Properties.
-    Connections {
-        target: side.dialog
-        function onRibbonTabChanged() {
-            if (side.dialog.ribbonTab === "animations")
-                side.dialog.sidebarTab = "build"
-            else if (side.dialog.sidebarTab === "build")
-                side.dialog.sidebarTab = "properties"
-        }
-    }
-
     // The tabs: a switch over the sidebar's wells, its options sharing the
     // width. Not the panels' underline strip, which heads a bar over one well.
     SegmentedControl {

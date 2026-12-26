@@ -2790,8 +2790,8 @@ TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome"));
 }
 
-// What the session refuses on its own shows in the footer, and a
-// theme-wide edit that goes through clears it.
+// What the session refuses after its call shows in the footer, and a
+// theme-wide edit that is not refused clears it.
 TEST_CASE("A theme edit's refusal stays in the slide editor's footer until one goes through",
           "[ui][slide-editor]")
 {
@@ -2808,6 +2808,12 @@ TEST_CASE("A theme edit's refusal stays in the slide editor's footer until one g
                                           Q_ARG(QVariant, QStringLiteral("follow_lines")),
                                           Q_ARG(QVariant, lines)));
     }
+    CHECK(error().isEmpty());
+
+    // Tags set to what they are change nothing, and are not refused.
+    REQUIRE(QMetaObject::invokeMethod(w.edit(), "errorOccurred", Q_ARG(QString, refused)));
+    REQUIRE(error() == refused);
+    REQUIRE(QMetaObject::invokeMethod(w.state, "setTags", Q_ARG(QVariant, w.edit()->theme()->tags())));
     CHECK(error().isEmpty());
 }
 
@@ -2962,10 +2968,8 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
     QVariantMap red;
     red.insert(QStringLiteral("color"), QStringLiteral("#ff0000"));
     red.insert(QStringLiteral("italic"), true);
-    QVariant applied;
-    REQUIRE(QMetaObject::invokeMethod(w.state, "applySelectionFormat", Q_RETURN_ARG(QVariant, applied),
-                                      Q_ARG(QVariant, QVariant(red))));
-    REQUIRE(applied.toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.state, "applySelectionFormat", Q_ARG(QVariant, QVariant(red))));
+    REQUIRE(w.flag_shown("italic"));
     QTest::qWait(50);
     REQUIRE(text_edit->setProperty("cursorPosition", 4));
     w.end_typing(true);

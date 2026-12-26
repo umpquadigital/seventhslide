@@ -52,56 +52,49 @@ void SlideThemeSession::follow()
             });
 }
 
-void SlideThemeSession::setTags(const QStringList& tags)
+QString SlideThemeSession::setTags(const QStringList& tags)
 {
     if (!owner_.theme_mode()) {
-        return;
+        return refusal::nothing_open();
     }
     auto normalized = theme::normalize_theme_tags(to_json(tags));
     if (normalized == owner_.theme_editor_.design().tags) {
-        return;
+        return {};
     }
-    commit(owner_.theme_editor_.set_tags(std::move(normalized)));
+    return owner_.apply(owner_.theme_editor_.set_tags(std::move(normalized)));
 }
 
-void SlideThemeSession::setSetting(const QString& key, const QVariant& value)
+QString SlideThemeSession::setSetting(const QString& key, const QVariant& value)
 {
-    if (!owner_.theme_mode() || key.isEmpty()) {
-        return;
+    if (!owner_.theme_mode()) {
+        return refusal::nothing_open();
     }
     auto style = owner_.theme_editor_.design().style;
     style[key.toStdString()] = to_json(value);
-    commit(owner_.theme_editor_.set_style(std::move(style)));
+    return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }
 
-void SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& output_id)
+QString SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& output_id)
 {
     if (!owner_.text_theme_mode()) {
-        return;
+        return refusal::nothing_open();
     }
     auto style = owner_.theme_editor_.design().style;
     theme::set_slide_breaks(style, theme::slide_breaks_from_string(breaks.toStdString()),
                             output_id.toStdString());
-    commit(owner_.theme_editor_.set_style(std::move(style)));
+    return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }
 
-void SlideThemeSession::setContextTransition(const QString& type, int duration_ms,
-                                             const QString& direction)
+QString SlideThemeSession::setContextTransition(const QString& type, int duration_ms,
+                                                const QString& direction)
 {
     const auto ctx = owner_.theme_editor_.context();
     if (!owner_.text_theme_mode() || !ctx) {
-        return;
+        return refusal::nothing_open();
     }
     auto style = owner_.theme_editor_.design().style;
     theme::set_context_transition(style, *ctx, spec_from_qml(type, duration_ms, direction));
-    commit(owner_.theme_editor_.set_style(std::move(style)));
-}
-
-void SlideThemeSession::commit(const freeform::EditResult& result)
-{
-    if (const QString error = owner_.apply(result); !error.isEmpty()) {
-        emit owner_.errorOccurred(error);
-    }
+    return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }
 
 void SlideThemeSession::refreshDraft(const QString& suppress_id)
@@ -182,8 +175,7 @@ QString SlideThemeSession::clearAsset(const QString& slot)
     if (slot != QLatin1String("bg") && slot != QLatin1String("bg_video")) {
         return refusal::unknown_asset_slot();
     }
-    put_asset_slot(slot, {});
-    return {};
+    return put_asset_slot(slot, {});
 }
 
 void SlideThemeSession::on_asset_upload_finished(qint64 request_id, const QString& error)
@@ -194,14 +186,13 @@ void SlideThemeSession::on_asset_upload_finished(qint64 request_id, const QStrin
     pending_upload_ = -1;
     const QString slot = std::exchange(pending_slot_, QString());
     const QString url = std::exchange(pending_url_, QString());
-    if (!error.isEmpty()) {
-        emit owner_.errorOccurred(error);
-        return;
+    const QString refused = error.isEmpty() ? put_asset_slot(slot, url) : error;
+    if (!refused.isEmpty()) {
+        emit owner_.errorOccurred(refused);
     }
-    put_asset_slot(slot, url);
 }
 
-void SlideThemeSession::put_asset_slot(const QString& slot, const QString& url)
+QString SlideThemeSession::put_asset_slot(const QString& slot, const QString& url)
 {
     const bool video = slot == QLatin1String("bg_video");
     auto style = owner_.theme_editor_.design().style;
@@ -209,7 +200,7 @@ void SlideThemeSession::put_asset_slot(const QString& slot, const QString& url)
     if (!url.isEmpty()) {
         style["background_type"] = video ? "video" : "image";
     }
-    commit(owner_.theme_editor_.set_style(std::move(style)));
+    return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }
 
 QString SlideThemeSession::kind() const
