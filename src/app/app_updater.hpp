@@ -4,11 +4,9 @@
 // the download and install of this build's package from it.
 //
 // The check reads the repository's list of releases from GitHub's API
-// (``update::parse_releases``), once soon after the app starts and then
-// once a day while it runs, unless ``autoCheck`` is off. A check that fails
-// (offline, or GitHub limiting how often a network may ask) only changes
-// ``status``: nothing ever opens on its own, so nothing interrupts a
-// service. ``channel`` picks stable or beta releases.
+// (``update::parse_releases``). One that fails (offline, or GitHub limiting
+// how often a network may ask) only changes ``status``: nothing ever opens on
+// its own, so nothing interrupts a service.
 //
 // A release is offered only once its checksums (SHA2-256SUMS) are signed
 // with the release key built into the app, for its own version
@@ -18,20 +16,12 @@
 // is the newest on the chosen channel the check says so. A build with no
 // release key (``update::release_key``) cannot tell, and does not check.
 //
-// One thing runs at a time: a check, a download or an install. While one
-// does (``busy``), another is not started and the channel does not change,
-// so the release being downloaded or installed stays the one it was.
-//
 // A packaged build knows its own file in each release (``package_file()``,
-// from SEVENTHSLIDE_PACKAGE_FILE). ``download`` fetches that file into the
-// cache's ``updates/`` folder (VerifiedDownload) and keeps it only when its
-// SHA-256 is the one the signed checksums give it; ``install`` checks it
-// again first. Install then opens the Windows installer or the macOS disk
-// image, and asks the window to close (``quitForInstall``) so it can be
-// replaced, or installs a deb or an rpm through pkexec, which asks for an
-// administrator's password; ``restart`` then opens the new version. A build
-// that was not packaged offers the release page instead. What was
-// downloaded goes when the app next starts.
+// from SEVENTHSLIDE_PACKAGE_FILE). It is downloaded into the cache's
+// ``updates/`` folder, and kept only when its SHA-256 is the one the signed
+// checksums give it. A deb or an rpm is installed through pkexec, which asks
+// for an administrator's password. A build that was not packaged offers the
+// release page instead.
 //
 // A build configured with SEVENTHSLIDE_UPDATE_CHECK off never checks
 // (``checks`` is false): its updates come from whoever packaged it. Nor does
@@ -90,7 +80,8 @@ class AppUpdater : public QObject {
     Q_PROPERTY(bool autoCheck READ autoCheck WRITE setAutoCheck NOTIFY changed)
     /// ``stable`` or ``beta``. Kept on this computer; until it is set, a
     /// beta follows betas and a final version final versions. It does not
-    /// change while ``busy``.
+    /// change while ``busy``, so the release being downloaded or installed
+    /// stays the one it was.
     Q_PROPERTY(QString channel READ channel WRITE setChannel NOTIFY changed)
     /// When a check last reached GitHub; invalid before the first.
     Q_PROPERTY(QDateTime lastChecked READ lastChecked NOTIFY changed)

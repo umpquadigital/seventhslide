@@ -18,20 +18,12 @@
 // of who published them: whoever can publish one of yt-dlp's releases can
 // publish both. yt-dlp's own OpenPGP signature of the list is not checked.
 //
-// ``check`` only asks: it reads the checksums and says whether a newer build
-// is out (``available``, and ``latestVersion`` when the release's address
-// names it), downloading nothing. Nothing is ever installed or replaced but
-// by ``update``, which Settings calls when asked. With ``autoCheck`` (on by
-// default, kept on this computer) and the app's own copy installed,
-// ``start`` checks soon after the app starts and again once a day; a newer
-// build found waits for the operator, as a notice in the bottom bar. What a
-// check found is kept until the next one, an update or an uninstall. A
-// yt-dlp the system installed (pip, a package manager) is used when the app
-// has none of its own, and never checked or updated by the app.
-//
-// ``uninstall`` deletes the app's own copy; downloads then use a yt-dlp the
-// system has, if any. It refuses while anything runs that copy, since
-// Windows will not delete a program that is running.
+// Nothing is ever installed or replaced but by ``update``, which Settings
+// calls when asked: a newer build a check finds waits for the operator, as a
+// notice in the bottom bar. What a check found is kept until the next one, an
+// update or an uninstall. A yt-dlp the system installed (pip, a package
+// manager) is used when the app has none of its own, and never checked or
+// updated by the app.
 //
 // ToolsController owns one: `session.tools.ytdlp`.
 //
@@ -87,7 +79,7 @@ class YtdlpUpdater : public QObject {
     /// When a check last got an answer; invalid before the first.
     Q_PROPERTY(QDateTime lastChecked READ lastChecked NOTIFY changed)
     /// Check for a newer build soon after the app starts and once a day.
-    /// Kept on this computer.
+    /// On by default; kept on this computer.
     Q_PROPERTY(bool autoCheck READ autoCheck WRITE setAutoCheck NOTIFY changed)
 
 public:
@@ -122,9 +114,10 @@ public:
     /// reports once, from the event loop.
     Q_INVOKABLE void update();
 
-    /// Delete the app's own copy. Returns why it was not deleted (``status``
-    /// says it too, unless a check is running), or empty once it is gone or
-    /// was never there.
+    /// Delete the app's own copy; refused while a check or an install is
+    /// under way, or while anything runs it. Returns why it was not deleted
+    /// (``status`` says it too, unless a check or an install is under way),
+    /// or empty once it is gone or was never there.
     Q_INVOKABLE QString uninstall();
 
     /// Forget what the last check, update or uninstall came to (Settings

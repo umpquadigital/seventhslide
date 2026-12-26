@@ -25,14 +25,11 @@
 // deletes them, and the deletion syncs. Its routes and sources are the
 // programs', and stay.
 //
-// To any machine of the library, wherever it is, an editor sends a program
-// (``send``): the edition this computer makes of it as it stands here
-// (EditionMaker), kept in the library as a Send (``link::SyncNode::send``),
-// which every computer of the library hands on.
-// It sends a Stop (``stop``). What the library last sent each machine (its
-// newest Send) is listed with whether the machine plays it
-// (signage_machine_rows.hpp), and compared with what this computer would send
-// it (EditionComparer): Up to date, or Changes not sent (``upToDate``).
+// A program is sent as the edition this computer makes of it as it stands
+// here (EditionMaker), kept in the library as a Send
+// (``link::SyncNode::send``), which every computer of the library hands on.
+// A machine's newest Send is compared with what this computer would send it
+// (EditionComparer).
 //
 // Seam: Qt Core + Qt Sql through db/.
 
