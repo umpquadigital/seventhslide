@@ -665,51 +665,22 @@ void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
     }
 }
 
-/// ``fn(element)`` for every stored element of ``blob``, then the model is
-/// stamped ``canvas`` and ``style``'s verse gap carried by ``mapping``: the gap
-/// between verses is part of the same design.
-template <class Fn>
-void move_elements(nlohmann::json& style, nlohmann::json& blob, geom::CanvasSize canvas,
-                   const geom::CanvasMapping& mapping, Fn&& fn)
-{
-    const auto each = [&blob, &fn](std::string_view key) {
-        const auto list = blob.find(key);
-        if (list == blob.end() || !list->is_array()) {
-            return;
-        }
-        for (auto& el : *list) {
-            fn(el);
-        }
-    };
-    for (const auto ctx : k_element_contexts) {
-        each(to_string(ctx));
-    }
-    blob["canvas"] = canvas_json(canvas);
-    if (const auto gap = style.find("verse_gap"); gap != style.end() && gap->is_number()) {
-        *gap = mapping.pixels(seventhslide::json::int_value(*gap, 0));
-    }
-}
-
 }  // namespace
 
-void fit_elements_to_canvas(nlohmann::json& style, geom::CanvasSize canvas)
+bool fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
 {
-    if (!style.is_object() || !canvas.valid()) {
-        return;
+    if (!canvas.valid() || set.canvas == canvas) {
+        return false;
     }
-    if (!has_elements(style)) {
-        style[k_elements_key] = default_elements(canvas).to_json();
+    const auto mapping = geom::CanvasMapping::stretch(set.canvas, canvas);
+    for (const auto ctx : k_element_contexts) {
+        for (auto& el : set.at(ctx)) {
+            map_element(el, mapping);
+        }
     }
-    auto& blob = style[k_elements_key];
-    const auto from = stored_canvas(blob);
-    if (from == canvas) {
-        return;
-    }
-    const auto mapping = geom::CanvasMapping::stretch(from, canvas);
-    move_elements(style, blob, canvas, mapping, [&mapping](nlohmann::json& el) {
-        freeform::map_object_json(el, mapping);
-        map_body_json(el, mapping);
-    });
+    verse_gap = mapping.pixels(verse_gap);
+    set.canvas = canvas;
+    return true;
 }
 
 bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas)
@@ -723,10 +694,21 @@ bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas)
         return false;
     }
     const auto mapping = geom::CanvasMapping::resize(from, canvas);
-    move_elements(style, blob, canvas, mapping, [&](nlohmann::json& el) {
-        freeform::resize_object_json(el, from, canvas);
-        map_body_json(el, mapping);
-    });
+    for (const auto ctx : k_element_contexts) {
+        auto* list = seventhslide::json::member(blob, to_string(ctx));
+        if (list == nullptr || !list->is_array()) {
+            continue;
+        }
+        for (auto& el : *list) {
+            freeform::resize_object_json(el, from, canvas);
+            map_body_json(el, mapping);
+        }
+    }
+    blob["canvas"] = canvas_json(canvas);
+    if (auto* gap = seventhslide::json::member(style, "verse_gap");
+        gap != nullptr && gap->is_number()) {
+        *gap = mapping.pixels(seventhslide::json::int_value(*gap, 0));
+    }
     return true;
 }
 

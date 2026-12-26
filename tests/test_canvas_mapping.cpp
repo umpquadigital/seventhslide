@@ -14,6 +14,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
+#include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
@@ -244,41 +245,40 @@ TEST_CASE("Freeform playback maps each deck onto its output's canvas", "[freefor
 
 // ---------------------------------------------------------------- themes
 
-TEST_CASE("fit_elements_to_canvas lays a design out on the output's canvas", "[theme][canvas]")
+TEST_CASE("fit_element_set lays a design out on the output's canvas", "[theme][canvas]")
 {
-    nlohmann::json style = nlohmann::json::object();
-    style["elements"] = theme::default_elements().to_json();
-    style["verse_gap"] = 30;
-    // A designer-only flag the C++ model does not carry must survive the fit.
-    element_json(style, "song", "te_copyright")->emplace("visible", false);
+    auto set = theme::default_elements();
+    int verse_gap = 30;
 
-    theme::fit_elements_to_canvas(style, {1280, 720});
-    REQUIRE(style.at("elements").at("canvas") == nlohmann::json{{"width", 1280}, {"height", 720}});
-    REQUIRE(style.at("verse_gap") == 20);
+    REQUIRE(theme::fit_element_set(set, verse_gap, {1280, 720}));
+    REQUIRE(set.canvas == CanvasSize{1280, 720});
+    REQUIRE(verse_gap == 20);
 
-    const auto* lyrics = element_json(style, "song", "te_lyrics");
-    REQUIRE(lyrics->at("x").get<double>() == Approx(320.0 * 2 / 3));
-    REQUIRE(lyrics->at("w").get<double>() == Approx(1280.0 * 2 / 3));
-    REQUIRE(lyrics->at("font_size") == 32);
+    const auto& lyrics = set.song.at(0).object;
+    REQUIRE(lyrics.id == "te_lyrics");
+    REQUIRE(lyrics.x == Approx(320.0 * 2 / 3));
+    REQUIRE(lyrics.w == Approx(1280.0 * 2 / 3));
+    REQUIRE(lyrics.font_size == 32);
 
     // The copyright notice sits at the bottom of the canvas - on the canvas.
-    const auto* notice = element_json(style, "song", "te_copyright");
-    REQUIRE(notice->at("y").get<double>() + notice->at("h").get<double>() <= Approx(720));
-    REQUIRE(notice->at("visible") == false);
+    const auto& notice = set.song.at(1).object;
+    REQUIRE(notice.id == "te_copyright");
+    REQUIRE(notice.y + notice.h <= Approx(720));
 
     // Idempotent for one canvas, lossless for the stock sizes on the way back.
-    const auto once = style;
-    theme::fit_elements_to_canvas(style, {1280, 720});
-    REQUIRE(style == once);
-    theme::fit_elements_to_canvas(style, k_reference_canvas);
-    REQUIRE(element_json(style, "song", "te_lyrics")->at("x").get<double>() == Approx(320));
-    REQUIRE(element_json(style, "song", "te_lyrics")->at("font_size") == 48);
-    REQUIRE(style.at("verse_gap") == 30);
+    const auto once = set;
+    REQUIRE_FALSE(theme::fit_element_set(set, verse_gap, {1280, 720}));
+    REQUIRE(set == once);
+    REQUIRE(verse_gap == 20);
+    REQUIRE(theme::fit_element_set(set, verse_gap, k_reference_canvas));
+    REQUIRE(lyrics.x == Approx(320));
+    REQUIRE(lyrics.font_size == 48);
+    REQUIRE(verse_gap == 30);
 
-    // A style with no design is given the stock one.
-    nlohmann::json bare = nlohmann::json::object();
-    theme::fit_elements_to_canvas(bare, k_reference_canvas);
-    REQUIRE(theme::ElementSet::from_json(bare.at("elements")) == theme::default_elements());
+    // A style with no design paints the stock one, laid out for the canvas.
+    for (const CanvasSize canvas : {k_reference_canvas, CanvasSize{1280, 720}}) {
+        REQUIRE(theme::resolve_styles({}, {}, canvas).elements == theme::default_elements(canvas));
+    }
 }
 
 TEST_CASE("set_elements_canvas declares a canvas without moving anything", "[theme][canvas]")
