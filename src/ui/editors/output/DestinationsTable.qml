@@ -4,19 +4,11 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The destinations table: one dark well split in two, as Settings > Libraries
-// & Profiles is, for the Output window's Destinations page and a signage
-// machine's destinations (Settings › Signage). Over the well, as Settings'
-// Stacks has them: Up and Down for the one selected, then Remove, which asks
-// first, and New, a menu of the types its editor has, saying why one cannot
-// be used. On the left of the well the destinations, each with its type, and
-// a switch to stop sending to it without losing its setup. On the right,
-// under its type, the settings of the one selected (display, NDI, virtual
-// camera, Blackmagic, SRT, sound device), its sound (DestinationSoundRows for
-// one on a device of its own) and its format (the size it is sent at; an NDI
-// source can be sound alone).
-// What only this computer's own have (Live, the NDI transport, a window
-// closed) shows while they are (``dialog.local``).
+// The destinations table, for the Output window's Destinations page and a signage
+// machine's destinations (Settings › Signage): the destinations on the left, the
+// settings of the one selected on the right. Removing one asks first. What only
+// this computer's own destinations have (Live, the NDI transport, a window
+// closed) shows for them alone (``dialog.local``).
 //
 // The destinations are OutputDestinationsState (`dialog`). Each target picker
 // (DestinationPicker) owns its menu.

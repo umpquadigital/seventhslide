@@ -5,14 +5,11 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// The song's theme changes, in play order, as the left pane of the Lyrics
-// page's well while a theme change is picked in the order: a card each, as
-// the theme picker's are, with a picture of a slide as the first screen plays
-// it (ThemeController.songChangeLooks), the order's Th chip on it, over its
-// name (Theme change 1). The cards are never narrower than the longest name,
-// so however many there are, each is read whole. Pick one to set its themes
-// in the pane beside it (SongThemeScreens); the picked one is kept in view.
-// The order's chips and + add and remove them.
+// The song's theme changes, in play order, while one is picked in the order: a
+// card each, with a picture of a slide as the first screen plays it
+// (ThemeController.songChangeLooks). The cards are never narrower than the longest
+// name, so however many there are, each is read whole. The picked one's themes are
+// set beside it (SongThemeScreens).
 WellPane {
     id: listPane
     /// The song being edited.
