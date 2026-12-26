@@ -52,6 +52,9 @@ namespace {
     if (const auto slash = body.find('/'); slash != std::string_view::npos) {
         alpha_token = body.substr(slash + 1);
         body = body.substr(0, slash);
+        if (alpha_token.empty()) {
+            return {};
+        }
     }
 
     // Split on commas, falling back to whitespace for the modern syntax.
