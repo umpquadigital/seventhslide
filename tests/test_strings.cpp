@@ -97,6 +97,16 @@ TEST_CASE("util::fold_alnum keeps ASCII letters and digits, lower-cased", "[util
     CHECK(util::fold_alnum("").empty());
 }
 
+TEST_CASE("util::slug puts one separator between words, and none at the ends", "[util][strings]")
+{
+    CHECK(util::slug("SeventhSlide Main", '_') == "seventhslide_main");
+    CHECK(util::slug("  Hall -- 2!  ", '-') == "hall-2");
+    CHECK(util::slug("\xC3\x89glise de Lyon", '_') == "glise_de_lyon");
+    CHECK(util::slug("caf\xC3\xA9s", '-') == "caf-s");
+    CHECK(util::slug("---", '-').empty());
+    CHECK(util::slug("", '_').empty());
+}
+
 TEST_CASE("util::iequals and contains_ci", "[util][strings]")
 {
     REQUIRE(util::iequals("CHORD", "chord"));
