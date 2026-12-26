@@ -249,8 +249,7 @@ TEST_CASE("A record that lacks fields is written, once it has the owner it canno
     const RecordId output{"outputs", "left"};
     const RecordId misnamed{"outputs", "right"};
     Computer ada("ada");
-    // The default of a time is another each second.
-    ada.create(service, {{"created_at", "2026-01-03T10:00:00"}, {"service_at", "2026-01-03T10:00:00"}});
+    ada.create(service);
     ada.create(row, {{"item_type", "text"}});
     ada.create(sent);
     ada.create(page);
@@ -262,6 +261,9 @@ TEST_CASE("A record that lacks fields is written, once it has the owner it canno
     library.check_shown();
     CHECK_FALSE(library.row(row));
     CHECK(library.row(service)->at("name") == "");
+    // The schema's default is the time now, another on each computer.
+    CHECK(library.row(service)->at("created_at").is_null());
+    CHECK(library.row(service)->at("service_at").is_null());
     CHECK(library.row(sent)->at("send") == "");
     CHECK(library.row(page)->at("folder_id").is_null());
     CHECK(library.row(output)->at("data") == R"({"id":"left"})");

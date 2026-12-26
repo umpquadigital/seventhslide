@@ -494,7 +494,8 @@ const json& RecordRows::defaults(std::string_view table)
             continue;
         }
         auto& value = out[c.name] = nullptr;
-        if (!c.default_sql.empty()) {
+        const bool literal = c.default_sql.find_first_of("'+-0123456789") == 0;
+        if (literal) {
             auto q = exec(uids_.db(), QStringLiteral("SELECT ") + sql_text(c.default_sql), {}, "read a default");
             value = q.next() ? to_json(q.value(0)) : json(nullptr);
         } else if (c.not_null && column_reference(table, c.name) == nullptr) {

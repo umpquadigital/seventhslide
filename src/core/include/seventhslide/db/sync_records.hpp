@@ -143,8 +143,9 @@ public:
 
     /// What ``read`` would give of a new record of ``table`` nothing was said
     /// of: each field with the schema's default, or for a column that has none
-    /// and may not be null its type's empty value ("" or 0). An owner it cannot
-    /// be without (``SyncReference::required``) is null.
+    /// and may not be null its type's empty value ("" or 0). A default that is
+    /// no literal, as the time now, is none: each computer would have its own.
+    /// An owner it cannot be without (``SyncReference::required``) is null.
     [[nodiscard]] const nlohmann::json& defaults(std::string_view table);
 
     /// ``write_record``.
