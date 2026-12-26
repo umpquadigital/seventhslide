@@ -39,6 +39,13 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That library is no longer on this computer.");
 }
 
+/// The library an import was asked for has closed, or another opened.
+[[nodiscard]] inline QString library_changed()
+{
+    return QCoreApplication::translate("Refusal",
+                                       "The library changed before the import was done.");
+}
+
 /// The slide editor has nothing open to change.
 [[nodiscard]] inline QString nothing_open()
 {

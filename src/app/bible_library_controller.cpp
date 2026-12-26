@@ -344,12 +344,6 @@ struct BibleImported {
     return {{QStringLiteral("error"), why}};
 }
 
-/// The library an import was asked for has closed, or another opened.
-[[nodiscard]] QString library_changed()
-{
-    return BibleLibraryController::tr("The library changed before the import was done.");
-}
-
 }  // namespace
 
 qint64 BibleLibraryController::importBible(const QString& local_path)
@@ -385,7 +379,7 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
                 return;
             }
             if (generation != generation_) {
-                fail(library_changed());
+                fail(refusal::library_changed());
                 return;
             }
             const auto& done = *imported.value;
@@ -395,7 +389,7 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
             }
             if (!done.id) {
                 // Stopped: the library may no longer be written here.
-                fail(may_write() ? library_changed() : refusal::view_only());
+                fail(may_write() ? refusal::library_changed() : refusal::view_only());
                 return;
             }
             try {
