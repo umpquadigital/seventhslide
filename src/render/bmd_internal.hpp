@@ -14,6 +14,7 @@
 
 #include <QString>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <utility>
@@ -196,16 +197,10 @@ using SdkString = const char*;
         {bmdModeHD1080i5994, bmdModeHD1080p2997},
         {bmdModeHD1080i6000, bmdModeHD1080p30},
     };
-    if (input == output) {
-        return true;
-    }
-    for (const Pair& p : k_psf) {
-        if ((input == p.interlaced && output == p.psf)
-            || (input == p.psf && output == p.interlaced)) {
-            return true;
-        }
-    }
-    return false;
+    return input == output || std::ranges::any_of(k_psf, [&](const Pair& p) {
+        return (input == p.interlaced && output == p.psf)
+               || (input == p.psf && output == p.interlaced);
+    });
 }
 
 /// Whether ``output`` can play ``mode`` in ``format``, on whichever connector

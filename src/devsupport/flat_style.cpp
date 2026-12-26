@@ -1,5 +1,6 @@
 #include "seventhslide/devsupport/flat_style.hpp"
 
+#include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/json/read.hpp"
@@ -40,15 +41,6 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
     const double ch = geom::k_reference_canvas.height;
     theme::ElementSet set = theme::default_elements();
 
-    const auto by_id = [](std::vector<theme::Element>& list,
-                          std::string_view id) -> theme::Element* {
-        for (auto& el : list) {
-            if (el.object.id == id) {
-                return &el;
-            }
-        }
-        return nullptr;
-    };
     const auto drop_unless = [&style](std::vector<theme::Element>& list, std::string_view id,
                                       const char* switch_key) {
         if (bool_or(style, switch_key, true)) {
@@ -62,7 +54,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
     const auto base_family = family_or(style, "font_family", std::string(canvas::k_default_font_family));
     const int base_size = size_or(style, "font_size", 48);
 
-    if (auto* el = by_id(set.song, "te_lyrics")) {
+    if (auto* el = canvas::list_find(set.song, "te_lyrics")) {
         auto& o = el->object;
         o.x = num_or(style, "box_x", 320);
         o.y = num_or(style, "box_y", 340);
@@ -99,7 +91,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
         el->body.chord_shapes = theme::chord_shapes_from_string(str_or(style, "chord_shapes", "sounding"));
     }
 
-    if (auto* el = by_id(set.bible, "te_bible_text")) {
+    if (auto* el = canvas::list_find(set.bible, "te_bible_text")) {
         auto& o = el->object;
         o.x = num_or(style, "bible_text_box_x", 320);
         o.y = num_or(style, "bible_text_box_y", 340);
@@ -140,13 +132,13 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
         el.object.h = h > 0 ? h : ch;
     };
     // The flat keys had one video area, for videos and live sources alike.
-    if (auto* el = by_id(set.video, "te_video_area")) {
+    if (auto* el = canvas::list_find(set.video, "te_video_area")) {
         place_area(*el, "video_area_x", "video_area_y", "video_area_width", "video_area_height");
     }
-    if (auto* el = by_id(set.live, "te_live_area")) {
+    if (auto* el = canvas::list_find(set.live, "te_live_area")) {
         place_area(*el, "video_area_x", "video_area_y", "video_area_width", "video_area_height");
     }
-    if (auto* el = by_id(set.image, "te_image_area")) {
+    if (auto* el = canvas::list_find(set.image, "te_image_area")) {
         place_area(*el, "image_area_x", "image_area_y", "image_area_width", "image_area_height");
         el->object.object_fit = str_or(style, "image_fit", "contain");
     }
