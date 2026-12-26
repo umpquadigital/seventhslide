@@ -12,35 +12,25 @@
 namespace seventhslide::render {
 namespace {
 
-/// A CSS number, or a percentage of ``full``.
-[[nodiscard]] std::optional<double> parse_number(std::string_view token, double full)
+/// A component of ``rgb()`` or its alpha onto 0-255: ``0`` to ``full``, or
+/// ``0-100%`` of it.
+[[nodiscard]] std::optional<int> parse_component(std::string_view token, double full)
 {
     token = util::trim_view(token);
-    if (token.empty()) {
-        return std::nullopt;
-    }
-    const bool percent = token.back() == '%';
+    const bool percent = token.ends_with('%');
     if (percent) {
         token.remove_suffix(1);
         token = util::trim_view(token);
     }
     bool ok = false;
-    const double v = QString::fromUtf8(token).toDouble(&ok);
+    double v = QString::fromUtf8(token).toDouble(&ok);
     if (!ok) {
         return std::nullopt;
     }
-    return percent ? v * full / 100.0 : v;
-}
-
-/// A component of ``rgb()`` or its alpha onto 0-255: ``0`` to ``full``, or
-/// ``0-100%`` of it.
-[[nodiscard]] std::optional<int> parse_component(std::string_view token, double full)
-{
-    const auto v = parse_number(token, full);
-    if (!v) {
-        return std::nullopt;
+    if (percent) {
+        v = v * full / 100.0;
     }
-    return std::clamp(static_cast<int>(std::lround(*v * (255.0 / full))), 0, 255);
+    return std::clamp(static_cast<int>(std::lround(v * (255.0 / full))), 0, 255);
 }
 
 /// ``rgb(...)`` / ``rgba(...)``. Accepts comma or whitespace separators and the
