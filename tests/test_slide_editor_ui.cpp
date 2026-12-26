@@ -45,6 +45,7 @@
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
+#include <QUrl>
 #include <QVariant>
 #include <QWheelEvent>
 
@@ -2655,6 +2656,45 @@ TEST_CASE("The sorter stays where it is scrolled, and knows the nearest cue", "[
         show_row(82);
         CHECK(nearest(57) == 39);
         CHECK(nearest(65) == 40);
+    }
+}
+
+// Words that look like a picture's tag are words: a cue's row and a table's cell
+// show them as typed.
+TEST_CASE("A tag typed in a cue or a table's cell is shown, not read", "[ui][slide-editor][sorter][table]")
+{
+    EditorWindow w;
+    const seventhslide::test::TempDir dir;
+    QImage picture(40, 30, QImage::Format_RGB32);
+    picture.fill(Qt::red);
+    REQUIRE(picture.save(QString::fromStdString((dir.path / "p.png").string())));
+    const QString typed = QStringLiteral("<img src=\"%1\">").arg(
+        QUrl::fromLocalFile(QString::fromStdString((dir.path / "p.png").string())).toString());
+    const auto check_shown_in = [](QQuickItem* under) {
+        REQUIRE(under != nullptr);
+        auto found = seventhslide::test::visible_items_of(under, "QQuickText");
+        found.removeIf([](const QQuickItem* item) {
+            return !item->property("text").toString().contains(QStringLiteral("img"));
+        });
+        REQUIRE(found.size() == 1);
+        CHECK(found.front()->property("textFormat").toInt() != Qt::AutoText);
+        // A picture alone has no words, so the line is no wider than it.
+        CHECK(found.front()->property("contentWidth").toDouble() > 60);
+    };
+    SECTION("a cue")
+    {
+        w.open_document(seventhslide::test::linked_doc({typed.toStdString()}, {0}));
+        seventhslide::test::laid_out(w.exposed());
+        check_shown_in(w.item("slideSorter"));
+    }
+    SECTION("a cell")
+    {
+        w.open_freeform("Rota");
+        REQUIRE(w.objects()->insert(QStringLiteral("table")).isEmpty());
+        REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("table_cells"), QVariantList{typed}).isEmpty());
+        auto* quick = w.exposed();
+        seventhslide::test::laid_out(quick);
+        check_shown_in(seventhslide::test::visible_named(quick->contentItem(), QStringLiteral("stageTable")));
     }
 }
 

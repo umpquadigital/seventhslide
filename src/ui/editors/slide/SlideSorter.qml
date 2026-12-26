@@ -223,7 +223,9 @@ Rectangle {
                         width: parent.width - (cueIndBox.visible
                                ? (cueIndBox.width + parent.spacing) : 0)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: sortRow.isBlank ? qsTr("(empty)") : sortRow.cueChords || sortRow.cueText
+                        text: sortRow.isBlank ? qsTr("(empty)")
+                              : sortRow.cueChords || sorterPane.dialog.richEdit.styledText(sortRow.cueText)
+                        textFormat: sortRow.cueChords.length > 0 ? Text.PlainText : Text.StyledText
                         color: {
                             if (sortRow.cueSelected)
                                 return Style.textOnAccent

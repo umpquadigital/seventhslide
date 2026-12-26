@@ -352,6 +352,16 @@ TEST_CASE("A byte order mark at the start of a line is not kept", "[app][canvas_
     CHECK_FALSE(edit.htmlFor(mark + QStringLiteral("One"), false, false, false, {}, 1.0).contains(mark));
 }
 
+TEST_CASE("Words for a Text of styled text show as they were typed", "[app][canvas_rich_edit]")
+{
+    const auto shown = [](const char* text) { return CanvasRichEdit::styledText(QString::fromLatin1(text)); };
+    CHECK(shown("<b>a</b> &lt;img src=x&gt; & <img src=y>")
+          == QStringLiteral("<b>a</b> &lt;img src=x&gt; &amp; &lt;img src=y&gt;"));
+    // Spaces in a row show, at the start of a line too.
+    CHECK(shown("  a   b\n c") == QStringLiteral("&nbsp; a &nbsp; b<br>&nbsp;c"));
+    CHECK(shown("").isEmpty());
+}
+
 TEST_CASE("Editing a box keeps a verse number's gap", "[rich_text][app]")
 {
     CanvasRichEdit edit;

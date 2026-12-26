@@ -20,6 +20,10 @@ namespace seventhslide::app {
 /// ...). Keys that are absent stay unset, so only what the ribbon changed applies.
 [[nodiscard]] model::SpanAttrs span_attrs_from_qml(const QVariantMap& m);
 
+/// ``spans`` as Text.StyledText: the words as they are, a tag typed in them too,
+/// with their bold, italic and underline.
+[[nodiscard]] QString styled_text(const model::RichLine& spans);
+
 class FontController;
 
 class CanvasRichEdit : public QObject {
@@ -47,6 +51,8 @@ public:
     /// ``text`` (markup), in a box of these flags, drawn the same way.
     Q_INVOKABLE [[nodiscard]] QString htmlFor(const QString& text, bool bold, bool italic, bool underline,
                                               const QVariantMap& box, qreal scale) const;
+    /// ``text`` (markup) as Text.StyledText (``styled_text``), each of its lines on its own.
+    Q_INVOKABLE [[nodiscard]] static QString styledText(const QString& text);
     Q_INVOKABLE [[nodiscard]] QString markup() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap objectFlags() const;
 

@@ -1,5 +1,7 @@
 #include "line_map_model.hpp"
 
+#include "canvas_rich_edit.hpp"
+
 #include <seventhslide/parse/lyrics_blocks.hpp>
 
 #include <algorithm>
@@ -8,26 +10,6 @@
 
 namespace seventhslide::app {
 namespace {
-
-/// ``spans`` as StyledText: text HTML-escaped, bold / italic / underline kept.
-[[nodiscard]] QString styled_text(const model::RichLine& spans)
-{
-    QString out;
-    for (const auto& span : spans) {
-        QString piece = QString::fromStdString(span.text).toHtmlEscaped();
-        if (span.style.underline) {
-            piece = QStringLiteral("<u>") + piece + QStringLiteral("</u>");
-        }
-        if (span.style.italic) {
-            piece = QStringLiteral("<i>") + piece + QStringLiteral("</i>");
-        }
-        if (span.style.bold) {
-            piece = QStringLiteral("<b>") + piece + QStringLiteral("</b>");
-        }
-        out += piece;
-    }
-    return out;
-}
 
 /// Drop the first ``bytes`` bytes of text from ``spans``.
 void drop_leading_bytes(model::RichLine& spans, std::size_t bytes)
