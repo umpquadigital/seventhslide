@@ -70,13 +70,6 @@ struct Section {
                                              bool suppress_titles)
 {
     LyricsBlocks out;
-    std::vector<std::string> body_verses;
-    for (const auto chunk : util::split(lyrics_text, "\n\n")) {
-        if (!chunk.empty()) {
-            body_verses.emplace_back(chunk);
-        }
-    }
-
     // Lyrics without headers have no codes to pick: any verse token plays
     // them all, once.
     bool emitted_body = false;
@@ -91,8 +84,8 @@ struct Section {
                 out.verse_codes.push_back(base_verse_code(token));
             }
         } else if (!emitted_body) {
-            for (auto& v : body_verses) {
-                out.verses.push_back(v);
+            for (auto& verse : labelled_verses(lyrics_text)) {
+                out.verses.push_back(std::move(verse.content));
                 out.verse_codes.emplace_back();
             }
             emitted_body = true;
