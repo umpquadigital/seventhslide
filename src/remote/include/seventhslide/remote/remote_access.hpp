@@ -76,7 +76,8 @@ struct PinAccess {
 [[nodiscard]] const std::vector<Section>& sections_of(const Access& access);
 /// Why ``access`` may not use the HTTP route ``route``, as registered but
 /// without ``/api/v1/``, for the client (``forbidden``); empty when it may. A
-/// token needs ``read``; the web remote, the route on its list.
-[[nodiscard]] std::string route_refusal(const Access& access, std::string_view route);
+/// token needs ``scope``; the web remote, the route on its list.
+[[nodiscard]] std::string route_refusal(const Access& access, std::string_view route,
+                                        protocol::Scope scope = protocol::Scope::Read);
 
 }  // namespace seventhslide::remote

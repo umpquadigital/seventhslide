@@ -106,12 +106,13 @@ QUrlQuery form_query(const QHttpServerRequest& request)
 }
 
 /// Why the body of ``request`` is not read; none when it is.
-std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& request)
+std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& request,
+                                                std::size_t limit = protocol::k_max_client_message)
 {
     // This spares the parse and nothing else: QHttpServer has read the whole
     // body into memory before any handler sees it, and Qt 6.8 has no limit of
     // its own on a body's size (Listener bounds what it reads).
-    if (std::cmp_greater(request.body().size(), protocol::k_max_client_message)) {
+    if (std::cmp_greater(request.body().size(), limit)) {
         return http::json_error(ErrorCode::TooLarge, "request too large");
     }
     return std::nullopt;
@@ -333,7 +334,7 @@ void RemoteServer::register_api_routes()
     using Method = QHttpServerRequest::Method;
 
     // Each path is written whole: a test reads them here, and asks every one
-    // with no token. refused_read takes a route by its path without /api/v1/,
+    // with no token. refused_route takes a route by its path without /api/v1/,
     // and a library list by its own name, as the web remote shows only some.
 
     // A browser's question before a request from another page, for any path.
@@ -420,7 +421,7 @@ void RemoteServer::register_api_routes()
 
     // --- reference, state, commands -------------------------------------------
     add_api_route<Request>(*http_, "/api/v1/schema", Method::Get, [this](Request request) {
-        if (auto refused = refused_read(request, "schema")) {
+        if (auto refused = refused_route(request, "schema")) {
             return std::move(*refused);
         }
         return http::json_response(protocol::schema());
@@ -442,11 +443,17 @@ void RemoteServer::register_api_routes()
             return answer_command(request, name.toStdString());
         });
 
+    add_api_route<const QString&, Request>(
+        *http_, "/api/v1/uploads/<arg>", Method::Post,
+        [this](const QString& upload, Request request) {
+            return answer_upload(request, upload.toStdString());
+        });
+
     // --- library ------------------------------------------------------------
     add_api_route<const QString&, Request>(
         *http_, "/api/v1/library/<arg>", Method::Get,
         [this](const QString& kind, Request request) {
-            if (auto refused = refused_read(request, "library/" + kind.toStdString())) {
+            if (auto refused = refused_route(request, "library/" + kind.toStdString())) {
                 return std::move(*refused);
             }
             const QUrlQuery query = form_query(request);
@@ -501,7 +508,7 @@ void RemoteServer::register_api_routes()
 QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request,
                                                const std::optional<std::string>& section)
 {
-    if (auto refused = refused_read(request, section ? "state/<arg>" : "state")) {
+    if (auto refused = refused_route(request, section ? "state/<arg>" : "state")) {
         return std::move(*refused);
     }
     if (!take_state_read(request.remoteAddress())) {
@@ -575,6 +582,46 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
     return answer(run(caller.access, name, args, view));
 }
 
+QFuture<QHttpServerResponse> RemoteServer::answer_upload(const QHttpServerRequest& request,
+                                                        const std::string& upload)
+{
+    const auto now = [](QHttpServerResponse response) {
+        return QtFuture::makeReadyValueFuture(std::move(response));
+    };
+    if (auto refused = refused_route(request, "uploads/<arg>", protocol::Scope::Library)) {
+        return now(std::move(*refused));
+    }
+    if (auto refused = refused_body(request, protocol::k_max_upload_part)) {
+        return now(std::move(*refused));
+    }
+    bool ok = false;
+    const quint64 offset =
+        QUrlQuery(request.query()).queryItemValue(QStringLiteral("offset")).toULongLong(&ok);
+    if (!ok) {
+        return now(http::json_error(ErrorCode::InvalidArgs, "offset must be a whole number"));
+    }
+    // Answered later, as a thumbnail is.
+    tcp_->answering(request.remoteAddress(), request.remotePort());
+    const auto waiter = upload_waiters_->emplace(upload_waiters_->end());
+    waiter->start();
+    QFuture<QHttpServerResponse> response = waiter->future();
+    bridge_.receive_upload(
+        upload, offset, request.body().toStdString(),
+        [waiters = std::weak_ptr(upload_waiters_), waiter](const CommandResult& result) {
+            const auto waiting = waiters.lock();
+            if (!waiting) {
+                return;
+            }
+            waiter->addResult(result.ok ? http::json_response(result.data)
+                              : result.code == ErrorCode::Busy
+                                  ? ask_again(result.code, result.error, 1)
+                                  : http::json_error(result.code, result.error));
+            waiter->finish();
+            waiting->erase(waiter);
+        });
+    return response;
+}
+
 bool RemoteServer::signed_in(const QHttpServerRequest& request) const
 {
     return auth_.open_access() || auth_.valid_token(http::token_from(request));
@@ -607,14 +654,15 @@ RemoteServer::Caller RemoteServer::caller_of(const QHttpServerRequest& request)
     return Caller{Access{Access::Kind::Remote, std::nullopt}, std::nullopt};
 }
 
-std::optional<QHttpServerResponse> RemoteServer::refused_read(const QHttpServerRequest& request,
-                                                              std::string_view route)
+std::optional<QHttpServerResponse> RemoteServer::refused_route(const QHttpServerRequest& request,
+                                                               std::string_view route,
+                                                               protocol::Scope scope)
 {
     Caller caller = caller_of(request);
     if (caller.refusal) {
         return std::move(caller.refusal);
     }
-    if (std::string why = route_refusal(caller.access, route); !why.empty()) {
+    if (std::string why = route_refusal(caller.access, route, scope); !why.empty()) {
         return forbidden(why);
     }
     return std::nullopt;
@@ -641,7 +689,7 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
                                                       std::string_view route,
                                                       ThumbRequest r)
 {
-    if (auto refused = refused_read(request, route)) {
+    if (auto refused = refused_route(request, route)) {
         return QtFuture::makeReadyValueFuture(std::move(*refused));
     }
     const QUrlQuery query(request.query());

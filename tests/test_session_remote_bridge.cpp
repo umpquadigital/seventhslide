@@ -14,9 +14,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_helpers.hpp"
+#include "file_test_helpers.hpp"
+#include "media_import_helpers.hpp"
+#include "media_uploads.hpp"
 #include "memory_rundown_rows.hpp"
 #include "memory_show_setup.hpp"
 #include "output_host_test_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "fake_live_receiver.hpp"
 #include "fake_web_renderer.hpp"
 #include "freeform_thumb_cache.hpp"
@@ -31,6 +35,7 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>
@@ -48,13 +53,22 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QBuffer>
+#include <QByteArray>
+#include <QColor>
 #include <QImage>
+#include <QImageWriter>
 #include <QSignalSpy>
 #include <QString>
 #include <QTest>
 
 #include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <future>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -75,6 +89,8 @@ using seventhslide::app::SessionRemoteBridge;
 using seventhslide::canvas::ObjectType;
 using seventhslide::model::OutputConfig;
 using seventhslide::remote::Command;
+using seventhslide::remote::CommandResult;
+using seventhslide::remote::ErrorCode;
 using seventhslide::remote::Section;
 using seventhslide::model::Song;
 using seventhslide::test::demo_song;
@@ -141,6 +157,21 @@ public:
         CHECK_FALSE(result.ok);
         UNSCOPED_INFO(result.error);  // for the caller's check, which cannot print a QString
         return QString::fromStdString(result.error);
+    }
+    /// Send ``bytes`` of a file; ``answer`` gets the answer when it comes.
+    void send_part(const std::string& upload, std::uint64_t offset, std::string bytes,
+                   std::optional<CommandResult>& answer)
+    {
+        bridge_.receive_upload(upload, offset, std::move(bytes),
+                               [&answer](CommandResult result) { answer = std::move(result); });
+    }
+    /// The answer to ``bytes`` of a file.
+    [[nodiscard]] CommandResult part(const std::string& upload, std::uint64_t offset, std::string bytes)
+    {
+        std::optional<CommandResult> answer;
+        send_part(upload, offset, std::move(bytes), answer);
+        REQUIRE(seventhslide::test::wait_until([&] { return answer.has_value(); }));
+        return *answer;
     }
     [[nodiscard]] seventhslide::remote::PendingThumb thumb(
         const seventhslide::remote::ThumbRequest& r) const
@@ -2392,6 +2423,232 @@ TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
     read["name"] = "Wall";
     REQUIRE(fx.run(Command::WebPageUpdate, read));
     CHECK(fx.bridge.answer(Command::WebPageGet, {{"page", page}}) == read);
+}
+
+namespace {
+
+/// A picture's bytes, in ``format``.
+std::string picture_bytes(const char* format)
+{
+    QByteArray bytes;
+    QBuffer out(&bytes);
+    REQUIRE(seventhslide::test::solid_image({40, 30}, QColor(20, 120, 220), QImage::Format_RGB32)
+                .save(&out, format));
+    return bytes.toStdString();
+}
+
+/// Whether what is left of the uploads dropped goes, as it does off the GUI
+/// thread.
+bool staging_goes(const SessionFacade& facade)
+{
+    return seventhslide::test::wait_until([&facade] {
+        return std::ranges::none_of(seventhslide::db::k_media_kinds, [&facade](auto kind) {
+            return seventhslide::test::any_staging(facade, kind);
+        });
+    });
+}
+
+nlohmann::json progress(std::size_t received, const nlohmann::json& filename = nullptr)
+{
+    return {{"received", received}, {"filename", filename}};
+}
+
+}  // namespace
+
+TEST_CASE("Bridge: a file sent in parts is in the library as it was",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    SampleFixture fx;
+    const std::string png = picture_bytes("png");
+    REQUIRE(png.size() > 60);
+    const auto started = fx.bridge.answer(Command::UploadStart,
+                                          {{"kind", "images"}, {"name", "DCIM\\Camera/Beach day.PNG"},
+                                           {"bytes", png.size()}, {"folder", fx.uids.image_folder}});
+    const auto id = started.at("upload").get<std::string>();
+    CHECK(started.at("partBytes") == protocol::k_max_upload_part);
+
+    CHECK(fx.bridge.part(id, 0, png.substr(0, 50)).data == progress(50));
+    // Sent again, sent past a gap, or nothing sent: where to go on from.
+    CHECK(fx.bridge.part(id, 0, png.substr(0, 50)).data == progress(50));
+    CHECK(fx.bridge.part(id, 55, png.substr(55)).data == progress(50));
+    CHECK(fx.bridge.part(id, 50, "").data == progress(50));
+    CHECK(fx.bridge.part(id, 50, png.substr(50) + "x").code == ErrorCode::InvalidArgs);
+    CHECK(fx.bridge.part(id, 50, png.substr(50, 7)).data == progress(57));
+    const auto done = fx.bridge.part(id, 57, png.substr(57));
+    REQUIRE(done.ok);
+    const auto filename = done.data.at("filename").get<std::string>();
+    CHECK(done.data == progress(png.size(), filename));
+    // The answer was lost: it is given again, and the file is there once.
+    CHECK(fx.bridge.part(id, 57, png.substr(57)).data == done.data);
+    CHECK(fx.bridge.invoke(Command::UploadCancel, {{"upload", id}}).code == ErrorCode::NotFound);
+
+    CHECK(seventhslide::test::read_file(fx.facade.media_root() / "images" / filename) == png);
+    const auto rows = fx.bridge.library_page({.kind = "images", .folder = fx.uids.image_folder})["rows"];
+    CHECK(rows.size() == 3);
+    CHECK(row_where(rows, "filename", filename)["title"] == "Beach day.PNG");
+    CHECK(staging_goes(fx.facade));
+}
+
+TEST_CASE("Bridge: a file the library does not take is refused before any of it is sent",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    SampleFixture fx;
+    const auto start = [&fx](const char* kind, const char* name, const nlohmann::json& bytes) {
+        return fx.bridge.invoke(Command::UploadStart, {{"kind", kind}, {"name", name}, {"bytes", bytes}});
+    };
+    CHECK(start("images", "song.mp3", 10).error == "song.mp3: not a picture SeventhSlide can use");
+    CHECK(start("videos", "beach.jpg", 10).error == "beach.jpg: not a video SeventhSlide can use");
+    CHECK(start("audio", "beach", 10).error == "beach: not an audio file SeventhSlide can use");
+    CHECK(start("images", "Logo.SVG", 10).error
+          == "Logo.SVG: an SVG picture can only be imported on the computer itself");
+    CHECK(start("images", "DCIM/.jpg", 10).error == "The file needs a name before its extension.");
+    CHECK(start("images", "beach.jpg", 51 << 20).error == "beach.jpg: the file is larger than a library takes");
+    CHECK(start("videos", "film.mp4", 9'000'000'000).error == "film.mp4: the file is larger than a library takes");
+    for (const nlohmann::json& bytes : {nlohmann::json(0), nlohmann::json(-5), nlohmann::json(1.5)}) {
+        INFO(bytes.dump());
+        CHECK(start("images", "beach.jpg", bytes).code == ErrorCode::InvalidArgs);
+    }
+    CHECK(fx.bridge.refused(Command::UploadStart, {{"kind", "videos"}, {"name", "a.mp4"}, {"bytes", 10},
+                                                   {"folder", fx.uids.image_folder}})
+          == refusal::folder_gone());
+    fx.facade.set_read_only(true);
+    CHECK(start("images", "beach.jpg", 10).error == refusal::view_only().toStdString());
+    fx.facade.set_read_only(false);
+}
+
+TEST_CASE("Bridge: files that do not all fit on the disk are not all begun",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    SampleFixture fx;
+    const auto available = std::filesystem::space(fx.facade.media_root()).available;
+    const auto bytes = std::min<std::uintmax_t>(
+        available / 2, seventhslide::db::max_import_bytes(seventhslide::db::MediaKind::Video));
+    std::vector<std::string> ids;
+    for (std::uintmax_t i = 0; i < available / bytes + 2; ++i) {
+        ids.push_back(fx.bridge.answer(Command::UploadStart, {{"kind", "videos"}, {"name", "film.mp4"},
+                                                              {"bytes", bytes}})
+                          .at("upload"));
+    }
+    CHECK(fx.bridge.part(ids.front(), 0, "x").data == progress(1));
+    for (std::size_t i = 1; i + 1 < ids.size(); ++i) {
+        (void)fx.bridge.part(ids[i], 0, "x");
+    }
+    CHECK(fx.bridge.part(ids.back(), 0, "x").error == "film.mp4: there is not room enough on the disk");
+    CHECK(fx.bridge.part(ids.back(), 0, "x").code == ErrorCode::NotFound);
+}
+
+TEST_CASE("Bridge: what is sent as a picture and is not one stays out of the library",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    // An SVG shows any picture its text names, so its thumbnail would give a
+    // program every picture on the computer.
+    SampleFixture fx;
+    const auto pictures = fx.bridge.library_page({.kind = "images"});
+    for (const std::string& body :
+         {std::string(R"(<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>)"),
+          std::string("no picture at all")}) {
+        INFO(body);
+        const auto id = fx.bridge.answer(Command::UploadStart, {{"kind", "images"}, {"name", "beach.png"},
+                                                                {"bytes", body.size()}})
+                            .at("upload").get<std::string>();
+        CHECK(fx.bridge.part(id, 0, body).error == "beach.png: not a picture SeventhSlide can use");
+        CHECK(fx.bridge.part(id, 0, body).code == ErrorCode::NotFound);
+    }
+    CHECK(fx.bridge.library_page({.kind = "images"}) == pictures);
+    CHECK(staging_goes(fx.facade));
+}
+
+TEST_CASE("Bridge: a picture of each format the library has may be sent",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    SampleFixture fx;
+    // Qt writes no GIF.
+    std::vector<std::pair<std::string, std::string>> pictures{
+        {"dot.gif", std::string("GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0"
+                                "\0\x02\x02\x44\x01\0;", 35)}};
+    const auto written = QImageWriter::supportedImageFormats();
+    for (const char* format : {"png", "jpg", "jpeg", "bmp", "webp"}) {
+        if (written.contains(format)) {
+            pictures.emplace_back(std::string("beach.") + format, picture_bytes(format));
+        }
+    }
+    REQUIRE(pictures.size() >= 5);
+    for (const auto& [name, bytes] : pictures) {
+        INFO(name);
+        const auto id = fx.bridge.answer(Command::UploadStart,
+                                         {{"kind", "images"}, {"name", name}, {"bytes", bytes.size()}})
+                            .at("upload").get<std::string>();
+        const auto done = fx.bridge.part(id, 0, bytes);
+        INFO(done.error);
+        CHECK(done.ok);
+    }
+}
+
+TEST_CASE("Bridge: an upload given up, or whose library closed, is answered and leaves nothing",
+          "[app][remote][bridge][other-clients][uploads]")
+{
+    SampleFixture fx;
+    const auto start = [&fx] {
+        return fx.bridge.answer(Command::UploadStart, {{"kind", "audio"}, {"name", "a.mp3"}, {"bytes", 6}})
+            .at("upload").get<std::string>();
+    };
+    for (const bool closes : {false, true}) {
+        INFO(closes);
+        const auto id = start();
+        REQUIRE(fx.bridge.part(id, 0, "one").ok);
+        // While its next part is being written, and one more comes.
+        std::optional<CommandResult> written;
+        fx.bridge.send_part(id, 3, "two", written);
+        CHECK(fx.bridge.part(id, 3, "two").code == ErrorCode::Busy);
+        REQUIRE_FALSE(written);
+        if (closes) {
+            // The same library, opened again: what was sent is swept.
+            REQUIRE(fx.facade.open_database(fx.facade.media_root().parent_path() / "library.db"));
+        } else {
+            REQUIRE(fx.run(Command::UploadCancel, {{"upload", id}}));
+        }
+        REQUIRE(seventhslide::test::wait_until([&] { return written.has_value(); }));
+        CHECK(written->code == ErrorCode::NotFound);
+        CHECK(fx.bridge.part(id, 3, "two").code == ErrorCode::NotFound);
+        CHECK(staging_goes(fx.facade));
+    }
+
+    // A library that becomes view only takes no more.
+    const auto viewed = start();
+    fx.facade.set_read_only(true);
+    CHECK(fx.bridge.part(viewed, 0, "one").code == ErrorCode::NotFound);
+    fx.facade.set_read_only(false);
+
+    // One whose file is not as it was left does not go on.
+    const auto id = start();
+    REQUIRE(fx.bridge.part(id, 0, "one").ok);
+    for (const auto& file : std::filesystem::directory_iterator(fx.facade.media_root() / "audio")) {
+        if (seventhslide::library::is_staging_name(file.path().filename().string())) {
+            std::filesystem::resize_file(file.path(), 2);
+        }
+    }
+    CHECK(fx.bridge.part(id, 3, "two").code == ErrorCode::Failed);
+    CHECK(staging_goes(fx.facade));
+}
+
+TEST_CASE("Bridge: an upload sent nothing for long is forgotten", "[app][remote][bridge][uploads]")
+{
+    SampleFixture fx;
+    seventhslide::app::MediaUploads uploads(fx.facade);
+    const auto id = uploads.start(seventhslide::db::MediaKind::Audio, "a.mp3", 6, std::nullopt)
+                        .data.at("upload").get<std::string>();
+    const auto received = [&](std::uint64_t offset, const char* bytes) {
+        std::optional<CommandResult> answer;
+        uploads.receive(id, offset, bytes, [&](CommandResult result) { answer = std::move(result); });
+        REQUIRE(seventhslide::test::wait_until([&] { return answer.has_value(); }));
+        return *answer;
+    };
+    CHECK(received(0, "one").data == progress(3));
+    uploads.drop_idle();
+    CHECK(received(3, "").data == progress(3));
+    uploads.drop_idle(std::chrono::seconds(0));
+    CHECK(received(3, "two").code == ErrorCode::NotFound);
+    CHECK(staging_goes(fx.facade));
 }
 
 TEST_CASE("Bridge: a song item's own copy is read and changed, live or not",

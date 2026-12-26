@@ -8,10 +8,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::test {
@@ -78,6 +80,14 @@ public:
                                                                {"tag", q.tag},
                                                                {"limit", q.limit}}})}};
     }
+    void receive_upload(const std::string& upload, std::uint64_t offset, std::string bytes,
+                        std::function<void(remote::CommandResult)> answer) override
+    {
+        parts.push_back({upload, offset, std::move(bytes), std::move(answer)});
+        if (part_result) {
+            parts.back().answer(*part_result);
+        }
+    }
     [[nodiscard]] std::string glyph_sprite() const override
     {
         return R"(<svg><defs><symbol id="ic-song"></symbol></defs></svg>)";
@@ -94,6 +104,16 @@ public:
     int tick = 0;
     std::function<remote::PendingThumb(const remote::ThumbRequest&)> thumbs;
     mutable int thumb_renders = 0;
+    /// The parts of files sent, and what each is answered at once; none
+    /// leaves them waiting, for the test to answer.
+    struct Part {
+        std::string upload;
+        std::uint64_t offset;
+        std::string bytes;
+        std::function<void(remote::CommandResult)> answer;
+    };
+    std::vector<Part> parts;
+    std::optional<remote::CommandResult> part_result = remote::CommandResult::good({{"received", 1}});
     /// The library and every command fail, as with a database locked.
     bool throws = false;
     /// Every command is answered no.

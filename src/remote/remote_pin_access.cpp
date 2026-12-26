@@ -131,10 +131,10 @@ const std::vector<Section>& sections_of(const Access& access)
     return access.kind == Access::Kind::Remote ? pin_access().sections : none;
 }
 
-std::string route_refusal(const Access& access, std::string_view route)
+std::string route_refusal(const Access& access, std::string_view route, protocol::Scope scope)
 {
     if (access.token) {
-        return scope_refusal(access.token->scopes, protocol::Scope::Read);
+        return scope_refusal(access.token->scopes, scope);
     }
     if (access.kind != Access::Kind::Remote) {
         return k_needs_token;

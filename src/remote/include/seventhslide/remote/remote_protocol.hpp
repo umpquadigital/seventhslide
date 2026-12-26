@@ -32,6 +32,9 @@ inline constexpr int k_api_version = 1;
 /// long song's lyrics, or for the uid of every item of a long service.
 inline constexpr std::size_t k_max_client_message = std::size_t{64} * 1024;
 
+/// The most of a file one request may send (``upload.start``).
+inline constexpr std::size_t k_max_upload_part = std::size_t{1024} * 1024;
+
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
 /// duration). A record is named by its uid, a ``String``.
 enum class ArgType {

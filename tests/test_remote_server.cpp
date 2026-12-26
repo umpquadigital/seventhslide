@@ -656,6 +656,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
         int status;           // for a device not signed in
         bool post = false;
         const char* body = "{}";  // posted
+        const char* scope = nullptr;  // a token needs, beside read
     };
     // A route answers 401 only from its own check of the sign-in; a URL that
     // matched no route would answer 404, so a 401 also proves the row's URL
@@ -670,6 +671,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
         {"/api/v1/state/<arg>", "/api/v1/state/show", 401},
         {"/api/v1/commands/<arg>", "/api/v1/commands/bible.resolve", 401, true,
          R"({"bible":"0b1e","reference":"John 3:16"})"},
+        {"/api/v1/uploads/<arg>", "/api/v1/uploads/0b1e?offset=0", 401, true, "GIF89a", "library"},
         {"/api/v1/library/<arg>", "/api/v1/library/songs", 401},
         {"/api/v1/thumbs/output/<arg>", "/api/v1/thumbs/output/main?slide=0", 401},
         {"/api/v1/thumbs/media/<arg>/<arg>", "/api/v1/thumbs/media/images/a.png", 401},
@@ -711,9 +713,11 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
 
     // Signed in, the web remote uses what its client uses and nothing else,
     // and still only from the server's own page. A program's token, even
-    // one that may only read, reads every route, from anywhere.
+    // one that may only read, reads every route, from anywhere; one that
+    // changes the library needs its scope.
     const QByteArray cookie = sign_in(fx, QStringLiteral("4321"));
     const QByteArray reader = fx.make_token({});
+    const QByteArray editor = fx.make_token({"library"});
     const auto& pin_reads = pin_access().reads;
     for (const Route& route : routes) {
         if (route.url == nullptr) {
@@ -734,9 +738,13 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
             CHECK(remote.json().at("code") == "forbidden");
         }
         CHECK(ask(route, {{"Cookie", cookie}, {"Host", "evil.example"}}).status == 403);
+        if (route.scope != nullptr) {
+            CHECK(ask(route, bearer(reader)).status == 403);
+        }
+        const QByteArray token = "Bearer " + (route.scope != nullptr ? editor : reader);
         for (const Headers& headers :
-             {bearer(reader), Headers{{"Authorization", "Bearer " + reader}, {"Host", "evil.example"}},
-              Headers{{"Authorization", "Bearer " + reader}, {"Origin", "http://evil.example"}}}) {
+             {Headers{{"Authorization", token}}, Headers{{"Authorization", token}, {"Host", "evil.example"}},
+              Headers{{"Authorization", token}, {"Origin", "http://evil.example"}}}) {
             const Answer program = ask(route, headers);
             CHECK(program.status != 0);
             CHECK(program.status != 401);
@@ -2245,6 +2253,78 @@ TEST_CASE("RemoteServer: a program's token reads and runs from any page, by any 
     const Answer sign_in_too = post(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", bearer(other));
     CHECK(sign_in_too.status == 403);
     CHECK(sign_in_too.json().at("code") == "forbidden");
+}
+
+TEST_CASE("RemoteServer: a part of a file reaches the bridge as it was sent", "[remote][uploads]")
+{
+    Listening fx;
+    const Headers editor = bearer(fx.make_token({"library"}));
+    const auto send = [&](const QString& query, const QByteArray& part) {
+        return post(fx.base() + "/api/v1/uploads/0b1e" + query, part, editor);
+    };
+    // The largest part, of every byte there is.
+    QByteArray part(static_cast<qsizetype>(protocol::k_max_upload_part), '\0');
+    for (qsizetype i = 0; i < part.size(); ++i) {
+        part[i] = static_cast<char>(i * 31 % 256);
+    }
+    fx.bridge.part_result = CommandResult::good({{"received", 6000000000}, {"filename", nullptr}});
+    // Past what 32 bits hold.
+    const Answer taken = send("?offset=5000000000", part);
+    CHECK(taken.status == 200);
+    CHECK(taken.json() == nlohmann::json{{"received", 6000000000}, {"filename", nullptr}});
+    REQUIRE(fx.bridge.parts.size() == 1);
+    CHECK(fx.bridge.parts[0].upload == "0b1e");
+    CHECK(fx.bridge.parts[0].offset == 5000000000);
+    CHECK(fx.bridge.parts[0].bytes == part.toStdString());
+
+    // One byte more is too much, and an offset is a whole number.
+    CHECK(send("?offset=0", part + 'x').json().at("code") == "too_large");
+    for (const char* query : {"", "?offset=", "?offset=-1", "?offset=1.5", "?offset=x",
+                              "?offset=99999999999999999999"}) {
+        INFO(query);
+        const Answer refused = send(QString::fromLatin1(query), "x");
+        CHECK(refused.status == 400);
+        CHECK(refused.json().at("code") == "invalid_args");
+    }
+    CHECK(fx.bridge.parts.size() == 1);
+
+    // What the bridge says no to is told as a command's error is.
+    fx.bridge.part_result = CommandResult::fail("No such upload.", ErrorCode::NotFound);
+    const Answer gone = send("?offset=0", "x");
+    CHECK(gone.status == 404);
+    CHECK(gone.json() == nlohmann::json{{"code", "not_found"}, {"error", "No such upload."}});
+    fx.bridge.part_result = CommandResult::fail("Still writing.", ErrorCode::Busy);
+    const Answer busy = send("?offset=0", "x");
+    CHECK(busy.status == 503);
+    CHECK(busy.headers.value("retry-after") == "1");
+}
+
+TEST_CASE("RemoteServer: a part answered after the server stopped answers no one", "[remote][uploads]")
+{
+    Listening fx;
+    fx.bridge.part_result.reset();
+    const auto begin = [&](QNetworkAccessManager& nam) {
+        nam.post(with_headers(QNetworkRequest{QUrl(fx.base() + "/api/v1/uploads/0b1e?offset=0")},
+                              bearer(fx.make_token({"library"}))),
+                 QByteArray("x"));
+    };
+    {
+        QNetworkAccessManager nam;
+        begin(nam);
+        REQUIRE(wait_until([&] { return fx.bridge.parts.size() == 1; }));
+        fx.server.stop();
+        fx.bridge.parts[0].answer(CommandResult::good());
+    }
+    // One whose client left meanwhile is answered all the same.
+    REQUIRE(fx.listen());
+    {
+        QNetworkAccessManager nam;
+        begin(nam);
+        REQUIRE(wait_until([&] { return fx.bridge.parts.size() == 2; }));
+    }
+    CHECK(get(fx.base() + "/api/v1/hello").status == 200);
+    fx.bridge.parts[1].answer(CommandResult::good());
+    CHECK(get(fx.base() + "/api/v1/hello").status == 200);
 }
 
 TEST_CASE("RemoteServer: a browser may ask before it sends a program's request", "[remote][tokens]")

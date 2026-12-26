@@ -65,6 +65,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     session_facade_freeform_convert.cpp
     media_arrivals.cpp
     media_importer.cpp
+    media_uploads.cpp
     media_controller.cpp
     font_store.cpp
     font_controller.cpp

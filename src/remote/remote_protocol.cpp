@@ -278,6 +278,18 @@ std::vector<CommandSpec> build_table()
         {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
          "Delete a web page from the library."},
 
+        // ---- files sent to the library (POST /api/v1/uploads/<upload>) ----
+        {C::UploadStart, "upload.start",
+         {{"kind", A::String, true, "The library list it is for.", {"images", "videos", "audio"}},
+          {"name", A::String, true,
+           "The file's name, with its extension. The library shows it without that, as the title."},
+          {"bytes", A::Number, true, "The file's size, in bytes: a whole number."},
+          {"folder", A::String, false, "The folder's id. Without it, the top level."}},
+         Scope::Library, "Start sending a picture, video or sound to the library."},
+        {C::UploadCancel, "upload.cancel",
+         {{"upload", A::String, true, "The upload's id."}}, Scope::Library,
+         "Stop sending a file, and drop what was sent of it."},
+
         // ---- services ----
         {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service."},
         {C::ServiceClose, "service.close", {}, Scope::Control, "Close the open service."},
