@@ -35,17 +35,19 @@ namespace th = seventhslide::test;
 namespace {
 
 /// The theme draft of ``style``, whose flat body keys (when it has no element
-/// model) describe the design. ``args`` are the parameters after the measurer.
-template <typename... Args>
+/// model) describe the design: a gallery card's, or with ``stage`` the
+/// designer's, which leaves out the element ``typing`` names.
 [[nodiscard]] seventhslide::scene::SceneFrame draft_frame(const nlohmann::json& style,
                                                           std::string_view context,
-                                                          Args&&... args)
+                                                          bool stage = false,
+                                                          std::string_view typing = {})
 {
     const auto ctx = draft_context_from_string(context);
     REQUIRE(ctx.has_value());
     ApproxTextMeasurer measurer;
-    return seventhslide::scene::build_theme_draft_frame(th::flat_style(style), *ctx, measurer,
-                                                        std::forward<Args>(args)...);
+    return seventhslide::scene::build_theme_draft_frame(
+        th::flat_style(style), *ctx, measurer, seventhslide::geom::k_reference_canvas.width,
+        seventhslide::geom::k_reference_canvas.height, "preview", stage, typing);
 }
 
 using seventhslide::test::element_text;
@@ -63,12 +65,9 @@ using seventhslide::test::element_text;
 /// True when the frame carries a clock object (one per design context).
 [[nodiscard]] bool has_clock(const seventhslide::scene::SceneFrame& frame)
 {
-    for (const auto& so : frame.objects) {
-        if (so.object && so.object->type == seventhslide::canvas::ObjectType::Clock) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(frame.objects, [](const auto& so) {
+        return so.object && so.object->type == seventhslide::canvas::ObjectType::Clock;
+    });
 }
 
 /// A new ``type`` element, at 100,100 and 200 x 100.
@@ -98,13 +97,9 @@ using seventhslide::test::element_text;
         th::add_element(set.at(ctx), el);
     }
     for (const auto ctx : seventhslide::theme::k_element_contexts) {
-        auto& list = set.at(ctx);
-        list.erase(std::remove_if(list.begin(), list.end(),
-                                  [&drop](const seventhslide::theme::Element& el) {
-                                      return std::find(drop.begin(), drop.end(), el.object.id)
-                                             != drop.end();
-                                  }),
-                   list.end());
+        std::erase_if(set.at(ctx), [&drop](const seventhslide::theme::Element& el) {
+            return std::ranges::find(drop, el.object.id) != drop.end();
+        });
     }
     style[std::string(seventhslide::theme::k_elements_key)] = set.to_json();
     return style;
@@ -143,9 +138,10 @@ TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview
         {"background_type", "color"},
         {"background_color", "#112233"},
     };
-    const auto frame = draft_frame(
-        designed(style, {{ElementContext::Song, th::indicator_element()}}), "song",
-        1280, 720);
+    ApproxTextMeasurer measurer;
+    const auto frame = seventhslide::scene::build_theme_draft_frame(
+        designed(style, {{ElementContext::Song, th::indicator_element()}}),
+        seventhslide::scene::DraftContext::Song, measurer, 1280, 720);
     REQUIRE(frame.mode == SceneMode::Song);
     REQUIRE(frame.canvas_width == 1280);
     REQUIRE(frame.canvas_height == 720);
@@ -243,20 +239,10 @@ TEST_CASE("theme draft song wraps and fits", "[theme][draft_preview]")
     };
     const std::vector<std::string> no_notice{"te_copyright", "te_title_copyright"};
 
-    const auto wide = draft_frame(
-        designed({{"box_x", 0},
-                  {"box_y", 0},
-                  {"width_px", 2000},
-                  {"height_px", 800},
-                  {"font_size", 40},
-                  {"font_family", "Helvetica"},
-                  {"background_type", "color"},
-                  {"follow_lines", 0},
-                  {"fluid_slides", true}},
-                 {}, no_notice),
-        "song");
-
     const auto narrow = draft_frame(designed(style, {}, no_notice), "song");
+    style["width_px"] = 2000;
+    style["height_px"] = 800;
+    const auto wide = draft_frame(designed(style, {}, no_notice), "song");
 
     REQUIRE(wide.text.has_value());
     REQUIRE(narrow.text.has_value());
@@ -277,8 +263,10 @@ TEST_CASE("theme draft bg keeps transparent surface", "[theme][draft_preview]")
     REQUIRE(frame.mode == SceneMode::Empty);
     REQUIRE_FALSE(frame.text.has_value());
     REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Transparent);
-    // The clock is a text-theme element; a background theme has no design.
+    // The clock is a text-theme element; a background theme has no design, on
+    // a card or on the designer stage.
     REQUIRE_FALSE(has_clock(frame));
+    REQUIRE_FALSE(has_clock(draft_frame(style, "bg", true)));
 }
 
 TEST_CASE("theme draft clock follows the edited context", "[theme][draft_preview]")
@@ -299,9 +287,7 @@ TEST_CASE("theme draft clock follows the edited context", "[theme][draft_preview
 
     // The designer stage rasters every element, so the clock is there too - it
     // is what the audience will see.
-    const auto designer = draft_frame(
-        style, "song", 1920, 1080, "preview", true);
-    REQUIRE(has_clock(designer));
+    REQUIRE(has_clock(draft_frame(style, "song", true)));
 }
 
 TEST_CASE("theme draft text without surface keys is transparent", "[theme][draft_preview]")
@@ -389,8 +375,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
 
     // The designer paints every element too - only the box it is typing into is
     // left out, so the QML caret is not drawn over its own painted copy.
-    const auto designer_song = draft_frame(
-        song, "song", 1920, 1080, "preview", true, "te_copyright");
+    const auto designer_song = draft_frame(song, "song", true, "te_copyright");
     REQUIRE(element_text(designer_song, "te_copyright").empty());
     REQUIRE_FALSE(element_text(designer_song, "te_indicator").empty());
     REQUIRE(designer_song.text.has_value());
@@ -401,8 +386,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     };
     const auto gallery_bible = draft_frame(bible, "bible");
     REQUIRE(element_text(gallery_bible, "te_bible_ref") == "Revelation 14:6-7\nNKJV");
-    const auto designer_bible = draft_frame(
-        bible, "bible", 1920, 1080, "preview", true, "te_bible_ref");
+    const auto designer_bible = draft_frame(bible, "bible", true, "te_bible_ref");
     REQUIRE(element_text(designer_bible, "te_bible_ref").empty());
     REQUIRE(designer_bible.text.has_value());
 
@@ -414,20 +398,9 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     REQUIRE(gallery_video.video.has_value());
     REQUIRE(gallery_video.video->area.width == 1920);
     REQUIRE(gallery_video.video->area.height == 1080);
-    const auto designer_video = draft_frame(
-        {{"font_size", 36}}, "video", 1920, 1080, "preview", true);
+    const auto designer_video = draft_frame({{"font_size", 36}}, "video", true);
     REQUIRE(designer_video.media_stand_in == gallery_video.media_stand_in);
     REQUIRE_FALSE(designer_video.text.has_value());
-
-    // The clock is a text-theme element: a bg preview is the fill alone in both
-    // the gallery (Freeform's canvas backdrop) and the designer stage.
-    const auto bg = designed({{"background_type", "color"}},
-                             {{ElementContext::Song, th::clock_element("te_clock")}});
-    const auto gallery_bg = draft_frame(bg, "bg");
-    REQUIRE_FALSE(has_clock(gallery_bg));
-    const auto designer_bg = draft_frame(
-        bg, "bg", 1920, 1080, "preview", true);
-    REQUIRE_FALSE(has_clock(designer_bg));
 }
 
 TEST_CASE("A drag splits the designer draft around the elements it moves",
@@ -439,7 +412,7 @@ TEST_CASE("A drag splits the designer draft around the elements it moves",
                                 {"background_type", "color"},
                                 {"background_color", "#102030"}},
                                {{ElementContext::Song, th::indicator_element()}});
-    const auto frame = draft_frame(song, "song", 1920, 1080, "preview", true);
+    const auto frame = draft_frame(song, "song", true);
     const auto elements = seventhslide::theme::ElementSet::from_json(
                               song.at(std::string(seventhslide::theme::k_elements_key)))
                               .song;
@@ -640,7 +613,7 @@ TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
     };
     for (const auto& each : cases) {
         INFO(each.context);
-        const auto frame = draft_frame(style, each.context, 1920, 1080, "preview", true);
+        const auto frame = draft_frame(style, each.context, true);
         CHECK(frame.mode == each.mode);
         CHECK(seventhslide::scene::paints_media(frame));
         CHECK_FALSE(frame.text.has_value());
@@ -728,8 +701,7 @@ TEST_CASE("On the designer stage tokens show as written", "[theme][draft_preview
     text.object.id = "te_tokens";
     text.object.text = "{song-title}\n{-tune:Hymnal}";
     const auto style = designed({{"font_size", 36}}, {{ElementContext::Song, text}});
-    CHECK(element_text(draft_frame(style, "song", 1920, 1080, "preview", true),
-                       "te_tokens")
+    CHECK(element_text(draft_frame(style, "song", true), "te_tokens")
           == "{song-title}\n{-tune:Hymnal}");
     // A card fills them from the sample, which is in no songbook.
     CHECK(element_text(draft_frame(style, "song"), "te_tokens") == "We Have This Hope");
@@ -745,7 +717,7 @@ TEST_CASE("A theme's card has the elements that show for its sample", "[theme][d
     hidden.conditions = {.list = {{}}};
     const auto style = designed({{"font_size", 36}},
                                 {{ElementContext::Song, later}, {ElementContext::Song, hidden}});
-    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", true);
+    const auto stage = draft_frame(style, "song", true);
     CHECK(element_text(stage, "te_later") == "Later");
     CHECK(element_text(stage, "te_hidden") == "Hidden");
     const auto card = draft_frame(style, "song");
@@ -759,7 +731,7 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
     auto pick = element_of(seventhslide::freeform::ObjectType::Image, "te_pick", 25);
     pick.object.rotation = 15;
     auto style = designed({{"font_size", 36}}, {{ElementContext::Song, pick}});
-    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", true);
+    const auto stage = draft_frame(style, "song", true);
     const auto it = std::ranges::find(stage.objects, std::string("te_pick"),
                                       &seventhslide::scene::SceneObject::id);
     REQUIRE(it != stage.objects.end());
