@@ -103,31 +103,17 @@ SceneFrame shape_and_text(int shape_z, int text_z)
 {
     auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
 
-    SceneObject shape;
-    shape.id = "shape";
-    shape.z = shape_z;
-    shape.object = shape_box(0, 0, 200, 100, "#ff0000");
-
-    seventhslide::layout::OverlayBox box;
-    box.x = 0;
-    box.y = 0;
-    box.w = 200;
-    box.h = 100;
-    box.font_family = "Liberation Sans";
-    box.font_size = 60;
-    box.font_color = "#0000ff";
-    box.text_align = "center";
-    box.vertical_align = "middle";
+    seventhslide::layout::OverlayBox box{{0, 0, 200, 100},
+                                         {.font_family = "Liberation Sans",
+                                          .font_size = 60,
+                                          .font_color = "#0000ff",
+                                          .text_align = "center",
+                                          .vertical_align = "middle"}};
     box.id = "text";
-    seventhslide::model::TextSpan line;
-    line.text = "HELLO";
-    box.lines.push_back({std::move(line)});
+    box.lines.push_back({seventhslide::model::TextSpan{"HELLO", {}}});
 
-    SceneObject text;
-    text.id = "text";
-    text.z = text_z;
-    text.text = std::move(box);
-
+    SceneObject shape{.z = shape_z, .id = "shape", .object = shape_box(0, 0, 200, 100, "#ff0000")};
+    SceneObject text{.z = text_z, .id = "text", .text = std::move(box)};
     frame.objects = {std::move(shape), std::move(text)};
     return frame;
 }
@@ -196,13 +182,12 @@ TEST_CASE("paint_image_media contain into area", "[render]")
     OnePicture file("red.png", solid_image({40, 20}, QColor(255, 0, 0)));
 
     auto frame = plain_frame(SceneMode::Image, 200, 100, "#000000");
-    SceneImageMedia media;
-    media.url = "/static/images/red.png";
-    media.index = 0;
-    media.count = 1;
-    media.area = {.enabled = true, .x = 0, .y = 0, .width = 100, .height = 100};
-    media.fit = "contain";
-    frame.image = media;
+    frame.image = SceneImageMedia{
+        .url = "/static/images/red.png",
+        .index = 0,
+        .count = 1,
+        .area = {.enabled = true, .x = 0, .y = 0, .width = 100, .height = 100},
+        .fit = "contain"};
 
     // Green underneath must not show through the letterbox.
     QImage out = solid_image({200, 100}, QColor(0, 255, 0));
@@ -243,9 +228,8 @@ TEST_CASE("a frame's shapes and images are filled", "[render][freeform]")
     auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
 
     SceneObject shape{.z = 0, .object = shape_box(10, 10, 40, 40, "#ff0000")};
-    SceneObject image;
-    image.z = 1;
-    image.object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill");
+    SceneObject image{
+        .z = 1, .object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill")};
     frame.objects = {std::move(shape), std::move(image)};
     REQUIRE_FALSE(file.cache.get(*seventhslide::canvas::object_media_url(*frame.objects[1].object)).isNull());
 
@@ -311,9 +295,9 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
     OnePicture file("halves.png", halves({40, 20}, QColor(255, 0, 0), QColor(0, 255, 0)));
 
     auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
-    SceneObject picture;
-    picture.id = "p";
-    picture.object = image_box(20, 20, 80, 40, "halves.png", "/static/images/halves.png", "fill");
+    const SceneObject picture{
+        .id = "p",
+        .object = image_box(20, 20, 80, 40, "halves.png", "/static/images/halves.png", "fill")};
     frame.objects = {picture};
     REQUIRE_FALSE(file.cache.get("/static/images/halves.png").isNull());
     const auto render = [&] {
@@ -426,24 +410,20 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
         shown.mode = mode;
         return media_area_rect(shown);
     };
-    SceneFrame frame;
-    frame.canvas_width = 1280;
-    frame.canvas_height = 720;
+    SceneFrame frame{.canvas_width = 1280, .canvas_height = 720};
     // No media at all: no area.
     CHECK(area_as(frame, SceneMode::Image) == QRectF());
     CHECK(area_as(frame, SceneMode::Video) == QRectF());
 
-    SceneImageMedia image;
-    image.area = {.enabled = true, .x = 10, .y = 20, .width = -5, .height = 30};
-    frame.image = image;
+    frame.image = SceneImageMedia{
+        .area = {.enabled = true, .x = 10, .y = 20, .width = -5, .height = 30}};
     CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 30));
     frame.image->area.width = 0;
     frame.image->area.height = 0;
     CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 720));
 
-    seventhslide::scene::SceneVideoMedia video;
-    video.area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1};
-    frame.video = video;
+    frame.video = seventhslide::scene::SceneVideoMedia{
+        .area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1}};
     CHECK(area_as(frame, SceneMode::Video) == QRectF(3, 4, 640, 720));
     frame.video->area = {.enabled = true, .x = 5, .y = 10, .width = 0, .height = 0};
     CHECK(area_as(frame, SceneMode::Video) == QRectF(5, 10, 1280, 720));

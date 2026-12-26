@@ -207,12 +207,11 @@ TEST_CASE("A shadow falls at its angle on the slide, whatever the body's turn",
           "[render][effects][shadow]")
 {
     seventhslide::test::ensure_qt_application();
-    Effects fx;
-    fx.shadow.on = true;
-    fx.shadow.color = "#ff0000";
-    fx.shadow.blur = 0;
-    fx.shadow.distance = 20;
-    fx.shadow.angle = 0;  // to the right
+    Effects fx{.shadow = {.on = true,
+                          .color = "#ff0000",
+                          .blur = 0,
+                          .distance = 20,
+                          .angle = 0}};  // to the right
 
     const QImage right = painted(fx);
     CHECK(is_white(right.pixel(100, 100)));
@@ -239,19 +238,13 @@ TEST_CASE("A shadow falls at its angle on the slide, whatever the body's turn",
 TEST_CASE("A glow surrounds the body and a soft edge fades it", "[render][effects][glow]")
 {
     seventhslide::test::ensure_qt_application();
-    Effects fx;
-    fx.glow.on = true;
-    fx.glow.color = "#00ff00";
-    fx.glow.size = 10;
-    const QImage glow = painted(fx);
+    const QImage glow = painted({.glow = {.on = true, .color = "#00ff00", .size = 10}});
     CHECK(is_white(glow.pixel(100, 100)));
     CHECK(is_green(glow.pixel(144, 100)));
     CHECK(is_green(glow.pixel(100, 56)));
     CHECK(is_black(glow.pixel(185, 100)));
 
-    Effects soft;
-    soft.soft_edge = 10;
-    const QImage faded = painted(soft);
+    const QImage faded = painted({.soft_edge = 10});
     CHECK(is_white(faded.pixel(100, 100)));
     CHECK(qRed(faded.pixel(62, 100)) < 128);
     CHECK(qRed(faded.pixel(62, 100)) < qRed(faded.pixel(70, 100)));
@@ -302,9 +295,7 @@ TEST_CASE("The effects' reach says how far past the box they paint", "[render][e
     fx.glow.size = 20;
     CHECK(seventhslide::canvas::effects_reach(fx) == 40.0);
     // A soft edge fades inward: no reach of its own.
-    Effects soft;
-    soft.soft_edge = 30;
-    CHECK(seventhslide::canvas::effects_reach(soft) == 0.0);
+    CHECK(seventhslide::canvas::effects_reach({.soft_edge = 30}) == 0.0);
 }
 
 TEST_CASE("A picture shrunk for a preview keeps its shape and never grows", "[render][picture]")
@@ -329,14 +320,9 @@ using seventhslide::render::SceneResources;
 /// A shadow, a glow and a soft edge.
 Effects every_effect()
 {
-    Effects effects;
-    effects.shadow.on = true;
-    effects.shadow.blur = 10;
-    effects.shadow.distance = 14;
-    effects.glow.on = true;
-    effects.glow.size = 12;
-    effects.soft_edge = 8;
-    return effects;
+    return {.shadow = {.on = true, .blur = 10, .distance = 14},
+            .glow = {.on = true, .size = 12},
+            .soft_edge = 8};
 }
 
 /// A slide with nothing on it but a video with ``effects``.
@@ -499,10 +485,7 @@ TEST_CASE("A video that moves, by its build or with its slide, keeps no effects"
         }
     };
     const auto build = [&](seventhslide::canvas::AnimationEffect effect) {
-        sc::SceneBuild one;
-        one.effect = effect;
-        one.duration_ms = 400;
-        to.objects.front().builds.assign(1, one);
+        to.objects.front().builds = {sc::SceneBuild{.effect = effect, .duration_ms = 400}};
     };
     to.objects.front().id = "video";
     {
@@ -544,9 +527,7 @@ TEST_CASE("Kept effects go once unused, and what is over their budget is not kep
           "[render][effects]")
 {
     seventhslide::test::ensure_qt_application();
-    EffectsLook look;
-    look.shadow = QColor(0, 0, 0, 128);
-    look.shadow_blur = 4;
+    const EffectsLook look{.shadow = QColor(0, 0, 0, 128), .shadow_blur = 4};
     const QImage small = coverage_of(square(64, 20));
     const QImage other = coverage_of(square(64, 30));
 
@@ -595,12 +576,10 @@ TEST_CASE("A soft edge under half a pixel leaves a see-through body as it is",
           "[render][effects]")
 {
     seventhslide::test::ensure_qt_application();
-    Effects effects;
-    effects.soft_edge = 0.45;
     EffectsCache kept;
     QImage target = solid_image({40, 40}, Qt::black);
     QPainter p(&target);
-    paint_with_effects(p, effects, QRectF(10, 10, 20, 20),
+    paint_with_effects(p, {.soft_edge = 0.45}, QRectF(10, 10, 20, 20),
                        [](QPainter& q) {
                            q.fillRect(QRectF(10, 10, 20, 20), QColor(255, 255, 255, 128));
                        },

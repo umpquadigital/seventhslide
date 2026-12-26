@@ -77,10 +77,7 @@ StackKeys stack(std::string id, SideKeys live, SideKeys cued = {})
 
 ShowKeys show_keys(std::vector<StackKeys> stacks, std::vector<OutputKeys> outputs = {})
 {
-    ShowKeys keys;
-    keys.stacks = std::move(stacks);
-    keys.outputs = std::move(outputs);
-    return keys;
+    return {.stacks = std::move(stacks), .outputs = std::move(outputs)};
 }
 
 /// ``event`` in a few words: its name, then what it is about.
