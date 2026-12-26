@@ -55,7 +55,6 @@ Item {
                 Glyph {
                     visible: pane.iconSource.length > 0
                     side: 14
-                    Layout.alignment: Qt.AlignVCenter
                     source: pane.iconSource
                 }
                 Text {
@@ -69,7 +68,6 @@ Item {
                 }
                 Row {
                     id: toolRow
-                    Layout.alignment: Qt.AlignVCenter
                     spacing: 6
                 }
             }

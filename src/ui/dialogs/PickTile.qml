@@ -40,7 +40,6 @@ Rectangle {
         }
         Column {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
             spacing: 1
             Text {
                 width: parent.width

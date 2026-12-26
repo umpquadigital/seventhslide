@@ -391,7 +391,6 @@ Rectangle {
         radius: Style.radius
         opacity: 0.92
         color: Style.cardTopbar
-        border.width: 1
         border.color: Style.accent
 
         Text {

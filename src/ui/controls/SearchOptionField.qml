@@ -115,7 +115,6 @@ DropdownField {
             color: Style.text
             font.pixelSize: field.fontSize
             selectionColor: Style.accent
-            selectByMouse: true
             clip: true
             Accessible.name: field.searchName
             onTextEdited: field.search = input.text

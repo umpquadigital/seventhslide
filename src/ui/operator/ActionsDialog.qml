@@ -108,14 +108,12 @@ AppDialog {
         AppButton {
             objectName: "actionDelete"
             hint: qsTr("Delete")
-            size: "control"
             icon: "trash"
             enabled: root.picked >= 0
             onClicked: root.removePicked()
         }
         AppButton {
             objectName: "actionNew"
-            size: "control"
             primary: true
             label: qsTr("New")
             icon: "plus"

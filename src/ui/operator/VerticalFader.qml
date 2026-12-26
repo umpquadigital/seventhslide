@@ -12,8 +12,6 @@ Item {
     id: fader
 
     property real position: 0
-    /// One wheel notch.
-    property real step: 0.02
     /// What it lets through is held back (Mute): the groove is lit grey.
     property bool dimmed: false
     /// The wheel steps it. Off, the wheel scrolls the list it stands in.
@@ -112,8 +110,9 @@ Item {
             // the fader as a scroll wheel rolled up does.
             const dy = wheel.inverted ? -wheel.angleDelta.y : wheel.angleDelta.y
             const notches = dy / 120
+            // A notch is a fiftieth of the travel.
             if (notches !== 0)
-                fader.ask(fader.position + notches * fader.step)
+                fader.ask(fader.position + notches * 0.02)
         }
     }
 }
