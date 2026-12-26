@@ -4,7 +4,6 @@
 // stack remember it: by its kind and its name, not by anything that lasts
 // only while it is on. A camera that is off when the service is built shows
 // as soon as it is on.
-// Plain C++20 (no Qt).
 
 #include <nlohmann/json_fwd.hpp>
 

@@ -7,8 +7,6 @@
 // chunks and asks the caller after each one. On Linux the bytes move inside the
 // kernel (copy_file_range), so it is as fast as copy_file. On macOS a copy
 // within one APFS volume is a clone (clonefile), done at once.
-//
-// Plain C++20 (no Qt).
 
 #include <cstdint>
 #include <filesystem>

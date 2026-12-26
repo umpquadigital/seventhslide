@@ -1,7 +1,7 @@
 #pragma once
 
 // Even / balanced wrap: post-group top-heavy evening within slide slack.
-// Seam: plain C++20 (no Qt). Does not move lines between slides.
+// Does not move lines between slides.
 
 #include "seventhslide/build/song_layout.hpp"
 #include "seventhslide/layout/word_wrap.hpp"

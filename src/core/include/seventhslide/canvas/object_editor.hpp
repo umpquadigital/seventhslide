@@ -36,8 +36,6 @@
 // another).
 //
 // Lists are kept back-to-front by ``z`` (object_list.hpp).
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/canvas/edit_history.hpp"
 #include "seventhslide/canvas/edit_result.hpp"

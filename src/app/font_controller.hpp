@@ -15,7 +15,7 @@
 // Files being added are read, checked and written on a worker: a collection can
 // be large. Only putting them in the library is on the GUI thread.
 //
-// Seam: Qt Core, over db/ and fonts/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "font_store.hpp"
 

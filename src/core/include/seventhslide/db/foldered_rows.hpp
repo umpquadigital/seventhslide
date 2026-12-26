@@ -11,8 +11,6 @@
 //
 // Image, video and audio folders are not like this: they list files by name,
 // and one file can be in several folders (``MediaRepository``).
-//
-// Qt SQL seam.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/folder_tree.hpp"

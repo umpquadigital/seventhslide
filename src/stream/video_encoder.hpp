@@ -13,7 +13,6 @@
 // give is not the one asked for, the crop is written into the stream again
 // (FFmpeg's h264_metadata / hevc_metadata).
 // Private to the stream module.
-// Seam: FFmpeg.
 
 #include <seventhslide/audio/ffmpeg.hpp>
 #include <seventhslide/util/frame_ratio.hpp>

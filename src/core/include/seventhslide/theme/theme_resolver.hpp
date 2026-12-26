@@ -4,7 +4,6 @@
 // (or song's), the service's or the output's category default, each for the
 // category the content takes it from, tried in the operator's theme priority
 // order.
-// Seam: plain C++20.
 
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/output_config.hpp"

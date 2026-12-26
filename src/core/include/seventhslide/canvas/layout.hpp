@@ -3,7 +3,7 @@
 // Selection-set geometry: bounds, marquee, align, distribute, flip.
 //
 // One implementation for the Freeform editor and the text-theme designer.
-// Coordinates are canvas (design) pixels. Seam: plain C++20 (no Qt).
+// Coordinates are canvas (design) pixels.
 
 #include "seventhslide/canvas/interact.hpp"
 #include "seventhslide/geom/canvas.hpp"

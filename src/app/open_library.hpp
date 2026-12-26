@@ -12,7 +12,7 @@
 // SessionFacade owns it and opens and closes it; controllers borrow it for
 // the facts they read (where media lives, the settings, the profile service).
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>

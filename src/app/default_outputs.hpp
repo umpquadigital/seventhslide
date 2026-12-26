@@ -7,7 +7,7 @@
 // but with no ids, and with a background picture named by its file there. The
 // first theme of each kind is the output's default.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/model/output_config.hpp>
 

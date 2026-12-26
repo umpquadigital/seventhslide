@@ -10,7 +10,7 @@
 //
 // SessionFacade owns one over its OpenLibrary.
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "default_outputs.hpp"
 #include "open_library.hpp"

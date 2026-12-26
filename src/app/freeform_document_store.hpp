@@ -7,7 +7,7 @@
 // rest of what the editor needs (the outputs, the preview resources) are
 // plain objects it borrows.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/freeform/document.hpp>
 

@@ -1,7 +1,6 @@
 #pragma once
 
 // Chord marks in lyrics: ``[G]`` before the syllable the chord is played on.
-// Seam: plain C++20 (no Qt).
 
 #include <cstddef>
 #include <optional>

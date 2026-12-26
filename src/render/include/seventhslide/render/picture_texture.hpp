@@ -13,8 +13,8 @@
 //
 // Built where Qt's GuiPrivate is (QRhi): SEVENTHSLIDE_RENDER_RHI.
 //
-// Seam: Qt Quick's scene graph. Render thread only: made and handed pictures
-// in their item's updatePaintNode, uploaded when the renderer commits it.
+// Render thread only: made and handed pictures in their item's
+// updatePaintNode, uploaded when the renderer commits it.
 
 #include <QImage>
 #include <QSGTexture>

@@ -17,7 +17,6 @@
 // paints, as they are, and writes into memory the caller keeps, so a frame
 // costs no picture of its own. A picture in any other format is converted
 // first.
-// Seam: Qt Gui only.
 
 #include <QByteArray>
 #include <QImage>

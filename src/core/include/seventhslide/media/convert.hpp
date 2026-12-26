@@ -4,8 +4,6 @@
 // Convert offers for each kind, the ffmpeg command for a choice, and how the
 // result is named. Nothing here runs a program: the app's ToolJobs does, with
 // these arguments, and reads its progress through ``ffmpeg_progress``.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

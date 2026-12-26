@@ -11,7 +11,7 @@
 // nothing. What holds the rows says what the rundown is called and what it
 // sets for every row (``header``).
 //
-// Seam: plain C++ (nlohmann/json). Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/model/content.hpp>
 

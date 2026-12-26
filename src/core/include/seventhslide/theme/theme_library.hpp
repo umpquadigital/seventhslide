@@ -2,8 +2,6 @@
 
 // Theme library CRUD - the song, Bible, media and background ThemeEntry lists
 // on OutputConfig.
-// C++20 + nlohmann/json, and Qt Core in the .cpp; filesystem only for owned
-// background assets.
 
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/output_library.hpp>

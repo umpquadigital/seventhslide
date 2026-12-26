@@ -1,7 +1,6 @@
 #pragma once
 
 // Audience display contract: the SceneFrame every output paints from.
-// Plain C++20 (no Qt).
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/object.hpp"

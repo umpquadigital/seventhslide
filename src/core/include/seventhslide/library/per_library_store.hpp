@@ -7,8 +7,6 @@
 // The file is a ``JsonStoreFile``: one there that cannot be read or is damaged
 // reads as nothing kept, and every change is refused (false) rather than
 // written over it.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/store_file.hpp"
 

@@ -2,8 +2,6 @@
 
 // Helpers every repository needs: running a statement, binding values,
 // reading rows, and turning a failed QSqlQuery into an exception.
-//
-// Qt SQL seam.
 
 #include "seventhslide/db/database.hpp"
 

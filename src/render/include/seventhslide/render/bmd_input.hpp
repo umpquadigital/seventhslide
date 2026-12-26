@@ -4,8 +4,7 @@
 // sound. The driver (Desktop Video) is loaded at run time by the SDK's own
 // dispatch, as for output (bmd_runtime.hpp); without it there are no inputs
 // and nothing is received. No SDK header is included here: its types stay
-// inside src/render. Seam: Qt Gui (the pictures are QImages), the DeckLink
-// driver.
+// inside src/render.
 
 #include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>

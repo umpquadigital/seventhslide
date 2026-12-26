@@ -24,8 +24,8 @@
 // composited no more often than its fastest destination needs. Without that
 // they would each land on a slightly different progress and share nothing.
 //
-// Seam: Qt Gui, with an application, through which pictures are handed back.
-// Call on the GUI thread.
+// Needs an application: pictures are handed back through it. Call on the GUI
+// thread.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/background_painter.hpp"

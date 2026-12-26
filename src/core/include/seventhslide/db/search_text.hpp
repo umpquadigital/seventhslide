@@ -6,8 +6,6 @@
 // sounding" finds "'Twas Grace, Sweet-Sounding". A search the fold leaves
 // empty ("#") still finds the text as typed, case aside. And how lists of
 // names sort: case aside, numbers by value.
-//
-// Seam: QtCore (Unicode normalization and collation).
 
 #include <QCollator>
 #include <QLocale>

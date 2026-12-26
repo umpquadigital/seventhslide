@@ -1,7 +1,7 @@
 #pragma once
 
 // Snapshot a live song/Bible build, or library pictures, into a Freeform
-// document. One-way: the original is untouched. Seam: plain C++20.
+// document. One-way: the original is untouched.
 //
 // It lives beside the scene builder because it bakes what the scene paints:
 // each object is a frame's text box, rows and chrome, read through the same

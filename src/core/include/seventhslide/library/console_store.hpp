@@ -10,8 +10,6 @@
 //
 // The file is ``console.json`` (``PerLibraryStore``):
 // library id -> ``{"preview_stacks": [ids]}``.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/per_library_store.hpp"
 

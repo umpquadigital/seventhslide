@@ -3,7 +3,6 @@
 // What a Freeform file's documents become on the way out of one library and
 // into another: the decks that go, which output each lands on, and the files
 // they name. Pure: no IO, so every rule is tested on its own.
-// Plain C++20 + nlohmann/json.
 
 #include "seventhslide/exchange/bundle.hpp"
 #include "seventhslide/freeform/document.hpp"

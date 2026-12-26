@@ -1,7 +1,6 @@
 #pragma once
 
 // Layout -> SceneFrame: structured paint frames from OutputRuntime.
-// Plain C++20 (no Qt).
 
 #include "seventhslide/build/slide_builder.hpp"
 #include "seventhslide/geom/canvas.hpp"

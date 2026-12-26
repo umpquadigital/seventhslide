@@ -1,6 +1,6 @@
 #pragma once
 
-// When each advancing stack of a session next moves. Seam: plain C++20.
+// When each advancing stack of a session next moves.
 //
 // A stack whose auto-advance is on (Session::auto_advance) steps once each
 // interval, and the time of what came in counts from the end of its

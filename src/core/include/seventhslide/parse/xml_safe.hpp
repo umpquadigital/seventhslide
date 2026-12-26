@@ -1,7 +1,6 @@
 #pragma once
 
 // What the readers of uploaded XML share.
-// Seam: plain C++20 (no Qt).
 
 #include <exception>
 #include <string>

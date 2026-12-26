@@ -1,8 +1,8 @@
 #pragma once
 
 // Linux virtual-camera sink (v4l2loopback), built on the shared OffscreenSink
-// render/cadence base. Seam: Qt Gui + POSIX v4l2. Windows/macOS stay
-// unimplemented (catalog off) - NDI is the cross-platform sink.
+// render/cadence base. Windows/macOS stay unimplemented (catalog off) - NDI is
+// the cross-platform sink.
 
 #include "seventhslide/render/latest_frame.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"

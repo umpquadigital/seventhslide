@@ -7,8 +7,6 @@
 // another. The API's and the web remote's are here because the API is this
 // computer's server: its port is one this computer's network allows, and it
 // serves whichever library is open.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

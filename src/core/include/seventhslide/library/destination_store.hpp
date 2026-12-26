@@ -14,8 +14,6 @@
 // The file is ``destinations.json`` (``PerLibraryStore``), with two maps:
 // ``libraries`` (library id -> output id -> records) and ``outputs_off``
 // (library id -> output ids).
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/per_library_store.hpp"
 

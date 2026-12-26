@@ -2,8 +2,6 @@
 
 // SHA-256, for fingerprints, the sync's media declarations, and the files
 // a download keeps only when they match the checksum published for them.
-//
-// Plain C++20 over OpenSSL (no Qt).
 
 #include <atomic>
 #include <filesystem>

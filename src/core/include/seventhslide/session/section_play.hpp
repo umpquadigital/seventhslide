@@ -37,8 +37,6 @@
 // only notes which stacks ran out; ``check`` acts on them, and on media
 // that ended, so the caller runs it after each change, once the change is
 // done.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/session/advance_clock.hpp"
 #include "seventhslide/session/session.hpp"

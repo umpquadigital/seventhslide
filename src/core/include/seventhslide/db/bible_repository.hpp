@@ -1,7 +1,6 @@
 #pragma once
 
 // Bible library + verses. XML parsing lives in parse/bible.hpp.
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/content.hpp"

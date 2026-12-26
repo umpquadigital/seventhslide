@@ -3,8 +3,6 @@
 // A rundown row's actions: what else happens as it is played. Each plays
 // another row of the same service (a divider: the section under it) or clears
 // a stack.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/model/content.hpp"
 

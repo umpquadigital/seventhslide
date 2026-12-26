@@ -2,7 +2,7 @@
 
 // Text / overlay painter.
 // Runs with align / valign / clip / opacity; overlay boxes; basic chord cells.
-// Seam: Qt Gui (QPainter). Call in design-canvas coordinates (after canvas fit).
+// Call in design-canvas coordinates (after canvas fit).
 //
 // Every text block (a text box, an overlay box, a clock) is one element: with
 // ``ctx.rasters`` it is drawn once and copied while it is unchanged (see

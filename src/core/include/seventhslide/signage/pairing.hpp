@@ -14,8 +14,6 @@
 // person pairing types it there (``link/pairing.hpp`` says when); and a
 // machine in the middle, committed to its nonce before the code is typed,
 // makes the code typed once in a million tries.
-//
-// Seam: the crypto module.
 
 #include <string>
 #include <string_view>

@@ -18,8 +18,6 @@
 // virtual cameras, and no Live. Its DeckLink devices send in the mode they
 // pick; what it can encode a stream with is not known here, so every codec is
 // offered.
-//
-// Seam: Qt Core + Qt Sql through db/.
 
 #include "destination_editor.hpp"
 

@@ -5,8 +5,6 @@
 // outputs, their themes, its stacks and its schedule, the list of entries it
 // plays. Everything a program is is in this one value, which
 // db::SignageRepository reads and writes.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/library/audio_mix_store.hpp"
 #include "seventhslide/model/output_config.hpp"

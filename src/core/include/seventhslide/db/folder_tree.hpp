@@ -5,8 +5,6 @@
 // table with ``id``, ``name``, ``sort_order`` and a self-referencing
 // ``parent_id`` that cascades on delete. What a folder *holds* differs per
 // table and stays with its repository.
-//
-// Qt SQL seam.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/library.hpp"

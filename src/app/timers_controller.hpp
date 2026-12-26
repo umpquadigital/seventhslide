@@ -14,7 +14,7 @@
 // copy of SeventhSlide on the same data folder the file is that one's, and
 // this one only reads it.
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "off_gui.hpp"
 #include "open_library.hpp"

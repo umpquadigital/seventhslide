@@ -34,8 +34,6 @@
 // records make the same bytes on any computer, and the index's hash
 // (``edition_hash``) names the version: two computers that would send the
 // same thing send one edition.
-//
-// Seam: db (SignageRepository, the fonts) and sync (the part rule).
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/font_repository.hpp"

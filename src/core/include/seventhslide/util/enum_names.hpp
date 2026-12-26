@@ -2,8 +2,6 @@
 
 // A name for each enumerator and back, from one table per enum: the stored
 // and wire forms of the core's enums.
-//
-// Plain C++20 (no Qt).
 
 #include <array>
 #include <cstddef>

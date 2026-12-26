@@ -1,7 +1,7 @@
 #pragma once
 
 // Output library helpers - name sanitize/unique, structural CRUD
-// helpers for OutputConfig lists. Plain C++20.
+// helpers for OutputConfig lists.
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/model/output_config.hpp>

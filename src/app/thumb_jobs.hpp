@@ -9,7 +9,7 @@
 // for: closing a show never waits for a large picture to decode. A job works
 // from copies, and from the preview resources, which wait for it.
 //
-// Seam: Qt Core (QThreadPool). GUI thread, but for the work itself.
+// Call on the GUI thread; only the work itself runs on the pool.
 
 #include "off_gui.hpp"
 

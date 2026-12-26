@@ -4,7 +4,7 @@
 // item's player, a web page's renderer, a live source's receiver, a video
 // object's player - and handed to whatever paints the frames that show them,
 // keyed by source (``SceneVideoMedia::source``, ``SceneWebMedia::source``,
-// ``SceneLiveMedia::source``, ``scene::video_object_key``). Seam: Qt Gui.
+// ``SceneLiveMedia::source``, ``scene::video_object_key``).
 
 #include "seventhslide/scene/scene_frame.hpp"
 

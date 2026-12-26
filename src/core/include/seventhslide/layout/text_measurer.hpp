@@ -2,7 +2,7 @@
 
 // Text measurement seam for layout.
 // Measures advance width; line height follows CSS (1.2 by default).
-// Qt Gui lives only in QtTextMeasurer (see qt_text_measurer.hpp).
+// The app's is QtTextMeasurer (qt_text_measurer.hpp).
 
 #include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/util/numbers.hpp"

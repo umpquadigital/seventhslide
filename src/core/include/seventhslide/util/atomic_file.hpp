@@ -2,8 +2,6 @@
 
 // Replace a file's contents so a crash or power loss mid-write cannot leave it
 // truncated or empty.
-//
-// Plain C++20 (no Qt) over the platform's file calls.
 
 #include <chrono>
 #include <filesystem>

@@ -10,8 +10,6 @@
 // under a machine id made for that library as it does (``machine_id_in``),
 // which this keeps. What the settings object holds is the app's business;
 // this only files it.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/store_file.hpp"
 

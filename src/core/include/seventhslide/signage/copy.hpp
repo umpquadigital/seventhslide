@@ -29,8 +29,6 @@
 // (exchange::suggest_mapping, adapt_document): the output of the same name and
 // shape, else the first of its shape. An audio item keeps the fades its file
 // sets, whatever later happens to the file in the library.
-//
-// Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/model/output_config.hpp"
 

@@ -4,7 +4,6 @@
 // much delay it may trade for reliability, which video codec, and at what
 // bitrate. The rules that turn those few choices into encoder and SRT
 // settings live here, so the editor offers and the streamer uses the same.
-// Seam: plain C++20 (no Qt, no FFmpeg).
 
 #include <optional>
 #include <string>

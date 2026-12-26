@@ -8,7 +8,7 @@
 //
 // Linux only, and only where libpipewire was found at build time
 // (``pipewire_available``); elsewhere it never starts.
-// Seam: plain C++20 (no Qt); PipeWire stays in the .cpp.
+// PipeWire stays in the .cpp.
 
 #include "seventhslide/audio/drift_buffer.hpp"
 #include "seventhslide/audio/mixer.hpp"

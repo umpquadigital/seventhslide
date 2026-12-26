@@ -2,8 +2,6 @@
 
 // Random bytes fit for keys and secrets, from the operating system through
 // OpenSSL.
-//
-// Plain C++20 over OpenSSL (no Qt).
 
 #include <cstddef>
 #include <string>

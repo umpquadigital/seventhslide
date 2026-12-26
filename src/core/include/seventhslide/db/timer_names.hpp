@@ -2,7 +2,6 @@
 
 // A timer's name, as what shows the timer finds it by
 // (canvas/clock_timer.hpp): which are the same, and which clocks look for one.
-// Seam: Qt Core, and Qt SQL via Database.
 
 #include "seventhslide/canvas/clock_timer.hpp"
 #include "seventhslide/db/database.hpp"

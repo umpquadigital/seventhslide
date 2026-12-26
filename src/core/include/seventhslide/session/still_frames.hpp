@@ -6,8 +6,8 @@
 // The content is loaded onto a stack of its own, outside any session, so it
 // is laid out and themed exactly as it would be live (a rundown row under its
 // service's themes, library content as it plays from the library) without
-// touching what is live. Seam: plain C++20; the measurer may lock itself, so
-// this runs on any thread given its own copies of the outputs and themes.
+// touching what is live. It runs on any thread, given its own copies of the
+// outputs and themes and a measurer that locks itself, as QtTextMeasurer does.
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/content.hpp"

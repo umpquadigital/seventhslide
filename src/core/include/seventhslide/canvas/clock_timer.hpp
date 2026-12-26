@@ -7,8 +7,6 @@
 // a uid in a theme or a slide makes it need that record (db::names_in), so
 // one deleted would hold up every later change to the theme on other
 // computers.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/canvas/enum_names.hpp"
 

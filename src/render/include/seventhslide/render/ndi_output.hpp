@@ -2,7 +2,6 @@
 
 // NDI sender sink. Cross-platform: works wherever the operator has installed
 // an NDI runtime (see ndi_runtime.hpp). SeventhSlide never ships NDI itself.
-// Seam: Qt Gui + the dlopen'd NDI C ABI.
 
 #include "seventhslide/render/ndi_abi.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"

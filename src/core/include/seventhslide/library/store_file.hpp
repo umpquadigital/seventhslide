@@ -16,8 +16,6 @@
 // damaged (``found_damaged``); ``JsonStoreFile`` holds one JSON object.
 //
 // Not thread-safe: each owner reads and writes it from one thread.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

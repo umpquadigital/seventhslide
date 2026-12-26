@@ -29,7 +29,7 @@
 // A program's ShowConsole makes it, holds it (`show.schedule`) and tells it
 // when its rows or stacks change (``edited``).
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "freeform_document_store.hpp"
 #include "schedule_player.hpp"

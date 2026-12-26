@@ -3,7 +3,6 @@
 // What the text song formats (ChordPro, OpenSong, SongSelect, plain text)
 // share: section headings, building a song's lyrics and verse order from its
 // sections, and chords written on a line above the words.
-// Seam: plain C++20 (no Qt).
 
 #include <optional>
 #include <string>

@@ -2,7 +2,7 @@
 
 // The screens, virtual cameras, DeckLink devices and sound devices a
 // destination can point at, and what to call them.
-// Seam: Qt Gui. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "seventhslide/render/bmd_runtime.hpp"
 #include "seventhslide/render/destination.hpp"

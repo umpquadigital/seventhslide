@@ -11,8 +11,6 @@
 //                      the passage body, the live video rectangle, ...)
 //   - ``visibility`` and ``conditions`` - which slides of the current item it
 //                      appears on
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/document.hpp"

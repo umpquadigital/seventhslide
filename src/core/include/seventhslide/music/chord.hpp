@@ -3,7 +3,6 @@
 // Chord names: what a ``[G]`` or ``[F#m7/C#]`` in lyrics says, read into
 // its root, the rest of its name and its bass note, and written back out.
 // Text in brackets that is no chord name ("break", "x2") reads as none.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/music/note.hpp"
 

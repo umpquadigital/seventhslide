@@ -16,7 +16,6 @@
 // Fade *state* (what is outgoing, how far along, when to snap) lives in
 // fade.hpp, which stays Qt-free and is shared the same way. This header is the
 // Qt side of a transition: the composite order.
-// Seam: Qt Gui (QPainter).
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/background_painter.hpp"

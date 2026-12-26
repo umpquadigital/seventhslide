@@ -18,8 +18,6 @@
 // When a token was last used changes in memory only (``note_used``), and is
 // written when the app quits (``save_last_used``) and with every make and
 // revoke: a busy program would otherwise have the file written all the time.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/util/enum_names.hpp"

@@ -7,8 +7,6 @@
 // a few megabytes of brackets make, would overflow a thread's stack there. So
 // the depth is measured first, by a scan that reads strings as strings, and a
 // text nested deeper is refused before a parser sees it.
-//
-// Plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json.hpp>
 

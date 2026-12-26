@@ -3,7 +3,6 @@
 // The songbooks a song is printed in - one entry per hymnal, with the song's
 // number there and the tune that hymnal sets it to. The same text is often
 // "Hymn 108" in one book and "378" in another, under different tunes.
-// Seam: plain C++20 + nlohmann/json (no Qt), same as the rest of ``model/*``.
 //
 // Stored in ``songs.songbooks`` and in service-item snapshots, and passed to
 // QML, in one shape (``songbooks_to_json`` / ``songbooks_from_json``):

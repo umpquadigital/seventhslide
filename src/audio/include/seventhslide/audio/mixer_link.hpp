@@ -5,7 +5,7 @@
 // decides when it is ready (a sender open, a device started) and joins; it
 // leaves before it lets go of what push() writes to. Every destination that
 // carries sound (NDI, DeckLink, ...) keeps one.
-// Seam: plain C++20 (no Qt). Call from one thread (the GUI's).
+// Call from one thread (the GUI's).
 
 #include "seventhslide/audio/mixer.hpp"
 

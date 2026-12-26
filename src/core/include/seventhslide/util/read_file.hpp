@@ -1,8 +1,6 @@
 #pragma once
 
 // Read a whole file into memory, in one read of the size it has.
-//
-// Plain C++20 (no Qt).
 
 #include <cstdint>
 #include <filesystem>

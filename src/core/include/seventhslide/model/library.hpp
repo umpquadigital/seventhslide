@@ -1,7 +1,6 @@
 #pragma once
 
 // Library DTOs for media, bible, and Freeform folders/items.
-// Plain C++20 (no Qt).
 
 #include <cstddef>
 #include <cstdint>

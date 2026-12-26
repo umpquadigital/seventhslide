@@ -4,7 +4,6 @@
 // Everything both canvas editors do lives in canvas::ObjectEditor; this adds
 // design contexts, element bindings, and the theme-wide edits (its style,
 // name and tags).
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"

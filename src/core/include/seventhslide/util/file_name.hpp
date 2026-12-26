@@ -2,8 +2,6 @@
 
 // Names for the files the app writes outside the library (exports), made from
 // titles people typed, which may hold anything.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/util/atomic_file.hpp"
 

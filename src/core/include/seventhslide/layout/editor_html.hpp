@@ -2,7 +2,7 @@
 
 // Qt HTML for the in-canvas TextEdit overlay.
 // Pixel line-height matches the output painter (``ceil(font_px * factor)``),
-// not Qt's proportional CSS mapping. Seam: plain C++20 (no Qt).
+// not Qt's proportional CSS mapping.
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/model/rich_text.hpp"

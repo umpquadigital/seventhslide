@@ -2,8 +2,8 @@
 
 // SRT destination sink: the output's pictures and its mix streamed over SRT
 // (see stream::SrtStreamer), to a receiver or to whichever one connects.
-// Seam: Qt Gui. Each picture is copied for the streamer on a thread of the
-// sink's own; encoding and sending are the streamer's, on its own thread.
+// Each picture is copied for the streamer on a thread of the sink's own;
+// encoding and sending are the streamer's, on its own thread.
 
 #include "seventhslide/render/latest_frame.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"

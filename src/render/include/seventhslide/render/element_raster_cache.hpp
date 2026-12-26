@@ -26,7 +26,7 @@
 // fades by copying its raster at the painter's opacity, which Qt blends
 // exactly as it would the picture drawn there.
 //
-// Seam: Qt Gui. Use from the thread that paints with it.
+// Use from the thread that paints with it.
 
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/scene/scene_frame.hpp"

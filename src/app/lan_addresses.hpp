@@ -3,7 +3,6 @@
 // This computer's addresses another on the local network can reach it at:
 // what the remote's links and an SRT stream waiting for a receiver are
 // given as.
-// Seam: Qt Network.
 
 #include <QHostAddress>
 #include <QStringList>

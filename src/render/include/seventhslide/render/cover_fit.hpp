@@ -1,7 +1,7 @@
 #pragma once
 
 // CSS ``background-size: cover`` source rect.
-// Uniform scale = max(dw/iw, dh/ih); crop centered. Plain C++20 (no Qt).
+// Uniform scale = max(dw/iw, dh/ih); crop centered.
 
 namespace seventhslide::render {
 

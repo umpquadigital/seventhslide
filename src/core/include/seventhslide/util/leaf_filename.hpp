@@ -2,8 +2,6 @@
 
 // The one rule for a media file name handed in from outside (QML, the web
 // remote, an image URL): only its last path element counts.
-//
-// Plain C++20 (no Qt).
 
 #include <filesystem>
 #include <string>

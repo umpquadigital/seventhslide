@@ -1,7 +1,6 @@
 #pragma once
 
 // Lyrics block parser: verse headers, order, codes, logical lines.
-// Seam: plain C++20; reuses ``model::RichLine`` / ``k_forced_split`` (no Qt).
 
 #include "seventhslide/model/rich_text.hpp"
 

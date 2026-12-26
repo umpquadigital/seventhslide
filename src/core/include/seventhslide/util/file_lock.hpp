@@ -7,7 +7,7 @@
 // the program however that ends, and the file stays. What the program starts
 // does not hold it.
 //
-// Seam: the system's file locks (no Qt). Not thread-safe.
+// Not thread-safe.
 
 #include <filesystem>
 #include <string>

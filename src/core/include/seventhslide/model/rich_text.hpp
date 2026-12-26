@@ -3,7 +3,6 @@
 // Rich-text runs - structured spans at the core boundary.
 // Songs are stored as inline markup (<b>/<i>/<u>/<size=NN>, ...); these
 // converters read and write it. Chords ([C]) and forced breaks stay plain text here.
-// Seam: plain C++20 (no Qt).
 
 #include <optional>
 #include <string>

@@ -1,6 +1,6 @@
 #pragma once
 
-// Per-stack auto-advance config. Seam: plain C++20.
+// Per-stack auto-advance config.
 //
 // A stack's Auto steps through the item it shows, and stops at its end or
 // starts it again; going on to other rows is a section's

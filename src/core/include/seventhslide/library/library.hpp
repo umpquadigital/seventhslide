@@ -6,8 +6,6 @@
 // A *library* root holds the SQLite database plus the media/theme asset tree.
 // The registry itself lives in the app data dir, outside every library, so it
 // survives switching and can describe libraries that live anywhere on disk.
-//
-// Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/store_file.hpp"
 

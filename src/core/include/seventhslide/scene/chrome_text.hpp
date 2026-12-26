@@ -1,7 +1,6 @@
 #pragma once
 
 // Copyright / verse-indicator / wall-clock string helpers.
-// Seam: plain C++20 (no Qt). Scene builder + painters consume these.
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/content.hpp"

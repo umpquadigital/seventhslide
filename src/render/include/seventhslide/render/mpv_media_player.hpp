@@ -8,7 +8,6 @@
 // (wait_for_files_closed). mpv plays no sound: a video's sound plays through
 // the Audio Mixer (audio::AudioFilePlayer), and the app keeps the picture in
 // step with it (set_speed).
-// Seam: Qt Gui + libmpv.
 
 #include "seventhslide/media/media_player.hpp"
 

@@ -3,7 +3,7 @@
 // A table object: rows and columns of even cells, each a text
 // box in the object's type, the first row a header when it is one, every
 // other row banded when asked, the borders over them all. Simple by design:
-// no merged cells, no sizes of their own. Seam: Qt Gui.
+// no merged cells, no sizes of their own.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/render/paint_context.hpp"

@@ -1,8 +1,6 @@
 #pragma once
 
 // A display name no other row in a list already has, compared without case.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/util/strings.hpp"
 

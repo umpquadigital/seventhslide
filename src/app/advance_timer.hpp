@@ -13,7 +13,7 @@
 // ShowEngine owns one per show, and follows and presents each step that
 // moves what is live.
 //
-// Seam: Qt Core. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/session/advance_clock.hpp>
 

@@ -27,8 +27,6 @@
 // When an entry's turn ends otherwise (its steps or its time ran out, its
 // file ended, it failed) is the Runner's to know (runner.hpp): it says so by
 // leaving the stack's ``playing`` empty.
-//
-// Seam: plain C++20.
 
 #include <cstdint>
 #include <map>

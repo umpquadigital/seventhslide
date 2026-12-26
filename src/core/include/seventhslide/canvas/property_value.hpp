@@ -1,7 +1,6 @@
 #pragma once
 
 // Strict readers of a ribbon value, for the property tables and the editor.
-// Seam: plain C++20 + nlohmann/json.
 
 #include <nlohmann/json.hpp>
 

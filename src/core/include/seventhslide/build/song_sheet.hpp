@@ -4,7 +4,6 @@
 // under a heading (VERSE 1, CHORUS) with its chords over the words, and the
 // song's CCLI number and copyright at the end. What is on the sheet is decided
 // here; painting it on pages is the app's (song_sheet_pdf.hpp).
-// Plain C++20 (no Qt).
 
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/content.hpp"

@@ -1,7 +1,6 @@
 #pragma once
 
 // Author credits - one name plus the roles that name is credited for.
-// Seam: plain C++20 + nlohmann/json (no Qt), same as the rest of ``model/*``.
 //
 // Stored in ``songs.authors`` and in service-item snapshots, and passed to
 // QML, in one shape (``authors_to_json`` / ``authors_from_json``):

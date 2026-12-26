@@ -2,7 +2,6 @@
 
 // Playback seam for timed media: a stack's video or audio. Session / app
 // depend on this interface - never on mpv types.
-// Seam: plain C++20 (no Qt).
 
 #include <cmath>
 #include <string>

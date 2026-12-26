@@ -5,7 +5,7 @@
 // LiveThumbItem, ShowBoundItem's show and BuildPreviewItem's animations each
 // are to their items.
 //
-// Seam: Qt Core. GUI thread.
+// Call on the GUI thread.
 
 #include <QMetaObject>
 #include <QObject>

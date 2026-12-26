@@ -4,8 +4,6 @@
 // copy plays, and the fonts its Freeform document names. An entry is ready
 // when all of them are there (plan.hpp); its themes' backgrounds and fonts
 // are its program's outputs', not its own.
-//
-// Seam: plain C++20 + nlohmann/json.
 
 #include <nlohmann/json.hpp>
 

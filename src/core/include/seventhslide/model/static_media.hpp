@@ -1,8 +1,8 @@
 #pragma once
 
 // Static media URL helper - `/static/{subdir}/{basename}`.
-// Plain C++20 (no Qt). Percent-encoding is omitted so render ``safe_static_url``
-// can resolve the path without a decode step.
+// Percent-encoding is omitted so render's ``safe_static_url`` can resolve the
+// path without a decode step.
 
 #include <optional>
 #include <string>

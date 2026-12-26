@@ -2,8 +2,6 @@
 
 // CRC-32 (IEEE 802.3, as zlib and every ZIP entry compute it), over bytes
 // given at once or a piece at a time.
-//
-// Plain C++20 (no Qt).
 
 #include <cstdint>
 #include <string_view>

@@ -1,7 +1,6 @@
 #pragma once
 
 // Qt Gui text metrics adapter.
-// Uses FontRegistry / QtFontFaces for face paths; QFontMetricsF for widths.
 
 #include "seventhslide/fonts/font_registry.hpp"
 #include "seventhslide/layout/qt_font_faces.hpp"

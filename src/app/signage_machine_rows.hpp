@@ -3,8 +3,6 @@
 // The signage machines of a library as the Signage page lists them
 // (``session.signageMachines.all``), from what the library has of them and
 // what the sync says.
-//
-// Seam: Qt Core.
 
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/model/signage_machine.hpp>

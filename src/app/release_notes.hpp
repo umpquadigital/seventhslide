@@ -11,7 +11,7 @@
 //
 // SessionFacade owns one: `session.releaseNotes`.
 //
-// Seam: Qt Core + Qt Network. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <QHash>
 #include <QNetworkAccessManager>

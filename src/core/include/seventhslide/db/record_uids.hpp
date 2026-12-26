@@ -2,8 +2,6 @@
 
 // A record's local id and its uid, each found from the other. A uid names a
 // record on every computer of its library; a local id is this database's own.
-//
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 

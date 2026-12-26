@@ -1,8 +1,8 @@
 #pragma once
 
 // PlayerController - one stack's shared line cursor: next / prev / jump.
-// Seam: plain C++20 (no Qt). What each output shows on top of that (blank,
-// freeze) is Session's, not the player's.
+// What each output shows on top of that (blank, freeze) is Session's, not the
+// player's.
 
 #include "seventhslide/build/slide_builder.hpp"
 #include "seventhslide/model/transition.hpp"

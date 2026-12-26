@@ -7,7 +7,7 @@
 // inside a library, can hang a Windows program). ``finish`` waits for its
 // jobs instead, at most a given time; the application's end calls it
 // (render::wait_at_application_end).
-// Seam: plain C++20. Any thread.
+// Call on any thread.
 
 #include <chrono>
 #include <condition_variable>

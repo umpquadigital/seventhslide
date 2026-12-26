@@ -10,7 +10,7 @@
 // there until that plays; an exit takes it off; an emphasis leaves it as it
 // was. A video that starts on a click takes a click of its own,
 // after the slide's animations (before its exit, if it has one), and plays
-// from it on. Seam: plain C++20.
+// from it on.
 
 #include "seventhslide/canvas/parts.hpp"
 

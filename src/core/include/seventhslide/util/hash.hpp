@@ -1,8 +1,6 @@
 #pragma once
 
 // Stable hashes for naming things.
-//
-// Plain C++20 (no Qt).
 
 #include <string>
 #include <string_view>

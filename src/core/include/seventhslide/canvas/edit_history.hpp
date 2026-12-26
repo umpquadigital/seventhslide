@@ -1,7 +1,6 @@
 #pragma once
 
 // Undo / redo for a canvas editor whose document is a value type.
-// Seam: plain C++20 (no Qt, no JSON).
 
 #include <cstddef>
 #include <optional>

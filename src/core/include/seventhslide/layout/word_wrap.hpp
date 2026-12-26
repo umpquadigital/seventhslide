@@ -1,7 +1,6 @@
 #pragma once
 
 // Word wrap + split-to-fit.
-// Seam: plain C++20 - no Qt. Measure via WidthMeasurer (bind ITextMeasurer).
 
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/model/rich_text.hpp"

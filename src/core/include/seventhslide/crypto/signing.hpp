@@ -6,8 +6,6 @@
 // signed. Each key also makes the certificate that proves its computer on a
 // TLS connection (Qt's TLS takes an Ed25519 certificate, given the key as
 // an OpenSSL key object; the link does that from the PEM).
-//
-// Plain C++20 over OpenSSL (no Qt).
 
 #include <cstddef>
 #include <optional>

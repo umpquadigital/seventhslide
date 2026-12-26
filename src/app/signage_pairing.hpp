@@ -9,8 +9,6 @@
 // machine checks it (once for each code it shows), and then, with the
 // library's admin password, an invite for a signage machine is made and sent
 // it, and it joins (``add``).
-//
-// Seam: the link (the node's discovery and link, the open library's admin).
 
 #include <seventhslide/link/pairing.hpp>
 

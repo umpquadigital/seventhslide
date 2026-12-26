@@ -16,8 +16,6 @@
 // prints ``SSSLIDE <i> <count>`` as it passes each slide. Stopped (its stdin
 // closed), it ends after the slide it is on, closing the presentation and
 // PowerPoint as it would on finishing.
-//
-// Seam: Qt Core, and on Windows the system's PowerShell and PowerPoint.
 
 #include "tool_jobs.hpp"
 

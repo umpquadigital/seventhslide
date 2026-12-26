@@ -1,7 +1,6 @@
 #pragma once
 
 // Song library persistence.
-// Seam: Qt SQL via Database; domain type is model::Song.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/content.hpp"

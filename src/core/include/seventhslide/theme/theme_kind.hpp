@@ -4,8 +4,6 @@
 // Bible themes and Media themes (each the text theme of its category) and
 // background themes. Everything that asks what belongs to a kind - which
 // design contexts, which settings, what a thumbnail shows - asks here.
-//
-// Seam: plain C++20.
 
 #include "seventhslide/theme/theme_category.hpp"
 #include "seventhslide/theme/theme_elements.hpp"

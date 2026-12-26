@@ -3,7 +3,6 @@
 // Every library file a stored canvas object names: one table, read by the walk
 // over a stored Freeform document (freeform/media_refs.hpp). A new part that
 // holds a file goes in this table and in that header's visit_media.
-// Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/json/read.hpp"
 

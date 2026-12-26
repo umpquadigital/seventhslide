@@ -12,8 +12,6 @@
 // names). A package is downloaded only to the digest these checksums give
 // it: never to one GitHub reports, which whoever can publish a release on
 // GitHub could change.
-//
-// Plain C++20 (no Qt).
 
 #include "seventhslide/crypto/minisign.hpp"
 #include "seventhslide/update/releases.hpp"

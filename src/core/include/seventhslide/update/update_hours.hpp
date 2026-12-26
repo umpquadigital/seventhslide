@@ -3,8 +3,6 @@
 // When a signage machine may install an update by itself: between two times
 // of day, on its own clock. Hours that end before they begin run past
 // midnight. A machine with none installs an update as soon as it has it.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <nlohmann/json_fwd.hpp>
 

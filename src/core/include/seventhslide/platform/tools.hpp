@@ -9,8 +9,6 @@
 // miss (``default_extra_dirs``). The first executable file wins.
 // ``ToolSearch::from`` fills a search from the app's paths; tests fill one by
 // hand.
-//
-// Seam: plain C++20 + std::filesystem only - no Qt.
 
 #include "seventhslide/platform/paths.hpp"
 

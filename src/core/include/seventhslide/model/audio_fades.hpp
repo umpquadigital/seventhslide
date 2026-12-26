@@ -11,7 +11,7 @@
 // the output has them all. Each output hears the item fade by its own: the
 // Audio Mixer keeps the item's level on each output apart
 // (``audio::Mixer::fade_source``). A video's sound is not this: it goes with
-// its picture, over each output's change. Seam: plain C++20 + nlohmann/json.
+// its picture, over each output's change.
 
 #include <nlohmann/json.hpp>
 

@@ -30,8 +30,7 @@
 // SessionFacade owns one: `session.updates`. Creating it starts nothing;
 // main calls ``start`` for the app.
 //
-// Seam: Qt Core + Qt Network + Qt Gui (QDesktopServices). Call on the GUI
-// thread.
+// Call on the GUI thread.
 
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"

@@ -10,7 +10,7 @@
 // pages and paints it, measuring with the same chord placement the slides
 // use. Text is set in Open Sans (from the library's fonts).
 //
-// Seam: Qt Gui. Any thread: the measurer and its faces lock themselves.
+// Call on any thread: the measurer and its faces lock themselves.
 
 #include <seventhslide/build/song_sheet.hpp>
 

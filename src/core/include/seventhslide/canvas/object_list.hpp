@@ -11,8 +11,6 @@
 //
 // Lists are kept back-to-front: the ends of the vector are the ends of the
 // stack.
-//
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/canvas/edit_result.hpp"
 #include "seventhslide/canvas/layout.hpp"

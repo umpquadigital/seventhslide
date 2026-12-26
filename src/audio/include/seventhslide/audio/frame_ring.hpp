@@ -3,7 +3,6 @@
 // A fixed ring of interleaved stereo frames. Not thread-safe: its owner guards
 // it (the players and drift buffers hold it under a short lock). Allocates
 // only when made.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
 

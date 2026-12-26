@@ -12,7 +12,7 @@
 // Each write is of what changed alone, so two computers editing the program
 // at once each keep their own change.
 //
-// Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
+// Call on the GUI thread.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"

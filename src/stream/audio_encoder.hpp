@@ -3,7 +3,6 @@
 // The stream's sound: FFmpeg's own AAC encoder, at 48 kHz stereo, fed the
 // mixer's interleaved float frames in whatever counts they come and handing
 // on a packet per 1024 frames. Private to the stream module.
-// Seam: FFmpeg.
 
 #include <seventhslide/audio/ffmpeg.hpp>
 

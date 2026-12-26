@@ -37,8 +37,6 @@
 // strips are metered and heard on Listen, and its outputs feed no sink, so
 // nothing of it reaches a destination. AudioEngine runs every show's mixer
 // on one clock and sums their Listen.
-//
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
 #include "seventhslide/library/audio_mix_store.hpp"

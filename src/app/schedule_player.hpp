@@ -12,7 +12,7 @@
 // the computer wake from sleep. Each is run once, after what asks for it has
 // finished.
 //
-// Seam: Qt Core (the clock, timers). Call on the GUI thread.
+// Call on the GUI thread.
 
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/session/advance_clock.hpp>

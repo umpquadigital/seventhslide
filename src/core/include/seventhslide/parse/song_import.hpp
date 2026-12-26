@@ -1,8 +1,8 @@
 #pragma once
 
 // Song files of every kind the app reads: what a file is, and the songs in it.
-// Seam: plain C++20 (no Qt). Each format's reader is its own file in
-// src/core/parse; this is the one door to all of them.
+// Each format's reader is its own file in src/core/parse; this is the one door
+// to all of them.
 
 #include "seventhslide/model/content.hpp"
 

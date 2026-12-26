@@ -15,8 +15,6 @@
 // set (the tests fail), or warns once.
 //
 // Built on the link's ``run_off_thread``, adding what the work throws.
-//
-// Seam: Qt Core (QThreadPool), link/off_thread.hpp.
 
 #include "entry_error.hpp"
 

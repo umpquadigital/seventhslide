@@ -37,8 +37,6 @@
 // tried again a day later, as each try takes the screens away, and a version
 // the machine went back from (``IUpdateInstaller::went_back_from``) is never
 // installed again by itself. Update Now tries any of them at once.
-//
-// Seam: Qt Core and Network.
 
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"

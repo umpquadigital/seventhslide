@@ -1,7 +1,6 @@
 #pragma once
 
 // Random identifiers for locally created records (stacks, themes, assets).
-// Plain C++20 (no Qt).
 
 #include <cstddef>
 #include <cstdint>

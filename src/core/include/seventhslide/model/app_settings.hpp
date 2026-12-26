@@ -6,8 +6,6 @@
 // ones. A setting that describes one computer instead (its network, its
 // hardware) does not belong here but in MachineSettings, which stays on the
 // computer. A new setting picks one of the two.
-//
-// Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/model/stack.hpp"
 #include "seventhslide/model/theme_keys.hpp"

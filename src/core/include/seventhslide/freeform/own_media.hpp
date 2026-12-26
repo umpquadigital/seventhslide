@@ -18,8 +18,6 @@
 //
 // Also here: which other file a document may name (``library_file_of``), and
 // where a media reference's file is (``media_file``).
-//
-// Seam: plain C++20, filesystem and nlohmann/json.
 
 #include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/freeform/document.hpp"

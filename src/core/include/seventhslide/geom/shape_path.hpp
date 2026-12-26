@@ -2,7 +2,6 @@
 
 // Vector outlines for the Freeform shape palette (rect / ellipse / star / arrow ...).
 // One geometry source shared by the Qt painter, the editor canvas item, and tests.
-// Seam: plain C++20 (no Qt, no JSON).
 //
 // Every outline is generated from the object's box (``w`` x ``h``) plus normalized
 // adjustments, so a shape *reflows* when the box resizes - the same behaviour as

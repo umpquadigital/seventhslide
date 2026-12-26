@@ -8,8 +8,7 @@
 // A slide names only its document's own files (freeform/own_media.hpp), so
 // the picture or video a theme shows, its own or a library file, is copied
 // into the document's before the slide can point at it: ``copy_from_url``
-// says which. The copy itself is the app's (off the GUI thread). Seam: plain
-// C++20 + nlohmann/json.
+// says which. The copy itself is the app's (off the GUI thread).
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/layout/background_fill.hpp"

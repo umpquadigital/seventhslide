@@ -1,7 +1,6 @@
 #pragma once
 
 // Slide building (``build_slides``): resolve themes -> layout -> per-output runtime.
-// Seam: plain C++20 (+ layout measurer); Session owns call sites.
 
 #include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/build/song_layout.hpp"

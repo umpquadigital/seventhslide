@@ -1,9 +1,8 @@
 #pragma once
 
 // Writing a Freeform file or a service's package, and opening one to import.
-// File IO through util's ZIP writer and reader; no Qt, no database: the
-// caller reads the library and hands in what goes, and takes in what comes.
-// Plain C++20 + nlohmann/json.
+// File IO through util's ZIP writer and reader, and no database: the caller
+// reads the library and hands in what goes, and takes in what comes.
 
 #include "seventhslide/db/font_repository.hpp"
 #include "seventhslide/exchange/adapt.hpp"

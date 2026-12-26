@@ -8,8 +8,6 @@
 //
 // and read here, once, into the types the resolver walks, so the names are
 // spelled in one place.
-//
-// Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/theme/theme_category.hpp"
 

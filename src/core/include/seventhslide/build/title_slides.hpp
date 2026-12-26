@@ -1,7 +1,6 @@
 #pragma once
 
 // Title slides: upcoming-line reuse on a song's title slides.
-// Plain C++20 (no Qt).
 
 #include "seventhslide/build/song_layout.hpp"
 

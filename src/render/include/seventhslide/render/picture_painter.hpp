@@ -3,7 +3,7 @@
 // A picture in a box, as a picture object or a picture fill paints it: the
 // crop taken off its edges, the rest fitted (contain / cover / fill), then
 // recoloured and made see-through as asked. Shared by the output, the
-// thumbnails and the stage's picture item. Seam: Qt Gui.
+// thumbnails and the stage's picture item.
 
 #include "seventhslide/canvas/parts.hpp"
 

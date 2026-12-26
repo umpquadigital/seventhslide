@@ -3,7 +3,7 @@
 // One stack's audio item, decoded by FFmpeg and played into the mixer. It is
 // the stack's IMediaPlayer (the transport) and the mixer's AudioSource (the
 // sound) at once. Any file with an audio track plays, a video's included.
-// Seam: plain C++20 (no Qt); FFmpeg stays in the .cpp.
+// FFmpeg's own headers stay out of it.
 
 #include "seventhslide/audio/audio_source.hpp"
 #include "seventhslide/media/media_player.hpp"

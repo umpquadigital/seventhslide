@@ -2,7 +2,6 @@
 
 // Moving chords up or down: every note of a chord name moved by the same
 // number of semitones and spelled for the key the song moves into.
-// Seam: plain C++20 (no Qt).
 
 #include "seventhslide/music/chord.hpp"
 #include "seventhslide/music/key.hpp"

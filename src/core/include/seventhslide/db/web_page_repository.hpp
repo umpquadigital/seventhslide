@@ -1,7 +1,6 @@
 #pragma once
 
 // The Browser tab's web pages and their folders.
-// Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/foldered_rows.hpp"

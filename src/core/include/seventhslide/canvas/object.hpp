@@ -8,9 +8,9 @@
 // fields are stored under flat keys of the object's own (fill, stroke,
 // filename, object_fit, shape_kind, ...) rather than inside their part.
 //
-// Seam: plain C++20 + nlohmann/json. Values are read as stored: the clamps
-// text layout applies (line height, gap, tracking) are the Freeform
-// document's, which reads an object through here (freeform/document.hpp).
+// Values are read as stored: the clamps text layout applies (line height, gap,
+// tracking) are the Freeform document's, which reads an object through here
+// (freeform/document.hpp).
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/clock_timer.hpp"
