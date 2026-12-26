@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <array>
 #include <iterator>
 
 using seventhslide::render::bmd_uyvy_to_image;
@@ -318,4 +319,66 @@ TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelp
     // An unusable picture leaves it empty.
     CHECK_FALSE(encode_yuyv_into(QImage(), out));
     CHECK(out.isEmpty());
+}
+
+TEST_CASE("4:2:2 is each pixel through its matrix, clamped, with the even pixel's chroma",
+          "[render][pixelpack]")
+{
+    // Pairs of each channel's every value alone, and of the corners of the
+    // color cube, where every sum is at an end; and noise.
+    QImage image(512, 5, QImage::Format_RGB32);
+    std::uint32_t seed = 1;
+    for (int x = 0; x < image.width(); ++x) {
+        seed = seed * 1664525U + 1013904223U;
+        const int value = x / 2;
+        image.setPixel(x, 0, qRgb(value, 0, 0));
+        image.setPixel(x, 1, qRgb(0, value, 0));
+        image.setPixel(x, 2, qRgb(0, 0, value));
+        image.setPixel(x, 3, seed | 0xff000000U);
+        image.setPixel(x, 4, qRgb((value & 1) * 255, (value >> 1 & 1) * 255, (value >> 2 & 1) * 255));
+    }
+    struct Matrix {
+        YuvMatrix name;
+        int rows[3][3];
+    };
+    const Matrix matrices[] = {
+        {YuvMatrix::Bt601, {{66, 129, 25}, {-38, -74, 112}, {112, -94, -18}}},
+        {YuvMatrix::Bt709, {{47, 157, 16}, {-26, -86, 112}, {112, -102, -10}}},
+    };
+    for (const Matrix& matrix : matrices) {
+        // Part 0 is Y, 1 U and 2 V.
+        const auto part = [&matrix](QRgb color, int index) {
+            const int* k = matrix.rows[index];
+            const int sum = k[0] * qRed(color) + k[1] * qGreen(color) + k[2] * qBlue(color);
+            return std::clamp(((sum + 128) >> 8) + (index == 0 ? 16 : 128), 0, 255);
+        };
+        for (const int width : {1, 2, 3, 7, 8, 16, 31, 33, 40, 511, 512}) {
+            const int pairs = std::max(1, width / 2);
+            for (const auto order : {Yuv422Order::Yuyv, Yuv422Order::Uyvy}) {
+                INFO("width " << width << ", BT.709 " << (matrix.name == YuvMatrix::Bt709)
+                              << ", YUYV " << (order == Yuv422Order::Yuyv));
+                QByteArray want;
+                for (int y = 0; y < image.height(); ++y) {
+                    for (int i = 0; i < pairs; ++i) {
+                        const QRgb even = image.pixel(2 * i, y);
+                        const QRgb odd = image.pixel(std::min(2 * i + 1, width - 1), y);
+                        const int y0 = part(even, 0);
+                        const int y1 = part(odd, 0);
+                        const int u = part(even, 1);
+                        const int v = part(even, 2);
+                        for (const int byte : order == Yuv422Order::Yuyv
+                                                  ? std::array{y0, u, y1, v}
+                                                  : std::array{u, y0, v, y1}) {
+                            want.append(static_cast<char>(byte));
+                        }
+                    }
+                }
+                QByteArray got(want.size(), '\0');
+                REQUIRE(pack_yuv422(image.copy(0, 0, width, image.height()), order, matrix.name,
+                                    reinterpret_cast<std::uint8_t*>(got.data()),
+                                    qsizetype(pairs) * 4));
+                CHECK(got == want);
+            }
+        }
+    }
 }
