@@ -1,6 +1,7 @@
 #include "seventhslide/media/convert.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -222,12 +223,7 @@ constexpr const AudioCodecFacts& facts(AudioCodec c) { return k_audio_codec_fact
 template <typename Table>
 const typename Table::value_type* row_named(const Table& table, std::string_view key)
 {
-    for (const auto& row : table) {
-        if (row.key == key) {
-            return &row;
-        }
-    }
-    return nullptr;
+    return util::find_by(table, key, &Table::value_type::key);
 }
 
 /// Each picture codec's quality setting for smaller / balanced / better:

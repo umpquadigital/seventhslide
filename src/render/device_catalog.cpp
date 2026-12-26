@@ -369,12 +369,8 @@ QScreen* DeviceCatalog::screen_by_key(const QString& key)
         return QGuiApplication::primaryScreen();
     }
     const auto screens = QGuiApplication::screens();
-    for (QScreen* s : screens) {
-        if (screen_key(s) == key) {
-            return s;
-        }
-    }
-    return nullptr;
+    const auto* screen = util::find_by(screens, key, &DeviceCatalog::screen_key);
+    return screen != nullptr ? *screen : nullptr;
 }
 
 namespace {
