@@ -59,18 +59,16 @@ if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
     set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    # pkexec runs the app's update helper as root (Ubuntu 24.04 has it on its
-    # own; policykit-1 held it before).
-    set(_ss_deb_depends "pkexec | policykit-1")
     if(SEVENTHSLIDE_BUNDLE_QT)
         # The libraries it carries are found there, not looked for in a package.
         set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "${CMAKE_INSTALL_PREFIX}/lib")
-        set(CPACK_DEBIAN_PACKAGE_DEPENDS "${_ss_deb_depends}")
+        set(CPACK_DEBIAN_PACKAGE_DEPENDS "pkexec")
     else()
         # Ubuntu's Qt: what the program loads, not links. The QML modules
         # src/ui and src/app/web_page import; the plugins for the
         # Wayland platform, SVG, SQLite and WebEngine's process; and, if
         # there, the platform themes the system's file dialogs come through.
+        # And pkexec, for the app's update helper.
         set(CPACK_DEBIAN_PACKAGE_DEPENDS
             "qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, \
 qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-dialogs, \
@@ -78,7 +76,7 @@ qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-sh
 qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel, \
 qml6-module-qtwebchannel, qml6-module-qtwebengine, libqt6webenginecore6-bin, \
 libqt6waylandclient6, libqt6wlshellintegration6, qt6-svg-plugins, libqt6sql6-sqlite, \
-${_ss_deb_depends}")
+pkexec")
         set(CPACK_DEBIAN_PACKAGE_RECOMMENDS
             "qt6-xdgdesktopportal-platformtheme, qt6-gtk-platformtheme")
     endif()
