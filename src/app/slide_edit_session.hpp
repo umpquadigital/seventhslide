@@ -311,6 +311,9 @@ public:
     /// ``kind``: none | color | image | video; ``value`` the colour, or the
     /// picture's or video's library file.
     Q_INVOKABLE QString setBackground(const QString& kind, const QString& value);
+    /// How long the background video's end fades into its start as it loops;
+    /// 0 cuts.
+    Q_INVOKABLE QString setBackgroundLoopFade(int duration_ms);
     /// Copy background theme ``theme_id`` into the current slide: its colour
     /// now, its picture or video once the document's own files have a copy
     /// (BackgroundThemeCopier), with its fade. Nothing links the slide to the
@@ -318,11 +321,11 @@ public:
     Q_INVOKABLE QString copyBackgroundTheme(const QString& theme_id);
     /// ``type``: cut | fade | fade_through_black.
     Q_INVOKABLE QString setBackgroundTransition(const QString& type, int duration_ms);
-    /// How the current slide comes in, or every slide with ``all``. The first
-    /// slide's is the item's entrance.
+    /// How the current slide comes in. The first slide's is the item's
+    /// entrance.
     /// ``direction`` (right | left | up | down) is the side a moving one
     /// comes from.
-    Q_INVOKABLE QString setSlideTransition(const QString& type, int duration_ms, bool all = false,
+    Q_INVOKABLE QString setSlideTransition(const QString& type, int duration_ms,
                                            const QString& direction = {});
     /// The current slide's speaker notes.
     Q_INVOKABLE QString setNotes(const QString& notes);
@@ -591,6 +594,9 @@ public:
 
     Q_INVOKABLE QString setTags(const QStringList& tags);
     Q_INVOKABLE QString setSetting(const QString& key, const QVariant& value);
+    /// A song's title slides, in one edit: none | title (alone) | lines (with
+    /// the lines that follow it).
+    Q_INVOKABLE QString setTitleSlides(const QString& shown);
     /// How the lyrics or the passage break into slides: fit | fixed | output,
     /// ``output_id`` the one followed (theme::set_slide_breaks). What it is now
     /// is ``slide_breaks`` in ``settings``.

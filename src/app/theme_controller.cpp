@@ -832,6 +832,7 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
         {QStringLiteral("background_color"), QString::fromUtf8(bg.color)},
         {QStringLiteral("background_image"), QString::fromUtf8(bg.image)},
         {QStringLiteral("background_video"), QString::fromUtf8(bg.video)},
+        {QStringLiteral("background_video_loop_fade"), bg.video_loop_fade_ms},
         {QStringLiteral("background_blanks"), bg.blanks},
         {QStringLiteral("bg_enable_fade"), bg.enable_fade},
         {QStringLiteral("bg_fade_duration"), bg.fade_duration},

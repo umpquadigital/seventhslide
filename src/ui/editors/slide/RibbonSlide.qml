@@ -103,22 +103,18 @@ Row {
     RibbonGroup {
         visible: tab.dialog.songContext
         row1: [
-            RibbonButton {
+            RibbonDropdown {
                 objectName: "ribbonTitleSlides"
-                icon: "titles"
                 label: qsTr("Title slides")
-                on: !!tab.dialog.setting("show_title_slides")
-                onClicked: tab.dialog.setSetting("show_title_slides", !tab.dialog.setting("show_title_slides"))
-            }
-        ]
-        row2: [
-            RibbonButton {
-                objectName: "ribbonTitleShowsLines"
-                icon: "captions"
-                label: qsTr("Title shows lines")
-                enabled: !!tab.dialog.setting("show_title_slides")
-                on: !!tab.dialog.setting("title_slide_show_lines")
-                onClicked: tab.dialog.setSetting("title_slide_show_lines", !tab.dialog.setting("title_slide_show_lines"))
+                fieldWidth: 130
+                options: [
+                    { value: "none", label: qsTr("None") },
+                    { value: "title", label: qsTr("Title only") },
+                    { value: "lines", label: qsTr("Title and lines") }
+                ]
+                value: !tab.dialog.setting("show_title_slides") ? "none"
+                       : tab.dialog.setting("title_slide_show_lines") ? "lines" : "title"
+                onPicked: v => tab.dialog.report(tab.dialog.edit.theme.setTitleSlides(v))
             }
         ]
     }
@@ -170,12 +166,16 @@ Row {
     RibbonGroup {
         visible: tab.dialog.mode === "bg"
         row1: [
-            RibbonButton {
+            RibbonDropdown {
                 objectName: "ribbonBgBlanks"
-                icon: "blank"
-                label: qsTr("Blank hides this")
-                on: !!tab.dialog.setting("background_blanks")
-                onClicked: tab.dialog.setSetting("background_blanks", !tab.dialog.setting("background_blanks"))
+                label: qsTr("On blank")
+                fieldWidth: 130
+                options: [
+                    { value: false, label: qsTr("Keep showing") },
+                    { value: true, label: qsTr("Hide") }
+                ]
+                value: !!tab.dialog.setting("background_blanks")
+                onPicked: v => tab.dialog.setSetting("background_blanks", v)
             }
         ]
     }

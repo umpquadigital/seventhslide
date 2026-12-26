@@ -1089,13 +1089,13 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
     REQUIRE(w.visible("ribbonBgBlanks"));
     REQUIRE_FALSE(blanks());
-    w.press("ribbonBgBlanks");
+    w.pick("ribbonBgBlanks", true);
     CHECK(blanks());
-    CHECK(w.control("ribbonBgBlanks")->property("on").toBool());
+    CHECK(w.shown("ribbonBgBlanks").toBool());
     REQUIRE(w.edit()->save().isEmpty());
     w.open_theme("bg");
     CHECK(blanks());
-    w.press("ribbonBgBlanks");
+    w.pick("ribbonBgBlanks", false);
     CHECK_FALSE(blanks());
 
     // A text theme has no background to blank.
@@ -1119,6 +1119,88 @@ TEST_CASE("A background theme's Transitions tab has no object's fade", "[ui][sli
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
     CHECK(shown("ribbonObjectTransition"));
     CHECK_FALSE(shown("ribbonBgFade"));
+}
+
+TEST_CASE("A song theme's title slides are chosen in one edit", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_theme("song");
+    const auto kept = [&w](const char* key) {
+        return w.edit()->theme()->settings().value(QString::fromLatin1(key)).toBool();
+    };
+    const auto shown = [&w] { return w.shown("ribbonTitleSlides").toString(); };
+    w.pick("ribbonTitleSlides", QStringLiteral("none"));
+    CHECK_FALSE(kept("show_title_slides"));
+    CHECK(shown() == QStringLiteral("none"));
+    w.pick("ribbonTitleSlides", QStringLiteral("lines"));
+    CHECK(kept("show_title_slides"));
+    CHECK(kept("title_slide_show_lines"));
+    CHECK(shown() == QStringLiteral("lines"));
+    w.pick("ribbonTitleSlides", QStringLiteral("title"));
+    CHECK(kept("show_title_slides"));
+    CHECK_FALSE(kept("title_slide_show_lines"));
+    CHECK(shown() == QStringLiteral("title"));
+    // One step back each.
+    w.edit()->undo();
+    CHECK(shown() == QStringLiteral("lines"));
+    w.edit()->undo();
+    CHECK(shown() == QStringLiteral("none"));
+}
+
+TEST_CASE("How a video background loops is chosen on the Transitions tab", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    SECTION("a background theme's")
+    {
+        w.open_theme("bg");
+        REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
+        const auto fade_ms = [&w] {
+            return w.edit()->theme()->settings().value(QStringLiteral("background_video_loop_fade")).toInt();
+        };
+        // Only a video loops.
+        w.edit()->theme()->setSetting(QStringLiteral("background_type"), QStringLiteral("color"));
+        CHECK_FALSE(w.visible("ribbonBgLoop"));
+        w.edit()->theme()->setSetting(QStringLiteral("background_type"), QStringLiteral("video"));
+        REQUIRE(w.visible("ribbonBgLoop"));
+        CHECK(w.shown("ribbonBgLoop").toString() == QStringLiteral("cut"));
+        CHECK_FALSE(w.visible("ribbonBgLoopMs"));
+
+        w.pick("ribbonBgLoop", QStringLiteral("fade"));
+        CHECK(fade_ms() > 0);
+        CHECK(w.shown("ribbonBgLoop").toString() == QStringLiteral("fade"));
+        REQUIRE(w.visible("ribbonBgLoopMs"));
+        w.commit("ribbonBgLoopMs", 1500);
+        CHECK(fade_ms() == 1500);
+        REQUIRE(w.edit()->save().isEmpty());
+        w.open_theme("bg");
+        CHECK(fade_ms() == 1500);
+        w.pick("ribbonBgLoop", QStringLiteral("cut"));
+        CHECK(fade_ms() == 0);
+    }
+    SECTION("a Freeform slide's")
+    {
+        w.open_freeform("Loop");
+        REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
+        auto* slides = w.edit()->slides();
+        const auto fade_ms = [&] {
+            return slides->background().value(QStringLiteral("video_loop_fade_ms")).toInt();
+        };
+        CHECK_FALSE(w.visible("ribbonBackgroundLoop"));
+        CHECK_FALSE(slides->setBackgroundLoopFade(1000).isEmpty());
+        REQUIRE(slides->setBackground(QStringLiteral("video"), QStringLiteral("dusk.mp4")).isEmpty());
+        REQUIRE(w.visible("ribbonBackgroundLoop"));
+        CHECK(w.shown("ribbonBackgroundLoop").toString() == QStringLiteral("cut"));
+        CHECK_FALSE(w.visible("ribbonBackgroundLoopMs"));
+
+        w.pick("ribbonBackgroundLoop", QStringLiteral("fade"));
+        CHECK(fade_ms() > 0);
+        REQUIRE(w.visible("ribbonBackgroundLoopMs"));
+        w.commit("ribbonBackgroundLoopMs", 1500);
+        CHECK(fade_ms() == 1500);
+        w.pick("ribbonBackgroundLoop", QStringLiteral("cut"));
+        CHECK(fade_ms() == 0);
+        CHECK(slides->background().value(QStringLiteral("video")).toString() == QStringLiteral("dusk.mp4"));
+    }
 }
 
 TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can open another", "[ui][slide-editor]")

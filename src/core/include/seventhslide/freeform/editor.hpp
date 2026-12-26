@@ -151,10 +151,9 @@ public:
     /// The animation at ``from`` in the slide's order, to ``to``.
     [[nodiscard]] EditResult move_animation(int from, int to);
 
-    /// How the current slide comes in, or every slide with ``all_slides``.
-    /// Unset hands it back to the slide's objects' fades.
-    [[nodiscard]] EditResult set_slide_transition(std::optional<model::Transition> spec,
-                                                  bool all_slides = false);
+    /// How the current slide comes in. Unset hands it back to the slide's
+    /// objects' fades.
+    [[nodiscard]] EditResult set_slide_transition(std::optional<model::Transition> spec);
     /// The current slide's speaker notes. The same words again: no step.
     [[nodiscard]] EditResult set_slide_notes(std::string notes);
     [[nodiscard]] EditResult set_slide_background_transition(

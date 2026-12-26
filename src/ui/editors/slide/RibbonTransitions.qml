@@ -40,12 +40,17 @@ Row {
     function moves(type) {
         return ["push", "wipe", "split", "cover", "reveal"].indexOf(String(type)) >= 0
     }
-    /// Set the slide's transition to what it is with ``changes`` ({type, ms, all, direction}).
+    /// How a video background comes round to its start.
+    readonly property var loops: [tab.kinds[0], tab.kinds[1]]
+    /// The fade of a loop just set to one. A short video's is held to a share
+    /// of it.
+    readonly property int loopFadeMs: 1000
+    /// Set the slide's transition to what it is with ``changes`` ({type, ms, direction}).
     function setSlide(changes) {
         const t = Object.assign({ type: String(tab.bg.slide_transition_type),
-                                  ms: Number(tab.bg.slide_transition_ms), all: false,
+                                  ms: Number(tab.bg.slide_transition_ms),
                                   direction: String(tab.bg.slide_transition_direction) }, changes)
-        tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(t.type, t.ms, t.all, t.direction))
+        tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(t.type, t.ms, t.direction))
     }
     /// Set the context's transition to what it is with ``changes`` ({type, ms, direction}).
     function setContext(changes) {
@@ -92,6 +97,7 @@ Row {
         visible: tab.dialog.isFreeform
         row1: [
             RibbonDropdown {
+                id: slideBackground
                 objectName: "ribbonBackgroundTransition"
                 label: qsTr("Background")
                 fieldWidth: 120
@@ -100,26 +106,34 @@ Row {
                 onPicked: function (v) {
                     tab.dialog.report(tab.dialog.edit.slides.setBackgroundTransition(v, Number(tab.bg.transition_ms)))
                 }
-            }
-        ]
-        row2: [
+            },
             DurationField {
                 objectName: "ribbonBackgroundTransitionMs"
-                enabled: String(tab.bg.transition_type) !== "cut"
+                label: ""
+                visible: String(tab.bg.transition_type) !== "cut"
                 value: Number(tab.bg.transition_ms)
                 onCommit: function (n) {
                     tab.dialog.report(tab.dialog.edit.slides.setBackgroundTransition(String(tab.bg.transition_type), n))
                 }
             }
         ]
-    }
-    RibbonGroup {
-        visible: tab.dialog.isFreeform
-        row1: [
-            RibbonButton {
-                objectName: "ribbonSlideTransitionAll"
-                label: qsTr("Apply to all")
-                onClicked: tab.setSlide({ all: true })
+        row2: [
+            RibbonDropdown {
+                objectName: "ribbonBackgroundLoop"
+                visible: tab.bg.kind === "video"
+                label: qsTr("Video loop")
+                captionWidth: slideBackground.captionWidth
+                fieldWidth: 120
+                options: tab.loops
+                value: Number(tab.bg.video_loop_fade_ms) > 0 ? "fade" : "cut"
+                onPicked: v => tab.dialog.report(tab.dialog.edit.slides.setBackgroundLoopFade(v === "fade" ? tab.loopFadeMs : 0))
+            },
+            DurationField {
+                objectName: "ribbonBackgroundLoopMs"
+                label: ""
+                visible: tab.bg.kind === "video" && Number(tab.bg.video_loop_fade_ms) > 0
+                value: Number(tab.bg.video_loop_fade_ms)
+                onCommit: n => tab.dialog.report(tab.dialog.edit.slides.setBackgroundLoopFade(n))
             }
         ]
     }
@@ -191,6 +205,7 @@ Row {
         visible: tab.dialog.isTheme && !tab.dialog.isTextTheme
         row1: [
             RibbonDropdown {
+                id: themeBackground
                 objectName: "ribbonBgFade"
                 label: qsTr("Background")
                 fieldWidth: 100
@@ -198,14 +213,33 @@ Row {
                 options: [tab.kinds[0], tab.kinds[1]]
                 value: tab.dialog.setting("bg_enable_fade") ? "fade" : "cut"
                 onPicked: function (v) { tab.dialog.setSetting("bg_enable_fade", v !== "cut") }
+            },
+            DurationField {
+                objectName: "ribbonBgFadeMs"
+                label: ""
+                visible: !!tab.dialog.setting("bg_enable_fade")
+                value: Number(tab.dialog.setting("bg_fade_duration"))
+                onCommit: function (n) { tab.dialog.setSetting("bg_fade_duration", n) }
             }
         ]
         row2: [
+            RibbonDropdown {
+                objectName: "ribbonBgLoop"
+                visible: tab.dialog.setting("background_type") === "video"
+                label: qsTr("Video loop")
+                captionWidth: themeBackground.captionWidth
+                fieldWidth: 100
+                options: tab.loops
+                value: Number(tab.dialog.setting("background_video_loop_fade")) > 0 ? "fade" : "cut"
+                onPicked: v => tab.dialog.setSetting("background_video_loop_fade", v === "fade" ? tab.loopFadeMs : 0)
+            },
             DurationField {
-                objectName: "ribbonBgFadeMs"
-                enabled: !!tab.dialog.setting("bg_enable_fade")
-                value: Number(tab.dialog.setting("bg_fade_duration"))
-                onCommit: function (n) { tab.dialog.setSetting("bg_fade_duration", n) }
+                objectName: "ribbonBgLoopMs"
+                label: ""
+                visible: tab.dialog.setting("background_type") === "video"
+                         && Number(tab.dialog.setting("background_video_loop_fade")) > 0
+                value: Number(tab.dialog.setting("background_video_loop_fade"))
+                onCommit: n => tab.dialog.setSetting("background_video_loop_fade", n)
             }
         ]
     }
