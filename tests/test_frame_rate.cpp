@@ -17,14 +17,12 @@
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
 
-#include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_surfaces.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
-#include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 

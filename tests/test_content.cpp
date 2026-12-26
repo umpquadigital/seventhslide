@@ -5,7 +5,6 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>

@@ -17,7 +17,6 @@
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
-#include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
 

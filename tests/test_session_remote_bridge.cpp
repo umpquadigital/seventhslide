@@ -37,7 +37,6 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>

@@ -5,7 +5,6 @@
 #include "session_facade_fixture.hpp"
 
 #include "fake_web_renderer.hpp"
-#include "web_library_controller.hpp"
 #include "web_thumbs.hpp"
 #include "test_wait.hpp"
 

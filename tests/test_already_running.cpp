@@ -10,7 +10,6 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QStringList>
 #include <QTimer>

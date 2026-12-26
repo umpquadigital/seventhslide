@@ -9,7 +9,6 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/update/releases.hpp>
-#include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/update/update_settings.hpp>
 

@@ -18,7 +18,6 @@
 #include "machine_controller.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
-#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/link/pairing.hpp>
 #include <seventhslide/link/sync_settings.hpp>
 #include <seventhslide/machine/machine.hpp>
