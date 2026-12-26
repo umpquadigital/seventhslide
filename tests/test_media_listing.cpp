@@ -220,15 +220,13 @@ TEST_CASE("a folder's and the root's files are found by index, not by reading ev
         const auto unfiled = plan("SELECT filename FROM " + files + " f WHERE library_visible != 0 "
                                   "AND NOT EXISTS (SELECT 1 FROM " + items
                                   + " i WHERE i.filename = f.filename)");
-        // A plan line that reads a whole table: "SCAN i" (or, from an older
-        // SQLite, "SCAN TABLE image_folder_items AS i").
+        // A plan line that reads a whole table: "SCAN i".
         const auto scans = [](const std::string& lines, const std::string& alias) {
             std::size_t at = 0;
             while ((at = lines.find("SCAN", at)) != std::string::npos) {
                 const auto end = lines.find('\n', at);
                 const auto line = lines.substr(at, end - at);
-                if (line == "SCAN " + alias || line.starts_with("SCAN " + alias + " ")
-                    || line.find(" AS " + alias) != std::string::npos) {
+                if (line == "SCAN " + alias || line.starts_with("SCAN " + alias + " ")) {
                     return true;
                 }
                 at = end;
@@ -238,6 +236,7 @@ TEST_CASE("a folder's and the root's files are found by index, not by reading ev
         INFO(in_folder << unfiled);
         CHECK_FALSE(scans(in_folder, "i"));
         CHECK_FALSE(scans(in_folder, "f"));
+        CHECK(scans(unfiled, "f"));  // the files themselves are all read
         CHECK_FALSE(scans(unfiled, "i"));
     }
 }
