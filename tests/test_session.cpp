@@ -5,8 +5,6 @@
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
-#include <seventhslide/devsupport/scene_dump.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/geom/canvas.hpp>
@@ -30,7 +28,6 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::devsupport::serialize_output_layout;
 using seventhslide::model::ContentKind;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
@@ -39,11 +36,10 @@ using seventhslide::session::LiveFreeformContent;
 using seventhslide::session::LiveMediaContent;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
-using seventhslide::devsupport::bg_override_present_flags;
-using seventhslide::devsupport::overlay_nonempty_flags;
 using seventhslide::test::element_text;
 using seventhslide::test::load_json;
 using seventhslide::test::oc_from_oracle;
+using seventhslide::test::require_slide_groups;
 
 namespace {
 
@@ -116,14 +112,9 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
                 == oracle.at("player").at("all_lines").get<std::vector<std::string>>());
 
         const auto& rt = session.focused_stack().program.last_build().outputs.at(0);
-        const auto serialized = serialize_output_layout(
-            rt.layout,
-            overlay_nonempty_flags(rt, seventhslide::layout::song_template_vars(song)),
-            bg_override_present_flags(rt),
-            session.focused_stack().program.player().total_lines());
-        REQUIRE(serialized.at("groups") == oracle.at("outputs").at(0).at("groups"));
-        REQUIRE(serialized.at("line_to_slide")
-                == oracle.at("outputs").at(0).at("line_to_slide"));
+        const auto& want = oracle.at("outputs").at(0);
+        require_slide_groups(want.at("groups"), rt.layout.groups);
+        REQUIRE(rt.line_to_slide == want.at("line_to_slide").get<std::vector<int>>());
     }
 }
 
