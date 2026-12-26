@@ -27,12 +27,7 @@ namespace {
 SceneFrame web_frame(const std::string& source)
 {
     auto frame = plain_frame(SceneMode::Web, 1920, 1080, "#000000");
-    SceneWebMedia web;
-    web.source = source;
-    web.url = "https://example.com";
-    web.width = 1080;
-    web.height = 1080;
-    frame.web = web;
+    frame.web = SceneWebMedia{.source = source, .url = "https://example.com", .width = 1080, .height = 1080};
     return frame;
 }
 

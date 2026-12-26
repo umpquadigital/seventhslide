@@ -31,11 +31,7 @@ struct FreeformRows {
     using Row = seventhslide::model::FreeformItem;
     static Row make(const std::string& name)
     {
-        Row item;
-        item.name = name;
-        item.tags = {"easter"};
-        item.document = {{"version", 2}, {"note", name + "'s document"}};
-        return item;
+        return {.name = name, .document = {{"version", 2}, {"note", name + "'s document"}}, .tags = {"easter"}};
     }
     /// The row's own content: what filing must leave alone.
     static nlohmann::json content(const Row& item)
@@ -49,13 +45,7 @@ struct WebRows {
     using Row = seventhslide::model::WebPage;
     static Row make(const std::string& name)
     {
-        Row page;
-        page.name = name;
-        page.url = "https://example.com/" + name;
-        page.width = 1280;
-        page.height = 720;
-        page.zoom = 1.25;
-        return page;
+        return {.name = name, .url = "https://example.com/" + name, .width = 1280, .height = 720, .zoom = 1.25};
     }
     static nlohmann::json content(const Row& page)
     {

@@ -464,12 +464,9 @@ TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]"
 {
     seventhslide::test::ensure_qt_application();
     auto fake = std::make_shared<FakeDevices>();
-    FfmpegLiveInput::Spec spec;
-    spec.format = "lavfi";
-    spec.device = "Test camera";
-    spec.lister = FakeDevices::lister(fake);
     seventhslide::audio::StreamSource sound;
-    FfmpegLiveInput input(std::move(spec), {}, sound);
+    FfmpegLiveInput input({.format = "lavfi", .device = "Test camera", .lister = FakeDevices::lister(fake)},
+                          {}, sound);
     REQUIRE(wait_until([&] { return input.device_missing(); }, 5000));
     CHECK(input.frame().isNull());
     CHECK(input.stats().size.isEmpty());
@@ -490,12 +487,9 @@ TEST_CASE("Stopping an input still looking for its device does not wait for the 
     fake->delay_ms = 3000;
     QElapsedTimer t;
     {
-        FfmpegLiveInput::Spec spec;
-        spec.format = "lavfi";
-        spec.device = "Test camera";
-        spec.lister = FakeDevices::lister(fake);
         seventhslide::audio::StreamSource sound;
-        FfmpegLiveInput input(std::move(spec), {}, sound);
+        FfmpegLiveInput input({.format = "lavfi", .device = "Test camera", .lister = FakeDevices::lister(fake)},
+                              {}, sound);
         REQUIRE(wait_until([&] {
             const std::lock_guard lock(fake->mu);
             return fake->asked_on != nullptr;

@@ -260,10 +260,7 @@ TEST_CASE("A tall video is named, and scaled, by its shorter side", "[convert]")
     CHECK(converted_title("Testimony.mp4", choice, tall, ".mp4") == "Testimony (720p).mp4");
 
     // A tall image: its shorter side, and the size it comes out at.
-    MediaProbe portrait;
-    portrait.has_video = true;
-    portrait.width = 3024;
-    portrait.height = 4032;
+    const MediaProbe portrait{.has_video = true, .width = 3024, .height = 4032};
     ImageConvert image;
     image.height = 1080;
     CHECK(has(ffmpeg_args(image, portrait, "/m/in.png", "/m/out"), "-vf", "scale=1080:-1"));
