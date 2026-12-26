@@ -65,15 +65,7 @@ std::optional<MinisignKey> MinisignKey::from_base64(std::string_view line)
     if (!key) {
         return std::nullopt;
     }
-    return from_key(std::move(*key), std::string_view(*bytes).substr(k_key_algorithm.size(), k_id_size));
-}
-
-std::optional<MinisignKey> MinisignKey::from_key(PublicKey key, std::string_view id)
-{
-    if (id.size() != k_id_size) {
-        return std::nullopt;
-    }
-    return MinisignKey(std::move(key), std::string(id));
+    return MinisignKey(std::move(*key), bytes->substr(k_key_algorithm.size(), k_id_size));
 }
 
 std::optional<std::string> MinisignKey::verify(std::string_view message,
