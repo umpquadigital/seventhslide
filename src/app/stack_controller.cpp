@@ -244,11 +244,7 @@ bool StackController::showStackTabs() const
 
 QStringList StackController::iconIds() const
 {
-    QStringList out;
-    for (const std::string_view icon : model::k_stack_icons) {
-        out.push_back(QString::fromUtf8(icon));
-    }
-    return out;
+    return to_qt_list(model::k_stack_icons);
 }
 
 void StackController::armSendTo(const QString& stack_id)
@@ -586,11 +582,7 @@ QVariantMap StackController::autoAdvanceFor(const QString& stack_id) const
 
 QStringList StackController::advancingStackIds() const
 {
-    QStringList out;
-    for (const auto& id : session_.advancing_stack_ids()) {
-        out.push_back(QString::fromStdString(id));
-    }
-    return out;
+    return to_qt_list(session_.advancing_stack_ids());
 }
 
 void StackController::on_stepped(const std::vector<session::StackAdvance>& steps)

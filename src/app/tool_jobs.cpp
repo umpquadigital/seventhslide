@@ -2,12 +2,13 @@
 
 #include "tool_jobs.hpp"
 
+#include "qml_ids.hpp"
+
 #include "seventhslide/util/strings.hpp"
 
 #include <QMetaObject>
 #include <QProcessEnvironment>
 #include <QString>
-#include <QStringList>
 #include <QTimer>
 
 #include <algorithm>
@@ -138,11 +139,7 @@ void ToolJobs::launch(Entry& entry)
     entry.process = std::make_unique<QProcess>(this);
     QProcess& process = *entry.process;
     process.setProgram(QString::fromStdString(entry.spec.program.string()));
-    QStringList args;
-    for (const auto& arg : entry.spec.args) {
-        args << QString::fromStdString(arg);
-    }
-    process.setArguments(args);
+    process.setArguments(to_qt_list(entry.spec.args));
     // Plain output: no colour codes in what the parsers and the error read.
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("AV_LOG_FORCE_NOCOLOR"), QStringLiteral("1"));

@@ -390,16 +390,12 @@ try {
             continue;
         }
         for (const auto& imported : file.songs) {
-            QStringList notes;
-            for (const auto& warning : imported.warnings) {
-                notes.push_back(QString::fromStdString(warning));
-            }
             rows.push_back(QVariantMap{
                 {QStringLiteral("row"), static_cast<int>(read_songs_.size())},
                 {QStringLiteral("title"), QString::fromStdString(imported.song.title)},
                 {QStringLiteral("format"),
                  QString::fromUtf8(parse::song_format_name(imported.format))},
-                {QStringLiteral("note"), notes.join(QStringLiteral("; "))},
+                {QStringLiteral("note"), to_qt_list(imported.warnings).join(QStringLiteral("; "))},
                 {QStringLiteral("importable"), true},
             });
             read_songs_.push_back(imported.song);
@@ -518,10 +514,7 @@ try {
     }
     std::optional<std::vector<std::string>> tags;
     if (has("tags")) {
-        tags.emplace();
-        for (const auto& tag : value("tags").toStringList()) {
-            tags->push_back(tag.toStdString());
-        }
+        tags = ids_from_list(value("tags").toStringList());
     }
     std::optional<nlohmann::json> fades;
     if (has("audioFades")) {
@@ -542,9 +535,7 @@ try {
                 return refusal::name_required();
             }
         }
-        for (const auto& uid : said.value(QStringLiteral("removed")).toStringList()) {
-            timers_removed.push_back(uid.toStdString());
-        }
+        timers_removed = ids_from_list(said.value(QStringLiteral("removed")).toStringList());
     }
 
     {
@@ -599,17 +590,9 @@ try {
 
 QStringList LibraryController::withServiceTag(const QStringList& tags, const QString& tag)
 {
-    std::vector<std::string> list;
-    list.reserve(static_cast<std::size_t>(tags.size()) + 1);
-    for (const auto& t : tags) {
-        list.push_back(t.toStdString());
-    }
+    auto list = ids_from_list(tags);
     list.push_back(tag.toStdString());
-    QStringList out;
-    for (const auto& t : model::normalize_service_tags(list)) {
-        out.push_back(QString::fromStdString(t));
-    }
-    return out;
+    return to_qt_list(model::normalize_service_tags(list));
 }
 
 QVariantMap LibraryController::serviceDetails(qint64 service_id)
@@ -623,10 +606,6 @@ try {
         return {};
     }
     const QDateTime at = db::service_date(svc->service_at);
-    QStringList tags;
-    for (const auto& t : svc->tags) {
-        tags.push_back(QString::fromStdString(t));
-    }
     return {
         {QStringLiteral("uid"), QString::fromStdString(*uid)},
         {QStringLiteral("name"), QString::fromStdString(svc->name)},
@@ -634,7 +613,7 @@ try {
         {QStringLiteral("time"), at.isValid() ? at.time().toString(QStringLiteral("HH:mm")) : QString()},
         {QStringLiteral("timeLabel"),
          at.isValid() ? QLocale().toString(at.time(), QLocale::ShortFormat) : QString()},
-        {QStringLiteral("tags"), tags},
+        {QStringLiteral("tags"), to_qt_list(svc->tags)},
         {QStringLiteral("audioFades"), to_qvariant(svc->audio_fades).toMap()},
     };
 } catch (const std::exception& ex) {

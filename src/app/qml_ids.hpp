@@ -1,7 +1,9 @@
 #pragma once
 
-// Ids and list positions crossing to and from QML, where -1 means none.
+// Ids and list positions crossing to and from QML, where -1 means none, and
+// lists of strings between the core, whose text is UTF-8, and Qt.
 
+#include <QString>
 #include <QStringList>
 #include <QVariantList>
 #include <QtTypes>
@@ -9,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::app {
@@ -32,14 +35,27 @@ namespace seventhslide::app {
     return id ? static_cast<qint64>(*id) : qint64(-1);
 }
 
-/// A list of string ids handed over from QML (object ids, stack ids), in
-/// order. Nothing is dropped: an empty id stays for the callee to refuse.
+/// Any list of strings handed over from QML (object ids, stack ids, tags,
+/// file names), in order. Nothing is dropped: an empty one stays for the
+/// callee to refuse.
 [[nodiscard]] inline std::vector<std::string> ids_from_list(const QStringList& ids)
 {
     std::vector<std::string> out;
     out.reserve(static_cast<std::size_t>(ids.size()));
     for (const auto& id : ids) {
         out.push_back(id.toStdString());
+    }
+    return out;
+}
+
+/// The other way: a range of strings (``std::string`` or
+/// ``std::string_view``) as Qt holds them, in order.
+template <class Range>
+[[nodiscard]] QStringList to_qt_list(const Range& strings)
+{
+    QStringList out;
+    for (const auto& s : strings) {
+        out.push_back(QString::fromUtf8(std::string_view(s)));
     }
     return out;
 }

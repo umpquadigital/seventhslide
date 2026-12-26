@@ -49,16 +49,8 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
     const auto canvas = geom::canvas_or_reference(oc->canvas_width, oc->canvas_height);
     m.insert(QStringLiteral("canvasWidth"), canvas.width);
     m.insert(QStringLiteral("canvasHeight"), canvas.height);
-    QVariantList enabled;
-    for (const auto& id : oc->enabled_stack_ids) {
-        enabled.push_back(QString::fromStdString(id));
-    }
-    m.insert(QStringLiteral("enabledStackIds"), enabled);
-    QVariantList disabled_types;
-    for (const auto& type : oc->disabled_content_types) {
-        disabled_types.push_back(QString::fromStdString(type));
-    }
-    m.insert(QStringLiteral("disabledContentTypes"), disabled_types);
+    m.insert(QStringLiteral("enabledStackIds"), to_qt_list(oc->enabled_stack_ids));
+    m.insert(QStringLiteral("disabledContentTypes"), to_qt_list(oc->disabled_content_types));
     m.insert(QStringLiteral("exemptFromGlobalBlank"), oc->exempt_from_global_blank);
     m.insert(QStringLiteral("exemptFromGlobalFreeze"), oc->exempt_from_global_freeze);
     m.insert(QStringLiteral("blankBackgrounds"), oc->blank_backgrounds);
@@ -163,11 +155,7 @@ QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>
 
 QStringList OutputSettingsController::iconIds() const
 {
-    QStringList out;
-    for (const auto icon : model::k_output_icons) {
-        out.push_back(QString::fromUtf8(icon));
-    }
-    return out;
+    return to_qt_list(model::k_output_icons);
 }
 
 QVariantList OutputSettingsController::canvasPresets(int width, int height) const

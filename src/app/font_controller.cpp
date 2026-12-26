@@ -6,6 +6,7 @@
 #include "off_gui.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
+#include "qml_ids.hpp"
 
 #include <seventhslide/canvas/box.hpp>
 #include <seventhslide/db/font_repository.hpp>
@@ -376,9 +377,7 @@ QStringList FontController::families() const
     }
     QStringList out;
     if (auto opened = store()) {
-        for (const auto& family : opened->library_families()) {
-            out.push_back(QString::fromStdString(family));
-        }
+        out = to_qt_list(opened->library_families());
     }
     std::ranges::sort(out, db::name_collator());
     families_.emplace(revision_, out);

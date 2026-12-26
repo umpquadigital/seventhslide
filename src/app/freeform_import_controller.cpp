@@ -9,6 +9,7 @@
 #include "local_file_path.hpp"
 #include "media_controller.hpp"
 #include "open_library.hpp"
+#include "qml_ids.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
@@ -409,10 +410,8 @@ try {
         }
     }
     // Where the decks go matters only when there are items to land.
-    exchange::OutputMapping mapping;
-    for (const auto& v : choices.value(QStringLiteral("mapping")).toList()) {
-        mapping.push_back(v.toString().toStdString());
-    }
+    const exchange::OutputMapping mapping =
+        ids_from_list(choices.value(QStringLiteral("mapping")).toStringList());
     if (!chosen.empty()) {
         if (const auto why = exchange::mapping_refusal(m.outputs, outputs, mapping); !why.empty()) {
             return refuse_import(q(why));

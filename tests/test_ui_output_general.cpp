@@ -15,6 +15,7 @@
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QVariant>
 
@@ -31,6 +32,7 @@ using seventhslide::test::control_on_row;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
@@ -234,6 +236,50 @@ TEST_CASE("An output's General tab switches each content type on and off",
     CHECK(videos->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK(disabled().empty());
+
+    ui.check_no_warnings();
+}
+
+TEST_CASE("An output's General tab changes the stacks and content types the output was saved with",
+          "[ui][output-edit][general]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    const auto main_stack =
+        facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
+    const auto titles = new_stack(facade, "Titles", "titles");
+    REQUIRE_FALSE(facade.library_show().outputSettings()
+                      ->updateOutputSettings(
+                          QStringLiteral("Main"),
+                          {{QStringLiteral("enabledStackIds"), QStringList{main_stack, lobby}},
+                           {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
+                      .contains(QStringLiteral("error")));
+    OperatorUi ui(facade);
+    const GeneralTab tab(ui);
+    const auto on = [&tab](const char* label) {
+        return tab.on_row(label, "ToggleSwitch")->property("checked").toBool();
+    };
+    CHECK(on("Lobby"));
+    CHECK_FALSE(on("Titles"));
+    CHECK_FALSE(on("Videos"));
+
+    // One left out beside it, then the first shown again.
+    tab.click_toggle("Images");
+    CHECK_FALSE(on("Images"));
+    CHECK_FALSE(on("Videos"));
+    tab.click_toggle("Videos");
+    CHECK(on("Videos"));
+    tab.click_toggle("Main");
+    tab.click_toggle("Titles");
+    CHECK_FALSE(on("Main"));
+    CHECK(on("Lobby"));
+    CHECK(on("Titles"));
+
+    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    const auto& output = facade.library_show().session().outputs().front();
+    CHECK(output.disabled_content_types == std::vector<std::string>{"image"});
+    CHECK(output.enabled_stack_ids == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
 
     ui.check_no_warnings();
 }

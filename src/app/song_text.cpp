@@ -1,5 +1,6 @@
 #include "song_text.hpp"
 
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 
 #include <seventhslide/layout/chords.hpp>
@@ -225,11 +226,7 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
 
 QStringList SongText::orderTokens(const QString& order)
 {
-    QStringList out;
-    for (const auto& token : parse::verse_order_tokens(order.toStdString())) {
-        out.push_back(QString::fromStdString(token));
-    }
-    return out;
+    return to_qt_list(parse::verse_order_tokens(order.toStdString()));
 }
 
 QString SongText::next_theme_code(const QStringList& chips)
@@ -268,17 +265,9 @@ QString SongText::chordLabel(const QString& chord)
 
 QStringList SongText::withTopic(const QStringList& topics, const QString& topic)
 {
-    std::vector<std::string> list;
-    list.reserve(static_cast<std::size_t>(topics.size()) + 1);
-    for (const auto& t : topics) {
-        list.push_back(t.toStdString());
-    }
+    auto list = ids_from_list(topics);
     list.push_back(topic.toStdString());
-    QStringList out;
-    for (const auto& t : util::normalize_word_list(list)) {
-        out.push_back(QString::fromStdString(t));
-    }
-    return out;
+    return to_qt_list(util::normalize_word_list(list));
 }
 
 QVariantMap SongText::unpackThemeMap(const QVariantMap& themeMap, const QString& order)

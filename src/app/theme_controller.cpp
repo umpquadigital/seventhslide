@@ -9,6 +9,7 @@
 #include "refusals.hpp"
 #include "local_file_path.hpp"
 #include "media_thumb_cache.hpp"
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
@@ -69,11 +70,7 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
     if (with_style == WithStyle::Yes) {
         m.insert(QStringLiteral("style"), to_qvariant(t.style));
     }
-    QStringList tags;
-    for (const auto& tag : theme::normalize_theme_tags(nlohmann::json(t.tags))) {
-        tags.push_back(QString::fromStdString(tag));
-    }
-    m.insert(QStringLiteral("tags"), tags);
+    m.insert(QStringLiteral("tags"), to_qt_list(theme::normalize_theme_tags(nlohmann::json(t.tags))));
     m.insert(QStringLiteral("createdAt"), QString::fromStdString(t.created_at));
     return m;
 }

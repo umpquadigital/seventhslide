@@ -1,10 +1,10 @@
 #include "media_library.hpp"
 
 #include "media_controller.hpp"
+#include "qml_ids.hpp"
 
 #include <seventhslide/util/leaf_filename.hpp>
 
-#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -34,12 +34,7 @@ void MediaLibrary::announce()
 
 QString MediaLibrary::delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders)
 {
-    std::vector<std::string> filenames;
-    filenames.reserve(static_cast<std::size_t>(items.size()));
-    for (const auto& item : items) {
-        filenames.push_back(item.toString().toStdString());
-    }
-    return media_.delete_media(kind_, filenames, folders);
+    return media_.delete_media(kind_, ids_from_list(QVariant(items).toStringList()), folders);
 }
 
 QString MediaLibrary::move_items(const QVariantList& items, std::optional<std::int64_t> folder)
