@@ -167,8 +167,7 @@ struct SceneResources : PaintContext {
 /**
  * Paint ``presentation`` into ``painter`` over ``viewport``.
  *
- * ``fit`` places the design canvas inside the viewport. The caller owns it
- * because a window recomputes it on resize while a still computes one per call.
+ * ``fit`` places the design canvas inside the viewport.
  * Sets its own render hints, and leaves the painter's transform and opacity as
  * it found them. A null ``presentation.current`` paints nothing.
  */
@@ -197,8 +196,8 @@ void paint_layer_content(QPainter& painter,
  * buffer each time - at 4K that allocate-and-clear is around 6 ms on its own.
  *
  * Reuse is safe even if a caller keeps a shallow copy: QImage is
- * copy-on-write, so painting here detaches instead of corrupting it. It just
- * stops saving the allocation, which is why the sinks deep-copy on delivery.
+ * copy-on-write, so painting here detaches instead of corrupting it, at the
+ * cost of a new buffer.
  */
 void render_scene_presentation_into(QImage& target,
                                     const ScenePresentation& presentation,
