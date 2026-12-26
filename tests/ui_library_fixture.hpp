@@ -17,7 +17,6 @@
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QPoint>
@@ -48,8 +47,7 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
     Library lib;
     REQUIRE(facade.open_database(dir / "library.db"));
     for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
-        seventhslide::model::Song song{.title = title, .lyrics = "[V1]\nLine", .verse_order = "v1"};
-        lib.songs.push_back(facade.song_repo()->insert(song));
+        lib.songs.push_back(insert_song(facade, title, "[V1]\nLine"));
     }
     std::vector<seventhslide::model::BibleVerse> verses;
     for (int n = 16; n <= 20; ++n) {
