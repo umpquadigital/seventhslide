@@ -142,16 +142,14 @@ struct OlderMachine {
 
     [[nodiscard]] machine::MachineUpdater::Options options()
     {
-        machine::MachineUpdater::Options o;
-        o.running = v("0.0.1");
-        o.package_file = k_deb;
-        o.key = releases.key.key();
-        o.installer = &installer;
-        o.releases_url = releases.list_url();
-        o.repository = app::AppUpdater::repository();
-        o.file_url = releases.url();
-        o.look_ms = 100;
-        return o;
+        return {.running = v("0.0.1"),
+                .package_file = k_deb,
+                .key = releases.key.key(),
+                .installer = &installer,
+                .releases_url = releases.list_url(),
+                .repository = app::AppUpdater::repository(),
+                .file_url = releases.url(),
+                .look_ms = 100};
     }
 };
 

@@ -70,11 +70,7 @@ inline constexpr const char* k_sample_song_lyrics =
 [[nodiscard]] inline build::SlideBuildInput input_for(model::ContentKind kind,
                                                       std::vector<model::OutputConfig> outputs = {})
 {
-    build::SlideBuildInput in;
-    in.kind = kind;
-    in.selection.kind = kind;
-    in.outputs = std::move(outputs);
-    return in;
+    return {.kind = kind, .selection = {.kind = kind}, .outputs = std::move(outputs)};
 }
 
 /// ``input_for`` a song of ``lyrics`` played in ``order``.
