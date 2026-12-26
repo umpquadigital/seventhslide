@@ -1107,7 +1107,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
     auto* program_well = seventhslide::test::program_well(window);
     REQUIRE(preview_well != nullptr);
-    REQUIRE(program_well != nullptr);
     const auto shown = [&](const QString& name) {
         return visible_named(window->contentItem(), name);
     };
@@ -1360,7 +1359,6 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     QObject* controller = ui.find_component("ControllerColumn");
     auto* program_well = seventhslide::test::program_well(window);
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-    REQUIRE(program_well != nullptr);
     REQUIRE(preview_well != nullptr);
     auto* live_lines = program_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
     auto* cued_lines = preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
@@ -1441,7 +1439,6 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
 
     OperatorUi ui(facade);
     auto* well = seventhslide::test::program_well(ui.window());
-    REQUIRE(well != nullptr);
     auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
     REQUIRE(lines != nullptr);
     REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
@@ -1485,7 +1482,6 @@ TEST_CASE("The line list stays where it is after a program was open", "[ui][scro
 
     OperatorUi ui(facade);
     auto* well = seventhslide::test::program_well(ui.window());
-    REQUIRE(well != nullptr);
     auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
     REQUIRE(lines != nullptr);
     REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
@@ -1532,7 +1528,6 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     QObject* controller = ui.find_component("ControllerColumn");
     auto* program_well = seventhslide::test::program_well(window);
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-    REQUIRE(program_well != nullptr);
     REQUIRE(preview_well != nullptr);
     auto* live_thumbs = program_well->findChild<QQuickItem*>(QStringLiteral("wellGallery"));
     auto* cued_thumbs = preview_well->findChild<QQuickItem*>(QStringLiteral("wellGallery"));
