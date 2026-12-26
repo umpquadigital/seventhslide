@@ -14,6 +14,7 @@
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "output_settings_controller.hpp"
+#include "pixel_compare.hpp"
 #include "facade_all.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -43,6 +44,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <source_location>
 #include <string>
 
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
@@ -71,6 +73,27 @@ using seventhslide::test::wheel;
 using seventhslide::test::write_file;
 
 namespace {
+
+/// Makes a background theme "Dawn" for the output Main, with a picture uploaded
+/// from ``dir``, and gives its id.
+QString dawn_theme(seventhslide::app::ThemeController& themes, const std::filesystem::path& dir,
+                   std::source_location at = std::source_location::current())
+{
+    INFO("a theme with a picture, asked for at " << at.file_name() << ':' << at.line());
+    const auto main = QStringLiteral("Main");
+    const auto bg = QStringLiteral("bg");
+    const auto png = dir / "dawn.png";
+    seventhslide::test::save_picture(png, {32, 18}, QColor(QStringLiteral("#336699")));
+    const auto id = themes.create(main, bg, QStringLiteral("Dawn"),
+                                  {{QStringLiteral("background_type"), QStringLiteral("image")}})
+                        .value(QStringLiteral("id"))
+                        .toString();
+    QSignalSpy uploaded(&themes, &seventhslide::app::ThemeController::assetUploadFinished);
+    themes.upload_asset(main, id, bg, QString::fromStdString(png.string()));
+    REQUIRE(uploaded.wait(10000));
+    REQUIRE(uploaded.front().at(1).toString().isEmpty());
+    return id;
+}
 
 QString png_url(const std::filesystem::path& path)
 {
@@ -242,20 +265,8 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     CHECK(slides->background().value(QStringLiteral("transition_ms")).toInt() == 700);
 
     // A picture the theme owns: the slide gets the item's own copy.
-    QImage picture(32, 18, QImage::Format_RGB32);
-    picture.fill(QColor(QStringLiteral("#336699")));
-    const auto png = dir.path / "dawn.png";
-    REQUIRE(picture.save(QString::fromStdString(png.string())));
-    const auto dawn = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dawn"),
-                                     {{QStringLiteral("background_type"), QStringLiteral("image")}});
-    const auto dawn_id = dawn.value(QStringLiteral("id")).toString();
-    QSignalSpy uploaded(themes, &seventhslide::app::ThemeController::assetUploadFinished);
-    themes->upload_asset(QStringLiteral("Main"), dawn_id, QStringLiteral("bg"),
-                        QString::fromStdString(png.string()));
-    REQUIRE(uploaded.wait(10000));
-    REQUIRE(uploaded.front().at(1).toString().isEmpty());
-
-    REQUIRE(slides->copyBackgroundTheme(dawn_id).isEmpty());
+    const auto dawn = dawn_theme(*themes, dir.path);
+    REQUIRE(slides->copyBackgroundTheme(dawn).isEmpty());
     REQUIRE(QTest::qWaitFor([&] { return bg("kind") == QStringLiteral("image") && !bg("image").isEmpty(); },
                             10000));
     const auto copied = bg("image");
@@ -265,7 +276,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     CHECK(bg("transition_type") == QStringLiteral("cut"));
 
     // The theme goes; the slide keeps its picture, which is the item's.
-    REQUIRE(themes->remove(QStringLiteral("Main"), QStringLiteral("bg"), dawn_id).isEmpty());
+    REQUIRE(themes->remove(QStringLiteral("Main"), QStringLiteral("bg"), dawn).isEmpty());
     CHECK(bg("image") == copied);
     CHECK(is_own_file_of(facade, freeform, copied));
 
@@ -1164,18 +1175,7 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     }
 
     // A picture the theme owns: saved once the item has its own copy.
-    QImage picture(32, 18, QImage::Format_RGB32);
-    picture.fill(QColor(QStringLiteral("#336699")));
-    const auto png = dir.path / "dawn.png";
-    REQUIRE(picture.save(QString::fromStdString(png.string())));
-    const auto dawn = themes->create(main, bg, QStringLiteral("Dawn"),
-                                     {{QStringLiteral("background_type"), QStringLiteral("image")}})
-                          .value(QStringLiteral("id"))
-                          .toString();
-    QSignalSpy uploaded(themes, &seventhslide::app::ThemeController::assetUploadFinished);
-    themes->upload_asset(main, dawn, bg, QString::fromStdString(png.string()));
-    REQUIRE(uploaded.wait(10000));
-    REQUIRE(uploaded.front().at(1).toString().isEmpty());
+    const auto dawn = dawn_theme(*themes, dir.path);
     use(dawn);
     const auto saved_item = [&]() -> std::optional<qint64> {
         for (const auto& item : facade.freeform_repo()->list_items()) {

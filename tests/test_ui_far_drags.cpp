@@ -12,6 +12,7 @@
 #include "library_models.hpp"
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
+#include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -22,13 +23,11 @@
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <QAbstractItemModel>
-#include <QImage>
 #include <QQuickItem>
 #include <QRectF>
 #include <QTest>
 #include <QVariant>
 
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,10 +46,21 @@ using seventhslide::test::move_in_steps;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
 namespace {
+
+/// Adds ``count`` pictures to the Images library, named img000.png, img001.png...
+void add_pictures(seventhslide::app::SessionFacade& facade, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        const auto name = QStringLiteral("img%1.png").arg(i, 3, 10, QLatin1Char('0')).toStdString();
+        seventhslide::test::save_picture(facade.media_root() / "images" / name, {32, 18}, Qt::darkCyan);
+        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
+    }
+}
 
 /// Press at ``from`` in ``view`` and move up past a drag's threshold (in time
 /// too: the library's drags wait a moment). The press leaves the view where
@@ -112,16 +122,8 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
     const bool icons = mode == QStringLiteral("icons");
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    const auto images = dir.path / "media" / "images";
-    std::filesystem::create_directories(images);
     constexpr int count = 300;
-    for (int i = 0; i < count; ++i) {
-        const auto name = QStringLiteral("img%1.png").arg(i, 3, 10, QLatin1Char('0')).toStdString();
-        QImage img(32, 18, QImage::Format_RGB32);
-        img.fill(Qt::darkCyan);
-        REQUIRE(img.save(QString::fromStdString((images / name).string())));
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
-    }
+    add_pictures(facade, count);
     const auto folder = facade.media_repo()
                             ->folders(seventhslide::db::MediaKind::Image)
                             .create("Backgrounds");
@@ -214,15 +216,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    const auto images = dir.path / "media" / "images";
-    std::filesystem::create_directories(images);
-    for (int i = 0; i < 3; ++i) {
-        const auto name = QStringLiteral("img%1.png").arg(i).toStdString();
-        QImage img(32, 18, QImage::Format_RGB32);
-        img.fill(Qt::darkCyan);
-        REQUIRE(img.save(QString::fromStdString((images / name).string())));
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
-    }
+    add_pictures(facade, 3);
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
@@ -407,13 +401,10 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     QObject* column = ui.find_component("ServicePanel");
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, rundown->items());
-    REQUIRE(list != nullptr);
     const int count = rundown->items()->rowCount();
     REQUIRE(list->property("count").toInt() == count);
-    const auto id_at = [rundown](int row) {
-        return rundown->items()
-            ->data(rundown->items()->index(row, 0), seventhslide::app::ServiceItemModel::ItemIdRole)
-            .toLongLong();
+    const auto id_at = [&facade](int row) {
+        return rundown_row(facade, row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
     };
     const qint64 last = id_at(count - 1);
     // A click holds its row only while pressed.
@@ -477,7 +468,6 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     QObject* panel = ui.find_component("OutputsPanel");
     QAbstractItemModel* on = show->outputsOn();
     QQuickItem* list = list_view_of(panel, on);
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == count);
     const auto name_at = [on](int row) {
         return on->data(on->index(row, 0), seventhslide::app::OutputListModel::NameRole).toString();
