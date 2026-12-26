@@ -44,6 +44,7 @@ qt_add_qml_module(seventhslide_ui
         controls/SoftShadow.qml
         controls/ModalWindow.qml
         controls/OutputPickField.qml
+        controls/MoveButtons.qml
         controls/SearchField.qml
         Modals.qml
         controls/ColorPicker.qml

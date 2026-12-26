@@ -203,25 +203,13 @@ ScrollPage {
                     anchors.right: parent.right
                     spacing: 6
 
-                    AppButton {
-                        objectName: "authorUp"
-                        hint: qsTr("Move up")
+                    MoveButtons {
                         visible: panel.showsAuthors
-                        size: "control"
+                        namePrefix: "author"
                         takesFocus: true
-                        icon: "up"
-                        enabled: panel.dialog.canMoveAuthor(-1)
-                        onClicked: panel.dialog.moveAuthor(-1)
-                    }
-                    AppButton {
-                        objectName: "authorDown"
-                        hint: qsTr("Move down")
-                        visible: panel.showsAuthors
-                        size: "control"
-                        takesFocus: true
-                        icon: "down"
-                        enabled: panel.dialog.canMoveAuthor(1)
-                        onClicked: panel.dialog.moveAuthor(1)
+                        canUp: panel.dialog.canMoveAuthor(-1)
+                        canDown: panel.dialog.canMoveAuthor(1)
+                        onMoved: step => panel.dialog.moveAuthor(step)
                     }
                     AppButton {
                         hint: qsTr("Remove author")

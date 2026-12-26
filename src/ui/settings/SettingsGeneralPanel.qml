@@ -56,24 +56,12 @@ ScrollPage {
     // Up and Down for the priority picked, on its heading.
     GroupHeading {
         text: qsTr("Theme priority")
-        tools: [
-            AppButton {
-                objectName: "priorityMoveUp"
-                hint: qsTr("Move up")
-                size: "control"
-                iconSource: Icons.url("up", ink)
-                enabled: panel.dialog.canMovePriority(-1)
-                onClicked: panel.dialog.movePriority(-1)
-            },
-            AppButton {
-                objectName: "priorityMoveDown"
-                hint: qsTr("Move down")
-                size: "control"
-                iconSource: Icons.url("down", ink)
-                enabled: panel.dialog.canMovePriority(1)
-                onClicked: panel.dialog.movePriority(1)
-            }
-        ]
+        tools: MoveButtons {
+            namePrefix: "priorityMove"
+            canUp: panel.dialog.canMovePriority(-1)
+            canDown: panel.dialog.canMovePriority(1)
+            onMoved: step => panel.dialog.movePriority(step)
+        }
     }
     ListWell {
         width: panel.columnWidth

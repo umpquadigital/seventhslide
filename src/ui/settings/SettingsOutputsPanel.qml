@@ -42,21 +42,11 @@ Item {
             Layout.fillWidth: true
             spacing: 6
 
-            AppButton {
-                objectName: "outputMoveUp"
-                hint: qsTr("Move up")
-                size: "control"
-                icon: "up"
-                enabled: panel.dialog.canMoveShown(-1)
-                onClicked: panel.moveShown(-1)
-            }
-            AppButton {
-                objectName: "outputMoveDown"
-                hint: qsTr("Move down")
-                size: "control"
-                icon: "down"
-                enabled: panel.dialog.canMoveShown(1)
-                onClicked: panel.moveShown(1)
+            MoveButtons {
+                namePrefix: "outputMove"
+                canUp: panel.dialog.canMoveShown(-1)
+                canDown: panel.dialog.canMoveShown(1)
+                onMoved: step => panel.moveShown(step)
             }
             Item { Layout.fillWidth: true }
             AppButton {

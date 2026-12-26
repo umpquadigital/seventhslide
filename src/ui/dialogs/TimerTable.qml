@@ -185,23 +185,12 @@ Item {
             Layout.fillWidth: true
             spacing: 6
 
-            AppButton {
-                objectName: "timerMoveUp"
-                hint: qsTr("Move up")
-                size: "control"
+            MoveButtons {
+                namePrefix: "timerMove"
                 takesFocus: true
-                icon: "up"
-                enabled: table.shownIndex > 0
-                onClicked: table.moveShown(-1)
-            }
-            AppButton {
-                objectName: "timerMoveDown"
-                hint: qsTr("Move down")
-                size: "control"
-                takesFocus: true
-                icon: "down"
-                enabled: table.shownIndex >= 0 && table.shownIndex < table.rows.length - 1
-                onClicked: table.moveShown(1)
+                canUp: table.shownIndex > 0
+                canDown: table.shownIndex >= 0 && table.shownIndex < table.rows.length - 1
+                onMoved: step => table.moveShown(step)
             }
             Item { Layout.fillWidth: true }
             AppButton {

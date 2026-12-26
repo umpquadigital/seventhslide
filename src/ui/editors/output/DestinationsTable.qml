@@ -95,21 +95,11 @@ Item {
             Layout.fillWidth: true
             spacing: 6
 
-            AppButton {
-                objectName: "destinationMoveUp"
-                size: "control"
-                hint: qsTr("Move up")
-                iconSource: Icons.url("up", ink)
-                enabled: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, -1)
-                onClicked: panel.moveSelected(-1)
-            }
-            AppButton {
-                objectName: "destinationMoveDown"
-                size: "control"
-                hint: qsTr("Move down")
-                iconSource: Icons.url("down", ink)
-                enabled: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, 1)
-                onClicked: panel.moveSelected(1)
+            MoveButtons {
+                namePrefix: "destinationMove"
+                canUp: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, -1)
+                canDown: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, 1)
+                onMoved: step => panel.moveSelected(step)
             }
             Item { Layout.fillWidth: true }
             AppButton {
