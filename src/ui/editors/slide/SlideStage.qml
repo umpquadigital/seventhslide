@@ -161,11 +161,16 @@ Rectangle {
             clip: true
 
             // ---- what is behind the objects
-            TransparencyGrid {
+            // The checkerboard, its cells in item pixels: they hold still
+            // while the draft's picture changes size.
+            Image {
                 anchors.fill: parent
                 visible: stage.dialog.isTheme
-                show: stage.dialog.show
-                cellPx: 24
+                cache: false
+                smooth: false
+                sourceSize: Qt.size(Math.max(2, Math.round(width)), Math.max(2, Math.round(height)))
+                source: visible && stage.dialog.show && width > 2 && height > 2
+                        ? stage.dialog.show.themes.gridUrl(24) : ""
             }
             // A theme's design, raster and all. While a drag lifts elements
             // out of it, three layers stand in for it: what is under them,
@@ -271,6 +276,7 @@ Rectangle {
                     // box being typed into.
                     readonly property bool textLike: box.obj.type === "text" || box.obj.type === "indicator"
                                                      || box.obj.type === "clock"
+                    readonly property bool isShape: box.obj.type === "shape"
                     // A linked box, or one with effects on its words or
                     // paragraphs of its own (an indicator's fitting), is drawn
                     // as the output draws it: rich text cannot do those.
@@ -285,88 +291,35 @@ Rectangle {
                     z: Number(box.obj.z)
                     readonly property real objectOpacity: Number(box.obj.opacity)
 
+                    // A shape, or a text box's frame: its fill and line behind
+                    // the words, as the output paints them.
                     Loader {
                         anchors.fill: parent
-                        active: !box.themeMode && box.obj.type === "shape"
+                        active: !box.themeMode && (box.isShape || box.textLike
+                                && (box.obj.fill_kind !== "none"
+                                    || (box.obj.stroke.length > 0 && box.obj.stroke_width > 0)))
                         sourceComponent: Item {
                             FreeformShapeItem {
                                 id: shapeItem
                                 // An open outline's arrowhead reaches past its end by
                                 // up to five of the line's width (render's shape_reach).
-                                readonly property real pad: Math.ceil(Math.max(0, box.strokePx)
-                                                                      * ((box.obj.shape_kind === "drawn" && !box.obj.shape_closed) ? 5 : 0.5)
+                                readonly property bool openEnded: box.isShape && box.obj.shape_kind === "drawn"
+                                                                  && !box.obj.shape_closed
+                                readonly property real pad: Math.ceil(Math.max(0, box.strokePx) * (openEnded ? 5 : 0.5)
                                                                       + box.effectsPx) + 1
                                 anchors.fill: parent
                                 anchors.margins: -pad
                                 opacity: box.objectOpacity
-                                kind: String(box.obj.shape_kind)
                                 session: stage.session
-                                fill: String(box.obj.fill)
-                                fillKind: String(box.obj.fill_kind)
-                                fillPictureFile: String(box.obj.fill_picture_file || "")
-                                fillPictureFit: String(box.obj.fill_picture_fit)
-                                gradientKind: String(box.obj.gradient_kind)
-                                gradientAngle: Number(box.obj.gradient_angle)
-                                gradientCenterX: Number(box.obj.gradient_center_x)
-                                gradientCenterY: Number(box.obj.gradient_center_y)
-                                gradientFrom: String(box.obj.gradient_from || "")
-                                gradientTo: String(box.obj.gradient_to || "")
-                                stroke: String(box.obj.stroke)
-                                strokeWidth: Number(box.obj.stroke_width)
-                                dash: String(box.obj.line_dash)
-                                effects: box.obj.effects || ({})
+                                object: box.obj
                                 scaleFactor: box.sc
-                                corner: Number(box.obj.shape_corner)
-                                points: Number(box.obj.shape_points)
-                                inner: Number(box.obj.shape_inner)
-                                head: Number(box.obj.shape_head)
-                                thickness: Number(box.obj.shape_thickness)
-                                path: box.obj.shape_path || []
-                                closed: !!box.obj.shape_closed
-                                lineStart: String(box.obj.line_start)
-                                lineEnd: String(box.obj.line_end)
                                 padding: pad
                                 transform: Scale {
                                     origin.x: shapeItem.width / 2
                                     origin.y: shapeItem.height / 2
-                                    xScale: box.obj.flip_h ? -1 : 1
-                                    yScale: box.obj.flip_v ? -1 : 1
+                                    xScale: box.isShape && box.obj.flip_h ? -1 : 1
+                                    yScale: box.isShape && box.obj.flip_v ? -1 : 1
                                 }
-                            }
-                        }
-                    }
-                    // A text box's frame: its fill and line behind the words,
-                    // as the output paints them. (A theme's raster paints its own.)
-                    Loader {
-                        anchors.fill: parent
-                        active: !box.themeMode && box.textLike
-                                && (box.obj.fill_kind !== "none"
-                                    || (String(box.obj.stroke || "").length > 0
-                                        && Number(box.obj.stroke_width) > 0))
-                        sourceComponent: Item {
-                            FreeformShapeItem {
-                                readonly property real pad: Math.ceil(Math.max(0, box.strokePx) * 0.5 + box.effectsPx) + 1
-                                anchors.fill: parent
-                                anchors.margins: -pad
-                                opacity: box.objectOpacity
-                                kind: "rectangle"
-                                session: stage.session
-                                fill: String(box.obj.fill || "")
-                                fillKind: String(box.obj.fill_kind)
-                                fillPictureFile: String(box.obj.fill_picture_file || "")
-                                fillPictureFit: String(box.obj.fill_picture_fit)
-                                gradientKind: String(box.obj.gradient_kind)
-                                gradientAngle: Number(box.obj.gradient_angle)
-                                gradientCenterX: Number(box.obj.gradient_center_x)
-                                gradientCenterY: Number(box.obj.gradient_center_y)
-                                gradientFrom: String(box.obj.gradient_from || "")
-                                gradientTo: String(box.obj.gradient_to || "")
-                                stroke: String(box.obj.stroke || "")
-                                strokeWidth: Number(box.obj.stroke_width)
-                                dash: String(box.obj.line_dash)
-                                effects: box.obj.effects || ({})
-                                scaleFactor: box.sc
-                                padding: pad
                             }
                         }
                     }
@@ -446,12 +399,8 @@ Rectangle {
                                         anchors.fill: parent
                                         anchors.leftMargin: Math.max(4, Number(box.obj.font_size) * 0.3) * box.sc
                                         anchors.rightMargin: anchors.leftMargin
-                                        verticalAlignment: String(box.obj.valign) === "top" ? Text.AlignTop
-                                                         : String(box.obj.valign) === "bottom" ? Text.AlignBottom
-                                                         : Text.AlignVCenter
-                                        horizontalAlignment: String(box.obj.align) === "center" ? Text.AlignHCenter
-                                                           : String(box.obj.align) === "right" ? Text.AlignRight
-                                                           : Text.AlignLeft
+                                        verticalAlignment: stage.dialog.objectValign(box.obj)
+                                        horizontalAlignment: stage.dialog.objectAlign(box.obj)
                                         wrapMode: Text.WordWrap
                                         clip: true
                                         text: String((box.obj.table_cells || [])[cell.index] || "")
@@ -521,24 +470,16 @@ Rectangle {
                     }
                     StageBox {
                         anchors.fill: parent
+                        obj: box.obj
+                        dialog: stage.dialog
+                        sc: box.sc
                         selected: box.isSelected
                         editing: box.isEditing
                         resizable: box.isSelected && !box.isEditing && stage.dialog.hasSingleSel
                                    && !box.obj.locked
                         showContent: !box.themeMode && !box.drawsAsOutput && box.textLike
-                        contentOpacity: box.objectOpacity
                         contentHtml: !box.themeMode && box.textLike ? stage.dialog.objectRichHtml(box.obj, box.sc) : ""
                         selectedTint: box.themeMode ? stage.dialog.stageStandInTint(box.obj) : "transparent"
-                        fontColor: String(box.obj.font_color)
-                        fontFamily: stage.dialog.painted(box.obj.font_family)
-                        fontPixelSize: Math.max(8, Math.round(Number(box.obj.font_size) * box.sc))
-                        fontBold: !!box.obj.bold
-                        fontItalic: !!box.obj.italic
-                        fontUnderline: !!box.obj.underline
-                        fontCapitalization: stage.dialog.objectCapitalization(box.obj)
-                        lineHeight: stage.dialog.objectLineHeight(box.obj)
-                        textAlign: String(box.obj.align)
-                        vAlign: String(box.obj.valign)
                     }
                 }
             }
@@ -570,20 +511,8 @@ Rectangle {
                 wrapMode: TextEdit.WordWrap
                 selectByMouse: true
                 persistentSelection: true
-                horizontalAlignment: {
-                    if (stage.dialog.sel.align === "left")
-                        return TextEdit.AlignLeft
-                    if (stage.dialog.sel.align === "right")
-                        return TextEdit.AlignRight
-                    return TextEdit.AlignHCenter
-                }
-                verticalAlignment: {
-                    if (stage.dialog.sel.valign === "top")
-                        return TextEdit.AlignTop
-                    if (stage.dialog.sel.valign === "bottom")
-                        return TextEdit.AlignBottom
-                    return TextEdit.AlignVCenter
-                }
+                horizontalAlignment: stage.dialog.objectAlign(stage.dialog.sel)
+                verticalAlignment: stage.dialog.objectValign(stage.dialog.sel)
                 property int loadedHtmlRev: -1
                 property int frozenSelStart: 0
                 property int frozenSelEnd: 0

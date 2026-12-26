@@ -15,6 +15,8 @@
 #include <QImage>
 #include <QPainter>
 
+#include <string>
+
 namespace seventhslide::app {
 
 FreeformShapeItem::FreeformShapeItem(QQuickItem* parent)
@@ -39,30 +41,36 @@ void FreeformShapeItem::paint(QPainter* painter)
     if (!painter || box_w <= 0 || box_h <= 0) {
         return;
     }
+    const auto value = [this](const char* key) { return object_.value(QLatin1StringView(key)); };
+    const auto text = [&value](const char* key) { return value(key).toString().toStdString(); };
+    const auto number = [&value](const char* key) { return value(key).toDouble(); };
+
     geom::ShapeAdjust adjust;
-    adjust.corner = corner_;
-    adjust.points = points_;
-    adjust.inner = inner_;
-    adjust.head = head_;
-    adjust.thickness = thickness_;
-    for (const auto& entry : path_) {
+    adjust.corner = number("shape_corner");
+    adjust.points = value("shape_points").toInt();
+    adjust.inner = number("shape_inner");
+    adjust.head = number("shape_head");
+    adjust.thickness = number("shape_thickness");
+    for (const auto& entry : value("shape_path").toList()) {
         if (const auto point = canvas::path_point_from_json(to_json(entry))) {
             adjust.path.push_back(*point);
         }
     }
-    adjust.closed = closed_;
+    adjust.closed = value("shape_closed").toBool();
 
     canvas::Fill fill;
-    fill.kind = canvas::from_string<canvas::FillKind>(fill_kind_.toStdString());
-    fill.color = fill_.toStdString();
-    fill.picture.file = fill_picture_file_.toStdString();
-    fill.picture.fit = fill_picture_fit_.toStdString();
-    fill.gradient.kind = canvas::from_string<canvas::GradientKind>(gradient_kind_.toStdString());
-    fill.gradient.angle = gradient_angle_;
-    fill.gradient.center_x = gradient_center_x_;
-    fill.gradient.center_y = gradient_center_y_;
-    if (!gradient_from_.isEmpty() && !gradient_to_.isEmpty()) {
-        fill.gradient.stops = {{0.0, gradient_from_.toStdString()}, {1.0, gradient_to_.toStdString()}};
+    fill.kind = canvas::from_string<canvas::FillKind>(text("fill_kind"));
+    fill.color = text("fill");
+    fill.picture.file = text("fill_picture_file");
+    fill.picture.fit = text("fill_picture_fit");
+    fill.gradient.kind = canvas::from_string<canvas::GradientKind>(text("gradient_kind"));
+    fill.gradient.angle = number("gradient_angle");
+    fill.gradient.center_x = number("gradient_center_x");
+    fill.gradient.center_y = number("gradient_center_y");
+    const std::string from = text("gradient_from");
+    const std::string to = text("gradient_to");
+    if (!from.empty() && !to.empty()) {
+        fill.gradient.stops = {{0.0, from}, {1.0, to}};
     }
     // A picture fill's file, through the session's cache; null paints nothing.
     QImage picture;
@@ -74,20 +82,21 @@ void FreeformShapeItem::paint(QPainter* painter)
         }
     }
     canvas::Line line;
-    line.color = stroke_.toStdString();
-    line.width = stroke_width_;
-    line.dash = canvas::from_string<canvas::LineDash>(dash_.toStdString());
-    line.start = canvas::from_string<canvas::LineEnd>(line_start_.toStdString());
-    line.end = canvas::from_string<canvas::LineEnd>(line_end_.toStdString());
+    line.color = text("stroke");
+    line.width = number("stroke_width");
+    line.dash = canvas::from_string<canvas::LineDash>(text("line_dash"));
+    line.start = canvas::from_string<canvas::LineEnd>(text("line_start"));
+    line.end = canvas::from_string<canvas::LineEnd>(text("line_end"));
 
-    const auto kind = geom::shape_kind_from_string(kind_.toStdString());
+    const auto kind = text("type") == "shape" ? geom::shape_kind_from_string(text("shape_kind"))
+                                              : geom::ShapeKind::Rectangle;
     const qreal scale = scale_factor_ > 0 ? scale_factor_ : 1.0;
     // The effects' sizes are design px: the painter is scaled so they come
     // out as the stage shows the box, and the outline is built at stage size
     // underneath that scale so its geometry is unchanged.
     canvas::Effects effects;
-    if (!effects_.isEmpty()) {
-        effects = to_json(QVariant(effects_)).get<canvas::Effects>();
+    if (const auto stored = value("effects"); !stored.toMap().isEmpty()) {
+        effects = to_json(stored).get<canvas::Effects>();
     }
     painter->save();
     painter->translate(pad, pad);
