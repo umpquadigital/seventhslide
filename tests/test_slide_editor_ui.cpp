@@ -2198,6 +2198,58 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     CHECK_FALSE(w.state->property("errorText").toString().isEmpty());
 }
 
+// A click puts a point, Enter ends the shape, a click on its first point closes
+// it, and Escape drops what was put.
+TEST_CASE("A shape is drawn by clicks on the stage", "[ui][slide-editor][drawn]")
+{
+    EditorWindow w;
+    w.open_freeform("Lines");
+    auto* quick = w.exposed();
+    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
+    REQUIRE(canvas != nullptr);
+    const auto click_at = [&](double x, double y) {
+        const double sc = canvas->width() / 1920.0;
+        QTest::mouseClick(quick, Qt::LeftButton, {}, canvas->mapToScene(QPointF(x * sc, y * sc)).toPoint());
+    };
+    const auto start = [&](const QString& tool) {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, tool)));
+        REQUIRE(w.visible("stageDraw"));
+    };
+    const auto count = [&] { return w.objects()->canvasObjects().size(); };
+    const auto drawn = count();
+
+    start(QStringLiteral("polyline"));
+    click_at(400, 300);
+    click_at(900, 300);
+    click_at(900, 700);
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK_FALSE(w.visible("stageDraw"));
+    REQUIRE(count() == drawn + 1);
+    CHECK(w.sel("shape_path").toList().size() == 3);
+    CHECK_FALSE(w.sel("shape_closed").toBool());
+
+    start(QStringLiteral("polyline"));
+    click_at(400, 300);
+    click_at(900, 300);
+    QTest::keyClick(quick, Qt::Key_Escape);
+    CHECK_FALSE(w.visible("stageDraw"));
+    // Nothing of it is left for the next: one point alone draws nothing.
+    start(QStringLiteral("polyline"));
+    click_at(900, 700);
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK_FALSE(w.visible("stageDraw"));
+    CHECK(count() == drawn + 1);
+
+    start(QStringLiteral("curve"));
+    click_at(400, 300);
+    click_at(900, 300);
+    click_at(900, 700);
+    click_at(400, 300);
+    REQUIRE(count() == drawn + 2);
+    CHECK(w.sel("shape_path").toList().size() == 3);
+    CHECK(w.sel("shape_closed").toBool());
+}
+
 TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui][slide-editor][table]")
 {
     EditorWindow w;

@@ -59,10 +59,8 @@ Rectangle {
     }
 
     function objRect(obj) {
-        const previewed = obj ? canvasStage.previewById[obj.id] : undefined
-        if (previewed)
-            return previewed
-        return { x: obj.x, y: obj.y, w: obj.width, h: obj.height, rotation: obj.rotation }
+        return canvasStage.previewById[obj.id]
+               || { x: obj.x, y: obj.y, w: obj.width, h: obj.height, rotation: obj.rotation }
     }
     /// Zoom by ``factor`` about ``scenePoint`` (in the window): the part of
     /// the slide under it stays under it.
@@ -543,9 +541,6 @@ Rectangle {
                     if (at > 0)
                         stageEdit.cursorPosition = words.endsWith(after) ? words.length - after.length
                                                                          : Math.min(at, words.length)
-                    // The caret placed afresh takes its type from the words
-                    // it sits in: over empty text a TextEdit keeps the last
-                    // text's, and typing would show in it.
                     stageEdit.freshCaret()
                     stage.dialog.applyCanvasTextLayout(stageEdit)
                     Qt.callLater(function () {
@@ -770,9 +765,7 @@ Rectangle {
                     drawPreview.requestPaint()
                 }
                 function finish(closed) {
-                    const pts = drawLayer.points
-                    drawLayer.points = []
-                    stage.dialog.finishDrawing(pts, closed)
+                    stage.dialog.finishDrawing(drawLayer.points, closed)
                 }
                 function nearFirst(x, y) {
                     if (drawLayer.points.length < 3)
@@ -783,7 +776,6 @@ Rectangle {
                 }
                 Keys.onPressed: function (event) {
                     if (event.key === Qt.Key_Escape) {
-                        drawLayer.points = []
                         stage.dialog.startDrawing("")
                         event.accepted = true
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
