@@ -52,18 +52,15 @@ void append_indicator_gap(model::RichLine& line, double gap)
     }
 }
 
-}  // namespace
-
-int first_line_on_slide(std::span<const int> line_to_slide, int slide_index)
+/// First line mapped onto ``slide_index``, or ``-1`` if none.
+[[nodiscard]] int first_line_on_slide(std::span<const int> line_to_slide, int slide_index)
 {
     const auto it = std::ranges::find(line_to_slide, slide_index);
     return it != line_to_slide.end() ? static_cast<int>(it - line_to_slide.begin()) : -1;
 }
 
-namespace {
-
 /// The items of the sections ``wanted`` takes (by index), as
-/// ``build_indicator_items_from_sections`` writes them.
+/// ``build_indicator_items`` writes them.
 [[nodiscard]] std::vector<IndicatorItem> section_items(std::span<const std::string> section_codes,
                                                        int current_section,
                                                        freeform::IndicatorLabel label,
@@ -101,17 +98,8 @@ namespace {
     return items;
 }
 
-}  // namespace
-
-std::vector<IndicatorItem> build_indicator_items_from_sections(
-    std::span<const std::string> section_codes,
-    int current_section,
-    freeform::IndicatorLabel label)
-{
-    return section_items(section_codes, current_section, label, [](int) { return true; });
-}
-
-std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_count)
+/// ``5/10`` (1-based slide / total). Empty when ``slide_count < 1``.
+[[nodiscard]] std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_count)
 {
     if (slide_count < 1) {
         return {};
@@ -122,6 +110,15 @@ std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_cou
     item.label = std::to_string(shown) + "/" + std::to_string(n);
     item.active = true;
     return {std::move(item)};
+}
+
+}  // namespace
+
+std::vector<IndicatorItem> build_indicator_items(std::span<const std::string> section_codes,
+                                                 int current_section,
+                                                 freeform::IndicatorLabel label)
+{
+    return section_items(section_codes, current_section, label, [](int) { return true; });
 }
 
 SectionCursor section_at_line(const IndicatorSections& play, int line, int slide_index)
@@ -281,28 +278,18 @@ namespace {
 
 std::map<std::string, std::string> bible_ref_token_values(const model::BiblePassage& passage)
 {
-    std::map<std::string, std::string> vars;
-    vars["book"] = passage.book;
-    vars["chapter"] = passage.chapter > 0 ? std::to_string(passage.chapter) : "";
-    vars["verse-start"] = passage.verse_start > 0 ? std::to_string(passage.verse_start) : "";
-    vars["verse-end"] = passage.verse_end > 0 ? std::to_string(passage.verse_end) : "";
-    vars["verses"] = format_bible_verses_token(passage);
+    const auto number = [](int n) { return n > 0 ? std::to_string(n) : std::string(); };
     const auto ref = format_bible_reference_citation(passage);
-    vars["reference"] = ref;
-    vars["ref"] = ref;
-    vars["version"] = passage.version;
-    return vars;
-}
-
-std::vector<IndicatorItem> build_indicator_items(const build::OutputRuntime& runtime,
-                                                 int slide_index,
-                                                 freeform::IndicatorLabel label)
-{
-    return build_indicator_items_from_sections(
-        runtime.verse_codes,
-        section_of_line(runtime.verse_indices,
-                        first_line_on_slide(runtime.line_to_slide, slide_index)),
-        label);
+    return {
+        {"book", passage.book},
+        {"chapter", number(passage.chapter)},
+        {"verse-start", number(passage.verse_start)},
+        {"verse-end", number(passage.verse_end)},
+        {"verses", format_bible_verses_token(passage)},
+        {"reference", ref},
+        {"ref", ref},
+        {"version", passage.version},
+    };
 }
 
 std::string format_wall_clock_hms(int hour24,
@@ -321,18 +308,13 @@ std::string format_wall_clock_hms(int hour24,
         }
     }
     char buf[32];
-    if (clock_24h) {
-        if (clock_seconds) {
-            std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d", h, minute, second);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%02d:%02d", h, minute);
-        }
-    } else if (clock_seconds) {
-        std::snprintf(buf, sizeof(buf), "%d:%02d:%02d", h, minute, second);
-    } else {
-        std::snprintf(buf, sizeof(buf), "%d:%02d", h, minute);
+    std::snprintf(buf, sizeof(buf), clock_24h ? "%02d:%02d" : "%d:%02d", h, minute);
+    std::string text = buf;
+    if (clock_seconds) {
+        std::snprintf(buf, sizeof(buf), ":%02d", second);
+        text += buf;
     }
-    return std::string(buf) + suffix;
+    return text + suffix;
 }
 
 std::string format_timer(std::int64_t seconds)

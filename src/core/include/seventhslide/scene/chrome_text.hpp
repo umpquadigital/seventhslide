@@ -3,7 +3,6 @@
 // Copyright / verse-indicator / wall-clock string helpers.
 // Seam: plain C++20 (no Qt). Scene builder + painters consume these.
 
-#include "seventhslide/build/slide_builder.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
@@ -39,13 +38,6 @@ inline constexpr std::string_view k_indicator_inactive_color = "#808080";
 [[nodiscard]] std::map<std::string, std::string> bible_ref_token_values(
     const model::BiblePassage& passage);
 
-/// ``runtime``'s sections, the one the first line on ``slide_index`` is in
-/// active (``build_indicator_items_from_sections``).
-[[nodiscard]] std::vector<IndicatorItem> build_indicator_items(
-    const build::OutputRuntime& runtime,
-    int slide_index,
-    freeform::IndicatorLabel label = freeform::IndicatorLabel::Code);
-
 /**
  * One item per entry of ``section_codes``: each entry is one section of the
  * play order (``OutputRuntime::verse_codes``), so a verse played twice running
@@ -55,16 +47,10 @@ inline constexpr std::string_view k_indicator_inactive_color = "#808080";
  * verse number, with its chapter only where the chapter changes. That is
  * ``IndicatorLabel::Code``; a section with no other ``label`` keeps its code.
  */
-[[nodiscard]] std::vector<IndicatorItem> build_indicator_items_from_sections(
+[[nodiscard]] std::vector<IndicatorItem> build_indicator_items(
     std::span<const std::string> section_codes,
     int current_section,
     freeform::IndicatorLabel label = freeform::IndicatorLabel::Code);
-
-/// First line mapped onto ``slide_index``, or ``-1`` if none.
-[[nodiscard]] int first_line_on_slide(std::span<const int> line_to_slide, int slide_index);
-
-/// ``5/10`` (1-based slide / total). Empty when ``slide_count < 1``.
-[[nodiscard]] std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_count);
 
 /// What an indicator reads of a play: its sections, and where each line falls.
 struct IndicatorSections {
