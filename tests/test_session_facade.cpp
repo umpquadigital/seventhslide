@@ -61,20 +61,10 @@ namespace {
 /// another tool would.
 void run_sql(const std::filesystem::path& file, std::initializer_list<const char*> statements)
 {
-    const auto name = QStringLiteral("facade-outside");
-    {
-        // Gone before removeDatabase, with its query.
-        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
-        db.setDatabaseName(QString::fromStdString(file.string()));
-        REQUIRE(db.open());
-        QSqlQuery query(db);
-        for (const char* statement : statements) {
-            INFO(statement);
-            REQUIRE(query.exec(QString::fromUtf8(statement)));
-        }
-        db.close();
+    auto db = seventhslide::db::Database::open_file(file);
+    for (const char* statement : statements) {
+        db.exec(statement);
     }
-    QSqlDatabase::removeDatabase(name);
 }
 
 }  // namespace
@@ -1766,9 +1756,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     auto* stack = restarted.library_show().session().find_stack(main.toStdString());
     REQUIRE(stack != nullptr);
     REQUIRE(stack->preview);
-    const seventhslide::model::Song song{.title = "Be Thou My Vision",
-                                         .lyrics = "---[Verse:1]---\nBe thou my vision\n",
-                                         .verse_order = "v1"};
+    const auto song = demo_song();
     restarted.library_show().session().play_song(song, main.toStdString(), seventhslide::session::Land::Live);
     restarted.library_show().session().play_song(song, main.toStdString());
     CHECK(restarted.library_show().stacks()->previewCued(main));

@@ -445,9 +445,8 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "beta.png");
     facade.refresh_library();
 
-    auto kinds = [&](QString needle = {}) {
-        if (!needle.isNull())
-            facade.media()->library(MediaKindQml::Image)->setSearch(needle);
+    const auto kinds = [&](const QString& needle) {
+        facade.media()->library(MediaKindQml::Image)->setSearch(needle);
         return rows_of(facade.media()->browser(MediaKind::Image));
     };
 
@@ -462,7 +461,6 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
             == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Beta Shot")});
     REQUIRE(kinds(QStringLiteral("beta")) == QStringList{QStringLiteral("file:Beta Shot")});
     REQUIRE(kinds(QStringLiteral("alpha")).isEmpty());
-    facade.media()->library(MediaKindQml::Image)->setSearch(QString());
 }
 
 TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][media]")
@@ -739,7 +737,6 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
     CHECK(items[2].data.value("filename", "") == "bed.mp3");
 
     // Each row names its file and kind, for what it shows of a file not here.
-    using seventhslide::app::ServiceItemModel;
     auto* rows = facade.library_show().rundown()->items();
     REQUIRE(rows->rowCount() == 3);
     const auto at = [rows](int row, int role) { return rows->data(rows->index(row, 0), role); };

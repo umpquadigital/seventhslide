@@ -25,6 +25,7 @@
 #include <QAbstractItemModel>
 #include <QPersistentModelIndex>
 #include <QSignalSpy>
+#include <QSqlQuery>
 
 #include <algorithm>
 #include <fstream>
@@ -379,7 +380,6 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
 
     SECTION("making, editing and deleting a service says so; a date or tags change no show")
     {
-        using seventhslide::app::LibraryController;
         QSignalSpy created(&library, &LibraryController::serviceCreated);
         QSignalSpy changed(&library, &LibraryController::serviceChanged);
         QSignalSpy dated(&library, &LibraryController::serviceDateChanged);

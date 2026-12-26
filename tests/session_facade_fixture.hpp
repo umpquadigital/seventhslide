@@ -56,8 +56,6 @@
 #include <QSignalSpy>
 #include <QRectF>
 #include <QSize>
-#include <QSqlDatabase>
-#include <QSqlQuery>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextBlockFormat>
