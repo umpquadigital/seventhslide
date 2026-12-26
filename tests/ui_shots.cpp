@@ -334,6 +334,24 @@ Library build_library(SessionFacade& facade)
     return lib;
 }
 
+/// Whether a picture shown, or to be shown, under ``root`` is still loading:
+/// an asynchronous one (a theme's thumb, painted off the GUI thread) lands
+/// after the scene is set up.
+bool images_loading(QQuickItem* root)
+{
+    for (QQuickItem* item : root->childItems()) {
+        // Before its visibility: a thumbnail is hidden until it is in.
+        if (item->inherits("QQuickImageBase")
+            && item->property("status").toInt() == 2 /* Image.Loading */) {
+            return true;
+        }
+        if (item->isVisible() && images_loading(item)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /// Saves settled grabs of the window into the output directory.
 class Shooter {
 public:
@@ -440,9 +458,14 @@ private:
     /// over a scrim) can keep whatever the previous frame left there. The grab
     /// is RGB32, whose fourth byte the renderer does not always set; RGB888
     /// drops it.
+    ///
+    /// It waits for the pictures the window is loading: grabs that all lack a
+    /// slide's thumbnail agree too, and would pass for settled.
     static QImage grab(QQuickWindow& window)
     {
-        QSharedPointer<QQuickItemGrabResult> result = window.contentItem()->grabToImage();
+        QQuickItem* content = window.contentItem();
+        REQUIRE(QTest::qWaitFor([content] { return !images_loading(content); }, 10000));
+        QSharedPointer<QQuickItemGrabResult> result = content->grabToImage();
         REQUIRE(result);
         QImage image;
         QObject::connect(result.data(), &QQuickItemGrabResult::ready,
@@ -482,24 +505,6 @@ QObject* shown_component(QObject* root, const char* name)
     INFO("component " << name);
     FAIL("no visible, enabled instance");
     return nullptr;
-}
-
-/// Whether a picture shown, or to be shown, under ``root`` is still loading:
-/// an asynchronous one (a theme's thumb, painted off the GUI thread) lands
-/// after the scene is set up.
-bool images_loading(QQuickItem* root)
-{
-    for (QQuickItem* item : root->childItems()) {
-        // Before its visibility: a thumbnail is hidden until it is in.
-        if (item->inherits("QQuickImageBase")
-            && item->property("status").toInt() == 2 /* Image.Loading */) {
-            return true;
-        }
-        if (item->isVisible() && images_loading(item)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 /// The first visible instance of the QML component ``name`` drawn under
@@ -651,16 +656,6 @@ qint64 add_season_services(SessionFacade& facade)
     return christmas;
 }
 
-/// Let the window lay out, then let every picture it shows land: a theme's
-/// is painted off the GUI thread.
-void wait_for_pictures(OperatorUi& ui)
-{
-    Shooter::settle(*ui.window());
-    // The dialogs too: their overlay is drawn under the content item.
-    QQuickItem* root = ui.window()->contentItem();
-    REQUIRE(QTest::qWaitFor([root] { return !images_loading(root); }, 10000));
-}
-
 /// Three screens, each with backgrounds and text themes of its own, and a
 /// song whose play order changes theme twice, open on its Lyrics page with
 /// the second change picked in the order.
@@ -791,7 +786,6 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     set(state, "orderChips", QVariantList{"TH1", "T1", "V1", "C1", "V2", "C1", "TH2", "V3",
                                           "C1", "TH3", "C1"});
     call(state, "selectOrderChip", 6);
-    wait_for_pictures(ui);
 }
 
 /// Properties of the slide editor's selected objects, set in this order.
@@ -1395,7 +1389,6 @@ std::vector<Scene> main_window_scenes()
                      thumbs.set_settle_ms(0);
                      facade.set_web_renderer_factory([] { return std::make_unique<ShotWebPage>(); });
                      REQUIRE(QTest::qWaitFor([&thumbs] { return thumbs.pending() == 0; }, 5000));
-                     wait_for_pictures(ui);
                  }});
     // Sources found on the network; one live in the Controller.
     s.push_back({"main_live", [](F& facade, OperatorUi& ui, const L&) {
@@ -1930,7 +1923,6 @@ std::vector<Scene> song_editor_scenes()
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                      call(seventhslide::test::qml_object(dialog, "SongEditState"),
                           "selectOrderChip", 18);
-                     wait_for_pictures(ui);
                  }});
     // A song too long for either lyrics pane: both scroll, their bars alike.
     s.push_back({"song_edit_lyrics_long", [](F& facade, OperatorUi& ui, const L&) {
@@ -3555,8 +3547,6 @@ std::vector<Scene> dialog_scenes()
     // over a new theme change in the order.
     s.push_back({"theme_picker", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme_picker(facade, ui);
-                     // Its cards once their thumbs are in.
-                     wait_for_pictures(ui);
                  }});
     // The theme picker's tag menu, as the song editor opens the picker,
     // one tag picked.
