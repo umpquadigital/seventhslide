@@ -37,35 +37,44 @@
 // editor's key and the password can always do admin work; changing the
 // password keeps someone out only together with removing their computers.
 //
-// **An invite admits one computer.** A join on an invite an earlier join
-// used (one it had seen) is refused. Anyone holding a copy of the code can
-// still join with it, also after it was used, by writing a join made apart
-// from that use (one saying it had not seen it): each such computer is on
-// the list beside the first, under a machine id of its own, for an admin to
-// remove. Changing the admin password ends every code made before it: a
-// join on one of them made apart from the change is cancelled, as anything
-// signed with a key the change ended is. The app keeps no code once it has
-// joined by it. An invite's expiry is checked when the joining computer is
-// let in (by the computer letting it in, by its own clock), not here: the
-// time an entry gives is its writer's say. Whoever holds an invite's code joins by it, as the role
+// **An invite admits one computer.** A join on an invite an earlier join used
+// (one it had seen) is refused. Anyone holding a copy of the code can still
+// join with it, also after it was used, by writing a join made apart from that
+// use (one saying it had not seen it): each such computer is on the list
+// beside the first, under a machine id of its own, for an admin to remove.
+// Changing the admin password ends every code made before it: a join on one of
+// them made apart from the change is cancelled, as anything signed with a key
+// the change ended is. The app keeps no code once it has joined by it. An
+// invite's expiry is checked when the joining computer is let in (by the
+// computer letting it in, by its own clock), not here: the time an entry gives
+// is its writer's say. Whoever holds an invite's code joins by it, as the role
 // it names, whatever the list says of the key joining. So removing a computer,
-// or making it a viewer, withdraws with it the invites that computer joined by:
-// their codes bring nobody back beside what the admin did. One it may hold and
-// has not used is the admin's to withdraw.
+// or making it a viewer, withdraws with it the invites that computer joined
+// by: their codes bring nobody back beside what the admin did. One it may hold
+// and has not used is the admin's to withdraw.
 //
-// **A computer joins under a machine id new to the library**, each time it
-// joins (``MemberLog::join``), so what it writes can never take a number it
-// wrote under before, even with none of that left on it. A machine id joins
-// once, and is one computer for good. A join takes the computer's id on the
-// list that its invite saw join (its ``seen``, which the admin key signed)
-// off it: from then on, what was written under that id counts as it did, but
-// for an entry that had seen the join, and its change files count as far as
-// the invite's maker had them (``Invite::files``). An id the invite had not
-// seen join stays on the list beside the new one, the same on every computer,
-// as an earlier entry for an admin to remove (``Members::earlier_entry``).
+// **A machine id is worked out, not chosen**, but for the founding computer's.
+// A computer joins under the one its invite gives its key (``joined_id``) and
+// moves to the one that follows the id it leaves (``moved_id``); its first
+// entry says so, and any other that founds, joins or moves adds no computer
+// (``detail::added_by``). So nobody writes under somebody else's id, there is
+// one move from an id, and a computer that joins again writes under numbers it
+// never wrote under before, unless it is by the same invite. Whether an id is
+// a computer's is the same wherever the entries are, whatever counts: one
+// whose join or move does not count is not on the list, but its key is known
+// (``Members::never_on``). A join that had seen another on its invite adds
+// none.
 //
-// **A computer apart from the others moves** to a machine id new to the
-// library (``MemberLog::move``, ``SyncEngine::refresh``), with no password: it
+// A join takes the computer's id on the list that its invite saw join (its
+// ``seen``, which the admin key signed) off it: from then on, what was written
+// under that id counts as it did, but for an entry that had seen the join, and
+// its change files count as far as the invite's maker had them
+// (``Invite::files``). An id the invite had not seen join stays on the list
+// beside the new one, the same on every computer, as an earlier entry for an
+// admin to remove (``Members::earlier_entry``).
+//
+// **A computer may move** to another machine id
+// (``MemberLog::move``, ``SyncEngine::refresh``), with no password: it
 // carries on in the place of its own on the list, as that one, which it takes
 // off the list as a leave would. It needs no more say than a leave does, and
 // gains none: what an admin did to the id it left holds for the one it moved
@@ -95,6 +104,16 @@
 // (``Invite::founding``), and the computer joining lets in no other while its
 // list is not founded (``Gate``): no computer it joins through can found
 // another library under the same uid for it.
+//
+// **How many of its change files count** goes with a computer
+// (``Member::files_kept``). An editor's all do, if it was never an editor
+// before. One made an editor again keeps the count it had, as others may have
+// dropped what was past it, and moves (``Member::to_move``); an "editor" entry
+// that does not count is such a time too, unless it had seen the one that does.
+// An editor that leaves or moves says itself how many it had. An admin's entry
+// that removes a computer or makes it a viewer says what the admin's computer
+// had of everybody's (``held``), and holds to that what it had seen others say
+// of the computer it is about, and that one of others (``Members::claimed``).
 //
 // A computer's name entry may carry its picture (``Picture``), shown beside
 // what it says and does in the shared log: a later name entry without one
@@ -146,9 +165,8 @@
 
 namespace seventhslide::sync {
 
-/// The entries' format. 4: an invite names the library's founding entry
-/// (``Invite::founding``). An entry of another format is refused.
-inline constexpr int k_member_format = 4;
+/// The entries' format. An entry of another format is refused.
+inline constexpr int k_member_format = 5;
 
 enum class Role { Editor, Viewer, Signage };
 
@@ -178,6 +196,12 @@ enum class Role { Editor, Viewer, Signage };
 
 /// Every change file of a computer counts.
 inline constexpr std::int64_t k_all_files = std::numeric_limits<std::int64_t>::max();
+
+/// The machine id a computer with ``key`` joins under, by an invite with the
+/// one-time key ``proof``.
+[[nodiscard]] std::string joined_id(const crypto::PublicKey& proof, const crypto::PublicKey& key);
+/// The machine id a computer with ``key`` moves to from ``from``.
+[[nodiscard]] std::string moved_id(std::string_view from, const crypto::PublicKey& key);
 
 /// An invite made, as the list says it (``MemberLog::invite``): not the
 /// invite itself, which only whoever was given the code has.
@@ -209,14 +233,15 @@ struct Picture {
 inline constexpr std::size_t k_largest_picture = 48 * 1024;
 
 /// The most a member list entry may be, as stored: a name entry, with its
-/// picture; any other. Every computer keeps every entry for good. A member
-/// may write as many entries of its own name, picture and addresses as it
-/// likes, each small and quick to resolve: an admin removes a computer that
-/// writes too many. Every entry names the last entry of each computer the
-/// list has had that its writer has seen (``seen``; an invite's ``seen`` and
-/// ``files`` too), about 45 bytes for each, which grows as computers join
-/// again and move: a name entry has room for its picture and over a thousand
-/// of them, any other entry for thousands.
+/// picture; any other. Every computer keeps every entry for good. A member may
+/// write as many entries of its own name, picture and addresses as it likes,
+/// each small and quick to resolve: an admin removes a computer that writes
+/// too many. Every entry names the last entry of each computer the list has
+/// had that its writer has seen (``seen``; an invite's ``seen`` and ``files``
+/// too), about 45 bytes for each, and one removing a computer or making it a
+/// viewer as much again for the files its writer had (``held``). That grows as
+/// computers join again and move: a name entry has room for its picture and
+/// over a thousand of them, any other entry for thousands.
 inline constexpr std::size_t k_largest_name_entry = k_largest_picture + 64 * 1024;
 inline constexpr std::size_t k_largest_member_entry = 256 * 1024;
 
@@ -236,10 +261,10 @@ struct Member {
     /// joined again, or moved, under another machine id. It stays for the
     /// files it wrote.
     bool removed = false;
-    /// How many of its change files count, from the first: all for an
-    /// editor; for a viewer or one off the list, those the computer that made
-    /// it so had (and any later ones another computer's files were made on
-    /// top of: ``Vouches``).
+    /// How many of its change files count, from the first: all for an editor
+    /// (but ``to_move``); for a viewer or one off the list, those the computer
+    /// that made it so had (and any later ones another computer's files were
+    /// made on top of: ``Vouches``).
     std::int64_t files_kept = k_all_files;
     /// A viewer given a copy of the locked admin key (``set_key_holder``),
     /// for admin work with the password on that computer. An editor always
@@ -260,15 +285,46 @@ struct Member {
     /// moved on from; empty for the first computer.
     std::string invite;
 
+    /// Its computer moved to this id from another.
+    bool by_move = false;
+
     /// Whether it holds a copy of the locked admin key now: an editor, or a
     /// viewer given one; not removed.
     [[nodiscard]] bool has_admin_key() const;
+    /// Whether it is an editor again, some of whose change files do not count:
+    /// what it writes from now on counts once it has moved to another id
+    /// (``MemberLog::move``).
+    [[nodiscard]] bool to_move() const;
 
     friend bool operator==(const Member&, const Member&) = default;
 };
 
 /// The list as it stands: what the entries resolve to.
 struct Members {
+    /// What an admin's entry removing a computer, or making it a viewer, holds
+    /// the counts of change files to that it had seen (``claimed``).
+    struct Limit {
+        /// How many files of each computer the admin's computer had.
+        std::map<std::string, std::int64_t> held;
+        /// The computer it is about: that id, those it moved from and to.
+        std::set<std::string> about;
+        /// The editors on the list, the entry applied.
+        std::set<std::string> editors;
+        /// How many files of every other one the list counted.
+        std::map<std::string, std::int64_t> counted;
+
+        friend bool operator==(const Limit&, const Limit&) = default;
+    };
+    /// A computer never let on the list, by an entry that was genuine and did
+    /// not count.
+    struct Known {
+        crypto::PublicKey key;
+        /// It joined to hold the library, not as a signage machine.
+        bool holds_library = true;
+
+        friend bool operator==(const Known&, const Known&) = default;
+    };
+
     std::string library;
     /// The admin key, once the library is founded.
     std::optional<crypto::PublicKey> admin;
@@ -293,12 +349,14 @@ struct Members {
         std::string machine;
         std::int64_t sequence = 0;
         std::string why;
-        /// For a computer's first entry, joining or moving, the key that
-        /// signed it as its computer: what its later entries and a count of
-        /// its change files in a snapshot are checked by (``key_of``).
-        std::optional<crypto::PublicKey> key;
     };
     std::vector<Refused> refused;
+    /// By machine id. The list counts none of their files, but an editor may
+    /// have built on some before it heard (``Vouches``).
+    std::map<std::string, Known> never_on;
+    /// In the order of their entries. Shared by the copies of a list, as each
+    /// names every computer.
+    std::vector<std::shared_ptr<const Limit>> limits;
     /// Entries waiting for an entry they saw, not here yet.
     std::vector<Entry> waiting;
     /// The ids of the invites a computer has joined by. Such an invite lets
@@ -310,9 +368,9 @@ struct Members {
     std::map<std::string, InviteMade> invites;
     /// The ids of the invites withdrawn. Such an invite lets in no computer.
     std::set<std::string> invites_withdrawn;
-    /// Every admin key an entry signed with one before it, or with a recovery
-    /// key, gave the list, whether that entry counts or not: an invite a join
-    /// is let in by is signed by one of them.
+    /// Every admin key an entry gave the list, counted or not, that one
+    /// before it had signed: an invite a join is let in by is signed by one of
+    /// them.
     std::set<crypto::PublicKey> admins;
     /// SHA-256 of the founding entry, as stored, in hex: what an invite names
     /// (``Invite::founding``); empty before it is founded.
@@ -320,10 +378,21 @@ struct Members {
 
     [[nodiscard]] bool founded() const noexcept { return admin.has_value(); }
     [[nodiscard]] const Member* find(std::string_view machine) const;
-    /// Whether ``machine``'s change file ``sequence`` counts by the list
-    /// alone: an editor's always, a viewer's or one off the list's up to its
-    /// ``files_kept``.
+    /// How many of ``machine``'s change files count by the list alone:
+    /// ``Member::files_kept`` of one that holds the library, else 0.
+    [[nodiscard]] std::int64_t counted(std::string_view machine) const;
+    /// Whether ``machine``'s change file ``sequence`` is one of them.
     [[nodiscard]] bool may_have_written(std::string_view machine, std::int64_t sequence) const;
+    /// How many of ``about``'s change files ``by``'s file ``at`` vouches for,
+    /// which says ``count``: for each of ``limits``, no more than the admin's
+    /// computer had of them where
+    /// - the limit is about ``about``, and that computer had the file;
+    /// - the limit is about ``about``, and it lacked the file, but the list
+    ///   counted it then, and ``by`` was no editor;
+    /// - the limit is about ``by``, that computer had the file, and ``about``
+    ///   was no editor.
+    [[nodiscard]] std::int64_t claimed(std::string_view about, std::string_view by, std::int64_t at,
+                                       std::int64_t count) const;
     /// The members on the list whose key is ``key``: one machine id, or more
     /// where the computer joined again by an invite that had not seen it
     /// join (``MemberLog::join``); none when it is not on it.
@@ -340,12 +409,11 @@ struct Members {
     /// cancelled, a move from an id its computer had left). One whose join
     /// waits for an entry not here yet is not.
     [[nodiscard]] bool turned_away(std::string_view machine) const;
-    /// Whether ``machine`` is a member that holds the library: not a signage
-    /// machine. Removed or not.
+    /// Whether ``machine`` is known here (``key_of``) and holds the library:
+    /// not a signage machine. Removed or not.
     [[nodiscard]] bool holds_library(std::string_view machine) const;
     /// The key ``machine`` signs with: a member's, on the list or off it, or
-    /// that of one whose own entry joining or moving was refused
-    /// (``Refused::key``); null when none is known here.
+    /// one's never let on it (``never_on``); null when none is known here.
     [[nodiscard]] const crypto::PublicKey* key_of(std::string_view machine) const;
 };
 
@@ -386,9 +454,9 @@ struct Invite {
     /// them, wherever the joining computer's id falls among the others',
     /// and is judged by the admin key that signed the invite.
     std::map<std::string, std::int64_t> seen;
-    /// For each computer in ``seen``, how many of its change files the
-    /// computer that made it had, numbered from 1 (``files_here``): a join by
-    /// it that takes a machine id off the list keeps that many of its files.
+    /// How many change files of each computer the one that made it had, by
+    /// its state: a join by it that takes a machine id off the list keeps that
+    /// many of its files.
     std::map<std::string, std::int64_t> files;
     /// What the library is called on the computer that made it, for the
     /// one joining to call it too.
@@ -493,9 +561,25 @@ private:
     std::string why_;
 };
 
+struct Envelope;
+
 namespace detail {
 /// An entry read and checked for shape (member_list.cpp's own).
 struct MemberEntry;
+
+/// The computer an entry founding the library, joining it or moving adds, by
+/// that entry alone.
+struct Added {
+    Member computer;
+    /// The invite it joins by; empty for any other.
+    SignedInvite invite;
+    /// The machine id it moves from.
+    std::string from;
+};
+/// Throws ``std::runtime_error`` saying why it adds none: it is not its
+/// computer's first, it is not signed by it, or its machine id is not the one
+/// it joins under or moves to; or a join does not prove it holds its invite.
+[[nodiscard]] Added added_by(const Envelope& entry);
 }  // namespace detail
 
 /// The list one read of a store found whole, and the entries it was resolved
@@ -563,10 +647,18 @@ private:
 /// withdrawn, nor run out by this computer's clock. The soonest to run out first.
 [[nodiscard]] std::vector<InviteMade> waiting_invites(const Members& list);
 
+/// How many change files of each computer in ``list`` ``store`` holds, from
+/// the first with none missing, those let go of as old counting as held.
+[[nodiscard]] std::map<std::string, std::int64_t> files_here(SyncStore& store, const Members& list);
+
 /// Writing entries to this computer's own place in the store, under its
 /// machine id in the library (``me``). Each call writes one entry, numbered
 /// after this computer's last, having seen every entry here; removing a
 /// computer, or making it a viewer, writes those withdrawing its codes first.
+///
+/// ``held`` is how many change files of each computer this one's state holds.
+/// An entry that says it is not made while it holds none after joining:
+/// ``std::runtime_error`` is thrown.
 class MemberLog {
 public:
     MemberLog(SyncStore& store, Identity me, std::string library);
@@ -588,9 +680,10 @@ public:
     Founded found(std::string_view passphrase, crypto::BoxParams params = crypto::k_box_params);
 
     /// Join by ``invite``: the entry adding this computer, for the admin
-    /// signature on the invite to admit, under a machine id new to the
-    /// library (``me``), which it is on the list under from then on (and
-    /// off it under any the invite saw join). It has seen what the invite was
+    /// signature on the invite to admit, under the machine id that invite gives
+    /// it (``me``, ``joined_id``), which it is on the list under from then on
+    /// (and off it under any the invite saw join). Nothing is written when that
+    /// entry is here already. It has seen what the invite was
     /// made from, so it waits here for those entries, which come from the
     /// computer letting this one in. Throws
     /// ``std::runtime_error`` when the invite is for another library, expired
@@ -600,33 +693,36 @@ public:
     void join(const SignedInvite& invite);
 
     /// Make ``target`` an editor or a viewer. A viewer's change files from
-    /// here on do not count. Made a viewer, it holds no admin key until given
-    /// one (``set_key_holder``). Throws ``std::invalid_argument`` for a role
-    /// change ``role_may_change`` refuses. Made a viewer, it gets no more of a
-    /// say by a code it joined by: those invites are withdrawn first.
-    void set_role(std::string_view target, Role role, const crypto::SigningKey& admin);
+    /// here on do not count, nor any past ``held``. Made a viewer, it holds no
+    /// admin key until given one (``set_key_holder``). Throws
+    /// ``std::invalid_argument`` for a role change ``role_may_change`` refuses.
+    /// Made a viewer, it gets no more of a say by a code it joined by: those
+    /// invites are withdrawn first.
+    void set_role(std::string_view target, Role role, const std::map<std::string, std::int64_t>& held,
+                  const crypto::SigningKey& admin);
     /// Give viewer ``target`` a copy of the locked admin key from now on, or
     /// send it no more. A copy it has already stays until the password
     /// changes.
     void set_key_holder(std::string_view target, bool holds, const crypto::SigningKey& admin);
-    /// Remove ``target``; its change files written so far count. The invites it
-    /// joined by are withdrawn first; it joins again by any other it holds:
-    /// withdraw those to keep it out.
-    void remove(std::string_view target, const crypto::SigningKey& admin);
+    /// Remove ``target``; those of its change files that are in ``held`` count.
+    /// The invites it joined by are withdrawn first; it joins again by any
+    /// other it holds: withdraw those to keep it out.
+    void remove(std::string_view target, const std::map<std::string, std::int64_t>& held,
+                const crypto::SigningKey& admin);
     /// Take this computer off the list, as ``remove`` would: no password is
-    /// needed to remove oneself. It joins again by any new invite. Throws
-    /// ``std::runtime_error`` when it is not a member.
-    void leave();
+    /// needed to remove oneself. An editor's own change files up to ``kept``
+    /// count. It joins again by any new invite. Throws ``std::runtime_error``
+    /// when it is not a member.
+    void leave(std::int64_t kept);
     /// Carry on in the library as this computer's machine id ``from`` on the
-    /// list, under this id (``me``), new to the library: the first entry it
-    /// writes. It takes ``from``'s place, with its role, name, picture,
-    /// addresses and admin key, and ``from`` is off the list, its change
-    /// files counting as far as the snapshot the library is taken from holds
-    /// them (``held``): any after are what it leaves behind, which count
-    /// nowhere. No password: ``from`` is this computer's own (its key).
-    /// Throws ``std::runtime_error`` when ``from`` is not this computer on
-    /// the list.
-    void move(std::string_view from, std::int64_t held);
+    /// list, under the one that moves to (``me``, ``moved_id``): the first
+    /// entry it writes, and nothing when that is here already. It takes
+    /// ``from``'s place, with its role, name, picture, addresses and admin key,
+    /// and ``from`` is off the list. An editor's change files under ``from``
+    /// count up to ``kept``: any after are what it leaves behind. No password:
+    /// ``from`` is this computer's own (its key). Throws ``std::runtime_error``
+    /// when ``from`` is not this computer on the list.
+    void move(std::string_view from, std::int64_t kept);
     /// Give this computer ``name`` on the list, and ``picture`` (none for
     /// none), for every computer to show: no password, as a computer only
     /// ever names itself. Throws ``std::invalid_argument`` for a name a
@@ -660,6 +756,7 @@ public:
     /// it (``from``); as the code to pass on. It is said on the list too
     /// (``Members::invites``), in an entry it has not seen.
     [[nodiscard]] std::string invite(Role role, std::string_view expires,
+                                     const std::map<std::string, std::int64_t>& held,
                                      const crypto::SigningKey& admin, std::string_view name = {},
                                      const std::optional<ComputerAddress>& from = std::nullopt);
     /// Withdraw invite ``id``: no computer joins by it from now on, and a join
@@ -668,14 +765,13 @@ public:
 
 private:
     nlohmann::json body(std::string_view kind) const;
+    /// Throws unless ``held`` may be said (above).
+    void check_held(const std::map<std::string, std::int64_t>& held) const;
     /// Withdraws the invites ``target``'s computer joined by, under whichever
     /// machine id, also those withdrawn already, as that may be cancelled.
     /// Whoever else is on the list here by one of them stays, for an admin to
     /// see.
     void withdraw_used(std::string_view target, const crypto::SigningKey& admin);
-    /// ``target``'s change files here, numbered from 1 with none missing
-    /// (those let go of as old counting as here).
-    std::int64_t files_here(std::string_view target) const;
     void write(const nlohmann::json& body,
                const std::vector<std::pair<std::string_view, const crypto::SigningKey*>>& signers);
 

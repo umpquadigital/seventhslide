@@ -342,9 +342,12 @@ public:
         return it != not_held_.end() ? std::optional(it->second) : std::nullopt;
     }
     /// ``hold`` ``uid`` under a machine id new to it, kept from now on: as
-    /// this computer founds or joins it, so nothing it writes there takes a
-    /// number it wrote under before. Null when the id could not be kept.
+    /// this computer founds it, so nothing it writes there takes a number it
+    /// wrote under before. Null when the id could not be kept.
     LibrarySync* hold_new(const std::string& uid, const std::filesystem::path& root);
+    /// Likewise the library ``invite`` is to, under the machine id this
+    /// computer joins it by.
+    LibrarySync* hold_joining(const sync::Invite& invite, const std::filesystem::path& root);
     /// What ``refresh`` did.
     struct Refreshed {
         /// The copy asked for is there, whole.
@@ -452,13 +455,16 @@ private:
     };
 
     LibrarySync& hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine);
+    /// ``hold_as``, ``machine`` kept from now on; null when it could not be.
+    LibrarySync* hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine);
     /// The refresh of ``uid`` under way ends: what to say of it, once; none
     /// when none is under way.
     std::function<void(bool, const std::string&)> end_refresh(const std::string& uid);
     void share(const std::string& uid);
     /// Put the name this computer goes by on ``uid``'s member list, when
     /// the list has another (``MemberLog::rename``), and the addresses it
-    /// says (``MemberLog::set_addresses``).
+    /// says (``MemberLog::set_addresses``). Not while a connected computer
+    /// has later entries of its own than are here.
     void follow_self(const std::string& uid);
     /// What it says on the member list; empty for none.
     [[nodiscard]] std::vector<std::string> published_addresses() const;

@@ -6,6 +6,7 @@
 #include "seventhslide/sync/shared_log.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -123,15 +124,41 @@ void Vouches::read_new(Found& found)
 
 void Vouches::take(Found& found)
 {
+    const auto raise = [](Seen& had, const Seen& more) {
+        for (const auto& [other, count] : more) {
+            auto& up = had[other];
+            up = std::max(up, count);
+        }
+    };
     std::lock_guard lock(mu_);
     for (auto& [machine, writer] : found) {
         auto& had = writers_[machine];
         had.files.merge(writer.files);
-        for (const auto& [other, count] : writer.snapshots) {
-            auto& up = had.snapshots[other];
-            up = std::max(up, count);
+        raise(had.snapshots, writer.snapshots);
+        for (const auto& [last, seen] : writer.built_on) {
+            raise(had.built_on[last], seen);
         }
     }
+}
+
+void Vouches::add(const FileLabel& label)
+{
+    Found found;
+    found[label.file.machine].files.emplace(label.file.sequence, label.seen);
+    take(found);
+}
+
+void Vouches::add(const SnapshotLabel& label)
+{
+    Found found;
+    auto& made = found[label.machine];
+    for (const auto& [machine, files] : label.files) {
+        if (machine != label.machine) {
+            made.snapshots.emplace(machine, files.count);
+        }
+        made.built_on.emplace(FileId{machine, files.count}, files.built_on);
+    }
+    take(found);
 }
 
 void Vouches::refresh()
@@ -169,50 +196,65 @@ std::int64_t Vouches::up_to(std::string_view machine, const Members& list) const
 {
     const std::string of(machine);
     std::int64_t out = 0;
-    const auto take_from = [&](const Seen& seen) {
-        if (const auto it = seen.find(of); it != seen.end()) {
-            out = std::max(out, it->second);
+    const auto said = [&](const Seen& seen) {
+        const auto it = seen.find(of);
+        return it != seen.end() ? it->second : 0;
+    };
+    // What ``writer``'s file ``at`` was made on top of.
+    const auto take_claim = [&](const std::string& writer, std::int64_t at, const Seen& seen) {
+        if (const auto count = said(seen); count > out && writer != of) {
+            out = std::max(out, list.claimed(of, writer, at, count));
         }
     };
     std::lock_guard lock(mu_);
     for (const auto& [writer, made] : writers_) {
-        for (const auto& [sequence, seen] : made.files) {
-            if (!list.may_have_written(writer, sequence)) {
-                break;  // nor any later one
-            }
-            take_from(seen);
+        // The last first: it mostly says the most, and the rest are passed by.
+        const auto end = made.files.upper_bound(list.counted(writer));
+        for (auto it = std::make_reverse_iterator(end); it != made.files.rend(); ++it) {
+            take_claim(writer, it->first, it->second);
         }
-        if (list.may_write(writer)) {
-            take_from(made.snapshots);
+        if (!list.may_write(writer)) {
+            continue;
+        }
+        out = std::max(out, said(made.snapshots));
+        for (const auto& [last, seen] : made.built_on) {
+            if (list.may_have_written(last.machine, last.sequence)) {
+                take_claim(last.machine, last.sequence, seen);
+            }
         }
     }
     return out;
 }
 
-bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
+std::int64_t Gate::counted(std::string_view machine) const
 {
-    if (members_.may_have_written(machine, sequence)) {
-        return true;
+    if (!members_.holds_library(machine)) {
+        return 0;
     }
-    // A signage machine's count on no one's word: it writes nothing.
-    return members_.holds_library(machine) && vouches_ != nullptr
-           && vouches_->up_to(machine, members_) >= sequence;
+    const auto by_list = members_.counted(machine);
+    return vouches_ != nullptr && by_list != k_all_files ? std::max(by_list, vouches_->up_to(machine, members_))
+                                                         : by_list;
 }
 
-const Member& Gate::writer(std::string_view machine, std::string_view what) const
+bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
 {
-    const auto* member = members_.find(machine);
-    if (member == nullptr) {
+    return members_.may_have_written(machine, sequence) || sequence <= counted(machine);
+}
+
+const crypto::PublicKey& Gate::writer(std::string_view machine, std::string_view what) const
+{
+    const auto* key = members_.key_of(machine);
+    if (key == nullptr) {
         not_yet(what, "it is from a computer this one does not know as a member");
     }
-    return *member;
+    return *key;
 }
 
 void Gate::check_writer(const Envelope& envelope, std::string_view machine,
                         std::string_view what) const
 {
     const auto* key = envelope.signed_as(k_signed_as_computer);
-    if (const auto& member = writer(machine, what); key == nullptr || *key != member.key) {
+    if (const auto& writers = writer(machine, what); key == nullptr || *key != writers) {
         refuse(what, "it is signed with a key that is not that computer's");
     }
 }
@@ -247,8 +289,7 @@ ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequenc
         if (file.machine != machine || file.sequence != sequence) {
             refuse(what, "it is not the file its name says");
         }
-        // Its writer is a member (``check_writer``).
-        if (!is_stamp(members_.find(machine)->key, file.stamp, members_.library, machine, sequence)) {
+        if (!is_stamp(writer(machine, what), file.stamp, members_.library, machine, sequence)) {
             refuse(what, "its stamp is not its writer's");
         }
         return file;
@@ -258,11 +299,11 @@ ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequenc
 ReadChangeFile Gate::changes(const FileId& file, std::string_view text) const
 {
     constexpr std::string_view what = k_change_file;
-    const auto& member = writer(file.machine, what);
+    const auto& key = writer(file.machine, what);
     if (!members_.holds_library(file.machine)) {
         refuse(what, "it is from a signage machine, which writes nothing to a library");
     }
-    return sync::read_change_file(members_.library, file, member.key, text);
+    return sync::read_change_file(members_.library, file, key, text);
 }
 
 void Gate::admit_change_file(std::string_view machine, std::int64_t sequence) const
@@ -311,11 +352,11 @@ SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) co
 SnapshotLabel Gate::snapshot_label(const SnapshotName& name, std::string_view text) const
 {
     constexpr std::string_view what = k_snapshot;
-    const auto& member = writer(name.machine, what);
+    const auto& writers = writer(name.machine, what);
     if (!members_.may_write(name.machine)) {
         refuse(what, "it is from a computer that may not write snapshots of this library");
     }
-    auto label = read_snapshot_index(members_.library, name, member.key, text);
+    auto label = read_snapshot_index(members_.library, name, writers, text);
     for (const auto& [machine, files] : label.files) {
         const auto* key = members_.key_of(machine);
         if (key == nullptr) {
@@ -411,38 +452,30 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
         if (kind == "name" && !is_computer_name(text_at("name"))) {
             refuse(what, "it names its computer by no name a computer may go by");
         }
-        if (kind == "found" && members_.founded()) {
-            refuse(what, "this library was founded already");
-        }
-        const auto* signer = envelope.signed_as(k_signed_as_computer);
-        if (signer == nullptr) {
-            refuse(what, "it is not signed by a computer");
-        }
-        const auto* known = members_.key_of(machine);
-        if (known != nullptr && *signer != *known) {
-            refuse(what, "it is signed with a key that is not that computer's");
-        }
-        if (members_.find(machine) != nullptr) {
-            return;
-        }
-        // A computer not on the list: one joining, founding or moving gives
-        // its key in its first entry. What one whose join or move does not
-        // count writes after that is let in for the entries that have seen it.
-        if (sequence != 1 || (kind != "join" && kind != "found" && kind != "move")) {
-            if (known == nullptr) {
+        if (kind != "found" && kind != "join" && kind != "move") {
+            // One whose join or move does not count included: the list refuses
+            // what it wrote, and an entry of a member's may have seen it.
+            const auto* key = members_.key_of(machine);
+            if (key == nullptr) {
                 not_yet(what, "it is from a computer this one does not know");
+            }
+            if (const auto* signer = envelope.signed_as(k_signed_as_computer);
+                signer == nullptr || *signer != *key) {
+                refuse(what, "it is signed with a key that is not that computer's");
             }
             return;
         }
-        const auto computer = b.find("computer");
-        const auto key = computer != b.end() && computer->is_object() && computer->contains("key")
-                                 && (*computer)["key"].is_string()
-                             ? crypto::PublicKey::from_base64((*computer)["key"].get<std::string>())
-                             : std::nullopt;
-        if (!key || *key != *signer) {
-            refuse(what, "it is not signed by the computer it adds");
-        }
+        const auto added = [&] {
+            try {
+                return detail::added_by(envelope);
+            } catch (const std::runtime_error& ex) {
+                refuse(what, ex.what());
+            }
+        }();
         if (kind == "found") {
+            if (members_.founded()) {
+                refuse(what, "this library was founded already");
+            }
             if (founding_ && founding_->empty()) {
                 not_yet(what, "this computer's own invite, which names the founding, is not here yet");
             }
@@ -450,24 +483,13 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
                 refuse(what, "it is not the founding this computer's invite names");
             }
         } else if (kind == "join") {
-            SignedInvite invite;
-            try {
-                invite = read_invite(text_at("invite"));
-            } catch (const std::runtime_error& ex) {
-                refuse(what, std::string("its invite could not be read (") + ex.what() + ")");
-            }
-            const auto* proof = envelope.signed_as(k_signed_as_invite);
-            if (invite.invite.library != members_.library || proof == nullptr || *proof != invite.invite.proof) {
-                refuse(what, "it does not prove it holds an invite to this library");
-            }
-            if (!members_.admins.contains(invite.admin)) {
+            if (!members_.admins.contains(added.invite.admin)) {
                 not_yet(what, "its invite is signed by an admin key this computer does not know");
             }
-        } else {
-            const auto* from = members_.key_of(text_at("from"));
-            if (from == nullptr || *from != *signer) {
-                not_yet(what, "it moves from a computer this one does not know as its own");
-            }
+        } else if (const auto* from = members_.key_of(added.from); from == nullptr) {
+            not_yet(what, "it moves from a computer this one does not know");
+        } else if (*from != added.computer.key) {
+            refuse(what, "it moves from a computer that is not its own");
         }
     });
 }

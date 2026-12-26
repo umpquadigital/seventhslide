@@ -216,15 +216,16 @@ struct LibrarySync::Work {
     std::function<bool(const std::string&, std::int64_t)> counts(const sync::Members& list)
     {
         std::map<std::string, std::int64_t> limits;
-        for (const auto& [machine, m] : list.members) {
-            if (m.removed || m.role != sync::Role::Editor) {
-                limits.emplace(machine, m.files_kept);
+        for (const auto& member : list.members) {
+            if (list.counted(member.first) != sync::k_all_files) {
+                limits.emplace(member.first, 0);
             }
         }
         if (!limits.empty()) {
             vouches.refresh();
+            const sync::Gate gate(list, &vouches);
             for (auto& [machine, limit] : limits) {
-                limit = std::max(limit, vouches.up_to(machine, list));
+                limit = gate.counted(machine);
             }
         }
         return [limits = std::move(limits)](const std::string& machine, std::int64_t n) {
@@ -249,14 +250,14 @@ struct LibrarySync::Work {
 
     /// Whether the gate refuses ``machine``'s change file ``n`` now, as the
     /// link asks it (``Gate::may_count``). Another's file made on top of it
-    /// counts for it only while ``machine`` is a member, so the store is read
-    /// only then.
+    /// counts for it only while ``machine`` is known and holds the library, so
+    /// the store is read only then.
     bool refuses(const sync::Members& list, const std::string& machine, std::int64_t n)
     {
         if (list.may_have_written(machine, n)) {
             return false;
         }
-        if (list.find(machine) == nullptr) {
+        if (!list.holds_library(machine)) {
             return true;
         }
         vouches.refresh();

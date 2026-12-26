@@ -1683,7 +1683,7 @@ QString SyncController::joinLibrary(const QString& code)
     }
     const auto* entry = registry->find(created.id);
     const auto id = created.id;
-    auto* sync = node_->hold_new(uid, entry->root);
+    auto* sync = node_->hold_joining(invite.invite, entry->root);
     if (sync == nullptr) {
         discard(id);
         return tr("This computer’s settings could not be saved.");
@@ -1753,7 +1753,7 @@ QString SyncController::stopSyncing(const QString& id_text)
             const auto* self = list.find(me.machine);
             const bool leaving = self != nullptr && !self->removed;
             if (leaving) {
-                log.leave();
+                log.leave(sync::files_here(store, list)[me.machine]);
             }
             // What the others are to have: this computer's last entry (its
             // leave, now or from a stop that went no further); none when it

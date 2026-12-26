@@ -1400,7 +1400,7 @@ TEST_CASE("Where to reach another computer can be typed here, needing no passwor
     REQUIRE(wait_until([&] { return typed().isEmpty(); }));
 }
 
-TEST_CASE("An editor made a viewer loses no edit: it counts if made an editor again", "[syncapp]")
+TEST_CASE("What an editor made a viewer does after that counts nowhere, made an editor again or not", "[syncapp]")
 {
     Joined pair;
     auto& [church, laptop] = pair;
@@ -1421,19 +1421,26 @@ TEST_CASE("An editor made a viewer loses no edit: it counts if made an editor ag
     // takes it, and it writes no snapshot.
     REQUIRE(wait_until([&] { return !open->store().sequences(seventhslide::sync::Numbered::Changes, q_machine(laptop).toStdString()).empty(); }));
     REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("sending"); }));
-    // The church says nothing of what it refuses.
-    run_events_for(2000);
-    settle(church, laptop);
+    // The church says nothing of what it refuses: it has synced since, once
+    // the laptop has a change of its own.
+    const auto church_syncs = [&](const std::string& key) {
+        church.db().exec("UPDATE songs SET key = '" + key + "' WHERE title = 'Amazing Grace'");
+        REQUIRE(wait_until([&] { return laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == key; }));
+        settle(church, laptop);
+    };
+    church_syncs("A");
     CHECK(church.text("SELECT name FROM services") != "Made while away");
     CHECK(laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("sending"));
     CHECK(std::ranges::none_of(open->store().snapshots(), [&](const seventhslide::sync::SnapshotName& name) {
         return name.machine == q_machine(laptop).toStdString();
     }));
 
-    // An editor again: it comes through.
+    // Nor once it is an editor again.
     church.done(church.sync->admin()->setRole(machine, QStringLiteral("editor"), false, k_password),
                 QStringLiteral("role"));
-    REQUIRE(wait_until([&] { return church.text("SELECT name FROM services") == "Made while away"; }));
+    REQUIRE(wait_until([&] { return !laptop.facade.readOnly(); }));
+    church_syncs("B");
+    CHECK(church.text("SELECT name FROM services") != "Made while away");
 }
 
 TEST_CASE("An invite waits among the computers until it is used or withdrawn", "[syncapp]")
@@ -4493,8 +4500,8 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
     church.done(church.sync->admin()->removeComputer(QString::fromStdString(from), k_password),
                 QStringLiteral("remove"));
     seventhslide::sync::FolderStore at_laptop(laptop_store);
-    const seventhslide::sync::Identity moved{"0123456789abcdef0123456789abcdef", "Laptop",
-                                             seventhslide::library::load_computer_key(laptop.dir.path)};
+    const auto key = seventhslide::library::load_computer_key(laptop.dir.path);
+    const seventhslide::sync::Identity moved{seventhslide::sync::moved_id(from, key.public_key()), "Laptop", key};
     seventhslide::sync::MemberLog(at_laptop, moved, uid).move(from, 0);
     REQUIRE(laptop.facade.open_library().machine_store()->set_machine_id_in(uid, moved.machine));
     seventhslide::sync::FolderStore at_church(church_store);

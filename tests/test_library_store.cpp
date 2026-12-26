@@ -325,17 +325,17 @@ TEST_CASE("What a connection stores is in the library's view before the computer
     std::vector<std::pair<bool, bool>> heard;
     QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) {
         const auto on_disk = church.store.inner().machines(Numbered::Members);
-        heard.emplace_back(std::ranges::find(on_disk, "laptop") != on_disk.end(),
-                           files->view()->members.entries().contains("laptop"));
+        heard.emplace_back(std::ranges::find(on_disk, machine_of("laptop")) != on_disk.end(),
+                           files->view()->members.entries().contains(machine_of("laptop")));
     });
     join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
-    REQUIRE(church.list().find("laptop") != nullptr);
+    REQUIRE(church.list().find(machine_of("laptop")) != nullptr);
     REQUIRE(std::ranges::any_of(heard, [](const auto& h) { return h.first; }));
     for (const auto& [written, in_view] : heard) {
         CHECK((!written || in_view));
     }
-    CHECK(files->view()->members_now().find("laptop") != nullptr);
+    CHECK(files->view()->members_now().find(machine_of("laptop")) != nullptr);
 }
 
 TEST_CASE("What is put is in the view before it is told, in the order put", "[librarystore]")
@@ -420,7 +420,9 @@ TEST_CASE("An entry put for a connection closed meanwhile is told all the same",
     QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++heard; });
     // The laptop's join entry, which the church writes as it comes.
     const int holding = church.faults->add(
-        {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
+        {.ops = {StoreOp::Write},
+         .under = "members/" + machine_of("laptop") + "/",
+         .fault = seventhslide::test::Fault::Held});
     Computer laptop{"laptop", "Laptop"};
     join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
@@ -433,7 +435,7 @@ TEST_CASE("An entry put for a connection closed meanwhile is told all the same",
     church.faults->remove(holding);
     church.faults->let_all();
     REQUIRE(wait_until([&] { return heard > before; }));
-    CHECK(church.list().find("laptop") != nullptr);
+    CHECK(church.list().find(machine_of("laptop")) != nullptr);
     REQUIRE(wait_until([&] { return !church.link.busy(); }));
 }
 
@@ -445,20 +447,22 @@ TEST_CASE("An entry being put as this computer pauses stays fetched by none othe
     int heard = 0;
     QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++heard; });
     const int holding = church.faults->add(
-        {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
+        {.ops = {StoreOp::Write},
+         .under = "members/" + machine_of("laptop") + "/",
+         .fault = seventhslide::test::Fault::Held});
     Computer laptop{"laptop", "Laptop"};
     join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
     church.link.set_paused(true);
     // Let go of by the connection, it is still in hand: no other asks for it.
-    CHECK(church.link.shared().fetches.claimed(church.uid, "member/laptop/1"));
+    CHECK(church.link.shared().fetches.claimed(church.uid, "member/" + machine_of("laptop") + "/1"));
     const int before = heard;
     church.faults->remove(holding);
     church.faults->let_all();
     REQUIRE(wait_until([&] { return heard > before; }));
-    CHECK(church.list().find("laptop") != nullptr);
+    CHECK(church.list().find(machine_of("laptop")) != nullptr);
     REQUIRE(wait_until([&] { return !church.link.busy(); }));
-    CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, "member/laptop/1"));
+    CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, "member/" + machine_of("laptop") + "/1"));
 }
 
 TEST_CASE("Once a library is shared, what moves between two computers touches its folder off the window's thread alone",
@@ -469,7 +473,7 @@ TEST_CASE("Once a library is shared, what moves between two computers touches it
     Computer laptop{"laptop", "Laptop"};
     join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
-    REQUIRE(laptop.list().find("laptop") != nullptr);
+    REQUIRE(laptop.list().find(machine_of("laptop")) != nullptr);
     // A change file of the church's engine, written before the count.
     church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
     REQUIRE(church.engine.sync().changes_sent == 1);
