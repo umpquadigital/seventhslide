@@ -34,8 +34,17 @@ QtObject {
         return null
     }
 
-    /// The modal on top, which its scrim is in; null for none.
-    readonly property QtObject top: open ? shown[shown.length - 1].parent : null
+    /// The modal on top, which its scrim is in; null for none. Drawn on top:
+    /// the highest, and of those as high as each other the last opened (a
+    /// window can open under a message that is up).
+    readonly property QtObject top: {
+        let highest = shown[0]
+        for (const scrim of shown) {
+            if (scrim.parent?.z >= highest.parent?.z)
+                highest = scrim
+        }
+        return highest?.parent ?? null
+    }
 
     /// Whether Tab reaches ``item``: one in the modal on top or, with none
     /// open, in a window not worked live. (A menu is over the modal, not in

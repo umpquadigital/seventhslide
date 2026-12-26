@@ -627,6 +627,54 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     }
 }
 
+// What fails says so by itself, over whatever is open: here over a window's
+// question, whose dialog is made after the message's.
+TEST_CASE("A failure told over a window's question is on top of it, and Escape closes it first", "[ui][settings]")
+{
+    InOwnFolder<DiskFacade> facade;
+    OperatorUi ui(facade);
+    activate(ui.window());
+    const auto is_open = [](QObject* o) { return o->property("open").toBool(); };
+    const auto escape = [&] {
+        QTest::keyClick(ui.window(), Qt::Key_Escape);
+        QCoreApplication::processEvents();
+    };
+
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    call(settings, "openDialog");
+    QCoreApplication::processEvents();
+    REQUIRE(need_qml_object(settings, "SettingsGeneralState")
+                ->setProperty("organizationName", QStringLiteral("St Mark's")));
+    escape();
+    QObject* question = need(settings->findChild<QObject*>(QStringLiteral("settingsDiscardConfirm")));
+    REQUIRE(is_open(question));
+
+    QObject* failure = need(dialog_titled(ui.window(), QStringLiteral("That did not work")));
+    emit facade.errorOccurred(QStringLiteral("The disk is full."));
+    QCoreApplication::processEvents();
+    REQUIRE(is_open(failure));
+
+    SECTION("Escape")
+    {
+        escape();
+        CHECK_FALSE(is_open(failure));
+        CHECK(is_open(question));
+        CHECK(is_open(settings));
+        escape();
+        CHECK_FALSE(is_open(question));
+        CHECK(is_open(settings));
+        // Settings has the keys again, and asks again.
+        escape();
+        CHECK(is_open(question));
+    }
+    SECTION("a click outside")
+    {
+        click(ui.window(), QPoint(5, 5));
+        CHECK_FALSE(is_open(failure));
+        CHECK(is_open(question));
+    }
+}
+
 // A theme picked, or the picker cancelled, hands the keys back to the window
 // it was opened over: Escape then closes Service Settings.
 TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][settings]")
