@@ -41,6 +41,11 @@ Row {
     property bool tabFocus: false
     /// What the field holds, as typed.
     readonly property alias text: input.text
+    /// A number is typed that is not ``value`` yet: leaving the field commits it.
+    readonly property bool uncommitted: {
+        const n = input.text === field.shown() ? NaN : field.parseValue(input.text)
+        return !isNaN(n) && field.held(n) !== field.value
+    }
     signal commit(real n)
     signal cleared()
     signal submitted()
@@ -77,16 +82,19 @@ Row {
             return parseFloat(v) / field.displayScale
         return field.isFloat ? parseFloat(v) : parseInt(v, 10)
     }
-    /// ``keepText``: as typed (``live``), the text is left as it is.
-    function commitValue(n, keepText) {
-        if (isNaN(n))
-            return
+    /// ``n`` as the field commits it: within its limits, and rounded.
+    function held(n) {
         if (field.minValue !== null && n < field.minValue)
             n = field.minValue
         if (field.maxValue !== null && n > field.maxValue)
             n = field.maxValue
-        const out = field.isFloat ? Math.round(n * 1000) / 1000 : Math.round(n)
-        field.commit(out)
+        return field.isFloat ? Math.round(n * 1000) / 1000 : Math.round(n)
+    }
+    /// ``keepText``: as typed (``live``), the text is left as it is.
+    function commitValue(n, keepText) {
+        if (isNaN(n))
+            return
+        field.commit(field.held(n))
         if (input.activeFocus && !keepText)
             input.text = field.shown()
     }

@@ -48,6 +48,17 @@ Item {
         const patterns = root.session.media.mediaFilePatterns(video ? MediaKind.Video : MediaKind.Image)
         return [(video ? qsTr("Videos (%1)") : qsTr("Images (%1)")).arg(patterns), qsTr("All files (*)")]
     }
+    /// The field the keys are in, one of the editor's own, holds what leaving
+    /// it will write to the document.
+    readonly property bool fieldTyped: {
+        let typed = false
+        for (let item = root.Window.activeFocusItem; item; item = item.parent) {
+            if (item === root)
+                return typed
+            typed = typed || !!((item as NumberField)?.uncommitted || (item as DialogField)?.uncommitted)
+        }
+        return false
+    }
     /// Close every picker, settle the stage, end edits in progress. A menu
     /// closes itself when the window hides.
     function closeOverlays() {
@@ -222,7 +233,6 @@ Item {
                         font.pixelSize: Style.fontBody
                     }
                     DialogField {
-                        id: nameField
                         objectName: "slideEditorName"
                         accessibleName: qsTr("Name")
                         Layout.preferredWidth: 220
@@ -451,7 +461,7 @@ Item {
                     FooterButtons {
                         cancelName: "slideEditorCancel"
                         acceptName: "slideEditorSave"
-                        acceptEnabled: dialog.editorDirty || nameField.typedText !== root.edit.name || tagField.typing
+                        acceptEnabled: dialog.editorDirty || root.fieldTyped || tagField.typing
                         saveKeyScope: root
                         onAccepted: root.saveEditor()
                         onCanceled: root.requestCancel()

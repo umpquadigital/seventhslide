@@ -55,10 +55,10 @@ ModalWindow {
     function hasChanges() {
         return root.draft !== root.loaded || JSON.stringify(root.cues.rows) !== root.before.rows
     }
-    /// A chord being typed lands on its word, to be asked about with the rest.
+    /// A chord or a number being typed lands on its cue, to be asked about
+    /// with the rest.
     function dismissInner() {
-        if (chordField.inputFocused)
-            words.forceActiveFocus()
+        words.forceActiveFocus()
         return false
     }
     /// Cancel: every change since it opened is taken back.
