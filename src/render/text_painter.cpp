@@ -5,7 +5,6 @@
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/freeform/paint.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
-#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/media/media_player.hpp>
 #include <seventhslide/layout/box_font.hpp>
