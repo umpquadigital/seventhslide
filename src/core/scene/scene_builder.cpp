@@ -834,6 +834,9 @@ std::vector<SceneObject> build_theme_element_objects(
         so.id = o.id;
         so.transition = o.transition;
         so.ignores_blank = el.ignore_blank;
+        if (canvas::paints_frame(o)) {
+            so.object = freeform::painted_object(o);
+        }
         switch (el.binding) {
         case theme::ElementBinding::Lyrics:
         case theme::ElementBinding::BibleText:
@@ -846,8 +849,7 @@ std::vector<SceneObject> build_theme_element_objects(
                 continue;
             }
             const auto lines = upcoming.lines(el.body);
-            const bool framed = canvas::paints_frame(o);
-            if (lines.empty() && !framed) {
+            if (lines.empty() && !so.object) {
                 continue;  // nothing still to come, and no frame to keep
             }
             if (!lines.empty()) {
@@ -860,9 +862,6 @@ std::vector<SceneObject> build_theme_element_objects(
                 }
                 box.id = o.id;
                 so.text = std::move(box);
-            }
-            if (framed) {
-                so.object = freeform::painted_object(o);
             }
             // Its lines change with the slide's words, unless it says otherwise.
             if (!o.transition.plays()) {
@@ -889,9 +888,6 @@ std::vector<SceneObject> build_theme_element_objects(
                 continue;  // template resolved to nothing (song opted out, ...)
             }
             so.text = std::move(box);
-            if (canvas::paints_frame(o)) {
-                so.object = freeform::painted_object(o);
-            }
             break;
         }
         case freeform::ObjectType::Indicator: {
@@ -905,9 +901,6 @@ std::vector<SceneObject> build_theme_element_objects(
                 continue;
             }
             so.text = std::move(box);
-            if (canvas::paints_frame(o)) {
-                so.object = freeform::painted_object(o);
-            }
             break;
         }
         case freeform::ObjectType::Clock:
