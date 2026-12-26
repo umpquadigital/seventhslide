@@ -209,9 +209,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     const auto echo = insert_song(facade, "Echo", "[V1]\nLine", "");
     facade.refresh_library();
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(0);
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
@@ -296,9 +294,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(0);
     auto* songs = facade.library()->property("songs").value<QAbstractItemModel*>();
     QQuickItem* list = list_view_of(panel, songs);
     REQUIRE(list != nullptr);
@@ -420,9 +416,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
     CHECK(open_dialog(column, "AppDialog") == nullptr);
 
     // Insert there adds what the library has selected.
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(w);
+    QObject* panel = ui.open_library_tab(0);
     QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(songs != nullptr);
     click(w, centre_of(row_of(songs, 3)));
@@ -450,9 +444,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
         return QString::fromStdString(p.string());
     };
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(0);
     QObject* tab = ui.find_component("SongsTab");
     QObject* window = ui.find_component("SongImportDialog");
     auto* songs = facade.library()->songs();
@@ -574,9 +566,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     facade.refresh_library();
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(0);
     QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(songs != nullptr);
     REQUIRE(visible_text_under(row_of(songs, 0), QStringLiteral("John Newton")) != nullptr);
@@ -613,8 +603,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
                                       Q_ARG(QVariant, style->property("textCaption"))));
     CHECK(in_rundown.toString() == glyph);
 
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    ui.open_library_tab(2);
     QQuickItem* list =
         list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(list != nullptr);
@@ -637,9 +626,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(2);
     QQuickItem* list =
         list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(list != nullptr);
@@ -674,9 +661,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
     REQUIRE(popup != nullptr);
@@ -772,9 +757,7 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     auto* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
     REQUIRE(popup != nullptr);
@@ -858,9 +841,7 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     auto* w = ui.window();
     QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
@@ -965,9 +946,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     auto* w = ui.window();
     auto* field = tab->property("searchAnchor").value<QQuickItem*>();
@@ -1112,9 +1091,7 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     BuiltFacade facade(dir.path);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
@@ -1153,9 +1130,7 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = active_tab(panel);
 
     // The prompt holds the title without its extension, which it keeps.
@@ -1200,9 +1175,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     image_folder(facade, "Backgrounds", {"c.png"});
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
@@ -1291,9 +1264,7 @@ TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-to
         facade.media_repo()->folders(seventhslide::db::MediaKind::Video).create("Loops");
     facade.refresh_library();
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 3));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(3);
     QObject* browser = browser_of(panel, "isVideo");
     CHECK(browser->property("convertChoices").toList().size() == 1);
     REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder",
@@ -1311,9 +1282,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     BuiltFacade facade(dir.path);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
@@ -1496,8 +1465,7 @@ TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-to
     const auto gamma = facade.bible_repo()->import_bible("Gamma Bible", "", {});
     REQUIRE(bibles.setBibleEnabled(beta, false).isEmpty());
     OperatorUi ui(facade);
-    REQUIRE(ui.find_component("LibraryPanel")->setProperty("tabIndex", 2));
-    laid_out(ui.window());
+    ui.open_library_tab(2);
     auto* content = ui.window()->contentItem();
 
     click(ui.window(), centre_of(visible_text_under(content, QStringLiteral("Alpha Bible"))));
@@ -1524,9 +1492,7 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     BuiltFacade facade(dir.path);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 1));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(1);
     auto* model = facade.freeformLibrary()->property("browser").value<QAbstractItemModel*>();
     REQUIRE(model != nullptr);
     REQUIRE(model->rowCount() == 0);
@@ -1601,9 +1567,7 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
     const QString filename = imported.value(QStringLiteral("filenames")).toStringList().front();
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 3));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(3);
     QObject* browser = browser_of(panel, "isVideo");
     REQUIRE(QMetaObject::invokeMethod(browser, "pick",
                                       Q_ARG(QVariant, QVariant(QStringLiteral("file:") + filename)),
@@ -1631,9 +1595,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     BuiltFacade facade(dir.path);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 1));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(1);
     QObject* browser = browser_of(panel, "isFreeform");
     const auto has_choice = [](QObject* tab, const char* list, const QString& id) {
         for (const auto& c : tab->property(list).toList()) {
@@ -1696,9 +1658,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 1));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(1);
     QObject* browser = browser_of(panel, "isFreeform");
     REQUIRE(QMetaObject::invokeMethod(browser, "freeformImportDialog"));
     QObject* window = need_qml_object(browser, "FreeformImportDialog");
@@ -2937,14 +2897,12 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
+    QObject* panel = ui.open_library_tab(0);
     QObject* tab = need_qml_object(panel, "SongsTab");
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 0);
 
-    laid_out(ui.window());
     for (const auto& text : {QStringLiteral("No songs yet"), QStringLiteral("Use + to write or import one.")}) {
         INFO(text.toStdString());
         QQuickItem* line = visible_text_under(list, text);
@@ -3214,8 +3172,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     };
     for (int i = 0; i < static_cast<int>(tabs.size()); ++i) {
         INFO("tab " << i);
-        REQUIRE(panel->setProperty("tabIndex", i));
-        laid_out(w);
+        ui.open_library_tab(i);
         QObject* tab = active_tab(panel);
         QStringList exports;
         for (const auto& choice : tab->property("exportChoices").toList()) {
@@ -3227,8 +3184,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     }
 
     // Images: + opens a menu of its one way in, and New folder.
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(w);
+    ui.open_library_tab(4);
     QObject* create_menu = ui.window()->findChild<QObject*>(QStringLiteral("createMenu"));
     REQUIRE(create_menu != nullptr);
     auto* create_button = create_menu->property("anchorItem").value<QQuickItem*>();
@@ -3239,8 +3195,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     REQUIRE(wait_until([&] { return !create_menu->property("visible").toBool(); }, 5000));
 
     // Export waits for a selection; Songs' images ask which output first.
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    laid_out(w);
+    ui.open_library_tab(0);
     QObject* songs = active_tab(panel);
     CHECK_FALSE(songs->property("canExport").toBool());
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
