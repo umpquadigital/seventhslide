@@ -63,6 +63,17 @@ using seventhslide::test::works_its_menu;
 
 namespace {
 
+/// The words of the verse picked in song editor ``dialog``, once they have
+/// loaded, with the keys.
+QQuickItem* focused_words(QObject* dialog, const QObject* state)
+{
+    REQUIRE(QTest::qWaitFor([&] { return !state->property("verseEditorLoading").toBool(); }, 5000));
+    auto* words = need_qml_object(dialog, "SongVerseEditor")->property("textEdit").value<QQuickItem*>();
+    REQUIRE(words != nullptr);
+    words->forceActiveFocus();
+    return words;
+}
+
 /// The code of the chip picked in the play order, or nothing. ``state`` is the
 /// editor's.
 QString picked_chip(const QObject& state)
@@ -352,6 +363,85 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!!\n")));
     CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound")));
     CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:3]---\nThat saved a wretch")));
+    ui.check_no_warnings();
+}
+
+// A verse removed gives its place to the one after it, the last one to the one
+// before; with none left there is nothing to type into.
+TEST_CASE("Removing the song editor's last verse picks the one before it", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto id = insert_song(facade, "Two Verses", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    const auto draft = [state] { return state->property("draftContent").toString(); };
+    REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, 1)));
+    REQUIRE(draft() == QStringLiteral("Two"));
+
+    REQUIRE(QMetaObject::invokeMethod(state, "removeSelectedVerse"));
+    CHECK(state->property("selectedVerse").toInt() == 0);
+    CHECK(draft() == QStringLiteral("One"));
+    CHECK(picked_chip(*state) == QStringLiteral("V1"));
+
+    REQUIRE(QMetaObject::invokeMethod(state, "removeSelectedVerse"));
+    CHECK(state->property("verses").toList().isEmpty());
+    CHECK(state->property("selectedVerse").toInt() == -1);
+    CHECK(draft().isEmpty());
+    CHECK(state->property("selectedOrderIndex").toInt() == -1);
+    // With none picked it does nothing.
+    REQUIRE(QMetaObject::invokeMethod(state, "removeSelectedVerse"));
+    CHECK(state->property("selectedVerse").toInt() == -1);
+    ui.check_no_warnings();
+}
+
+// A slide break is one thing to the keys: Backspace just after it, and
+// Backspace or Delete on it, take it out whole, and a letter typed on it goes
+// after it.
+TEST_CASE("The song editor's keys beside a slide break", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto id = insert_song(facade, "Breaks", "---[Verse:1]---\nOne\n[---][---]\nTwo", "v1");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    QQuickItem* words = focused_words(dialog, state);
+    const int two = words->property("length").toInt() - 3;
+    const QString broken = QStringLiteral("One\n[---][---]\nTwo");
+    REQUIRE(state->property("draftContent").toString() == broken);
+    int at = two;
+    QString left = QStringLiteral("One\nTwo");
+    int key = Qt::Key_Backspace;
+
+    SECTION("Backspace just after it") {}
+    SECTION("Backspace on it") { at = two - 2; }
+    SECTION("Delete on it")
+    {
+        at = two - 2;
+        key = Qt::Key_Delete;
+    }
+    SECTION("a letter on it")
+    {
+        at = two - 2;
+        key = Qt::Key_X;
+        left = QStringLiteral("One\n[---][---]\nxTwo");
+    }
+    SECTION("Backspace elsewhere")
+    {
+        at = two + 1;
+        left = QStringLiteral("One\n[---][---]\nwo");
+    }
+    SECTION("Delete elsewhere")
+    {
+        at = 0;
+        key = Qt::Key_Delete;
+        left = QStringLiteral("ne\n[---][---]\nTwo");
+    }
+    REQUIRE(words->setProperty("cursorPosition", at));
+    QTest::keyClick(ui.window(), static_cast<Qt::Key>(key));
+    CHECK(state->property("draftContent").toString() == left);
     ui.check_no_warnings();
 }
 
