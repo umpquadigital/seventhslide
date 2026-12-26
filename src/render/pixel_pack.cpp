@@ -5,6 +5,8 @@
 #include <QRgb>
 
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <cstring>
 
 namespace seventhslide::render {
@@ -38,42 +40,49 @@ constexpr Coefficients k_bt709{{47, 157, 16}, {-26, -86, 112}, {112, -102, -10}}
     return row.convertToFormat(QImage::Format_ARGB32);
 }
 
-/// One row of 4:2:2. Chroma is taken from the even pixel of each pair, which
-/// is what both transports expect.
-void pack_row(const QRgb* line, int src_width, int even_width, Yuv422Order order,
-              const Coefficients& k, std::uint8_t* dst)
+/// Whether no color leaves the limited range, 16 to 235 and 16 to 240 for
+/// chroma: nothing is clamped, and each sum fits in 16 bits.
+[[nodiscard]] constexpr bool within_range(const Coefficients& k)
 {
-    const auto luma = [&k](int r, int g, int b) {
-        return std::clamp(((k.y[0] * r + k.y[1] * g + k.y[2] * b + 128) >> 8) + 16, 0, 255);
-    };
-    for (int x = 0; x < even_width; x += 2) {
-        const QRgb p0 = line[x];
-        const QRgb p1 = line[std::min(x + 1, src_width - 1)];
-        const int r0 = qRed(p0);
-        const int g0 = qGreen(p0);
-        const int b0 = qBlue(p0);
-        const int r1 = qRed(p1);
-        const int g1 = qGreen(p1);
-        const int b1 = qBlue(p1);
-
-        const int y0 = luma(r0, g0, b0);
-        const int y1 = luma(r1, g1, b1);
-        const int u =
-            std::clamp(((k.u[0] * r0 + k.u[1] * g0 + k.u[2] * b0 + 128) >> 8) + 128, 0, 255);
-        const int v =
-            std::clamp(((k.v[0] * r0 + k.v[1] * g0 + k.v[2] * b0 + 128) >> 8) + 128, 0, 255);
-
-        if (order == Yuv422Order::Yuyv) {
-            *dst++ = static_cast<std::uint8_t>(y0);
-            *dst++ = static_cast<std::uint8_t>(u);
-            *dst++ = static_cast<std::uint8_t>(y1);
-            *dst++ = static_cast<std::uint8_t>(v);
-        } else {
-            *dst++ = static_cast<std::uint8_t>(u);
-            *dst++ = static_cast<std::uint8_t>(y0);
-            *dst++ = static_cast<std::uint8_t>(v);
-            *dst++ = static_cast<std::uint8_t>(y1);
+    const auto chroma = [](const int (&row)[3]) {
+        int up = 0;
+        int down = 0;
+        for (const int part : row) {
+            (part > 0 ? up : down) += part;
         }
+        return up == 112 && down == -112;
+    };
+    return k.y[0] > 0 && k.y[1] > 0 && k.y[2] > 0 && k.y[0] + k.y[1] + k.y[2] == 220
+           && chroma(k.u) && chroma(k.v);
+}
+static_assert(within_range(k_bt601) && within_range(k_bt709));
+
+/// A row of the matrix for one color, added to ``zero``. The sum is cut to 16
+/// bits so that the compiler multiplies in 16, twice as many at once as in 32.
+[[nodiscard]] constexpr std::uint32_t yuv_part(const int (&row)[3], QRgb color, int zero) noexcept
+{
+    const auto sum = static_cast<std::uint16_t>(row[0] * qRed(color) + row[1] * qGreen(color)
+                                                + row[2] * qBlue(color) + 128 + 256 * zero);
+    return std::uint32_t{sum} >> 8;
+}
+
+/// ``pairs`` pairs of pixels as 4:2:2. Chroma is taken from the even pixel of
+/// each, which is what both transports expect. The matrix is known when this
+/// is compiled, a pair is written as one word, and ``i`` is as wide as a
+/// pointer, so that the compiler works on several at once.
+template <const Coefficients& k>
+void pack_row(const QRgb* line, qsizetype pairs, Yuv422Order order, std::uint8_t* dst)
+{
+    static_assert(std::endian::native == std::endian::little);
+    const int luma = order == Yuv422Order::Yuyv ? 0 : 8;
+    const int chroma = 8 - luma;
+    for (qsizetype i = 0; i < pairs; ++i) {
+        const QRgb even = line[2 * i];
+        const QRgb odd = line[2 * i + 1];
+        const std::uint32_t pair =
+            (yuv_part(k.y, even, 16) | yuv_part(k.y, odd, 16) << 16) << luma
+            | (yuv_part(k.u, even, 128) | yuv_part(k.v, even, 128) << 16) << chroma;
+        std::memcpy(dst + 4 * i, &pair, sizeof(pair));
     }
 }
 
@@ -82,16 +91,19 @@ void pack_row(const QRgb* line, int src_width, int even_width, Yuv422Order order
 bool pack_yuv422(const QImage& image, Yuv422Order order, YuvMatrix matrix, std::uint8_t* dst,
                  qsizetype dst_stride)
 {
-    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const int w = even_dim(src.width());
     if (src.isNull() || dst == nullptr || dst_stride < qsizetype(w) * 2) {
         return false;
     }
-    const Coefficients& k = matrix == YuvMatrix::Bt709 ? k_bt709 : k_bt601;
+    if (src.width() == 1) {
+        src = src.scaled(w, src.height());  // its one pixel, twice
+    }
+    const auto pack = matrix == YuvMatrix::Bt709 ? pack_row<k_bt709> : pack_row<k_bt601>;
     // Over black: the premultiplied color, whatever the alpha.
     for (int y = 0; y < src.height(); ++y) {
-        pack_row(reinterpret_cast<const QRgb*>(src.constScanLine(y)), src.width(), w, order, k,
-                 dst + dst_stride * qsizetype(y));
+        pack(reinterpret_cast<const QRgb*>(src.constScanLine(y)), w / 2, order,
+             dst + dst_stride * qsizetype(y));
     }
     return true;
 }
