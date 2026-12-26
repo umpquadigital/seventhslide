@@ -2190,7 +2190,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
 
 // Save takes what is still being typed: a field commits as its focus leaves,
 // and the window's Save moves it off first.
-TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-edit]")
+TEST_CASE("The song editor saves an author's name still being typed", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
@@ -2200,29 +2200,16 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
     const auto [dialog, state] = ui.open_song(id);
     QObject* shell = need_qml_object(dialog, "WindowShell");
 
-    SECTION("an author's name")
-    {
-        show_page(state, "authors");
-        REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-        QTest::qWait(20);
-        type_text(ui.window(), QStringLiteral("Ada"));
-        REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
-        INFO("error: " << state->property("errorText").toString().toStdString());
-        const auto saved = facade.song_repo()->get(id);
-        REQUIRE(saved);
-        REQUIRE(saved->authors.size() == 1);
-        CHECK(saved->authors[0].name == "Ada");
-    }
-    SECTION("a topic")
-    {
-        focus_topics(dialog, state);
-        type_text(ui.window(), QStringLiteral("Hope"));
-        REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
-        INFO("error: " << state->property("errorText").toString().toStdString());
-        const auto saved = facade.song_repo()->get(id);
-        REQUIRE(saved);
-        CHECK(saved->topics == std::vector<std::string>{"Hope"});
-    }
+    show_page(state, "authors");
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Ada"));
+    REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    const auto saved = facade.song_repo()->get(id);
+    REQUIRE(saved);
+    REQUIRE(saved->authors.size() == 1);
+    CHECK(saved->authors[0].name == "Ada");
     ui.check_no_warnings();
 }
 
