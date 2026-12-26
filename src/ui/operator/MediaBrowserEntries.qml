@@ -33,11 +33,15 @@ LibraryTab {
     onSearchChanged: root.library.setSearch(root.search)
 
     /// Files, folders and items selected (not the ".." row).
-    readonly property int selectedEntryCount: root.selectedFilenames.length
-                                              + root.selectedFolderIds.length
-                                              + root.selectedItemIds.length
+    readonly property int selectedEntryCount: root.entrySelection.keys.length
 
-    component EntrySelection: ListSelection {
+    marqueeSelection: root.entrySelection
+
+    /// The selected entries, keyed by kind: ``folder:<id>``, ``file:<filename>``,
+    /// and ``item:<id>`` in an item library, whose file rows are keyed by
+    /// ``entryId``, not filename. Its view is MediaBrowser's.
+    readonly property ListSelection entrySelection: ListSelection {
+        model: root.browserModel
         keyRole: -1  // keyed by keyOf() below, not by one role
         keyRoles: [MediaBrowserModel.KindRole, MediaBrowserModel.IdRole,
                    MediaBrowserModel.FilenameRole]
@@ -46,19 +50,9 @@ LibraryTab {
             const e = root.browserEntry(row)
             return e ? root.entryKey(e.kind, e.entryId, e.filename) : null
         }
-    }
-
-    marqueeSelection: root.entrySelection
-
-    /// The selected entries, keyed by kind: ``folder:<id>``, ``file:<filename>``,
-    /// and ``item:<id>`` for Freeform, whose file rows are keyed by ``entryId``
-    /// (``freeform_id``), not filename. Its view is MediaBrowser's.
-    readonly property EntrySelection entrySelection: EntrySelection {
-        model: root.browserModel
         onChanged: {
             if (keys.length)
                 root.selectedParent = false
-            root.selectionChanged()
         }
     }
     readonly property var selectedFilenames: root.keysOfKind("file")
@@ -75,12 +69,7 @@ LibraryTab {
     /// Exclusive with entries.
     property bool selectedParent: false
 
-    readonly property int selectionCount: root.selectedEntryCount
-                                          + (root.selectedParent ? 1 : 0)
-
     readonly property bool marqueeActive: root.entrySelection.marqueeActive
-
-    signal selectionChanged()
 
     readonly property var browserModel: root.library.browser
     readonly property var currentFolderId: root.library.folderId
@@ -113,7 +102,6 @@ LibraryTab {
     function selectParent() {
         root.entrySelection.clear()
         root.selectedParent = true
-        root.selectionChanged()
     }
 
     function selectFile(fn, multi) {
