@@ -4,14 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The timers of the library or of a service, as Settings' and Service
-// Settings' Timers pages list them, laid out as Stacks is: a dark well
-// holding a table, Order, Name, Counts and Time, and over it arrows that
-// move the picked timer up and down, then Delete and New. A double click
-// on a name edits it in place; the rest is set in its cell. It changes nothing
-// itself: each change is asked for with a signal, and the page puts it in
-// ``rows``. Clocks find a timer by its name, so a rename or a delete that
-// would leave one with nothing to show asks first.
+// The timers of the library or of a service, for Settings' and Service Settings'
+// Timers pages. It changes nothing itself: each change is asked for with a
+// signal, and the page puts it in ``rows``. Clocks find a timer by its name, so a
+// rename or a delete that would leave one with nothing to show asks first.
 Item {
     id: table
 

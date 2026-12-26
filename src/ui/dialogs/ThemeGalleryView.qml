@@ -6,20 +6,15 @@ import SeventhSlide
 import "../js/TagPick.js" as TagPick
 import "../js/ThemeGallery.js" as ThemeGallery
 
-// A scrolling gallery of theme cards: a search field fused with a
-// tag button (TagFilterMenu, then defaults only) over a dark well of
-// same-size cards, each a preview over its name. The Output window's theme
-// library pages and the theme picker both show this.
+// A scrolling gallery of theme cards, for the Output window's theme library pages
+// and the theme picker.
 //
-// The view owns how the owner's themes are browsed (query, tags narrowed to,
-// its menus). The owner supplies the themes and the category defaults and owns
-// the selection: a click emits ``picked``, a double click ``activated``, and
-// ``selectedId`` is read back. With ``editable``, each card shows under the
-// pointer the Song / Bible chips it does not hold, a click on which makes it
-// that default (``defaultToggled``); the owner's tools act on the selection.
-// What is declared inside the view (the owner's New) sits at the right of the
-// search; a ``title`` leads with a page header (the Output window's pages;
-// the picker has its window's title instead).
+// The view owns how the owner's themes are browsed (query, tags narrowed to, its
+// menus). The owner supplies the themes and the category defaults and owns the
+// selection: a click emits ``picked``, a double click ``activated``, and
+// ``selectedId`` is read back. With ``editable``, a card offers the defaults it
+// does not hold (``defaultSlots``, ``defaultToggled``). What is declared inside the
+// view (the owner's tools) sits at the right of the search.
 Item {
     id: view
 
