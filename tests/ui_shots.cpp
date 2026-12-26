@@ -534,6 +534,18 @@ void call(QObject* object, const char* method, const Args&... args)
     REQUIRE(QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, QVariant(args))...));
 }
 
+/// Opens the menu whose objectName is ``name``, at its button, once the
+/// window has settled.
+QObject* open_menu(OperatorUi& ui, const char* name)
+{
+    Shooter::settle(*ui.window());
+    auto* menu = ui.window()->findChild<QObject*>(QString::fromLatin1(name));
+    INFO("menu " << name);
+    REQUIRE(menu != nullptr);
+    call(menu, "openAt");
+    return menu;
+}
+
 /// ``page``, a Flickable, scrolled to its foot.
 void to_foot(QObject* page)
 {
@@ -1020,10 +1032,7 @@ std::vector<Scene> main_window_scenes()
     s.push_back({"main_bibles_translation_menu", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.bibles()->selectBible(lib.bible));
                      set(component(ui, "LibraryPanel"), "tabIndex", 2);
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("translationMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "translationMenu");
                  }});
     // A reference being typed: the books it could mean, under the search field.
     s.push_back({"main_bibles_suggestions", [](F& facade, OperatorUi& ui, const L& lib) {
@@ -1202,17 +1211,11 @@ std::vector<Scene> main_window_scenes()
                      ui.dock_layout()->setEditMode(true);
                  }});
     s.push_back({"main_layout_menu", [](F&, OperatorUi& ui, const L&) {
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("layoutMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "layoutMenu");
                  }});
     // The choices beside a panel of the menu that can be horizontal.
     s.push_back({"main_layout_flyout", [](F&, OperatorUi& ui, const L&) {
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("layoutMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     QObject* menu = open_menu(ui, "layoutMenu");
                      Shooter::settle(*ui.window());
                      QQuickItem* row = seventhslide::test::visible_text_under(
                          menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs"));
@@ -1275,26 +1278,16 @@ std::vector<Scene> main_window_scenes()
     // The toolbar's Send to menu, with a second stack to send to.
     s.push_back({"main_send_to_menu", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("sendToMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "sendToMenu");
                  }});
     // The controller's message menu, with a message up.
     s.push_back({"main_message", [](F& facade, OperatorUi& ui, const L&) {
                      facade.library_show().live()->sendMessage(QStringLiteral("Two minutes left"));
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("messageMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "messageMenu");
                  }});
     // The controller's options menu (the ⋯ button).
     s.push_back({"main_controller_options", [](F&, OperatorUi& ui, const L&) {
-                     Shooter::settle(*ui.window());
-                     QObject* menu =
-                         ui.window()->findChild<QObject*>(QStringLiteral("controllerOptionsMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "controllerOptionsMenu");
                  }});
     // Two videos converting: the ring in the bottom bar, and its list open.
     // A stand-in ffmpeg reports 42% and holds there.
@@ -1325,26 +1318,17 @@ std::vector<Scene> main_window_scenes()
                                            {QStringLiteral("height"), 720}},
                                           -1, false);
                      REQUIRE(QTest::qWaitFor([&convert] { return convert.progress() > 0.0; }, seventhslide::test::k_tool_wait_ms));
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("jobsMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "jobsMenu");
                  }});
     // Import on Videos, as a menu: from here, or from the internet.
     s.push_back({"main_import_menu", [](F&, OperatorUi& ui, const L&) {
                      set(component(ui, "LibraryPanel"), "tabIndex", 3);
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("createMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "createMenu");
                  }});
     // New on Songs, as a menu: write one, or import one.
     s.push_back({"main_songs_create_menu", [](F&, OperatorUi& ui, const L&) {
                      set(component(ui, "LibraryPanel"), "tabIndex", 0);
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("createMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "createMenu");
                  }});
     // The tab strip's second page, Browser and Live, behind the arrow after Audio.
     s.push_back({"main_browser", library_tab(6)});
@@ -1447,10 +1431,7 @@ std::vector<Scene> main_window_scenes()
                                     && facade.download()->progress() > 0.0;
                          },
                          5000));
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("jobsMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "jobsMenu");
                  }});
     s.push_back({"main_outputs_left", [](F&, OperatorUi& ui, const L&) {
                      ui.dock_layout()->movePanel(QStringLiteral("outputs"), QStringLiteral("left"),
@@ -1503,10 +1484,7 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(facade.library_show().live()->selectServiceItem(0, /*live=*/true));
                      REQUIRE(facade.library_show().live()->selectServiceItem(1));
                      REQUIRE(facade.library_show().stacks()->toggleStackBlank(main));
-                     Shooter::settle(*ui.window());
-                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("takeMenu"));
-                     REQUIRE(menu != nullptr);
-                     call(menu, "openAt");
+                     open_menu(ui, "takeMenu");
                  }, 1600, 1000});
     return s;
 }
@@ -1947,10 +1925,7 @@ std::vector<Scene> song_editor_scenes()
         s.push_back({std::string("song_edit_") + name, [name](F&, OperatorUi& ui, const L& lib) {
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
-                         Shooter::settle(*ui.window());
-                         QObject* menu = ui.window()->findChild<QObject*>(QString::fromLatin1(name));
-                         REQUIRE(menu != nullptr);
-                         call(menu, "openAt");
+                         open_menu(ui, name);
                      }});
     }
     s.push_back({"song_edit_author_open", [](F&, OperatorUi& ui, const L& lib) {
