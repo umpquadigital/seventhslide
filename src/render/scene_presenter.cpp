@@ -56,7 +56,6 @@ struct ScenePresenter::LayerSnap {
     /// moved on.
     scene::SharedSceneFrame current;
     scene::SharedSceneFrame outgoing;
-    std::optional<scene::SceneBackground> background;
     std::optional<scene::SceneBackground> background_outgoing;
     std::string background_outgoing_live;
     double content_progress = 1.0;
@@ -517,7 +516,6 @@ private:
         one.current = snap.current.get();
         one.outgoing = snap.outgoing.get();
         one.content_progress = snap.content_progress;
-        one.background = snap.background ? &*snap.background : nullptr;
         one.background_outgoing = snap.background_outgoing ? &*snap.background_outgoing : nullptr;
         one.background_outgoing_live = snap.background_outgoing_live;
         one.background_progress = snap.background_progress;
@@ -623,7 +621,6 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
             snap.content_type = model::TransitionType::Fade;
         }
     }
-    snap.background = layer.background.current();
     if (layer.background.is_fading() && layer.background.outgoing()) {
         snap.background_outgoing = layer.background.outgoing();
         snap.background_outgoing_live = layer.background_outgoing_live;
