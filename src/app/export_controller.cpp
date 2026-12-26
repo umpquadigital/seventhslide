@@ -1153,9 +1153,7 @@ void fill_header(BundleJob& job, const session::Session& session, db::Database& 
     job.source.made_by = "SeventhSlide " + std::string(version_string());
     job.source.made_at = sync::now_utc();
     job.source.source_library = db::library_uid(db);
-    for (const auto& oc : job.outputs) {
-        job.source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
-    }
+    job.source.outputs = exchange::outputs_of(job.outputs);
 }
 
 }  // namespace

@@ -3,12 +3,22 @@
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/media_refs.hpp"
+#include "seventhslide/model/output_library.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 
 namespace seventhslide::exchange {
+
+std::vector<BundleOutput> outputs_of(const std::vector<model::OutputConfig>& outputs)
+{
+    std::vector<BundleOutput> out;
+    for (const auto& oc : outputs) {
+        out.push_back({oc.id, oc.name, model::output_canvas(oc)});
+    }
+    return out;
+}
 
 bool keep_decks_of(freeform::Document& doc, const std::set<std::string, std::less<>>& output_ids)
 {

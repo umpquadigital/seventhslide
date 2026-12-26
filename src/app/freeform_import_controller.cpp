@@ -21,7 +21,6 @@
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -51,15 +50,6 @@ constexpr auto k_progress_interval = std::chrono::milliseconds(100);
 [[nodiscard]] db::MediaKind kind_of(canvas::MediaRefKind kind) noexcept
 {
     return kind == canvas::MediaRefKind::Video ? db::MediaKind::Video : db::MediaKind::Image;
-}
-
-[[nodiscard]] std::vector<exchange::LibraryOutput> library_outputs(const session::Session& session)
-{
-    std::vector<exchange::LibraryOutput> out;
-    for (const auto& oc : session.outputs()) {
-        out.push_back({oc.id, oc.name, model::output_canvas(oc)});
-    }
-    return out;
 }
 
 [[nodiscard]] QString size_text(geom::CanvasSize size)
@@ -296,7 +286,7 @@ QVariantMap FreeformImportController::summary() const
     }
     out.insert(QStringLiteral("items"), items);
 
-    const auto outputs = library_outputs(session_);
+    const auto outputs = exchange::outputs_of(session_.outputs());
     const auto suggested = exchange::suggest_mapping(m.outputs, outputs);
     QVariantList rows;
     for (std::size_t i = 0; i < m.outputs.size(); ++i) {
@@ -385,7 +375,7 @@ try {
         return refuse_import(tr("The library changed after the file was read. Choose it again."));
     }
     const auto& m = read_->manifest;
-    const auto outputs = library_outputs(session_);
+    const auto outputs = exchange::outputs_of(session_.outputs());
 
     auto plan = std::make_shared<Extracted>();
     plan->file = read_;
