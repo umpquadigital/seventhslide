@@ -5,6 +5,7 @@
 #include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "timers_controller.hpp"
 
 #include <seventhslide/db/timer_repository.hpp>
@@ -19,9 +20,14 @@
 #include <QDateTime>
 #include <QSignalSpy>
 #include <QTest>
+#include <QThread>
+#include <QTimer>
 
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::app::SessionFacade;
@@ -339,6 +345,13 @@ public:
     }
     ~Output() { host_.release_presenter(id_); }
 
+    /// Call ``changed`` each time it is presented, while the handle is kept
+    /// (``ScenePresenter::watch``).
+    [[nodiscard]] std::shared_ptr<void> watch(std::function<void()> changed) const
+    {
+        return presenter_->watch(std::move(changed));
+    }
+
     /// What its clock reads now; "nothing" when it shows nothing.
     [[nodiscard]] std::string clock() const
     {
@@ -424,6 +437,41 @@ TEST_CASE("A clock on an output counts to the service open", "[app][timers][cloc
     CHECK(output.clock().starts_with("2:00:"));
     starts(-3600 - 30);
     CHECK(output.clock().starts_with("-1:00:"));
+}
+
+TEST_CASE("A clock that changes while its frames are handed out is presented again at once",
+          "[app][timers][clock]")
+{
+    MemoryFacade facade;
+    const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
+    const auto uid = add_timer(facade, {.service_id = service, .name = "Sermon", .length_s = 1800}).uid;
+    const Output output(facade);
+    REQUIRE(facade.library_show().rundown()->openService(service));
+    play_clock(facade, {.follows = seventhslide::canvas::ClockFollows::Service, .name = "Sermon"});
+    REQUIRE(facade.timers()->start(uid));
+
+    // The output takes its frame, and handing it on lasts into the clock's next
+    // second.
+    int presented = 0;
+    const auto watch = output.watch([&] {
+        if (++presented > 1) {
+            return;
+        }
+        const auto painted = output.clock();
+        while (output.clock() == painted) {
+            QThread::yieldCurrentThread();
+        }
+    });
+    facade.library_show().engine().present();
+    REQUIRE(presented == 1);
+    // Due by now, so before a timer started here, however slow the computer:
+    // not the second after, 1000 ms on.
+    QTimer half_second;
+    half_second.setSingleShot(true);
+    half_second.setTimerType(Qt::PreciseTimer);
+    half_second.start(500);
+    REQUIRE(seventhslide::test::wait_until([&] { return presented > 1 || !half_second.isActive(); }));
+    CHECK(presented > 1);
 }
 
 TEST_CASE("The Timers panel lists the open service's timers and the library's apart", "[app][timers][panel]")

@@ -163,10 +163,10 @@ signals:
 
 private:
     /// Hand ``frames``, those a pass composed, to the destinations (the
-    /// operator's previews draw from theirs), then run the clock tick while
-    /// any output shows a clock. ``every_output``: the pass composed every
-    /// output, so what any output showed before it is gone; otherwise it
-    /// composed only some.
+    /// operator's previews draw from theirs), with the clock tick running
+    /// while any output shows a clock. ``every_output``: the pass composed
+    /// every output, so what any output showed before it is gone; otherwise
+    /// it composed only some.
     void publish_frames(const std::vector<scene::SharedSceneFrame>& frames, bool every_output);
     /// Warm the image slides either side of the live one, so moving to them
     /// does not hitch on a full decode.
