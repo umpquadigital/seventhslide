@@ -39,10 +39,13 @@ FocusScope {
     /// click never arms a service ghost.
     readonly property real dragThreshold: Style.dragStart * 2
 
-    /// Its name where it is remembered (the tab showing, per computer).
+    /// Its name: ContentTypes finds its kind by it, and the tab showing is
+    /// remembered by it, per computer.
     required property string tabId
-    /// The tab strip's label: the name of the kind it holds.
-    readonly property string title: ContentTypes.ofTab(tab.tabId)?.label ?? ""
+    /// The kind it holds, a row of ContentTypes.
+    readonly property var contentType: ContentTypes.ofTab(tab.tabId)
+    /// The tab strip's label.
+    readonly property string title: tab.contentType.label
     property string searchPlaceholder
     /// What the search field holds on this tab.
     property string search: ""
@@ -197,7 +200,7 @@ FocusScope {
     function exportImages(subject, detail, fileTitle, start) {
         tab._exportStart = start
         const ask = imageExportLoader.load() as ExportImagesDialog
-        ask.openFor(subject, detail, ContentTypes.ofTab(tab.tabId)?.icon ?? "image", fileTitle)
+        ask.openFor(subject, detail, tab.contentType.icon, fileTitle)
     }
 
     /// Ask for a folder (titling the chooser ``title``); then

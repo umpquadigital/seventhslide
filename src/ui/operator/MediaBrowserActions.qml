@@ -124,7 +124,7 @@ MediaBrowserEntries {
             // Its library thumbnail, until a video's probe brings a frame.
             thumb: media.mediaThumbUrl(root.kind, fn)
         }))
-        root.convertDialog().openFor(root.isVideo ? "video" : root.isAudio ? "audio" : "image", files)
+        root.convertDialog().openFor(root.contentType.key, files)
         root.convertProbeId = root.session.convert.probeMedia(root.kind, files[0].filename)
     }
 

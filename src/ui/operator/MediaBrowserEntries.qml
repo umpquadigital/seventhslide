@@ -12,13 +12,22 @@ import "../js/MultiSelect.js" as MultiSelect
 // keyed by filename; Freeform documents and web pages are keyed by id.
 LibraryTab {
     id: root
-    /// The media kind listed (MediaKind.Image, .Video or .Audio); unused when
-    /// ``freeform`` or ``web`` is set.
-    property int kind: MediaKind.Image
-    /// List the Freeform library instead of a media kind.
-    property bool freeform: false
-    /// List the Browser tab's web pages instead of a media kind.
-    property bool web: false
+    readonly property bool isImage: root.contentType.key === "image"
+    readonly property bool isVideo: root.contentType.key === "video"
+    readonly property bool isAudio: root.contentType.key === "audio"
+    readonly property bool isFreeform: root.contentType.key === "freeform"
+    readonly property bool isWeb: root.contentType.key === "web"
+    /// Rows are items of a library keyed by id (Freeform, web pages), not files.
+    readonly property bool isItemLibrary: root.isFreeform || root.isWeb
+    /// The media kind listed; not read on an item library, which has none.
+    readonly property int kind: root.isVideo ? MediaKind.Video : root.isAudio ? MediaKind.Audio
+                                                                              : MediaKind.Image
+    /// The library listed: its browser, folders and items.
+    readonly property FolderLibrary library: root.isWeb ? root.session.webLibrary
+                                 : root.isFreeform ? root.session.freeformLibrary
+                                 : root.session.media.library(root.kind)
+    /// The words the kind shows (ContentTypes' ``browser``).
+    readonly property var kindText: root.contentType.browser
 
     searchPlaceholder: root.kindText.searchPlaceholder
     onSearchChanged: root.library.setSearch(root.search)
@@ -72,24 +81,6 @@ LibraryTab {
     readonly property bool marqueeActive: root.entrySelection.marqueeActive
 
     signal selectionChanged()
-
-    readonly property bool isImage: !root.isItemLibrary && root.kind === MediaKind.Image
-    readonly property bool isVideo: !root.isItemLibrary && root.kind === MediaKind.Video
-    readonly property bool isAudio: !root.isItemLibrary && root.kind === MediaKind.Audio
-    readonly property bool isFreeform: root.freeform
-    readonly property bool isWeb: root.web
-    /// Rows are items of a library keyed by id (Freeform, web pages), not files.
-    readonly property bool isItemLibrary: root.freeform || root.web
-    /// The library listed: its browser, folders and items.
-    readonly property FolderLibrary library: root.isWeb ? root.session.webLibrary
-                                 : root.isFreeform ? root.session.freeformLibrary
-                                 : root.session.media.library(root.kind)
-
-    /// The words and glyph the kind shows, and what it adds to a service
-    /// (ContentTypes' ``browser``).
-    readonly property var kindText: ContentTypes.of(root.isFreeform ? "freeform" : root.isWeb ? "web"
-                                                    : root.isImage ? "image" : root.isVideo ? "video"
-                                                    : "audio").browser
 
     readonly property var browserModel: root.library.browser
     readonly property var currentFolderId: root.library.folderId

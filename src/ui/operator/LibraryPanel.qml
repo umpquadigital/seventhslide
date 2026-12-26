@@ -446,7 +446,6 @@ Item {
                 id: freeformBrowser
                 tabId: "freeform"
                 panel: root
-                freeform: true
             }
 
             BiblesTab {
@@ -463,14 +462,12 @@ Item {
                 id: videoBrowser
                 tabId: "videos"
                 panel: root
-                kind: MediaKind.Video
             }
 
             MediaBrowser {
                 id: imageBrowser
                 tabId: "images"
                 panel: root
-                kind: MediaKind.Image
                 onSaveAsFreeformRequested: function (files, folders, name) {
                     root.requestSaveImagesAsFreeform(files, folders, name)
                 }
@@ -480,14 +477,12 @@ Item {
                 id: audioBrowser
                 tabId: "audio"
                 panel: root
-                kind: MediaKind.Audio
             }
 
             MediaBrowser {
                 id: browserTab
                 tabId: "browser"
                 panel: root
-                web: true
             }
 
             LiveSourcesTab {
