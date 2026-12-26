@@ -414,7 +414,7 @@ function folderRow(row) {
 
 function parentRow() {
   return makeRow({
-    thumb: thumbBox('parent', '', 'ic-parent'),
+    thumb: thumbBox('up', '', 'ic-parent'),
     title: '..',
     key: 'parent',
     activate: goUp,

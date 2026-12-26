@@ -181,8 +181,6 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>)svg"},
     {"ndi", Stroke, "",
      R"svg(<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/>)svg"},
-    {"parent", Stroke, "",
-     R"svg(<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>)svg"},
     {"pause", Stroke, "",
      R"svg(<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>)svg"},
     {"pen", Stroke, "",
