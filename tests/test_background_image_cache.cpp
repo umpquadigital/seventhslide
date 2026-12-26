@@ -19,10 +19,14 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <initializer_list>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 
 using seventhslide::render::BackgroundImageCache;
 using namespace std::chrono_literals;
@@ -226,9 +230,8 @@ TEST_CASE("Background image cache finds a padded URL under its checked form", "[
 
 TEST_CASE("Background image cache does not serve one file for another that extends its name", "[render][image-cache]")
 {
-    // "@" is legal in a file name ("photo.png@2x.png" is a common retina
-    // twin), and the cache keys entries as name@edge. A smaller request for
-    // photo.png must never be served the twin's larger decode.
+    // "@" is legal in a file name: "photo.png@2x.png" is a common retina twin
+    // of photo.png, and a picture of its own.
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
@@ -243,7 +246,161 @@ TEST_CASE("Background image cache does not serve one file for another that exten
     cache.set_static_root(root.path);
 
     REQUIRE(cache.get("/static/images/photo.png@2x.png").pixelColor(0, 0) == QColor(Qt::blue));
-    CHECK(cache.get("/static/images/photo.png", 800).pixelColor(0, 0) == QColor(Qt::red));
+    CHECK(cache.get("/static/images/photo.png").pixelColor(0, 0) == QColor(Qt::red));
+}
+
+TEST_CASE("Background image cache drops what was asked for longest ago, never what is in use",
+          "[render][image-cache]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
+    const auto url = [](char name) { return "/static/images/" + std::string(1, name) + ".png"; };
+    for (char name = 'a'; name <= 'h'; ++name) {
+        std::ofstream(root.path / "images" / (std::string(1, name) + ".png")) << "x";
+    }
+    // Room for four of the decoder's pictures, 64 KiB each.
+    std::string decoded;
+    BackgroundImageCache cache(
+        [&decoded](const std::filesystem::path& path, int) {
+            decoded += path.stem().string();
+            return QImage(128, 128, QImage::Format_ARGB32_Premultiplied);
+        },
+        std::size_t{4 * 66} * 1024);
+    cache.set_static_root(root.path);
+    // Draws each of ``names``, and says which were decoded for it.
+    const auto drawn = [&](std::string_view names) {
+        decoded.clear();
+        for (const char name : names) {
+            CHECK(!cache.get(url(name)).isNull());
+        }
+        return decoded;
+    };
+    const auto hold = [&](std::string_view names) {
+        std::set<std::string> urls;
+        for (const char name : names) {
+            urls.insert(url(name));
+        }
+        cache.hold(urls);
+    };
+
+    CHECK(drawn("abcd") == "abcd");
+    cache.clear();
+    CHECK(drawn("abcd") == "abcd");
+    CHECK(drawn("ae") == "e");
+    CHECK(drawn("acde") == "");
+    CHECK(drawn("b") == "b");
+
+    SECTION("what is held stays, though it was asked for longest ago")
+    {
+        hold("cd");
+        CHECK(drawn("fgh") == "fgh");
+        CHECK(drawn("cdh") == "");
+    }
+
+    SECTION("all that is held stays, past the limit too, and goes when it is let go")
+    {
+        hold("abcdef");
+        (void)drawn("abcdef");
+        CHECK(drawn("abcdef") == "");
+        // One nobody holds stays only while it is the newest.
+        CHECK(drawn("ggg") == "g");
+        CHECK(drawn("hg") == "hg");
+        CHECK(drawn("abcdef") == "");
+        hold("gh");
+        CHECK(drawn("defg") == "");
+        CHECK(drawn("abc") == "abc");
+    }
+}
+
+TEST_CASE("Background image cache decodes again for a larger edge, not for a smaller one",
+          "[render][image-cache]")
+{
+    CacheFixture f;
+    BackgroundImageCache cache([&f](const std::filesystem::path& path, int edge) {
+        (void)f.gate.decode(path, edge);
+        return QImage(edge, 1, QImage::Format_ARGB32_Premultiplied);
+    });
+    cache.set_static_root(f.root.path);
+    CHECK(cache.get(k_fast).width() == BackgroundImageCache::k_default_edge);
+
+    // Two paints ask for a picture, and the edge grows under its decode: the
+    // one waiting gets the picture at the new edge, as does every later one.
+    auto decoding = std::async(std::launch::async, [&] { return cache.get(k_slow); });
+    REQUIRE(f.gate.wait_entered());
+    std::promise<void> asking;
+    auto waiting = std::async(std::launch::async, [&] {
+        asking.set_value();
+        return cache.get(k_slow);
+    });
+    asking.get_future().wait();
+    cache.set_edge(3840);
+    f.gate.release();
+    CHECK(decoding.get().width() == BackgroundImageCache::k_default_edge);
+    CHECK(waiting.get().width() == 3840);
+    CHECK(cache.get(k_slow).width() == 3840);
+    CHECK(cache.get(k_fast).width() == 3840);
+    CHECK(f.gate.slow_decodes == 2);
+
+    // What is cached serves a smaller one, which the next picture is for.
+    cache.set_edge(1920);
+    CHECK(cache.get(k_fast).width() == 3840);
+    CHECK(cache.get(k_other).width() == 1920);
+}
+
+TEST_CASE("A presenter's media is what it shows, and what it changes from until that is over",
+          "[render][image-cache]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::layout::BackgroundType;
+    const auto slide = [](const std::string& stack, const std::string& name) {
+        seventhslide::scene::SceneFrame frame;
+        frame.stack_id = stack;
+        frame.mode = seventhslide::scene::SceneMode::Image;
+        frame.background.type = BackgroundType::Image;
+        frame.background.image = "/static/theme_backgrounds/" + name;
+        frame.image = seventhslide::scene::SceneImageMedia{.url = "/static/images/" + name};
+        frame.content_transition.type = seventhslide::model::TransitionType::Fade;
+        frame.content_transition.duration_ms = 60000;
+        frame.background_transition = frame.content_transition;
+        return frame;
+    };
+    // The slide ``upper`` over another stack's ``lower``.
+    const auto two_stacks = [&slide](const std::string& upper, const std::string& lower) {
+        auto frame = slide("upper", upper);
+        frame.stacked_below.push_back(seventhslide::scene::share_frame(slide("lower", lower)));
+        return seventhslide::scene::share_frame(std::move(frame));
+    };
+    seventhslide::render::ScenePresenter presenter;
+    const auto media = [&presenter] {
+        std::set<std::string> urls;
+        presenter.note_media(urls);
+        return urls;
+    };
+    const auto of = [](std::initializer_list<std::string> names) {
+        std::set<std::string> urls;
+        for (const auto& name : names) {
+            urls.insert("/static/theme_backgrounds/" + name);
+            urls.insert("/static/images/" + name);
+        }
+        return urls;
+    };
+    presenter.present(two_stacks("a.png", "x.png"));
+    CHECK(media() == of({"a.png", "x.png"}));
+    // The second stack changes while the first still does.
+    presenter.present(two_stacks("b.png", "x.png"));
+    presenter.present(two_stacks("b.png", "y.png"));
+    CHECK(media() == of({"a.png", "b.png", "x.png", "y.png"}));
+    // The first's words change again, its background still on its way in.
+    auto again = slide("upper", "c.png");
+    again.background.image = "/static/theme_backgrounds/b.png";
+    again.stacked_below.push_back(seventhslide::scene::share_frame(slide("lower", "y.png")));
+    presenter.present(seventhslide::scene::share_frame(std::move(again)));
+    CHECK(media().contains("/static/theme_backgrounds/a.png"));
+    presenter.settle();
+    auto settled = of({"y.png"});
+    settled.insert({"/static/theme_backgrounds/b.png", "/static/images/c.png"});
+    CHECK(media() == settled);
 }
 
 // Every output's presenter draws from the one cache (OutputSurfaces), so a

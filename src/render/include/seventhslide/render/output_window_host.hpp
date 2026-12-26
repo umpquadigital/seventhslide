@@ -36,7 +36,9 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 class QScreen;
@@ -306,9 +308,14 @@ public:
     }
     void release_presenter(const QString& output_id) { surfaces_.release_presenter(output_id); }
     /// Decode-ahead for image playlists (next/prev). Runs on open canvases.
-    void prefetch_static_urls(const std::vector<std::string>& urls, int edge)
+    void prefetch_static_urls(const std::vector<std::string>& urls)
     {
-        surfaces_.prefetch_static_urls(urls, edge);
+        surfaces_.prefetch_static_urls(urls);
+    }
+    /// See OutputSurfaces::keep_pictures.
+    void keep_pictures(std::set<std::string> urls, int edge)
+    {
+        surfaces_.keep_pictures(std::move(urls), edge);
     }
 
     /// Root for ``/static/...`` images (the library media folder).

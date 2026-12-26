@@ -815,9 +815,6 @@ TEST_CASE("bench: background image cache", "[.bench]")
     report_us("hit", ms_per_call(20000, [&] {
                   (void)images.get("/static/images/photo.png");
               }));
-    report_us("hit on a larger decode of the same file", ms_per_call(20000, [&] {
-                  (void)images.get("/static/images/photo.png", 800);
-              }));
     report("cold decode (1600x1067 PNG)", ms_per_call(10, [&] {
                images.clear();
                (void)images.get("/static/images/photo.png");

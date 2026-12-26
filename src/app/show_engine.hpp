@@ -149,6 +149,10 @@ public:
     /// folder ("images/<name>"): what every output shows now, every picture of
     /// an image folder, the video or sound, and every slide of a Freeform item.
     [[nodiscard]] std::set<std::string> live_media() const;
+    /// The media drawn now, or by one step of a gallery, as "/static/..."
+    /// URLs: what every output shows, and each image folder's picture with the
+    /// ones either side of it, blanked or not.
+    [[nodiscard]] std::set<std::string> pictures_in_use() const;
 
 signals:
     /// Frames were presented (a pass, or a clock tick's), once the

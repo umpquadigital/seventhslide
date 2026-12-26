@@ -1040,6 +1040,20 @@ void ScenePresenter::share_image_cache(std::shared_ptr<BackgroundImageCache> cac
     }
 }
 
+void ScenePresenter::note_media(std::set<std::string>& urls) const
+{
+    for (const Layer& layer : layers_) {
+        for (const auto& frame : {layer.content.current(), layer.content.outgoing()}) {
+            if (frame) {
+                scene::note_frame_media(*frame, urls);
+            }
+        }
+        if (const auto& leaving = layer.background.outgoing()) {
+            urls.insert(leaving->image);
+        }
+    }
+}
+
 void ScenePresenter::set_background_video_frame(QImage frame)
 {
     bg_video_over_ = frame.isNull();

@@ -42,6 +42,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -529,6 +530,56 @@ TEST_CASE("An output card's preview lets go of a host that goes first", "[app][p
     }
     // The host deleted its presenters; the card no longer points at one.
     REQUIRE(view->presenter() == nullptr);
+}
+
+TEST_CASE("On a canvas past 2560 a gallery's pictures are drawn at its full size", "[app][present]")
+{
+    MediaFacade facade;
+    auto wide = make_main();
+    wide.canvas_width = 3200;
+    wide.canvas_height = 400;
+    facade.set_outputs({wide});
+    const auto images = facade.media_root() / "images";
+    std::filesystem::create_directories(images);
+    // Columns one pixel wide, which a picture scaled down to 2560 blurs.
+    QImage columns(3200, 400, QImage::Format_RGB32);
+    for (int x = 0; x < columns.width(); ++x) {
+        for (int y = 0; y < columns.height(); ++y) {
+            columns.setPixel(x, y, x % 2 == 0 ? qRgb(255, 0, 0) : qRgb(0, 0, 255));
+        }
+    }
+    for (const char* name : {"a.png", "b.png", "c.png"}) {
+        REQUIRE(columns.save(QString::fromStdString((images / name).string())));
+    }
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    auto* presenter = host.hold_presenter(QStringLiteral("out-main"));
+    auto& engine = facade.library_show().engine();
+    engine.session().play_media(
+        {seventhslide::model::ContentKind::Image,
+         {{"folder_name", "Slides"},
+          {"images", nlohmann::json::array({"a.png", "b.png", "c.png"})}}});
+    const auto drawn_whole = [&] {
+        engine.present();
+        presenter->settle();
+        const QImage out = presenter->surface(QSize(3200, 400), Qt::black);
+        return out.pixelColor(1600, 200) == QColor(Qt::red)
+               && out.pixelColor(1601, 200) == QColor(Qt::blue);
+    };
+    CHECK(drawn_whole());
+    CHECK(engine.pictures_in_use()
+          == std::set<std::string>{"/static/images/a.png", "/static/images/b.png"});
+    QCoreApplication::processEvents();  // what the present put off
+    QThreadPool::globalInstance()->waitForDone();
+    REQUIRE(engine.session().focused_stack().program.next_slide());
+    CHECK(drawn_whole());
+
+    // Blanked, it and the ones either side of it stay ready.
+    engine.session().set_global_blank(true);
+    engine.present();
+    CHECK(engine.pictures_in_use()
+          == std::set<std::string>{"/static/images/a.png", "/static/images/b.png",
+                                   "/static/images/c.png"});
 }
 
 TEST_CASE("An item drawn from a show takes only a show, and follows only the one it holds",

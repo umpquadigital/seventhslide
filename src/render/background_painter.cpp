@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <utility>
 
 namespace seventhslide::render {
 
@@ -31,11 +32,12 @@ QImage read_scaled(const std::filesystem::path& path, const QSize& box)
     return reader.read();
 }
 
-BackgroundImageCache::BackgroundImageCache(Decoder decode)
+BackgroundImageCache::BackgroundImageCache(Decoder decode, std::size_t max_bytes)
     : decode_(decode ? std::move(decode) : Decoder([](const std::filesystem::path& path, int edge) {
           return read_scaled(path, QSize(edge, edge))
               .convertToFormat(QImage::Format_ARGB32_Premultiplied);
       }))
+    , max_bytes_(max_bytes)
 {
 }
 
@@ -50,22 +52,32 @@ void BackgroundImageCache::set_static_root(std::filesystem::path root)
     missed_.clear();
 }
 
-std::string BackgroundImageCache::cache_key(std::string_view safe_url, int edge)
+void BackgroundImageCache::set_edge(int edge)
 {
-    return std::string(safe_url) + "@" + std::to_string(edge);
+    QMutexLocker lock(&mutex_);
+    if (edge > edge_) {
+        empty_locked();
+    }
+    edge_ = edge;
 }
 
-void BackgroundImageCache::touch_locked(std::list<Entry>::iterator it)
+void BackgroundImageCache::hold(std::set<std::string> urls)
 {
-    lru_.splice(lru_.begin(), lru_, it);
+    QMutexLocker lock(&mutex_);
+    held_ = std::move(urls);
+    evict_locked();
 }
 
 void BackgroundImageCache::evict_locked()
 {
-    while (lru_.size() > k_max_entries) {
-        const auto& doomed = lru_.back();
-        index_.erase(doomed.key);
-        lru_.pop_back();
+    // The newest stays whatever the rest take: it may be about to be drawn.
+    for (auto it = lru_.end(); bytes_ > max_bytes_ && it != std::next(lru_.begin());) {
+        --it;
+        if (!held_.contains(it->url)) {
+            bytes_ -= it->bytes();
+            index_.erase(it->url);
+            it = lru_.erase(it);
+        }
     }
 }
 
@@ -73,74 +85,62 @@ void BackgroundImageCache::empty_locked()
 {
     lru_.clear();
     index_.clear();
+    bytes_ = 0;
     ++generation_;
 }
 
-const QImage* BackgroundImageCache::find_locked(std::string_view url,
-                                                const std::string& key,
-                                                int edge)
+std::optional<QImage> BackgroundImageCache::cached_locked(const std::string& url)
 {
-    if (const auto it = index_.find(key); it != index_.end()) {
-        touch_locked(it->second);
-        return &it->second->image;
+    const auto it = index_.find(url);
+    if (it == index_.end()) {
+        return std::nullopt;
     }
-    // A larger decode of the same file serves a smaller request.
-    for (auto it = lru_.begin(); it != lru_.end(); ++it) {
-        if (it->url == url && it->edge >= edge && !it->image.isNull()) {
-            touch_locked(it);
-            return &it->image;
-        }
+    lru_.splice(lru_.begin(), lru_, it->second);
+    if (it->second->image.isNull()) {
+        missed_locked(url);
     }
-    return nullptr;
+    return it->second->image;
 }
 
-void BackgroundImageCache::insert_locked(std::string key,
-                                         std::string url,
-                                         int edge,
-                                         QImage image)
+void BackgroundImageCache::insert_locked(const std::string& url, QImage image)
 {
-    lru_.push_front(Entry{key, std::move(url), edge, std::move(image)});
-    index_[std::move(key)] = lru_.begin();
+    lru_.push_front(Entry{url, std::move(image)});
+    bytes_ += lru_.front().bytes();
+    index_[url] = lru_.begin();
     evict_locked();
 }
 
-QImage BackgroundImageCache::get(std::string_view url, int edge)
+QImage BackgroundImageCache::get(std::string_view url)
 {
     // Only a URL that passed safe_static_url is ever cached, so finding the
     // same string again needs no second check: the common case, a hit,
     // skips it.
     QMutexLocker lock(&mutex_);
-    if (const QImage* cached = find_locked(url, cache_key(url, edge), edge)) {
-        if (cached->isNull()) {
-            missed_locked(std::string(url));
-        }
-        return *cached;
+    if (auto cached = cached_locked(std::string(url))) {
+        return *std::move(cached);
     }
     lock.unlock();
 
+    // The checked form (trimmed) may differ from what the caller passed.
     const auto safe = safe_static_url(url);
     if (!safe) {
         return {};
     }
-    // The checked form (trimmed) may differ from what the caller passed.
-    const std::string key = cache_key(*safe, edge);
 
     lock.relock();
     for (;;) {
-        if (const QImage* cached = find_locked(*safe, key, edge)) {
-            if (cached->isNull()) {
-                missed_locked(*safe);
-            }
-            return *cached;
+        if (auto cached = cached_locked(*safe)) {
+            return *std::move(cached);
         }
-        if (!decoding_.contains(key)) {
+        if (!decoding_.contains(*safe)) {
             break;
         }
         // Another thread is decoding this one; take its result.
         decoded_.wait(&mutex_);
     }
-    decoding_.emplace(key, *safe);
+    decoding_.insert(*safe);
     const std::filesystem::path root = root_;
+    const int edge = edge_;
     const std::uint64_t generation = generation_;
     lock.unlock();
 
@@ -150,19 +150,19 @@ QImage BackgroundImageCache::get(std::string_view url, int edge)
             image = decode_(*path, edge);
         }
     } catch (...) {
-        // Release the key, or every later request for it would wait forever.
+        // Release the URL, or every later request for it would wait forever.
         lock.relock();
-        decoding_.erase(key);
+        decoding_.erase(*safe);
         decoded_.wakeAll();
         throw;
     }
 
     lock.relock();
-    decoding_.erase(key);
+    decoding_.erase(*safe);
     // A missing or unreadable file is cached too (as a null image), so it is
     // not looked for again on every paint.
     if (generation == generation_) {
-        insert_locked(key, *safe, edge, image);
+        insert_locked(*safe, image);
     }
     if (image.isNull()) {
         missed_locked(*safe);
@@ -177,10 +177,10 @@ void BackgroundImageCache::clear()
     empty_locked();
 }
 
-void BackgroundImageCache::missed_locked(std::string url)
+void BackgroundImageCache::missed_locked(const std::string& url)
 {
     ++misses_;
-    missed_.insert(std::move(url));
+    missed_.insert(url);
 }
 
 bool BackgroundImageCache::forget_missing(const std::vector<std::string>& urls)
@@ -190,13 +190,16 @@ bool BackgroundImageCache::forget_missing(const std::vector<std::string>& urls)
     for (const auto& url : urls) {
         if (missed_.erase(url) > 0) {
             lacked = true;
-            const auto lost = [&](const Entry& e) { return e.url == url && e.image.isNull(); };
-            std::erase_if(index_, [&](const auto& entry) { return lost(*entry.second); });
-            std::erase_if(lru_, lost);
+            if (const auto it = index_.find(url);
+                it != index_.end() && it->second->image.isNull()) {
+                bytes_ -= it->second->bytes();
+                lru_.erase(it->second);
+                index_.erase(it);
+            }
         }
         // A decode that began before the file came may find it missing: not
         // kept, and what waits on it is drawn again.
-        if (std::ranges::any_of(decoding_, [&](const auto& entry) { return entry.second == url; })) {
+        if (decoding_.contains(url)) {
             lacked = true;
             ++generation_;
         }
