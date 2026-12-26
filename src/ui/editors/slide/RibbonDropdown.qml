@@ -12,6 +12,10 @@ Row {
     property var options: []
     property var value
     property int fieldWidth: Style.fieldMediumW
+    /// The caption's width: its own, or a wider one's on the group's other row,
+    /// for the two fields to line up.
+    property real captionWidth: drop.ownCaptionWidth
+    readonly property alias ownCaptionWidth: caption.implicitWidth
     /// A glyph before the text; none when empty.
     property string icon: ""
     /// In the sidebar: the shorter control height.
@@ -36,6 +40,8 @@ Row {
     opacity: enabled ? 1 : Style.offOpacity
 
     Text {
+        id: caption
+        width: drop.captionWidth
         visible: drop.label.length > 0
         anchors.verticalCenter: parent.verticalCenter
         text: drop.label
