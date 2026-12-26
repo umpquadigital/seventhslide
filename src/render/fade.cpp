@@ -4,24 +4,6 @@
 
 namespace seventhslide::render {
 
-FadeConfig fade_config_from_spec(const model::Transition& spec) noexcept
-{
-    FadeConfig cfg;
-    cfg.enable = spec.plays();
-    cfg.duration_ms = spec.duration_ms;
-    return cfg;
-}
-
-FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept
-{
-    FadeConfig cfg = fade_config_from_spec(frame.content_transition);
-    if (frame.builds_end_ms > 0) {
-        cfg.duration_ms = std::max(frame.content_transition.length_ms(), frame.builds_end_ms);
-        cfg.enable = true;
-    }
-    return cfg;
-}
-
 namespace {
 
 /// ``a`` and ``b`` paint the same, however a video of theirs comes round to
@@ -90,7 +72,7 @@ enum class Difference {
 
 FadePresentAction FadePresenter::present(scene::SharedSceneFrame next)
 {
-    last_config_ = fade_config_of(*next);
+    duration_ms_ = std::max(next->content_transition.length_ms(), next->builds_end_ms);
     const auto differs = current_ ? difference(*current_, *next) : Difference::Content;
     if (differs == Difference::None) {
         // Keep the latest freeze and timers.
@@ -105,7 +87,7 @@ FadePresentAction FadePresenter::present(scene::SharedSceneFrame next)
     // A blank (the operator's) coming or going is a change like any other:
     // it plays the incoming frame's transition, which core makes the
     // slide's own (PlayerController::settle).
-    return change(std::move(next), last_config_.enable);
+    return change(std::move(next), duration_ms_ > 0);
 }
 
 FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,

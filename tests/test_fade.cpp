@@ -24,10 +24,8 @@
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::render::BackgroundFadePresenter;
-using seventhslide::render::FadeConfig;
 using seventhslide::render::FadePresentAction;
 using seventhslide::render::FadePresenter;
-using seventhslide::render::fade_config_from_spec;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
@@ -53,24 +51,6 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("fade_config_from_spec", "[render]")
-{
-    SECTION("a cut does not fade")
-    {
-        const FadeConfig cfg = fade_config_from_spec(seventhslide::model::Transition{});
-        REQUIRE_FALSE(cfg.enable);
-        REQUIRE(cfg.duration_ms == 500);
-    }
-
-    SECTION("a dissolve fades for its duration")
-    {
-        const FadeConfig cfg = fade_config_from_spec(
-            {seventhslide::model::TransitionType::Fade, 250});
-        REQUIRE(cfg.enable);
-        REQUIRE(cfg.duration_ms == 250);
-    }
-}
-
 TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 {
     FadePresenter fp;
@@ -83,6 +63,7 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
         REQUIRE(present(SceneMode::Song, true, "B") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
+        REQUIRE(fp.duration_ms() == 300);
         REQUIRE(fp.progress() == Catch::Approx(0.0));
         REQUIRE(fp.outgoing() != nullptr);
         REQUIRE(fp.current()->text->lines[0].runs[0].text == "B");
@@ -127,6 +108,21 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         seventhslide::scene::apply_scene_blank(blank);
         REQUIRE(fp.present(seventhslide::scene::share_frame(blank)) == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
+    }
+
+    SECTION("builds play on past the transition, and by themselves on a cut")
+    {
+        REQUIRE(present(SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        const auto length_with_builds = [&fp](bool fade, int builds_end_ms) {
+            auto frame = make_frame(SceneMode::Song, fade, 300, "B");
+            frame.builds_end_ms = builds_end_ms;
+            REQUIRE(fp.present(seventhslide::scene::share_frame(frame))
+                    == FadePresentAction::StartFade);
+            return fp.duration_ms();
+        };
+        CHECK(length_with_builds(true, 200) == 300);
+        CHECK(length_with_builds(true, 800) == 800);
+        CHECK(length_with_builds(false, 800) == 800);
     }
 
     SECTION("fade disabled always snaps")

@@ -16,18 +16,6 @@
 
 namespace seventhslide::render {
 
-struct FadeConfig {
-    bool enable = false;
-    int duration_ms = 500;
-
-    [[nodiscard]] bool operator==(const FadeConfig&) const noexcept = default;
-};
-
-[[nodiscard]] FadeConfig fade_config_from_spec(const model::Transition& spec) noexcept;
-/// How ``frame`` comes in: its transition, and as long as its builds take
-/// when they outlast it. Builds alone still make it a change.
-[[nodiscard]] FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept;
-
 enum class FadePresentAction {
     Noop,       // identical to current settled frame
     Snap,       // show next immediately
@@ -115,10 +103,13 @@ class FadePresenter : public Crossfade<scene::SharedSceneFrame> {
 public:
     [[nodiscard]] FadePresentAction present(scene::SharedSceneFrame next);
 
-    [[nodiscard]] FadeConfig last_config() const noexcept { return last_config_; }
+    /// How long the last frame handed in takes when it fades in: its
+    /// transition, or its builds when they outlast it; 0 when it has neither.
+    /// Builds alone still make it a change.
+    [[nodiscard]] int duration_ms() const noexcept { return duration_ms_; }
 
 private:
-    FadeConfig last_config_;
+    int duration_ms_ = 0;
 };
 
 /// The background's own fade: only when what it paints changes. One coming
