@@ -7,7 +7,6 @@
 #include "seventhslide/db/sync_records.hpp"
 
 #include <QSqlQuery>
-#include <QVariant>
 
 #include <cstddef>
 #include <stdexcept>

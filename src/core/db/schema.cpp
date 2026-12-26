@@ -3,9 +3,6 @@
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 
-#include <QSqlQuery>
-#include <QVariant>
-
 #include <stdexcept>
 #include <string>
 #include <string_view>

@@ -5,7 +5,6 @@
 #include "seventhslide/db/record_uids.hpp"
 
 #include <QSqlQuery>
-#include <QVariant>
 
 #include <algorithm>
 #include <utility>
