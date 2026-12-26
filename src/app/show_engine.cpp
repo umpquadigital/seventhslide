@@ -390,20 +390,11 @@ void ShowEngine::publish_frames(const std::vector<scene::SharedSceneFrame>& fram
     for (const auto& frame : frames) {
         shown_frames_.insert_or_assign(frame->output_id, frame);
     }
-    if (host_ != nullptr) {
-        int edge = render::BackgroundImageCache::k_default_edge;
-        for (const auto& output : session_.outputs()) {
-            edge = std::max({edge, output.canvas_width, output.canvas_height});
-        }
-        // Before they are drawn, so that none drops another to make room.
-        host_->keep_pictures(pictures_in_use(), edge);
-        // Before the emit, so whatever it prompts sees the destinations
-        // already showing this pass.
-        host_->present_all(frames);
-    }
-    emit framesChanged();
 
     // The clock ticks while an output shows one, as the first of them changes.
+    // Set before the frames are presented: they are painted from then on, each
+    // with the time it is painted at, and a second that turns over meanwhile
+    // has to be painted too.
     const auto now = QDateTime::currentDateTime();
     std::optional<int> soonest;
     for (const auto& [output_id, frame] : shown_frames_) {
@@ -417,6 +408,19 @@ void ShowEngine::publish_frames(const std::vector<scene::SharedSceneFrame>& fram
     } else {
         clock_tick_->stop();
     }
+
+    if (host_ != nullptr) {
+        int edge = render::BackgroundImageCache::k_default_edge;
+        for (const auto& output : session_.outputs()) {
+            edge = std::max({edge, output.canvas_width, output.canvas_height});
+        }
+        // Before they are drawn, so that none drops another to make room.
+        host_->keep_pictures(pictures_in_use(), edge);
+        // Before the emit, so whatever it prompts sees the destinations
+        // already showing this pass.
+        host_->present_all(frames);
+    }
+    emit framesChanged();
 }
 
 void ShowEngine::prefetch_neighbour_images()
