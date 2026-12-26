@@ -36,6 +36,7 @@
 
 namespace {
 
+using seventhslide::test::activate;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -63,8 +64,7 @@ QQuickWindow* show(QmlScene& scene, const char* qml)
         qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
     REQUIRE(window != nullptr);
     window->show();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
     laid_out(window);
     return window;
 }
@@ -1394,8 +1394,7 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
     }
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
 
     for (const char* page : {"general", "library", "sync", "signage", "outputs", "stacks", "timers",
                              "remote", "bibles", "fonts", "tools"}) {
@@ -1451,8 +1450,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
     laid_out(window);
 
     // No key but the live ones does anything (Space has no media to play), and
@@ -1560,8 +1558,7 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
     laid_out(window);
 
     for (const int row : {0, 1}) {
@@ -1643,8 +1640,7 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
     laid_out(window);
     const auto work = [&](QQuickItem* well) {
         auto* face = well->findChild<QQuickItem*>(QStringLiteral("wellFace"));

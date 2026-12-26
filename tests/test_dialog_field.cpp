@@ -143,8 +143,7 @@ struct FieldWindow {
         REQUIRE(window != nullptr);
         field = window->property("field").value<QObject*>();
         REQUIRE(field != nullptr);
-        window->requestActivate();
-        REQUIRE(QTest::qWaitForWindowActive(window));
+        seventhslide::test::activate(window);
     }
 
     void focus() { REQUIRE(QMetaObject::invokeMethod(field, "focusInput")); }

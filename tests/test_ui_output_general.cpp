@@ -534,9 +534,7 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(QTest::qWaitForWindowExposed(window));
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    seventhslide::test::activate(window);
     GeneralTab tab(ui);
     QSignalSpy saves(tab.shell, SIGNAL(accepted()));
     const auto is_open = [&tab] { return tab.state->property("open").toBool(); };

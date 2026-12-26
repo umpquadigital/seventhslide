@@ -50,6 +50,7 @@ using namespace seventhslide::test::rundown_adds;
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 
+using seventhslide::test::activate;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::call;
@@ -166,8 +167,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
 
     // No modal: the shortcuts drive the live output.
     REQUIRE(facade.library_show().program()->lineCursor() == 0);
@@ -221,8 +221,7 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
 
     QTest::keyClick(window, Qt::Key_B);
     CHECK(session.output_is_blank(first));
@@ -984,8 +983,7 @@ TEST_CASE("The controller's message button sends the stage message and takes it 
     const auto blank_or_frozen = [&] { return live->global_blank() || live->global_freeze(); };
 
     // With the menu closed B blanks; open, the field takes every key.
-    w->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(w));
+    activate(w);
     QTest::keyClick(w, Qt::Key_B);
     REQUIRE(live->global_blank());
     QTest::keyClick(w, Qt::Key_B);
@@ -1116,8 +1114,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    activate(window);
     QObject* controller = ui.find_component("ControllerColumn");
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
     auto* program_well = seventhslide::test::program_well(window);

@@ -59,6 +59,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
+using seventhslide::test::activate;
 using seventhslide::test::call;
 using seventhslide::test::insert_song;
 using seventhslide::test::is_qml_type;
@@ -401,8 +402,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
         w.facade.fonts()->library_fonts_changed();
         auto* quick = qobject_cast<QQuickWindow*>(w.window);
         REQUIRE(quick != nullptr);
-        quick->requestActivate();
-        REQUIRE(QTest::qWaitForWindowActive(quick));
+        activate(quick);
         edit(0, 0);
         auto* words = w.item("stageTextEdit");
         REQUIRE(QTest::qWaitFor([words] { return words->hasActiveFocus(); }, 5000));
@@ -1722,8 +1722,7 @@ TEST_CASE("The Fields window's menus are worked while a box is typed into", "[ui
 {
     EditorWindow w;
     auto* quick = w.exposed();
-    quick->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(quick));
+    activate(quick);
     w.open_freeform("Card");
     w.add_text(QStringLiteral("Welcome"));
     for (const char* name : {"date", "speaker"}) {
@@ -2982,8 +2981,7 @@ TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
 {
     EditorWindow w;
     auto* quick = w.exposed();
-    quick->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(quick));
+    activate(quick);
     const auto id = w.open_freeform("Keys");
     const auto active = [&w] { return w.edit()->property("active").toBool(); };
     const auto save_key = [quick] { QTest::keySequence(quick, QKeySequence(QKeySequence::Save)); };
@@ -3178,8 +3176,7 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
     EditorWindow w;
     w.open_freeform("Welcome");
     auto* quick = w.exposed();
-    quick->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(quick));
+    activate(quick);
     QObject* field = w.control("slideEditorName");
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
