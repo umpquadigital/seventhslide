@@ -196,7 +196,6 @@ Item {
             AppButton {
                 objectName: "timerDelete"
                 hint: qsTr("Delete")
-                size: "control"
                 takesFocus: true
                 icon: "trash"
                 enabled: table.shownIndex >= 0
@@ -204,7 +203,6 @@ Item {
             }
             AppButton {
                 objectName: "timerNew"
-                size: "control"
                 takesFocus: true
                 primary: true
                 label: qsTr("New")

@@ -123,7 +123,6 @@ ScrollPage {
                 }
                 AppButton {
                     hint: qsTr("Copy the address")
-                    size: "control"
                     icon: "copy"
                     onClicked: Clipboard.setText(panel.dialog.address)
                 }
@@ -184,13 +183,11 @@ ScrollPage {
         tools: [
             AppButton {
                 hint: qsTr("Revoke")
-                size: "control"
                 icon: "trash"
                 enabled: panel.dialog.canRevokeSelected
                 onClicked: panel.dialog.revokeSelected()
             },
             AppButton {
-                size: "control"
                 primary: true
                 label: qsTr("New token")
                 icon: "plus"

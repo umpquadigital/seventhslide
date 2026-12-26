@@ -11,7 +11,6 @@ AppButton {
     signal picked(string id)
 
     hint: qsTr("Icon")
-    size: "control"
     splitMenu: true
     menuOpen: grid.visible
     iconSource: Icons.url(button.current, button.ink, 2)

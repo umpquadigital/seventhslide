@@ -214,7 +214,6 @@ ScrollPage {
                     AppButton {
                         hint: qsTr("Remove author")
                         visible: panel.showsAuthors
-                        size: "control"
                         takesFocus: true
                         icon: "trash"
                         enabled: panel.dialog.hasAuthorSelection
@@ -222,7 +221,6 @@ ScrollPage {
                     }
                     AppButton {
                         visible: panel.showsAuthors
-                        size: "control"
                         takesFocus: true
                         primary: true
                         label: qsTr("Add")
@@ -232,7 +230,6 @@ ScrollPage {
                     AppButton {
                         hint: qsTr("Remove songbook")
                         visible: !panel.showsAuthors
-                        size: "control"
                         takesFocus: true
                         icon: "trash"
                         enabled: panel.dialog.hasSongbookSelection
@@ -241,7 +238,6 @@ ScrollPage {
                     AppButton {
                         objectName: "songbookAdd"
                         visible: !panel.showsAuthors
-                        size: "control"
                         takesFocus: true
                         primary: true
                         label: qsTr("Add")

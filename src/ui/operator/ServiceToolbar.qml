@@ -23,7 +23,6 @@ Rectangle {
 
     // One of its buttons: pressing it ends a library field edit.
     component ServiceToolButton: AppButton {
-        size: "control"
         strokeWidth: 2
         onPressed: svcToolbar.panel.interacted()
     }

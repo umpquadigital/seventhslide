@@ -42,7 +42,6 @@ ScrollPage {
             hintInk: page.dialog.checkFailed || page.dialog.cannotCheck ? Style.textWarning : Style.textHint
             AppButton {
                 objectName: "machineCheckButton"
-                size: "control"
                 label: qsTr("Check now")
                 enabled: page.dialog.canCheck
                 onClicked: page.dialog.checkNow()
@@ -136,13 +135,11 @@ ScrollPage {
                     Row {
                         spacing: 6
                         AppButton {
-                            size: "control"
                             label: qsTr("What’s new")
                             onClicked: Qt.openUrlExternally(page.dialog.releaseUrl)
                         }
                         AppButton {
                             objectName: "machineInstallButton"
-                            size: "control"
                             primary: true
                             label: qsTr("Install")
                             enabled: page.dialog.canInstall

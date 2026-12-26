@@ -57,6 +57,7 @@ Window {
 
             AppButton {
                 objectName: "openAnyway"
+                size: "standard"
                 label: qsTr("Open anyway")
                 onClicked: {
                     root.openAnyway = true
@@ -65,6 +66,7 @@ Window {
             }
             AppButton {
                 objectName: "close"
+                size: "standard"
                 label: qsTr("Close")
                 primary: true
                 onClicked: root.close()

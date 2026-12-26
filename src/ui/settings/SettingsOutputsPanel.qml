@@ -51,20 +51,17 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 hint: qsTr("Edit")
-                size: "control"
                 icon: "edit"
                 enabled: panel.dialog.shownId.length > 0
                 onClicked: panel.dialog.openShown()
             }
             AppButton {
                 hint: qsTr("Delete")
-                size: "control"
                 icon: "trash"
                 enabled: panel.dialog.shownId.length > 0
                 onClicked: panel.dialog.beginDeleteOutput()
             }
             AppButton {
-                size: "control"
                 primary: true
                 label: qsTr("New")
                 icon: "plus"

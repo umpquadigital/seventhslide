@@ -104,7 +104,6 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 objectName: "destinationRemove"
-                size: "control"
                 hint: qsTr("Remove")
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dest !== null
@@ -117,7 +116,6 @@ Item {
             AppButton {
                 id: newButton
                 objectName: "destinationsNewButton"
-                size: "control"
                 primary: true
                 label: qsTr("New")
                 iconSource: Icons.url("plus", ink)

@@ -179,14 +179,12 @@ ModalWindow {
                 AppButton {
                     objectName: "serviceSettingsButton"
                     hint: qsTr("Edit service")
-                    size: "control"
                     iconSource: Icons.url("settings", ink)
                     enabled: services.canOpen
                     onClicked: root.settingsAsked(services.selectedId, false)
                 }
                 AppButton {
                     hint: qsTr("Delete")
-                    size: "control"
                     iconSource: Icons.url("trash", ink)
                     enabled: services.canOpen
                     onClicked: {
@@ -198,13 +196,11 @@ ModalWindow {
                 AppButton {
                     objectName: "serviceImportButton"
                     hint: qsTr("Import")
-                    size: "control"
                     iconSource: Icons.url("import", ink)
                     enabled: root.session.ready
                     onClicked: (importLoader.load() as FreeformImportDialog).start()
                 }
                 AppButton {
-                    size: "control"
                     primary: true
                     label: qsTr("New")
                     iconSource: Icons.url("plus", ink)

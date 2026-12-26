@@ -133,6 +133,7 @@ Rectangle {
             AppButton {
                 id: pinButton
                 objectName: "pinButton"
+                size: "standard"
                 primary: true
                 label: screen.machine.hasPin ? qsTr("Unlock") : qsTr("Set PIN")
                 onClicked: {
@@ -186,6 +187,7 @@ Rectangle {
                 }
                 AppButton {
                     objectName: "leaveButton"
+                    size: "standard"
                     anchors.verticalCenter: parent.verticalCenter
                     label: qsTr("Leave…")
                     onClicked: screen.confirming = {
@@ -215,6 +217,7 @@ Rectangle {
                     onEdited: function (v) { screen.draftName = v }
                 }
                 AppButton {
+                    size: "standard"
                     label: qsTr("Rename")
                     enabled: screen.draftName.trim().length > 0 && screen.draftName !== screen.machine.name
                     onClicked: screen.errorText = screen.machine.rename(screen.draftName)
@@ -223,6 +226,7 @@ Rectangle {
             Row {
                 spacing: 8
                 AppButton {
+                    size: "standard"
                     label: qsTr("New PIN")
                     enabled: screen.pin.length > 0
                     onClicked: {
@@ -238,6 +242,7 @@ Rectangle {
                     onEdited: function (v) { screen.pin = v }
                 }
                 AppButton {
+                    size: "standard"
                     label: qsTr("Restart…")
                     onClicked: screen.confirming = { kind: "restart" }
                 }
@@ -262,11 +267,13 @@ Rectangle {
                 }
                 AppButton {
                     objectName: "confirmButton"
+                    size: "standard"
                     danger: true
                     label: screen.confirming && screen.confirming.kind === "leave" ? qsTr("Leave") : qsTr("Restart")
                     onClicked: screen.confirm()
                 }
                 AppButton {
+                    size: "standard"
                     label: qsTr("Cancel")
                     onClicked: screen.confirming = null
                 }
@@ -283,6 +290,7 @@ Rectangle {
         }
         AppButton {
             objectName: "closeStatusButton"
+            size: "standard"
             label: qsTr("Close")
             onClicked: screen.closeAsked()
         }

@@ -97,7 +97,6 @@ ScrollPage {
             hintInk: panel.updates.failed && !panel.updates.busy ? Style.textWarning
                                                                  : Style.textHint
             AppButton {
-                size: "control"
                 label: qsTr("Check now")
                 enabled: !panel.updates.busy
                 onClicked: panel.updates.checkNow()
@@ -158,21 +157,18 @@ ScrollPage {
                         // The release's page: its notes or, for a build that
                         // was not packaged, each package.
                         AppButton {
-                            size: "control"
                             primary: !panel.updates.canDownload
                             label: panel.updates.canDownload ? qsTr("What’s new") : qsTr("Open release page")
                             onClicked: Qt.openUrlExternally(panel.updates.releaseUrl)
                         }
                         AppButton {
                             visible: panel.updates.canDownload && panel.updates.downloading
-                            size: "control"
                             label: qsTr("Cancel")
                             onClicked: panel.updates.cancelDownload()
                         }
                         AppButton {
                             visible: panel.updates.canDownload && !panel.updates.downloading
                                      && !panel.updates.installed
-                            size: "control"
                             primary: true
                             label: panel.updates.downloaded ? qsTr("Install") : qsTr("Download")
                             enabled: !panel.updates.busy
@@ -187,7 +183,6 @@ ScrollPage {
                         }
                         AppButton {
                             visible: panel.updates.installed
-                            size: "control"
                             primary: true
                             label: qsTr("Restart now")
                             onClicked: panel.updates.restart()
@@ -205,7 +200,6 @@ ScrollPage {
     GroupHeading {
         text: qsTr("Programs")
         tools: AppButton {
-            size: "control"
             label: qsTr("Check again")
             enabled: !panel.tools.probing
             onClicked: panel.tools.refresh()
@@ -330,7 +324,6 @@ ScrollPage {
                 // program that is running.
                 AppButton {
                     visible: panel.ytdlp.installed
-                    size: "control"
                     label: qsTr("Uninstall")
                     enabled: !panel.ytdlp.busy && !panel.tools.probing
                     // Its refusal, if any, shows in the hint (status).
@@ -338,7 +331,6 @@ ScrollPage {
                 }
                 AppButton {
                     visible: !panel.ytdlp.installed
-                    size: "control"
                     primary: true
                     label: qsTr("Install")
                     enabled: !panel.ytdlp.busy
@@ -353,7 +345,6 @@ ScrollPage {
             hintInk: panel.ytdlp.failed && !panel.ytdlp.busy && panel.ytdlp.action === "check"
                      ? Style.textWarning : Style.textHint
             AppButton {
-                size: "control"
                 label: qsTr("Check now")
                 enabled: !panel.ytdlp.busy
                 onClicked: panel.ytdlp.check()
@@ -387,7 +378,6 @@ ScrollPage {
             hintInk: panel.ytdlp.failed && !panel.ytdlp.busy ? Style.textWarning
                                                              : Style.textHint
             AppButton {
-                size: "control"
                 primary: true
                 label: qsTr("Update")
                 enabled: !panel.ytdlp.busy

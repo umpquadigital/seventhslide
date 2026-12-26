@@ -68,14 +68,12 @@ Item {
             AppButton {
                 objectName: "removeFonts"
                 hint: qsTr("Remove")
-                size: "control"
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dialog.canRemove
                 onClicked: panel.dialog.beginRemoveSelected()
             }
             AppButton {
                 objectName: "addFonts"
-                size: "control"
                 primary: true
                 label: panel.fonts.adding ? qsTr("Adding…") : qsTr("Add fonts…")
                 iconSource: Icons.url("import", ink)

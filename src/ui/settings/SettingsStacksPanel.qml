@@ -55,14 +55,12 @@ ScrollPage {
         AppButton {
             objectName: "stackDelete"
             hint: qsTr("Delete")
-            size: "control"
             iconSource: Icons.url("trash", ink)
             enabled: panel.dialog.stackRows.length > 1 && panel.dialog.shownStackId.length > 0
             onClicked: panel.dialog.beginDeleteStack(panel.dialog.shownStackId)
         }
         AppButton {
             objectName: "stackNew"
-            size: "control"
             primary: true
             label: qsTr("New")
             iconSource: Icons.url("plus", ink)
