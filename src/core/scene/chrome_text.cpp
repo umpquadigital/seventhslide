@@ -1,12 +1,12 @@
 #include <seventhslide/scene/chrome_text.hpp>
 
 #include "seventhslide/model/rich_text.hpp"
-#include "seventhslide/model/theme_keys.hpp"
 #include "seventhslide/model/timer.hpp"
-#include "seventhslide/parse/bible.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
+#include "seventhslide/parse/verse_ref.hpp"
 #include "seventhslide/util/find.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>

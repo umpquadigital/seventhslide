@@ -5,7 +5,6 @@
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/library.hpp"
-#include "seventhslide/parse/verse_ref.hpp"
 #include "seventhslide/util/error_text.hpp"
 
 #include <cstdint>
