@@ -272,6 +272,8 @@ TEST_CASE("css_color parses functional notation", "[render][color]")
     REQUIRE_FALSE(css_color("").isValid());
     REQUIRE_FALSE(css_color("none").isValid());
     REQUIRE_FALSE(css_color("rgb(1,2)").isValid());
+    REQUIRE_FALSE(css_color("rgb(1 2 3 / )").isValid());
+    REQUIRE_FALSE(css_color("rgb(1 2 3 / %)").isValid());
     REQUIRE_FALSE(css_color("not-a-color").isValid());
 }
 
