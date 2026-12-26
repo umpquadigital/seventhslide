@@ -11,7 +11,7 @@
 #include "pixel_compare.hpp"
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "session_remote_bridge.hpp"
 #include "scene_object_helpers.hpp"
@@ -94,11 +94,11 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::app::SessionFacade;
 using seventhslide::app::finish_preview;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::ms_since;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
@@ -815,8 +815,7 @@ TEST_CASE("bench: remote", "[.bench]")
     // each broad sessionChanged marks every section, and each is built and
     // serialized to find out whether it changed. A new frame's preview
     // thumbnail is rendered and PNG-encoded inside the HTTP request.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 4), make_output("Stage", 1920, 1080, 2, 4),
                         make_output("Stream", 1280, 720, 0, 4)});
     for (int i = 0; i < 20; ++i) {
@@ -974,8 +973,7 @@ TEST_CASE("bench: bible layout", "[.bench]")
 
 TEST_CASE("bench: library refresh", "[.bench]")
 {
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     for (int i = 0; i < 300; ++i) {
         Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
@@ -1024,8 +1022,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
 
     // Songs: a large church library's worth.
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_memory_database());
+        MemoryFacade facade;
         for (int i = 0; i < 3000; ++i) {
             Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
             (void)facade.song_repo()->insert(song);
@@ -1172,8 +1169,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     // timed loop makes a cheap steady-state tick look like an expensive one.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
 
     const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
@@ -1194,8 +1190,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
 
     // Cold: what the designer pays once, on the first preview it paints.
     {
-        SessionFacade cold;
-        REQUIRE(cold.open_memory_database());
+        MemoryFacade cold;
         cold.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
         report("first preview after opening the designer (one-off)", ms_per_call(1, [&] {
                    cold.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
@@ -1236,8 +1231,7 @@ TEST_CASE("bench: freeform canvas refresh", "[.bench]")
 {
     // A Freeform slide with a clock on it calls refreshCanvas() once a second,
     // which replaces the whole object list. This is what that replace costs.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
 
     seventhslide::model::FreeformItem item;
@@ -1274,8 +1268,7 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
 {
     // Moving an object changes only its own slide's thumbnail. This is what a
     // nudge, a drag release and a ribbon geometry edit cost on a full deck.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
 
     seventhslide::model::FreeformItem item;
@@ -1403,8 +1396,7 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
                   REQUIRE(ed.redo());
               }));
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5), make_output("Stage", 1920, 1080, 0, 5),
                         make_output("Stream", 1920, 1080, 0, 5)});
     seventhslide::model::FreeformItem item{.name = "Big service", .document = doc.to_json()};
@@ -1431,8 +1423,7 @@ TEST_CASE("bench: theme edits", "[.bench]")
 {
     // Editing one theme rewrites every output row. Whether that matters depends
     // on how big an output's serialized theme library actually gets.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 60),
                        make_output("Stage", 1920, 1080, 3, 60),
                        make_output("Lower Third", 1920, 240, 0, 60)});
@@ -1458,8 +1449,7 @@ TEST_CASE("bench: previews", "[.bench]")
 {
     // What one thumbnail costs the thread that renders it. Image providers run
     // this for every visible gallery tile and preview strip.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 30)});
     facade.library_show().live()->play_song(long_song());
 
@@ -1565,8 +1555,7 @@ TEST_CASE("bench: bible book lookup", "[.bench]")
               }));
 
     // Both callers read the book list from the database first, each keystroke.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     std::vector<seventhslide::model::BibleVerse> verses;
     for (const auto& book : books) {
         for (int chapter = 1; chapter <= 20; ++chapter) {

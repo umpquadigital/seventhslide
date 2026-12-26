@@ -785,8 +785,7 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
     second_receivers.on = false;
     MemoryFacade first;
     first.set_live_receiver_factory(first_receivers.factory());
-    auto second = std::make_unique<SessionFacade>();
-    REQUIRE(second->open_memory_database());
+    auto second = std::make_unique<MemoryFacade>();
     second->set_live_receiver_factory(second_receivers.factory());
     const std::vector<LiveSource> camera{LiveSource{"ndi", "STAGE (Camera 1)"}};
     first.liveLibrary()->set_finder([&] { return camera; });

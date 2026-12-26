@@ -332,9 +332,8 @@ TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[ap
     const auto outside = tmp.path / "outside.png";
     write_file(inside, "x");
     write_file(outside, "x");
-    SessionFacade facade;
+    MemoryFacade facade;
     facade.set_media_root(root);
-    REQUIRE(facade.open_memory_database());
     using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     const auto folder = repo->folders(MediaKind::Image).create("Clips");

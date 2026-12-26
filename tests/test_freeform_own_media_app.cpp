@@ -391,12 +391,8 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
 
 TEST_CASE("Images and image folders saved as Freeform show as they play", "[app][freeform][own-media]")
 {
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MediaFacade facade;
     facade.set_outputs({make_main()});
-    const seventhslide::test::TempDir tmp;
-    fs::create_directories(tmp.path / "media");
-    facade.set_media_root(tmp.path / "media");
     const auto media_dir = facade.media_root();
     // Wide, tall and square, so each is letterboxed its own way.
     const auto picture = [&](const char* name, QSize size, Qt::GlobalColor left, Qt::GlobalColor right) {
