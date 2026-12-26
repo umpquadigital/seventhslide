@@ -1,5 +1,3 @@
-// A signage program's schedule, as the operator works it (see the header).
-
 #include "schedule_controller.hpp"
 
 #include "entry_error.hpp"

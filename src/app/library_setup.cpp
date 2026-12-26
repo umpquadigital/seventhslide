@@ -1,5 +1,3 @@
-// The library show's setup (see the header).
-
 #include "library_setup.hpp"
 
 #include "store_problems.hpp"

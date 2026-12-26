@@ -1,5 +1,3 @@
-// SlideSlidesSession: see slide_edit_session.hpp.
-
 #include "slide_edit_session.hpp"
 
 #include "slide_edit_internal.hpp"

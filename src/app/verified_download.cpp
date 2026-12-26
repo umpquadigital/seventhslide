@@ -1,5 +1,3 @@
-// A file kept only when it is the one expected; see verified_download.hpp.
-
 #include "verified_download.hpp"
 
 #include <seventhslide/util/atomic_file.hpp>

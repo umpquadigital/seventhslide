@@ -1,5 +1,3 @@
-// How files come into the media library (media_importer.hpp).
-
 #include "media_importer.hpp"
 
 #include "entry_error.hpp"

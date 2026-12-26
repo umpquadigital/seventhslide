@@ -1,5 +1,3 @@
-// What is live, and moving through it (see the header).
-
 #include "live_controller.hpp"
 
 #include "entry_error.hpp"

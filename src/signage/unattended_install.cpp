@@ -1,5 +1,3 @@
-// Updates installed with nobody there; see unattended_install.hpp.
-
 #include "seventhslide/machine/unattended_install.hpp"
 
 #include "utf8_text.hpp"

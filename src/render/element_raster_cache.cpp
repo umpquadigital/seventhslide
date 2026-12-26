@@ -1,5 +1,3 @@
-// Retained element rasters; see element_raster_cache.hpp.
-
 #include <seventhslide/render/element_raster_cache.hpp>
 
 #include <QPaintDevice>

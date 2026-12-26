@@ -1,5 +1,3 @@
-// Download from the internet with yt-dlp; see download_controller.hpp.
-
 #include "download_controller.hpp"
 
 #include "refusals.hpp"

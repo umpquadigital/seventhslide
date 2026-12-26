@@ -1,5 +1,3 @@
-// One side of the focused stack, as a well shows and works it (see the header).
-
 #include "side_view.hpp"
 
 #include "entry_error.hpp"

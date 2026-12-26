@@ -1,5 +1,3 @@
-// What the Convert dialog offers and shows; see convert_text.hpp.
-
 #include "convert_text.hpp"
 
 #include "qvariant_json.hpp"

@@ -1,5 +1,3 @@
-// One release's notes; see release_notes.hpp.
-
 #include "release_notes.hpp"
 
 #include "app_updater.hpp"

@@ -1,5 +1,3 @@
-// What plays a signage machine's program on its screens (see the header).
-
 #include "seventhslide/machine/player.hpp"
 
 #include "font_store.hpp"

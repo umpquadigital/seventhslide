@@ -1,5 +1,3 @@
-// SlideFieldsSession: see slide_edit_session.hpp.
-
 #include "slide_edit_session.hpp"
 
 #include <seventhslide/freeform/tokens.hpp>

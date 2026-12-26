@@ -1,5 +1,3 @@
-// Keys and spelling in a key; see seventhslide/music/key.hpp.
-
 #include "seventhslide/music/key.hpp"
 
 #include "seventhslide/util/enum_names.hpp"

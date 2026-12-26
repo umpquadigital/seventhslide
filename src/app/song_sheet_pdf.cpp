@@ -1,5 +1,3 @@
-// Song sheets as a PDF (see the header).
-
 #include "song_sheet_pdf.hpp"
 
 #include <seventhslide/layout/chords.hpp>

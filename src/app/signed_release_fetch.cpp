@@ -1,5 +1,3 @@
-// A release's signed checksums; see signed_release_fetch.hpp.
-
 #include "signed_release_fetch.hpp"
 
 #include "verified_download.hpp"

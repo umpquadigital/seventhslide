@@ -1,5 +1,3 @@
-// Runs the media tools as jobs; see tool_jobs.hpp.
-
 #include "tool_jobs.hpp"
 
 #include "seventhslide/util/strings.hpp"

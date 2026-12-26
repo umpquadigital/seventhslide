@@ -1,5 +1,3 @@
-// A show playing a signage program's schedule (see the header).
-
 #include "schedule_player.hpp"
 
 #include "advance_timer.hpp"

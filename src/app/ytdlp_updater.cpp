@@ -1,5 +1,3 @@
-// The app's own copy of yt-dlp; see ytdlp_updater.hpp.
-
 #include "ytdlp_updater.hpp"
 
 #include "off_gui.hpp"

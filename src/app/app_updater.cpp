@@ -1,5 +1,3 @@
-// SeventhSlide's own updates; see app_updater.hpp.
-
 #include "app_updater.hpp"
 
 #include "local_file_path.hpp"

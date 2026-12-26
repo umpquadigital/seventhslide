@@ -1,6 +1,3 @@
-// A PowerPoint presentation brought in as an image folder; see
-// powerpoint_controller.hpp.
-
 #include "powerpoint_controller.hpp"
 
 #include "entry_error.hpp"

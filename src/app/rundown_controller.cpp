@@ -1,5 +1,3 @@
-// A show's rundown, and every edit of it (see the header).
-
 #include "rundown_controller.hpp"
 
 #include "entry_error.hpp"

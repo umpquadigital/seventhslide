@@ -1,5 +1,3 @@
-// Export (see the header).
-
 #include "export_controller.hpp"
 
 #include "export_bundle_internal.hpp"

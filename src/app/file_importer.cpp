@@ -1,5 +1,3 @@
-// Copies imported files off the GUI thread; see file_importer.hpp.
-
 #include "file_importer.hpp"
 
 #include <seventhslide/library/library.hpp>

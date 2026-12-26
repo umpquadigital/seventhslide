@@ -1,5 +1,3 @@
-// Chord names; see seventhslide/music/chord.hpp.
-
 #include "seventhslide/music/chord.hpp"
 
 #include "seventhslide/util/strings.hpp"

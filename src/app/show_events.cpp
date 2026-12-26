@@ -1,6 +1,3 @@
-// The library show's events: the keys compared, and the feed that raises
-// what differs (see the header).
-
 #include "show_events.hpp"
 
 #include "playback_controller.hpp"
