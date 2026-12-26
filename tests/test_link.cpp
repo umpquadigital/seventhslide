@@ -1385,8 +1385,9 @@ TEST_CASE("A list that waited for an entry of a computer whose join does not cou
     MemberLog(church.store, stage, church.uid)
         .join(seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin)));
     const auto code = seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin));
+    const auto same_list = [&] { return church.list().members == laptop.list().members; };
     join_library(laptop, church, founded);
-    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(wait_until([&] { return church.list().find("laptop") != nullptr && same_list(); }));
     REQUIRE(laptop.list().find("stage") != nullptr);
     laptop.link.peers().front()->close("the day ends");
     REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
@@ -1410,10 +1411,8 @@ TEST_CASE("A list that waited for an entry of a computer whose join does not cou
     laptop.changed();
 
     laptop.link.connect_to("127.0.0.1", church.port(), church.key());
-    REQUIRE(wait_until([&] { return church.list().waiting.empty(); }));
-    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(wait_until([&] { return church.list().waiting.empty() && same_list(); }));
     CHECK(church.list().find("stage")->removed);
-    CHECK(church.list().members == laptop.list().members);
     CHECK(church.refused.empty());
 }
 
