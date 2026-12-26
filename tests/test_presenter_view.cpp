@@ -173,9 +173,8 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
     SECTION("a part of the output, with a soft edge, between bars")
     {
         const QImage whole = out.composite();
-        seventhslide::render::OutputView part;
-        part.region = {.left = 0.25, .right = 0.75};
-        part.blend.left = 0.05;
+        const seventhslide::render::OutputView part{
+            .region = {.left = 0.25, .right = 0.75}, .blend = {.left = 0.05}};
         // Black behind, as an output window is: a soft edge fades to it.
         out.window.setColor(Qt::black);
         out.view->set_view(part);
@@ -329,12 +328,11 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
         seventhslide::canvas::ObjectType::Shape, 0, 0, 1920, 1080, "box");
     box.fill.kind = seventhslide::canvas::FillKind::Solid;
     box.fill.color = "#ff0000";
-    seventhslide::canvas::Animation fade;
-    fade.order = 1;
-    fade.effect = seventhslide::canvas::AnimationEffect::Fade;
-    fade.trigger = seventhslide::canvas::AnimationTrigger::OnClick;
-    fade.duration_ms = 1000;
-    fade.delay_ms = 100;
+    const seventhslide::canvas::Animation fade{.order = 1,
+                                               .effect = seventhslide::canvas::AnimationEffect::Fade,
+                                               .trigger = seventhslide::canvas::AnimationTrigger::OnClick,
+                                               .duration_ms = 1000,
+                                               .delay_ms = 100};
     box.animations = {fade};
     doc.decks[0].slides[0].objects = {box};
     seventhslide::session::LiveFreeformContent live;

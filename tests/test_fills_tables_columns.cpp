@@ -161,12 +161,10 @@ TEST_CASE("A table's cells show fields", "[table][tokens]")
 TEST_CASE("A radial gradient starts at its centre", "[render][fill][gradient]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::canvas::Fill fill;
-    fill.kind = seventhslide::canvas::FillKind::Gradient;
-    fill.gradient.kind = seventhslide::canvas::GradientKind::Radial;
-    fill.gradient.center_x = 0.0;
-    fill.gradient.center_y = 0.0;
-    fill.gradient.stops = {{0.0, "#ff0000"}, {1.0, "#0000ff"}};
+    const seventhslide::canvas::Fill fill{
+        .kind = seventhslide::canvas::FillKind::Gradient,
+        .gradient = {.kind = seventhslide::canvas::GradientKind::Radial, .center_x = 0.0, .center_y = 0.0,
+                     .stops = {{0.0, "#ff0000"}, {1.0, "#0000ff"}}}};
     QImage img = solid_image({200, 100}, Qt::black);
     {
         QPainter painter(&img);

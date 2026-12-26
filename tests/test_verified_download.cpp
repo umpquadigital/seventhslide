@@ -49,13 +49,11 @@ struct Fixture {
     /// A download of ``name`` into ``kept/`` that expects ``digest``.
     VerifiedDownload::Spec spec(const std::string& name, const std::string& digest)
     {
-        VerifiedDownload::Spec s;
-        s.request = QNetworkRequest(QUrl::fromLocalFile(
-            QString::fromStdString((tmp.path / "served" / name).string())));
-        s.part = tmp.path / "kept" / (name + ".part");
-        s.target = tmp.path / "kept" / name;
-        s.sha256 = digest;
-        return s;
+        return {.request = QNetworkRequest(QUrl::fromLocalFile(
+                    QString::fromStdString((tmp.path / "served" / name).string()))),
+                .part = tmp.path / "kept" / (name + ".part"),
+                .target = tmp.path / "kept" / name,
+                .sha256 = digest};
     }
 
     /// Run ``download`` to its end.
