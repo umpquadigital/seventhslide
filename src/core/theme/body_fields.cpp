@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <string>
-#include <type_traits>
 #include <utility>
 
 namespace seventhslide::theme {
@@ -39,8 +38,6 @@ constexpr Range k_upcoming_count_range{1, k_max_upcoming_count};
 constexpr std::array<std::string_view, 3> k_verse_valign_choices = {"super", "middle", "baseline"};
 
 // The spans the designer holds the options to.
-constexpr Range k_chord_size_range{layout::k_min_chord_size_pct, layout::k_max_chord_size_pct};
-constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
 /// Verse numbers may be set smaller than a box's words.
 constexpr Range k_verse_size_range{1, freeform::k_max_font_size};
 constexpr Range k_verse_margin_range{0, k_max_verse_margin_pct};
@@ -243,10 +240,7 @@ template <auto FromString, const auto& Choices, auto... Path>
             },
         .set =
             [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
-                using Enum = std::remove_cvref_t<decltype(field<Path...>(to))>;
-                const auto value = pv::named(
-                    v, [](std::string_view s) { return FromString(s); },
-                    [](Enum e) { return to_string(e); });
+                const auto value = pv::named(v, FromString);
                 if (!value) {
                     return EditResult::fail(std::string(row.message));
                 }
@@ -356,9 +350,9 @@ constexpr std::array k_body_fields = {
     line_type_row<&Body::other_lines>("other_lines", k_lyrics),
     flag_row<&Body::show_chords>("show_chords", k_lyrics),
     number_row<&Body::chords, &Chords::size_pct>("chord_size_pct", "chord_size_pct", k_lyrics,
-                                         k_chord_size_range, "expected a chord size"),
+                                         freeform::k_chord_size_range, "expected a chord size"),
     number_row<&Body::chords, &Chords::gap_pct>("chord_gap_pct", "chord_gap_pct", k_lyrics,
-                                        k_chord_gap_range, "expected a chord gap"),
+                                        freeform::k_chord_gap_range, "expected a chord gap"),
     color_row<&Body::chords, &Chords::color>("chord_color", k_lyrics),
     enum_row<chord_shapes_from_string, k_chord_shapes_choices, &Body::chord_shapes>(
         "chord_shapes", "chord_shapes", k_lyrics, "invalid chord shapes"),

@@ -69,8 +69,6 @@ constexpr Range k_inner_range{geom::k_inner_min, geom::k_inner_max};
 /// (geom::head_max), which object_property_ranges gives for one.
 constexpr Range k_head_range{geom::k_head_min, 1.0};
 constexpr Range k_thickness_range{geom::k_thickness_min, geom::k_thickness_max};
-constexpr Range k_chord_size_range{layout::k_min_chord_size_pct, layout::k_max_chord_size_pct};
-constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
 
 /// Bold, italic or underline on a whole box: the box's own, and in a linked box
 /// the same on every word it has styled.
@@ -314,7 +312,7 @@ template <auto... Path>
             [](const Property& row, Object& o, const json& v) {
                 auto& field = member<Path...>(o);
                 using Enum = std::remove_cvref_t<decltype(field)>;
-                const auto value = pv::named(v, canvas::from_string<Enum>, canvas::to_string<Enum>);
+                const auto value = pv::named(v, canvas::from_string<Enum>);
                 if (!value) {
                     return EditResult::fail(std::string(row.message));
                 }
@@ -473,8 +471,7 @@ constexpr std::array k_properties = {
     text_row<&Object::fill, &canvas::Fill::color>("fill", "expected a color"),
     Property{"fill_kind",
              [](const Property&, Object& o, const json& v) {
-                 const auto kind = pv::named(v, canvas::from_string<canvas::FillKind>,
-                                             canvas::to_string<canvas::FillKind>);
+                 const auto kind = pv::named(v, canvas::from_string<canvas::FillKind>);
                  if (!kind) {
                      return EditResult::fail("invalid fill kind");
                  }
@@ -613,9 +610,7 @@ constexpr std::array k_properties = {
         "margin_bottom"),
     Property{"shape_kind",
              [](const Property&, Object& o, const json& v) {
-                 const auto kind = pv::named(
-                     v, [](std::string_view s) { return geom::shape_kind_from_string(s); },
-                     [](geom::ShapeKind k) { return geom::to_string(k); });
+                 const auto kind = pv::named(v, geom::shape_kind_from_string);
                  if (!kind) {
                      return EditResult::fail("unknown shape");
                  }
@@ -699,9 +694,7 @@ constexpr std::array k_properties = {
     enum_row<&Object::indicator_shows>("indicator_shows", "invalid indicator content"),
     Property{"indicator_label",
              [](const Property&, Object& o, const json& v) {
-                 const auto label = pv::named(
-                     v, parse::section_label_from_string,
-                     [](canvas::IndicatorLabel l) { return parse::to_string(l); });
+                 const auto label = pv::named(v, parse::section_label_from_string);
                  if (!label) {
                      return EditResult::fail("invalid indicator label");
                  }
@@ -715,8 +708,7 @@ constexpr std::array k_properties = {
     flag_row<&Object::clock_seconds>("clock_seconds"),
     Property{"clock_mode",
              [](const Property&, Object& o, const json& v) {
-                 const auto mode = pv::named(v, canvas::from_string<canvas::ClockMode>,
-                                             canvas::to_string<canvas::ClockMode>);
+                 const auto mode = pv::named(v, canvas::from_string<canvas::ClockMode>);
                  // A video's countdown is a theme's element of its own.
                  if (!mode || (*mode == canvas::ClockMode::Countdown && o.clock_mode != *mode)) {
                      return EditResult::fail("invalid clock");
