@@ -6,7 +6,7 @@
 
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
-using seventhslide::model::optional_transition_from_json;
+using seventhslide::model::optional_transition;
 using seventhslide::model::to_string;
 using seventhslide::model::transition_from_fade;
 using seventhslide::model::transition_type_from_string;
@@ -47,8 +47,16 @@ TEST_CASE("Transition json + inherit", "[model][transition]")
     const auto back = j.get<Transition>();
     REQUIRE(back == spec);
 
-    REQUIRE_FALSE(optional_transition_from_json(nlohmann::json::object()));
-    const auto parsed = optional_transition_from_json({{"type", "fade"}, {"duration_ms", 120}});
+    // Nothing there, or nothing that is a transition, inherits.
+    const nlohmann::json stored = {{"none", nullptr},
+                                   {"empty", nlohmann::json::object()},
+                                   {"text", "fade"},
+                                   {"fade", {{"type", "fade"}, {"duration_ms", 120}}}};
+    REQUIRE_FALSE(optional_transition(stored, "missing"));
+    REQUIRE_FALSE(optional_transition(stored, "none"));
+    REQUIRE_FALSE(optional_transition(stored, "empty"));
+    REQUIRE_FALSE(optional_transition(stored, "text"));
+    const auto parsed = optional_transition(stored, "fade");
     REQUIRE(parsed);
     REQUIRE(parsed->plays());
     REQUIRE(parsed->duration_ms == 120);

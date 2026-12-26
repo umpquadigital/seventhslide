@@ -126,24 +126,11 @@ void from_json(const nlohmann::json& j, Transition& spec)
     spec.direction = transition_direction_from_string(seventhslide::json::str_or(j, "direction"));
 }
 
-std::optional<Transition> optional_transition_from_json(const nlohmann::json& j)
+std::optional<Transition> optional_transition(const nlohmann::json& j, std::string_view key)
 {
-    if (j.is_null() || !j.is_object() || j.empty()) {
-        return std::nullopt;
-    }
-    Transition spec;
-    from_json(j, spec);
-    return spec;
-}
-
-void optional_transition_to_json(nlohmann::json& parent,
-                                 const char* key,
-                                 const std::optional<Transition>& spec)
-{
-    if (!spec) {
-        return;
-    }
-    parent[key] = *spec;
+    const auto* v = seventhslide::json::find(j, key);
+    return v != nullptr && v->is_object() && !v->empty() ? std::optional(v->get<Transition>())
+                                                         : std::nullopt;
 }
 
 } // namespace seventhslide::model
