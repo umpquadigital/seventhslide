@@ -7,8 +7,7 @@
 namespace seventhslide::app {
 
 /// Installs the forms on the application object, just after it is made; they
-/// go with it. Whether they were found and installed: without them, which is
-/// logged, counts read "(s)".
-bool install_english_plurals();
+/// go with it. Without them, which is logged, counts read "(s)".
+void install_english_plurals();
 
 } // namespace seventhslide::app
