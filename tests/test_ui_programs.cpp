@@ -215,13 +215,10 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     QTest::qWait(20);
 
     // Settings' Stacks page has each stack's Loop, for the program's.
-    QObject* app_settings = ui.find_component("AppSettingsDialog");
-    call(app_settings, "openPage", QStringLiteral("stacks"));
-    QTest::qWait(50);
+    QQuickItem* app_settings = ui.open_settings("stacks");
     QObject* stacks = need_qml_object(app_settings, "SettingsStacksPanel");
     CHECK(stacks->property("loopsKept").toBool());
-    auto* sheet = qobject_cast<QQuickItem*>(app_settings);
-    const auto loop_toggle = [sheet] { return visible_named(sheet, "stackLoop"); };
+    const auto loop_toggle = [app_settings] { return visible_named(app_settings, "stackLoop"); };
     // A new program's stack loops; switched off in its row, it does not.
     REQUIRE(loop_toggle() != nullptr);
     CHECK(loop_toggle()->property("checked").toBool());
@@ -240,8 +237,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     CHECK(&facade.shown_show() == &facade.library_show());
     CHECK(visible_named(content, "exitProgramButton") == nullptr);
     REQUIRE(facade.openProgram(id).isEmpty());
-    call(app_settings, "openPage", QStringLiteral("stacks"));
-    QTest::qWait(20);
+    ui.open_settings("stacks");
     facade.closeProgram();
     QTest::qWait(20);
     CHECK(app_settings->property("open").toBool());
@@ -276,8 +272,7 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     const auto shown_by = [](QObject* editor) { return editor->property("show").value<seventhslide::app::ShowConsole*>(); };
 
     // What the Fonts page names is the library's, whatever show is shown.
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openPage", QStringLiteral("fonts"));
+    QObject* settings = ui.open_settings("fonts");
     QObject* fonts = need_qml_object(settings, "SettingsFontsState");
     call(fonts, "openUse", QVariantMap{{QStringLiteral("kind"), QStringLiteral("output")},
                                        {QStringLiteral("name"), name}});
@@ -489,16 +484,13 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     facade.signageMachines()->set_network(std::move(network));
     OperatorUi ui(facade);
     QTest::qWait(50);
-    QObject* app_settings = ui.find_component("AppSettingsDialog");
-    call(app_settings, "openPage", QStringLiteral("signage"));
-    QTest::qWait(50);
-    auto* sheet = qobject_cast<QQuickItem*>(app_settings);
+    QQuickItem* app_settings = ui.open_settings("signage");
     QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
     call(signage, "pick", QStringLiteral("lobby"));
     QTest::qWait(20);
     // None of it under the list: in the machine's window, on its second page.
     for (const auto* name : {"machineVersion", "updateHoursChoice"}) {
-        CHECK(visible_named(sheet, name) == nullptr);
+        CHECK(visible_named(app_settings, name) == nullptr);
     }
     call(signage, "edit");
     QTest::qWait(50);
@@ -686,11 +678,8 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     QTest::qWait(50);
 
     // Settings › Signage: the machine, and its destinations.
-    QObject* app_settings = ui.find_component("AppSettingsDialog");
-    call(app_settings, "openPage", QStringLiteral("signage"));
-    QTest::qWait(50);
-    auto* sheet = qobject_cast<QQuickItem*>(app_settings);
-    auto* machine_list = visible_named(sheet, "machineList");
+    QQuickItem* app_settings = ui.open_settings("signage");
+    auto* machine_list = visible_named(app_settings, "machineList");
     REQUIRE(machine_list != nullptr);
     CHECK(machine_list->property("count").toInt() == 1);
     QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
@@ -702,14 +691,14 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     QTest::qWait(20);
     CHECK(machine_list->property("count").toInt() == 1);
     // Picked: Edit, and nothing to stop.
-    auto* edit = visible_named(sheet, "machineEditButton");
+    auto* edit = visible_named(app_settings, "machineEditButton");
     REQUIRE(edit != nullptr);
     CHECK_FALSE(edit->isEnabled());
     call(signage, "pick", QStringLiteral("lobby"));
     QTest::qWait(20);
     CHECK(edit->isEnabled());
-    CHECK_FALSE(visible_named(sheet, "machineStopButton")->isEnabled());
-    CHECK(visible_named(sheet, "machineSendChangesButton") == nullptr);
+    CHECK_FALSE(visible_named(app_settings, "machineStopButton")->isEnabled());
+    CHECK(visible_named(app_settings, "machineSendChangesButton") == nullptr);
 
     // Edit: the machine's destinations, in the Output window's table, set
     // against what it has. Live is the Output window's alone.

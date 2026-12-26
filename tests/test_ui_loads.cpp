@@ -142,10 +142,7 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     facade.library_show().live()->play_song(song);
     QTest::qWait(50);
 
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("outputs"))));
-    QTest::qWait(50);
-    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    REQUIRE(QMetaObject::invokeMethod(ui.open_settings("outputs"), "close"));
 
     QObject* editor = ui.find_component("SongEditDialog");
     REQUIRE(QMetaObject::invokeMethod(editor, "openLibrary",
@@ -283,19 +280,16 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
-    QTest::qWait(50);
+    QQuickItem* dialog = ui.open_settings("general");
 
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    QQuickItem* up = visible_button_under(sheet, QStringLiteral("priorityMoveUp"));
-    QQuickItem* down = visible_button_under(sheet, QStringLiteral("priorityMoveDown"));
+    QQuickItem* up = visible_button_under(dialog, QStringLiteral("priorityMoveUp"));
+    QQuickItem* down = visible_button_under(dialog, QStringLiteral("priorityMoveDown"));
     REQUIRE(up != nullptr);
     REQUIRE(down != nullptr);
     QObject* general = need_qml_object(dialog, "SettingsGeneralState");
 
     // Each tier is named in its row, beside a glyph the app has.
-    CHECK(visible_text_under(sheet, QStringLiteral("Item")) != nullptr);
+    CHECK(visible_text_under(dialog, QStringLiteral("Item")) != nullptr);
     const QVariantMap icons = general->property("priorityIcons").toMap();
     for (const QString& tier : general->property("priority").toStringList()) {
         INFO("tier: " << tier.toStdString());
@@ -314,7 +308,7 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     CHECK(up->isEnabled());
 
     // Pick Global, now in the middle, and move it down one.
-    QQuickItem* global = visible_text_under(sheet, QStringLiteral("Global"));
+    QQuickItem* global = visible_text_under(dialog, QStringLiteral("Global"));
     REQUIRE(global != nullptr);
     click(ui.window(), centre_of(global));
     CHECK(general->property("priority").toStringList()
@@ -342,8 +336,7 @@ TEST_CASE("Settings: a switch of the General page is kept on Save", "[ui][settin
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    QObject* dialog = ui.open_settings("general");
     QObject* toggle = nullptr;
     REQUIRE(seventhslide::test::wait_until([&] {
         toggle = dialog->findChild<QObject*>(QLatin1StringView(tried.name));
@@ -432,14 +425,10 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
     REQUIRE(before.size() == 3);
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
-    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
-    QTest::qWait(50);
+    QQuickItem* dialog = ui.open_settings("stacks");
 
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    QQuickItem* up = visible_button_under(sheet, QStringLiteral("stackMoveUp"));
-    QQuickItem* down = visible_button_under(sheet, QStringLiteral("stackMoveDown"));
+    QQuickItem* up = visible_button_under(dialog, QStringLiteral("stackMoveUp"));
+    QQuickItem* down = visible_button_under(dialog, QStringLiteral("stackMoveDown"));
     REQUIRE(up != nullptr);
     REQUIRE(down != nullptr);
     // None picked: the front one is shown picked, and can only go back.
@@ -448,7 +437,7 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
 
     // Pick the middle row (in the sheet: the main window shows stack names
     // too) and send it to the back, where it can go no further.
-    QQuickItem* middle = visible_text_under(sheet, before.at(1));
+    QQuickItem* middle = visible_text_under(dialog, before.at(1));
     REQUIRE(middle != nullptr);
     click(ui.window(), centre_of(middle));
     click(ui.window(), centre_of(down));
@@ -475,13 +464,8 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     const auto main = facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id"))
                           .toString().toStdString();
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
-    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
-    QTest::qWait(50);
-
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    const auto toggle = [sheet] { return visible_named(sheet, QStringLiteral("stackPreview")); };
+    QQuickItem* dialog = ui.open_settings("stacks");
+    const auto toggle = [dialog] { return visible_named(dialog, QStringLiteral("stackPreview")); };
     REQUIRE(toggle() != nullptr);
     CHECK_FALSE(toggle()->property("checked").toBool());
     click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
@@ -521,8 +505,7 @@ TEST_CASE("Settings deletes an output, a stack or a profile once asked", "[ui][s
     REQUIRE(stacks.addStack(QStringLiteral("Lower thirds")).isEmpty());
     REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    QObject* dialog = ui.open_settings("general");
     const auto say_yes = [dialog](const char* title) {
         QObject* ask = dialog_titled(dialog, QString::fromLatin1(title));
         REQUIRE(ask != nullptr);
@@ -1712,9 +1695,7 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     OperatorUi ui(facade);
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
-    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QObject* settings = ui.open_settings("remote");
     auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
     REQUIRE(pin_switch != nullptr);
     REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));

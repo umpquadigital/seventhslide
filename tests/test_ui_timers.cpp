@@ -200,8 +200,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     const auto field = [&](int row, const char* key) {
         return timers.globalFields().at(row).toMap().value(QLatin1StringView(key)).toString().toStdString();
     };
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("timers"))));
+    QObject* settings = ui.open_settings("timers");
     REQUIRE(wait_until([&] { return named(ui.window()->contentItem(), "timerNew") != nullptr; }));
 
     // New, with its name open to type over.

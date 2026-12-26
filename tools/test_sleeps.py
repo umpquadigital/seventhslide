@@ -167,10 +167,10 @@ ALLOWED = {
     "test_ui_library_tools.cpp": (1150, 0, UI_SETTLES),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
                                         "(ui_test_helpers.hpp)"),
-    "test_ui_loads.cpp": (2710, 0, UI_SETTLES),
+    "test_ui_loads.cpp": (2510, 0, UI_SETTLES),
     "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
     "test_ui_output_general.cpp": (120, 0, UI_SETTLES),
-    "test_ui_programs.cpp": (1630, 0, UI_SETTLES),
+    "test_ui_programs.cpp": (1460, 0, UI_SETTLES),
     "test_ui_selection.cpp": (710, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
     "test_ui_song_editor.cpp": (1560, 0, UI_SETTLES),

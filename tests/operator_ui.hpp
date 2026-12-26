@@ -151,6 +151,16 @@ public:
         return panel;
     }
 
+    // Settings, opened at its page ``page`` and laid out.
+    QQuickItem* open_settings(const char* page) const
+    {
+        auto* settings = qobject_cast<QQuickItem*>(find_component("AppSettingsDialog"));
+        REQUIRE(settings != nullptr);
+        call(settings, "openPage", QString::fromLatin1(page));
+        laid_out(window());
+        return settings;
+    }
+
     // The first instance of a QML-defined component made so far.
     [[nodiscard]] QObject* built_component(const char* name) const
     {

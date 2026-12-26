@@ -1396,15 +1396,11 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
     REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
-    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
-    REQUIRE(settings != nullptr);
 
     for (const char* page : {"general", "library", "sync", "signage", "outputs", "stacks", "timers",
                              "remote", "bibles", "fonts", "tools"}) {
         INFO("page " << page);
-        REQUIRE(QMetaObject::invokeMethod(settings, "openPage",
-                                          Q_ARG(QVariant, QVariant(QString::fromLatin1(page)))));
-        laid_out(window);
+        QQuickItem* settings = ui.open_settings(page);
         QSet<QQuickItem*> reached;
         bool round = false;
         for (int i = 0; i < 150 && !round; ++i) {
@@ -1543,10 +1539,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     CHECK(presses.count() == 1);
 
     // Settings takes Tab for its own while it is open, and gives the keys back.
-    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
-    REQUIRE(settings != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
-    laid_out(window);
+    QQuickItem* settings = ui.open_settings("general");
     bool button = false;
     for (int i = 0; i < 12; ++i) {
         QTest::keyClick(window, Qt::Key_Tab);
@@ -1632,8 +1625,7 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     CHECK(program->mediaPlaying());
     QTest::keyClick(window, Qt::Key_Escape);
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
-    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
-    REQUIRE(settings != nullptr);
+    QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(program->mediaPlaying());
