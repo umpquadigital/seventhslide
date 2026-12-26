@@ -6,6 +6,7 @@
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/json/parse.hpp"
 #include "seventhslide/model/static_media.hpp"
+#include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/crc32.hpp"
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/zip_writer.hpp"
@@ -134,8 +135,7 @@ WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, const Tally& 
     }
     if (!outcome.ok) {
         // Closed by now: Windows does not remove an open file.
-        std::error_code ec;
-        fs::remove(file, ec);
+        util::remove_quietly(file);
     }
     return outcome;
 }

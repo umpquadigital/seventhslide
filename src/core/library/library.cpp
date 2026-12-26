@@ -1,6 +1,7 @@
 #include "seventhslide/library/library.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/random_id.hpp"
@@ -439,12 +440,11 @@ LibraryResult LibraryRegistry::add_entry(LibraryEntry entry, std::string_view co
     entries_.push_back(std::move(entry));
     if (!save()) {
         entries_.pop_back();
-        std::error_code cleanup;
         if (!media_existed) {
-            fs::remove(media, cleanup);
+            util::remove_quietly(media);
         }
         if (!root_existed) {
-            fs::remove(root, cleanup);
+            util::remove_quietly(root);
         }
         return not_saved();
     }

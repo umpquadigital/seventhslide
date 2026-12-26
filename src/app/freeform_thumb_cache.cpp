@@ -160,8 +160,7 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
     // they all are; after a failed tier, drop it so the next look re-renders.
     const auto stamp = stamp_path(media_dir, freeform_id);
     if (!ok) {
-        std::error_code ec;
-        std::filesystem::remove(stamp, ec);
+        util::remove_quietly(stamp);
         return false;
     }
     return util::write_cache_file(
@@ -190,11 +189,10 @@ void remove_freeform_thumbs(const std::filesystem::path& media_dir, std::int64_t
         return;
     }
     const std::lock_guard lock(g_write_mutex);
-    std::error_code ec;
     for (const int tier : k_media_thumb_tiers) {
-        std::filesystem::remove(freeform_thumb_path(media_dir, freeform_id, tier), ec);
+        util::remove_quietly(freeform_thumb_path(media_dir, freeform_id, tier));
     }
-    std::filesystem::remove(stamp_path(media_dir, freeform_id), ec);
+    util::remove_quietly(stamp_path(media_dir, freeform_id));
 }
 
 } // namespace seventhslide::app

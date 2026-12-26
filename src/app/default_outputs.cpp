@@ -14,7 +14,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 
 namespace seventhslide::app {
 
@@ -87,8 +86,7 @@ std::vector<model::OutputConfig> take_default_outputs(const QString& dir,
         }
     } catch (...) {
         for (const auto& path : written) {
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
+            util::remove_quietly(path);
         }
         throw;
     }

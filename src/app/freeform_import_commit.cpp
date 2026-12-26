@@ -35,6 +35,7 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_copy.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/unique_name.hpp>
@@ -108,7 +109,7 @@ bool stage_copies(Extracted& plan, const std::atomic<bool>& cancelled)
                 const auto copied = util::copy_file_chunked(
                     got.staged, copy, [&](std::uintmax_t) { return !cancelled.load(); });
                 if (copied != util::CopyOutcome::Copied) {
-                    remove_quietly(copy);
+                    util::remove_quietly(copy);
                     if (copied == util::CopyOutcome::Failed) {
                         plan.error = FreeformImportController::tr(
                             "A picture or video the file brings could not be copied for each item.");
@@ -230,7 +231,7 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
             }
         }
         if (here.same_as) {
-            remove_quietly(here.staged);
+            util::remove_quietly(here.staged);
             here.staged.clear();
         } else {
             taken.emplace(entry->size, n);
@@ -298,14 +299,13 @@ public:
     void undo()
     {
         for (const auto& file : adopted_) {
-            remove_quietly(file.path);
+            util::remove_quietly(file.path);
         }
         for (const auto& path : moved_) {
-            remove_quietly(path);
+            util::remove_quietly(path);
         }
         for (const auto& owner : owners_) {
-            std::error_code ec;
-            fs::remove(freeform::own_media_dir(plan_.media_root, owner), ec);  // when empty
+            util::remove_quietly(freeform::own_media_dir(plan_.media_root, owner));  // when empty
         }
     }
 

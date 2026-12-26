@@ -11,6 +11,7 @@
 
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/platform/tools.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -142,10 +143,7 @@ ConvertController::~ConvertController()
 {
     for (const auto& conversion : conversions_.entries()) {
         tools_.jobs().cancel(conversion->job_id);
-        if (!conversion->staged.empty()) {
-            std::error_code ec;
-            std::filesystem::remove(conversion->staged, ec);
-        }
+        util::remove_quietly(conversion->staged);
     }
 }
 
@@ -526,10 +524,7 @@ void ConvertController::finish(qint64 conversion_id,
     if (!done) {
         return;
     }
-    if (!done->staged.empty()) {
-        std::error_code ec;
-        std::filesystem::remove(done->staged, ec);
-    }
+    util::remove_quietly(done->staged);
     const auto request = std::find_if(requests_.begin(), requests_.end(),
                                       [&done](const Request& r) { return r.id == done->request_id; });
     if (request != requests_.end()) {

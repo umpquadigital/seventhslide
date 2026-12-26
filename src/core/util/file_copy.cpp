@@ -1,5 +1,7 @@
 #include "seventhslide/util/file_copy.hpp"
 
+#include "seventhslide/util/atomic_file.hpp"
+
 #include <cerrno>
 #include <cstdio>
 #include <memory>
@@ -160,8 +162,7 @@ CopyOutcome copy_file_chunked(const std::filesystem::path& from,
         }
     }
     if (outcome != CopyOutcome::Copied) {
-        std::error_code ec;
-        std::filesystem::remove(to, ec);
+        remove_quietly(to);
     }
     return outcome;
 }

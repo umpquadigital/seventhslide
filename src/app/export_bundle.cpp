@@ -413,8 +413,7 @@ public:
     ~StagedFiles()
     {
         for (const auto& path : paths_) {
-            std::error_code ec;
-            fs::remove(path, ec);
+            util::remove_quietly(path);
         }
     }
     /// ``path``, to be removed; a copy, as the list grows.

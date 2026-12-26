@@ -14,6 +14,7 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/unique_name.hpp>
 
 #include <QMetaObject>
@@ -30,7 +31,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-void remove_quietly(const fs::path& path)
+void remove_folder_quietly(const fs::path& path)
 {
     std::error_code ec;
     fs::remove_all(path, ec);
@@ -59,7 +60,7 @@ PowerPointController::~PowerPointController()
 {
     for (const auto& import : imports_.entries()) {
         tools_.jobs().cancel(import->job_id);
-        remove_quietly(import->staging);
+        remove_folder_quietly(import->staging);
     }
 }
 
@@ -132,7 +133,7 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
     auto spec = export_for_tests_ ? export_for_tests_(import->source, import->staging)
                                   : powerpoint::export_job(import->source, import->staging);
     if (!spec) {
-        remove_quietly(import->staging);
+        remove_folder_quietly(import->staging);
         return refuse(tr("PowerPoint is not installed on this computer."));
     }
     spec->progress = powerpoint::progress_of;
@@ -205,7 +206,7 @@ void PowerPointController::take_in(Import& import)
         tx.commit();
     } catch (const std::exception& ex) {
         for (const auto& file : placed) {
-            remove_quietly(file.path);
+            util::remove_quietly(file.path);
         }
         finish(id, report_entry_error("importSlides", ex));
         return;
@@ -227,7 +228,7 @@ void PowerPointController::finish(qint64 id, const QString& error, std::int64_t 
         return;
     }
     // Whatever PowerPoint left that the library did not take.
-    remove_quietly(done->staging);
+    remove_folder_quietly(done->staging);
     emit jobsChanged();
     emit importFinished(id, {{QStringLiteral("ok"), error.isEmpty()},
                              {QStringLiteral("error"), error},

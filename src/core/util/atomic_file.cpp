@@ -333,11 +333,9 @@ using detail::patiently;
             return temp_path;
         case detail::Fresh::Taken:
             continue;
-        case detail::Fresh::Failed: {
-            std::error_code ec;
-            std::filesystem::remove(*temp_path, ec);
+        case detail::Fresh::Failed:
+            remove_quietly(*temp_path);
             return std::nullopt;
-        }
         }
     }
     return std::nullopt;
@@ -353,8 +351,7 @@ using detail::patiently;
         return false;
     }
     if (!replace_file(*temp_path, path, sync)) {
-        std::error_code ec;
-        std::filesystem::remove(*temp_path, ec);
+        remove_quietly(*temp_path);
         return false;
     }
     return true;
@@ -372,8 +369,7 @@ using detail::patiently;
         return NewFile::Failed;
     }
     const auto placed = place_file(*temp_path, path, detail::Placement::Best);
-    std::error_code ec;
-    std::filesystem::remove(*temp_path, ec);  // gone already, unless it was not placed
+    remove_quietly(*temp_path);  // gone already, unless it was not placed
     return placed;
 }
 
@@ -449,6 +445,12 @@ bool move_file_durably(const std::filesystem::path& from, const std::filesystem:
 bool remove_file(const std::filesystem::path& path)
 {
     return remove_regular_file(path);
+}
+
+void remove_quietly(const std::filesystem::path& path)
+{
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
 }
 
 NewFile write_new_file_atomically(const std::filesystem::path& path, std::string_view contents, FileAccess access)

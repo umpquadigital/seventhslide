@@ -8,6 +8,7 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/update/signed_release.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QCoreApplication>
@@ -584,8 +585,7 @@ void AppUpdater::install()
 void AppUpdater::on_hashed(const Target& target, bool same)
 {
     if (!same) {
-        std::error_code ec;
-        std::filesystem::remove(target.path, ec);
+        util::remove_quietly(target.path);
         downloaded_.reset();
         report(false, tr("The downloaded file has changed since it was checked, so it "
                          "was not installed. Download it again."));
@@ -641,9 +641,8 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
         installed_version_ = downloaded_->version;
         const QString version = q(downloaded_->version.text());
         // Installed: the package is not needed again.
-        std::error_code ec;
-        std::filesystem::remove(downloaded_->path, ec);
-        std::filesystem::remove(log, ec);
+        util::remove_quietly(downloaded_->path);
+        util::remove_quietly(log);
         downloaded_.reset();
         report(true, tr("SeventhSlide %1 is installed. Restart SeventhSlide to use it.")
                          .arg(version));
