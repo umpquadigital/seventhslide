@@ -88,10 +88,14 @@ struct ThemeMutationResult {
     }
 };
 
-/// Append a new theme. Optional ``style_in`` is filtered; empty -> snapshot from ``oc``.
+/// Append a new theme. ``style_in`` is filtered. A text theme whose style has
+/// no elements gets the stock design on ``oc``'s canvas; a background theme
+/// with an empty style paints its defaults. ``tags_in``, unless null, are its
+/// tags, in place of a duplicate's.
 /// A text ``style_in``'s elements are in ``oc``'s canvas pixels (the designer
 /// edits on the output's canvas) and are stamped with that canvas.
-/// ``duplicate_from_id`` copies style and tags from an existing theme of the same kind.
+/// ``duplicate_from_id`` copies style and tags from an existing theme of the
+/// same kind; ``style_in`` is then not used.
 /// Always stamps ``created_at`` (ISO local ``yyyy-MM-ddTHH:mm:ss``).
 [[nodiscard]] ThemeMutationResult create_theme(model::OutputConfig& oc,
                                                ThemeKind kind,

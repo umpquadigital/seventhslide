@@ -203,11 +203,12 @@ void set_context_transition(nlohmann::json& style,
 /// ``k_default_follow_lines``.
 void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id = {});
 
-/// The same for a background theme.
+/// What a background theme's style says: the fill, the fade and whether a
+/// blank takes it.
 [[nodiscard]] ThemeBackground read_theme_background(const nlohmann::json& style);
 
 /**
- * The same resolve from style blobs the theme library already stores.
+ * ``resolve_theme`` from style blobs the theme library already stores.
  *
  * ``text_style`` is a text theme (behaviour keys + ``elements``).
  * ``bg_style`` is a background theme. Either may be empty.
