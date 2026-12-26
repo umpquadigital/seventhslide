@@ -371,6 +371,19 @@ TEST_CASE("A stored list of more stacks than a library has keeps the first of th
     CHECK(names.size() == stacks.size());
 }
 
+TEST_CASE("A stored stack with an id an earlier one has gets its own", "[model][stacks]")
+{
+    const auto stacks = normalize_stacks({{.id = "lobby", .name = "Lobby"},
+                                          {.id = " lobby ", .name = "Stage"},
+                                          {.id = "side", .name = "Side"}});
+    REQUIRE(stacks.size() == 3);
+    CHECK(stacks[0].id == "lobby");
+    CHECK_FALSE(stacks[1].id.empty());
+    CHECK(stacks[1].id != "lobby");
+    CHECK(stacks[1].name == "Stage");
+    CHECK(stacks[2].id == "side");
+}
+
 TEST_CASE("A stack past the most a library has is refused", "[model][stacks]")
 {
     std::vector<StackDef> stacks = normalize_stacks({});

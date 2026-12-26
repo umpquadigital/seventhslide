@@ -140,6 +140,16 @@ TEST_CASE("lyrics with angle brackets keep their text", "[model][rich_text]")
     REQUIRE(mixed[1] == span(" <3 you"));
 }
 
+TEST_CASE("a closing tag with nothing open changes nothing", "[model][rich_text]")
+{
+    const RichLine line = parse_inline_markup(
+        "</size></rise></gap></color></font></b></i></u></super>plain<size=80>small</size></size>after");
+    REQUIRE(line.size() == 3);
+    CHECK(line[0] == span("plain"));
+    CHECK(line[1] == span("small", TextStyle{.size_pct = 80}));
+    CHECK(line[2] == span("after"));
+}
+
 TEST_CASE("markup escaping is minimal and lossless", "[model][rich_text]")
 {
     // Only text that would read as a tag or an entity is escaped.

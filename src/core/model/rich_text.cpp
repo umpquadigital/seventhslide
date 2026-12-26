@@ -91,14 +91,14 @@ struct StyleState {
         s.bold = bold > 0;
         s.italic = italic > 0;
         s.underline = underline > 0;
-        s.size_pct = size_stack.empty() ? 100 : size_stack.back();
-        s.color = color_stack.empty() ? "" : color_stack.back();
-        s.font_family = font_stack.empty() ? "" : font_stack.back();
-        if (!gap_stack.empty() && gap_stack.back() >= 0) {
+        s.size_pct = size_stack.back();
+        s.color = color_stack.back();
+        s.font_family = font_stack.back();
+        if (gap_stack.back() >= 0) {
             s.margin_right_pct = gap_stack.back();
             s.margin_for_space = true;
         }
-        const int rise = rise_stack.empty() ? 0 : rise_stack.back();
+        const int rise = rise_stack.back();
         if (rise > 0) {
             s.baseline_rise_pct = rise;
         } else if (super > 0) {

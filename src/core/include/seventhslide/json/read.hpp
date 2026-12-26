@@ -33,9 +33,6 @@ namespace seventhslide::json {
 template <class Json>
 [[nodiscard]] Json* member(Json& j, std::string_view key)
 {
-    if (!j.is_object()) {
-        return nullptr;
-    }
     const auto it = j.find(key);
     return it == j.end() ? nullptr : &*it;
 }
