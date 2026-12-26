@@ -44,7 +44,7 @@ using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
-using seventhslide::test::drag_released_with;
+using seventhslide::test::drag_with;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::row_of;
@@ -212,8 +212,8 @@ TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with 
 
     // Shift, held at the drop (held from the press it picks a range), goes
     // straight live.
-    drag_released_with(w, centre_of(row_of(list, 3)),
-                       centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
+    drag_with(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))),
+              {}, k_shift);
     CHECK(showing(facade, lobby) == "Delta");
     ui.check_no_warnings();
 }
@@ -281,8 +281,8 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
     drag(w, centre_of(row_of(list, 1)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby, StackSide::Preview) == "Charlie");
-    drag_released_with(w, centre_of(row_of(list, 0)),
-                       centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
+    drag_with(w, centre_of(row_of(list, 0)), centre_of(tab_of(ui, QStringLiteral("Lobby"))),
+              {}, k_shift);
     CHECK(showing(facade, lobby) == "Bravo");
     CHECK(order() == std::vector{lib.items[1], lib.items[2], lib.items[0], lib.items[3]});
     ui.check_no_warnings();

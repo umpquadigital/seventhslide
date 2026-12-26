@@ -411,8 +411,9 @@ inline void wheel(QQuickWindow* window, QPointF at, int delta)
 }
 
 /// Press at ``from`` with ``press_modifiers`` held, move to ``to`` in steps
-/// as a hand would, release with ``release_modifiers`` held. As with click,
-/// both points are read off the window as it stands.
+/// as a hand would, release with ``release_modifiers`` held (held from the
+/// press, Shift would pick a range of rows instead of dragging one). As with
+/// click, both points are read off the window as it stands.
 inline void drag_with(QQuickWindow* window, QPoint from, QPoint to,
                       Qt::KeyboardModifiers press_modifiers,
                       Qt::KeyboardModifiers release_modifiers)
@@ -433,14 +434,6 @@ inline void drag(QQuickWindow* window, QPoint from, QPoint to,
                  Qt::KeyboardModifiers modifiers = {})
 {
     drag_with(window, from, to, modifiers, modifiers);
-}
-
-/// The same, with ``modifiers`` held only at the release: held from the
-/// press, Shift would pick a range of rows instead of dragging one.
-inline void drag_released_with(QQuickWindow* window, QPoint from, QPoint to,
-                               Qt::KeyboardModifiers modifiers)
-{
-    drag_with(window, from, to, {}, modifiers);
 }
 
 }  // namespace seventhslide::test
