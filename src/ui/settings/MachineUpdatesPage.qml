@@ -2,12 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Updates page of a signage machine's Edit window (MachineEditDialog):
-// SeventhSlide itself, as Settings' Updates & Tools has it. First the version
-// the machine runs, Check for updates (Check now, and when it last checked),
-// Update automatically, its release channel and when it may update; then,
-// apart from them, the newer release it found and has not installed, over its
-// notes. Its state and actions live on MachineUpdatesState.
+// The Updates page of a signage machine's Edit window (MachineEditDialog): the
+// machine's own SeventhSlide, set out as this computer's is in Settings' Updates &
+// Tools. See MachineUpdatesState.
 ScrollPage {
     id: page
 

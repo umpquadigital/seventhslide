@@ -5,14 +5,11 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import SeventhSlide
 
-// App-wide settings: CCLI, theme priority, Library tabs, libraries and
-// profiles, sync, signage machines, stacks, timers, the API and the web remote,
-// Bibles, fonts and the media tools, as pages in a WindowShell.
-//
-// Each tab's state and actions are its view-model (Settings*State); this file
-// is the sheet around them: the tabs, Save / Cancel for the fields that wait
-// for Save (General, Remote & API), and the pieces a view-model asks for that
-// draw above it - confirms, file choosers, drag ghosts.
+// App-wide settings. A tab's state and actions are its view-model
+// (Settings*State; Timers and Updates & Tools have none and work the session's
+// own); this file is the sheet around them: the tabs, Save / Cancel for the
+// fields that wait for Save (General, Remote & API), and the pieces a page asks
+// for that draw above it - confirms, file choosers, the drag ghost.
 ModalWindow {
     id: root
     discardName: "settingsDiscardConfirm"

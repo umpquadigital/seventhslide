@@ -4,13 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Outputs page of Settings, laid out as Bibles is: a dark well holding a table
-// of every output, Order, Icon, Name, Size and On, and over it arrows that
-// move the one picked up and down the list, then Settings, Delete and New. A
-// double click, or Settings, opens its Output Settings. An output switched
-// off, on this computer, keeps everything it has and is left out of the show;
-// its row fades. Adding, ordering, switching and deleting outputs are its state's
-// (SettingsOutputsState); changing one is the Output window's.
+// Outputs page of Settings: a table of every output. An output switched off, on
+// this computer, keeps everything it has and is left out of the show. See
+// SettingsOutputsState.
 Item {
     id: panel
 
@@ -36,7 +32,7 @@ Item {
                        + "output that is turned off keeps its settings until you turn it back on.")
         }
 
-        // Up and Down for the one picked, then Settings, Delete and New, over
+        // Up and Down for the one picked, then Edit, Delete and New, over
         // the well.
         RowLayout {
             Layout.fillWidth: true

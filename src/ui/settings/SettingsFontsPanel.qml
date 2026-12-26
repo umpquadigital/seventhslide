@@ -4,13 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Fonts page of Settings: one well split into the families and the faces of the
-// one picked, each drawn in itself. Over it, the search at the left, and at the
-// right the trash, for what is selected, and Add fonts. Families the library names
-// and has no font for lead the list, and say under their faces where they are
-// used; a double click on one of those opens it.
-// Its state and actions live on SettingsFontsState; the file chooser, confirm and
-// what files added came to are the dialog's.
+// Fonts page of Settings: the families, and the faces of the one picked, each face
+// drawn in itself. Families the library names and has no font for lead the list,
+// and say where they are used. See SettingsFontsState.
 Item {
     id: panel
 

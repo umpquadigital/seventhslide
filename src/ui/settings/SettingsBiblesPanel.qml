@@ -4,13 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Bibles page of Settings: one dark well holding a table of the translations,
-// Name, Abbreviation and On, sorted by a click on a column's header. Over it,
-// the search at the left and Delete and Import for the one picked at the
-// right. A double click on a name or abbreviation edits it in place; a row's
-// switch offers it for lookup or not (off, it stays imported). Its state and
-// actions live on SettingsBiblesState; the file chooser and confirm are the
-// dialog's.
+// Bibles page of Settings: a table of the translations. One switched off stays
+// imported and is not offered for lookup. See SettingsBiblesState.
 Item {
     id: panel
 
