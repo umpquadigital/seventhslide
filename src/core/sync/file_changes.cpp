@@ -55,6 +55,7 @@ ReplicatedState changes_of(const FileChanges& changes)
         bool touched = change.created || change.touched || !change.words.empty();
         for (const auto& [field, write] : change.fields) {
             touched = touched || !write.cut;
+            keeps_context = keeps_context || db::keeps_both(id.table, field);
             if (const auto* ref = db::column_reference(id.table, field); ref != nullptr && ref->owner) {
                 record.owners[field][machine] = {write.value, by};
                 keeps_context = true;

@@ -205,8 +205,9 @@ struct ReplicatedState {
     /// The greatest counter among them: a new file's is one more.
     std::int64_t greatest_counter = 0;
     /// What the writer of each file had when it wrote it, the file included:
-    /// only for a file with a create, an owner or a delete in it, as the rules
-    /// ask what no other file saw.
+    /// only for a file with a create, an owner or a delete in it, or a value
+    /// that may be kept beside another's (``db::keeps_both``). Of no other do
+    /// the rules or the copies (``sync/copies.hpp``) ask what it saw.
     std::map<FileId, FileCounts> contexts;
     /// For each writer, the most of each other computer's files that a file of
     /// its here was made with: what a snapshot vouches for.

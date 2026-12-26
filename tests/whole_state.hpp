@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/sync/replicated_state.hpp>
 #include <seventhslide/sync/state_rules.hpp>
 
@@ -44,6 +45,13 @@ inline void check_whole(const sync::ReplicatedState& state)
         }
         for (const auto& [deleted, number] : record.deleted_by) {
             CHECK(state.deletes.at(deleted).parts_here.at(number).records.contains(id));
+        }
+    }
+    for (const auto& [id, values] : state.values) {
+        for (const auto& [field, write] : values.fields) {
+            INFO(id.table << " " << id.key << " " << field);
+            CHECK(saw(state.absorbed, write.by.file));
+            CHECK((!db::keeps_both(id.table, field) || state.contexts.contains(write.by.file)));
         }
     }
     for (const auto& [id, deleted] : state.deletes) {

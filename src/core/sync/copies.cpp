@@ -7,8 +7,11 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <ranges>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::sync {
 
@@ -63,31 +66,43 @@ RecordChanges create_of(const RecordId& id, const json& document)
     return out;
 }
 
-/// The writes of ``computer`` that lost to one of ``files``, by record: the last
-/// of each.
-std::map<RecordId, WrittenBy> last_lost(const ShownState& before, const ShownState& after,
-                                        const std::vector<FileChanges>& files, const ThisComputer& computer)
+/// The fields and owners of ``id`` that ``state`` holds writes of.
+std::vector<std::string> written_in(const ReplicatedState& state, const RecordId& id)
 {
+    std::vector<std::string> out;
+    std::ranges::copy(state.records.at(id).owners | std::views::keys, std::back_inserter(out));
+    std::ranges::copy(state.values.at(id).fields | std::views::keys, std::back_inserter(out));
+    return out;
+}
+
+/// The writes of ``computer`` that lost to one in ``folded``, by record: the
+/// last of each.
+std::map<RecordId, WrittenBy> last_lost(const ShownState& before, const ShownState& after,
+                                        const ReplicatedState& folded, const ThisComputer& computer)
+{
+    // New here, and its writer did not know of ``mine``.
+    const auto beat = [&](const FieldWrite& now, const FieldWrite& mine) {
+        return !saw(before.state.absorbed, now.by.file)
+               && !saw(after.state.contexts.at(now.by.file), mine.by.file);
+    };
     std::map<RecordId, WrittenBy> out;
-    for (const auto& file : files) {
-        for (const auto& [id, change] : file.records) {
-            if (db::copy_name_field(id.table).empty() || !before.view.shows(id)) {
+    for (const auto& [id, record] : folded.records) {
+        if (!before.view.shows(id)) {
+            continue;
+        }
+        for (const auto& field : written_in(folded, id)) {
+            if (!db::keeps_both(id.table, field)) {
                 continue;
             }
-            for (const auto& [field, written] : change.fields) {
-                if (db::latest_wins(id.table, field)) {
-                    continue;
-                }
-                const auto* mine = write_read(before, id, field);
-                const auto* now = write_read(after, id, field);
-                if (mine == nullptr || !age_of(computer, mine->by.file.machine) || saw(file.seen, mine->by.file)
-                    || now == nullptr || now->by.file != file.file || same_value(id, field, now->value, mine->value)
-                    || deleted_since(before.state.records.at(id), mine->by, computer)) {
-                    continue;
-                }
-                auto& last = out.try_emplace(id, mine->by).first->second;
-                last = std::max(last, mine->by);
+            const auto* mine = write_read(before, id, field);
+            const auto* now = write_read(after, id, field);
+            if (mine == nullptr || !age_of(computer, mine->by.file.machine) || now == nullptr || !beat(*now, *mine)
+                || same_value(id, field, now->value, mine->value)
+                || deleted_since(before.state.records.at(id), mine->by, computer)) {
+                continue;
             }
+            auto& last = out.try_emplace(id, mine->by).first->second;
+            last = std::max(last, mine->by);
         }
     }
     return out;
@@ -96,11 +111,11 @@ std::map<RecordId, WrittenBy> last_lost(const ShownState& before, const ShownSta
 }  // namespace
 
 std::map<RecordId, RecordChanges> copies_of(const ShownState& before, const ShownState& after,
-                                            const std::vector<FileChanges>& files, const ThisComputer& computer,
+                                            const ReplicatedState& folded, const ThisComputer& computer,
                                             const std::map<std::string, json>& defaults)
 {
     std::map<RecordId, RecordChanges> out;
-    for (const auto& [id, lost] : last_lost(before, after, files, computer)) {
+    for (const auto& [id, lost] : last_lost(before, after, folded, computer)) {
         const RecordId copy{id.table, crypto::sha256_hex("copy " + id.table + " " + id.key + " "
                                                          + std::to_string(lost.counter) + " " + lost.file.machine)
                                           .substr(0, 32)};

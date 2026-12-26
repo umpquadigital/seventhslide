@@ -86,8 +86,8 @@ private:
     [[nodiscard]] std::optional<FileChanges> done_here(std::int64_t counter);
     [[nodiscard]] LeftRecords left_since(const std::vector<FileChanges>& own);
     void end_last(std::vector<FileChanges>& own);
-    /// Folds ``files`` into the state, and into ``folded``.
-    void fold(const std::vector<FileChanges>& files, ReplicatedState& folded);
+    /// Folds ``changes`` into the state, and into ``folded``.
+    void fold(const ReplicatedState& changes, ReplicatedState& folded);
     void fold_with_copies(const std::vector<FileChanges>& files, std::int64_t counter_read, ReplicatedState& folded);
     void keep_media(const ReplicatedState& folded);
 

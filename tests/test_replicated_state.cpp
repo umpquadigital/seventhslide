@@ -448,7 +448,12 @@ TEST_CASE("What a file's writer had is kept where a rule asks what it saw", "[sy
     };
     CHECK(contexts(k_song, {true, false, {}, {}}) == kept);
     CHECK(contexts(k_item, {false, false, {{"folder_id", {nullptr}}}, {}}) == kept);
-    CHECK(contexts(k_song, {false, true, {{"title", {"Hope"}}}, {}}).empty());
+    // A song's title is kept beside another's; its capo is not, nor is a name
+    // of a folder.
+    CHECK(contexts(k_song, {false, false, {{"title", {"Hope"}}}, {}}) == kept);
+    CHECK(contexts(k_song, {false, false, {{"capo", {2}}}, {}}).empty());
+    CHECK(contexts(k_folder, {false, false, {{"name", {"Easter"}}}, {}}).empty());
+    CHECK(contexts(k_song, {false, true, {}, {}}).empty());
 
     auto deletes = file("ada", 7, 9, seen);
     deletes.deleted = {deletes.file, seen, 1, 1, {{k_song, {}}}};

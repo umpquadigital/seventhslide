@@ -1113,6 +1113,24 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
         CHECK(others_in(zoe.db, song('1')).size() == 2);
         CHECK(zoe.stored.back().file == sync::FileId{"zoe2", 1});
     }
+    SECTION("and so does work of hers that beats it, sent under the id she had before")
+    {
+        zoe.who.machines = {"zoe", "zoe2"};
+        zoe.write(song('1'), {{"lyrics", "Zoe's"}});
+        zoe.sync();
+        FileChanges earlier;
+        earlier.file = {"zoe", 1};
+        earlier.last = 1;
+        earlier.counter = 90;
+        earlier.seen = {{"ada", 1}};
+        earlier.records[song('1')].fields["lyrics"] = {"Zoe's, before"};
+        zoe.sync({earlier});
+        CHECK(zoe.row(song('1'))->at("lyrics") == "Zoe's, before");
+        const auto copies = others_in(zoe.db, song('1'));
+        REQUIRE(copies.size() == 1);
+        CHECK(zoe.row({"songs", *copies.begin()})->at("lyrics") == "Zoe's");
+        return;
+    }
     zoe.check({&ada});
 }
 
@@ -1207,6 +1225,96 @@ TEST_CASE("What loses to others' files at once is in one copy, and at two syncs 
     }
     CHECK(zoe.row(song('1'))->at("title") == "Grace (Choir)");
     CHECK(zoe.row(song('1'))->at("lyrics") == "V2");
+}
+
+TEST_CASE("Work that a snapshot's writes beat is copied as if their files beat it", "[sync][copies]")
+{
+    auto db = test::memory_library();
+    db::RecordRows rows(db);
+    const std::map<std::string, json> defaults{{"songs", rows.defaults("songs")},
+                                               {"freeform_items", rows.defaults("freeform_items")}};
+    // What ``mine`` makes as ``folded`` comes in: files' changes, or a
+    // snapshot's state.
+    const auto copies = [&](const Computer& mine, const sync::ReplicatedState& folded) {
+        auto after = mine.state();
+        join(after, folded);
+        const auto view = view_of(after);
+        return copies_of({mine.state(), mine.view()}, {after, view}, folded,
+                         {.machines = {mine.machine()}, .name = "Ada's laptop"}, defaults);
+    };
+    Computer ada("ada");
+    Computer zoe("zoe");
+    ada.create(folder('a'), {{"name", "A"}});
+    ada.create(folder('b'), {{"name", "B"}});
+    ada.create(folder('c'), {{"name", "C"}});
+    ada.create(document('1'), {{"folder_id", uid('a')}, {"name", "Notes"}});
+    ada.create(song('1'), {{"title", "Hope"}, {"lyrics", "One"}});
+    ada.send();
+    zoe.take(ada);
+
+    SECTION("a song")
+    {
+        ada.write(song('1'), "lyrics", "Ada's");
+        ada.send();
+        SECTION("changed by both")
+        {
+            zoe.write(song('1'), "lyrics", "Zoe's");
+            zoe.send();
+            const auto by_file = copies(ada, changes_of(zoe.sent().back().front()));
+            REQUIRE(by_file.size() == 1);
+            CHECK(by_file.begin()->second.fields.at("lyrics").value == "Ada's");
+            CHECK(copies(ada, zoe.state()) == by_file);
+            // What is read is here, and is not hers.
+            ada.take(zoe);
+            zoe.write(song('1'), "copyright", "Zoe's");
+            zoe.send();
+            CHECK(copies(ada, zoe.state()).empty());
+        }
+        SECTION("changed by one who knew")
+        {
+            zoe.take(ada);
+            zoe.write(song('1'), "lyrics", "Zoe's");
+            zoe.send();
+            CHECK(copies(ada, changes_of(zoe.sent().back().front())).empty());
+            CHECK(copies(ada, zoe.state()).empty());
+        }
+    }
+    SECTION("a document moved by both")
+    {
+        ada.write(document('1'), "folder_id", uid('b'));
+        ada.send();
+        zoe.write(document('1'), "folder_id", uid('c'));
+        zoe.send();
+        const auto by_file = copies(ada, changes_of(zoe.sent().back().front()));
+        REQUIRE(by_file.size() == 1);
+        CHECK(by_file.begin()->second.fields.at("folder_id").value == uid('b'));
+        CHECK(copies(ada, zoe.state()) == by_file);
+    }
+    SECTION("a document whose folder comes back reads a move that was here")
+    {
+        ada.write(document('1'), "folder_id", uid('b'));
+        ada.send();
+        zoe.write(document('1'), "folder_id", uid('c'));
+        zoe.send();
+        Computer ben("ben");
+        ben.take(ada, 1);
+        ben.take(zoe);
+        ben.remove({folder('c')});
+        ben.send();
+        auto both = changes_of(zoe.sent().back().front());
+        join(both, changes_of(ben.sent().back().front()));
+        CHECK(copies(ada, both).empty());
+        ada.take(zoe);
+        ada.take(ben);
+        REQUIRE(ada.view().records.at(document('1')).owners.at("folder_id") == uid('b'));
+
+        zoe.write(folder('c'), "name", "C, renamed");
+        zoe.send();
+        CHECK(copies(ada, changes_of(zoe.sent().back().front())).empty());
+        CHECK(copies(ada, zoe.state()).empty());
+        ada.take(zoe);
+        CHECK(ada.view().records.at(document('1')).owners.at("folder_id") == uid('c'));
+    }
 }
 
 TEST_CASE("A copy whose commit failed is made once", "[db][sync][copies]")
