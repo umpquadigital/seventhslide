@@ -1,5 +1,3 @@
-// A schedule's times (see the header).
-
 #include "signage_time.hpp"
 
 #include <seventhslide/signage/schedule.hpp>

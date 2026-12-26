@@ -1,5 +1,3 @@
-// The library's Bibles (see the header).
-
 #include "bible_library_controller.hpp"
 
 #include "bible_reference.hpp"

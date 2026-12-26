@@ -1,5 +1,3 @@
-// Where the media tools are and which versions; see tools_controller.hpp.
-
 #include "tools_controller.hpp"
 
 #include <seventhslide/util/strings.hpp>

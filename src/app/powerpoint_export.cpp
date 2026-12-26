@@ -1,6 +1,3 @@
-// A presentation's slides as pictures, by the PowerPoint installed here; see
-// powerpoint_export.hpp.
-
 #include "powerpoint_export.hpp"
 
 #include <seventhslide/util/numbers.hpp>

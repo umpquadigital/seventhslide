@@ -1,5 +1,3 @@
-// The rows of a signage program's schedule (see the header).
-
 #include "signage_entry_rows.hpp"
 
 #include "refusals.hpp"

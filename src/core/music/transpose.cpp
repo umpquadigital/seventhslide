@@ -1,5 +1,3 @@
-// Moving chords; see seventhslide/music/transpose.hpp.
-
 #include "seventhslide/music/transpose.hpp"
 
 #include <cstdlib>

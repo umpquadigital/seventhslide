@@ -1,8 +1,3 @@
-// The Freeform document library.
-//
-// Owns the stored items, their folder tree and the browser model, and stores
-// the documents the Freeform editor opens (see the header).
-
 #include "freeform_library_controller.hpp"
 
 

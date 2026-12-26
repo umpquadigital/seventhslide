@@ -1,5 +1,3 @@
-// Convert: library files re-encoded by ffmpeg; see convert_controller.hpp.
-
 #include "convert_controller.hpp"
 
 #include "refusals.hpp"

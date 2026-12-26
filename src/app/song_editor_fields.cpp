@@ -1,5 +1,3 @@
-// A song as the song editor reads and writes it (see the header).
-
 #include "song_editor_fields.hpp"
 
 #include "qvariant_json.hpp"

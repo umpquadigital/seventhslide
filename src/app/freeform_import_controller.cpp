@@ -1,5 +1,3 @@
-// Import of Freeform files and service packages (see the header).
-
 #include "freeform_import_controller.hpp"
 
 #include "freeform_import_internal.hpp"

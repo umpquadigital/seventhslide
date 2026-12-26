@@ -1,5 +1,3 @@
-// A signage machine's own updates; see updater.hpp.
-
 #include "seventhslide/machine/updater.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>

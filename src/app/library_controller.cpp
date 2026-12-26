@@ -1,5 +1,3 @@
-// The song and service library (see the header).
-
 #include "library_controller.hpp"
 
 #include "bible_library_controller.hpp"

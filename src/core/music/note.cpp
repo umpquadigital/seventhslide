@@ -1,5 +1,3 @@
-// Notes and their spellings; see seventhslide/music/note.hpp.
-
 #include "seventhslide/music/note.hpp"
 
 #include <algorithm>

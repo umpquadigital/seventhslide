@@ -1,5 +1,3 @@
-// The key a song is played in; see seventhslide/layout/song_key.hpp.
-
 #include "seventhslide/layout/song_key.hpp"
 
 #include "seventhslide/layout/chords.hpp"

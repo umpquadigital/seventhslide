@@ -1,5 +1,3 @@
-// The rows of a service in the library (see the header).
-
 #include "service_rows.hpp"
 
 #include <seventhslide/db/record_uids.hpp>

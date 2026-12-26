@@ -1,5 +1,3 @@
-// The operator's previews of the outputs (see the header).
-
 #include "output_preview_controller.hpp"
 
 #include "playback_controller.hpp"

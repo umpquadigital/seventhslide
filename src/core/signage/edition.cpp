@@ -1,5 +1,3 @@
-// An edition: made from the library, and read back (see the header).
-
 #include "seventhslide/signage/edition.hpp"
 
 #include "seventhslide/crypto/sha256.hpp"

@@ -1,5 +1,3 @@
-// SlideCuesSession: see slide_edit_session.hpp.
-
 #include "slide_edit_session.hpp"
 
 #include "freeform_editor_models.hpp"
