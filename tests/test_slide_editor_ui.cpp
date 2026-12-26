@@ -2509,6 +2509,74 @@ TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slid
     CHECK(w.edit()->cues()->index() == before_last);
 }
 
+// Rows of two heights, scrolled far: the list guesses where the rows it has not
+// made are, so its first row is no longer at 0.
+TEST_CASE("The sorter stays where it is scrolled, and knows the nearest cue", "[ui][slide-editor][sorter]")
+{
+    EditorWindow w;
+    QQuickWindow* quick = nullptr;
+    QQuickItem* pane = nullptr;
+    QQuickItem* sorter = nullptr;
+    // ``cues`` under the slides they are given.
+    const auto open = [&](const std::vector<int>& slides) {
+        w.open_document(seventhslide::test::linked_doc(std::vector<std::string>(slides.size(), "Words"), slides));
+        quick = w.exposed();
+        pane = w.item("slideSorter");
+        sorter = seventhslide::test::list_view_of(pane, w.edit()->slides()->list());
+        REQUIRE(sorter != nullptr);
+    };
+    const auto show_row = [&](int row) {
+        seventhslide::test::laid_out(quick);
+        REQUIRE(QMetaObject::invokeMethod(sorter, "positionViewAtIndex", Q_ARG(int, row), Q_ARG(int, 1)));
+        return seventhslide::test::row_of(sorter, row);
+    };
+    const auto number = [&](const char* name) { return sorter->property(name).toDouble(); };
+
+    SECTION("a drop leaves the rows where they were")
+    {
+        // A cue, 40 slides, then two slides of 45 cues: each cue's row is before
+        // its slide's.
+        std::vector<int> slides(91, 40);
+        slides.front() = 0;
+        std::fill(slides.begin() + 46, slides.end(), 41);
+        open(slides);
+        REQUIRE(number("count") == 133);
+        QQuickItem* slide = show_row(86);
+        REQUIRE(slide->property("kind").toString() == QStringLiteral("slide"));
+        REQUIRE(number("contentY") > number("contentHeight") - sorter->height());
+        const auto place = [&] { return seventhslide::test::row_of(sorter, 84)->y() - number("contentY"); };
+        const double before = place();
+        const QPoint from = seventhslide::test::centre_of(slide);
+        const QPoint to = seventhslide::test::centre_of(seventhslide::test::row_of(sorter, 89));
+        QTest::mousePress(quick, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 4; ++i) {
+            QTest::mouseMove(quick, from + (to - from) * i / 4);
+        }
+        QTest::mouseRelease(quick, Qt::LeftButton, {}, to);
+        seventhslide::test::laid_out(quick);
+        REQUIRE(seventhslide::test::row_of(sorter, 86)->property("cueIndex").toInt() == 46);
+        CHECK(std::abs(place() - before) <= 1);
+    }
+    SECTION("the nearest cue, though no row made is one")
+    {
+        // 40 cues, their slide, 40 slides with none, then a cue and its slide.
+        std::vector<int> slides(41, 0);
+        slides.back() = 41;
+        open(slides);
+        REQUIRE(number("count") == 83);
+        const auto nearest = [&](int row) {
+            QQuickItem* slide = show_row(row);
+            REQUIRE(slide->property("kind").toString() == QStringLiteral("slide"));
+            return call(pane, "sorterLastCueAt", slide->y() + slide->height() / 2).toInt();
+        };
+        CHECK(nearest(57) == 39);
+        CHECK(nearest(65) == 40);
+        show_row(82);
+        CHECK(nearest(57) == 39);
+        CHECK(nearest(65) == 40);
+    }
+}
+
 // The pointer finds the boxes the stage draws: a click on one picks it, in a
 // deck just made and in one opened from the library.
 TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")

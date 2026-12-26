@@ -713,21 +713,16 @@ QtObject {
         state.cueInlineRenameIndex = -1
         state.cueInlineRenameDraft = ""
     }
-    /// Move slide ``from`` to sit after cue ``lastCue``. True when the move
-    /// was made (or refused, with the reason reported).
+    /// Move slide ``from`` to sit after cue ``lastCue``.
     function placeSlideThumb(from, lastCue) {
-        if (from < 0 || lastCue < 0)
-            return false
-        state.report(state.edit.slides.placeThumb(from, lastCue))
-        return true
+        if (from >= 0 && lastCue >= 0)
+            state.report(state.edit.slides.placeThumb(from, lastCue))
     }
     function reorderSlide(from, insertBefore) {
         const n = state.edit.slides.count
         const to = Reorder.landing(from, Math.max(0, Math.min(n, insertBefore)), n)
-        if (to < 0)
-            return false
-        state.report(state.edit.slides.reorder(from, to))
-        return true
+        if (to >= 0)
+            state.report(state.edit.slides.reorder(from, to))
     }
 
     // ---- a theme ---------------------------------------------------------
