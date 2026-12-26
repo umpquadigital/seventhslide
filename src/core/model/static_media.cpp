@@ -5,9 +5,6 @@ namespace seventhslide::model {
 std::optional<std::string> static_media_url(std::string_view subdir,
                                             std::string_view filename)
 {
-    if (subdir.empty()) {
-        return std::nullopt;
-    }
     const auto name = media_basename(filename);
     if (name.empty() || name == "." || name == "..") {
         return std::nullopt;

@@ -122,7 +122,6 @@ TEST_CASE("static_media_url builds /static paths", "[model]")
     REQUIRE(static_media_url("images", "dir/a.png") == std::string("/static/images/a.png"));
     REQUIRE_FALSE(static_media_url("images", "").has_value());
     REQUIRE_FALSE(static_media_url("images", "..").has_value());
-    REQUIRE_FALSE(static_media_url("", "a.png").has_value());
     // Stored names may use either separator.
     REQUIRE(static_media_url("images", "C:\\media\\b.png") == std::string("/static/images/b.png"));
     REQUIRE_FALSE(static_media_url("images", "dir/").has_value());

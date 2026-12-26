@@ -89,9 +89,6 @@ QImage to_image(const AVFrame& frame, AVRational sample_aspect, int max_edge)
 
 QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
 {
-    if (path.empty() || max_edge <= 0) {
-        return {};
-    }
     audio::quiet_ffmpeg();
 
     AVFormatContext* opened = nullptr;
