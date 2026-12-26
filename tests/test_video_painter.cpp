@@ -31,11 +31,10 @@ namespace {
 SceneFrame make_video_frame()
 {
     auto frame = plain_frame(SceneMode::Video, 200, 100);
-    SceneVideoMedia media;
-    media.source = "content 1";
-    media.url = "/static/videos/clip.mp4";
-    media.area = {.enabled = true, .x = 0, .y = 0, .width = 100, .height = 100};
-    frame.video = media;
+    frame.video = SceneVideoMedia{
+        .source = "content 1",
+        .url = "/static/videos/clip.mp4",
+        .area = {.enabled = true, .x = 0, .y = 0, .width = 100, .height = 100}};
     return frame;
 }
 

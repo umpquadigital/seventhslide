@@ -220,8 +220,7 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
         pres.outgoing = &before;
         pres.content_progress = 0.5;
         CHECK(layered(pres, res));
-        seventhslide::scene::SceneBackground color;
-        color.type = BackgroundType::Color;
+        const seventhslide::scene::SceneBackground color{.type = BackgroundType::Color};
         pres.outgoing = nullptr;
         pres.background_outgoing = &color;
         CHECK_FALSE(layered(pres, res));
