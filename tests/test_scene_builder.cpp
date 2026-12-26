@@ -1489,6 +1489,13 @@ TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene]
           == indicator_line({{"V1", false}, {"V2", false}, {"V3", true}, {"V3", false}, {"V4", false}}));
     CHECK(indicator_on(again)
           == indicator_line({{"V1", false}, {"V2", false}, {"V3", false}, {"V3", true}, {"V4", false}}));
+
+    // The slide's first line is marked, not a title after it on the slide.
+    auto opened = rt;
+    opened.verse_codes = {"i1", "t1", "v3", "v3", "v4"};
+    std::ranges::replace(opened.line_to_slide, slide_of_section(1), slide_of_section(0));
+    CHECK(first_line_on(build_scene_frame({opened, SceneMode::Song, 1920, 1080, 0, {}}), "te_indicator")
+          == indicator_line({{"I1", true}, {"T1", false}, {"V3", false}, {"V3", false}, {"V4", false}}));
 }
 
 TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[scene][indicator][freeform]")

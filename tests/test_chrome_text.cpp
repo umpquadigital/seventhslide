@@ -19,9 +19,9 @@
 using seventhslide::model::Song;
 using seventhslide::model::BiblePassage;
 using seventhslide::scene::bible_ref_token_values;
-using seventhslide::scene::build_indicator_items;
 using seventhslide::scene::format_wall_clock_hms;
 using seventhslide::scene::SceneExtras;
+using seventhslide::test::order_indicator;
 using seventhslide::test::song_extras;
 using seventhslide::build::OutputRuntime;
 using seventhslide::theme::ElementContext;
@@ -159,11 +159,11 @@ TEST_CASE("indicator shows a verse played twice running twice", "[scene][indicat
     rt.verse_indices = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
     rt.line_to_slide = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
 
-    const auto first = build_indicator_items(rt, 2);
+    const auto first = order_indicator(rt, 2);
     REQUIRE(labels_of(first) == std::vector<std::string>{"V1", "V2", "V3", "V3", "V4"});
     REQUIRE(active_of(first) == std::vector<int>{2});
 
-    const auto again = build_indicator_items(rt, 3);
+    const auto again = order_indicator(rt, 3);
     REQUIRE(labels_of(again) == labels_of(first));
     REQUIRE(active_of(again) == std::vector<int>{3});
 }
@@ -173,10 +173,10 @@ TEST_CASE("indicator marks the active section", "[scene][indicator]")
     OutputRuntime rt{.line_to_slide = {0, 0, 1, 2}, .verse_codes = {"v1", "c1", "b1"},
                      .verse_indices = {0, 0, 1, 2}};
 
-    const auto items0 = build_indicator_items(rt, 0);
+    const auto items0 = order_indicator(rt, 0);
     REQUIRE(labels_of(items0) == std::vector<std::string>{"V1", "C1", "B1"});
     REQUIRE(active_of(items0) == std::vector<int>{0});
-    REQUIRE(active_of(build_indicator_items(rt, 1)) == std::vector<int>{1});
+    REQUIRE(active_of(order_indicator(rt, 1)) == std::vector<int>{1});
 }
 
 TEST_CASE("indicator skips empty verse codes", "[scene]")
@@ -184,7 +184,7 @@ TEST_CASE("indicator skips empty verse codes", "[scene]")
     OutputRuntime rt{.line_to_slide = {0, 0, 0, 1}, .verse_codes = {"v1", "", "", "c1"},
                      .verse_indices = {0, 1, 2, 3}};
 
-    const auto items = build_indicator_items(rt, 0);
+    const auto items = order_indicator(rt, 0);
     REQUIRE(labels_of(items) == std::vector<std::string>{"V1", "C1"});
     REQUIRE(active_of(items) == std::vector<int>{0});
 }
@@ -210,11 +210,6 @@ TEST_CASE("resolve_indicator_items follows the current line to its section", "[s
 TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]")
 {
     using seventhslide::scene::resolve_indicator_items;
-    using seventhslide::scene::slide_number_indicator;
-
-    const auto numbered = slide_number_indicator(4, 10);
-    REQUIRE(labels_of(numbered) == std::vector<std::string>{"5/10"});
-    REQUIRE(active_of(numbered) == std::vector<int>{0});
 
     const std::vector<std::string> codes{"v1", "", "c1"};
     const std::vector<int> sections{0, 1, 2};
@@ -234,6 +229,7 @@ TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]"
 
     const auto simple = resolve_indicator_items({}, -1, 2, 8);
     REQUIRE(labels_of(simple) == std::vector<std::string>{"3/8"});
+    REQUIRE(active_of(simple) == std::vector<int>{0});
 }
 
 TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
@@ -382,7 +378,7 @@ TEST_CASE("format_wall_clock_hms formats 12 and 24 hour clocks", "[scene]")
 TEST_CASE("indicator labels Bible verses by number, with the chapter where it changes", "[scene][indicator][bible]")
 {
     const std::vector<std::string> codes{"3:35", "3:36", "4:1", "4:2"};
-    const auto items = seventhslide::scene::build_indicator_items_from_sections(codes, 1);
+    const auto items = seventhslide::scene::build_indicator_items(codes, 1);
     REQUIRE(labels_of(items) == std::vector<std::string>{"35", "36", "4:1", "2"});
     REQUIRE(active_of(items) == std::vector<int>{1});
 }

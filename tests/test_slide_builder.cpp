@@ -494,7 +494,7 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
     REQUIRE(rt.verse_indices == std::vector<int>{0, 1});
     REQUIRE(rt.slide_count() == 2);
 
-    const auto items = seventhslide::scene::build_indicator_items(rt, 1);
+    const auto items = seventhslide::test::order_indicator(rt, 1);
     REQUIRE(items.size() == 2);
     CHECK(items[0].label == "V3");
     CHECK_FALSE(items[0].active);

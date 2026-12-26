@@ -1293,9 +1293,12 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         if (req.mode == SceneMode::Song) {
             indicators = [&rt, numbered,
                           slide = frame.slide_index](const freeform::IndicatorLook& look) {
-                // The song's whole order shows on every slide, with a verse or not.
+                // The song's whole order shows on every slide, with a verse or
+                // not. Active is the section of the slide's first line.
                 if (look.shows == freeform::IndicatorShows::All) {
-                    return build_indicator_items(rt, slide, look.label);
+                    return build_indicator_items(
+                        rt.verse_codes, section_at_line(sections_of(rt), -1, slide).current,
+                        look.label);
                 }
                 return indicator_items(rt.verse_codes, section_on_slide(sections_of(rt), slide),
                                        look, numbered.index, numbered.count);

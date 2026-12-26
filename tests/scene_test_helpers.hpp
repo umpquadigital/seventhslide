@@ -17,6 +17,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
@@ -109,6 +110,17 @@ inline constexpr const char* k_sample_song_lyrics =
     const auto* so = object(frame, id);
     return so != nullptr && so->text && !so->text->lines.empty() ? so->text->lines[0]
                                                                  : model::RichLine{};
+}
+
+/// ``rt``'s whole play order as a song's indicator shows it on ``slide``.
+[[nodiscard]] inline std::vector<scene::IndicatorItem> order_indicator(
+    const build::OutputRuntime& rt, int slide)
+{
+    const auto at = scene::section_at_line({.codes = rt.verse_codes,
+                                            .line_section = rt.verse_indices,
+                                            .line_to_slide = rt.line_to_slide},
+                                           -1, slide);
+    return scene::build_indicator_items(rt.verse_codes, at.current);
 }
 
 /// What a frame showing ``song`` is told of it.
