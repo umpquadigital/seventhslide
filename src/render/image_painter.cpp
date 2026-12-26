@@ -457,62 +457,6 @@ void paint_one_build(QPainter& painter,
     painter.restore();
 }
 
-/// One object through a change ``progress`` of the way along: ``out`` as
-/// the outgoing frame has it, ``in`` as the incoming does, either null where
-/// that frame has none. Each side's context carries its own video clock. An
-/// object both have changes by the incoming one's transition, one leaving by
-/// its own or else ``fallback``; one that builds plays its build.
-void paint_object_change(QPainter& painter,
-                         const scene::SceneObject* out,
-                         const PaintContext& out_ctx,
-                         const scene::SceneObject* in,
-                         const PaintContext& in_ctx,
-                         const QSizeF& canvas,
-                         double progress,
-                         const model::Transition& fallback,
-                         double elapsed_ms)
-{
-    // One that went by an exit is already gone.
-    if (out != nullptr && out->exits()) {
-        out = nullptr;
-    }
-    // An object that builds in this change plays its build, whatever the
-    // slide's transition does.
-    if (in != nullptr && !in->builds.empty()) {
-        paint_one_build(painter, *in, canvas, elapsed_ms, in_ctx);
-        return;
-    }
-    // The incoming slide decides: an object it has changes by its own; one
-    // leaving by its own fade, else by the slide's.
-    const model::Transition spec =
-        in ? in->transition : (out && out->transition.plays() ? out->transition : fallback);
-    if (!spec.plays()) {
-        if (in) {
-            paint_one_scene_object(painter, *in, in_ctx);
-        }
-        return;
-    }
-    if (out && in && object_visual_equal(*out, *in)) {
-        paint_one_scene_object(painter, *in, in_ctx);
-        return;
-    }
-    // An object fades where it is; a slide that moves carries its objects
-    // with it (the compositor's).
-    const auto blend = model::still_blend_at(spec.type, progress);
-    if (out && blend.outgoing > 0.0) {
-        painter.save();
-        painter.setOpacity(painter.opacity() * blend.outgoing);
-        paint_one_scene_object(painter, *out, out_ctx);
-        painter.restore();
-    }
-    if (in) {
-        painter.save();
-        painter.setOpacity(painter.opacity() * blend.incoming);
-        paint_one_scene_object(painter, *in, in_ctx);
-        painter.restore();
-    }
-}
-
 }  // namespace
 
 void paint_scene_object(QPainter& painter,
@@ -539,7 +483,6 @@ void paint_object_step(QPainter& painter,
                        const scene::SceneFrame& incoming,
                        const PaintContext& in_ctx,
                        double progress,
-                       const model::Transition& fallback,
                        double elapsed_ms)
 {
     const auto* out = step.side == scene::PaintSide::Incoming
@@ -550,11 +493,47 @@ void paint_object_step(QPainter& painter,
     const auto* in =
         step.side == scene::PaintSide::Outgoing ? nullptr : &incoming.objects[step.index];
     const QRectF canvas(0, 0, incoming.canvas_width, incoming.canvas_height);
-    painter.save();
     painter.setClipRect(canvas, Qt::IntersectClip);
-    paint_object_change(painter, out, out_ctx, in, in_ctx, canvas.size(), progress, fallback,
-                        elapsed_ms);
-    painter.restore();
+    // One that went by an exit is already gone.
+    if (out != nullptr && out->exits()) {
+        out = nullptr;
+    }
+    // An object that builds in this change plays its build, whatever the
+    // slide's transition does.
+    if (in != nullptr && !in->builds.empty()) {
+        paint_one_build(painter, *in, canvas.size(), elapsed_ms, in_ctx);
+        return;
+    }
+    // The incoming slide decides: an object it has changes by its own; one
+    // leaving by its own fade, else by the slide's.
+    const model::Transition spec = in ? in->transition
+                                      : (out && out->transition.plays() ? out->transition
+                                                                        : incoming.content_transition);
+    if (!spec.plays()) {
+        if (in) {
+            paint_one_scene_object(painter, *in, in_ctx);
+        }
+        return;
+    }
+    if (out && in && object_visual_equal(*out, *in)) {
+        paint_one_scene_object(painter, *in, in_ctx);
+        return;
+    }
+    // An object fades where it is; a slide that moves carries its objects
+    // with it (the compositor's).
+    const auto blend = model::still_blend_at(spec.type, progress);
+    if (out && blend.outgoing > 0.0) {
+        painter.save();
+        painter.setOpacity(painter.opacity() * blend.outgoing);
+        paint_one_scene_object(painter, *out, out_ctx);
+        painter.restore();
+    }
+    if (in) {
+        painter.save();
+        painter.setOpacity(painter.opacity() * blend.incoming);
+        paint_one_scene_object(painter, *in, in_ctx);
+        painter.restore();
+    }
 }
 
 void paint_scene_objects(QPainter& painter,
