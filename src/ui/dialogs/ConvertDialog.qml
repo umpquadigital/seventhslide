@@ -4,14 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Convert: the choices for re-encoding library files of one kind - a video's
-// size (a preset, or an exact one that keeps its shape), format, quality and
-// frame rate; an audio file's format and bit rate; an image's format and
-// size. A video can become sound alone, which goes to Audio. Advanced holds
-// the codecs, and a sound's sample rate and channels; it offers only what the
-// format can hold. Formats and codecs the ffmpeg found has no encoder for
-// (``missingEncoders``) are left out. Then the new file's name, and whether
-// it replaces the original once it is done.
+// Convert: the choices for re-encoding library files of one kind. A video can
+// become sound alone, which goes to Audio. Formats and codecs the ffmpeg found
+// has no encoder for (``missingEncoders``) are left out.
 //
 // ``openFor`` opens it on the files picked; ``probe`` arrives when ffprobe
 // has read the first of them (``probing`` until then). Convert waits for that

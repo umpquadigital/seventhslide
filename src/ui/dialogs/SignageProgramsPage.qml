@@ -4,18 +4,11 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Signage page of Configure Programs: the library's signage programs in a
-// dark well, in the order they were made, each with a thumbnail of its first
-// slide, how many items its schedule holds, its time zone, and a check when a
-// machine was last sent it (In use). Over the well, the search, then
-// Settings, Duplicate, Delete, Send and New for the one picked: Settings (and
-// New, for the program it makes) opens Program Settings on it, over this
-// window; Send drops down the library's signage machines, and the one picked
-// opens Send (SendProgramDialog) on it. Double-click a program (or Open, or Enter) to open it: it becomes
-// the show this window's owner works, while the library plays on. On a
-// library this computer only views, programs are listed and opened, and
-// nothing about them changes. The machines themselves, and their
-// destinations, are in Settings › Signage.
+// The Signage page of Configure Programs: the library's signage programs, in the
+// order they were made. Opening one makes it the show this window's owner works,
+// while the library plays on. On a library this computer only views, programs are
+// listed and opened, and nothing about them changes. The machines themselves, and
+// their destinations, are in Settings › Signage.
 ColumnLayout {
     id: page
     spacing: 14

@@ -5,17 +5,8 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Configure Programs: the library's services (Services) and its signage
-// programs (Signage, SignageProgramsPage), each a page of the rail.
-//
-// Services: a table of the services in a dark well, as Settings' Bibles are,
-// each with a thumbnail of its first slide, by date (newest first) or by
-// name: click a column's name to sort by it, again to turn it round. Over the
-// well the search, its tag button opening the tags in use (TagFilterMenu; as
-// many picked as wanted: the services with every one), Settings and Delete
-// for the one picked, Import and New. Settings (and New, for the service it
-// makes) opens Service Settings on it, over this window. Double-click a
-// service (or Open, or Enter) to load it. What it shows and does is
-// ServicesState; this is the window around it.
+// programs (Signage, SignageProgramsPage), each a page of the rail. What
+// Services shows and does is ServicesState; this is the window around it.
 ModalWindow {
     id: root
 
