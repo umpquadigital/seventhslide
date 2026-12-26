@@ -39,26 +39,14 @@
 namespace seventhslide::render {
 namespace {
 
-// Horizontal: left (the default), center, right. Vertical: top, middle (the
-// default), bottom. Anything else takes the default.
-[[nodiscard]] bool is_center_align(std::string_view a) noexcept
+/// The top of a block ``height`` tall in ``area``: at its top or its bottom as
+/// ``valign`` says, else in the middle.
+[[nodiscard]] double block_top(const QRectF& area, std::string_view valign, double height)
 {
-    return a == "center";
-}
-
-[[nodiscard]] bool is_right_align(std::string_view a) noexcept
-{
-    return a == "right";
-}
-
-[[nodiscard]] bool is_bottom_align(std::string_view a) noexcept
-{
-    return a == "bottom";
-}
-
-[[nodiscard]] bool is_top_align(std::string_view a) noexcept
-{
-    return a == "top";
+    if (valign == "bottom") {
+        return area.bottom() - height;
+    }
+    return valign == "top" ? area.top() : area.top() + (area.height() - height) * 0.5;
 }
 
 /// ``style`` as a paint font: the shared face cache when there is one, else a
@@ -475,13 +463,6 @@ void paint_text_content_live(QPainter& painter,
         content_h += line.margin_top_px + metrics.back()->height;
     }
 
-    double block_y = inner.top();
-    if (is_bottom_align(box.valign)) {
-        block_y = inner.bottom() - content_h;
-    } else if (!is_top_align(box.valign)) {
-        block_y = inner.top() + (inner.height() - content_h) * 0.5;
-    }
-
     painter.save();
     painter.setOpacity(painter.opacity() * std::clamp(box.opacity, 0.0, 1.0));
     // The box replaces the clip with everything it paints (its raster is
@@ -502,15 +483,16 @@ void paint_text_content_live(QPainter& painter,
     const auto words = [&](QPainter& p) {
         p.save();
         p.setClipRect(inner, Qt::IntersectClip);
-        double y = block_y;
+        double y = block_top(inner, box.valign, content_h);
         for (std::size_t i = 0; i < text.lines.size(); ++i) {
             const auto& line = text.lines[i];
             const auto& m = *metrics[i];
             y += line.margin_top_px;
+            // On the left unless ``align`` says otherwise.
             double x = inner.left();
-            if (is_right_align(box.align)) {
+            if (box.align == "right") {
                 x = inner.right() - m.width;
-            } else if (is_center_align(box.align)) {
+            } else if (box.align == "center") {
                 x = inner.left() + (inner.width() - m.width) * 0.5;
             }
             // The line's type over the box's: follow-lines sets its active
@@ -579,13 +561,7 @@ void paint_overlay_box_live(QPainter& painter,
                                  .letter_spacing = box.letter_spacing * laid_out.font_scale,
                                  .text_case = box.text_case};
 
-    double top = rect.top();
-    if (is_bottom_align(box.vertical_align)) {
-        top = rect.bottom() - laid_out.height;
-    } else if (!is_top_align(box.vertical_align)) {
-        top = rect.top() + (rect.height() - laid_out.height) * 0.5;
-    }
-
+    const double top = block_top(rect, box.vertical_align, laid_out.height);
     const canvas::TextOutline* outline =
         box.effects.text_outline.width > 0.0 ? &box.effects.text_outline : nullptr;
     const auto words = [&](QPainter& p) {
@@ -596,9 +572,9 @@ void paint_overlay_box_live(QPainter& painter,
         for (const auto& row : laid_out.rows) {
             double left = rect.left() + row.x;
             const std::string_view align = row.align.empty() ? std::string_view(box.text_align) : row.align;
-            if (is_right_align(align)) {
+            if (align == "right") {
                 left += column_w - row.width;
-            } else if (is_center_align(align)) {
+            } else if (align == "center") {
                 left += (column_w - row.width) * 0.5;
             }
             for (const auto& run : row.runs) {
