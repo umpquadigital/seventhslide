@@ -28,6 +28,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::RowSignals;
+using seventhslide::test::cell;
 
 namespace {
 
@@ -39,7 +40,7 @@ std::vector<QVariantMap> dump(const QAbstractItemModel& model)
     for (int r = 0; r < model.rowCount(); ++r) {
         QVariantMap row;
         for (auto it = roles.begin(); it != roles.end(); ++it) {
-            row.insert(QString::fromLatin1(it.value()), model.data(model.index(r, 0), it.key()));
+            row.insert(QString::fromLatin1(it.value()), cell(model, r, it.key()));
         }
         rows.push_back(row);
     }

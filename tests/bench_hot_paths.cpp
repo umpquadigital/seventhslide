@@ -11,6 +11,7 @@
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "session_remote_bridge.hpp"
 #include "scene_object_helpers.hpp"
@@ -95,6 +96,7 @@ using seventhslide::model::Song;
 using seventhslide::model::TransitionType;
 using seventhslide::session::Session;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::cell;
 using seventhslide::test::ms_since;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
@@ -1025,9 +1027,8 @@ TEST_CASE("bench: window thread load", "[.bench]")
             (void)facade.song_repo()->insert(song);
         }
         facade.library()->refresh_songs();
-        auto* songs = facade.library()->songs();
-        const auto first = songs->data(songs->index(0), seventhslide::app::SongListModel::SongIdRole)
-                               .toLongLong();
+        const auto first =
+            cell(*facade.library()->songs(), 0, seventhslide::app::SongListModel::SongIdRole).toLongLong();
         const auto lyrics = QString::fromStdString(long_song().lyrics);
         int edit = 0;
         const auto save = [&] {

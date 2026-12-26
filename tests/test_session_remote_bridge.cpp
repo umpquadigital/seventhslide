@@ -22,6 +22,7 @@
 #include "freeform_thumb_cache.hpp"
 #include "glyphs.hpp"
 #include "live_library_controller.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "media_thumb_cache.hpp"
 #include "refusals.hpp"
@@ -64,6 +65,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::cell;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 
@@ -3178,8 +3180,8 @@ TEST_CASE("Bridge: a slide's build steps reach the remote and the controller", "
     auto* map = fx.facade.library_show().program()->lines();
     map->reload();
     REQUIRE(map->rowCount() == 1);
-    CHECK(map->data(map->index(0), seventhslide::app::LineMapModel::StepsRole).toInt() == 3);
-    CHECK(map->data(map->index(0), seventhslide::app::LineMapModel::CurrentStepRole).toInt() == 1);
+    CHECK(cell(*map, 0, seventhslide::app::LineMapModel::StepsRole).toInt() == 3);
+    CHECK(cell(*map, 0, seventhslide::app::LineMapModel::CurrentStepRole).toInt() == 1);
 
     // A client goes to a step as the mark does, and to none the slide lacks.
     REQUIRE(fx.bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 2}}).ok);
