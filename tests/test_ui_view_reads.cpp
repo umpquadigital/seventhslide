@@ -62,6 +62,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <source_location>
 #include <string>
 #include <vector>
 
@@ -1238,10 +1239,17 @@ QQuickItem* service_audio_of(QQuickItem* settings, const std::string& output_id)
 /// Output ``output_id``'s audio fades dialog, opened from its tile on
 /// Service Settings' Themes page.
 QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
-                               const std::string& output_id)
+                               const std::string& output_id,
+                               std::source_location at = std::source_location::current())
 {
-    QQuickItem* slot = service_audio_of(qobject_cast<QQuickItem*>(settings), output_id);
-    REQUIRE(slot != nullptr);
+    INFO("audio fades, asked for at " << at.file_name() << ':' << at.line());
+    QQuickItem* slot = nullptr;
+    REQUIRE(wait_until(
+        [&] {
+            slot = service_audio_of(qobject_cast<QQuickItem*>(settings), output_id);
+            return slot != nullptr;
+        },
+        5000));
     QQuickItem* tile = nullptr;
     for (QQuickItem* item : seventhslide::test::visible_items_of(slot, "QQuickItem")) {
         if (item->objectName() == QStringLiteral("serviceAudioSlot")) {
@@ -1357,8 +1365,7 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     const auto output = facade.library_show().session().outputs().front().id;
     const auto main_fades = [&] { return facade.library_show().session().audio_fades_on("main").at(output); };
     const auto open_themes = [&] {
-        call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-        REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+        call(settings, "openDialog", QStringLiteral("themes"));
         REQUIRE(wait_until([&] { return service_audio_of(root, output) != nullptr; }, 5000));
     };
 
@@ -1436,8 +1443,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* root = qobject_cast<QQuickItem*>(settings);
-    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    call(settings, "openDialog", QStringLiteral("themes"));
     REQUIRE(wait_until(
         [&] { return service_audio_of(root, main_id) != nullptr && service_audio_of(root, stage_id) != nullptr; },
         5000));
@@ -1460,9 +1466,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     CHECK_FALSE(settings->property("open").toBool());
 
     // A fade set on Main alone is a change to ask about before it is lost.
-    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
-    REQUIRE(wait_until([&] { return service_audio_of(root, main_id) != nullptr; }, 5000));
+    call(settings, "openDialog", QStringLiteral("themes"));
     dialog = open_service_audio(ui.window(), settings, main_id);
     call(dialog, "setFade", QStringLiteral("fade_in_ms"), QStringLiteral("500"));
     call(dialog, "submit");
@@ -1543,8 +1547,7 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    call(settings, "openDialog", QStringLiteral("themes"));
     const auto slots_shown = [&] {
         return seventhslide::test::visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "ThemeSlot");
     };
@@ -1578,15 +1581,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
-    REQUIRE(wait_until(
-        [&] {
-            return service_audio_of(qobject_cast<QQuickItem*>(settings),
-                                    facade.library_show().session().outputs().front().id)
-                   != nullptr;
-        },
-        5000));
+    call(settings, "openDialog", QStringLiteral("themes"));
     QQuickItem* dialog =
         open_service_audio(ui.window(), settings, facade.library_show().session().outputs().front().id);
     const auto draft = [dialog](const char* key) {
@@ -2020,8 +2015,7 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     auto* root = qobject_cast<QQuickItem*>(settings);
-    call(settings, "openFor", QVariant::fromValue<qint64>(facade.lib.service), false);
-    REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
+    call(settings, "openDialog", QStringLiteral("export"));
     REQUIRE(wait_until(
         [&] {
             const QObject* page = settings->findChild<QObject*>(QStringLiteral("serviceExportPage"));
