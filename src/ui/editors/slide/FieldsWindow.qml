@@ -126,6 +126,15 @@ Item {
         cardWidth: Style.modalWidestW
         maxCardHeight: 520
 
+        /// Close, Escape or a click outside: what is being typed is taken
+        /// first, and refused, it keeps the card open to say why.
+        function close() {
+            root.error.clear()
+            card.forceActiveFocus()
+            if (!root.errorText.length)
+                card.open = false
+        }
+
         RowLayout {
             Layout.fillWidth: true
             visible: !root.tokensOnly
