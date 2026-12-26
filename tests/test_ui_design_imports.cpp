@@ -264,7 +264,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     REQUIRE(stage != nullptr);
     for (QQuickItem* item : stage->findChildren<QQuickItem*>()) {
         const QString src = item->property("source").toUrl().toString();
-        CHECK_FALSE((src.startsWith(QStringLiteral("image://themepreview/theme/")) && item->isVisible()));
+        CHECK_FALSE((src.startsWith(QStringLiteral("image://themethumb/theme/")) && item->isVisible()));
     }
 }
 

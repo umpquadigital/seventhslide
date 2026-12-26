@@ -139,8 +139,8 @@ Item {
     function thumbUrl(themeId) {
         if (!view.show)
             return ""
-        return view.show.themes.themeThumbUrl(view.outputName, view.kind, themeId,
-                                              view.show.themes.libraryRevision)
+        return view.show.themes.galleryThumbUrl(view.outputName, view.kind, themeId,
+                                                view.show.themes.libraryRevision)
     }
 
     /// Scroll so the card for ``themeId`` shows (a new or duplicated theme).
@@ -308,10 +308,13 @@ Item {
                                         anchors.fill: parent
                                         visible: !card.isInherit
                                         fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        sourceSize: Qt.size(Math.max(160, grid.cellW), Math.max(90, grid.thumbH))
+                                        // Its address gives its size and says how it
+                                        // loads: at once when it is in memory.
                                         source: card.isInherit || !card.wantsThumb
                                                 ? "" : view.thumbUrl(card.themeId)
+                                        retainWhileLoading: true
+                                        // It may be drawn at under half its size.
+                                        mipmap: true
                                     }
                                     // An inherit tile's glyph, or failing
                                     // one its words.

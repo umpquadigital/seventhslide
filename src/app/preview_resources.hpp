@@ -12,6 +12,8 @@
 // a preview finishing on another thread may use the measurer, its faces and
 // the image cache (each locks itself) and read image_cache().
 
+#include "thumb_jobs.hpp"
+
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/render/background_painter.hpp>
@@ -71,6 +73,13 @@ public:
     [[nodiscard]] int theme_revision() const noexcept { return theme_revision_; }
     void bump_theme_revision() noexcept { ++theme_revision_; }
 
+    /// Whether theme galleries' thumbs are made ahead of being shown
+    /// (``ThemeController::warm_thumbs``): only where a window shows them.
+    [[nodiscard]] bool warms_galleries() const noexcept { return warms_galleries_; }
+    void set_warms_galleries(bool warms) noexcept { warms_galleries_ = warms; }
+    /// What they are made on.
+    [[nodiscard]] ThumbJobs& thumb_jobs() noexcept { return thumb_jobs_; }
+
 private:
     fonts::FontRegistry fonts_;
     layout::QtTextMeasurer measurer_;
@@ -78,6 +87,9 @@ private:
         std::make_shared<render::BackgroundImageCache>();
     int theme_revision_ = 0;
     int pictures_revision_ = 0;
+    bool warms_galleries_ = false;
+    /// Last, so it is destroyed first: its jobs use the rest.
+    ThumbJobs thumb_jobs_;
 };
 
 }  // namespace seventhslide::app

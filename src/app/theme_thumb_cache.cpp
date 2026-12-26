@@ -104,6 +104,17 @@ std::optional<QSize> theme_thumb_stored_size(const QSize& want)
     return want.scaled(tier, tier, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
 }
 
+QSize gallery_thumb_size(int canvas_width, int canvas_height, double pixel_ratio)
+{
+    // A card is 140 to 300 item pixels across (ThemeGalleryView), which is the
+    // short side of an upright one.
+    const bool large = pixel_ratio > 1.0 || canvas_height > canvas_width;
+    const int edge = large ? k_media_thumb_tier_lg : k_media_thumb_tier_md;
+    const QSize canvas(std::max(1, canvas_width), std::max(1, canvas_height));
+    const QSize fitted = canvas.scaled(edge, edge, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    return theme_thumb_stored_size(fitted).value_or(fitted);
+}
+
 std::filesystem::path theme_thumb_path(const std::filesystem::path& media_dir,
                                        std::string_view identity,
                                        const QSize& size)

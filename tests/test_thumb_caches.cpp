@@ -26,8 +26,10 @@
 #include "media_thumb_provider.hpp"
 #include "media_thumb_warmer.hpp"
 #include "open_library.hpp"
+#include "parallel_image_provider.hpp"
 #include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
+#include "thumb_jobs.hpp"
 #include "video_frame.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
@@ -35,15 +37,24 @@
 
 #include <QColor>
 #include <QImage>
+#include <QObject>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickTextureFactory>
+#include <QSemaphore>
 #include <QString>
+#include <QTest>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -831,6 +842,19 @@ TEST_CASE("theme_thumb_stored_size paints a request at its tier, keeping its sha
     // The Freeform editor's backdrop is too large to keep.
     CHECK_FALSE(theme_thumb_stored_size(QSize(960, 540)).has_value());
     CHECK_FALSE(theme_thumb_stored_size(QSize()).has_value());
+
+    // A gallery asks for a size stored as it is, whatever the canvas, so what
+    // is made ahead of it is what it shows.
+    CHECK(gallery_thumb_size(1920, 1080, 1.0) == QSize(320, 180));
+    CHECK(gallery_thumb_size(1920, 1080, 2.0) == QSize(512, 288));
+    CHECK(gallery_thumb_size(1080, 1920, 1.0) == QSize(288, 512));
+    for (const QSize canvas : {QSize(1366, 768), QSize(1024, 768), QSize(3840, 400), QSize(0, 0)}) {
+        for (const double ratio : {1.0, 1.5, 2.0}) {
+            const QSize size = gallery_thumb_size(canvas.width(), canvas.height(), ratio);
+            CAPTURE(canvas.width(), ratio, size.width(), size.height());
+            CHECK(theme_thumb_stored_size(size) == size);
+        }
+    }
 }
 
 TEST_CASE("A stored theme thumb loads at the size asked for", "[app][thumbs]")
@@ -972,6 +996,155 @@ TEST_CASE("The image cache lets the picture longest unused go for a new one", "[
     CHECK(cache.get(QStringLiteral("b")).isNull());
     CHECK_FALSE(cache.get(QStringLiteral("a")).isNull());
     CHECK_FALSE(cache.get(QStringLiteral("c")).isNull());
+}
+
+TEST_CASE("The image cache held to a number of bytes counts each picture's own", "[app][thumbs]")
+{
+    const QImage small(4, 4, QImage::Format_RGB32);   // 64 bytes
+    const QImage large(8, 8, QImage::Format_RGB32);   // 256
+    const auto cache = ImageLruCache::of_bytes(300);
+    cache->put(QStringLiteral("a"), small);
+    cache->put(QStringLiteral("b"), small);
+    CHECK_FALSE(cache->get(QStringLiteral("a")).isNull());
+    cache->put(QStringLiteral("c"), large);
+    CHECK(cache->get(QStringLiteral("a")).isNull());
+    CHECK(cache->get(QStringLiteral("b")).isNull());
+    CHECK_FALSE(cache->get(QStringLiteral("c")).isNull());
+}
+
+TEST_CASE("Thumb jobs of a closed library are ending until the last is done", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::app::ThumbJobs jobs;
+    auto show = std::make_unique<QObject>();
+    QSemaphore started;
+    QSemaphore go;
+    bool told = false;
+    jobs.run(show.get(), [&] { started.release(); go.acquire(); return true; },
+             [&told](const auto&) { told = true; });
+    started.acquire();
+    CHECK_FALSE(jobs.ending());
+    jobs.library_closed();
+    CHECK(jobs.ending());
+    // Its show does not wait for it, and it tells no one that is gone.
+    show.reset();
+    go.release();
+    REQUIRE(QTest::qWaitFor([&] { return !jobs.ending(); }, 10000));
+    CHECK_FALSE(told);
+}
+
+TEST_CASE("A parallel image provider draws several pictures at once", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    QSemaphore started;
+    QSemaphore go;
+    std::atomic<int> drawn{0};
+    QThreadPool pool;
+    pool.setMaxThreadCount(3);
+    ParallelImageProvider provider(
+        pool,
+        [&](const ImageRequest&) {
+            started.release();
+            go.acquire();
+            ++drawn;
+            QImage img(8, 4, QImage::Format_RGB32);
+            img.fill(Qt::red);
+            return img;
+        },
+        FunctionImageProvider::Placeholder{
+            .size = [](const QSize& requested) { return requested; }, .colour = k_thumb_well});
+    const auto ask = [&](const char* id) {
+        return std::unique_ptr<QQuickImageResponse>(
+            provider.requestImageResponse(QString::fromLatin1(id), QSize(8, 4)));
+    };
+
+    SECTION("none waiting for the one before")
+    {
+        const int most = pool.maxThreadCount();
+        std::vector<std::unique_ptr<QQuickImageResponse>> responses;
+        int finished = 0;
+        for (int i = 0; i < most; ++i) {
+            responses.push_back(ask("a"));
+            QObject::connect(responses.back().get(), &QQuickImageResponse::finished,
+                             [&finished] { ++finished; });
+        }
+        CHECK(started.tryAcquire(most, 10000));
+        go.release(most);
+        REQUIRE(QTest::qWaitFor([&] { return finished == most; }, 10000));
+        const std::unique_ptr<QQuickTextureFactory> texture(responses.front()->textureFactory());
+        REQUIRE(texture != nullptr);
+        CHECK(texture->textureSize() == QSize(8, 4));
+    }
+
+    SECTION("and none canceled before its turn, or for a response gone meanwhile")
+    {
+        // As many as fill the pool, so the last has to wait its turn.
+        std::vector<std::unique_ptr<QQuickImageResponse>> running;
+        for (int i = 0; i < 3; ++i) {
+            running.push_back(ask("a"));
+        }
+        const auto waiting = ask("b");
+        bool finished = false;
+        QObject::connect(waiting.get(), &QQuickImageResponse::finished,
+                         [&finished] { finished = true; });
+        started.acquire();
+        waiting->cancel();
+        running.clear();
+        go.release(4);
+        // Told all the same: the engine waits for that to let go of it.
+        REQUIRE(QTest::qWaitFor([&] { return finished; }, 10000));
+        // Told of before the others it let go may have counted theirs.
+        pool.waitForDone();
+        CHECK(drawn == 3);
+    }
+}
+
+// Qt may never delete a provider whose engine goes with pictures still coming,
+// so what they are drawn from has to outlast them by the engine alone.
+TEST_CASE("Nothing is drawn by a parallel image provider once its engine is gone", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    std::atomic<int> drawing{0};
+    std::atomic<bool> gone{false};
+    std::atomic<int> late{0};
+    QSemaphore started;
+    QThreadPool pool;
+    pool.setMaxThreadCount(2);
+    for (int round = 0; round < 20; ++round) {
+        gone = false;
+        auto engine = std::make_unique<QQmlEngine>();
+        auto* provider = new ParallelImageProvider(
+            pool,
+            [&](const ImageRequest&) {
+                ++drawing;
+                late += gone ? 1 : 0;
+                started.release();
+                // Work enough that some are being drawn as the engine goes.
+                QImage large(1500, 1500, QImage::Format_RGB32);
+                large.fill(Qt::red);
+                QImage img = large.scaled(1000, 1000, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                --drawing;
+                return img;
+            },
+            FunctionImageProvider::Placeholder{
+                .size = [](const QSize& requested) { return requested; }, .colour = k_thumb_well});
+        provider->stop_with(*engine);
+        engine->addImageProvider(QStringLiteral("slow"), provider);
+        QQmlComponent component(engine.get());
+        component.setData("import QtQuick\n"
+                          "Item { Repeater { model: 12\n"
+                          "  Image { required property int index; source: 'image://slow/' + index } } }",
+                          QUrl());
+        std::unique_ptr<QObject> scene(component.create());
+        REQUIRE(scene != nullptr);
+        REQUIRE(started.tryAcquire(1, 10000));
+        scene.reset();
+        engine.reset();
+        CHECK(drawing == 0);
+        gone = true;
+    }
+    pool.waitForDone();
+    CHECK(late == 0);
 }
 
 TEST_CASE("A picture cached at many sizes is keyed by its size", "[app][thumbs]")

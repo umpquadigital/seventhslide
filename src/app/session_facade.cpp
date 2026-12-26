@@ -387,6 +387,7 @@ ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
     }
     other_ = std::move(opening);
     show.after_mutation(true);
+    show.themes()->warm_thumbs();
     emit shownShowChanged();
     return &show;
 }
@@ -536,12 +537,11 @@ void SessionFacade::wire_show(ShowConsole& show)
                     slide_edit_->on_theme_library_changed();
                 }
             });
-    // The Freeform tiles are drawn for the library show's outputs.
+    // The Freeform tiles are drawn for the library show's outputs, an edit of
+    // which changes its theme libraries too.
     if (&show == library_console_.get()) {
         connect(show.themes(), &ThemeController::libraryChanged, freeform_library_.get(),
                 &FreeformLibraryController::rebuild_browser);
-        connect(show.outputSettings(), &OutputSettingsController::outputsEdited,
-                freeform_library_.get(), &FreeformLibraryController::rebuild_browser);
     }
 }
 
@@ -664,7 +664,9 @@ void SessionFacade::wire_controllers()
     // The media caches let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
             &MediaController::on_library_switched);
-    library_reg_->set_thumbs_busy([this] { return media_->thumbs_ending(); });
+    library_reg_->set_thumbs_busy([this] {
+        return media_->thumbs_ending() || previews_.thumb_jobs().ending();
+    });
     bibles_->set_may_write([this] { return !open_library_.read_only(); });
     // A font changing under text moves it, so that waits until nothing is
     // live in any show: fonts are the whole program's.
@@ -684,6 +686,14 @@ void SessionFacade::wire_controllers()
 void SessionFacade::enable_audience_outputs()
 {
     library_console_->enable_audience_outputs();
+}
+
+void SessionFacade::warm_galleries()
+{
+    previews_.set_warms_galleries(true);
+    for (auto* show : shows()) {
+        show->themes()->warm_thumbs();
+    }
 }
 
 void SessionFacade::set_web_renderer_factory(WebRendererFactory factory)
@@ -826,6 +836,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     show.after_mutation(true);
     show.load_output_destinations();
     show.restore_output_windows();
+    show.themes()->warm_thumbs();
     emit readyChanged();
     return true;
 }
@@ -978,6 +989,7 @@ void SessionFacade::release_library()
     fonts_->library_closed();
 
     library_console_->themes()->clear_previews();
+    previews_.thumb_jobs().library_closed();
 
     // Repositories are null now, so the refreshes empty their models.
     library_->refresh_services();

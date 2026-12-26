@@ -269,6 +269,10 @@ public:
     /// Open persisted display / NDI / camera destinations. Call after the QML
     /// engine has a window, so audience surfaces share a live graphics stack.
     void enable_audience_outputs();
+    /// Make the theme galleries' thumbs ahead of being shown, from now on
+    /// (``ThemeController::warm_thumbs``). For a program with a window to show
+    /// them in, once it has it.
+    void warm_galleries();
     /// Play the Audio Mixer's Listen mix where this computer's settings say:
     /// the default sound device, one chosen, or none (the mixer keeps time on
     /// a silent timer then, and while the device will not open). Until this

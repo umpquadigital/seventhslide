@@ -9,12 +9,22 @@
 #include <QMutexLocker>
 #include <QString>
 
+#include <memory>
+
 namespace seventhslide::app {
 
 class ImageLruCache {
 public:
     /// Holds up to ``capacity`` images, whatever their size.
     explicit ImageLruCache(int capacity) : images_(capacity) {}
+    /// Holds images of up to ``bytes`` in all.
+    [[nodiscard]] static std::shared_ptr<ImageLruCache> of_bytes(qsizetype bytes)
+    {
+        auto cache = std::make_shared<ImageLruCache>(0);
+        cache->images_.setMaxCost(bytes);
+        cache->by_bytes_ = true;
+        return cache;
+    }
 
     /// The cached image for ``key``, or a null image. A hit becomes most recent.
     [[nodiscard]] QImage get(const QString& key)
@@ -32,7 +42,7 @@ public:
             return;
         }
         QMutexLocker lock(&mutex_);
-        images_.insert(key, new QImage(image));
+        insert(key, image);
     }
 
     /// Bumped by every ``clear``: an image made before a clear is stale.
@@ -54,7 +64,7 @@ public:
         if (generation != generation_) {
             return;
         }
-        images_.insert(key, new QImage(image));
+        insert(key, image);
     }
 
     void clear()
@@ -65,6 +75,13 @@ public:
     }
 
 private:
+    /// With the lock held.
+    void insert(const QString& key, const QImage& image)
+    {
+        images_.insert(key, new QImage(image), by_bytes_ ? image.sizeInBytes() : 1);
+    }
+
+    bool by_bytes_ = false;
     int generation_ = 0;
     QMutex mutex_;
     QCache<QString, QImage> images_;

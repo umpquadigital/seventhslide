@@ -1,11 +1,11 @@
 #include "media_thumb_warmer.hpp"
 
 #include "media_thumb_cache.hpp"
+#include "thumb_jobs.hpp"
 
 #include <seventhslide/freeform/own_media.hpp>
 
 #include <QMetaObject>
-#include <QThread>
 
 #include <algorithm>
 #include <filesystem>
@@ -16,12 +16,8 @@ namespace seventhslide::app {
 MediaThumbWarmer::MediaThumbWarmer(const OpenLibrary& library)
     : library_(library)
 {
-    // Two cores are left for what is live, where there are more than two, and
-    // four large pictures at once are memory enough.
-    pool_.setMaxThreadCount(std::clamp(QThread::idealThreadCount() - 2, 1, 4));
-    // Low, not idle: Qt's own threads take the priority of whichever thread
-    // first has them scale a picture, and a live picture may be next.
-    pool_.setThreadPriority(QThread::LowPriority);
+    // Four large pictures at once are memory enough.
+    set_up_thumb_pool(pool_, 4);
 }
 
 MediaThumbWarmer::~MediaThumbWarmer()

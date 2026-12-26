@@ -6,6 +6,7 @@
 
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
+#include "output_settings_controller.hpp"
 #include "preview_job.hpp"
 #include "rundown_adds.hpp"
 #include "service_thumbs.hpp"
@@ -16,6 +17,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <QColor>
+#include <QTest>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -359,6 +361,72 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     CHECK(painted_for(QSize(960, 540)));
     CHECK(painted_for(QSize(960, 540)));
     CHECK(stored_theme_thumbs(tmp.path) == 2);
+}
+
+TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
+{
+    seventhslide::test::TempDir tmp;
+    MemoryFacade facade;
+    facade.set_media_root(tmp.path);
+    auto& themes = *facade.library_show().themes();
+    const auto main = QStringLiteral("Main");
+    const auto song = QStringLiteral("song");
+    const auto id = themes.list(main, song).front().toMap().value(QStringLiteral("id")).toString();
+    std::size_t in_all = 0;
+    for (const auto& output : facade.library_show().session().outputs()) {
+        for (const auto* kind : {"song", "bible", "media", "bg"}) {
+            in_all += static_cast<std::size_t>(
+                themes.list(QString::fromStdString(output.name), QString::fromLatin1(kind)).size());
+        }
+    }
+    REQUIRE(in_all > 0);
+
+    // Whether a gallery's card would show it from its first frame.
+    const auto ready = [&] {
+        return themes.galleryThumbUrl(main, song, id).startsWith(QStringLiteral("image://themeready/"));
+    };
+
+    // Only once a window is there to show them.
+    themes.warm_thumbs();
+    CHECK_FALSE(themes.warming());
+    facade.warm_galleries();
+    CHECK(themes.warming());
+    CHECK_FALSE(ready());
+    REQUIRE(QTest::qWaitFor([&] { return !themes.warming(); }, 30000));
+    CHECK(ready());
+    CHECK(stored_theme_thumbs(tmp.path) == in_all);
+
+    // A change makes them again.
+    themes.library_changed();
+    CHECK_FALSE(ready());
+    REQUIRE(QTest::qWaitFor(ready, 30000));
+
+    // So does another shape for the output, at its size and from its address.
+    const auto was = themes.galleryThumbUrl(main, song, id);
+    REQUIRE_FALSE(facade.library_show()
+                      .outputSettings()
+                      ->updateOutputSettings(main, {{QStringLiteral("canvasWidth"), 1080},
+                                                    {QStringLiteral("canvasHeight"), 1920}})
+                      .contains(QStringLiteral("error")));
+    CHECK_FALSE(ready());
+    REQUIRE(QTest::qWaitFor(ready, 30000));
+    const QUrlQuery now(QUrl(themes.galleryThumbUrl(main, song, id)));
+    CHECK(now.queryItemValue(QStringLiteral("size")) != QUrlQuery(QUrl(was)).queryItemValue(QStringLiteral("size")));
+    CHECK(now.queryItemValue(QStringLiteral("size")).endsWith(QStringLiteral("x512")));
+
+    // And back: its themes were fitted both ways, so none is as it was before.
+    REQUIRE_FALSE(facade.library_show()
+                      .outputSettings()
+                      ->updateOutputSettings(main, {{QStringLiteral("canvasWidth"), 1920},
+                                                    {QStringLiteral("canvasHeight"), 1080}})
+                      .contains(QStringLiteral("error")));
+    CHECK_FALSE(ready());
+
+    // A library closing meanwhile stops it, and nothing is kept.
+    themes.library_changed();
+    themes.clear_previews();
+    REQUIRE(QTest::qWaitFor([&] { return !themes.warming(); }, 30000));
+    CHECK_FALSE(ready());
 }
 
 TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[app][previews]")
