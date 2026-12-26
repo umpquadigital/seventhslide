@@ -2,8 +2,6 @@
 
 #include <seventhslide/parse/bible.hpp>
 
-#include <algorithm>
-
 namespace seventhslide::app {
 namespace {
 
@@ -26,21 +24,16 @@ QString bible_book_token(const QString& typed)
     while (!s.isEmpty() && is_reference_mark(s.back())) {
         s.chop(1);
     }
-    for (qsizetype i = 0; i < s.size(); ++i) {
-        if (!s.at(i).isSpace()) {
-            continue;
-        }
-        qsizetype numbers = i;
-        while (numbers < s.size() && s.at(numbers).isSpace()) {
-            ++numbers;
-        }
-        if (numbers < s.size() && is_ascii_digit(s.at(numbers))
-            && std::all_of(s.cbegin() + numbers, s.cend(),
-                           [](QChar c) { return is_ascii_digit(c) || is_reference_mark(c); })) {
-            return s.left(i).trimmed();
+    // Back over the numbers and marks the text ends with, once however long it
+    // is: the book ends before the first of those numbers that follows a space.
+    qsizetype end = s.size();
+    for (qsizetype i = s.size() - 1;
+         i > 0 && (is_ascii_digit(s.at(i)) || is_reference_mark(s.at(i))); --i) {
+        if (is_ascii_digit(s.at(i)) && s.at(i - 1).isSpace()) {
+            end = i;
         }
     }
-    return s;
+    return s.left(end).trimmed();
 }
 
 QString with_bible_book(const QString& typed, const QString& book)

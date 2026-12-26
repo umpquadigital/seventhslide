@@ -9,6 +9,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -29,10 +30,29 @@ TEST_CASE("A typed reference's book is what comes before its numbers", "[app][bi
     CHECK(bible_book_token(QStringLiteral("Song of Songs  2")) == QStringLiteral("Song of Songs"));
     CHECK(bible_book_token(QStringLiteral("Ps 23 a")) == QStringLiteral("Ps 23 a"));
     CHECK(bible_book_token(QStringLiteral("Rom:")) == QStringLiteral("Rom"));
+    CHECK(bible_book_token(QStringLiteral("John 3 16")) == QStringLiteral("John"));
+    CHECK(bible_book_token(QStringLiteral("John : 3")) == QStringLiteral("John :"));
     // Any space: a phone's keyboard may type a no-break one.
     CHECK(bible_book_token(QStringLiteral("John 3:16")) == QStringLiteral("John"));
     CHECK(bible_book_token(QString()).isEmpty());
     CHECK(bible_book_token(QStringLiteral("  ")).isEmpty());
+}
+
+TEST_CASE("A reference of any length is read in time", "[app][bible]")
+{
+    // From a remote, or pasted into the Bibles tab. A reader that starts again
+    // at every space takes many times longer than this allows.
+    constexpr qsizetype k_run = 200000;
+    const QString spaces = QLatin1Char('J') + QString(k_run, QLatin1Char(' ')) + QLatin1Char('o');
+    const QString numbers = QStringLiteral("1 ").repeated(k_run / 2) + QLatin1Char('x');
+    const auto start = std::chrono::steady_clock::now();
+    for (const auto& text : {spaces, numbers}) {
+        const bool whole = bible_book_token(text) == text;
+        CHECK(whole);
+        CHECK(with_bible_book(text, QStringLiteral("John")) == QStringLiteral("John "));
+    }
+    CHECK(bible_book_suggestions({"Joel", "John"}, spaces).size() == 2);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
 }
 
 TEST_CASE("A picked book takes the typed book's place and keeps the chapter and verse", "[app][bible]")
