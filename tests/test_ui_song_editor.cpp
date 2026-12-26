@@ -583,7 +583,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 
     // A drag let go of (Escape) adds nothing and leaves no mark.
     hover_verse(1, row_of(repeater, 0)->x() + 2);
-    REQUIRE(QMetaObject::invokeMethod(state, "cancelVerseOrderDrag"));
+    REQUIRE(QMetaObject::invokeMethod(state, "cancelOrderDrag"));
     CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1 V1"));
     CHECK(prop("chipDropHover") == -1);
     CHECK_FALSE(row_of(repeater, 0)->property("dropHere").toBool());

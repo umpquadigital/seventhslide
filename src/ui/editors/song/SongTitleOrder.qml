@@ -288,7 +288,7 @@ GroupList {
                                     chipDragArea.dragging = false
                                 }
                                 onCanceled: {
-                                    group.dialog.cancelChipOrderDrag()
+                                    group.dialog.cancelOrderDrag()
                                     chipDragArea.dragging = false
                                 }
                             }

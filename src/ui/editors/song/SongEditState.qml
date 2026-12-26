@@ -120,18 +120,17 @@ QtObject {
         ? SongText.verseNumber(state.verses[state.selectedVerse].label) : 1
     // Drag verse -> reorder list, or drop on the play-order strip
     property int verseDragFrom: -1
-    property bool verseDragActive: false
+    readonly property bool verseDragActive: state.verseDragFrom >= 0
     property bool orderDropHover: false
     property int verseDropInsert: -1
-    property string verseDragCode: ""
     // Drag chips within the play-order strip to reorder
     property int chipDragFrom: -1
-    property bool chipDragActive: false
+    readonly property bool chipDragActive: state.chipDragFrom >= 0
+    readonly property string chipDragCode: state.orderChips[state.chipDragFrom] || ""
     // The chip a drop on the strip lands beside, for a dragged chip or a
     // dragged verse, or -1 when the pointer is over no chip (chipDropSlot).
     property int chipDropHover: -1
     property bool chipDropBefore: false
-    property string chipDragCode: ""
     readonly property bool orderGhostActive: state.verseDragActive || state.chipDragActive
     /// The author picked in the Details table, or -1.
     readonly property int selectedAuthorIndex: state.authorModel.picked
@@ -538,8 +537,7 @@ QtObject {
     function close() {
         state.authorModel.picked = -1
         state.songbookModel.picked = -1
-        state.cancelVerseOrderDrag()
-        state.cancelChipOrderDrag()
+        state.cancelOrderDrag()
         state.open = false
         state.error.clear()
         state.selectedVerse = -1
@@ -677,12 +675,8 @@ QtObject {
     function beginVerseOrderDrag(index) {
         if (index < 0 || index >= state.verses.length)
             return
-        state.cancelChipOrderDrag()
+        state.cancelOrderDrag()
         state.verseDragFrom = index
-        state.verseDragCode = state.verseCodeAt(index)
-        state.verseDragActive = true
-        state.orderDropHover = false
-        state.verseDropInsert = -1
     }
 
     function finishVerseOrderDrag() {
@@ -692,19 +686,17 @@ QtObject {
         const dropOrder = state.orderDropHover
         const insertAt = state.verseDropInsert
         const orderAt = state.chipDropSlot()
-        state.cancelVerseOrderDrag()
-        if (dropOrder && from >= 0) {
+        state.cancelOrderDrag()
+        if (dropOrder)
             state.addToVerseOrder(from, orderAt)
-            return
-        }
-        if (insertAt >= 0 && from >= 0)
+        else
             state.moveVerse(from, insertAt)
     }
 
-    function cancelVerseOrderDrag() {
-        state.verseDragActive = false
+    /// Let go of the verse or chip held, which stays where it was.
+    function cancelOrderDrag() {
         state.verseDragFrom = -1
-        state.verseDragCode = ""
+        state.chipDragFrom = -1
         state.orderDropHover = false
         state.verseDropInsert = -1
         state.chipDropHover = -1
@@ -723,12 +715,8 @@ QtObject {
     function beginChipOrderDrag(index) {
         if (index < 0 || index >= state.orderChips.length)
             return
-        state.cancelVerseOrderDrag()
+        state.cancelOrderDrag()
         state.chipDragFrom = index
-        state.chipDragCode = String(state.orderChips[index] || "")
-        state.chipDragActive = true
-        state.chipDropHover = -1
-        state.chipDropBefore = false
     }
 
     function finishChipOrderDrag() {
@@ -736,17 +724,8 @@ QtObject {
             return
         const from = state.chipDragFrom
         const insertAt = state.chipDropSlot()
-        state.cancelChipOrderDrag()
-        if (insertAt >= 0)
-            state.playOrder.move(from, insertAt)
-    }
-
-    function cancelChipOrderDrag() {
-        state.chipDragActive = false
-        state.chipDragFrom = -1
-        state.chipDragCode = ""
-        state.chipDropHover = -1
-        state.chipDropBefore = false
+        state.cancelOrderDrag()
+        state.playOrder.move(from, insertAt)
     }
 
     /// Add a title chip at the end of the order, picked; the verses show.
