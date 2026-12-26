@@ -1,9 +1,9 @@
 #include <seventhslide/render/element_raster_cache.hpp>
 
 #include <QPaintDevice>
+#include <QRect>
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <string_view>
 
@@ -88,31 +88,27 @@ std::optional<ElementRasterCache::Target> ElementRasterCache::target_for(
         return std::nullopt;
     }
     const QRectF covered = device_transform.mapRect(placement.bounds);
-    const int left = static_cast<int>(std::floor(covered.left()));
-    const int top = static_cast<int>(std::floor(covered.top()));
-    const int right = static_cast<int>(std::ceil(covered.right()));
-    const int bottom = static_cast<int>(std::ceil(covered.bottom()));
+    const QRect pixels = covered.toAlignedRect();
     // Qt's raster engine fills a picture's rectangle on whole pixels at the
     // painter's opacity as it blits; off them its edges are antialiased, and
     // the opacity rounds differently all over. The tests check this; Qt does
     // not promise it.
     if (translucent
-        && (device_transform.type() > QTransform::TxScale || left != covered.left()
-            || top != covered.top() || right != covered.right()
-            || bottom != covered.bottom())) {
+        && (device_transform.type() > QTransform::TxScale || pixels.x() != covered.left()
+            || pixels.y() != covered.top() || pixels.x() + pixels.width() != covered.right()
+            || pixels.y() + pixels.height() != covered.bottom())) {
         return std::nullopt;
     }
-    const QSize size(right - left, bottom - top);
-    if (size.isEmpty() || size.width() > k_max_raster_side
-        || size.height() > k_max_raster_side) {
+    if (pixels.isEmpty() || pixels.width() > k_max_raster_side
+        || pixels.height() > k_max_raster_side) {
         return std::nullopt;
     }
     Target target;
-    target.origin = QPoint(left, top);
-    target.size = size;
+    target.origin = pixels.topLeft();
+    target.size = pixels.size();
     // The layer differs from the painter only by a whole-pixel offset, which
     // is what keeps the raster identical to the direct draw.
-    target.layer = device_transform * QTransform::fromTranslate(-left, -top);
+    target.layer = device_transform * QTransform::fromTranslate(-pixels.x(), -pixels.y());
     target.dpr = device->devicePixelRatioF();
     target.hints = static_cast<int>(painter.renderHints());
     return target;
