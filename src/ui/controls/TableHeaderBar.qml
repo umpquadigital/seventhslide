@@ -14,7 +14,6 @@ Rectangle {
     property real rightInset: 0
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 30
     implicitHeight: 30
     color: Style.wellHead
 

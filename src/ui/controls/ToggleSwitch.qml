@@ -39,10 +39,8 @@ Item {
         onPressed: sw.toggled()
     }
 
-    width: 36
-    height: 18
-    Layout.preferredWidth: 36
-    Layout.preferredHeight: 18
+    implicitWidth: 36
+    implicitHeight: 18
     Layout.alignment: Qt.AlignVCenter
     // Faded while it alone is off; inside something off, fading is that one's.
     opacity: enabled || !parent || !parent.enabled ? 1 : Style.offOpacity
