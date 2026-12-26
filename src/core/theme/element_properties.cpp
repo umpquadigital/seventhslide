@@ -95,12 +95,12 @@ EditResult set_element_property(Element& el, std::string_view name, const nlohma
     }
     for (const auto& row : body_fields()) {
         if (row.kind != BodyFieldKind::LineType) {
-            if (row.designer == name) {
+            if (row.stored == name) {
                 return row.set(row, el.body, {}, value);
             }
-        } else if (name.size() > row.designer.size() && name.starts_with(row.designer)
-                   && name[row.designer.size()] == '_') {
-            return row.set(row, el.body, name.substr(row.designer.size() + 1), value);
+        } else if (name.size() > row.stored.size() && name.starts_with(row.stored)
+                   && name[row.stored.size()] == '_') {
+            return row.set(row, el.body, name.substr(row.stored.size() + 1), value);
         }
     }
     return freeform::set_object_property(el.object, name, value);
@@ -118,8 +118,8 @@ json element_property_ranges(const Element& el)
     for (const auto& row : body_fields()) {
         if (row.range) {
             const auto name = row.kind == BodyFieldKind::LineType
-                                  ? std::string(row.designer) + "_size"
-                                  : std::string(row.designer);
+                                  ? std::string(row.stored) + "_size"
+                                  : std::string(row.stored);
             out[name] = *row.range;
         }
     }
