@@ -184,7 +184,6 @@ Rectangle {
                     width: slide.width
                     height: slide.height
                     visible: stage.dialog.isTheme && whole !== stage.dialog.draftLifted
-                    fillMode: Image.Stretch
                     cache: false
                     // Painted at the size it shows, words and all: a full-size
                     // raster squeezed by the GPU shimmers and goes jagged.
@@ -505,7 +504,6 @@ Rectangle {
                 font.pixelSize: Math.max(8, Math.round(Number(stage.dialog.sel.font_size) * stage.stageScale))
                 font.capitalization: stage.dialog.objectCapitalization(stage.dialog.sel)
                 wrapMode: TextEdit.WordWrap
-                selectByMouse: true
                 persistentSelection: true
                 horizontalAlignment: stage.dialog.objectAlign(stage.dialog.sel)
                 verticalAlignment: stage.dialog.objectValign(stage.dialog.sel)

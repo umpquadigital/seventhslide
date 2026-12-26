@@ -288,7 +288,6 @@ Item {
                         bar: true
                         // A theme belongs to its output: only a deck can change.
                         visible: dialog.isFreeform
-                        Layout.alignment: Qt.AlignVCenter
                         icon: "display"
                         fieldWidth: 184
                         // A deck added or taken away is a change to the document;
@@ -305,7 +304,6 @@ Item {
                         objectName: "slideEditorContext"
                         accessibleName: qsTr("Shown with")
                         bar: true
-                        Layout.alignment: Qt.AlignVCenter
                         visible: dialog.isTextTheme && root.edit.contexts.length > 1
                         icon: root.contextGlyph(root.edit.context)
                         fieldWidth: 150
@@ -337,7 +335,6 @@ Item {
                         objectName: "slideEditorSidebarToggle"
                         hint: qsTr("Sidebar")
                         visible: dialog.mode !== "bg"
-                        Layout.alignment: Qt.AlignVCenter
                         size: "compact"
                         iconSource: Icons.url("sidebar", ink, 2)
                         toggled: dialog.sidebarOpen

@@ -322,7 +322,6 @@ Item {
                     Layout.preferredHeight: Style.controlH
                     radius: Style.radiusSmall
                     color: libSearchInput.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
-                    border.width: 1
                     border.color: libSearchInput.activeFocus ? Style.focusEdge
                                  : (searchHover.containsMouse ? Style.controlEdgeHover
                                                               : Style.controlEdge)
@@ -351,7 +350,6 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         color: Style.searchInk
                         font.pixelSize: Style.fontBody
-                        selectByMouse: true
                         clip: true
                         onTextChanged: {
                             if (text !== root.activeTab.search)
