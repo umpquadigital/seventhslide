@@ -413,19 +413,16 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    const auto mixer_file = tmp.path / "audio_mixer.json";
-    const auto destinations_file = tmp.path / "destinations.json";
-    const auto console_file = tmp.path / "console.json";
-    const auto tokens_file = tmp.path / "api_tokens.json";
-    const std::string mixer_bytes = R"({"version": 1, "libraries": {"default": )";
-    const std::string destinations_bytes = "{";
-    const std::string console_bytes = "[]";
-    // JSON, but a newer build's: refused, as a damaged one is.
-    const std::string tokens_bytes = R"({"version": 2, "tokens": []})";
-    seventhslide::test::write_file_bytes(mixer_file, mixer_bytes);
-    seventhslide::test::write_file_bytes(destinations_file, destinations_bytes);
-    seventhslide::test::write_file_bytes(console_file, console_bytes);
-    seventhslide::test::write_file_bytes(tokens_file, tokens_bytes);
+    const std::vector<std::pair<std::string, std::string>> files{
+        {"audio_mixer.json", R"({"version": 1, "libraries": {"default": )"},
+        {"destinations.json", "{"},
+        {"console.json", "[]"},
+        // JSON, but a newer build's: refused, as a damaged one is.
+        {"api_tokens.json", R"({"version": 2, "tokens": []})"},
+    };
+    for (const auto& [name, bytes] : files) {
+        seventhslide::test::write_file_bytes(tmp.path / name, bytes);
+    }
 
     SessionFacade facade;
     QSignalSpy told(&facade, &SessionFacade::errorOccurred);
@@ -450,10 +447,10 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(facade.library_show().session().preview_stack_ids().contains("main"));
     QCoreApplication::processEvents();
     CHECK(told.size() == 1);
-    CHECK(seventhslide::test::file_bytes(mixer_file) == mixer_bytes);
-    CHECK(seventhslide::test::file_bytes(destinations_file) == destinations_bytes);
-    CHECK(seventhslide::test::file_bytes(console_file) == console_bytes);
-    CHECK(seventhslide::test::file_bytes(tokens_file) == tokens_bytes);
+    for (const auto& [name, bytes] : files) {
+        INFO(name);
+        CHECK(seventhslide::test::file_bytes(tmp.path / name) == bytes);
+    }
 }
 
 TEST_CASE("A damaged tokens file is told as damaged and left as it is", "[app][libraries]")
