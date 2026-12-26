@@ -43,6 +43,7 @@ using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::made_row;
 using seventhslide::test::move_in_steps;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
@@ -190,10 +191,8 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     QQuickItem* entry = row_of(list, 0);
-    const auto* line = entry->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
-    const auto* beside = row_of(list, 1)->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
-    REQUIRE(line != nullptr);
-    REQUIRE(beside != nullptr);
+    const auto* line = need(entry->findChild<QQuickItem*>(QStringLiteral("mediaDropLine")));
+    const auto* beside = need(row_of(list, 1)->findChild<QQuickItem*>(QStringLiteral("mediaDropLine")));
     CHECK_FALSE(line->isVisible());
 
     const QString key = QStringLiteral("folder:%1:").arg(first);
@@ -224,8 +223,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list->property("count").toInt() == 3);
-    auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
-    REQUIRE(controller != nullptr);
+    auto* controller = need(qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn")));
 
     QQuickWindow* w = list->window();
     const QPoint from = centre_of(row_of(list, 2));
@@ -426,8 +424,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     }
     SECTION("its mouse taken away, it drops nothing")
     {
-        QQuickItem* grabber = ui.window()->mouseGrabberItem();
-        REQUIRE(grabber != nullptr);
+        QQuickItem* grabber = need(ui.window()->mouseGrabberItem());
         grabber->ungrabMouse();
         CHECK(seventhslide::test::wait_until([&] { return !list->property("dragActive").toBool(); }, 5000));
         QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
@@ -462,8 +459,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     }
     auto& kept = *setup;
     OperatorUi ui(facade);
-    auto* show = facade.open_show(std::move(setup));
-    REQUIRE(show != nullptr);
+    auto* show = need(facade.open_show(std::move(setup)));
     QTest::qWait(50);
     QObject* panel = ui.find_component("OutputsPanel");
     QAbstractItemModel* on = show->outputsOn();
@@ -493,8 +489,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     const QPoint second = seventhslide::test::point_in(row_of(list, 1), QPointF(20, 12));
     lift(list, second);
     drop(list, second, seventhslide::test::point_in(row_of(list, 0), QPointF(20, 4)));
-    QObject* told = seventhslide::test::dialog_titled(ui.window(), QStringLiteral("That did not work"));
-    REQUIRE(told != nullptr);
+    QObject* told = need(seventhslide::test::dialog_titled(ui.window(), QStringLiteral("That did not work")));
     CHECK(told->property("open").toBool());
     CHECK_FALSE(told->property("blurb").toString().isEmpty());
     ui.check_no_warnings();
@@ -516,8 +511,7 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
     call(state, "setLyricsMode", QStringLiteral("guided"));
     QTest::qWait(50);
     QObject* pane = need_qml_object(dialog, "SongVerseList");
-    auto* list = pane->property("list").value<QQuickItem*>();
-    REQUIRE(list != nullptr);
+    auto* list = need(pane->property("list").value<QQuickItem*>());
     REQUIRE(list->property("count").toInt() == count);
     const auto first_words = [state] {
         const auto verses = state->property("verses").toList();

@@ -30,6 +30,7 @@ using seventhslide::app::DockState;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::ui::BuiltFacade;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -53,19 +54,15 @@ QQuickItem* title_bar(QQuickItem* panel)
 /// Where panel ``id``'s title is, to drag it by.
 QPoint title_of(const OperatorUi& ui, const QString& id, const QString& title)
 {
-    QQuickItem* text = visible_text_under(dock_panel(ui, id), title);
-    REQUIRE(text != nullptr);
-    return centre_of(text);
+    return centre_of(need(visible_text_under(dock_panel(ui, id), title)));
 }
 
 /// Item ``label`` of the open Layout menu.
 QPoint layout_menu_item(const OperatorUi& ui, const QString& label)
 {
-    QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("layoutMenu"));
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(ui.window()->findChild<QObject*>(QStringLiteral("layoutMenu")));
     REQUIRE(menu->property("visible").toBool());
-    auto* items = menu->property("contentItem").value<QQuickItem*>();
-    REQUIRE(items != nullptr);
+    auto* items = need(menu->property("contentItem").value<QQuickItem*>());
     QQuickItem* row = visible_text_under(items, label);
     INFO("menu item " << label.toStdString());
     REQUIRE(row != nullptr);
@@ -74,9 +71,7 @@ QPoint layout_menu_item(const OperatorUi& ui, const QString& label)
 
 void open_layout_menu(const OperatorUi& ui)
 {
-    auto* button = ui.window()->findChild<QQuickItem*>(QStringLiteral("layoutButton"));
-    REQUIRE(button != nullptr);
-    click(ui.window(), centre_of(button));
+    click(ui.window(), centre_of(need(ui.window()->findChild<QQuickItem*>(QStringLiteral("layoutButton")))));
 }
 
 }  // namespace
@@ -301,9 +296,8 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
     QTest::qWait(20);
 
     // A song dragged toward the Service's bar: the panel opens to take it.
-    QQuickItem* song = visible_text_under(dock_panel(ui, QStringLiteral("library")),
-                                          QStringLiteral("Alpha"));
-    REQUIRE(song != nullptr);
+    QQuickItem* song = need(
+        visible_text_under(dock_panel(ui, QStringLiteral("library")), QStringLiteral("Alpha")));
     drag(ui.window(), centre_of(song),
          title_of(ui, QStringLiteral("service"), QStringLiteral("Service")));
     CHECK(layout->collapsed().isEmpty());
@@ -355,8 +349,7 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
     QQuickItem* mixer = dock_panel(ui, QStringLiteral("mixer"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
     QQuickItem* service = dock_panel(ui, QStringLiteral("service"));
-    auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
-    REQUIRE(controller != nullptr);
+    auto* controller = need(qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn")));
 
     // Dropped low over the Controller: under it, as wide as it.
     const QPoint low = controller->mapToScene(QPointF(controller->width() / 2,
@@ -402,12 +395,10 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     DockLayout* layout = ui.dock_layout();
     layout->setEditMode(true);
     QTest::qWait(20);
-    auto* area = qobject_cast<QQuickItem*>(ui.find_component("DockArea"));
-    REQUIRE(area != nullptr);
+    auto* area = need(qobject_cast<QQuickItem*>(ui.find_component("DockArea")));
     QQuickItem* mixer = dock_panel(ui, QStringLiteral("mixer"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
-    auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
-    REQUIRE(controller != nullptr);
+    auto* controller = need(qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn")));
 
     QPoint at = title_of(ui, QStringLiteral("mixer"), QStringLiteral("Audio Mixer"));
     QTest::mousePress(ui.window(), Qt::LeftButton, {}, at);
@@ -466,8 +457,7 @@ TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken 
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
     layout->setEditMode(true);
-    auto* area = qobject_cast<QQuickItem*>(ui.find_component("DockArea"));
-    REQUIRE(area != nullptr);
+    auto* area = need(qobject_cast<QQuickItem*>(ui.find_component("DockArea")));
     const auto held = [area] { return area->property("dragId").toString(); };
     const auto bars = visible_items_of(title_bar(dock_panel(ui, QStringLiteral("service"))), "QQuickMouseArea");
     REQUIRE(bars.size() == 1);
@@ -536,22 +526,17 @@ TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]"
     OperatorUi ui(facade);
     QTest::qWait(50);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    auto* bar = qobject_cast<QQuickItem*>(ui.find_component("AppBar"));
-    REQUIRE(bar != nullptr);
+    auto* bar = need(qobject_cast<QQuickItem*>(ui.find_component("AppBar")));
 
     // The library button names the library and its profile.
     const QString library = facade.libraries()->activeLibraryName();
     REQUIRE_FALSE(library.isEmpty());
-    QQuickItem* name = visible_text_under(bar, library);
-    REQUIRE(name != nullptr);
-    click(ui.window(), centre_of(name));
+    click(ui.window(), centre_of(need(visible_text_under(bar, library))));
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("tab").toString() == QStringLiteral("library"));
     seventhslide::test::call(settings, "close");
 
-    QQuickItem* gear = visible_text_under(bar, QStringLiteral("Settings"));
-    REQUIRE(gear != nullptr);
-    click(ui.window(), centre_of(gear));
+    click(ui.window(), centre_of(need(visible_text_under(bar, QStringLiteral("Settings")))));
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("tab").toString() == QStringLiteral("general"));
     ui.check_no_warnings();

@@ -66,7 +66,6 @@ TEST_CASE("bench: operator window start", "[.startup]")
     // What the first Settings costs, wherever it is made.
     timer.restart();
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     seventhslide::test::call(settings, "openDialog");
     drawn = false;
     REQUIRE(QTest::qWaitFor([&drawn] { return drawn; }, 10000));

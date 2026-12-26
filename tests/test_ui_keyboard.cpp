@@ -46,6 +46,7 @@ using seventhslide::test::is_qml_type;
 using seventhslide::test::item;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::point_in;
@@ -141,8 +142,7 @@ QAccessibleInterface* accessible_named(QQuickItem* root, const char* name)
 /// Press ``control`` as a screen reader does.
 void press_said(QQuickItem* control)
 {
-    auto* actions = said(control)->actionInterface();
-    REQUIRE(actions != nullptr);
+    auto* actions = need(said(control)->actionInterface());
     actions->doAction(QAccessibleActionInterface::pressAction());
 }
 
@@ -235,8 +235,7 @@ Window {
     const QSignalSpy accepted(item(window, "shell"), SIGNAL(accepted()));
     QTest::keyClick(window, Qt::Key_Tab);
     QTest::keyClick(window, Qt::Key_Tab);
-    auto* save = window->activeFocusItem();
-    REQUIRE(save != nullptr);
+    auto* save = need(window->activeFocusItem());
     REQUIRE(save->property("label").toString() == QStringLiteral("Save"));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(accepted.count() == 1);
@@ -347,8 +346,7 @@ Window {
     for (const char* name : {"b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "field"}) {
         INFO("at " << name);
         CHECK(focused_after(window, Qt::Key_Tab) == name);
-        auto* at = window->activeFocusItem();
-        REQUIRE(at != nullptr);
+        auto* at = need(window->activeFocusItem());
         const auto top = at->mapToItem(page, QPointF(0, 0)).y();
         CHECK(top >= 0);
         CHECK(top + at->height() <= page->height());
@@ -381,10 +379,8 @@ Window {
     }
 }
 )QML");
-    auto* sheet = window->property("sheet").value<QQuickItem*>();
-    auto* card = window->property("card").value<QQuickItem*>();
-    REQUIRE(sheet != nullptr);
-    REQUIRE(card != nullptr);
+    auto* sheet = need(window->property("sheet").value<QQuickItem*>());
+    auto* card = need(window->property("card").value<QQuickItem*>());
     const QSignalSpy accepted(card, SIGNAL(accepted()));
     const auto walk = [&](const QQuickItem* within) {
         for (const auto key : {Qt::Key_Tab, Qt::Key_Backtab}) {
@@ -467,8 +463,7 @@ Window {
     }
 }
 )QML");
-    auto* menu = window->property("menu").value<QObject*>();
-    REQUIRE(menu != nullptr);
+    auto* menu = need(window->property("menu").value<QObject*>());
     const auto open = [&] {
         QTest::keyClick(window, Qt::Key_Space);
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
@@ -525,8 +520,7 @@ Window {
     }
 }
 )QML");
-    auto* field = window->property("field").value<QQuickItem*>();
-    REQUIRE(field != nullptr);
+    auto* field = need(window->property("field").value<QQuickItem*>());
     click(window, centre_of(field));
     REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_Down);
@@ -806,8 +800,7 @@ Window {
     }
 }
 )QML");
-    auto* menu = window->property("menu").value<QObject*>();
-    REQUIRE(menu != nullptr);
+    auto* menu = need(window->property("menu").value<QObject*>());
     const auto picked = [&] { return window->property("picked").toStringList(); };
     call(menu, "toggle");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
@@ -1025,8 +1018,7 @@ Window {
     }
 }
 )QML");
-    auto* list = window->property("list").value<QQuickItem*>();
-    REQUIRE(list != nullptr);
+    auto* list = need(window->property("list").value<QQuickItem*>());
     const auto on = [&] { return window->property("on").toList(); };
 
     CHECK(focused_after(window, Qt::Key_Tab) == "before");
@@ -1347,8 +1339,7 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
         bool round = false;
         for (int i = 0; i < 150 && !round; ++i) {
             QTest::keyClick(window, Qt::Key_Tab);
-            QQuickItem* at = window->activeFocusItem();
-            REQUIRE(at != nullptr);
+            QQuickItem* at = need(window->activeFocusItem());
             INFO("at " << at->metaObject()->className() << " " << focused(window));
             REQUIRE(settings->isAncestorOf(at));
             round = reached.contains(at);
@@ -1425,8 +1416,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     }
 
     // A button clicked is pressed once, by the click.
-    QQuickItem* freeze = visible_named(window->contentItem(), QStringLiteral("transport_freeze"));
-    REQUIRE(freeze != nullptr);
+    QQuickItem* freeze = need(visible_named(window->contentItem(), QStringLiteral("transport_freeze")));
     REQUIRE(freeze->isEnabled());
     const QSignalSpy presses(freeze, SIGNAL(clicked()));
     click(window, centre_of(freeze));
@@ -1436,13 +1426,10 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     CHECK(presses.count() == 1);
 
     // A library tab, and the library's search left with Escape.
-    QQuickItem* bibles = visible_text_under(window->contentItem(), QStringLiteral("Bibles"));
-    REQUIRE(bibles != nullptr);
-    click(window, centre_of(bibles));
+    click(window, centre_of(need(visible_text_under(window->contentItem(), QStringLiteral("Bibles")))));
     laid_out(window);
     live_keys_only();
-    auto* search = window->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
-    REQUIRE(search != nullptr);
+    auto* search = need(window->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
     click(window, centre_of(search));
     REQUIRE(search->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
@@ -1450,8 +1437,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
 
     // A menu open over the window answers only Escape; while it is open the
     // live keys step nothing, as a menu has always had them.
-    auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
-    REQUIRE(menu != nullptr);
+    auto* menu = need(window->findChild<QObject*>(QStringLiteral("layoutMenu")));
     call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     const int line = program->lineCursor();
@@ -1526,8 +1512,7 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     REQUIRE(program->mediaPlaying());
 
     // It takes the list keys, so Return does not send the row picked.
-    auto* service = qobject_cast<QQuickItem*>(ui.find_component("ServicePanel"));
-    REQUIRE(service != nullptr);
+    auto* service = need(qobject_cast<QQuickItem*>(ui.find_component("ServicePanel")));
     auto* rows = list_view_of(service, rundown.items());
     click(window, centre_of(row_of(rows, 1)));
     REQUIRE(service->property("hasListKeys").toBool());
@@ -1548,8 +1533,7 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     QTest::keyClick(window, Qt::Key_Escape);
 
     // An open menu or window has the keys.
-    auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
-    REQUIRE(menu != nullptr);
+    auto* menu = need(window->findChild<QObject*>(QStringLiteral("layoutMenu")));
     call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_Space);
@@ -1586,8 +1570,7 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
     activate(window);
     laid_out(window);
     const auto work = [&](QQuickItem* well) {
-        auto* face = well->findChild<QQuickItem*>(QStringLiteral("wellFace"));
-        REQUIRE(face != nullptr);
+        auto* face = need(well->findChild<QQuickItem*>(QStringLiteral("wellFace")));
         click(window, point_in(face, QPointF(3, 3)));
     };
 

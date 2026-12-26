@@ -32,6 +32,7 @@ using seventhslide::test::call;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::insert_song;
 using seventhslide::test::k_returned_by;
+using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::take_records;
@@ -217,8 +218,7 @@ TEST_CASE_METHOD(LibraryOpen, "An audio item's window saves to its row when it c
     QObject* panel = ui.find_component("ServicePanel");
     call(panel->property("itemSelection").value<QObject*>(), "selectOnly", QVariant::fromValue<qint64>(*row));
     call(panel, "toolEditItem");
-    QObject* dialog = OperatorUi::component_under(panel, "AudioFileDialog");
-    REQUIRE(dialog != nullptr);
+    QObject* dialog = need(OperatorUi::component_under(panel, "AudioFileDialog"));
     REQUIRE(dialog->property("open").toBool());
     REQUIRE(dialog->setProperty("stem", QStringLiteral("Walk in")));
 
@@ -261,10 +261,8 @@ TEST_CASE_METHOD(LibraryOpen, "The web page window saves to its page when it com
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     call(panel, "selectTab", 6);
-    auto* tab = panel->property("activeTab").value<QObject*>();
-    REQUIRE(tab != nullptr);
-    QObject* dialog = OperatorUi::component_under(tab, "WebPageDialog");
-    REQUIRE(dialog != nullptr);
+    auto* tab = need(panel->property("activeTab").value<QObject*>());
+    QObject* dialog = need(OperatorUi::component_under(tab, "WebPageDialog"));
     call(dialog, "openFor", web.page(page));
     REQUIRE(dialog->setProperty("name", QStringLiteral("Forecast")));
 
