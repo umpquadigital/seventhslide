@@ -16,22 +16,38 @@
 namespace seventhslide::render {
 namespace {
 
+/// The most pixels a layer has a side.
+constexpr int k_max_side = 8192;
+
+/// The means of ``sums``, each of ``span`` pixels, to the nearest whole
+/// number. Exact for an odd ``span`` and rows and columns of ``k_max_side``
+/// pixels at most: a float holds every such sum, and no mean lies as near to a
+/// half as the product's own rounding.
+void write_means(const std::vector<int>& sums, int span, uchar* out)
+{
+    const float inverse = 1.0F / static_cast<float>(span);
+    const int* in = sums.data();
+    const std::size_t count = sums.size();
+    for (std::size_t x = 0; x < count; ++x) {
+        out[x] = static_cast<uchar>(static_cast<int>(static_cast<float>(in[x]) * inverse + 0.5F));
+    }
+}
+
 /// One box blur of half-width ``w`` along the rows of ``src`` (8-bit grey)
 /// into ``dst``, nothing past the edges.
 void box_blur_rows(const QImage& src, QImage& dst, int w)
 {
     const int width = src.width();
     const int height = src.height();
-    const int span = 2 * w + 1;
+    std::vector<int> sums(static_cast<std::size_t>(width));
     for (int y = 0; y < height; ++y) {
         const uchar* in = src.constScanLine(y);
-        uchar* out = dst.scanLine(y);
         int sum = 0;
         for (int x = 0; x <= std::min(w, width - 1); ++x) {
             sum += in[x];
         }
         for (int x = 0; x < width; ++x) {
-            out[x] = static_cast<uchar>((sum + span / 2) / span);
+            sums[static_cast<std::size_t>(x)] = sum;
             const int leaving = x - w;
             const int entering = x + w + 1;
             if (leaving >= 0) {
@@ -41,6 +57,7 @@ void box_blur_rows(const QImage& src, QImage& dst, int w)
                 sum += in[entering];
             }
         }
+        write_means(sums, 2 * w + 1, dst.scanLine(y));
     }
 }
 
@@ -49,7 +66,6 @@ void box_blur_columns(const QImage& src, QImage& dst, int w)
 {
     const int width = src.width();
     const int height = src.height();
-    const int span = 2 * w + 1;
     std::vector<int> sum(static_cast<std::size_t>(width), 0);
     for (int y = 0; y <= std::min(w, height - 1); ++y) {
         const uchar* in = src.constScanLine(y);
@@ -58,10 +74,7 @@ void box_blur_columns(const QImage& src, QImage& dst, int w)
         }
     }
     for (int y = 0; y < height; ++y) {
-        uchar* out = dst.scanLine(y);
-        for (int x = 0; x < width; ++x) {
-            out[x] = static_cast<uchar>((sum[static_cast<std::size_t>(x)] + span / 2) / span);
-        }
+        write_means(sum, 2 * w + 1, dst.scanLine(y));
         const int leaving = y - w;
         const int entering = y + w + 1;
         if (leaving >= 0) {
@@ -103,7 +116,6 @@ struct Layer {
     const int right = static_cast<int>(std::ceil(covered.right()));
     const int bottom = static_cast<int>(std::ceil(covered.bottom()));
     const QSize size(right - left, bottom - top);
-    constexpr int k_max_side = 8192;
     if (size.isEmpty() || size.width() > k_max_side || size.height() > k_max_side) {
         return std::nullopt;
     }
@@ -208,7 +220,7 @@ QImage blurred_coverage(const QImage& coverage, double radius)
     if (coverage.isNull() || radius < k_min_blur) {
         return coverage;
     }
-    QImage src = coverage.convertToFormat(QImage::Format_Grayscale8);
+    const QImage src = coverage.convertToFormat(QImage::Format_Grayscale8);
     // Three box blurs approximate a Gaussian; their half-width is chosen so
     // the spread is about ``radius``.
     const int w = std::max(1, static_cast<int>(std::lround(radius * 0.6)));
@@ -217,11 +229,10 @@ QImage blurred_coverage(const QImage& coverage, double radius)
     QImage out(src.size(), QImage::Format_Grayscale8);
     out.setDevicePixelRatio(src.devicePixelRatio());
     for (int pass = 0; pass < 3; ++pass) {
-        box_blur_rows(src, tmp, w);
+        box_blur_rows(pass == 0 ? src : out, tmp, w);
         box_blur_columns(tmp, out, w);
-        src = out;
     }
-    return src;
+    return out;
 }
 
 QImage tinted_coverage(const QImage& coverage, const QColor& color, double gain)

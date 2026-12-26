@@ -25,6 +25,7 @@
 #include <QImage>
 #include <QPainter>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -106,6 +107,71 @@ TEST_CASE("A blur spreads coverage past the edge and keeps the total", "[render]
     CHECK(after < before * 103 / 100);
     // Under half a pixel is no blur at all.
     CHECK(blurred_coverage(src, 0.2) == src);
+}
+
+namespace {
+
+/// One box of half-width ``w`` along the rows of ``src``, or down its columns:
+/// whole sums, divided and rounded.
+QImage boxed(const QImage& src, int w, bool columns)
+{
+    QImage out(src.size(), QImage::Format_Grayscale8);
+    const int span = 2 * w + 1;
+    const int length = columns ? src.height() : src.width();
+    const auto at = [&](int line, int i) {
+        return columns ? src.constScanLine(i)[line] : src.constScanLine(line)[i];
+    };
+    for (int line = 0; line < (columns ? src.width() : src.height()); ++line) {
+        int sum = 0;
+        for (int i = 0; i < std::min(w, length); ++i) {
+            sum += at(line, i);
+        }
+        for (int i = 0; i < length; ++i) {
+            sum += i + w < length ? at(line, i + w) : 0;
+            const auto mean = static_cast<uchar>((sum + span / 2) / span);
+            (columns ? out.scanLine(i)[line] : out.scanLine(line)[i]) = mean;
+            sum -= i >= w ? at(line, i - w) : 0;
+        }
+    }
+    return out;
+}
+
+/// Noise of ``lowest`` and up in ``area``, and 0 round it.
+QImage noise(QSize size, const QRect& area, std::uint32_t lowest)
+{
+    QImage out(size, QImage::Format_Grayscale8);
+    out.fill(0);
+    std::uint32_t seed = 1;
+    for (int y = area.top(); y <= area.bottom(); ++y) {
+        for (int x = area.left(); x <= area.right(); ++x) {
+            seed = seed * 1664525U + 1013904223U;
+            out.scanLine(y)[x] = static_cast<uchar>(lowest + (seed >> 16) % (256U - lowest));
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("A blur is three boxes of whole sums, each mean rounded", "[render][effects]")
+{
+    const auto check = [](const QImage& src, int w) {
+        QImage want = src;
+        for (int pass = 0; pass < 3; ++pass) {
+            want = boxed(boxed(want, w, false), w, true);
+        }
+        INFO(src.width() << " x " << src.height() << ", half-width " << w);
+        CHECK(blurred_coverage(src, w / 0.6) == want);
+    };
+    // Every half-width to past both sides.
+    const QImage whole = noise(QSize(97, 61), QRect(0, 0, 97, 61), 0);
+    for (int w = 1; w <= 100; ++w) {
+        check(whole, w);
+    }
+    // Large sums: the middle of a bright picture keeps them through every box.
+    const QImage bright = noise(QSize(601, 601), QRect(0, 0, 601, 601), 200);
+    check(bright, 150);
+    check(bright, 300);
 }
 
 TEST_CASE("Tinted coverage is the shape in one colour", "[render][effects]")
