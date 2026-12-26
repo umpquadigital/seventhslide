@@ -44,6 +44,9 @@ Rectangle {
     property string suffix: ""
     /// Where the words start: past what a field draws before them (SearchField).
     property int leftInset: 9
+    /// The room after them: before what a field draws at its end
+    /// (SearchFilterField).
+    property real rightInset: field.suffix.length ? suffixText.width + 15 : 9
     property int echoMode: field.password ? TextInput.Password : TextInput.Normal
     property bool escapeClearsFocus: false
     /// Up and Down emit ``stepped`` rather than move the caret.
@@ -78,7 +81,7 @@ Rectangle {
     radius: Style.radiusSmall
     color: input.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
     border.color: input.activeFocus ? Style.focusEdge
-                : (fieldHover.containsMouse ? Style.controlEdgeHover : Style.controlEdge)
+                : (fieldHover.hovered ? Style.controlEdgeHover : Style.controlEdge)
 
     onTextChanged: {
         if (!field._emitting && input.text !== field.text)
@@ -89,7 +92,7 @@ Rectangle {
         id: input
         anchors.fill: parent
         anchors.leftMargin: field.leftInset
-        anchors.rightMargin: field.suffix.length ? suffixText.width + 15 : 9
+        anchors.rightMargin: field.rightInset
         verticalAlignment: TextInput.AlignVCenter
         color: Style.text
         font.pixelSize: Style.fontBody
@@ -116,7 +119,7 @@ Rectangle {
             if (!activeFocus && text !== field.text)
                 text = field.text
             // Brought into view for Tab; a click is already over it.
-            if (activeFocus && !fieldHover.containsMouse)
+            if (activeFocus && !fieldHover.hovered)
                 InSight.bring(field)
         }
         Keys.onPressed: function (event) {
@@ -170,12 +173,15 @@ Rectangle {
         font.pixelSize: Style.fontBody
         visible: !input.text.length && (field.placeholderStays || !input.activeFocus)
     }
-    MouseArea {
+    // The whole field's, a button fused to its end with it.
+    HoverHandler {
         id: fieldHover
+    }
+    // TextInput sets no cursor of its own.
+    MouseArea {
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.IBeamCursor
         acceptedButtons: Qt.NoButton
+        cursorShape: Qt.IBeamCursor
     }
 
     /// The caret into the field, without a click.

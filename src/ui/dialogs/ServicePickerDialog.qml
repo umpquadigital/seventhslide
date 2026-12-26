@@ -173,7 +173,6 @@ ModalWindow {
                     filterLabel: tagMenu.summary
                     menuOpen: tagMenu.visible
                     onEdited: function (value) { services.search = value }
-                    onEscaped: searchField.blur()
                     onFilterClicked: tagMenu.toggle()
                 }
                 Item { Layout.fillWidth: true }

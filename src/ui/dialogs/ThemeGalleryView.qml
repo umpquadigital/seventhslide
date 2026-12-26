@@ -94,7 +94,7 @@ Item {
     }
 
     function releaseSearch() {
-        search.blur()
+        search.clearFocus()
     }
 
     /// Narrow to tag ``name`` too, or no longer.

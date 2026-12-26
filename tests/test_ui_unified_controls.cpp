@@ -681,6 +681,11 @@ Window {
     CHECK(shown(filterField).isEmpty());
     CHECK(shown(plainField).isEmpty());
 
+    // Escape leaves the one with a button.
+    CHECK(filterField->property("inputFocused").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    CHECK_FALSE(filterField->property("inputFocused").toBool());
+
     // The plain one, with the caret still in it; Escape leaves it.
     REQUIRE(QMetaObject::invokeMethod(plainField, "focusInput"));
     type_text(window, QStringLiteral("hymn"));
