@@ -52,6 +52,7 @@ using seventhslide::test::QmlScene;
 using seventhslide::test::row_of;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
+using seventhslide::test::visible_named;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::works_its_menu;
@@ -108,6 +109,22 @@ std::string name_of(QQuickItem* control)
 std::string description_of(QQuickItem* control)
 {
     return said(control)->text(QAccessible::Description).toStdString();
+}
+
+/// What a screen reader is told of the first visible item under ``root`` that is
+/// called ``name`` and is not plain text, which is only the words drawn on it.
+/// The test fails when there is none.
+QAccessibleInterface* accessible_named(QQuickItem* root, const char* name)
+{
+    for (QQuickItem* item : visible_items_of(root, "QQuickItem")) {
+        if (auto* told = QAccessible::queryAccessibleInterface(item);
+            told != nullptr && told->text(QAccessible::Name) == QLatin1StringView(name)
+            && told->role() != QAccessible::StaticText) {
+            return told;
+        }
+    }
+    FAIL("nothing is called " << name);
+    return nullptr;
 }
 
 /// Press ``control`` as a screen reader does.
@@ -974,13 +991,9 @@ Window {
     CHECK(window->property("on").toBool());
     press_said(output);
     CHECK(window->property("opened").toInt() == 4);
-    for (QQuickItem* each : visible_items_of(view, "QQuickItem")) {
-        auto* option = QAccessible::queryAccessibleInterface(each);
-        if (option != nullptr && option->role() == QAccessible::RadioButton
-            && option->text(QAccessible::Name) == QStringLiteral("Table")) {
-            option->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
-        }
-    }
+    auto* table = accessible_named(view, "Table");
+    REQUIRE(table->role() == QAccessible::RadioButton);
+    table->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
     CHECK(window->property("segment").toInt() == 2);
 }
 
@@ -1360,24 +1373,12 @@ Window {
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(focus()->property("clicks").toInt() == 1);
 
-    const auto called = [&](const char* under, const char* name) {
-        for (QQuickItem* at : visible_items_of(item(window, under), "QQuickItem")) {
-            if (auto* told = QAccessible::queryAccessibleInterface(at);
-                told != nullptr && told->text(QAccessible::Name) == QString::fromLatin1(name)
-                && told->role() != QAccessible::StaticText) {
-                return told;
-            }
-        }
-        return static_cast<QAccessibleInterface*>(nullptr);
-    };
-    auto* remove = called("chip", "Remove easter");
-    REQUIRE(remove != nullptr);
+    auto* remove = accessible_named(item(window, "chip"), "Remove easter");
     CHECK(remove->role() == QAccessible::Button);
     const QSignalSpy removed(item(window, "chip"), SIGNAL(removeClicked()));
     remove->actionInterface()->doAction(QAccessibleActionInterface::pressAction());
     CHECK(removed.count() == 1);
-    auto* tab = called("strip", "Bibles");
-    REQUIRE(tab != nullptr);
+    auto* tab = accessible_named(item(window, "strip"), "Bibles");
     CHECK(tab->role() == QAccessible::PageTab);
     CHECK(tab->state().selected);
 }
@@ -1483,15 +1484,9 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     }
 
     // A button clicked is pressed once, by the click.
-    QQuickItem* freeze = nullptr;
-    for (QQuickItem* at : visible_items_of(window->contentItem(), "QQuickItem")) {
-        if (is_qml_type(at, "AppButton") && at->isEnabled()
-            && at->property("toggledKind").toString() == QStringLiteral("freeze")) {
-            freeze = at;
-            break;
-        }
-    }
+    QQuickItem* freeze = visible_named(window->contentItem(), QStringLiteral("transport_freeze"));
     REQUIRE(freeze != nullptr);
+    REQUIRE(freeze->isEnabled());
     const QSignalSpy presses(freeze, SIGNAL(clicked()));
     click(window, centre_of(freeze));
     REQUIRE(presses.count() == 1);
