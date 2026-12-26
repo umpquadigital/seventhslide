@@ -281,15 +281,13 @@ void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& targe
 
 /// The worker: a thread of its own, the destination shapes' buffers, their
 /// scratch, and the retained rasters. Everything here past construction is
-/// touched only on its thread (or the caller's, with no application to run a
-/// thread on).
+/// touched only on its thread. Needs an application: a picture is handed back
+/// through it.
 class ScenePresenter::Compositor {
 public:
     Compositor()
     {
-        if (QCoreApplication::instance() == nullptr) {
-            return;  // no event loop to run a thread on: paint inline
-        }
+        Q_ASSERT(QCoreApplication::instance() != nullptr);
         thread_.setObjectName(QStringLiteral("SeventhSlide compositor"));
         context_ = new QObject();
         context_->moveToThread(&thread_);
@@ -298,12 +296,10 @@ public:
 
     ~Compositor()
     {
-        if (context_ != nullptr) {
-            QMetaObject::invokeMethod(context_, [this] { delete context_; },
-                                      Qt::BlockingQueuedConnection);
-            thread_.quit();
-            thread_.wait();
-        }
+        QMetaObject::invokeMethod(context_, [this] { delete context_; },
+                                  Qt::BlockingQueuedConnection);
+        thread_.quit();
+        thread_.wait();
     }
 
     Compositor(const Compositor&) = delete;
@@ -312,10 +308,6 @@ public:
     /// ``job`` on the worker, in order with every other.
     void post(std::function<void()> job)
     {
-        if (context_ == nullptr) {
-            job();
-            return;
-        }
         QMetaObject::invokeMethod(context_, std::move(job), Qt::QueuedConnection);
     }
 
@@ -324,10 +316,6 @@ public:
     /// one has gone.
     void hand_back(std::function<void()> job)
     {
-        if (context_ == nullptr) {
-            job();
-            return;
-        }
         QMetaObject::invokeMethod(QCoreApplication::instance(), std::move(job),
                                   Qt::QueuedConnection);
     }
@@ -335,9 +323,6 @@ public:
     /// ``job``'s result, waited for.
     QImage wait_for(std::function<QImage()> job)
     {
-        if (context_ == nullptr) {
-            return job();
-        }
         QImage out;
         QMetaObject::invokeMethod(context_, [&] { out = job(); }, Qt::BlockingQueuedConnection);
         return out;

@@ -16,8 +16,7 @@
 // request; the worker owns the destination-sized buffers, the cross-fade scratch and the retained
 // element rasters. A live destination asks with
 // ``request`` and is told when its picture is ready; ``surface`` waits for it,
-// for a snapshot and for tests. Without an application object (no event loop
-// to run a thread on) it composites on the caller's thread.
+// for a snapshot and for tests.
 //
 // Fade progress moves on a grid (``grid``): the beat of the fastest destination
 // seated here, so that destinations ticking a few milliseconds apart still
@@ -25,7 +24,8 @@
 // composited no more often than its fastest destination needs. Without that
 // they would each land on a slightly different progress and share nothing.
 //
-// Seam: Qt Gui. Call on the GUI thread.
+// Seam: Qt Gui, with an application, through which pictures are handed back.
+// Call on the GUI thread.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/background_painter.hpp"
