@@ -34,16 +34,13 @@ function consecutiveRuns(arr) {
     return runs
 }
 
-function passedThreshold(dx, dy, t) {
-    return (dx * dx + dy * dy) >= (t * t)
-}
-
 /// Start a drag only after a deliberate move. Brief clicks and the two
 /// presses of a double-click often jitter a few pixels; those must not arm
 /// a service ghost. In the first 120 ms a larger distance is required so a
 /// fast flick still counts as a drag.
 function shouldStartDrag(dx, dy, threshold, pressAgeMs) {
-    return passedThreshold(dx, dy, pressAgeMs < 120 ? threshold * 2 : threshold)
+    const far = pressAgeMs < 120 ? threshold * 2 : threshold
+    return dx * dx + dy * dy >= far * far
 }
 
 function modelValue(model, row, role) {
