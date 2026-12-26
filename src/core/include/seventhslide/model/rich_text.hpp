@@ -242,8 +242,8 @@ inline void append_styled(RichLine& line, std::string_view text, const TextStyle
 /// The style of the run a caret at UTF-8 ``offset`` of ``plain_text_lines`` is in.
 [[nodiscard]] TextStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset);
 
-/// Parse markup for an in-canvas editor. When the markup has no inline style,
-/// every run takes ``box_*`` so the caret inherits the object's flags.
+/// Parse markup for an in-canvas editor. A line with no inline style takes
+/// ``box_*``, as it is painted, so the caret inherits the object's flags.
 [[nodiscard]] std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold,
                                                        bool box_italic, bool box_underline);
 

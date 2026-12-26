@@ -333,14 +333,11 @@ std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold,
                                          bool box_underline)
 {
     auto lines = parse_markup_lines(markup);
-    const bool styled = std::ranges::any_of(lines, [](const RichLine& line) {
-        return std::ranges::any_of(line, [](const TextSpan& sp) { return sp.style.has_inline_style(); });
-    });
     for (auto& line : lines) {
         if (line.empty()) {
             line.push_back(TextSpan{});
         }
-        if (!styled) {
+        if (std::ranges::none_of(line, [](const TextSpan& sp) { return sp.style.has_inline_style(); })) {
             for (auto& sp : line) {
                 sp.style.bold = box_bold;
                 sp.style.italic = box_italic;

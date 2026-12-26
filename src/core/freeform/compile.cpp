@@ -514,8 +514,10 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
     for (int c = span.first_cue; c <= last_shown; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         const bool upcoming = c > span.last_cue;
-        auto cue_lines = model::parse_markup_lines(upcoming ? box_cue_markup(deck, obj, cue, true)
-                                                            : effective_cue_markup(deck, obj, cue));
+        const auto flags = line_flags(obj, upcoming);
+        auto cue_lines = model::parse_editor_lines(upcoming ? box_cue_markup(deck, obj, cue, true)
+                                                            : effective_cue_markup(deck, obj, cue),
+                                                   flags.bold, flags.italic, flags.underline);
         if (upcoming) {
             for (auto& line : cue_lines) {
                 apply_upcoming_style(line, obj);

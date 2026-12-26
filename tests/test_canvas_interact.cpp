@@ -496,7 +496,7 @@ TEST_CASE("apply_attrs_to_all styles every line, one with no words too", "[model
     REQUIRE(apply_attrs_to_all({}, attrs) == std::vector<RichLine>{{TextSpan{"", italic}}});
 }
 
-TEST_CASE("parse_editor_lines applies box flags only when markup is plain", "[model][rich_text][canvas]")
+TEST_CASE("parse_editor_lines applies the box's flags to the lines with no style", "[model][rich_text][canvas]")
 {
     const auto plain = parse_editor_lines("Hi", true, false, false);
     REQUIRE(plain[0][0].style.bold);
@@ -508,8 +508,9 @@ TEST_CASE("parse_editor_lines applies box flags only when markup is plain", "[mo
     const TextStyle bold{.bold = true};
     REQUIRE(parse_editor_lines("a\n", true, false, false)
             == std::vector<RichLine>{{TextSpan{"a", bold}}, {TextSpan{"", bold}}});
-    REQUIRE(parse_editor_lines("<b>a</b>\n", true, true, true)
-            == std::vector<RichLine>{{TextSpan{"a", bold}}, {TextSpan{}}});
+    const TextStyle all{.bold = true, .italic = true, .underline = true};
+    REQUIRE(parse_editor_lines("<b>a</b>\nb\n", true, true, true)
+            == std::vector<RichLine>{{TextSpan{"a", bold}}, {TextSpan{"b", all}}, {TextSpan{"", all}}});
 }
 
 TEST_CASE("format_editor_object keeps uniform flags off the markup", "[model][rich_text][canvas]")
