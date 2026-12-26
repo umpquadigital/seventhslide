@@ -4,7 +4,6 @@
 // (``Session::PlayerFor``), counting what the session asks of them.
 
 #include <seventhslide/media/media_player.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <cstdint>

@@ -12,7 +12,6 @@
 #include "programs_controller.hpp"
 #include "rundown_adds.hpp"
 #include "rundown_controller.hpp"
-#include "schedule_controller.hpp"
 #include "slide_edit_session.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"

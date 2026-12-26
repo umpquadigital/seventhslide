@@ -13,7 +13,6 @@
 
 #include <QDateTime>
 #include <QJSEngine>
-#include <QJSValue>
 #include <QString>
 #include <QStringList>
 #include <QUrl>

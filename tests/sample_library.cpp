@@ -8,7 +8,6 @@
 #include "freeform_library_controller.hpp"
 #include "rundown_controller.hpp"
 #include "library_controller.hpp"
-#include "media_controller.hpp"
 #include "web_library_controller.hpp"
 #include "rundown_adds.hpp"
 

@@ -21,7 +21,6 @@
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/signage/schedule.hpp>

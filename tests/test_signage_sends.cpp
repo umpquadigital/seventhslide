@@ -3,7 +3,6 @@
 // a sync brings back; and the numbers pairing works out (signage/pairing.hpp).
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "db_test_helpers.hpp"
 

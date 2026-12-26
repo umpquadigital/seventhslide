@@ -18,7 +18,6 @@ extern "C" {
 #include <QUdpSocket>
 
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <map>
 #include <optional>
