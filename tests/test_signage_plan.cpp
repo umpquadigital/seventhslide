@@ -12,7 +12,6 @@
 
 using seventhslide::signage::Instant;
 using seventhslide::signage::never_reached;
-using seventhslide::signage::Plan;
 using seventhslide::signage::plan;
 using seventhslide::signage::PlanEntry;
 using seventhslide::signage::PlanInput;

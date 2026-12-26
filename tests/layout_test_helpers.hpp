@@ -22,8 +22,8 @@ namespace seventhslide::test {
     return static_cast<double>(s.size());
 }
 
-/// One unit per character of each run: how the Python goldens measure marked
-/// lines (tags take no width).
+/// One unit per character of each run, as the golden files are measured (tags
+/// take no width).
 [[nodiscard]] inline double run_len(std::string_view s, const model::TextStyle& /*style*/)
 {
     return len_measure(s);

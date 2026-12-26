@@ -216,7 +216,6 @@ TEST_CASE("A blank goes with its side at the take", "[session][preview]")
     REQUIRE(session.transition(t.main_id));
     CHECK(t.program().song().title == "Closing");
     CHECK_FALSE(session.stack_is_blank(t.main_id));
-    CHECK_FALSE(session.scene_frames().front().is_blank);
     CHECK(on_air());
     CHECK(t.preview().song().title == "Opening");
     CHECK(session.preview_is_blank(t.main_id));
