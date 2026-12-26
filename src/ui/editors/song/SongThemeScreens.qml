@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The picked theme change's text and background on each screen, as the
@@ -18,7 +17,7 @@ WellPane {
     ruleLeft: true
     title: qsTr("Themes")
 
-    Flickable {
+    ScrollArea {
         id: screensFlick
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -26,12 +25,7 @@ WellPane {
         // blocks stay 12 in from it without one.
         Layout.rightMargin: Style.scrollGap
         visible: screensPane.picked
-        contentWidth: width - Style.scrollGutter(screensFlick)
         contentHeight: screens.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: AppScrollBar {}
 
         Column {
             id: screens

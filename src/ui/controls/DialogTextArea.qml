@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import SeventhSlide
 
 // Several lines typed: DialogField's face, focus edge and placeholder, the
@@ -52,18 +51,14 @@ FocusScope {
         onClicked: input.forceActiveFocus()
     }
 
-    Flickable {
+    ScrollArea {
         id: flick
         anchors.fill: parent
         anchors.margins: 1
-        contentWidth: width - Style.scrollGutter(flick)
         contentHeight: input.height
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        flickableDirection: Flickable.VerticalFlick
         // The words are at least the view's height and do not grow with its
         // width, so the bar shows only while they run past it.
-        ScrollBar.vertical: AppScrollBar { stickyGutter: false }
+        stickyGutter: false
 
         TextEdit {
             id: input

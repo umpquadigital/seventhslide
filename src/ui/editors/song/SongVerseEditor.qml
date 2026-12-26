@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 import "../../js/InSight.js" as InSight
 import "../../js/TextKeys.js" as TextKeys
@@ -31,19 +30,14 @@ WellPane {
         color: "transparent"
 
         // Inset as the verse list is, so the two panes' scrollbars match.
-        Flickable {
+        ScrollArea {
             id: selectedFlick
             anchors.fill: parent
             anchors.margins: 6
             visible: verseEditor.dialog.hasVerseSelection
-            contentWidth: width - Style.scrollGutter(selectedFlick)
             // The words' own height: the editor below is at least the pane's
             // height, to click anywhere in, but only the words scroll.
             contentHeight: selectedEdit.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            ScrollBar.vertical: AppScrollBar {}
 
             TextEdit {
                 id: selectedEdit

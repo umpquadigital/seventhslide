@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import SeventhSlide
@@ -212,19 +211,15 @@ AppDialog {
         }
 
         // Where it goes, in one column that scrolls when the card is too short.
-        Flickable {
+        ScrollArea {
             id: side
             objectName: "freeformImportSide"
             Layout.fillWidth: !root.listed
             Layout.fillHeight: true
             Layout.preferredWidth: 310 + Style.scrollGutter(side)
             Layout.preferredHeight: sideColumn.implicitHeight
-            contentWidth: side.width - Style.scrollGutter(side)
             contentHeight: sideColumn.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            ScrollBar.vertical: AppScrollBar { stickyGutter: false }
+            stickyGutter: false
 
             Column {
                 id: sideColumn
