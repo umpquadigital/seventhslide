@@ -501,10 +501,10 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     // The stage draws the frame the output paints: the text box's own shape
     // item.
     CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
-        return item->property("kind").toString() == QStringLiteral("rectangle")
-               && item->property("stroke").toString() == QStringLiteral("#ffffff")
-               && item->property("dash").toString() == QStringLiteral("dash")
-               && item->property("fillKind").toString() == QStringLiteral("none");
+        const auto object = item->property("object").toMap();
+        return object.value(QStringLiteral("stroke")).toString() == QStringLiteral("#ffffff")
+               && object.value(QStringLiteral("line_dash")).toString() == QStringLiteral("dash")
+               && object.value(QStringLiteral("fill_kind")).toString() == QStringLiteral("none");
     }));
 }
 
@@ -608,7 +608,7 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
     }));
     // And the shape item behind them takes the frame's effects.
     CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
-        const auto effects = item->property("effects").toMap();
+        const auto effects = item->property("object").toMap().value(QStringLiteral("effects")).toMap();
         return effects.value(QStringLiteral("glow")).toMap().value(QStringLiteral("on")).toBool();
     }));
 }

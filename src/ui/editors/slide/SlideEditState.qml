@@ -219,15 +219,10 @@ QtObject {
             fontSize: obj.font_size,
             fontColor: obj.font_color,
             fontFamily: obj.font_family,
-            lineHeight: state.objectLineHeight(obj),
-            letterSpacing: state.objectLetterSpacing(obj),
-            lineGap: state.objectLineGap(obj)
+            lineHeight: obj.line_height,
+            letterSpacing: obj.letter_spacing,
+            lineGap: obj.line_gap
         }
-    }
-    function objectLineHeight(obj) { return Number(obj.line_height) }
-    function objectLetterSpacing(obj) {
-        const n = Number(obj && obj.letter_spacing)
-        return isNaN(n) ? 0 : n
     }
     /// The case a box's words show in (``text_case``), as a font's capitalization.
     function objectCapitalization(obj) {
@@ -238,9 +233,14 @@ QtObject {
             return Font.AllLowercase
         return Font.MixedCase
     }
-    function objectLineGap(obj) {
-        const n = Number(obj && obj.line_gap)
-        return isNaN(n) ? 0 : Math.max(0, n)
+    /// Where a box's words sit across it; anything unknown is left, as the
+    /// output paints it.
+    function objectAlign(obj) {
+        return obj.align === "center" ? Text.AlignHCenter : obj.align === "right" ? Text.AlignRight : Text.AlignLeft
+    }
+    /// Where they sit down it; anything unknown is the middle.
+    function objectValign(obj) {
+        return obj.valign === "top" ? Text.AlignTop : obj.valign === "bottom" ? Text.AlignBottom : Text.AlignVCenter
     }
 
     function beginTextEdit(obj) {
@@ -317,7 +317,7 @@ QtObject {
         if (!state.edit || !editItem)
             return
         const chords = state.editChordRoom ? state.edit.objects.chordRoom / Number(state.sel.font_size) : 0
-        TextEditTools.setLineHeight(editItem, state.objectLineHeight(state.sel) + chords)
+        TextEditTools.setLineHeight(editItem, state.sel.line_height + chords)
     }
 
     function refreshEditHtml() {

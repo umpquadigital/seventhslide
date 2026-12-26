@@ -5,9 +5,11 @@
 #include "test_qt_app.hpp"
 
 #include "../src/app/freeform_shape_item.hpp"
+#include "../src/app/qvariant_json.hpp"
 
 #include <seventhslide/canvas/object.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/object_properties.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/shape_painter.hpp>
@@ -19,6 +21,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QRect>
+#include <QVariantMap>
 
 #include <cmath>
 #include <utility>
@@ -96,6 +99,27 @@ constexpr ShapeKind k_box_kinds[] = {
         (qRed(img.pixel(x, 10)) > 128 ? lit : dark) += 1;
     }
     return {lit, dark};
+}
+
+/// A shape of ``kind`` filled with ``fill``, no line round it.
+[[nodiscard]] seventhslide::freeform::Object shape(ShapeKind kind, const char* fill)
+{
+    seventhslide::freeform::Object obj;
+    obj.type = seventhslide::canvas::ObjectType::Shape;
+    obj.shape_kind = kind;
+    obj.fill.color = fill;
+    obj.line.width = 0;
+    return obj;
+}
+
+/// Give ``item`` the object ``obj`` as the editor's object list has it.
+void show(seventhslide::app::FreeformShapeItem& item, const seventhslide::freeform::Object& obj)
+{
+    QVariantMap listed =
+        seventhslide::app::to_qvariant(seventhslide::freeform::object_property_values(obj)).toMap();
+    listed.insert(QStringLiteral("type"), QString::fromUtf8(seventhslide::canvas::to_string(obj.type)));
+    listed.insert(QStringLiteral("effects"), seventhslide::app::to_qvariant(nlohmann::json(obj.effects)));
+    REQUIRE(item.setProperty("object", listed));
 }
 
 } // namespace
@@ -357,9 +381,8 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(100);
     item.setHeight(100);
-    REQUIRE(item.setProperty("kind", QStringLiteral("ellipse")));
-    REQUIRE(item.setProperty("fill", QStringLiteral("rgba(255,0,0,1)")));
-    REQUIRE(item.setProperty("strokeWidth", 0));
+    auto obj = shape(ShapeKind::Ellipse, "rgba(255,0,0,1)");
+    show(item, obj);
 
     const QImage ellipse = painted(item);
     REQUIRE(qRed(ellipse.pixel(50, 50)) > 200);
@@ -367,8 +390,75 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
     REQUIRE(qRed(ellipse.pixel(2, 2)) < 40);
 
     // A rectangle of the same box covers the corner the ellipse missed.
-    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
+    obj.shape_kind = ShapeKind::Rectangle;
+    show(item, obj);
     REQUIRE(qRed(painted(item).pixel(2, 2)) > 200);
+
+    // A text box's frame is a rectangle, whatever outline it has stored.
+    obj.shape_kind = ShapeKind::Ellipse;
+    obj.type = seventhslide::canvas::ObjectType::Text;
+    show(item, obj);
+    CHECK(qRed(painted(item).pixel(2, 2)) > 200);
+}
+
+TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[app][shape]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::canvas::FillKind;
+    using seventhslide::canvas::GradientKind;
+
+    auto obj = shape(ShapeKind::Drawn, "#0000ff");
+    obj.line.color = "#ff0000";
+    obj.line.width = 6;
+    obj.shape_adjust.path = {{.x = 0.1, .y = 0.2}, {.x = 0.5, .y = 0.9, .smooth = true}, {.x = 0.9, .y = 0.3}};
+    SECTION("an open line, dashed, with its ends")
+    {
+        obj.line.dash = seventhslide::canvas::LineDash::DashDot;
+        obj.line.start = seventhslide::canvas::LineEnd::Dot;
+        obj.line.end = seventhslide::canvas::LineEnd::Arrow;
+    }
+    SECTION("a drawn shape, closed")
+    {
+        obj.shape_adjust.closed = true;
+    }
+    SECTION("a star's points")
+    {
+        obj.shape_kind = ShapeKind::Star;
+        obj.shape_adjust.points = 9;
+        obj.shape_adjust.inner = 0.7;
+    }
+    SECTION("an arrow's head")
+    {
+        obj.shape_kind = ShapeKind::Arrow;
+        obj.shape_adjust.head = 0.7;
+        obj.shape_adjust.thickness = 0.2;
+    }
+    SECTION("rounded corners over a gradient from a corner")
+    {
+        obj.shape_kind = ShapeKind::RoundedRect;
+        obj.shape_adjust.corner = 0.45;
+        obj.fill.kind = FillKind::Gradient;
+        obj.fill.gradient.kind = GradientKind::Radial;
+        obj.fill.gradient.center_x = 0.2;
+        obj.fill.gradient.center_y = 0.7;
+        obj.fill.gradient.stops = {{0.0, "#00ff00"}, {1.0, "#0000ff"}};
+    }
+    SECTION("a gradient at an angle")
+    {
+        obj.shape_kind = ShapeKind::Rectangle;
+        obj.fill.kind = FillKind::Gradient;
+        obj.fill.gradient.angle = 30;
+        obj.fill.gradient.stops = {{0.0, "#00ff00"}, {1.0, "#0000ff"}};
+    }
+
+    seventhslide::app::FreeformShapeItem item;
+    item.setWidth(240);
+    item.setHeight(160);
+    REQUIRE(item.setProperty("padding", 20));
+    show(item, obj);
+    const QImage output = outline(obj.shape_kind, 200, 120, obj.shape_adjust, obj.fill, obj.line, 20);
+    REQUIRE(seventhslide::test::count_ink(output) > 200);
+    CHECK(seventhslide::test::largest_diff(painted(item), output) <= 2);
 }
 
 TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][shape]")
@@ -378,21 +468,22 @@ TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(200);
     item.setHeight(100);
-    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
-    REQUIRE(item.setProperty("fill", QStringLiteral("#0000ff")));
-    REQUIRE(item.setProperty("stroke", QStringLiteral("#ff0000")));
-    REQUIRE(item.setProperty("strokeWidth", 6));
     REQUIRE(item.setProperty("padding", 10));
+    auto obj = shape(ShapeKind::Rectangle, "#0000ff");
+    obj.line.color = "#ff0000";
+    obj.line.width = 6;
+    show(item, obj);
 
     CHECK(qBlue(painted(item).pixel(100, 50)) > 200);
     CHECK(red_along_top(painted(item)).first == 160);
 
-    // None: the colour stays on the item, nothing fills.
-    REQUIRE(item.setProperty("fillKind", QStringLiteral("none")));
+    // None: nothing fills, whatever the color.
+    obj.fill.kind = seventhslide::canvas::FillKind::None;
+    show(item, obj);
     CHECK(qBlue(painted(item).pixel(100, 50)) < 40);
-    CHECK(item.property("fill").toString() == QStringLiteral("#0000ff"));
 
-    REQUIRE(item.setProperty("dash", QStringLiteral("dash")));
+    obj.line.dash = seventhslide::canvas::LineDash::Dash;
+    show(item, obj);
     const int dashed = red_along_top(painted(item)).first;
     CHECK(dashed > 40);
     CHECK(dashed < 150);
@@ -405,16 +496,22 @@ TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(120);
     item.setHeight(120);
-    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
-    REQUIRE(item.setProperty("fill", QStringLiteral("#ff0000")));
-    REQUIRE(item.setProperty("strokeWidth", 0));
     REQUIRE(item.setProperty("padding", 10));
+    auto obj = shape(ShapeKind::Rectangle, "#ff0000");
+    show(item, obj);
 
     const QImage img = painted(item);
     // The padding band stays background; the inset box is filled.
     REQUIRE(qRed(img.pixel(4, 4)) < 40);
     REQUIRE(qRed(img.pixel(60, 60)) > 200);
     REQUIRE(qRed(img.pixel(115, 115)) < 40);
+
+    // A glow reaches out into it.
+    REQUIRE(qRed(img.pixel(60, 8)) < 40);
+    obj.effects.glow.on = true;
+    obj.effects.glow.color = "#ff0000";
+    show(item, obj);
+    CHECK(qRed(painted(item).pixel(60, 8)) > 40);
 }
 
 TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shape]")
@@ -425,11 +522,11 @@ TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shap
         seventhslide::app::FreeformShapeItem item;
         item.setWidth(200);
         item.setHeight(200);
-        REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
-        REQUIRE(item.setProperty("fill", QStringLiteral("none")));
-        REQUIRE(item.setProperty("stroke", QStringLiteral("#ff0000")));
-        REQUIRE(item.setProperty("strokeWidth", 20));
         REQUIRE(item.setProperty("scaleFactor", scale));
+        auto obj = shape(ShapeKind::Rectangle, "none");
+        obj.line.color = "#ff0000";
+        obj.line.width = 20;
+        show(item, obj);
 
         const QImage img = painted(item);
         // The border's pixels, from the mid-left edge in.
