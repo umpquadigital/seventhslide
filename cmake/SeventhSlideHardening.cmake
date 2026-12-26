@@ -6,11 +6,7 @@
 # _GLIBCXX_ASSERTIONS is left off: it slows the shadows and glows a fade
 # paints on every frame. Windows' linker randomizes addresses and keeps data
 # from running by itself, and macOS makes every program position independent.
-# MSVC builds no package. packaging/linux/check_hardening.sh checks a Linux
-# program for these.
-if(MSVC)
-    return()
-endif()
+# packaging/linux/check_hardening.sh checks a Linux program for these.
 
 include(CheckCXXCompilerFlag)
 

@@ -14,6 +14,10 @@ project(SeventhSlide
     DESCRIPTION "SeventhSlide C++/Qt application"
     LANGUAGES CXX
 )
+if(MSVC)
+    message(FATAL_ERROR "SeventhSlide is built on Windows with MSYS2 UCRT64 "
+        "(the windows-mingw preset), not MSVC")
+endif()
 
 # A pre-release is the version above with a label: tag v1.3.0-beta.2 builds
 # with SEVENTHSLIDE_VERSION_LABEL=beta.2, and the app calls itself
@@ -105,17 +109,6 @@ option(SEVENTHSLIDE_NDI_VERIFY_ABI "Verify the NDI ABI shim against the NDI SDK 
 if(WIN32)
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
-# MSVC reads a source file in the system's code page unless told otherwise,
-# and the sources are UTF-8 (the interface's text has typographic quotes,
-# ×, ›). Catch2 and nlohmann/json test files outgrow the object format's
-# section limit. Only for C and C++: compile options also reach the resource
-# compiler, and rc.exe refuses /utf-8. The CRT's "this function may be
-# unsafe" deprecations (C4996: getenv, _wfopen) name its _s versions, which
-# no other platform has.
-if(MSVC)
-    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8;/bigobj>")
-    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
-endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(SeventhSlideHardening)
@@ -131,23 +124,15 @@ endif()
 # third-party sources). Designated initializers that leave fields out are
 # intentional, so missing-field-initializers stays off. They are given to
 # C++ (and Objective-C++) only: a Windows program's resource script is a
-# source too, and neither rc.exe nor windres takes them.
+# source too, and windres does not take them.
 add_library(seventhslide_warnings INTERFACE)
 set(_ss_warnings_cxx "$<COMPILE_LANGUAGE:CXX,OBJCXX>")
-if(MSVC)
-    target_compile_options(seventhslide_warnings INTERFACE "$<${_ss_warnings_cxx}:/W4>")
-else()
-    target_compile_options(seventhslide_warnings INTERFACE
-        "$<${_ss_warnings_cxx}:-Wall;-Wextra;-Wshadow;-Wnon-virtual-dtor;-Woverloaded-virtual;-Wimplicit-fallthrough;-Wno-missing-field-initializers>")
-endif()
+target_compile_options(seventhslide_warnings INTERFACE
+    "$<${_ss_warnings_cxx}:-Wall;-Wextra;-Wshadow;-Wnon-virtual-dtor;-Woverloaded-virtual;-Wimplicit-fallthrough;-Wno-missing-field-initializers>")
 # CI turns this on so a new warning fails the build instead of piling up.
 option(SEVENTHSLIDE_WARNINGS_AS_ERRORS "Treat compiler warnings in project targets as errors" OFF)
 if(SEVENTHSLIDE_WARNINGS_AS_ERRORS)
-    if(MSVC)
-        target_compile_options(seventhslide_warnings INTERFACE "$<${_ss_warnings_cxx}:/WX>")
-    else()
-        target_compile_options(seventhslide_warnings INTERFACE "$<${_ss_warnings_cxx}:-Werror>")
-    endif()
+    target_compile_options(seventhslide_warnings INTERFACE "$<${_ss_warnings_cxx}:-Werror>")
 endif()
 
 # 6.8 is a hard floor: src/remote is built on QHttpHeaders and

@@ -47,17 +47,9 @@ function(seventhslide_windows_executable target)
     if(arg_ICON)
         string(APPEND rc "IDI_ICON1 ICON \"${arg_ICON}\"\n")
     endif()
-    if(MSVC)
-        # MSVC's linker merges a listed .manifest into the one it writes.
-        target_sources(${target} PRIVATE "${SEVENTHSLIDE_WINDOWS_MANIFEST}")
-    else()
-        # MinGW's writes none: the manifest is resource 1 of type 24
-        # (RT_MANIFEST).
-        string(APPEND rc "1 24 \"${SEVENTHSLIDE_WINDOWS_MANIFEST}\"\n")
-    endif()
-    if(rc)
-        set(rc_file "${CMAKE_CURRENT_BINARY_DIR}/${target}_windows.rc")
-        file(GENERATE OUTPUT "${rc_file}" CONTENT "${rc}")
-        target_sources(${target} PRIVATE "${rc_file}")
-    endif()
+    # The manifest is resource 1 of type 24 (RT_MANIFEST).
+    string(APPEND rc "1 24 \"${SEVENTHSLIDE_WINDOWS_MANIFEST}\"\n")
+    set(rc_file "${CMAKE_CURRENT_BINARY_DIR}/${target}_windows.rc")
+    file(GENERATE OUTPUT "${rc_file}" CONTENT "${rc}")
+    target_sources(${target} PRIVATE "${rc_file}")
 endfunction()

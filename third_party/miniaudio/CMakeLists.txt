@@ -12,9 +12,7 @@ target_compile_definitions(seventhslide_miniaudio PUBLIC
     MA_NO_NODE_GRAPH
     MA_NO_ENGINE
 )
-if(NOT MSVC)
-    target_compile_options(seventhslide_miniaudio PRIVATE -w)
-endif()
+target_compile_options(seventhslide_miniaudio PRIVATE -w)
 # Backends (PulseAudio, ALSA, JACK, ...) are dlopen'd at run time; nothing
 # else is linked.
 find_package(Threads REQUIRED)

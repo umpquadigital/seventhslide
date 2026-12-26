@@ -121,17 +121,6 @@
       }
     },
     {
-      "name": "windows-msvc",
-      "displayName": "Windows (MSVC)",
-      "description": "Run from a Visual Studio x64 developer prompt. Without pkg-config, add mpv's and FFmpeg's folders to CMAKE_PREFIX_PATH in CMakeUserPresets.json; with vcpkg, set CMAKE_TOOLCHAIN_FILE there.",
-      "inherits": "base",
-      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
-      "architecture": {"value": "x64", "strategy": "external"},
-      "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "cl"
-      }
-    },
-    {
       "name": "windows-mingw",
       "displayName": "Windows (MSYS2 UCRT64, GCC)",
       "description": "Run from the MSYS2 UCRT64 shell, with the UCRT64 packages that windows.yml installs (its pacboy list).",
@@ -168,7 +157,6 @@
                  "seventhslide_tests_remote_app", "seventhslide_tests_sync", "seventhslide_tests_syncapp",
                  "seventhslide_tests_bmd_driver"]},
     {"name": "macos", "configurePreset": "macos", "jobs": 2},
-    {"name": "windows-msvc", "configurePreset": "windows-msvc", "jobs": 2},
     {"name": "windows-mingw", "configurePreset": "windows-mingw", "jobs": 2},
     {"name": "windows-ci", "configurePreset": "windows-ci"},
     {"name": "ubuntu-24.04-deb", "configurePreset": "ubuntu-24.04-deb"},
@@ -221,7 +209,6 @@
     },
     {"name": "macos", "inherits": "base", "configurePreset": "macos"},
     {"name": "macos-ci", "inherits": "ci", "configurePreset": "macos-ci", "execution": {"jobs": 3}},
-    {"name": "windows-msvc", "inherits": "base", "configurePreset": "windows-msvc"},
     {"name": "windows-mingw", "inherits": "base", "configurePreset": "windows-mingw"},
     {"name": "windows-ci", "inherits": "ci", "configurePreset": "windows-ci"}
   ]
