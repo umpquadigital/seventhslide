@@ -1271,9 +1271,8 @@ try {
         next_machine.listen_device_name = device ? device->name : std::string();
     }
     if (next_machine != was && !open_library_.save_machine_settings(std::move(next_machine))) {
-        const auto* store = open_library_.machine_store();
         return tr("Could not save this computer's settings to %1")
-            .arg(store ? QString::fromStdString(store->file().string()) : QString());
+            .arg(QString::fromStdString(open_library_.machine_store()->file().string()));
     }
     // Listen moves at once, once main() has asked for a device: until then
     // the mixer keeps to its timer (tests).
@@ -1320,9 +1319,8 @@ QString SessionFacade::setNdiTransport(const QString& transport)
         return {};
     }
     if (!open_library_.save_machine_settings(std::move(next))) {
-        const auto* store = open_library_.machine_store();
         return tr("Could not save this computer's settings to %1")
-            .arg(store ? QString::fromStdString(store->file().string()) : QString());
+            .arg(QString::fromStdString(open_library_.machine_store()->file().string()));
     }
     apply_ndi_transport(open_library_);
     emit appSettingsChanged();
