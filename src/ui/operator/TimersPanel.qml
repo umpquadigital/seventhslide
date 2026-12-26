@@ -103,16 +103,9 @@ Rectangle {
                 anchors.fill: parent
                 anchors.rightMargin: Style.scrollGap
                 model: root.shownList
-
-                EmptyListNote {
-                    parent: list
-                    x: 10
-                    width: Math.max(0, list.width - 20)
-                    topPadding: 24
-                    visible: list.count === 0
-                    title: root.globalTab || root.timers.serviceOpen ? qsTr("No timers yet")
-                                                                     : qsTr("No service open")
-                }
+                shortWell: true
+                emptyTitle: root.globalTab || root.timers.serviceOpen ? qsTr("No timers yet")
+                                                                      : qsTr("No service open")
 
                 delegate: TableRow {
                     id: row
