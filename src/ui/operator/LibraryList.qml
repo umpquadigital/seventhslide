@@ -6,13 +6,12 @@ import SeventhSlide
 // the marquee its selection draws, and what the tab says when the list is
 // empty. It does not scroll while a marquee or a row is dragged, and its rows
 // stay close up when some come in above (ListInsertGuard). The tab gives the
-// model and the delegate, and names the selection as its ``marqueeSelection``
-// so a press in its empty space draws one.
+// model and the delegate; the selection is its ``marqueeSelection``.
 ListView {
     id: list
 
     required property LibraryTab libraryTab
-    required property ListSelection selection
+    readonly property ListSelection selection: list.libraryTab.marqueeSelection
     /// What shows in place of rows when there are none; "" shows nothing.
     property string emptyText: ""
     /// What to do about it, under ``emptyText``; "" for nothing.

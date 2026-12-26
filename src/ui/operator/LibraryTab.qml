@@ -26,11 +26,9 @@ FocusScope {
     readonly property ServicePanel serviceHost: tab.panel.serviceHost
     /// The tab showing.
     readonly property bool current: tab.panel.activeTab === tab
-    /// The panel's padding round the tab (its margins): a marquee may start
-    /// in it.
-    readonly property real marqueeBleed: tab.anchors.margins
-    /// The selection a press in the tab's empty space draws a marquee over.
-    property ListSelection marqueeSelection: null
+    /// What is selected in the tab: its rows' presses select in it, and a
+    /// press in the tab's empty space draws a marquee over it.
+    required property ListSelection marqueeSelection
     // A press on a row may become a drag (LibraryRowPress).
     property bool libDragging: false
     property real pressX: 0
@@ -105,7 +103,10 @@ FocusScope {
     /// The tab was switched to, or away from.
     function enter() {}
     function leave() {}
-    function clearSelection() {}
+    function clearSelection() {
+        tab.marqueeSelection.clear()
+        tab.marqueeSelection.endMarquee()
+    }
     /// Close the tab's own menus.
     function closeMenus() {}
 
@@ -219,11 +220,11 @@ FocusScope {
     }
 
     // Empty space draws a marquee over the rows of ``marqueeSelection``,
-    // above what the tab shows.
+    // above what the tab shows. It may start in the panel's padding round the
+    // tab.
     ListMarqueeArea {
-        enabled: tab.marqueeSelection !== null
         selection: tab.marqueeSelection
-        bleed: tab.marqueeBleed
+        bleed: Style.wellPad
         onStarting: {
             tab.forceActiveFocus()
             tab.marqueeStarting()

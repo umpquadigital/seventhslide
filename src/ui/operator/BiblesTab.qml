@@ -96,11 +96,6 @@ LibraryTab {
         tab.suggestions = []
     }
 
-    function clearSelection() {
-        tab.verseSelection.clear()
-        tab.verseSelection.endMarquee()
-    }
-
     function closeMenus() {
         tab.menusCloseRequested()
     }
@@ -291,7 +286,6 @@ LibraryTab {
         id: verseList
         anchors.fill: parent
         libraryTab: tab
-        selection: tab.verseSelection
         // Only when no Bible is on: a reference that finds nothing says so in
         // the search field.
         emptyText: tab.enabledBibles.length === 0
@@ -345,7 +339,6 @@ LibraryTab {
             LibraryRowPress {
                 id: verseHover
                 libraryTab: tab
-                selection: tab.verseSelection
                 key: verseRow.verseNum
                 canDrag: tab.canDragOut
                 onDragStarted: function (x, y) {

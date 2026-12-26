@@ -2,18 +2,19 @@ import QtQuick
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 
-// A library list row under the pointer: a press selects by the tab's
-// ``selection`` rules, a drag past the tab's threshold carries the selection
-// away, and a double-click is ``activated``. Where a drag goes is the tab's:
-// by default to the service column or a stack's tab (``dragStarted``: the tab
-// begins it with what it carries; Shift held at a tab's drop sends it live),
-// and a media tab's own moves in its folders (MediaBrowserEntryArea). The
-// press state is the tab's (``pressX``, ``libDragging``), so one drag runs at
-// a time. A press gives the tab the keys.
+// A library list row under the pointer: a press selects in the tab's
+// ``marqueeSelection`` by its rules, a drag past the tab's threshold carries
+// the selection away, and a double-click is ``activated``. Where a drag goes
+// is the tab's: by default to the service column or a stack's tab
+// (``dragStarted``: the tab begins it with what it carries; Shift held at a
+// tab's drop sends it live), and a media tab's own moves in its folders
+// (MediaBrowserEntryArea). The press state is the tab's (``pressX``,
+// ``libDragging``), so one drag runs at a time. A press gives the tab the
+// keys.
 MouseArea {
     id: press
     required property LibraryTab libraryTab
-    required property ListSelection selection
+    readonly property ListSelection selection: press.libraryTab.marqueeSelection
     /// The row's key in ``selection``; null for a row it does not hold (a
     /// press then leaves the selection alone).
     required property var key
