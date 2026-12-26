@@ -48,9 +48,10 @@
 // joined by it. An invite's expiry is checked when the joining computer is
 // let in (by the computer letting it in, by its own clock), not here: the
 // time an entry gives is its writer's say. Whoever holds an invite's code joins by it, as the role
-// it names, whatever the list says of the key joining: so an admin keeps a
-// computer it removed, or made a viewer, out by withdrawing too any invite
-// it may hold.
+// it names, whatever the list says of the key joining. So removing a computer,
+// or making it a viewer, withdraws with it the invites that computer joined by:
+// their codes bring nobody back beside what the admin did. One it may hold and
+// has not used is the admin's to withdraw.
 //
 // **A computer joins under a machine id new to the library**, each time it
 // joins (``MemberLog::join``), so what it writes can never take a number it
@@ -259,6 +260,9 @@ struct Member {
     std::string joined;
     /// The first computer: it founded the library, rather than joining it.
     bool founded = false;
+    /// The id of the invite it joined by, under this machine id or one it
+    /// moved on from; empty for the first computer.
+    std::string invite;
 
     /// Whether it holds a copy of the locked admin key now: an editor, or a
     /// viewer given one; not removed.
@@ -563,7 +567,8 @@ private:
 
 /// Writing entries to this computer's own place in the store, under its
 /// machine id in the library (``me``). Each call writes one entry, numbered
-/// after this computer's last, having seen every entry here.
+/// after this computer's last, having seen every entry here; removing a
+/// computer, or making it a viewer, writes those withdrawing its codes first.
 class MemberLog {
 public:
     MemberLog(SyncStore& store, Identity me, std::string library);
@@ -599,14 +604,16 @@ public:
     /// Make ``target`` an editor or a viewer. A viewer's change files from
     /// here on do not count. Made a viewer, it holds no admin key until given
     /// one (``set_key_holder``). Throws ``std::invalid_argument`` for a role
-    /// change ``role_may_change`` refuses.
+    /// change ``role_may_change`` refuses. Made a viewer, it gets no more of a
+    /// say by a code it joined by: those invites are withdrawn first.
     void set_role(std::string_view target, Role role, const crypto::SigningKey& admin);
     /// Give viewer ``target`` a copy of the locked admin key from now on, or
     /// send it no more. A copy it has already stays until the password
     /// changes.
     void set_key_holder(std::string_view target, bool holds, const crypto::SigningKey& admin);
-    /// Remove ``target``; its change files written so far count. It joins
-    /// again by any invite it holds: withdraw those to keep it out.
+    /// Remove ``target``; its change files written so far count. The invites it
+    /// joined by are withdrawn first; it joins again by any other it holds:
+    /// withdraw those to keep it out.
     void remove(std::string_view target, const crypto::SigningKey& admin);
     /// Take this computer off the list, as ``remove`` would: no password is
     /// needed to remove oneself. It joins again by any new invite. Throws
@@ -663,6 +670,11 @@ public:
 
 private:
     nlohmann::json body(std::string_view kind) const;
+    /// Withdraws the invites ``target``'s computer joined by, under whichever
+    /// machine id, also those withdrawn already, as that may be cancelled.
+    /// Whoever else is on the list here by one of them stays, for an admin to
+    /// see.
+    void withdraw_used(std::string_view target, const crypto::SigningKey& admin);
     /// ``target``'s change files here, numbered from 1 with none missing
     /// (those let go of as old counting as here).
     std::int64_t files_here(std::string_view target) const;

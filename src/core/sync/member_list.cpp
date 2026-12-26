@@ -903,6 +903,7 @@ private:
             }
         }
         joiner.role = invite.invite.role;
+        joiner.invite = invite.invite.id;
         // The ids of its computer its invite saw join: it leaves those on
         // the list, and of each keeps the change files the invite's maker had
         // (and any others built on), as it does where a leave or a removal it
@@ -1778,14 +1779,38 @@ std::int64_t MemberLog::files_here(std::string_view target) const
     return last;
 }
 
+void MemberLog::withdraw_used(std::string_view target, const crypto::SigningKey& admin)
+{
+    const auto list = members();
+    const auto* member = list.find(target);
+    // Signed with another key it would only be refused, as what follows it is.
+    if (member == nullptr || list.admin != admin.public_key()) {
+        return;
+    }
+    std::set<std::string> used;
+    for (const auto& [machine, other] : list.members) {
+        if (other.key == member->key && !other.invite.empty()) {
+            used.insert(other.invite);
+        }
+    }
+    for (const auto& invite : used) {
+        auto b = body("withdraw");
+        b["invite"] = invite;
+        write(b, {{k_signed_as_computer, &me_.key}, {k_signed_as_admin, &admin}});
+    }
+}
+
 void MemberLog::set_role(std::string_view target, Role role, const crypto::SigningKey& admin)
 {
-    auto b = body("role");
-    b["target"] = std::string(target);
     const auto list = members();
     if (const auto* now = list.find(target); now != nullptr && !role_may_change(now->role, role)) {
         throw std::invalid_argument("A signage machine stays one, and no computer becomes one.");
     }
+    if (!edits(role)) {
+        withdraw_used(target, admin);
+    }
+    auto b = body("role");
+    b["target"] = std::string(target);
     b["role"] = std::string(role_name(role));
     if (!edits(role)) {
         b["files_kept"] = files_here(target);
@@ -1867,6 +1892,7 @@ void MemberLog::set_addresses(const std::vector<std::string>& addresses)
 
 void MemberLog::remove(std::string_view target, const crypto::SigningKey& admin)
 {
+    withdraw_used(target, admin);
     auto b = body("remove");
     b["target"] = std::string(target);
     b["files_kept"] = files_here(target);
