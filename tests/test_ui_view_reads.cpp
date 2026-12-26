@@ -862,25 +862,6 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     ui.check_no_warnings();
 }
 
-TEST_CASE("Stack settings list every content type a stack can default for", "[ui][settings][audio]")
-{
-    MemoryFacade facade;
-    OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    QObject* stacks = need_qml_object(dialog, "SettingsStacksState");
-
-    // The rows the panel draws are exactly the types core keeps a default for.
-    QStringList shown;
-    for (const auto& row : call(stacks, "receivesModel", QString()).toList()) {
-        shown.push_back(row.toMap().value(QStringLiteral("id")).toString());
-    }
-    QStringList kept = facade.library_show().stacks()->stackTypeDefaults().keys();
-    shown.sort();
-    kept.sort();
-    CHECK(shown == kept);
-    CHECK(shown.contains(QStringLiteral("audio")));
-}
-
 TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-click loads one",
           "[ui][services]")
 {
@@ -3080,6 +3061,19 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
     }
     CHECK(labels.size() == items.size());
     CHECK(singulars.size() == items.size());
+
+    // Settings' stacks list the same kinds, and core keeps a default for each.
+    QObject* stacks = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
+    const QVariantList received = call(stacks, "receivesModel", QString()).toList();
+    const QVariantMap defaults = facade.library_show().stacks()->stackTypeDefaults();
+    REQUIRE(received.size() == items.size());
+    CHECK(defaults.size() == items.size());
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        const QString key = items[i].toMap().value(QStringLiteral("key")).toString();
+        INFO("type " << key.toStdString());
+        CHECK(received[i].toMap().value(QStringLiteral("id")).toString() == key);
+        CHECK(defaults.contains(key));
+    }
 
     // The Library's tabs are those kinds, named as the table names them.
     QObject* panel = ui.find_component("LibraryPanel");
