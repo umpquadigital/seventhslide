@@ -43,6 +43,7 @@ using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::made_row;
+using seventhslide::test::move_in_steps;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
@@ -61,10 +62,7 @@ void lift(QQuickItem* view, QPoint from)
     QTest::mousePress(w, Qt::LeftButton, {}, from);
     QTest::qWait(150);
     CHECK(view->property("contentY").toReal() == y);
-    for (int i = 1; i <= 8; ++i) {
-        QTest::mouseMove(w, from - QPoint(0, 5 * i));
-        QTest::qWait(10);
-    }
+    move_in_steps(w, from, from - QPoint(0, 40));
 }
 
 /// Scroll ``view`` back to its start, as a drag held at its top edge would,
@@ -84,11 +82,7 @@ void scroll_away(QQuickItem* view, int held)
 void drop(QQuickItem* view, QPoint from, QPoint to)
 {
     QQuickWindow* w = view->window();
-    const QPoint at = from - QPoint(0, 40);
-    for (int i = 1; i <= 8; ++i) {
-        QTest::mouseMove(w, at + (to - at) * i / 8);
-        QTest::qWait(10);
-    }
+    move_in_steps(w, from - QPoint(0, 40), to);
     QTest::mouseRelease(w, Qt::LeftButton, {}, to);
     QTest::qWait(30);
 }
@@ -234,11 +228,8 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     lift(list, from);
     REQUIRE(browser->property("dragging").toBool());
     // Out of the Library panel, which clips what is in it, over the Controller.
-    const QPoint at = from - QPoint(0, 40);
     const QPoint to = centre_of(controller);
-    for (int i = 1; i <= 8; ++i) {
-        QTest::mouseMove(w, at + (to - at) * i / 8);
-    }
+    move_in_steps(w, from - QPoint(0, 40), to);
     REQUIRE(browser->property("dragging").toBool());
     QQuickItem* ghost = nullptr;
     for (QQuickItem* item : w->contentItem()->childItems()) {
@@ -277,11 +268,8 @@ TEST_CASE("Several media rows dragged over the service say how many they are", "
     const QPoint from = centre_of(row_of(list, 2));
     lift(list, from);
     REQUIRE(browser->property("dragging").toBool());
-    const QPoint at = from - QPoint(0, 40);
     const QPoint to = centre_of(row_of(rows, 1));
-    for (int i = 1; i <= 8; ++i) {
-        QTest::mouseMove(w, at + (to - at) * i / 8);
-    }
+    move_in_steps(w, from - QPoint(0, 40), to);
     REQUIRE(service->property("libAddDragActive").toBool());
     CHECK(service->property("libAddLabel").toString() == QStringLiteral("2 items"));
 

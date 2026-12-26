@@ -832,11 +832,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     QElapsedTimer dragging;
     dragging.start();
     QTest::mousePress(ui.window(), Qt::LeftButton, {}, from);
-    constexpr int moves = 30;
-    for (int i = 1; i <= moves; ++i) {
-        QTest::mouseMove(ui.window(), from + (to - from) * i / moves);
-        QTest::qWait(10);
-    }
+    seventhslide::test::move_in_steps(ui.window(), from, to, 30);
     QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, to);
     const qint64 steps = dragging.elapsed() / 100;
     QTest::qWait(100);
