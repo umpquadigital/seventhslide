@@ -650,11 +650,6 @@ QtObject {
         const id = state.isFreeform
             ? state.edit.importMedia(video, String(url))
             : state.session.media.importMedia(video ? MediaKind.Video : MediaKind.Image, [String(url)], -1)
-        // Nothing to bring it in with: no import is under way to wait for.
-        if (id < 0) {
-            state.report(qsTr("The file could not be brought in."))
-            return
-        }
         state.imports.start(id, use, objectId)
     }
     /// Use the file ``filename``, which is in, for what ``pending`` ({use,
