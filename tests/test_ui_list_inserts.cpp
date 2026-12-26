@@ -41,19 +41,11 @@ using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::made_row;
 using seventhslide::test::OperatorUi;
 using namespace seventhslide::test::ui;
 
 namespace {
-
-/// Row ``index`` of ``view`` if the view has made it, else null.
-QQuickItem* made_row(QQuickItem* view, int index)
-{
-    QQuickItem* item = nullptr;
-    REQUIRE(QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item),
-                                      Q_ARG(int, index)));
-    return item;
-}
 
 qreal top_of(QQuickItem* view)
 {

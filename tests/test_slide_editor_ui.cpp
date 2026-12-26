@@ -62,6 +62,7 @@ using Catch::Matchers::WithinAbs;
 using seventhslide::test::call;
 using seventhslide::test::insert_song;
 using seventhslide::test::is_qml_type;
+using seventhslide::test::made_row;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
@@ -1569,8 +1570,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     // Each row of the window counts its own.
     const auto uses = [list](const char* name) {
         for (int i = 0; i < list->property("count").toInt(); ++i) {
-            QQuickItem* item = nullptr;
-            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i));
+            const QQuickItem* item = made_row(list, i);
             if (item != nullptr && item->property("name").toString() == QLatin1String(name)) {
                 return item->property("uses").toInt();
             }
@@ -1797,13 +1797,11 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     REQUIRE(fields->property("tokensOnly").toBool());
     CHECK_FALSE(w.visible("fieldsNew"));
 
-    QObject* list = w.control("fieldsList");
+    auto* list = w.item("fieldsList");
     // One row per built-in token, and per token of a songbook.
     const auto names = seventhslide::theme::token_names(seventhslide::theme::ElementContext::Song, {"<b>Hymnal"});
     REQUIRE(list->property("count").toInt() == static_cast<int>(names.size()));
-    QQuickItem* row = nullptr;
-    REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
-    REQUIRE(row != nullptr);
+    const auto* row = seventhslide::test::row_of(list, 0);
     CHECK(row->findChild<QObject*>(QStringLiteral("tokenName"))->property("text").toString() == QStringLiteral("song-title"));
     CHECK_FALSE(row->findChild<QObject*>(QStringLiteral("fieldName"))->property("visible").toBool());
     QObject* plus = row->findChild<QObject*>(QStringLiteral("fieldInsert"));
@@ -2031,11 +2029,7 @@ TEST_CASE("A build dragged in the Build pane lands beside the row the pointer is
     auto* drag = w.state->property("buildDrag").value<QObject*>();
     REQUIRE(quick != nullptr);
     REQUIRE(drag != nullptr);
-    const auto row = [&](int i) {
-        QQuickItem* found = nullptr;
-        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, found), Q_ARG(int, i));
-        return found;
-    };
+    const auto row = [&](int i) { return made_row(list, i); };
     REQUIRE(QTest::qWaitFor([&] { return row(k_builds - 1) != nullptr; }));
     /// ``part`` of the way down row ``i``, in the window.
     const auto at = [&](int i, double part) {
@@ -2142,11 +2136,7 @@ TEST_CASE("Each build is a row of its click's number, its object and its effect"
     }
     REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
     auto* list = w.item("sideBuildList");
-    const auto row = [&](int i) {
-        QQuickItem* found = nullptr;
-        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, found), Q_ARG(int, i));
-        return found;
-    };
+    const auto row = [&](int i) { return made_row(list, i); };
     REQUIRE(QTest::qWaitFor([&] { return row(3) != nullptr && row(3)->width() > 0; }));
     /// The text ``words`` shown in row ``i``.
     const auto text_in = [&](int i, const QString& words) {
@@ -4444,9 +4434,8 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
     };
     const auto draft = [&] { return shell->property("draft").toString().toStdString(); };
     // Whether ``list`` has made row ``index``, and shows all of it.
-    const auto in_sight = [](QObject* list, int index) {
-        QQuickItem* row = nullptr;
-        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index));
+    const auto in_sight = [](QQuickItem* list, int index) {
+        const QQuickItem* row = made_row(list, index);
         const double top = list->property("contentY").toDouble();
         return row != nullptr && row->y() >= top
             && row->y() + row->height() <= top + list->property("height").toDouble();
@@ -4569,10 +4558,10 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
     {
         cues->select(55);
         open();
-        auto* list = w.control("cuesList");
+        auto* list = w.item("cuesList");
         CHECK(seventhslide::test::wait_until([&] { return in_sight(list, 55); }));
         auto* sorter = need_qml_object(w.dialog, "SlideSorter");
-        QObject* rows = nullptr;
+        QQuickItem* rows = nullptr;
         for (auto* item : sorter->findChildren<QQuickItem*>()) {
             if (item->inherits("QQuickListView")) {
                 rows = item;
