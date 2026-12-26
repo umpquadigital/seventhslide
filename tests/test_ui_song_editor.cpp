@@ -537,6 +537,37 @@ TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][so
     ui.check_no_warnings();
 }
 
+// Between a pick and its load the editor still shows the verse left: a key then
+// is that verse's no more, and the one picked keeps its own words.
+TEST_CASE("A key before a picked verse has loaded changes no other verse", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto id = insert_song(facade, "Early", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    focused_words(dialog, state);
+    QString picked = QStringLiteral("Two");
+    SECTION("another verse picked")
+    {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, 1)));
+    }
+    SECTION("a new verse")
+    {
+        REQUIRE(QMetaObject::invokeMethod(state, "addVerse"));
+        picked.clear();
+    }
+    type_text(ui.window(), QStringLiteral("x"));
+    CHECK(state->property("draftContent").toString() == picked);
+    focused_words(dialog, state);
+    type_text(ui.window(), QStringLiteral("y"));
+    CHECK(state->property("draftContent").toString() == QStringLiteral("y") + picked);
+    CHECK(state->property("verses").toList().at(0).toMap().value(QStringLiteral("content")).toString()
+          == QStringLiteral("One"));
+    ui.check_no_warnings();
+}
+
 // A slide break is one thing to the keys: Backspace just after it, and
 // Backspace or Delete on it, take it out whole, and a letter typed on it goes
 // after it.
@@ -1551,8 +1582,8 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     auto* text = editor->property("textEdit").value<QObject*>();
     REQUIRE(text != nullptr);
     REQUIRE(state->property("selectedVerse").toInt() == 0);
-    // The verse is loaded over a few turns of the event loop, and typing
-    // before then is not taken.
+    // The verse is loaded a turn of the event loop later, and typing before
+    // then is not taken.
     REQUIRE(QTest::qWaitFor([&] { return !state->property("verseEditorLoading").toBool(); }, 5000));
     REQUIRE(QMetaObject::invokeMethod(text, "insert", Q_ARG(int, text->property("length").toInt()),
                                       Q_ARG(QString, QStringLiteral("s"))));
