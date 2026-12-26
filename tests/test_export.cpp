@@ -22,8 +22,6 @@
 #include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
-#include <QUrl>
-
 #include <cstdint>
 #include <fstream>
 #include <optional>
@@ -39,6 +37,7 @@ using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
+using seventhslide::test::url_of;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::write_file;
 using seventhslide::util::portable_file_name;
@@ -69,11 +68,6 @@ namespace {
         entries.emplace_back(entry.name, std::move(*bytes));
     }
     return entries;
-}
-
-[[nodiscard]] QString url_of(const fs::path& path)
-{
-    return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
 }
 
 [[nodiscard]] std::vector<std::string> names_of(

@@ -18,7 +18,6 @@
 
 #include <QSignalSpy>
 #include <QTest>
-#include <QUrl>
 #include <QVariantMap>
 
 #include <filesystem>
@@ -31,6 +30,7 @@ using seventhslide::app::ThemeController;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::files_in;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::url_of;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
@@ -39,11 +39,6 @@ namespace {
 
 const QString k_output = QStringLiteral("Main");
 const QString k_bg = QStringLiteral("bg");
-
-QString file_url(const fs::path& path)
-{
-    return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
-}
 
 QString first_bg_theme(ThemeController& themes)
 {
@@ -80,7 +75,7 @@ void give_background(ThemeController& themes, const QString& theme_id, const fs:
                      const QString& output = k_output)
 {
     write_filler_file(src, bytes, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, file_url(src))).isEmpty());
+    REQUIRE(wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, url_of(src))).isEmpty());
 }
 
 fs::path owned_file(const fs::path& media_root, const QString& url)
@@ -129,7 +124,7 @@ TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][i
     const auto src = dir.path / "loop.png";
     write_filler_file(src, 2u * 1024u * 1024u, 'b');
 
-    const auto id = themes.upload_asset(k_output, theme_id, k_bg, file_url(src));
+    const auto id = themes.upload_asset(k_output, theme_id, k_bg, url_of(src));
 
     // Nothing about the theme changes until the copy is in place.
     REQUIRE(id > 0);
@@ -153,11 +148,11 @@ TEST_CASE("An upload refused before copying still reports from the event loop", 
     QSignalSpy finished(&themes, &ThemeController::assetUploadFinished);
 
     const auto bad_slot = themes.upload_asset(k_output, first_bg_theme(themes),
-                                             QStringLiteral("nope"), file_url(dir.path / "x.png"));
+                                             QStringLiteral("nope"), url_of(dir.path / "x.png"));
     const auto no_theme = themes.upload_asset(k_output, QStringLiteral("missing"), k_bg,
-                                             file_url(dir.path / "x.png"));
+                                             url_of(dir.path / "x.png"));
     const auto no_file = themes.upload_asset(k_output, first_bg_theme(themes), k_bg,
-                                            file_url(dir.path / "missing.png"));
+                                            url_of(dir.path / "missing.png"));
     REQUIRE(finished.isEmpty());
 
     REQUIRE(QTest::qWaitFor([&] { return finished.size() >= 3; }, 30000));
@@ -186,7 +181,7 @@ TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][
     const auto src = dir.path / "bg.png";
     write_filler_file(src, 1000, 'b');
 
-    const auto id = themes.upload_asset(k_output, theme_id, k_bg, file_url(src));
+    const auto id = themes.upload_asset(k_output, theme_id, k_bg, url_of(src));
     REQUIRE(themes.remove(k_output, k_bg, theme_id).isEmpty());
 
     REQUIRE(wait_for_upload(themes, id) == refusal::theme_gone());
@@ -204,7 +199,7 @@ TEST_CASE("Switching library stops a theme background upload", "[app][theme][imp
     write_filler_file(src, 32u * 1024u * 1024u, 'b');
 
     const auto id = themes.upload_asset(k_output, first_bg_theme(themes),
-                                       QStringLiteral("bg_video"), file_url(src));
+                                       QStringLiteral("bg_video"), url_of(src));
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("other")).isEmpty());
 
     REQUIRE(wait_for_upload(themes, id)
@@ -346,7 +341,7 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
     // and the new file is not kept.
     set_outputs_aside(facade, true);
     CHECK_FALSE(
-        wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, file_url(second)))
+        wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, url_of(second)))
             .isEmpty());
     set_outputs_aside(facade, false);
     CHECK(bg_image(themes, theme_id) == url);
