@@ -401,6 +401,12 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
         check_no_item();
         CHECK(edit->objects()->canvasObjects().isEmpty());
         CHECK(edit->objects()->chordRoom() == 0);
+        auto* theme = edit->theme();
+        const QString refused = seventhslide::app::refusal::nothing_open();
+        CHECK(theme->setTags({QStringLiteral("Easter")}) == refused);
+        CHECK(theme->setSetting(QStringLiteral("verse_gap"), 30) == refused);
+        CHECK(theme->setSlideBreaks(QStringLiteral("fit")) == refused);
+        CHECK(theme->setContextTransition(QStringLiteral("fade"), 300) == refused);
     }
 }
 

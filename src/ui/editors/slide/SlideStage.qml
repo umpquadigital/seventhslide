@@ -54,15 +54,7 @@ Rectangle {
         interval: 16
         onTriggered: {
             if (canvasStage.dragging && !stage.liftedMove)
-                stage.dialog.previewGeometries(canvasStage.previewRects)
-        }
-    }
-    Connections {
-        target: canvasStage
-        function onPreviewRectsChanged() {
-            if (stage.dialog.isTextTheme && canvasStage.dragging && !stage.liftedMove
-                    && !gesturePaint.running)
-                gesturePaint.start()
+                stage.edit.theme.previewGeometries(canvasStage.previewRects)
         }
     }
 
@@ -99,11 +91,9 @@ Rectangle {
     function replaceSelection(text) {
         if (!stage.dialog.textEditing)
             return
-        const a = Math.min(stageEdit.selectionStart, stageEdit.selectionEnd)
-        const b = Math.max(stageEdit.selectionStart, stageEdit.selectionEnd)
-        if (b > a)
-            stageEdit.remove(a, b)
-        stageEdit.insert(a, text)
+        const at = stageEdit.selectionStart
+        stageEdit.remove(at, stageEdit.selectionEnd)
+        stageEdit.insert(at, text)
     }
     function selectedText() {
         return stage.dialog.textEditing ? stageEdit.selectedText : ""
@@ -513,7 +503,6 @@ Rectangle {
                 persistentSelection: true
                 horizontalAlignment: stage.dialog.objectAlign(stage.dialog.sel)
                 verticalAlignment: stage.dialog.objectValign(stage.dialog.sel)
-                property int loadedHtmlRev: -1
                 property int frozenSelStart: 0
                 property int frozenSelEnd: 0
 
@@ -540,17 +529,14 @@ Rectangle {
                 function reloadHtmlFromRoot() {
                     if (!stage.dialog.textEditing)
                         return
-                    if (stage.dialog.editHtmlRev === stageEdit.loadedHtmlRev)
-                        return
-                    const keepA = Math.min(stage.dialog.editSelStart, stage.dialog.editSelEnd)
-                    const keepB = Math.max(stage.dialog.editSelStart, stage.dialog.editSelEnd)
+                    const keepA = stage.dialog.editSelStart
+                    const keepB = stage.dialog.editSelEnd
                     stage.dialog.editHtmlSuppress = true
                     stageEdit.text = stage.dialog.editHtml
                     // The caret placed afresh takes its type from the words
                     // it sits in: over empty text a TextEdit keeps the last
                     // text's, and typing would show in it.
                     stageEdit.freshCaret()
-                    stageEdit.loadedHtmlRev = stage.dialog.editHtmlRev
                     stage.dialog.applyCanvasTextLayout(stageEdit)
                     Qt.callLater(function () {
                         stage.dialog.applyCanvasTextLayout(stageEdit)
@@ -602,7 +588,6 @@ Rectangle {
                 }
                 onVisibleChanged: {
                     if (visible) {
-                        stageEdit.loadedHtmlRev = -1
                         stageEdit.frozenSelStart = 0
                         stageEdit.frozenSelEnd = 0
                         stageEdit.reloadHtmlFromRoot()
@@ -611,10 +596,7 @@ Rectangle {
                 }
                 Connections {
                     target: stage.dialog
-                    function onEditHtmlRevChanged() {
-                        if (stage.dialog.textEditing)
-                            stageEdit.reloadHtmlFromRoot()
-                    }
+                    function onEditHtmlRevChanged() { stageEdit.reloadHtmlFromRoot() }
                 }
                 // Escape ends the typing and keeps it, as a click elsewhere does.
                 Keys.onEscapePressed: stage.dialog.endTextEdit(true)
@@ -757,19 +739,23 @@ Rectangle {
                     stage.dialog.report(stage.edit.objects.setGeometries(geometries))
                     stage.edit.objects.endGesture()
                 }
+                onPreviewRectsChanged: {
+                    if (stage.dialog.isTextTheme && canvasStage.dragging && !stage.liftedMove
+                            && !gesturePaint.running)
+                        gesturePaint.start()
+                }
                 onDragFinished: function (moved) {
                     stage.dialog.stageDragging = false
                     gesturePaint.stop()
                     if (moved)
-                        stage.dialog.dragEnded()
+                        stage.edit.theme.dropLift()
                 }
                 onDraggingChanged: {
                     stage.dialog.stageDragging = canvasStage.dragging
                     // The selection is what the drag carries; its preview is
                     // not published yet when ``dragging`` turns on.
-                    if (canvasStage.dragging)
-                        stage.dialog.dragBegan(canvasStage.handle === "move",
-                                               canvasStage.selectedIds)
+                    if (canvasStage.dragging && canvasStage.handle === "move")
+                        stage.edit.theme.liftDraft(canvasStage.selectedIds)
                 }
                 onDoubleClicked: function (objectId) {
                     const obj = stage.dialog.objectById(objectId)

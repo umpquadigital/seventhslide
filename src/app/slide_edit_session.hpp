@@ -576,18 +576,18 @@ class SlideThemeSession final : public QObject {
 public:
     explicit SlideThemeSession(SlideEditSession& owner);
 
-    Q_INVOKABLE void setTags(const QStringList& tags);
-    Q_INVOKABLE void setSetting(const QString& key, const QVariant& value);
+    Q_INVOKABLE QString setTags(const QStringList& tags);
+    Q_INVOKABLE QString setSetting(const QString& key, const QVariant& value);
     /// How the lyrics or the passage break into slides: fit | fixed | output,
     /// ``output_id`` the one followed (theme::set_slide_breaks). What it is now
     /// is ``slide_breaks`` in ``settings``.
-    Q_INVOKABLE void setSlideBreaks(const QString& breaks, const QString& output_id = {});
+    Q_INVOKABLE QString setSlideBreaks(const QString& breaks, const QString& output_id = {});
     /// The context being edited's transition (``type``: cut | fade |
     /// fade_through_black | push | wipe | split | zoom | cover | reveal; its
     /// length; ``direction`` as setSlideTransition's): each content type's is
     /// its own. Titles is the Song's.
-    Q_INVOKABLE void setContextTransition(const QString& type, int duration_ms,
-                                          const QString& direction = {});
+    Q_INVOKABLE QString setContextTransition(const QString& type, int duration_ms,
+                                             const QString& direction = {});
     /// Paint the draft again (its show's ``themes.draftRevision`` follows).
     /// ``suppress_id`` is the box being typed into, left out of the raster
     /// until a call names another or none; the session's own repaints (an
@@ -625,10 +625,8 @@ private:
     /// now.
     void follow();
     void on_asset_upload_finished(qint64 request_id, const QString& error);
-    /// ``url`` (empty: none) into the draft's ``slot``.
-    void put_asset_slot(const QString& slot, const QString& url);
-    /// A theme-wide edit applied as every edit is; a refusal is reported.
-    void commit(const freeform::EditResult& result);
+    /// ``url`` (empty: none) into the draft's ``slot``; why it was refused.
+    QString put_asset_slot(const QString& slot, const QString& url);
     /// Paint the draft again, still leaving out the box being typed into.
     void repaint_draft();
 
