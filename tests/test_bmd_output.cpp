@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
-
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/render/bmd_output.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
@@ -24,8 +22,6 @@ using seventhslide::render::bmd_runtime_available;
 
 TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     BmdSink sink;
     REQUIRE_FALSE(sink.is_live());
 
@@ -83,7 +79,6 @@ TEST_CASE("A Blackmagic card's sound is 32-bit integers, clipped", "[render][bmd
 TEST_CASE("A Blackmagic sink joins the mixer only once a card takes its sound",
           "[render][bmd][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::audio::AudioEngine engine(seventhslide::audio::AudioEngine::Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
 
@@ -102,8 +97,6 @@ TEST_CASE("A Blackmagic sink joins the mixer only once a card takes its sound",
 
 TEST_CASE("A Blackmagic sink with no card is not keying, whatever it is set to", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     BmdSink sink;
     REQUIRE_FALSE(sink.keying_active());  // nothing negotiated yet
     REQUIRE(sink.active_mode().key.isEmpty());
@@ -125,8 +118,6 @@ TEST_CASE("A Blackmagic sink with no card is not keying, whatever it is set to",
 // start is how the negotiated size can be observed without a card.
 TEST_CASE("a Blackmagic sink with no card falls back to an even canvas size", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     BmdSink sink;
     REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(1919, 1079)));
     // No device means no mode raster to lock to, so the base class rule applies

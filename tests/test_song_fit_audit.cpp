@@ -15,7 +15,6 @@
 #include "font_fixtures.hpp"
 #include "layout_test_helpers.hpp"
 #include "scene_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -461,7 +460,6 @@ TEST_CASE("Songs paint as planned, inside their box, with every line and chord",
 
 TEST_CASE("Songs paint as planned with real fonts in every look", "[.audit][song][chords]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_song_fit(looks(), measurer, &measurer.faces());
@@ -477,7 +475,6 @@ TEST_CASE("A song saved as Freeform paints as it did in song mode",
 TEST_CASE("A song saved as Freeform paints as it did, with real fonts in every look",
           "[.audit][song][freeform][convert]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_song_conversion(looks(), measurer);

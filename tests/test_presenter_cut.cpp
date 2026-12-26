@@ -7,7 +7,6 @@
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/render/offscreen_sink.hpp>
@@ -80,7 +79,7 @@ void show(ScenePresenter& presenter, const QImage& picture)
 }
 
 /// A presenter showing the pattern on a 1920x1080 output.
-struct Showing : private seventhslide::test::QtBootstrap, public ScenePresenter {
+struct Showing : ScenePresenter {
     Showing()
     {
         present(video_frame(1920, 1080));
@@ -166,7 +165,6 @@ TEST_CASE("a wall of parts composites its output once, and each part is its piec
 
 TEST_CASE("a part is its piece of the output partway through a Push", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(pushed_frame("#203040"));
     (void)presenter.surface(QSize(1920, 1080), Qt::black);
@@ -370,7 +368,6 @@ TEST_CASE("a part's buffer is reused, and a held one is not painted over",
 TEST_CASE("a part past the size cap is scaled up from a smaller composite",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(video_frame(7680, 4320));
     show(presenter, pattern(768, 432));
@@ -399,7 +396,6 @@ TEST_CASE("a part past the size cap is scaled up from a smaller composite",
 
 TEST_CASE("a sink showing a part sends it at the part's size", "[render][destinations][offscreen]")
 {
-    seventhslide::test::ensure_qt_application();
     RecordingSink sink;
     sink.set_view(quarters()[3].view);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
@@ -437,7 +433,6 @@ TEST_CASE("a sink showing a part sends it at the part's size", "[render][destina
 TEST_CASE("a sink showing half of an odd-sized output still copies it",
           "[render][destinations][offscreen]")
 {
-    seventhslide::test::ensure_qt_application();
     // Half of 1366 is 683, which video sends as 684, the pixel over taken from
     // the other half: the output is composited once at its own size.
     RecordingSink sink;
@@ -466,7 +461,6 @@ TEST_CASE("a sink showing half of an odd-sized output still copies it",
 TEST_CASE("a transport of a fixed size shows the part inside its raster",
           "[render][destinations][offscreen]")
 {
-    seventhslide::test::ensure_qt_application();
     LoggingSink sink;
     sink.fixed = QSize(1920, 1080);
     const OutputView middle = part(0.25, 0.0, 0.75, 1.0);
@@ -489,7 +483,6 @@ TEST_CASE("a transport of a fixed size shows the part inside its raster",
 TEST_CASE("a picture asked for before a sink's view changed is not sent",
           "[render][destinations][offscreen]")
 {
-    seventhslide::test::ensure_qt_application();
     LoggingSink sink;
     sink.set_view(quarters()[0].view);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));

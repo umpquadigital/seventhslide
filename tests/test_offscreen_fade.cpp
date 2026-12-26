@@ -10,7 +10,6 @@
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/canvas/object.hpp>
@@ -49,7 +48,7 @@ constexpr int k_canvas_w = 200;
 constexpr int k_canvas_h = 100;
 
 /// A sink already sending the test canvas at its own size.
-struct StartedSink : private seventhslide::test::QtBootstrap, public RecordingSink {
+struct StartedSink : RecordingSink {
     StartedSink() { REQUIRE(start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h))); }
 };
 
@@ -191,7 +190,6 @@ TEST_CASE("a background a blank takes goes and comes back with the content",
 {
     // The content fades and the background theme cuts, on a keyed output, so
     // what is left once it has gone is nothing at all.
-    seventhslide::test::ensure_qt_application();
     RecordingSink sink;
     sink.keyed = true;
     REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
@@ -470,8 +468,6 @@ TEST_CASE("re-presenting an identical frame is not a new picture", "[render][off
 
 TEST_CASE("republishing the same video frame is not a new picture", "[render][offscreen][video]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // A player hands back the frame it is holding while the clip has not
     // advanced, and callers poll faster than most files change frames. If that
     // repeat counted as a new presentation, every destination would re-encode
@@ -511,8 +507,6 @@ TEST_CASE("republishing the same video frame is not a new picture", "[render][of
 
 TEST_CASE("a frozen output holds its video frame on every destination", "[render][offscreen][freeze]")
 {
-    seventhslide::test::ensure_qt_application();
-
     ScenePresenter presenter;
     SceneFrame frame = make_frame("#ff0000", false, 0);
     show_video(frame);
@@ -536,7 +530,6 @@ TEST_CASE("a frozen output holds its video frame on every destination", "[render
 TEST_CASE("the last picture of a background video that stopped is in the change from it, and in no other",
           "[render][offscreen][fade][video]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::layout::BackgroundType;
 
     ScenePresenter presenter;
@@ -587,8 +580,6 @@ TEST_CASE("the last picture of a background video that stopped is in the change 
 
 TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offscreen][freeze]")
 {
-    seventhslide::test::ensure_qt_application();
-
     QImage green = solid_image({4, 4}, Qt::green);
     QImage blue = solid_image({4, 4}, Qt::blue);
     const auto pictures = [](const QImage& left, const QImage& right) {
@@ -646,7 +637,6 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
 
 TEST_CASE("an output repaints only for the video pictures it paints", "[render][offscreen][video]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::layout::BackgroundType;
 
     ScenePresenter presenter;
@@ -733,8 +723,6 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
 
 TEST_CASE("destinations sharing an output are given a video frame once", "[render][offscreen][video]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // OutputWindowHost pushes per presenter, not per sink. Even if it did not,
     // the presenter must not count the second push as a new picture.
     ScenePresenter shared;
@@ -758,8 +746,6 @@ TEST_CASE("destinations sharing an output are given a video frame once", "[rende
 
 TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[render][offscreen][fade][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     RecordingSink sink;
     sink.keyed = true;
     // A canvas narrower than the output leaves real letterbox bars to key.
@@ -786,8 +772,6 @@ TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[r
 TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-through",
           "[render][offscreen][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     RecordingSink sink;
     sink.keyed = true;
     int changes = 0;
@@ -851,8 +835,6 @@ TEST_CASE("an offscreen sink dissolves the background independently", "[render][
 
 TEST_CASE("destinations sharing an output composite the scene once", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // What OutputWindowHost does for every offscreen destination of one output.
     ScenePresenter shared;
     RecordingSink a;
@@ -893,8 +875,6 @@ TEST_CASE("destinations sharing an output composite the scene once", "[render][o
 
 TEST_CASE("the cached fade blend matches painting both sides live", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Real themed frames carry objects with stable ids, which transition one at
     // a time and so cannot be flattened into the cached layers. Cover both that
     // path and the flat one, since they cache different things.

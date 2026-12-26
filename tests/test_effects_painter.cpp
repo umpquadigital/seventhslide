@@ -6,7 +6,6 @@
 
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/canvas/parts.hpp>
@@ -90,7 +89,6 @@ bool is_white(QRgb px) { return qRed(px) > 235 && qGreen(px) > 235 && qBlue(px) 
 
 TEST_CASE("A blur spreads coverage past the edge and keeps the total", "[render][effects]")
 {
-    seventhslide::test::ensure_qt_application();
     const QImage src = coverage_of(square(80, 20));  // 30..50
     CHECK(src.format() == QImage::Format_Grayscale8);
     CHECK(grey(src, 40, 40) == 255);
@@ -189,7 +187,6 @@ TEST_CASE("A blur is three boxes of whole sums, each mean rounded", "[render][ef
 
 TEST_CASE("Tinted coverage is the shape in one colour", "[render][effects]")
 {
-    seventhslide::test::ensure_qt_application();
     const QImage body = square(80, 40);  // 20..60
     const QImage src = coverage_of(body);
     const QImage red = tinted_coverage(src, QColor(255, 0, 0, 128));
@@ -206,7 +203,6 @@ TEST_CASE("Tinted coverage is the shape in one colour", "[render][effects]")
 TEST_CASE("A shadow falls at its angle on the slide, whatever the body's turn",
           "[render][effects][shadow]")
 {
-    seventhslide::test::ensure_qt_application();
     Effects fx{.shadow = {.on = true,
                           .color = "#ff0000",
                           .blur = 0,
@@ -237,7 +233,6 @@ TEST_CASE("A shadow falls at its angle on the slide, whatever the body's turn",
 
 TEST_CASE("A glow surrounds the body and a soft edge fades it", "[render][effects][glow]")
 {
-    seventhslide::test::ensure_qt_application();
     const QImage glow = painted({.glow = {.on = true, .color = "#00ff00", .size = 10}});
     CHECK(is_white(glow.pixel(100, 100)));
     CHECK(is_green(glow.pixel(144, 100)));
@@ -253,7 +248,6 @@ TEST_CASE("A glow surrounds the body and a soft edge fades it", "[render][effect
 TEST_CASE("A text outline paints round the glyphs and a text shadow under them",
           "[render][effects][text]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::OverlayBox box{{20, 20, 360, 160}, {.font_size = 100, .bold = true}};
     box.lines.push_back({seventhslide::model::TextSpan{"HI", {}}});
 
@@ -390,7 +384,6 @@ QImage video_painted(const ScenePresentation& pres, const QImage& picture, Effec
 TEST_CASE("A playing video's effects are made once, and pixel for pixel what each frame's would be",
           "[render][effects][video]")
 {
-    seventhslide::test::ensure_qt_application();
     auto slide = video_slide(every_effect());
     auto& video = *slide.objects.front().object;
     struct Look {
@@ -432,7 +425,6 @@ TEST_CASE("A playing video's effects are made once, and pixel for pixel what eac
 TEST_CASE("A video's effects are made again when they, its box or its shape change",
           "[render][effects][video]")
 {
-    seventhslide::test::ensure_qt_application();
     auto slide = video_slide(every_effect());
     auto& video = *slide.objects.front().object;
     EffectsCache kept;
@@ -467,7 +459,6 @@ TEST_CASE("A video's effects are made again when they, its box or its shape chan
 TEST_CASE("A video that moves, by its build or with its slide, keeps no effects",
           "[render][effects][video]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::model::TransitionType;
     const auto from = video_slide({});
     auto to = video_slide(every_effect());
@@ -511,7 +502,6 @@ TEST_CASE("A video that moves, by its build or with its slide, keeps no effects"
 TEST_CASE("A slide with nothing drawn live keeps no effects of the one before",
           "[render][effects][video]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto video = video_slide(every_effect());
     const auto still = video_slide({});
     const QImage picture = video_picture(0);
@@ -526,7 +516,6 @@ TEST_CASE("A slide with nothing drawn live keeps no effects of the one before",
 TEST_CASE("Kept effects go once unused, and what is over their budget is not kept",
           "[render][effects]")
 {
-    seventhslide::test::ensure_qt_application();
     const EffectsLook look{.shadow = QColor(0, 0, 0, 128), .shadow_blur = 4};
     const QImage small = coverage_of(square(64, 20));
     const QImage other = coverage_of(square(64, 30));
@@ -575,7 +564,6 @@ TEST_CASE("Kept effects go once unused, and what is over their budget is not kep
 TEST_CASE("A soft edge under half a pixel leaves a see-through body as it is",
           "[render][effects]")
 {
-    seventhslide::test::ensure_qt_application();
     EffectsCache kept;
     QImage target = solid_image({40, 40}, Qt::black);
     QPainter p(&target);
@@ -641,7 +629,6 @@ sc::SceneFrame fading_slide(int tag)
 TEST_CASE("An object's effects are made once for its fade, pixel for pixel as each frame's would be",
           "[render][effects][transition]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
     REQUIRE(video_picture(3).save(

@@ -9,7 +9,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
@@ -199,7 +198,6 @@ struct Media {
 TEST_CASE("A theme's objects paint over or under the media by their place in the stack",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     const auto mode = GENERATE(SceneMode::Image, SceneMode::Video, SceneMode::Web, SceneMode::Live);
     CAPTURE(static_cast<int>(mode));
@@ -232,7 +230,6 @@ TEST_CASE("A theme's objects paint over or under the media by their place in the
 TEST_CASE("A design preview's media stand-in paints at its area's place in the stack",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto mode = GENERATE(SceneMode::Image, SceneMode::Video, SceneMode::Web, SceneMode::Live);
     CAPTURE(static_cast<int>(mode));
     // The area over the left half, nothing playing in it, on a white canvas.
@@ -291,7 +288,6 @@ TEST_CASE("A design preview's media stand-in paints at its area's place in the s
 
 TEST_CASE("Colour bars fit an area of any size and shape", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     // Wide, tall and small, each placed off the image's corner.
     const QRect areas[] = {{10, 20, 700, 300}, {5, 5, 90, 400}, {3, 4, 21, 12}};
     for (const QRect& area : areas) {
@@ -354,7 +350,6 @@ TEST_CASE("Colour bars fit an area of any size and shape", "[render][element_ord
 
 TEST_CASE("Colour bars leave no gap at a fractional place and scale", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     // As the compositor paints them: on the canvas, scaled to the output.
     QImage img = solid_image({200, 120}, Qt::transparent);
     const QRectF area(3.3, 4.7, 100.2, 60.1);
@@ -382,7 +377,6 @@ TEST_CASE("Colour bars leave no gap at a fractional place and scale", "[render][
 
 TEST_CASE("Colour bars in an area too small to see paint at most it", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     QImage img(10, 10, QImage::Format_ARGB32_Premultiplied);
     const auto painted = [&](const QRectF& area) {
         img.fill(Qt::transparent);
@@ -399,7 +393,6 @@ TEST_CASE("Colour bars in an area too small to see paint at most it", "[render][
 
 TEST_CASE("A media stand-in's label reads in the middle of its area", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     constexpr int w = 960;
     constexpr int h = 540;
     const auto paint_stand_in = [&](bool bars) {
@@ -433,8 +426,6 @@ TEST_CASE("A media stand-in's label reads in the middle of its area", "[render][
 TEST_CASE("The lyrics paint over or under a theme's objects by their place in the stack",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto frame = song_frame(10);
     SECTION("a shape behind the lyrics: the words show over it")
     {
@@ -453,8 +444,6 @@ TEST_CASE("The lyrics paint over or under a theme's objects by their place in th
 
 TEST_CASE("A title box paints at its place in the stack", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SceneFrame frame = song_frame(0);
     frame.text.reset();
     frame.overlay.boxes.push_back(title_box(10));
@@ -467,7 +456,6 @@ TEST_CASE("A title box paints at its place in the stack", "[render][element_orde
 
 TEST_CASE("Objects over the media stay over it through a dissolve", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     const bool scratch = GENERATE(false, true);
     CAPTURE(scratch);
@@ -516,7 +504,6 @@ TEST_CASE("Objects over the media stay over it through a dissolve", "[render][el
 TEST_CASE("Objects without ids keep their place around the media through a dissolve",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     // No ids: each side's objects dissolve with it, drawn in runs around the
     // media rather than as objects of their own.
@@ -551,7 +538,6 @@ TEST_CASE("Objects without ids keep their place around the media through a disso
 TEST_CASE("Objects over the media stay over it through a moving change",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     const bool scratch = GENERATE(false, true);
     CAPTURE(scratch);
@@ -573,7 +559,6 @@ TEST_CASE("Objects over the media stay over it through a moving change",
 
 TEST_CASE("A change during a change keeps the incoming side's order", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     auto incoming = media_frame(SceneMode::Image, 10);
     incoming.objects = {green_shape("te10", 20)};
@@ -603,7 +588,6 @@ TEST_CASE("A change during a change keeps the incoming side's order", "[render][
 
 TEST_CASE("An object building in over the media builds over it", "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     const SceneFrame outgoing = song_frame(0);
     auto incoming = media_frame(SceneMode::Image, 10);
@@ -620,7 +604,6 @@ TEST_CASE("An object building in over the media builds over it", "[render][eleme
 TEST_CASE("The lyrics keep their place among the objects through a dissolve",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     const bool scratch = GENERATE(false, true);
     CAPTURE(scratch);
 
@@ -644,7 +627,6 @@ TEST_CASE("The lyrics keep their place among the objects through a dissolve",
 TEST_CASE("A side's own shape over its lyrics hides them through a dissolve",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     // No ids: the lyrics and the shape over them are one run of each side,
     // which blends as one. Painting the run's steps one by one at half
     // strength would let the words show through the shape.
@@ -662,7 +644,6 @@ TEST_CASE("A side's own shape over its lyrics hides them through a dissolve",
 TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     Media media;
     const bool scratch = GENERATE(false, true);
     CAPTURE(scratch);
@@ -699,7 +680,6 @@ TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
 TEST_CASE("Title boxes keep their place among the objects through a dissolve",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
     const bool scratch = GENERATE(false, true);
     CAPTURE(scratch);
 
@@ -723,8 +703,6 @@ TEST_CASE("Title boxes keep their place among the objects through a dissolve",
 TEST_CASE("A change keeps at most a few pictures, and draws the rest anew",
           "[render][element_order]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Title boxes between shapes that change one by one: three runs a side,
     // six in all, more than a change keeps pictures of.
     auto outgoing = song_frame(0);

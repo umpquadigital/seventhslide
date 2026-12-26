@@ -5,7 +5,6 @@
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "scene_test_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
@@ -77,7 +76,6 @@ struct RenderedSong {
 
 TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_smoke]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto manifest = load_json(oracle_dir() / "manifest.json");
 
     for (const auto& id_j : manifest.at("fixtures")) {
@@ -119,7 +117,6 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
 
 TEST_CASE("Render smoke: blank clears text ink", "[render][render_smoke]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto oracle = load_json(oracle_dir() / "song_simple_v1.json");
     const auto blank = render_song(oracle, true);
 
@@ -130,7 +127,6 @@ TEST_CASE("Render smoke: blank clears text ink", "[render][render_smoke]")
 
 TEST_CASE("Render smoke: pixel_compare detects differences", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
     const QImage black = solid_image({64, 64}, Qt::black, QImage::Format_RGB32);
     const QImage white = solid_image({64, 64}, Qt::white, QImage::Format_RGB32);
     REQUIRE(mean_abs_diff(black, black.copy()) == Catch::Approx(0.0));

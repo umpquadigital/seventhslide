@@ -5,7 +5,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/freeform/builds.hpp>
@@ -448,7 +447,6 @@ TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")
 
 TEST_CASE("A build plays by its own clock within the change", "[builds][render]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
@@ -483,7 +481,6 @@ TEST_CASE("A build plays by its own clock within the change", "[builds][render]"
 
 TEST_CASE("A slide is in by its own transition while its builds play on", "[builds][render]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::ScenePresenter presenter;
     // A slide that fades in, with a box on it and another that builds in.
     const auto change_to = [&](int fade_ms, int builds_ms) {
@@ -531,7 +528,6 @@ TEST_CASE("A slide is in by its own transition while its builds play on", "[buil
 
 TEST_CASE("An object plays each of its builds in a step, and an exit stays gone", "[builds][render]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
@@ -670,7 +666,6 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
 
 TEST_CASE("A video object paints its player's picture in its box", "[builds][video][render]")
 {
-    seventhslide::test::ensure_qt_application();
     auto frame = plain_frame(seventhslide::scene::SceneMode::Empty, 200, 100);
     seventhslide::scene::SceneObject so;
     so.id = "clip";
@@ -759,7 +754,6 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
 
 TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::scene::SceneObject so;
     so.id = "words";
     seventhslide::layout::OverlayBox box{{0, 0, 400, 100}, {.text_align = "left"}};
