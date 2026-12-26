@@ -561,6 +561,130 @@ TEST_CASE("Stacks put in another order are painted in it", "[render][video_layer
     CHECK(seventhslide::test::centre(out.layers().image) == QColor(Qt::green));
 }
 
+TEST_CASE("A new picture of what a slide covers paints nothing, and shows once the slide goes", "[render][video_layer]")
+{
+    seventhslide::test::ensure_qt_application();
+    Asked out;
+    ScenePresenter& presenter = out.presenter;
+    const auto song = [](const std::string& color) {
+        SceneFrame frame = plain_frame(SceneMode::Song, 320, 180, color);
+        frame.stack_id = "song";
+        return frame;
+    };
+    SceneFrame camera = own_camera();
+    camera.stack_id = "camera";
+    const auto present = [&](SceneFrame top) {
+        top.stacked_below.push_back(share_frame(camera));
+        presenter.present(share_frame(std::move(top)));
+    };
+    int shade = 0;
+    // Whether a new picture of the camera is a change of the output's.
+    const auto moves = [&] {
+        const auto before = presenter.revision();
+        out.show(solid_image({100, 65}, QColor(++shade, 200, 0)));
+        return presenter.revision() != before;
+    };
+    const auto shown = [&] { return seventhslide::test::centre(presenter.surface(out.size, Qt::black)); };
+
+    present(song("#204060"));
+    CHECK_FALSE(moves());
+    CHECK(shown() == QColor("#204060"));
+
+    SECTION("shown at once when it cuts, and with the change when it fades")
+    {
+        const auto painted = presenter.composites_painted_for_test();
+        CHECK_FALSE(moves());
+        CHECK(shown() == QColor("#204060"));
+        CHECK(presenter.composites_painted_for_test() == painted);
+        presenter.present(share_frame(camera));
+        CHECK(shown() == QColor(shade, 200, 0));
+        CHECK(moves());
+
+        SceneFrame clear = song({});
+        clear.background_transition = {.type = seventhslide::model::TransitionType::Fade, .duration_ms = 60'000};
+        present(song("#204060"));
+        CHECK_FALSE(moves());
+        present(clear);
+        CHECK(moves());
+        presenter.set_fade_progress_for_test(1.0);
+        CHECK(shown() == QColor(shade, 200, 0));
+        // Coming in, it covers once it is in.
+        SceneFrame back = song("#204060");
+        back.background_transition = clear.background_transition;
+        present(back);
+        CHECK(moves());
+        presenter.set_fade_progress_for_test(1.0);
+        CHECK_FALSE(moves());
+    }
+    SECTION("nothing see-through covers it, nor a picture, a video or a blank")
+    {
+        present(song("rgba(32, 64, 96, 0.9)"));
+        CHECK(moves());
+        SceneFrame other = song("#204060");
+        other.background.type = BackgroundType::Image;
+        present(other);
+        CHECK(moves());
+        other.background.type = BackgroundType::Video;
+        present(other);
+        CHECK(moves());
+        SceneFrame blank = song("#204060");
+        blank.is_blank = true;
+        present(blank);
+        CHECK(moves());
+        SceneFrame live = own_camera();
+        live.live->source = "another";
+        present(live);
+        CHECK(moves());
+        live.live->clear_when_lost = false;
+        present(live);
+        CHECK_FALSE(moves());
+    }
+    SECTION("one that is frozen keeps its picture under the slide")
+    {
+        const QColor held(shade, 200, 0);
+        camera.is_frozen = true;
+        present(song("#204060"));
+        CHECK_FALSE(moves());
+        presenter.present(share_frame(camera));
+        CHECK(shown() == held);
+        camera.is_frozen = false;
+        presenter.present(share_frame(camera));
+        CHECK(shown() == QColor(shade, 200, 0));
+    }
+    SECTION("the slide hides it in the bars beside the canvas too")
+    {
+        camera.live->area = {.x = -40, .y = -40, .width = 400, .height = 260};
+        out.size = QSize(640, 480);
+        present(song("#204060"));
+        const QImage before = presenter.surface(out.size, Qt::black);
+        CHECK_FALSE(moves());
+        CHECK(before == solid_image(out.size, QColor("#204060")));
+    }
+    SECTION("a clock on the slide is painted when its time comes")
+    {
+        SceneFrame timed = song("#204060");
+        timed.objects.push_back(clock_of(ClockMode::Timer));
+        const auto quick = std::make_shared<Turning>(1);
+        timed.clock_timers = quick;
+        present(timed);
+        const QImage before = presenter.surface(out.size, Qt::black);
+        quick->turn();
+        CHECK(wait_until([&] {
+            moves();
+            return largest_diff(presenter.surface(out.size, Qt::black), before) > 100;
+        }));
+    }
+    SECTION("moved over the slide, it shows")
+    {
+        SceneFrame over = camera;
+        over.background = {};
+        over.stacked_below.push_back(share_frame(song("#204060")));
+        presenter.present(share_frame(over));
+        CHECK(shown() == QColor(shade, 200, 0));
+        CHECK(moves());
+    }
+}
+
 TEST_CASE("Words and the video under them are of one moment", "[render][video_layer]")
 {
     seventhslide::test::ensure_qt_application();
