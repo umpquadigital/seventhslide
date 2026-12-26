@@ -1,6 +1,7 @@
 #include "file_importer.hpp"
 
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_copy.hpp>
 
 #include <QMetaObject>
@@ -141,8 +142,7 @@ void FileImporter::deliver(ImportBatch batch,
     if (cancelled->load()) {
         for (auto& file : batch.files) {
             if (!file.staged.empty()) {
-                std::error_code ec;
-                std::filesystem::remove(file.staged, ec);
+                util::remove_quietly(file.staged);
                 file.staged.clear();
                 file.error = import_stopped();
             }

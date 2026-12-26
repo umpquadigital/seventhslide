@@ -262,17 +262,16 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
 void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
                    std::string_view filename)
 {
-    std::error_code ec;  // one that is not there is as good as removed
     if (kind == db::MediaKind::Image) {
         for (const int tier : k_media_thumb_tiers) {
-            std::filesystem::remove(media_thumb_path(media_dir, filename, tier), ec);
+            util::remove_quietly(media_thumb_path(media_dir, filename, tier));
         }
         for (const int tier : k_image_large_tiers) {
-            std::filesystem::remove(media_thumb_path(media_dir, filename, tier), ec);
+            util::remove_quietly(media_thumb_path(media_dir, filename, tier));
         }
     } else if (kind == db::MediaKind::Video) {
         for (const int tier : k_media_thumb_tiers) {
-            std::filesystem::remove(video_thumb_path(media_dir, filename, tier), ec);
+            util::remove_quietly(video_thumb_path(media_dir, filename, tier));
         }
     }
 }

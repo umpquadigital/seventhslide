@@ -1,5 +1,6 @@
 #include "seventhslide/util/zip_reader.hpp"
 
+#include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/crc32.hpp"
 #include "seventhslide/util/zip_writer.hpp"
 
@@ -353,8 +354,7 @@ CopyOutcome ZipReader::extract(const ZipEntry& entry, const fs::path& to,
     }
     const auto give_up = [&](CopyOutcome outcome, std::string why) {
         out.close();
-        std::error_code ec;
-        fs::remove(to, ec);
+        remove_quietly(to);
         error = std::move(why);
         return outcome;
     };

@@ -150,13 +150,9 @@ std::optional<std::string> MediaImporter::adopt_staged(
     const std::optional<std::string>& replacing,
     QString& error)
 {
-    const auto discard = [&staged] {
-        std::error_code ec;
-        std::filesystem::remove(staged, ec);
-    };
     const auto media_dir = media_.library_.media_root();
     if (!media_.media_repo_ || media_dir.empty()) {
-        discard();
+        util::remove_quietly(staged);
         error = refusal::no_library();
         return std::nullopt;
     }
@@ -166,7 +162,7 @@ std::optional<std::string> MediaImporter::adopt_staged(
         placed = place_file(kind, staged, extension, title,
                             replacing ? std::optional<std::int64_t>{} : folder_id);
         if (!placed) {
-            discard();
+            util::remove_quietly(staged);
             error = MediaController::tr("The new file could not be moved into the library.");
             return std::nullopt;
         }
@@ -177,10 +173,9 @@ std::optional<std::string> MediaImporter::adopt_staged(
         tx.commit();
     } catch (const std::exception& ex) {
         // Nothing points at it: the rows were rolled back.
-        discard();
+        util::remove_quietly(staged);
         if (placed) {
-            std::error_code ec;
-            std::filesystem::remove(placed->path, ec);
+            util::remove_quietly(placed->path);
         }
         error = app::report_entry_error(__func__, ex);
         return std::nullopt;
@@ -357,17 +352,13 @@ QStringList MediaImporter::commit_import(db::MediaKind kind,
         }
     } catch (const std::exception& ex) {
         for (const auto& p : placed) {
-            std::error_code ec;
-            std::filesystem::remove(p.path, ec);
+            util::remove_quietly(p.path);
         }
         placed.clear();
         errors.push_back(app::report_entry_error(__func__, ex));
     }
     for (const auto& file : batch.files) {
-        if (!file.staged.empty()) {
-            std::error_code ec;
-            std::filesystem::remove(file.staged, ec);
-        }
+        util::remove_quietly(file.staged);
     }
     QStringList filenames;
     for (const auto& p : placed) {

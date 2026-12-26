@@ -28,6 +28,7 @@
 #include <seventhslide/theme/theme_resolver.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 
 #include <QGuiApplication>
 #include <QImage>
@@ -717,8 +718,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
             [this, output_name, theme_id = theme_id.toStdString(), slot = slot.toStdString(),
              draft](ImportBatch done) {
                 if (dropped_drafts_.erase(done.id) > 0) {
-                    std::error_code ec;
-                    std::filesystem::remove(done.files.front().staged, ec);
+                    util::remove_quietly(done.files.front().staged);
                     emit assetUploadFinished(
                         done.id, asset_not_imported(done.files.front(), import_stopped()));
                     return;
@@ -775,10 +775,7 @@ QString ThemeController::commit_asset(const QString& output_name,
     // Theme uploads and shared-file copies are one file per batch.
     const auto& file = batch.files.front();
     // Whatever happens below, the staged file does not outlive this call.
-    auto discard = qScopeGuard([&file] {
-        std::error_code ec;
-        std::filesystem::remove(file.staged, ec);
-    });
+    auto discard = qScopeGuard([&file] { util::remove_quietly(file.staged); });
     if (!file.error.empty()) {
         return asset_not_imported(file, file.error);
     }

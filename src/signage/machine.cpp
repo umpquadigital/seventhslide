@@ -95,8 +95,7 @@ struct Prepared {
             auto text = util::read_file(part);
             if (!text || crypto::sha256_hex(*text) != sha256) {
                 // Cut short as the power went.
-                std::error_code ec;
-                fs::remove(part, ec);
+                util::remove_quietly(part);
                 out.lacking = true;
                 throw std::runtime_error("a part of it is missing on this machine.");
             }
@@ -144,8 +143,7 @@ struct Prepared {
             } else if (!ec) {
                 ec = std::make_error_code(std::errc::io_error);
             }
-            std::error_code ignored;
-            fs::remove(part, ignored);
+            util::remove_quietly(part);
         }
         if (ec || !whole(to, file.size)) {
             out.error = "A file of the program could not be laid out on this machine: "
@@ -358,8 +356,7 @@ void Machine::play_kept()
 
 void Machine::forget_kept()
 {
-    std::error_code ec;
-    fs::remove(options_.data / k_active_filename, ec);
+    util::remove_quietly(options_.data / k_active_filename);
 }
 
 void Machine::go_on()

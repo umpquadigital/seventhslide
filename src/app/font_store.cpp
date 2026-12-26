@@ -46,8 +46,7 @@ constexpr auto k_bundled_dir = ":/bundled_fonts";
 void remove_font_file(const std::filesystem::path& folder, std::string_view filename)
 {
     if (db::is_media_file_name(filename)) {
-        std::error_code ec;
-        std::filesystem::remove(folder / filename, ec);
+        util::remove_quietly(folder / filename);
     }
 }
 
@@ -119,9 +118,8 @@ FontStore::Checked FontStore::write_faces(std::vector<fonts::FontFileFace> faces
 
 void FontStore::discard(const Checked& checked)
 {
-    std::error_code ec;
     for (const auto& file : checked.written) {
-        std::filesystem::remove(file, ec);
+        util::remove_quietly(file);
     }
 }
 
@@ -166,10 +164,9 @@ FontStore::Added FontStore::add_checked(const Checked& checked, bool keep_occupi
             remove_font_file(folder_, filename);
         }
         // A face left out takes the file this check wrote for it with it.
-        std::error_code ec;
         for (const auto& written : checked.written) {
             if (left_out.contains(written.filename().string())) {
-                std::filesystem::remove(written, ec);
+                util::remove_quietly(written);
             }
         }
         added.replaced = gone.size();

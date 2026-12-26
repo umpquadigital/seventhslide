@@ -14,6 +14,7 @@
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
@@ -33,7 +34,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 namespace seventhslide::app {
@@ -59,14 +59,6 @@ namespace seventhslide::app {
         return !name.empty() && util::iequals(d.name, name);
     });
     return named != stacks.end() ? &*named : nullptr;
-}
-
-inline void remove_quietly(const std::filesystem::path& path)
-{
-    if (!path.empty()) {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
-    }
 }
 
 /// One file the import needs: from the bundle (a picture or video an item
@@ -134,10 +126,10 @@ struct FreeformImportController::Extracted {
     void discard_staged()
     {
         for (auto& g : got) {
-            remove_quietly(g.staged);
+            util::remove_quietly(g.staged);
             g.staged.clear();
             for (const auto& copy : g.copies) {
-                remove_quietly(copy);
+                util::remove_quietly(copy);
             }
             g.copies.clear();
         }

@@ -99,6 +99,10 @@ enum class Placement { Best, Link, LookThenRename };
 /// to go; it is tried again for about a second. False when it still stays.
 [[nodiscard]] bool remove_file(const std::filesystem::path& path);
 
+/// Remove the file or the empty folder at ``path``: tried once, a failure
+/// ignored.
+void remove_quietly(const std::filesystem::path& path);
+
 /// For a file that can be rebuilt (a cache): ``path`` still changes in one
 /// step, but nothing is flushed to the disk, and each call writes its own
 /// uniquely named temp file, so several threads may write the same ``path``

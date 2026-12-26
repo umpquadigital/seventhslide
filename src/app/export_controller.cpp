@@ -221,8 +221,7 @@ struct LaidOut {
     // Whatever stops the export leaves no archive: none of it was saved.
     const auto discard = [&] {
         stream.close();
-        std::error_code ec;
-        fs::remove(staged, ec);
+        util::remove_quietly(staged);
         out.count = 0;
     };
     const auto fail = [&](QString why) {
