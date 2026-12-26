@@ -5,7 +5,6 @@
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/util/strings.hpp"
 
-#include <algorithm>
 #include <cstdint>
 
 namespace seventhslide::signage {
@@ -23,7 +22,7 @@ std::string new_pairing_nonce()
 
 bool is_pairing_nonce(std::string_view nonce)
 {
-    return nonce.size() == 64 && std::ranges::all_of(nonce, util::is_lower_hex_digit);
+    return util::is_lower_hex(nonce, 64);
 }
 
 std::string pairing_commitment(std::string_view nonce)

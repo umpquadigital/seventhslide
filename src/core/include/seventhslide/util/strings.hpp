@@ -64,6 +64,13 @@ namespace seventhslide::util {
     return is_digit(c) || (c >= 'a' && c <= 'f');
 }
 
+/// Whether ``s`` is ``digits`` lower-case hex digits and nothing else, as a
+/// hash or an id is written.
+[[nodiscard]] constexpr bool is_lower_hex(std::string_view s, std::size_t digits) noexcept
+{
+    return s.size() == digits && std::ranges::all_of(s, is_lower_hex_digit);
+}
+
 [[nodiscard]] constexpr char to_lower(char c) noexcept
 {
     return is_upper(c) ? static_cast<char>(c - 'A' + 'a') : c;

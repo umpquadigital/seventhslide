@@ -3,8 +3,6 @@
 #include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
-#include <algorithm>
-
 namespace seventhslide::model {
 
 bool stack_loops(const SignageProgram& program, std::string_view stack_id)
@@ -29,7 +27,7 @@ std::map<std::string, bool, std::less<>> stack_loops_from_json(const nlohmann::j
 
 bool is_program_output_id(std::string_view id) noexcept
 {
-    return id.size() == 32 && std::ranges::all_of(id, util::is_lower_hex_digit);
+    return util::is_lower_hex(id, 32);
 }
 
 std::string new_program_output_id()
