@@ -1309,6 +1309,14 @@ TEST_CASE("A stream's address is one of the kinds a stream has", "[live]")
         {{"kind", "stream"}, {"name", "rtsp://u:p@cam/1"}, {"url", "rtsp://u:p@cam/1"}});
     CHECK(unnamed.name == "rtsp://u:" + dots + "@cam/1");
     CHECK(unnamed.url == "rtsp://u:p@cam/1");
+    // Any address as its name counts as none, the hidden form of one too: the
+    // stream dialog hands that back when the address is edited.
+    for (const std::string& name :
+         {std::string(" RTSP://u:p@CAM/1 "), "rtsp://u:" + dots + "@old-cam/1"}) {
+        CHECK(seventhslide::model::live_source_from_item_data(
+                  {{"kind", "stream"}, {"name", name}, {"url", "rtsp://u:p@cam/1"}})
+              == unnamed);
+    }
     // With no name at all, or one that is no text, it is named the same way.
     CHECK(seventhslide::model::live_source_from_item_data({{"kind", "stream"}, {"url", "rtsp://u:p@cam/1"}})
           == unnamed);
@@ -1377,6 +1385,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     // Another by the same name, which only its password tells apart.
     const QString other = QStringLiteral("rtsp://admin:hunter3@192.168.1.60/main");
     CHECK(live->saveStream({}, {}, other).contains(QStringLiteral("error")));
+    CHECK(live->saveStream({}, other, other).contains(QStringLiteral("error")));
     CHECK(live->saveStream({}, QStringLiteral("Other"), other).contains(QStringLiteral("key")));
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), secret));
     CHECK_FALSE(rundown_titles(facade).last().contains(QStringLiteral("hunter2")));

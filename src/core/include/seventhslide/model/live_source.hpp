@@ -55,7 +55,7 @@ struct LiveSource {
 /// What a live source's service item or live item carries.
 [[nodiscard]] nlohmann::json live_item_data(const LiveSource& source);
 /// The source ``data`` (``live_item_data``'s) names; empty when it names none
-/// of a kind this build knows. A stream with no name of its own (none, or its
+/// of a kind this build knows. A stream with no name of its own (none, or an
 /// address) is named ``stream_display_name`` of its address.
 [[nodiscard]] LiveSource live_source_from_item_data(const nlohmann::json& data);
 /// The key its pictures go by among the outputs' sources: ``ndi:HOST (Cam)``;
