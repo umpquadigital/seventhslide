@@ -18,33 +18,12 @@ using seventhslide::app::ServiceItemModel;
 using seventhslide::app::StackController;
 using seventhslide::session::Land;
 
-namespace {
-
-/// The stack's entry in ``stacks.occupied``; empty while nothing is live or
-/// cued on it.
-[[nodiscard]] QVariantMap entry_of(SessionFacade& facade, const QString& id)
-{
-    for (const auto& row : facade.library_show().stacks()->occupiedStacks()) {
-        if (row.toMap().value(QStringLiteral("id")).toString() == id) {
-            return row.toMap();
-        }
-    }
-    return {};
-}
-
-[[nodiscard]] QString main_id(SessionFacade& facade)
-{
-    return facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
-}
-
-}  // namespace
-
 TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
           "[app][preview]")
 {
     MemoryFacade facade;
     auto* stacks = facade.library_show().stacks();
-    const auto main = main_id(facade);
+    const auto main = QStringLiteral("main");
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
     QSignalSpy live(stacks, &StackController::liveChanged);
 
@@ -196,7 +175,7 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
 {
     MemoryFacade facade;
     auto* stacks = facade.library_show().stacks();
-    const auto main = main_id(facade);
+    const auto main = QStringLiteral("main");
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
 
     // Two songs of their own lines, one live and one cued.
