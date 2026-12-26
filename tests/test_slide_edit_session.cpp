@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 
-using namespace seventhslide::test::facade;
 using seventhslide::app::SlideEditSession;
 using seventhslide::test::values_of;
 
