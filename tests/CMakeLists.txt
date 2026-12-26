@@ -541,6 +541,7 @@ seventhslide_add_tests(ui QML
         test_ui_stack_drop.cpp
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp
+        test_ui_wheel.cpp
 )
 
 # These start the program itself, when it is built: to check its start-up, as a
