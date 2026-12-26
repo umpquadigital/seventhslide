@@ -799,7 +799,6 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
 
 TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     const QSize size(160, 90);
     const QImage grid = finish_preview(
@@ -943,8 +942,6 @@ TEST_CASE("The designer's draft paints a media area's stand-in at its place amon
 
 TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]")
 {
-    seventhslide::test::ensure_qt_application();
-
     QFont face;
     face.setPixelSize(48);
 

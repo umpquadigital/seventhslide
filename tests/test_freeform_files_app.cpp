@@ -697,7 +697,6 @@ TEST_CASE("A package made elsewhere comes in with its own date or none, and no f
 
 TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][app][session]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     const auto outputs = main_and_hall();
     const auto ctx = build_context(measurer, outputs);
@@ -743,7 +742,6 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
 TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its package and in the rundown",
           "[freeform-files][app][session]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     const std::vector<model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
     const auto ctx = build_context(measurer, outputs);

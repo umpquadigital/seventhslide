@@ -182,7 +182,6 @@ SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
 TEST_CASE("SessionFacade exposes the slide editor as session.slideEdit, split for QML",
           "[app][slide-edit][qml]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto* edit = qvariant_cast<SlideEditSession*>(facade.property("slideEdit"));
     REQUIRE(edit != nullptr);
@@ -855,7 +854,6 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
 
 TEST_CASE("A clock is offered every timer by name, and follows one in one step", "[app][slide-edit][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     const auto first = facade.library()->createService(QStringLiteral("Sabbath"));
@@ -905,7 +903,6 @@ TEST_CASE("A clock is offered every timer by name, and follows one in one step",
 TEST_CASE("The slide editor's ribbon takes its effects and limits from the session",
           "[app][slide-edit][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::app::SlideAnimationsSession;
     using seventhslide::app::SlideCuesSession;
     const auto range = [](const QVariantMap& ranges, const char* name) {

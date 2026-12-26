@@ -7,7 +7,6 @@
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
 #include "stack_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -273,7 +272,6 @@ TEST_CASE("The Audio Mixer's entry points say what they refuse", "[app][audio]")
 
 TEST_CASE("The facade's destinations send their output's mix", "[app][audio][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::render::ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }

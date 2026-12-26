@@ -355,7 +355,6 @@ TEST_CASE("A library opens on the Bible last used in it on this computer", "[app
 
 TEST_CASE("LibraryController runs on a database", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::app::LibraryController library;
 
     SECTION("without a database it is inert rather than crashing")
@@ -1492,7 +1491,6 @@ TEST_CASE("SessionFacade survives service items with malformed stored data", "[a
 
 TEST_CASE("An entry point says what is missing, not that the database is", "[app][errors]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade closed;
     CHECK(closed.library()->deleteSongs({1}) == refusal::no_library());
 

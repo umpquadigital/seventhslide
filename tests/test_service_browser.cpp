@@ -3,7 +3,6 @@
 #include "row_signals.hpp"
 #include "service_browser.hpp"
 #include "service_list_model.hpp"
-#include "test_qt_app.hpp"
 
 #include <QDate>
 #include <QSignalSpy>
@@ -40,7 +39,6 @@ struct Fixture {
 
     Fixture()
     {
-        seventhslide::test::ensure_qt_application();
         list.set_services({
             service(1, "Vespers", "2026-03-07T17:30:00", {"Youth"}),
             service(2, "Divine Worship", "2026-03-07T11:00:00"),

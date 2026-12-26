@@ -12,7 +12,6 @@
 #include "service_browser.hpp"
 #include "session_remote_bridge.hpp"
 #include "song_list_model.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
@@ -97,7 +96,6 @@ QStringList listed(FolderLibrary& library)
 
 TEST_CASE("One search rule: case, accents and punctuation aside", "[search]")
 {
-    seventhslide::test::ensure_qt_application();
     check_every_case("db::SearchQuery", [](const QString& q) {
         QStringList out;
         const SearchQuery search(q);
@@ -123,7 +121,6 @@ TEST_CASE("One search rule: case, accents and punctuation aside", "[search]")
 TEST_CASE("Names sort case aside and numbers by value, on a computer with no language too",
           "[search]")
 {
-    seventhslide::test::ensure_qt_application();
     for (const QLocale& locale : {QLocale(QLocale::English, QLocale::UnitedStates),
                                   QLocale(QLocale::German, QLocale::Germany), QLocale::c()}) {
         CAPTURE(locale.name().toStdString());

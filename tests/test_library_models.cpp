@@ -4,7 +4,6 @@
 #include "list_model_replace.hpp"
 #include "mixer_channel_model.hpp"
 #include "row_signals.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/model/library.hpp>
 
@@ -67,7 +66,6 @@ MediaBrowserEntry make_file(std::int64_t id, std::string filename, std::string n
 
 TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
     MediaBrowserModel model;
     RowSignals seen(model);
 
@@ -100,7 +98,6 @@ TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-mo
 
 TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
     MediaBrowserModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
     model.set_entries({make_file(1, "a.jpg", "Alpha"), make_file(2, "b.jpg", "Beta"),
@@ -150,7 +147,6 @@ TEST_CASE("kept_rows keeps as many rows as hold their order", "[app][library-mod
 
 TEST_CASE("MediaBrowserModel freeform-shaped entries keep id and thumb", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
     MediaBrowserModel model;
     MediaBrowserEntry e;
     e.kind = MediaBrowserEntry::Kind::File;
@@ -168,7 +164,6 @@ TEST_CASE("MediaBrowserModel freeform-shaped entries keep id and thumb", "[app][
 
 TEST_CASE("Rows carried keep their items: a move, not a row gone and come back", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
     PairModel model;
     model.replace({{1, 0}, {2, 0}, {3, 0}, {4, 0}}, Reordered::Carried);
 
@@ -207,7 +202,6 @@ TEST_CASE("Rows carried keep their items: a move, not a row gone and come back",
 
 TEST_CASE("Rows carried are always the rows given, by the fewest moves", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
     PairModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
     // mt19937's numbers are the same everywhere; the library's distributions
@@ -249,8 +243,6 @@ TEST_CASE("Rows carried are always the rows given, by the fewest moves", "[app][
 
 TEST_CASE("The library's lists change by the rows that came and went", "[app][library-models]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("a verse list stays while its chapter does")
     {
         const auto verse = [](int chapter, int number) {

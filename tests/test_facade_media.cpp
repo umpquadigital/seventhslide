@@ -332,7 +332,6 @@ TEST_CASE("A media folder whose files cannot be taken out is not deleted either"
 
 TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[app][media-browser]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto root = tmp.path / "media";
     const auto inside = root / "images" / "in.png";
@@ -387,7 +386,6 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
 
 TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
 
     // Large enough that three thumbnail tiers per image take real time.
@@ -423,7 +421,6 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
 TEST_CASE("A library deleted just after it was left does not come back with a thumbnail",
           "[app][media][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     // Large enough that thumbnails are still being made as the library closes.
     QStringList sources;
@@ -567,7 +564,6 @@ TEST_CASE("Media that arrives after its rows shows in them without reopening",
 
 TEST_CASE("The media view mode can be set from QML and is remembered", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
     {
         SessionFacade first;
         // QML assigns the property; it must be writable.
@@ -582,7 +578,6 @@ TEST_CASE("The media view mode can be set from QML and is remembered", "[app][me
 
 TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto root = dir.path / "media";
 
@@ -614,7 +609,6 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
 
 TEST_CASE("Media files resolve by name inside the media folder only", "[app][media]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto root = dir.path / "media";
     const auto video = root / "videos" / "Café Intro (1).mp4";

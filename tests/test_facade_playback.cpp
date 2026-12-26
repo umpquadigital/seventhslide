@@ -355,7 +355,6 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
 TEST_CASE("An output card's preview draws what the output's destinations are shown",
           "[app][present][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
 
     const OutputConfig stage{.id = "out-stage", .name = "Stage", .canvas_width = 1280,
@@ -513,7 +512,6 @@ TEST_CASE("On a canvas past 2560 a gallery's pictures are drawn at its full size
 TEST_CASE("An item drawn from a show takes only a show, and follows only the one it holds",
           "[app][preview][shows]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade first_facade;
     first_facade.set_outputs({make_main()});
     SessionFacade second_facade;
@@ -605,7 +603,6 @@ void put_late_picture(const SessionFacade& facade, const QColor& colour)
 TEST_CASE("A painted item paints again as a file arrives in the session it holds, and in no other",
           "[app][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir first_dir;
     seventhslide::test::TempDir second_dir;
     auto first = std::make_unique<SessionFacade>();
@@ -670,7 +667,6 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
 
 TEST_CASE("A host that goes before the session is let go everywhere", "[app][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     facade.set_outputs({make_main(), stage});
@@ -726,7 +722,6 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
 // leaves it alone (as a repeat video frame does).
 TEST_CASE("A clock tick repaints the outputs without reloading previews", "[app][clock]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto oc = make_main();
     auto design = seventhslide::theme::default_elements();
@@ -745,7 +740,6 @@ TEST_CASE("A clock tick repaints the outputs without reloading previews", "[app]
 // A clock that only a mid-song theme (a theme chip) shows still ticks.
 TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto oc = make_main();
     seventhslide::test::use_design(oc, seventhslide::theme::default_elements());
@@ -791,7 +785,6 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
 // frame they have.
 TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clock]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto main_oc = make_main();
     auto design = seventhslide::theme::default_elements();
@@ -1248,7 +1241,6 @@ TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks]
 
 TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
     // A 64x36 clip of solid #3366cc.
     copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
@@ -1342,7 +1334,6 @@ TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken
 TEST_CASE("The outputs are given each frame of a video as it comes, and the previews on the tick",
           "[app][mpv][present]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     for (const char* folder : {"videos", "theme_backgrounds"}) {
         copy_video("solid_3366cc_64x36_20s.mp4", tmp.path / folder / "clip.mp4");
@@ -1395,7 +1386,6 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
 TEST_CASE("Playback ticks move the position and leave the rest of the media state",
           "[app][mpv][signals]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
     copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
 
@@ -1611,7 +1601,6 @@ namespace {
 /// A facade on a fresh library whose media folder holds real audio files,
 /// with a second stack, "Audio", that audio plays on by default.
 struct AudioFacade {
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
     SessionFacade facade;
     QString audio_stack;
