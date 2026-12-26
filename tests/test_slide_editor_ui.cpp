@@ -3028,6 +3028,14 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
         REQUIRE_FALSE(w.dialog->property("visible").toBool());
         CHECK(w.facade.freeform_repo()->list_items().front().name == "hymn");
     }
+    SECTION("left as it was, it is no edit")
+    {
+        REQUIRE(w.edit()->setName(QStringLiteral("hymn")).isEmpty());
+        REQUIRE(w.edit()->undo().isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+        CHECK_FALSE(w.edit()->canUndo());
+        CHECK(w.edit()->canRedo());
+    }
     SECTION("the name typed is not lost unasked")
     {
         seventhslide::test::type_text(quick, QStringLiteral("hymn"));
