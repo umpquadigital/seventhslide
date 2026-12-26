@@ -128,7 +128,6 @@
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
       "architecture": {"value": "x64", "strategy": "external"},
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "cl",
         "CMAKE_CXX_COMPILER": "cl"
       }
     },
@@ -139,7 +138,6 @@
       "inherits": "base",
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
         "CMAKE_CXX_COMPILER": "g++"
       }
     },
