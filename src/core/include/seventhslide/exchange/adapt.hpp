@@ -7,6 +7,7 @@
 
 #include "seventhslide/exchange/bundle.hpp"
 #include "seventhslide/freeform/document.hpp"
+#include "seventhslide/model/output_config.hpp"
 
 #include <map>
 #include <optional>
@@ -17,11 +18,10 @@
 namespace seventhslide::exchange {
 
 /// An output of the library a file is imported into.
-struct LibraryOutput {
-    std::string id;
-    std::string name;
-    geom::CanvasSize canvas;
-};
+using LibraryOutput = BundleOutput;
+
+/// ``outputs`` as a file lists them.
+[[nodiscard]] std::vector<BundleOutput> outputs_of(const std::vector<model::OutputConfig>& outputs);
 
 /// For each of a file's outputs, by place, the library output it goes to;
 /// empty: it is not imported.

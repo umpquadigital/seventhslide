@@ -4,7 +4,6 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/content.hpp"
-#include "seventhslide/model/output_library.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
 #include "seventhslide/theme/theme_kind.hpp"
 #include "seventhslide/theme/theme_library.hpp"
@@ -146,14 +145,8 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
     if (loaded->decks.empty()) {
         return {};
     }
-    std::vector<exchange::BundleOutput> from;
-    for (const auto& oc : library_outputs) {
-        from.push_back({oc.id, oc.name, model::output_canvas(oc)});
-    }
-    std::vector<exchange::LibraryOutput> to;
-    for (const auto& oc : program_outputs) {
-        to.push_back({oc.id, oc.name, model::output_canvas(oc)});
-    }
+    const auto from = exchange::outputs_of(library_outputs);
+    const auto to = exchange::outputs_of(program_outputs);
     // Every file it names stays the one it names: it is the library's, or
     // the item's own (freeform/own_media.hpp), which its copies share.
     std::map<std::string, std::string, std::less<>> files;
