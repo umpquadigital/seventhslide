@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // A row being dragged, under the pointer: a rundown row, or what a library

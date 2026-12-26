@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // A window over the app's own: a scrim across the window it is in, and on it
