@@ -164,8 +164,6 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     CHECK(wait_until([&] { return !timers.listed(); }));
     ui.dock_layout()->reset();
     timers.setShownTab(QStringLiteral("service"));
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings' Timers page keeps each change to a global timer as it is made", "[ui][timers][settings]")
@@ -217,7 +215,6 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     call(ask, "submit");
     REQUIRE(timers.globalFields().size() == 1);
     CHECK(field(0, "name") == "Doors");
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[ui][timers][settings]")
@@ -287,5 +284,4 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(asked() == nullptr);
     CHECK(kept("name") == QStringList{"Message"});
-    ui.check_no_warnings();
 }

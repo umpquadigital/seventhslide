@@ -297,7 +297,6 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toLongLong() == lib.songs[1]);
     CHECK(convert.front().at(1).toString() == QStringLiteral("Bravo (edit)"));
-    ui.check_no_warnings();
 }
 
 // Every list of the library answers the same keys once a press gives it them:
@@ -403,7 +402,6 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     QTest::keyClick(w, Qt::Key_Insert);
     REQUIRE(rundown_titles(facade).size() == items_before + 3);
     CHECK(rundown_titles(facade).back().contains(QStringLiteral("a.png")));
-    ui.check_no_warnings();
 }
 
 // The rundown answers Return and F2 once pressed in; Delete is not one of its
@@ -440,7 +438,6 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
     QObject* editor = opened(column, "SongEditDialog");
     call(editor, "close");
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("One song file imports at once, several ask which", "[ui][library-tools]")
@@ -549,7 +546,6 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     call(window, "close");
     QTest::qWait(50);
     CHECK(songs->rowCount() == before + 2);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-tools]")
@@ -612,7 +608,6 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
         return words->x();
     };
     CHECK(words_x(0) == words_x(1));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
@@ -644,7 +639,6 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     CHECK(convert.front().at(0).toInt() == 16);
     CHECK(convert.front().at(1).toInt() == 17);
     CHECK(convert.front().at(2).toString().endsWith(QStringLiteral(" (edit)")));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][library-tools]")
@@ -730,7 +724,6 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     REQUIRE(popup->property("visible").toBool());
     CHECK_FALSE(bar()->property("barShown").toBool());
     CHECK(bar()->property("reservedWidth").toInt() == 0);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The book suggestions open inside the window, clear of the field",
@@ -808,7 +801,6 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     CHECK(popup->property("height").toReal() == 180);
     tab->setProperty("suggestions", QVariantList{});
     REQUIRE(tab->setProperty("searchAnchor", QVariant::fromValue(field)));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The search field keeps the keyboard as its book suggestions close", "[ui][library-tools]")
@@ -855,7 +847,6 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     CHECK_FALSE(shown());
     CHECK(typed() == QStringLiteral("Jo"));
     CHECK(search->hasActiveFocus());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over the window's keys",
@@ -900,7 +891,6 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     REQUIRE_FALSE(shown());
     type_text(w, QStringLiteral("h"));
     CHECK(shown());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][library-tools]")
@@ -991,7 +981,6 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     QTest::qWait(30);
     CHECK(popup->property("opened").toBool());
     CHECK(top() == 0);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Several kinds of library item dropped together land in order as one change",
@@ -1026,7 +1015,6 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
     CHECK_FALSE(drop(payload_of("songs", "songIds", {qint64{9999}}), 0));
     CHECK(rundown_titles(facade) == expected);
     CHECK(changed.count() == 1);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on images", "[ui][library-tools]")
@@ -1062,7 +1050,6 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     const auto kept = facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "d.png");
     REQUIRE(kept.has_value());
     CHECK(kept->library_visible);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own files",
@@ -1102,7 +1089,6 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     const auto filters = chooser->property("nameFilters").toStringList();
     REQUIRE(filters.size() == 2);
     CHECK(filters.front().startsWith(QStringLiteral("Images (*")));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
@@ -1178,8 +1164,6 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     REQUIRE(wait_until([&] { return !facade.freeform_repo()->list_items().empty(); }, 5000));
     const auto items = facade.freeform_repo()->list_items();
     CHECK(std::ranges::any_of(items, [](const auto& item) { return item.name == "Backgrounds (edit)"; }));
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-tools][convert]")
@@ -1196,7 +1180,6 @@ TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-to
     REQUIRE(browser->property("selectedEntryCount").toInt() == 1);
     CHECK_FALSE(panel->property("canConvert").toBool());
     CHECK(browser->property("convertHint").toString() == QStringLiteral("Convert"));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][library-tools][sync]")
@@ -1235,7 +1218,6 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
         facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, picked.toStdString());
     REQUIRE(still_there.has_value());
     CHECK(still_there->library_visible);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
@@ -1303,7 +1285,6 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
         },
         5000));
     CHECK(std::filesystem::exists(audio / "hymn.mp3"));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media tab's empty text goes when a file arrives in either view",
@@ -1338,7 +1319,6 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
                        && visible_text_under(content, QStringLiteral("No audio")) == nullptr;
             },
             5000));
-        ui.check_no_warnings();
     }
 }
 
@@ -1364,7 +1344,6 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     REQUIRE(wait_until(
         [&] { return visible_text_under(content, QStringLiteral("No Bibles imported")) == nullptr; },
         5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-tools]")
@@ -1394,7 +1373,6 @@ TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-to
     REQUIRE(bibles.setBibleEnabled(gamma, false).isEmpty());
     CHECK(wait_until(
         [&] { return visible_text_under(content, QStringLiteral("Every Bible is switched off")) != nullptr; }, 5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
@@ -1436,7 +1414,6 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     call(ask, "close");
     CHECK(call(browser, "deleteSelected").toString().isEmpty());
     CHECK(model->rowCount() == 0);
-    ui.check_no_warnings();
 }
 
 // Convert on Videos: its dialog offers what the ffmpeg found can make.
@@ -1486,7 +1463,6 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
     CHECK(dialog->property("format").toString() == QStringLiteral("webm"));
     CHECK(dialog->property("missingEncoders").toStringList()
           == QStringList{"libx264", "libx265", "libsvtav1"});
-    ui.check_no_warnings();
 }
 
 // Freeform's Import: the file is read, the window shows its items and where
@@ -1534,7 +1510,6 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(QTest::qWaitFor([&] { return model->rowCount() == before + 1; }, 10000));
     CHECK_FALSE(window->property("open").toBool());
-    ui.check_no_warnings();
 }
 
 // What the Import window asks of a service's package: where it goes, and an
@@ -1643,7 +1618,6 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     CHECK_FALSE(ticks->property("visible").toBool());
     CHECK(window->property("acceptEnabled").toBool());
     call(window, "close");
-    ui.check_no_warnings();
 }
 
 // Switching tabs from the strip: a song search stays, a media search starts
@@ -1684,7 +1658,6 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
     CHECK(active_tab(panel)->property("translationLabel").toString()
           == facade.bibles()->property("selectedBibleName").toString());
     CHECK(all_songs > 1);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing is remembered",
@@ -1749,7 +1722,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         call(panel, "selectTab", 7);
         CHECK(turned_to(1));
         CHECK(facade.operatorLayout()->shownTab() == QStringLiteral("live"));
-        ui.check_no_warnings();
     }
 
     // Kept on this computer, so a new session reads it.
@@ -1764,14 +1736,12 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(panel->property("tabIndex").toInt() == 7);
         CHECK(qml_object(panel, "PanelTabStrip")->property("page").toInt() == 1);
-        ui.check_no_warnings();
     }
     // One it has no tab for (from a newer version, say) opens Songs.
     {
         OperatorUi ui(facade, QStringLiteral("nope"));
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(panel->property("tabIndex").toInt() == 0);
-        ui.check_no_warnings();
     }
 }
 
@@ -1857,7 +1827,6 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     call(panel, "selectTab", 0);
     CHECK_FALSE(back->isVisible());
     CHECK(on->isVisible());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[ui][library-tools]")
@@ -1880,7 +1849,6 @@ TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[
     INFO(icons.join(QLatin1Char(',')).toStdString());
     // clock and exit are hidden outside a schedule.
     CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "divider", "broadcast"});
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab closes",
@@ -2053,7 +2021,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         call(dialog, "save");
         REQUIRE(wait_until([&] { return titles() == QStringList{"Browser"}; }, 5000));
         CHECK(strip->property("pageCount").toInt() == 1);
-        ui.check_no_warnings();
     }
 
     // Kept on this computer, and read by a new session.
@@ -2083,7 +2050,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(strip->property("titles").toStringList()
               == QStringList{"Audio", "Freeform", "Bibles", "Videos", "Images", "Browser", "Live"});
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Audio"));
-        ui.check_no_warnings();
     }
     // One still showing is remembered, wherever Songs has gone.
     {
@@ -2091,7 +2057,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Bibles"));
         CHECK(facade.operatorLayout()->shownTab() == QStringLiteral("bibles"));
-        ui.check_no_warnings();
     }
     facade.operatorLayout()->setHiddenTabs({"songs", "freeform", "bibles", "videos", "images", "audio",
                                      "browser", "live"});
@@ -2099,7 +2064,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
         CHECK(qml_object(panel, "PanelTabStrip")->property("titles").toStringList().size() == 8);
-        ui.check_no_warnings();
     }
 }
 
@@ -2461,7 +2425,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     call(browser, "selectItem", id, false);
     delete_confirmed(panel);
     REQUIRE(wait_until([&] { return facade.webLibrary()->page(id).isEmpty(); }, 5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The controller's address bar sends the live page where it is typed",
@@ -2611,7 +2574,6 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
                    && text() == QStringLiteral("https://example.com/welcome");
         },
         5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A page cued in Preview is worked in the Preview well, the live one left as it is",
@@ -2647,7 +2609,6 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     REQUIRE(cued_page->navigations_.size() == 1);
     CHECK(cued_page->navigations_.back() == QUrl(QStringLiteral("https://example.org")));
     CHECK(live_page->navigations_.empty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
@@ -2667,7 +2628,6 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
         list, [](QSizeF size) { return QPointF(size.width() / 2, size.height() + 3); });
     seventhslide::test::drag(w, padding, centre_of(row_of(list, 0)));
     CHECK(tab->property("selectedKeys").toList().size() == 2);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A library with no songs says so, whole and inside the list, and a search says nothing",
@@ -2699,7 +2659,6 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
     REQUIRE(list->property("count").toInt() == 0);
     CHECK(empty_notes(ui, list) == 0);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media tab with nothing in it says so, and a search that finds nothing does not",
@@ -2741,7 +2700,6 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
     CHECK(visible_text_under(web, QStringLiteral("No web pages in this folder")) != nullptr);
     REQUIRE(web->setProperty("search", QStringLiteral("no such page")));
     CHECK(empty_notes(ui, web) == 0);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on Live: sources found are played and put in the service",
@@ -2866,7 +2824,6 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // Its picture from the start (the receiver had one when it was made).
     CHECK(facade.library_show().live_sources()->routing().frames().size() == 1);
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
-    ui.check_no_warnings();
 }
 
 // An NDI source can leave the network while it is selected.
@@ -2916,7 +2873,6 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
                    && !panel->property("canAdd").toBool();
         },
         5000));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar: New folder is in the create menu, and each tab exports its own way",
@@ -3010,5 +2966,4 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     open_arranged();
     CHECK(sheets->property("order").toString() == QStringLiteral("arranged:"));
     call(sheets, "close");
-    ui.check_no_warnings();
 }

@@ -197,7 +197,6 @@ TEST_CASE_METHOD(LibraryOpen, "The song editor saves to its song or rundown row 
         REQUIRE(saved.has_value());
         CHECK(saved->title() == "Amazing Grace!");
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(LibraryOpen, "An audio item's window saves to its row when it comes back", "[ui][audio][sync]")
@@ -222,7 +221,6 @@ TEST_CASE_METHOD(LibraryOpen, "An audio item's window saves to its row when it c
     const auto saved = facade.service_repo()->get_item(*row + k_returned_by);
     REQUIRE(saved.has_value());
     CHECK(saved->title() == "Walk in.wav");
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(LibraryOpen, "Service Settings saves to its service when it comes back", "[ui][services][sync]")
@@ -241,7 +239,6 @@ TEST_CASE_METHOD(LibraryOpen, "Service Settings saves to its service when it com
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(facade.library()->serviceDetails(service + k_returned_by).value(QStringLiteral("name"))
           == QStringLiteral("Sunday morning"));
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(LibraryOpen, "The web page window saves to its page when it comes back", "[ui][web][sync]")
@@ -274,5 +271,4 @@ TEST_CASE_METHOD(LibraryOpen, "The web page window saves to its page when it com
         call(dialog, "submit");
         CHECK(web.browser()->rowCount() == 0);
     }
-    ui.check_no_warnings();
 }

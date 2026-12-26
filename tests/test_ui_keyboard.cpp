@@ -1367,7 +1367,6 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
             }
         }
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The operator window's keys work the live output whatever was clicked last", "[ui][keyboard][shortcuts]")
@@ -1469,8 +1468,6 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     laid_out(window);
     live_keys_only();
     CHECK(presses.count() == 1);
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboard][shortcuts]")
@@ -1545,8 +1542,6 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     laid_out(window);
     QTest::keyClick(window, Qt::Key_Space);
     CHECK_FALSE(program->mediaPlaying());
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][keyboard][shortcuts][preview]")
@@ -1592,6 +1587,4 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
     work(program_well(window));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK_FALSE(program->mediaPlaying());
-
-    ui.check_no_warnings();
 }

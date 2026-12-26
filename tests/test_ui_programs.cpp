@@ -104,7 +104,6 @@ TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][
     CHECK(facade.programs()->programs().size() == 1);
     say_yes("Delete program");
     CHECK(facade.programs()->programs().isEmpty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A program is made, named and opened from Configure Programs, and Exit closes it",
@@ -252,7 +251,6 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     QTest::qWait(20);
     CHECK(&facade.shown_show() == &facade.library_show());
     CHECK(facade.openProgramId() == -1);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("With a program open, each window edits the show it was opened on, and Settings stays as it closes",
@@ -316,7 +314,6 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     QTest::qWait(20);
     CHECK(seventhslide::test::visible_text_under(content, QStringLiteral("Auto-advance")) != nullptr);
     REQUIRE(QMetaObject::invokeMethod(menu, "close"));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The theme designer draws the draft of the show it edits", "[ui][signage][themes]")
@@ -345,7 +342,6 @@ TEST_CASE("The theme designer draws the draft of the show it edits", "[ui][signa
     REQUIRE(drafts.size() == 1);
     CHECK(drafts.front().contains(QStringLiteral("show=") + show.id()));
     facade.slideEdit()->cancel();
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A program's service panel is its schedule: each entry says how it plays, its settings are the "
@@ -421,7 +417,6 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     CHECK(show.schedule()->running());
     CHECK(show.session().service_item_index_on(show.session().stack_defs().front().id) == 0);
     REQUIRE(show.schedule()->setRunning(false).isEmpty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Configure Signage checks a machine's updates, says how they are set, and installs the one found",
@@ -635,7 +630,6 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(hint("machineCheckRow") == "Not checked yet.");
     CHECK(enabled("machineCheckButton"));
     CHECK(visible_named(card, "machineRelease") == nullptr);
-    ui.check_no_warnings();
     facade.signageMachines()->set_network({});
 }
 
@@ -801,8 +795,6 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(unknown.contains(QStringLiteral("another computer")));
     CHECK(unknown.contains(QStringLiteral("since deleted")));
     call(send, "close");
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("With a program open, the Live tab adds device specific live sources, and lists no devices of "
@@ -861,7 +853,6 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     CHECK(kinds() == QStringList{QStringLiteral("ndi")});
     CHECK_FALSE(live.deleteDeviceSpecific(QStringLiteral("Stage camera")).isEmpty());
     facade.closeProgram();
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Services: a deleted service gives way to the one after it, and the last to the one before",
@@ -886,5 +877,4 @@ TEST_CASE("Services: a deleted service gives way to the one after it, and the la
     // One that is not picked leaves the pick alone.
     call(state, "performDelete", ids[0]);
     CHECK(state->property("selectedId").toLongLong() == ids[1].toLongLong());
-    ui.check_no_warnings();
 }

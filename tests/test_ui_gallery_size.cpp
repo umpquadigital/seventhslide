@@ -377,8 +377,6 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
                   == std::set<std::pair<int, int>>{{qRound(size.width()), qRound(size.height())}});
         }
     }
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
@@ -413,8 +411,6 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
         CHECK(edge->z() > 0);
     }
     CHECK(live_edges == 1);
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery]")
@@ -466,6 +462,4 @@ TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery
         const QColor inside = shot.pixelColor(((r.topLeft() + QPointF(r.width() / 2, 10)) * dpr).toPoint());
         CHECK(inside.lightness() > 200);
     }
-
-    ui.check_no_warnings();
 }

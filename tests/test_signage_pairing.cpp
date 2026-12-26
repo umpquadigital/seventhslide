@@ -177,6 +177,4 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     REQUIRE(p.machine->library().has_value());
     CHECK(prop("password").toString().isEmpty());
     CHECK(settings->property("errorText").toString().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
 }

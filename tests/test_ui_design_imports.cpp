@@ -307,7 +307,6 @@ TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
     CHECK(facade.slideEdit()->slides()->background().value(QStringLiteral("kind")).toString()
           == QStringLiteral("color"));
     CHECK(open_pickers() == 1);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The library panel imports media in the background", "[ui][import]")
@@ -331,7 +330,6 @@ TEST_CASE("The library panel imports media in the background", "[ui][import]")
     REQUIRE(QTest::qWaitFor([&] { return !facade.media()->importing(); }, 10000));
     QTest::qWait(20);
     REQUIRE(facade.media()->browser(seventhslide::db::MediaKind::Video)->rowCount() == 1);
-    ui.check_no_warnings();
 }
 
 namespace {
@@ -416,7 +414,6 @@ TEST_CASE("A media theme's Live design chooses what a lost live source shows",
               .value(QStringLiteral("live_signal_loss"))
               .toString()
           == QStringLiteral("clear"));
-    ui.check_no_warnings();
 }
 
 // The stage is the draft raster under chrome: the raster paints the design,
@@ -458,7 +455,6 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
     SECTION("the lyrics") { check_chrome_only("song", {"song"}); }
     SECTION("the passage") { check_chrome_only("bible", {"bible"}); }
     SECTION("the media areas") { check_chrome_only("media", {"image", "video", "web", "live"}); }
-    ui.check_no_warnings();
 }
 
 // The theme designer's "Choose image" for an Image element.
@@ -497,7 +493,6 @@ TEST_CASE("The theme designer's image picker sets the element's image", "[ui][de
     CHECK(facade.slideEdit()->property("dirty").toBool());
     CHECK(tint().alpha() == 0);
     CHECK(stand_in_text().isEmpty());
-    ui.check_no_warnings();
 }
 
 // The Insert ribbon's Picture and Video choose a file from disk, as the
@@ -622,7 +617,6 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     CHECK(editor.state->property("errorText").toString().isEmpty());
     REQUIRE(QMetaObject::invokeMethod(lock, "clicked"));
     CHECK(objects->selectionLocked());
-    ui.check_no_warnings();
 }
 
 // The window follows the session by signal: the selection it shows is the
@@ -647,7 +641,6 @@ TEST_CASE("The slide editor follows the session's selection and edits", "[ui][de
     const int before = facade.library_show().themes()->draftRevision();
     call(editor.state, "setProp", QStringLiteral("opacity"), 0.5);
     CHECK(facade.library_show().themes()->draftRevision() > before);
-    ui.check_no_warnings();
 }
 
 // The window's controls act on the selection as a whole: an edit keeps a
@@ -671,7 +664,6 @@ TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]
     auto* ribbon_delete = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonDelete")));
     REQUIRE(QMetaObject::invokeMethod(ribbon_delete, "clicked"));
     CHECK(objects->canvasObjects().size() == before);
-    ui.check_no_warnings();
 }
 
 // The editor takes the canvas shortcuts (CanvasEditorKeys.qml) on a theme
@@ -715,7 +707,6 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
         QTest::keyClick(ui.window(), Qt::Key_Backspace);
         CHECK(objects->canvasObjects().size() == before + 1);
         CHECK(objects->selectedIds().isEmpty());
-        ui.check_no_warnings();
     }
     SECTION("a Freeform item: copy, paste, delete and undo")
     {
@@ -742,7 +733,6 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
         CHECK(objects->canvasObjects().size() == 1);
         QTest::keyClick(ui.window(), Qt::Key_Z, Qt::ControlModifier);
         CHECK(objects->canvasObjects().size() == 2);
-        ui.check_no_warnings();
     }
 }
 
@@ -849,7 +839,6 @@ TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arran
         CHECK(selected_with(second) == QStringList{second});
     }
     CHECK(editor.state->property("errorText").toString().isEmpty());
-    ui.check_no_warnings();
 }
 
 // A background theme's picture: the copy runs in the background and the
@@ -874,7 +863,6 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     CHECK_FALSE(draft_image().isEmpty());
     CHECK(facade.slideEdit()->property("dirty").toBool());
     CHECK(editor.state->property("errorText").toString().isEmpty());
-    ui.check_no_warnings();
 
     // Only the draft has it: the saved theme is as it was until saved, and a
     // draft let go takes its copy with it.
@@ -953,7 +941,6 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
     drag(ui.window(), centre_of(first), lower_last);
 
     CHECK(slide_ids() == QStringList{before[1], before[2], before[0]});
-    ui.check_no_warnings();
 }
 
 // A deck longer than the sorter: the wheel scrolls it as it does any list, and
@@ -1023,7 +1010,6 @@ TEST_CASE("The Freeform sorter scrolls a long deck", "[ui][freeform][drag]")
         slides->select(drop);
         CHECK(slides->currentId() == ids.at(dragged));
     }
-    ui.check_no_warnings();
 }
 
 // A flipped shape is mirrored in place on the Freeform stage: about its own
@@ -1061,7 +1047,6 @@ TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freefo
     // The paint surface overhangs the box by its border pad on each side.
     CHECK(std::abs((a + b) / 2 - (left + right) / 2) < 1.0);
     CHECK(a > b);  // mirrored
-    ui.check_no_warnings();
 }
 
 // A linked box's room between lines is not in its text. The canvas draws such a

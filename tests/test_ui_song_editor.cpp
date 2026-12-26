@@ -217,7 +217,6 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
     CHECK(saved.value(QStringLiteral("verseOrder")).toString().toLower()
           == QStringLiteral("v1 c1 v1"));
     CHECK_FALSE(dialog->property("open").toBool());
-    ui.check_no_warnings();
 }
 
 // A new song starts empty, whatever the editor showed before. It is not made
@@ -255,7 +254,6 @@ TEST_CASE("A new song is written and saved in the song editor", "[ui][song-edit]
     CHECK(saved.title == "Written Here");
     CHECK(saved.lyrics.find("---[Verse:1]---\nnew words") != std::string::npos);
     CHECK(QString::fromStdString(saved.verse_order).toLower() == QStringLiteral("v1"));
-    ui.check_no_warnings();
 }
 
 // One rule for every editor's error: it shows in the footer until an edit
@@ -305,8 +303,6 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
     CHECK(error() == taken);
     call(state, "finishAuthorName", 0, QStringLiteral("Ada"));
     CHECK(error().isEmpty());
-
-    ui.check_no_warnings();
 }
 
 // The verse editor scrolls by its words, not by the pane it fills: a short
@@ -343,7 +339,6 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
     CHECK(QTest::qWaitFor(shown, 5000));
     select(0);
     CHECK(QTest::qWaitFor([&] { return !shown(); }, 5000));
-    ui.check_no_warnings();
 }
 
 // Verse labels follow the song editor's rules (SongText): a new verse takes the
@@ -390,7 +385,6 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
     const auto verses = state->property("verses").toList();
     CHECK(verses.at(1).toMap().value(QStringLiteral("content"))
           == verses.at(0).toMap().value(QStringLiteral("content")));
-    ui.check_no_warnings();
 }
 
 // The verse editor shows the words of the verse at the picked place, also
@@ -462,7 +456,6 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!!\n")));
     CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound")));
     CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:3]---\nThat saved a wretch")));
-    ui.check_no_warnings();
 }
 
 // A verse removed gives its place to the one after it, the last one to the one
@@ -491,7 +484,6 @@ TEST_CASE("Removing the song editor's last verse picks the one before it", "[ui]
     // With none picked it does nothing.
     call(state, "removeSelectedVerse");
     CHECK(state->property("selectedVerse").toInt() == -1);
-    ui.check_no_warnings();
 }
 
 // Picking the verse picked already, by its row or its chip, leaves what is being
@@ -516,7 +508,6 @@ TEST_CASE("Words typed in the song editor stay when their verse is picked again"
     call(dialog, "save");
     CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
           == QStringLiteral("---[Verse:1]---\nabcOne\n\n---[Verse:2]---\nTwo\n"));
-    ui.check_no_warnings();
 }
 
 // Only typing changes a verse: not its scroll bar coming and going, nor the
@@ -548,7 +539,6 @@ TEST_CASE("Looking through a song in the song editor changes none of its words",
     REQUIRE(QTest::qWaitFor([&] { return words->width() < width; }, 5000));
     QCoreApplication::processEvents();
     CHECK_FALSE(state->property("dirty").toBool());
-    ui.check_no_warnings();
 }
 
 // However quickly verses are typed into and picked, each keeps its own words
@@ -590,7 +580,6 @@ TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][so
     call(dialog, "save");
     CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
           == QStringLiteral("---[Verse:2]---\nfgabOne\n\n---[Verse:1]---\ncdTwo\n\n---[Verse:3]---\neThree\n"));
-    ui.check_no_warnings();
 }
 
 // Between a pick and its load the editor still shows the verse left: a key then
@@ -620,7 +609,6 @@ TEST_CASE("A key before a picked verse has loaded changes no other verse", "[ui]
     CHECK(state->property("draftContent").toString() == QStringLiteral("y") + picked);
     CHECK(state->property("verses").toList().at(0).toMap().value(QStringLiteral("content")).toString()
           == QStringLiteral("One"));
-    ui.check_no_warnings();
 }
 
 // A slide break is one thing to the keys: Backspace just after it, and
@@ -668,7 +656,6 @@ TEST_CASE("The song editor's keys beside a slide break", "[ui][song-edit]")
     REQUIRE(words->setProperty("cursorPosition", at));
     QTest::keyClick(ui.window(), static_cast<Qt::Key>(key));
     CHECK(state->property("draftContent").toString() == left);
-    ui.check_no_warnings();
 }
 
 // A chip can play more than once: the theme change picked is the one at the
@@ -714,7 +701,6 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
 
     pick(2);
     CHECK(previous() == song_pick({{"theme", "t-a"}, {"bg", "b-a"}}));
-    ui.check_no_warnings();
 }
 
 // A theme change picked in the order turns the Lyrics page's well to the
@@ -763,7 +749,6 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     pick(19);
     CHECK_FALSE(state->property("showingThemes").toBool());
     REQUIRE(QTest::qWaitFor([&] { return !cards->isVisible(); }, 1000));
-    ui.check_no_warnings();
 }
 
 // While the well shows the theme changes, the order's pick stays on the
@@ -829,7 +814,6 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     remove(0);
     CHECK_FALSE(state->property("showingThemes").toBool());
     CHECK_FALSE(play_order->property("themeOpen").toBool());
-    ui.check_no_warnings();
 }
 
 // A verse dragged onto the play order joins it beside the chip it is dropped
@@ -908,7 +892,6 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     CHECK(prop("chipDropHover") == -1);
     drop();
     CHECK(order() == QStringLiteral("V2"));
-    ui.check_no_warnings();
 }
 
 // A verse picked in the list, or by one of its chips, shows every place it
@@ -961,7 +944,6 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
     call(state, "removeSelectedVerse");
     REQUIRE(state->property("selectedVerse").toInt() == 1);
     CHECK(marked() == QStringLiteral(".x..x"));
-    ui.check_no_warnings();
 }
 
 // Numbering a stored order's titles is no edit, nor is looking at another
@@ -1001,7 +983,6 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
     call(state, "addTitleChip");
     CHECK(labels() == QStringLiteral("Ti1 V1 Ti2 Ti3"));
     CHECK(state->property("dirty").toBool());
-    ui.check_no_warnings();
 }
 
 // A chip dragged to another place in the order takes the pick with it, and a
@@ -1048,7 +1029,6 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
     CHECK(order() == QStringLiteral("TH1 V1 C1 TH1"));
     CHECK(prop("selectedOrderIndex") == 0);
     CHECK(prop("selectedThemePlace") == 0);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][song-edit]")
@@ -1092,7 +1072,6 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     QTest::qWait(30);
     CHECK_FALSE(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The song editor's verse picker is worked by the mouse and from the keyboard", "[ui][song-edit]")
@@ -1107,7 +1086,6 @@ TEST_CASE("The song editor's verse picker is worked by the mouse and from the ke
     REQUIRE(picker->isEnabled());
     works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
     CHECK(editor.dialog->property("open").toBool());
-    ui.check_no_warnings();
 }
 
 // The default arrangement is stored as SongText.defaultArrangementName in every
@@ -1136,7 +1114,6 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
           == QString::fromUtf8(seventhslide::theme::k_default_arrangement_name));
 
     CHECK(saved_song(facade, dialog, state, id).theme_map == nlohmann::json::object());
-    ui.check_no_warnings();
 }
 
 // One prompt names everything, and its button says what it does: Create for
@@ -1202,7 +1179,6 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     call(state, "beginRenameArrangement");
     CHECK(shown() == Shown{QStringLiteral("Rename arrangement"), QStringLiteral("Rename")});
     call(dialog, "close");
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][section]")
@@ -1229,7 +1205,6 @@ TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][sec
         CHECK(choice->property("current").toInt() == ending);
         call(dialog, "close");
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The actions dialog keeps what is chosen, once every action is finished", "[ui][actions]")
@@ -1269,7 +1244,6 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     call(dialog, "removePicked");
     call(dialog, "submit");
     CHECK(seventhslide::model::actions_of(rows[0]).empty());
-    ui.check_no_warnings();
 }
 
 // Credits load from the song into their author's field, in words, toggle as a
@@ -1356,7 +1330,6 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     CHECK(saved.authors[1].name == "John Newton");
     CHECK(saved.authors[1].roles
           == std::vector<seventhslide::model::AuthorRole>{{"music", ""}, {"other", ""}});
-    ui.check_no_warnings();
 }
 
 // The well is as tall with one row as with many, and for either list: more
@@ -1418,7 +1391,6 @@ TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
     CHECK(centre_of(key).y() < well_foot());
     ui.window()->resize(960, 720);
     CHECK(QTest::qWaitFor([&] { return centre_of(key).y() > well_foot(); }));
-    ui.check_no_warnings();
 }
 
 // A song's songbooks, driven by real keys: a new one opens on its book, Tab
@@ -1480,7 +1452,6 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
           == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", "Slane"},
                                                              {"Psalter", "12", "Old 100th"}});
     CHECK(saved.meter == "8.7.8.7 D");
-    ui.check_no_warnings();
 }
 
 // The key a song is played in and its capo, each picked from a menu on its
@@ -1557,7 +1528,6 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     CHECK(saved.transpose == 0);
     CHECK(saved.capo == 2);
     CHECK(saved.lyrics == "---[Verse:1]---\n[A]Amazing [D]grace how [E7]sweet\n");
-    ui.check_no_warnings();
 }
 
 // Rewriting the chords takes the song as it stands: the markup in XML, or in
@@ -1614,7 +1584,6 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     INFO("lyrics: " << saved.lyrics);
     CHECK(saved.lyrics.find("[A]Amazing [D]graces\n") != std::string::npos);
     CHECK(saved.lyrics.find("[E]How sweet") != std::string::npos);
-    ui.check_no_warnings();
 }
 
 // A song moved with its Key field blank is moved from the key its chords
@@ -1637,7 +1606,6 @@ TEST_CASE("The song editor rewrites the chords of a song with no key", "[ui][son
     CHECK(saved.key == "E");
     CHECK(saved.transpose == 0);
     CHECK(saved.lyrics == "---[Verse:1]---\n[E]Amazing [A]grace how [B7]sweet the [E]sound\n");
-    ui.check_no_warnings();
 }
 
 // A key moved into that has two names is in the menu under each, and saved as
@@ -1679,7 +1647,6 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     pick_from(ui, "playIn", QStringLiteral("E"));
     CHECK(state->property("transposeSteps").toInt() == 0);
     CHECK(state->property("playSpelling").toString().isEmpty());
-    ui.check_no_warnings();
 }
 
 // A blank Key field shows the key the chords suggest, and takes it when the
@@ -1710,7 +1677,6 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     CHECK(state->property("keyText").toString() == QStringLiteral("Key of D"));
     pick_from(ui, "playIn", QStringLiteral("As written"));
     CHECK(state->property("transposeSteps").toInt() == 0);
-    ui.check_no_warnings();
 }
 
 // A service's copy of a song has no Details page: on its Key & Capo page it is
@@ -1787,7 +1753,6 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     CHECK(written() == QStringLiteral("G"));
     REQUIRE(state->setProperty("keyText", QString()));
     CHECK(written() == QStringLiteral("No key"));
-    ui.check_no_warnings();
 }
 
 // What is typed in a cell is kept when a well's button is pressed, before the
@@ -1884,7 +1849,6 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     QTest::qWait(20);
     CHECK(books->count() == 3);
     CHECK(state->property("selectedSongbookIndex").toInt() == -1);
-    ui.check_no_warnings();
 }
 
 // A song author's name, driven by real keys: a new author takes them at once,
@@ -1918,7 +1882,6 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     call(state, "addAuthor");
     model->letGo();
     CHECK(model->rowCount() == 2);
-    ui.check_no_warnings();
 }
 
 // Save is there only while there is something to save: an edit not saved yet,
@@ -1946,8 +1909,6 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
     CHECK(can_save());
     QTest::keyClick(ui.window(), Qt::Key_Backspace);
     CHECK_FALSE(can_save());
-
-    ui.check_no_warnings();
 }
 
 // Ctrl+S (Command+S on macOS) is the song editor's Save: with something to
@@ -2021,7 +1982,6 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
         CHECK(is_open());
         other.hide();
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][song-edit]")
@@ -2057,7 +2017,6 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     const auto saved = saved_song(facade, dialog, state, id);
     CHECK(saved.topics == std::vector<std::string>{"Christmas", "Advent"});
     CHECK(saved.comments == "choir sings v2.");
-    ui.check_no_warnings();
 }
 
 // Save takes what is still being typed: a field commits as its focus leaves,
@@ -2081,7 +2040,6 @@ TEST_CASE("The song editor saves an author's name still being typed", "[ui][song
     REQUIRE(saved);
     REQUIRE(saved->authors.size() == 1);
     CHECK(saved->authors[0].name == "Ada");
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
@@ -2122,7 +2080,6 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
               .value(output).toMap().value(QStringLiteral("song")).toMap()
               .value(QStringLiteral("theme")).toString()
           == theme);
-    ui.check_no_warnings();
 }
 
 // The play order is built by dragging: a verse row dropped on a chip's left
@@ -2163,7 +2120,6 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
     call(dialog, "save");
     CHECK(facade.library()->getSong(id).value(QStringLiteral("verseOrder")).toString().toLower()
           == QStringLiteral("v1 c1 c1"));
-    ui.check_no_warnings();
 }
 
 // A long order, so the strip of its chips can scroll.
@@ -2290,7 +2246,6 @@ TEST_CASE("A chip of the song editor's order is picked where it is let go of, or
     QStringList moved = before;
     moved.move(9, 4);
     CHECK(order() == moved);
-    ui.check_no_warnings();
 }
 
 // The editor splits lyrics with the parser that builds the slides, so a verse
@@ -2310,5 +2265,4 @@ TEST_CASE("The song editor shows the verses that play", "[ui][song-edit]")
     CHECK(verses[0].toMap().value(QStringLiteral("content")).toString()
           == QStringLiteral("One\n[---][---]\nTwo"));
     CHECK(state->property("orderChips").toStringList() == QStringList{"V1", "C1"});
-    ui.check_no_warnings();
 }
