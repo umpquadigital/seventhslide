@@ -1806,7 +1806,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     ui.check_no_warnings();
 }
 
-TEST_CASE("Service panel: the service picker's menu opens the service's settings, and closes the service",
+TEST_CASE("Service panel: the toolbar's menu configures, edits and closes services",
           "[ui][services]")
 {
     const seventhslide::test::TempDir dir;
@@ -1819,18 +1819,38 @@ TEST_CASE("Service panel: the service picker's menu opens the service's settings
     REQUIRE(toolbar != nullptr);
     auto* menu_button = toolbar->findChild<QQuickItem*>(QStringLiteral("serviceMenuButton"));
     REQUIRE(menu_button != nullptr);
-    REQUIRE(wait_until([&] { return menu_button->isEnabled(); }, 5000));
     QQuickItem* overlay = ui.window()->contentItem();
     const auto open_menu = [&] {
         click(ui.window(), centre_of(menu_button));
         return wait_until(
             [&] { return visible_text_under(overlay, QStringLiteral("Close service")) != nullptr; }, 5000);
     };
-    REQUIRE(open_menu());
-    QQuickItem* settings_row = visible_text_under(overlay, QStringLiteral("Service settings"));
-    REQUIRE(settings_row != nullptr);
-    // The press is the menu button's, not the picker's it is fused to.
+    // A click on the name opens nothing.
+    auto* name_field = menu_button->parentItem();
+    CHECK_FALSE(name_field->property("pickable").toBool());
+    click(ui.window(), name_field->mapToScene(QPointF(20, name_field->height() / 2)).toPoint());
     CHECK(ui.built_component("ServicePickerDialog") == nullptr);
+
+    const auto services_open = [&] {
+        const QObject* services = ui.built_component("ServicePickerDialog");
+        return services != nullptr && services->property("open").toBool();
+    };
+    const auto configure = [&] {
+        REQUIRE(open_menu());
+        QQuickItem* row = visible_text_under(overlay, QStringLiteral("Configure services"));
+        REQUIRE(row != nullptr);
+        click(ui.window(), centre_of(row));
+        REQUIRE(wait_until(services_open, 5000));
+        CHECK(ui.built_component("ServicePickerDialog")->property("page").toString()
+              == QStringLiteral("services"));
+        call(ui.built_component("ServicePickerDialog"), "close");
+        REQUIRE(wait_until([&] { return !services_open(); }, 5000));
+    };
+    configure();
+
+    REQUIRE(open_menu());
+    QQuickItem* settings_row = visible_text_under(overlay, QStringLiteral("Edit service"));
+    REQUIRE(settings_row != nullptr);
     // Adding a divider is the toolbar's own button.
     CHECK(visible_text_under(overlay, QStringLiteral("Add divider")) == nullptr);
     click(ui.window(), centre_of(settings_row));
@@ -1848,18 +1868,22 @@ TEST_CASE("Service panel: the service picker's menu opens the service's settings
     // Exporting is Service Settings' Export page, not this menu's.
     CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
     click(ui.window(), centre_of(label));
-    // The menu closed, and its button is off with no service open.
+    // The menu closed with the service.
     REQUIRE(wait_until(
         [&] {
             return facade.library_show().rundown()->serviceId() < 0
                    && facade.library_show().session().occupied_stacks().empty()
-                   && visible_text_under(overlay, QStringLiteral("Close service")) == nullptr
-                   && !menu_button->isEnabled();
+                   && visible_text_under(overlay, QStringLiteral("Close service")) == nullptr;
         },
         5000));
-    // A click on it, off, does not open the picker under it.
-    click(ui.window(), centre_of(menu_button));
-    CHECK(ui.built_component("ServicePickerDialog") == nullptr);
+    // With none open, services can still be configured.
+    CHECK(name_field->property("text").toString() == QStringLiteral("No service open"));
+    configure();
+    REQUIRE(open_menu());
+    const QQuickItem* edit_row = visible_text_under(overlay, QStringLiteral("Edit service"));
+    REQUIRE(edit_row != nullptr);
+    CHECK_FALSE(edit_row->isEnabled());
+    CHECK_FALSE(visible_text_under(overlay, QStringLiteral("Close service"))->isEnabled());
     ui.check_no_warnings();
 }
 

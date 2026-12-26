@@ -932,6 +932,7 @@ Window {
     CHECK(name_of(output) == "Output");
     CHECK(description_of(output) == "Stage, 16:9");
     CHECK(name_of(item(window, "bare")) == "Nothing else");
+    CHECK(said(item(window, "fixed"))->role() == QAccessible::StaticText);
 
     // A click works each, and gives none the keyboard.
     auto* before = window->activeFocusItem();

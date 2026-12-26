@@ -4,14 +4,15 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Service panel's toolbar, flat on the panel: the service picker, with a
-// menu of the open service's own at its end (its settings, closing it), Edit
-// (the item, or with several stacks the stack it goes to), removing items,
-// adding a divider and, at the right, Live, which sends the selected item
-// live, never to a Preview (as Shift+double-click does).
-// In a program's schedule: the program, editing and removing entries, an
-// entry's settings, and Exit, which closes the program for the library. (Run
-// schedule is the Controller's, in Auto's place.)
+// The Service panel's toolbar, flat on the panel: the open service's name
+// and its menu (Configure Programs, its settings, closing it), Edit (the item,
+// or with several stacks the stack it goes to), removing items, adding a
+// divider and, at the right, Live, which sends the selected item live, never
+// to a Preview (as Shift+double-click does).
+// In a program's schedule: the program and its menu (Configure Programs),
+// editing and removing entries, an entry's settings, and Exit, which closes
+// the program for the library. (Run schedule is the Controller's, in Auto's
+// place.)
 Rectangle {
     id: svcToolbar
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -36,8 +37,7 @@ Rectangle {
         anchors.bottomMargin: 8
         spacing: 5
 
-        // The open service, or the program shown: opens Configure Programs
-        // on its page.
+        // The open service, or the program shown.
         DropdownField {
             Layout.fillWidth: true
             Layout.preferredHeight: Style.controlH
@@ -46,22 +46,18 @@ Rectangle {
                   ? svcToolbar.panel.session.openProgramName
                   : svcToolbar.panel.show.rundown.name.length
                     ? svcToolbar.panel.show.rundown.name
-                    : qsTr("Select service…")
+                    : qsTr("No service open")
             icon: svcToolbar.panel.servicesHere ? "" : "tv"
             placeholder: svcToolbar.panel.servicesHere && !svcToolbar.panel.serviceOpen
-            open: svcToolbar.panel.pickerOpen
-            onPressed: svcToolbar.panel.interacted()
-            onClicked: svcToolbar.panel.servicePicker().showPage(svcToolbar.panel.servicesHere
-                                                                 ? "services" : "signage")
-            endRoom: svcMenuBtn.visible ? svcMenuBtn.width + 1 : 0
+            pickable: false
+            endRoom: svcMenuBtn.width + 1
 
             FieldMenuButton {
                 id: svcMenuBtn
                 objectName: "serviceMenuButton"
-                visible: !svcToolbar.panel.scheduleShown
-                enabled: svcToolbar.panel.serviceOpen
                 icon: "sliders"
-                accessibleName: qsTr("Service options")
+                accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service options")
+                                                              : qsTr("Program options")
                 open: svcMenu.visible
                 onPressed: svcToolbar.panel.interacted()
                 onClicked: svcMenu.toggle()
@@ -77,15 +73,29 @@ Rectangle {
                     alignRight: true
 
                     MenuItemRow {
-                        enabled: svcToolbar.panel.servicesHere
+                        icon: svcToolbar.panel.servicesHere ? "list" : "tv"
+                        label: svcToolbar.panel.servicesHere ? qsTr("Configure services")
+                                                             : qsTr("Configure programs")
+                        onTriggered: {
+                            svcMenu.close()
+                            svcToolbar.panel.servicePicker().showPage(svcToolbar.panel.servicesHere
+                                                                      ? "services" : "signage")
+                        }
+                    }
+                    // The open service's own; a program is closed with Exit.
+                    MenuItemRow {
+                        visible: svcToolbar.panel.servicesHere
+                        enabled: svcToolbar.panel.serviceOpen
                         icon: "settings"
-                        label: qsTr("Service settings")
+                        label: qsTr("Edit service")
                         onTriggered: {
                             svcMenu.close()
                             svcToolbar.panel.serviceSettings().openDialog()
                         }
                     }
                     MenuItemRow {
+                        visible: svcToolbar.panel.servicesHere
+                        enabled: svcToolbar.panel.serviceOpen
                         icon: "exit"
                         label: qsTr("Close service")
                         onTriggered: {

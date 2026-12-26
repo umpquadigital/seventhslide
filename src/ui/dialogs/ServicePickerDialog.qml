@@ -179,7 +179,7 @@ ModalWindow {
                 Item { Layout.fillWidth: true }
                 AppButton {
                     objectName: "serviceSettingsButton"
-                    hint: qsTr("Service settings")
+                    hint: qsTr("Edit service")
                     size: "control"
                     iconSource: Icons.url("settings", ink)
                     enabled: services.canOpen

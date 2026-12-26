@@ -79,8 +79,8 @@ Rectangle {
     readonly property var scheduleEntries: root.show.schedule ? root.show.schedule.entries : ({})
     readonly property bool canSetEntry: root.scheduleShown && root.itemSelectionCount === 1
     readonly property bool serviceOpen: root.show.rundown.open
-    /// The library show is the one shown. Services open in it alone, so the
-    /// Services window and Service Settings are offered only then.
+    /// The library show is the one shown. Services open in it alone, so they
+    /// are edited and closed only then.
     readonly property bool servicesHere: root.show === root.session.libraryShow
 
     /// ``error`` from a command: "" is done; anything else, the window shows.
@@ -561,7 +561,6 @@ Rectangle {
     function serviceSettings(): ServiceSettingsDialog {
         return settingsLoader.load() as ServiceSettingsDialog
     }
-    readonly property bool pickerOpen: !!pickerLoader.item && (pickerLoader.item as ServicePickerDialog).open
 
     LazyLoader {
         id: pickerLoader

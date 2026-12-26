@@ -7,7 +7,7 @@ import "../js/RowLabels.js" as RowLabels
 // ``clicked`` and says whether it is showing with ``open``, which edges the
 // field in focus blue and turns the chevron. Switched off, it fades and
 // ignores the pointer. With ``placeholder`` the text is a stand-in ("Nothing",
-// "Select service…") and drawn as one. A ``detail`` is said quietly at the
+// "No service open") and drawn as one. A ``detail`` is said quietly at the
 // right, as a menu item's shortcut is (a size beside its name). Not
 // ``pickable``, there is nothing to choose: it only shows its text. Tab reaches
 // it, and Space, Return or Down is a click. A FieldMenuButton declared inside
@@ -45,7 +45,7 @@ Rectangle {
     signal pressed()
     signal clicked()
 
-    Accessible.role: Accessible.ComboBox
+    Accessible.role: field.pickable ? Accessible.ComboBox : Accessible.StaticText
     Accessible.name: field.accessibleName.length ? field.accessibleName : field.text
     Accessible.description: [field.accessibleName.length ? field.text : "", field.detail]
                                 .filter(said => said.length).join(", ")
