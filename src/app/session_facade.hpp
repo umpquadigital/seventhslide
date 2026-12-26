@@ -186,11 +186,8 @@ class SessionFacade : public QObject,
     /// The show whose outputs and themes the slide editor designs for: the
     /// one a theme is open in, else the library show.
     Q_PROPERTY(seventhslide::app::ShowConsole* designedShow READ designedShow NOTIFY designedShowChanged)
-    /// The library's signage programs (see programs_controller.hpp).
     Q_PROPERTY(seventhslide::app::ProgramsController* programs READ programs CONSTANT)
-    /// The library's signage machines (see signage_machines_controller.hpp).
     Q_PROPERTY(seventhslide::app::SignageMachinesController* signageMachines READ signageMachines CONSTANT)
-    /// The library's timers and how they run (see timers_controller.hpp).
     Q_PROPERTY(seventhslide::app::TimersController* timers READ timers CONSTANT)
     /// The signage program open as the second show; -1 while none is.
     Q_PROPERTY(qint64 openProgramId READ openProgramId NOTIFY openProgramChanged)
@@ -198,48 +195,26 @@ class SessionFacade : public QObject,
     Q_PROPERTY(QString openProgramName READ openProgramName NOTIFY openProgramChanged)
     /// The slide editor: a Freeform item or a theme (see slide_edit_session.hpp).
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
-    /// The song and service library (see library_controller.hpp).
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
-    /// The library's Bibles (see bible_library_controller.hpp).
     Q_PROPERTY(seventhslide::app::BibleLibraryController* bibles READ bibles CONSTANT)
-    /// How the Library panel's tabs are laid out on this computer (see
-    /// library_tab_layout.hpp).
     Q_PROPERTY(seventhslide::app::LibraryTabLayout* libraryTabLayout READ libraryTabLayout CONSTANT)
     /// How the Controller is laid out on this computer (see
     /// controller_layout.hpp).
     Q_PROPERTY(seventhslide::app::ControllerLayout* controllerLayout READ controllerLayout CONSTANT)
-    /// The image, video and audio library (see media_controller.hpp).
     Q_PROPERTY(seventhslide::app::MediaController* media READ media CONSTANT)
-    /// The open library's fonts.
     Q_PROPERTY(seventhslide::app::FontController* fonts READ fonts CONSTANT)
-    /// The Freeform document library (see freeform_library_controller.hpp).
     Q_PROPERTY(seventhslide::app::FreeformLibraryController* freeformLibrary READ freeformLibrary CONSTANT)
-    /// The Browser tab's web pages (see web_library_controller.hpp).
     Q_PROPERTY(seventhslide::app::WebLibraryController* webLibrary READ webLibrary CONSTANT)
-    /// The Live tab's sources (see live_library_controller.hpp).
     Q_PROPERTY(seventhslide::app::LiveLibraryController* liveLibrary READ liveLibrary CONSTANT)
-    /// Saved style profiles of the open library (see profile_controller.hpp).
     Q_PROPERTY(seventhslide::app::ProfileController* profiles READ profiles CONSTANT)
-    /// The registered libraries and which is open (see library_registry_controller.hpp).
     Q_PROPERTY(seventhslide::app::LibraryRegistryController* libraries READ libraries CONSTANT)
-    /// The Services window's thumbnails (see service_thumbs.hpp).
     Q_PROPERTY(seventhslide::app::ServiceThumbs* serviceThumbs READ serviceThumbs CONSTANT)
-    /// ffmpeg, ffprobe and yt-dlp: where they are, and the jobs that run
-    /// them (see tools_controller.hpp).
     Q_PROPERTY(seventhslide::app::ToolsController* tools READ tools CONSTANT)
-    /// SeventhSlide's own updates from GitHub (see app_updater.hpp).
     Q_PROPERTY(seventhslide::app::AppUpdater* updates READ updates CONSTANT)
-    /// The notes of one release, by its version (see release_notes.hpp).
     Q_PROPERTY(seventhslide::app::ReleaseNotes* releaseNotes READ releaseNotes CONSTANT)
-    /// Convert: library files re-encoded into new ones (convert_controller.hpp).
     Q_PROPERTY(seventhslide::app::ConvertController* convert READ convert CONSTANT)
-    /// Download from the internet with yt-dlp (download_controller.hpp).
     Q_PROPERTY(seventhslide::app::DownloadController* download READ download CONSTANT)
-    /// A PowerPoint presentation brought in as an image folder, by the
-    /// PowerPoint installed here (powerpoint_controller.hpp).
     Q_PROPERTY(seventhslide::app::PowerPointController* powerPoint READ powerPoint CONSTANT)
-    /// Export: slides as images, songs as XML, media files back out
-    /// (export_controller.hpp).
     Q_PROPERTY(seventhslide::app::ExportController* exporter READ exporter CONSTANT)
     Q_PROPERTY(seventhslide::app::FreeformImportController* freeformImport READ freeformImport CONSTANT)
 
