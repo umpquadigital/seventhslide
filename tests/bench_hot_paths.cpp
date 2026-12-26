@@ -2293,7 +2293,6 @@ TEST_CASE("bench: transition frames", "[.bench]")
                 pres.elapsed_ms = 500.0 * pres.content_progress;
                 pres.fade_layers = &scratch;
                 if (scenario.background) {
-                    pres.background = &to.background;
                     pres.background_outgoing = &from.background;
                     pres.background_progress = pres.content_progress;
                     pres.background_type = type;

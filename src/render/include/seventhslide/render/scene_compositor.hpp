@@ -62,9 +62,7 @@ struct LayerPresentation {
     double content_progress = 1.0;
     /// How far into the change, in ms: what each object's build plays by.
     double elapsed_ms = 0.0;
-    /// Incoming background. Null means ``current->background``.
-    const scene::SceneBackground* background = nullptr;
-    /// Background being faded out, or null when the background is settled.
+    /// Background being faded out to ``current``'s, or null when it is settled.
     const scene::SceneBackground* background_outgoing = nullptr;
     /// The live source whose frame ``background_outgoing`` came with, when
     /// that frame shows it clear once its signal is lost; empty for any other.
@@ -91,8 +89,6 @@ struct LayerPresentation {
     {
         return background_outgoing != nullptr;
     }
-    /// The background to paint at ``background_progress``. Requires ``current``.
-    [[nodiscard]] const scene::SceneBackground& incoming_background() const noexcept;
 };
 
 /**

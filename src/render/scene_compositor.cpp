@@ -61,7 +61,7 @@ void paint_background_pass(QPainter& painter,
     const LayerPresentation& layer, const SceneResources& res)
 {
     return live_shown_clear(*layer.current, res.source_frames) ? no_background()
-                                                               : layer.incoming_background();
+                                                               : layer.current->background;
 }
 
 /// ``layer``'s outgoing background as painted: none when it is the
@@ -632,7 +632,7 @@ void paint_layer(QPainter& painter,
         const bool coming = !live_shown_clear(*layer.current, res.source_frames);
         painter.save();
         painter.setOpacity(painter.opacity() * (coming ? blend.incoming : blend.outgoing));
-        paint_background_pass(painter, layer.incoming_background(), fit, viewport, canvas, res,
+        paint_background_pass(painter, layer.current->background, fit, viewport, canvas, res,
                               bg_video);
         painter.restore();
     } else if (layer.background_fading()) {
@@ -679,8 +679,8 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
         return bg.type == layout::BackgroundType::Video;
     };
     if (pres.background_fading()) {
-        moving += is_video(*pres.background_outgoing) || is_video(pres.incoming_background()) ? 1 : 0;
-    } else if (is_video(pres.incoming_background())) {
+        moving += is_video(*pres.background_outgoing) || is_video(pres.current->background) ? 1 : 0;
+    } else if (is_video(pres.current->background)) {
         ++moving;
         video = res.background_video_frame;
     }
@@ -756,11 +756,6 @@ ScenePresentation ScenePresentation::still(const scene::SceneFrame& frame) noexc
     ScenePresentation pres;
     pres.current = &frame;
     return pres;
-}
-
-const scene::SceneBackground& LayerPresentation::incoming_background() const noexcept
-{
-    return background != nullptr ? *background : current->background;
 }
 
 void paint_scene_presentation(QPainter& painter,

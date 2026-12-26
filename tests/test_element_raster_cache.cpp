@@ -372,7 +372,6 @@ void paint_background_change(QImage& target,
 {
     auto pres = ScenePresentation::still(to);
     if (from != nullptr) {
-        pres.background = &to.background;
         pres.background_outgoing = &from->background;
         pres.background_progress = progress;
     }
