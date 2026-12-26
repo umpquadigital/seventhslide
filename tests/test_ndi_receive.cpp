@@ -11,7 +11,6 @@
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
-#include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <algorithm>
