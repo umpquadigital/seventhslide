@@ -412,10 +412,7 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     QPoint at = title_of(ui, QStringLiteral("mixer"), QStringLiteral("Audio Mixer"));
     QTest::mousePress(ui.window(), Qt::LeftButton, {}, at);
     const auto move_to = [&](QPoint to) {
-        for (int i = 1; i <= 4; ++i) {
-            QTest::mouseMove(ui.window(), at + (to - at) * i / 4);
-            QTest::qWait(10);
-        }
+        seventhslide::test::move_in_steps(ui.window(), at, to, 4);
         at = to;
         return area->property("dropTarget").value<QJSValue>();
     };

@@ -439,6 +439,15 @@ inline void wheel(QQuickWindow* window, QPointF at, int delta)
     QCoreApplication::sendEvent(window, &event);
 }
 
+/// Move the mouse from ``from`` to ``to`` in steps, as a hand would.
+inline void move_in_steps(QWindow* window, QPoint from, QPoint to, int steps = 8)
+{
+    for (int i = 1; i <= steps; ++i) {
+        QTest::mouseMove(window, from + (to - from) * i / steps);
+        QTest::qWait(10);
+    }
+}
+
 /// Press at ``from`` with ``press_modifiers`` held, move to ``to`` in steps
 /// as a hand would, release with ``release_modifiers`` held (held from the
 /// press, Shift would pick a range of rows instead of dragging one). As with
@@ -448,11 +457,7 @@ inline void drag_with(QQuickWindow* window, QPoint from, QPoint to,
                       Qt::KeyboardModifiers release_modifiers)
 {
     QTest::mousePress(window, Qt::LeftButton, press_modifiers, from);
-    constexpr int steps = 8;
-    for (int i = 1; i <= steps; ++i) {
-        QTest::mouseMove(window, from + (to - from) * i / steps);
-        QTest::qWait(10);
-    }
+    move_in_steps(window, from, to);
     QTest::mouseRelease(window, Qt::LeftButton, release_modifiers, to);
     QTest::qWait(20);
 }
