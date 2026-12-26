@@ -325,15 +325,13 @@ Item {
                                  : (searchHover.containsMouse ? Style.controlEdgeHover
                                                               : Style.controlEdge)
 
-                    Image {
+                    Glyph {
                         id: searchGlyph
+                        side: 12
                         anchors.left: parent.left
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 12
-                        height: 12
                         source: Icons.url("search", Style.textCaption)
-                        sourceSize: Qt.size(12, 12)
                     }
 
                     TextInput {
@@ -392,12 +390,9 @@ Item {
                         color: searchClearHover.containsMouse ? Style.text : Style.textMuted
                         font.pixelSize: Style.fontTitle
                         visible: libSearchInput.text.length > 0
-                        MouseArea {
+                        ClickArea {
                             id: searchClearHover
-                            anchors.fill: parent
                             anchors.margins: -4
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.activeTab.search = ""
                                 libSearchInput.forceActiveFocus()
@@ -525,7 +520,6 @@ Item {
     // A library toolbar button. Pressing one ends a search-field edit.
     // Drawn as the Service toolbar's buttons beside it are.
     component LibToolBtn: AppButton {
-        size: "control"
         strokeWidth: 2
         onPressed: root.clearFieldFocus()
     }

@@ -218,16 +218,12 @@ ListView {
             clip: true
 
             // Where a drag would drop: before this row, or after the last.
-            Rectangle {
-                readonly property bool after: row.itemIndex === itemList.count - 1
-                                              && itemList.reorder.insertBefore === itemList.count
-                y: after ? parent.height - 2 : 0
-                width: parent.width
-                height: 2
+            DropLine {
+                atFoot: row.itemIndex === itemList.count - 1
+                        && itemList.reorder.insertBefore === itemList.count
                 z: 3
                 visible: (itemList.dragActive || itemList.panel.libAddDragActive)
-                         && (after || itemList.reorder.insertBefore === row.itemIndex)
-                color: Style.accent
+                         && (atFoot || itemList.reorder.insertBefore === row.itemIndex)
             }
 
             Rectangle {

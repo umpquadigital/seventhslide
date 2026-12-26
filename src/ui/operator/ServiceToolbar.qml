@@ -38,7 +38,6 @@ Rectangle {
         // The open service, or the program shown.
         DropdownField {
             Layout.fillWidth: true
-            Layout.preferredHeight: Style.controlH
             accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service") : qsTr("Program")
             text: !svcToolbar.panel.servicesHere
                   ? svcToolbar.panel.session.openProgramName
