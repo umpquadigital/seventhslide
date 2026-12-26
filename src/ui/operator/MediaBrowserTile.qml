@@ -87,7 +87,7 @@ Item {
                                 return Icons.url("tile/parent", Style.parentGlyph)
                             if (tile.kind === "folder")
                                 return Icons.url("tile/folder", Style.iconIdle)
-                            return Icons.url("tile/" + tile.browser.kindText.glyph, Style.textCaption)
+                            return Icons.url("tile/" + tile.browser.contentType.key, Style.textCaption)
                         }
                         fillMode: Image.PreserveAspectFit
                         sourceSize: Qt.size(28, 28)
