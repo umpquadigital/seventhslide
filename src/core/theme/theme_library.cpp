@@ -27,10 +27,7 @@
 namespace seventhslide::theme {
 namespace {
 
-/// What a media URL starts with; the rest is the file's path under the media
-/// folder.
-constexpr std::string_view k_static_prefix = "/static/";
-static_assert(k_theme_bg_url_prefix.starts_with(k_static_prefix));
+static_assert(k_theme_bg_url_prefix.starts_with(model::k_static_prefix));
 
 struct AssetSlot {
     std::string_view name;
@@ -97,7 +94,7 @@ std::optional<std::filesystem::path> shared_source(std::string_view url,
     if (!url.starts_with(k_theme_bg_url_prefix) || url_owned_by(url, theme_id, slot)) {
         return std::nullopt;
     }
-    auto path = (media_dir / std::string(url.substr(k_static_prefix.size()))).lexically_normal();
+    auto path = (media_dir / std::string(url.substr(model::k_static_prefix.size()))).lexically_normal();
     if (!platform::Paths::path_is_within(path, media_dir)) {
         return std::nullopt;
     }
@@ -566,7 +563,7 @@ std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
         std::error_code ec;
         const auto src = shared_source(url, theme.id, slot.name, media_dir);
         if (src && !std::filesystem::is_regular_file(*src, ec)) {
-            out.push_back(url.substr(k_static_prefix.size()));
+            out.push_back(url.substr(model::k_static_prefix.size()));
         }
     }
     return out;
