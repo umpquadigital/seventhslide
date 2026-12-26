@@ -461,6 +461,39 @@ TEST_CASE("Words typed in the song editor stay when their verse is picked again"
     ui.check_no_warnings();
 }
 
+// Only typing changes a verse: not its scroll bar coming and going, nor the
+// window made narrower. A chord with a space beside it would come back moved.
+TEST_CASE("Looking through a song in the song editor changes none of its words", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    std::string lyrics = "---[Verse:1]---\nHow[E2] deep\n\n---[Verse:2]---\n";
+    for (int line = 1; line <= 60; ++line) {
+        lyrics += "[G] Line " + std::to_string(line) + "\n";
+    }
+    const auto id = insert_song(facade, "Looked At", lyrics, "v1 v2");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    QQuickItem* words = focused_words(dialog, state);
+    QObject* bar = need_qml_object(need_qml_object(dialog, "SongVerseEditor"), "AppScrollBar");
+    for (const int verse : {1, 0, 1}) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, verse)));
+        CHECK(QTest::qWaitFor([&] { return bar->property("barShown").toBool() == (verse == 1); }, 5000));
+        CHECK_FALSE(state->property("dirty").toBool());
+    }
+    // Loaded, its scroll bar in place, before the window alone changes the width.
+    REQUIRE(QTest::qWaitFor([&] {
+        return !state->property("verseEditorLoading").toBool() && bar->property("reservedWidth").toInt() > 0;
+    }, 5000));
+    const qreal width = words->width();
+    ui.window()->resize(760, ui.window()->height());
+    REQUIRE(QTest::qWaitFor([&] { return words->width() < width; }, 5000));
+    QCoreApplication::processEvents();
+    CHECK_FALSE(state->property("dirty").toBool());
+    ui.check_no_warnings();
+}
+
 // A slide break is one thing to the keys: Backspace just after it, and
 // Backspace or Delete on it, take it out whole, and a letter typed on it goes
 // after it.
