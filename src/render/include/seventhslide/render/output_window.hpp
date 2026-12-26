@@ -111,7 +111,8 @@ public:
     /// screen's.
     void set_keep_aspect(bool keep);
 
-    /// What the window shows, composited at the size it draws at.
+    /// What the window shows, composited at the size it draws at. Only a
+    /// window the host still has: it has its output's presenter.
     [[nodiscard]] QImage snapshot();
 
 signals:

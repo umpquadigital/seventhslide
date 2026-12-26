@@ -332,14 +332,7 @@ const scene::SceneFrame* OutputWindow::current_frame() const noexcept
 
 QImage OutputWindow::snapshot()
 {
-    const QSize px = view_->pixel_size();
-    ScenePresenter* presenter = view_->presenter();
-    if (presenter != nullptr && presenter->has_content()) {
-        return presenter->surface(px, Qt::black, view_->view());
-    }
-    QImage img(px, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    return img;
+    return view_->presenter()->surface(view_->pixel_size(), Qt::black, view_->view());
 }
 
 void OutputWindow::update_title()
