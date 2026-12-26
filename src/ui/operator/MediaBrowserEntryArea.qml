@@ -20,7 +20,6 @@ LibraryRowPress {
     required property int index
 
     libraryTab: area.browser
-    selection: area.browser.entrySelection
     key: area.browser.entryKey(area.kind, area.entryId, area.filename)
     canDrag: area.kind !== "parent" && !!area.browser.pendingMove
     activatesAlone: false

@@ -81,11 +81,6 @@ LibraryTab {
         return key === null ? null : root.found.find(s => s.key === key) ?? null
     }
 
-    function clearSelection() {
-        root.selection.clear()
-        root.selection.endMarquee()
-    }
-
     /// What a call names a source by: a stream its address, the others their
     /// name.
     function callName(source) {
@@ -201,7 +196,6 @@ LibraryTab {
         objectName: "liveSourceList"
         anchors.fill: parent
         libraryTab: root
-        selection: root.selection
         model: root.session.liveLibrary.rows
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: root.search.trim().length > 0 ? "" : qsTr("No live sources found")
@@ -285,7 +279,6 @@ LibraryTab {
             LibraryRowPress {
                 id: hover
                 libraryTab: root
-                selection: root.selection
                 key: row.key
                 onDragStarted: function (x, y) {
                     root.beginLibAdd(root.dragPayload(), root.dragLabel(), hover, x, y)

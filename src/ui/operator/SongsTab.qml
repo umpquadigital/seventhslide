@@ -50,11 +50,6 @@ LibraryTab {
     /// The current song's title; kept while a search hides its row.
     property string selectedSongTitle: ""
 
-    function clearSelection() {
-        tab.songSelection.clear()
-        tab.songSelection.endMarquee()
-    }
-
     function createChosen(id) {
         if (id === "new")
             tab.songEditor().openNewLibrary()
@@ -167,7 +162,6 @@ LibraryTab {
         id: songList
         anchors.fill: parent
         libraryTab: tab
-        selection: tab.songSelection
         model: tab.session.library.songs
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: tab.search.trim().length > 0 ? "" : qsTr("No songs yet")
@@ -238,7 +232,6 @@ LibraryTab {
             LibraryRowPress {
                 id: songHover
                 libraryTab: tab
-                selection: tab.songSelection
                 key: songDelegate.songId
                 onDragStarted: function (x, y) {
                     tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), songHover, x, y)
