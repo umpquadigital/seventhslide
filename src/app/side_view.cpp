@@ -271,7 +271,7 @@ bool SideView::webLoading() const
 {
     const auto* renderer = web_renderer();
     return renderer != nullptr && renderer->problem().isEmpty()
-           && !web_sources_.frames().contains(webSource().toStdString());
+           && !web_sources_.routing().frames().contains(webSource().toStdString());
 }
 
 QString SideView::webUrl() const

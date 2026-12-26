@@ -123,7 +123,8 @@ public:
 
     /// Every source's latest picture, live or cued: what the previews paint.
     [[nodiscard]] const render::SourceFrames& frames() const noexcept { return frames_; }
-    /// What the outputs are given.
+    /// What the outputs are given: the pictures of the sources on a Program,
+    /// and of those still going out with a change.
     [[nodiscard]] const render::SourceFrames& output_frames() const noexcept
     {
         return output_frames_;

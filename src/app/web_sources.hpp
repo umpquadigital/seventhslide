@@ -26,7 +26,6 @@
 #include "web_renderer.hpp"
 
 #include <seventhslide/render/frame_rate.hpp>
-#include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QObject>
@@ -63,28 +62,12 @@ public:
     /// and route each by its side.
     void sync();
 
-    /// Every tab's latest picture, live or cued, by source: what the previews
-    /// paint.
-    [[nodiscard]] const render::SourceFrames& frames() const noexcept
-    {
-        return routing_.frames();
-    }
-    /// What the outputs are given: the pictures of the tabs on a Program, and
-    /// of those still going out with a change.
-    [[nodiscard]] const render::SourceFrames& output_frames() const noexcept
-    {
-        return routing_.output_frames();
-    }
+    /// The tabs' pictures, by source, and where each one's sound plays.
+    [[nodiscard]] const SourceRouting& routing() const noexcept { return routing_; }
     /// ``source``'s renderer; null when no side shows that tab.
     [[nodiscard]] WebRenderer* renderer(std::string_view source) const;
     /// Number of renderers running (tests).
     [[nodiscard]] std::size_t count() const noexcept { return renderers_.size(); }
-    /// The mixer strip ``source``'s sound plays on: its stack's, or its
-    /// stack's cue strip while it is cued; empty when none.
-    [[nodiscard]] std::string sound_strip(std::string_view source) const
-    {
-        return routing_.sound_strip(source);
-    }
 
 signals:
     /// A page drew a new picture, or a page started or stopped. At most about

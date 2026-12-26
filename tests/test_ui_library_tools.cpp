@@ -3080,7 +3080,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(preview != nullptr);
     CHECK(preview->isVisible());
     // Its picture from the start (the receiver had one when it was made).
-    CHECK(facade.library_show().live_sources()->frames().size() == 1);
+    CHECK(facade.library_show().live_sources()->routing().frames().size() == 1);
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     ui.check_no_warnings();
 }
