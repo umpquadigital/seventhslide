@@ -11,7 +11,6 @@ SidebarSection {
         visible: sec.side.sel.shape_kind !== "drawn"
         label: qsTr("Kind")
         SidebarChoice {
-            objectName: "sideShapeKind"
             dialog: sec.dialog
             prop: "shape_kind"
             options: [
@@ -55,7 +54,6 @@ SidebarSection {
         visible: sec.side.sel.shape_kind === "polygon" || sec.side.sel.shape_kind === "star"
         label: sec.side.sel.shape_kind === "star" ? qsTr("Points") : qsTr("Sides")
         SidebarNumber {
-            objectName: "sideShapePoints"
             dialog: sec.dialog
             prop: "shape_points"
         }
@@ -64,7 +62,6 @@ SidebarSection {
         visible: sec.side.sel.shape_kind === "star"
         label: qsTr("Inner radius")
         SidebarNumber {
-            objectName: "sideShapeInner"
             dialog: sec.dialog
             prop: "shape_inner"
             isFloat: true
@@ -75,7 +72,6 @@ SidebarSection {
         visible: sec.side.arrow
         label: qsTr("Head")
         SidebarNumber {
-            objectName: "sideShapeHead"
             dialog: sec.dialog
             prop: "shape_head"
             isFloat: true
@@ -86,7 +82,6 @@ SidebarSection {
         visible: sec.side.arrow
         label: qsTr("Shaft")
         SidebarNumber {
-            objectName: "sideShapeThickness"
             dialog: sec.dialog
             prop: "shape_thickness"
             isFloat: true

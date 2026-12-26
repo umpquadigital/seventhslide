@@ -23,7 +23,6 @@ RowLayout {
     // (=D) says what that does; one holding what is no chord name says that
     // it shows as typed and is never moved.
     Text {
-        objectName: "chordHint"
         Layout.fillWidth: true
         // The room left, however long the words.
         Layout.preferredWidth: 0

@@ -10,7 +10,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Verse numbers")
         SidebarToggle {
-            objectName: "sideVerseNumbers"
             dialog: sec.dialog
             prop: "verse_numbers"
         }
@@ -31,7 +30,6 @@ SidebarSection {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Size")
         SidebarNumber {
-            objectName: "sideVerseSize"
             dialog: sec.dialog
             prop: "verse_font_size"
         }
@@ -40,7 +38,6 @@ SidebarSection {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Style")
         SidebarStyle {
-            objectName: "sideVerseStyle"
             dialog: sec.dialog
             prefix: "verse_font_"
             parts: ["bold", "italic"]
@@ -50,7 +47,6 @@ SidebarSection {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Color")
         SidebarColor {
-            objectName: "sideVerseColor"
             dialog: sec.dialog
             prop: "verse_color"
             letter: "A"
@@ -61,7 +57,6 @@ SidebarSection {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Placing")
         SidebarChoice {
-            objectName: "sideVerseValign"
             dialog: sec.dialog
             prop: "verse_valign"
             options: [
@@ -75,7 +70,6 @@ SidebarSection {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Gap")
         SidebarNumber {
-            objectName: "sideVerseGapPct"
             dialog: sec.dialog
             prop: "verse_margin_right_pct"
             unit: "%"
@@ -85,7 +79,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Run on verses")
         SidebarToggle {
-            objectName: "sideRunOnVerses"
             dialog: sec.dialog
             from: "setting"
             prop: "bible_fluid_verses"

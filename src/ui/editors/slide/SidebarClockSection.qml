@@ -36,7 +36,6 @@ SidebarSection {
         visible: !sec.showsTimer
         label: qsTr("Seconds")
         SidebarToggle {
-            objectName: "sideClockSeconds"
             dialog: sec.dialog
             prop: "clock_seconds"
         }

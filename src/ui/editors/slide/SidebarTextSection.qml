@@ -14,7 +14,6 @@ SidebarSection {
         visible: sec.side.runs
         label: qsTr("Line spacing")
         SidebarNumber {
-            objectName: "sideLineHeight"
             dialog: sec.dialog
             from: "paragraph"
             prop: "line_height"
@@ -26,7 +25,6 @@ SidebarSection {
         visible: sec.side.runs
         label: qsTr("Tracking")
         SidebarNumber {
-            objectName: "sideLetterSpacing"
             dialog: sec.dialog
             prop: "letter_spacing"
             isFloat: true
@@ -140,7 +138,6 @@ SidebarSection {
             fieldWidth: 56
         }
         SidebarNumber {
-            objectName: "sideMarginRight"
             dialog: sec.dialog
             prop: "margin_right"
             label: "R"
@@ -151,7 +148,6 @@ SidebarSection {
         visible: sec.side.type === "text"
         label: ""
         SidebarNumber {
-            objectName: "sideMarginTop"
             dialog: sec.dialog
             prop: "margin_top"
             label: "T"

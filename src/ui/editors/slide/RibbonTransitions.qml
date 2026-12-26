@@ -91,7 +91,6 @@ Row {
         visible: tab.dialog.isFreeform
         row1: [
             RibbonDropdown {
-                objectName: "ribbonBackgroundTransition"
                 label: qsTr("Background")
                 fieldWidth: 120
                 options: tab.kinds
@@ -103,7 +102,6 @@ Row {
         ]
         row2: [
             DurationField {
-                objectName: "ribbonBackgroundTransitionMs"
                 enabled: String(tab.bg.transition_type) !== "cut"
                 value: Number(tab.bg.transition_ms)
                 onCommit: function (n) {
@@ -116,7 +114,6 @@ Row {
         visible: tab.dialog.isFreeform
         row1: [
             RibbonButton {
-                objectName: "ribbonSlideTransitionAll"
                 label: qsTr("Apply to all")
                 onClicked: tab.setSlide({ all: true })
             }
@@ -176,7 +173,6 @@ Row {
         ]
         row2: [
             DurationField {
-                objectName: "ribbonObjectTransitionMs"
                 enabled: String(tab.dialog.sel.transition_type) !== "cut"
                 value: Number(tab.dialog.sel.transition_ms)
                 onCommit: function (n) {
@@ -201,7 +197,6 @@ Row {
         ]
         row2: [
             DurationField {
-                objectName: "ribbonBgFadeMs"
                 enabled: !!tab.dialog.setting("bg_enable_fade")
                 value: Number(tab.dialog.setting("bg_fade_duration"))
                 onCommit: function (n) { tab.dialog.setSetting("bg_fade_duration", n) }

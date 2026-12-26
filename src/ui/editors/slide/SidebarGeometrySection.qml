@@ -17,7 +17,6 @@ SidebarSection {
             fieldWidth: 64
         }
         SidebarNumber {
-            objectName: "sideY"
             dialog: sec.dialog
             prop: "y"
             label: "Y"
@@ -34,7 +33,6 @@ SidebarSection {
             fieldWidth: 64
         }
         SidebarNumber {
-            objectName: "sideHeight"
             dialog: sec.dialog
             prop: "height"
             label: "H"
@@ -44,7 +42,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Rotation")
         SidebarNumber {
-            objectName: "sideRotation"
             dialog: sec.dialog
             prop: "rotation"
             unit: "°"

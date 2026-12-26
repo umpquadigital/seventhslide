@@ -10,7 +10,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Fit")
         SidebarChoice {
-            objectName: "sideObjectFit"
             dialog: sec.dialog
             prop: "object_fit"
             options: sec.side.fits
@@ -39,7 +38,6 @@ SidebarSection {
             fieldWidth: 56
         }
         SidebarNumber {
-            objectName: "sideCropRight"
             dialog: sec.dialog
             prop: "crop_right"
             percent: true
@@ -51,7 +49,6 @@ SidebarSection {
         visible: sec.side.binding === "static"
         label: ""
         SidebarNumber {
-            objectName: "sideCropTop"
             dialog: sec.dialog
             prop: "crop_top"
             percent: true

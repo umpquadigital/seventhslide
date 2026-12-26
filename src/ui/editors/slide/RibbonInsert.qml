@@ -41,13 +41,11 @@ Row {
     RibbonGroup {
         row1: [
             RibbonButton {
-                objectName: "ribbonInsertText"
                 icon: "textBox"
                 label: qsTr("Text box")
                 onClicked: tab.dialog.insert("text")
             },
             RibbonButton {
-                objectName: "ribbonInsertLyrics"
                 visible: tab.dialog.isTextTheme && tab.kindOffered("lyrics")
                 icon: "song"
                 label: qsTr("Lyrics box")
@@ -61,14 +59,12 @@ Row {
                 onClicked: tab.dialog.insert("upcoming")
             },
             RibbonButton {
-                objectName: "ribbonInsertBible"
                 visible: tab.dialog.isTextTheme && tab.kindOffered("bible_text")
                 icon: "bible"
                 label: qsTr("Bible box")
                 onClicked: tab.dialog.insert("bible_text")
             },
             RibbonButton {
-                objectName: "ribbonInsertImage"
                 icon: "image"
                 label: qsTr("Picture")
                 onClicked: tab.dialog.insert("image")
@@ -90,14 +86,12 @@ Row {
                 onClicked: tab.dialog.insert("table")
             },
             RibbonButton {
-                objectName: "ribbonInsertIndicator"
                 visible: tab.kindOffered("indicator")
                 icon: "indicator"
                 label: qsTr("Indicator")
                 onClicked: tab.dialog.insert("indicator")
             },
             RibbonButton {
-                objectName: "ribbonInsertClock"
                 icon: "clock"
                 label: qsTr("Clock")
                 onClicked: tab.dialog.insert("clock")
@@ -109,7 +103,6 @@ Row {
                 onClicked: tab.dialog.insert("message")
             },
             RibbonButton {
-                objectName: "ribbonInsertCountdown"
                 visible: tab.kindOffered("countdown") && tab.dialog.isTextTheme
                 icon: "timer"
                 label: qsTr("Video countdown")
@@ -138,14 +131,12 @@ Row {
                                             || tab.kindOffered("web_area"))
         row1: [
             RibbonButton {
-                objectName: "ribbonInsertVideoArea"
                 visible: tab.kindOffered("video_area")
                 icon: "video"
                 label: qsTr("Video area")
                 onClicked: tab.dialog.insert("video_area")
             },
             RibbonButton {
-                objectName: "ribbonInsertImageArea"
                 visible: tab.kindOffered("image_area")
                 icon: "image"
                 label: qsTr("Image area")
@@ -154,7 +145,6 @@ Row {
         ]
         row2: [
             RibbonButton {
-                objectName: "ribbonInsertWebArea"
                 visible: tab.kindOffered("web_area")
                 icon: "globe"
                 label: qsTr("Web area")
@@ -165,7 +155,6 @@ Row {
     RibbonGroup {
         row1: [
             RibbonButton {
-                objectName: "ribbonFields"
                 icon: "braces"
                 label: qsTr("Field")
                 onClicked: tab.dialog.fieldsAsked()

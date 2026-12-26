@@ -45,7 +45,6 @@ SidebarSection {
         visible: sec.side.fillKind === "gradient"
         label: qsTr("Gradient")
         SidebarChoice {
-            objectName: "sideGradientKind"
             dialog: sec.dialog
             prop: "gradient_kind"
             options: [
@@ -58,7 +57,6 @@ SidebarSection {
         visible: sec.side.fillKind === "gradient" && String(sec.side.sel.gradient_kind) !== "radial"
         label: qsTr("Angle")
         SidebarNumber {
-            objectName: "sideGradientAngle"
             dialog: sec.dialog
             prop: "gradient_angle"
             unit: "°"
@@ -69,7 +67,6 @@ SidebarSection {
         visible: sec.side.fillKind === "gradient" && String(sec.side.sel.gradient_kind) === "radial"
         label: qsTr("Center")
         SidebarNumber {
-            objectName: "sideGradientCenterX"
             dialog: sec.dialog
             prop: "gradient_center_x"
             percent: true
@@ -77,7 +74,6 @@ SidebarSection {
             fieldWidth: 56
         }
         SidebarNumber {
-            objectName: "sideGradientCenterY"
             dialog: sec.dialog
             prop: "gradient_center_y"
             percent: true
@@ -89,7 +85,6 @@ SidebarSection {
         visible: sec.side.fillKind === "gradient"
         label: qsTr("From")
         SidebarColor {
-            objectName: "sideGradientFrom"
             dialog: sec.dialog
             prop: "gradient_from"
             alpha: true
@@ -100,7 +95,6 @@ SidebarSection {
         visible: sec.side.fillKind === "gradient"
         label: qsTr("To")
         SidebarColor {
-            objectName: "sideGradientTo"
             dialog: sec.dialog
             prop: "gradient_to"
             alpha: true
@@ -124,7 +118,6 @@ SidebarSection {
         label: sec.side.sel.fill_picture_file
                ? sec.dialog.mediaName(false, sec.side.sel.fill_picture_file) : qsTr("No picture")
         AppButton {
-            objectName: "sideFillPictureChange"
             size: "compact"
             label: qsTr("Change…")
             onClicked: sec.dialog.mediaFileAsked("fill")

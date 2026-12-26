@@ -224,7 +224,6 @@ ScrollPage {
                         onClicked: panel.dialog.moveAuthor(1)
                     }
                     AppButton {
-                        objectName: "authorRemove"
                         hint: qsTr("Remove author")
                         visible: panel.showsAuthors
                         size: "control"
@@ -234,7 +233,6 @@ ScrollPage {
                         onClicked: panel.dialog.authorModel.remove(panel.dialog.selectedAuthorIndex)
                     }
                     AppButton {
-                        objectName: "authorAdd"
                         visible: panel.showsAuthors
                         size: "control"
                         takesFocus: true
@@ -244,7 +242,6 @@ ScrollPage {
                         onClicked: panel.dialog.addAuthor()
                     }
                     AppButton {
-                        objectName: "songbookRemove"
                         hint: qsTr("Remove songbook")
                         visible: !panel.showsAuthors
                         size: "control"
