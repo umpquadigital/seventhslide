@@ -1,6 +1,7 @@
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -331,7 +332,7 @@ TEST_CASE("theme tags follow one rule for storage and display", "[theme]")
     for (int i = 0; i < 30; ++i) {
         many.push_back("t" + std::to_string(i));
     }
-    REQUIRE(normalize_theme_tags(many).size() == seventhslide::theme::k_max_theme_tags);
+    REQUIRE(normalize_theme_tags(many).size() == seventhslide::util::k_max_list_words);
 }
 
 namespace {

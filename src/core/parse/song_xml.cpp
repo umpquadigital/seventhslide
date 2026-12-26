@@ -10,6 +10,7 @@
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <pugixml.hpp>
 
@@ -638,7 +639,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
             topics.push_back(theme.child_value());
         }
     }
-    song.topics = model::normalize_song_topics(topics);
+    song.topics = util::normalize_word_list(topics);
 
     for (auto list : find_all_local(s, "comments")) {
         for (auto comment : find_all_local(list, "comment")) {

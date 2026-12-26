@@ -7,6 +7,7 @@
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/transpose.hpp"
 #include "seventhslide/parse/song_sections.hpp"
+#include "seventhslide/util/word_list.hpp"
 
 #include <array>
 #include <cstdint>
@@ -102,7 +103,7 @@ model::Song song_from_query(QSqlQuery& q)
     song.play_spelling = music::play_spelling_for(song.transpose, music::spelling_named(next().toStdString()));
     song.meter = next().toStdString();
     const auto topics = parse_json_text(next(), nlohmann::json::array());
-    song.topics = model::normalize_song_topics(json::strings_in(topics));
+    song.topics = util::normalize_word_list(json::strings_in(topics));
     song.comments = next().toStdString();
     parse::fill_verse_order(song.lyrics, song.verse_order);
     return song;
@@ -125,7 +126,7 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromUtf8(
         music::spelling_name(music::play_spelling_for(song.transpose, song.play_spelling))));
     q.addBindValue(QString::fromStdString(song.meter));
-    q.addBindValue(json_to_qstring(nlohmann::json(model::normalize_song_topics(song.topics))));
+    q.addBindValue(json_to_qstring(nlohmann::json(util::normalize_word_list(song.topics))));
     q.addBindValue(QString::fromStdString(song.comments));
 }
 

@@ -11,7 +11,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -19,13 +18,6 @@
 #include <vector>
 
 namespace seventhslide::model {
-
-/// Topics a song may have, and the bytes one may take.
-inline constexpr std::size_t k_max_song_topics = 24;
-inline constexpr std::size_t k_max_song_topic_bytes = 40;
-
-/// ``topics`` as stored: tidied, without repeats (ignoring case), as typed.
-[[nodiscard]] std::vector<std::string> normalize_song_topics(const std::vector<std::string>& topics);
 
 /// Library / import song. Its JSON (``to_json`` / ``from_json``) is the
 /// content alone - no row id - and is what a service item stores for a song.
@@ -58,7 +50,7 @@ struct Song {
     /// The hymn meter (``10.10.10.10``, ``CM``, ``8.7.8.7 D``), as typed.
     std::string meter;
     /// Words that group songs (Christmas, Communion, Second Coming), as typed
-    /// and tidied by normalize_song_topics.
+    /// and tidied by ``util::normalize_word_list``.
     std::vector<std::string> topics;
     /// The operator's own notes on the song; never shown on screen.
     std::string comments;
@@ -68,10 +60,6 @@ struct Song {
 
     [[nodiscard]] bool operator==(const Song&) const = default;
 };
-
-/// Tags a service may have, and the bytes one may take.
-inline constexpr std::size_t k_max_service_tags = 24;
-inline constexpr std::size_t k_max_service_tag_bytes = 40;
 
 /// ``tags`` as stored: tidied, without repeats (ignoring case), as typed.
 [[nodiscard]] std::vector<std::string> normalize_service_tags(const std::vector<std::string>& tags);
