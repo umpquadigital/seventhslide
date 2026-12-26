@@ -65,6 +65,7 @@ public:
             {{QStringLiteral("session"), QVariant::fromValue(&facade)},
              {QStringLiteral("remote"), QVariant::fromValue(&remote_)},
              {QStringLiteral("sync"), QVariant::fromValue(sync)}}));
+        REQUIRE(window_ != nullptr);
     }
 
     [[nodiscard]] QQuickWindow* window() const { return window_; }
@@ -81,7 +82,9 @@ public:
     /// The window's dock layout (where its panels sit).
     [[nodiscard]] app::DockLayout* dock_layout() const
     {
-        return window_->findChild<app::DockLayout*>();
+        auto* layout = window_->findChild<app::DockLayout*>();
+        REQUIRE(layout != nullptr);
+        return layout;
     }
 
     // The first instance of a QML-defined component, by its file name. One

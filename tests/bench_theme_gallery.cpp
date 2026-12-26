@@ -119,7 +119,6 @@ void run(const std::filesystem::path& db, const char* name, bool warmed)
     facade.set_output_host(&host);
     REQUIRE(facade.open_database(db));
     seventhslide::test::OperatorUi ui(facade);
-    REQUIRE(ui.window() != nullptr);
     ui.window()->resize(1500, 950);
     ui.window()->show();
     facade.warm_galleries();  // as main() does

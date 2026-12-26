@@ -1393,7 +1393,6 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
     }
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
 
@@ -1451,7 +1450,6 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     laid_out(window);
@@ -1567,7 +1565,6 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     laid_out(window);
@@ -1652,7 +1649,6 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     laid_out(window);
