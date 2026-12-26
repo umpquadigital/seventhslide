@@ -149,7 +149,7 @@ TEST_CASE("Theme gallery view lists its tags by name, numbers by value", "[ui][g
     // A search finds the theme by one, and a tag picked keeps it: these tags
     // are a QStringList, as the controller gives them, not a JS array.
     g.view->setProperty("searchText", QStringLiteral("zion"));
-    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("set 2"))));
+    call(g.view, "toggleTag", QStringLiteral("set 2"));
     CHECK(g.ids("matches") == QStringLiteral("a"));
 }
 
@@ -161,7 +161,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     auto* window = g.window;
     QTest::qWait(50);
     const auto toggle = [&](const char* tag) {
-        REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QString::fromLatin1(tag))));
+        call(g.view, "toggleTag", QString::fromLatin1(tag));
     };
 
     // The menu lists each tag with how many themes carry it.
@@ -174,7 +174,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     CHECK(counts == QStringList{QStringLiteral("live:2"), QStringLiteral("stage:1")});
     QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
     REQUIRE(menu != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    call(menu, "toggle");
     QTest::qWait(30);
     REQUIRE(g.view->property("menuOpen").toBool());
     CHECK(g.view->property("searchFocused").toBool());
@@ -225,7 +225,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     // Picking one again drops it; reset drops them all.
     toggle("live");
     CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("stage")});
-    REQUIRE(QMetaObject::invokeMethod(g.view, "reset"));
+    call(g.view, "reset");
     CHECK(g.view->property("filterTags").toStringList().isEmpty());
     CHECK(g.ids("matches") == QStringLiteral("a,b,c"));
 
@@ -243,7 +243,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
                            {QStringLiteral("tags"), QStringList{QString::fromUtf8(tag)}}};
     };
     g.view->setProperty("themes", QVariantList{spelled("a", "\u00c9cole"), spelled("b", "\u00e9cole")});
-    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("\u00c9COLE"))));
+    call(g.view, "toggleTag", QStringLiteral("\u00c9COLE"));
     CHECK(g.view->property("filterTags").toStringList().size() == 1);
     CHECK(g.ids("matches") == QStringLiteral("a,b"));
 }
@@ -253,11 +253,11 @@ TEST_CASE("Theme gallery view keeps its card list while only the selection moves
     // The Repeater rebuilds every card when its model changes identity, so the
     // lists are properties that change only with what they are computed from.
     GalleryWindow g;
-    REQUIRE(QMetaObject::invokeMethod(g.window, "hold"));
+    call(g.window, "hold");
     g.view->setProperty("selectedId", QStringLiteral("a"));
     CHECK(g.call_bool("stillHeld"));
 
-    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("live"))));
+    call(g.view, "toggleTag", QStringLiteral("live"));
     CHECK(!g.call_bool("stillHeld"));
 }
 
@@ -300,9 +300,9 @@ TEST_CASE("Theme gallery view closes its tag menu when asked", "[ui][gallery]")
     QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
     REQUIRE(menu != nullptr);
     const auto is_open = [&] { return g.view->property("menuOpen").toBool(); };
-    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    call(menu, "toggle");
     REQUIRE(QTest::qWaitFor(is_open));
-    REQUIRE(QMetaObject::invokeMethod(g.view, "closeMenus"));
+    call(g.view, "closeMenus");
     CHECK(QTest::qWaitFor([&] { return !is_open(); }));
 }
 
@@ -426,7 +426,7 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
     CHECK_FALSE(asked(QStringLiteral("t199")));
 
     // Brought into view it asks; what it left behind keeps its picture.
-    REQUIRE(QMetaObject::invokeMethod(g.view, "reveal", Q_ARG(QVariant, QStringLiteral("t199"))));
+    call(g.view, "reveal", QStringLiteral("t199"));
     QTest::qWait(50);
     CHECK(asked(QStringLiteral("t199")));
     CHECK(asked(QStringLiteral("t000")));

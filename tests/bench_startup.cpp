@@ -15,7 +15,6 @@
 
 #include <QElapsedTimer>
 #include <QFile>
-#include <QMetaObject>
 #include <QQuickWindow>
 #include <QTest>
 
@@ -68,7 +67,7 @@ TEST_CASE("bench: operator window start", "[.startup]")
     timer.restart();
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(settings != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    seventhslide::test::call(settings, "openDialog");
     drawn = false;
     REQUIRE(QTest::qWaitFor([&drawn] { return drawn; }, 10000));
     const qint64 settings_ms = timer.elapsed();

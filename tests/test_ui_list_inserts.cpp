@@ -37,6 +37,7 @@
 #include <vector>
 
 using seventhslide::test::browser_of;
+using seventhslide::test::call;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
@@ -218,7 +219,7 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
+    call(panel, "selectTab", 5);
     QObject* browser = browser_of(panel, "isAudio");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Audio);
     laid_out(ui.window());
@@ -379,11 +380,8 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     SECTION("the row dragged and one out of sight above") {
         above = in_view - 3;
         QObject* browser = browser_of(panel, "isImage");
-        REQUIRE(QMetaObject::invokeMethod(browser, "selectFile",
-                                          Q_ARG(QVariant, row_text(*model, above, "filename")),
-                                          Q_ARG(QVariant, false)));
-        REQUIRE(QMetaObject::invokeMethod(browser, "selectFile", Q_ARG(QVariant, moved),
-                                          Q_ARG(QVariant, true)));
+        call(browser, "selectFile", row_text(*model, above, "filename"), false);
+        call(browser, "selectFile", moved, true);
     }
     const QString lifted = above >= 0 ? row_text(*model, above, "filename") : QString();
 

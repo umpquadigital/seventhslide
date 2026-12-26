@@ -146,8 +146,8 @@ struct FieldWindow {
         seventhslide::test::activate(window);
     }
 
-    void focus() { REQUIRE(QMetaObject::invokeMethod(field, "focusInput")); }
-    void end_edit() { REQUIRE(QMetaObject::invokeMethod(field, "clearFocus")); }
+    void focus() { call(field, "focusInput"); }
+    void end_edit() { call(field, "clearFocus"); }
 };
 
 }  // namespace
@@ -354,7 +354,7 @@ TEST_CASE("A rename shows the file's extension in the field and keeps the prompt
     CHECK(input->x() + input->width() <= suffix->x());
 
     // A click on the extension takes the caret to the end of the name.
-    REQUIRE(QMetaObject::invokeMethod(field, "clearFocus"));
+    call(field, "clearFocus");
     QTest::mouseClick(window, Qt::LeftButton, {},
                       suffix->mapToScene(QPointF(suffix->width() / 2, suffix->height() / 2)).toPoint());
     CHECK(input->hasActiveFocus());

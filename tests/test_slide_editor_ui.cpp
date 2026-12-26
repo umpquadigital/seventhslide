@@ -191,14 +191,14 @@ struct EditorWindow {
     /// Open the selected box to type into, as a double-click on it does.
     void begin_typing()
     {
-        REQUIRE(QMetaObject::invokeMethod(state, "beginTextEdit", Q_ARG(QVariant, QVariant(selection()))));
+        call(state, "beginTextEdit", selection());
         QTest::qWait(50);  // the stage's edit loads the words and takes the caret
         REQUIRE(state->property("textEditing").toBool());
     }
     /// Close the box typed into, its words kept or not.
     void end_typing(bool save)
     {
-        REQUIRE(QMetaObject::invokeMethod(state, "endTextEdit", Q_ARG(QVariant, save)));
+        call(state, "endTextEdit", save);
     }
     /// The file ``filename``, once in the library, for the selected object's
     /// ``use`` ("fill", "poster").
@@ -206,8 +206,7 @@ struct EditorWindow {
     {
         const QVariantMap pending{{QStringLiteral("use"), QString::fromLatin1(use)},
                                   {QStringLiteral("objectId"), sel("id")}};
-        REQUIRE(QMetaObject::invokeMethod(state, "useImportedMedia", Q_ARG(QVariant, pending),
-                                          Q_ARG(QVariant, filename)));
+        call(state, "useImportedMedia", pending, filename);
     }
     /// The object ``id`` on the slide, which must have it.
     [[nodiscard]] QVariantMap canvas_object(const QString& id)
@@ -325,8 +324,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
 
     // The stage's text editor, driven the way the stage drives it.
     const auto edit = [&w](int start, int end) {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit",
-                                          Q_ARG(QVariant, QVariant(w.selection()))));
+        call(w.state, "beginTextEdit", w.selection());
         REQUIRE(w.state->property("textEditing").toBool());
         REQUIRE(w.state->setProperty("editSelStart", start));
         REQUIRE(w.state->setProperty("editSelEnd", end));
@@ -765,7 +763,7 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     CHECK(click("ribbonBackgroundPicture") == QStringLiteral("background_image"));
     CHECK(click("ribbonBackgroundVideo") == QStringLiteral("background_video"));
     for (const char* kind : {"image", "video"}) {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "applySlideBgKind", Q_ARG(QVariant, QString::fromLatin1(kind))));
+        call(w.state, "applySlideBgKind", QString::fromLatin1(kind));
         REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
         CHECK(asked.takeLast().at(0).toString() == QStringLiteral("background_%1").arg(QString::fromLatin1(kind)));
     }
@@ -776,13 +774,11 @@ TEST_CASE("The sidebar's file buttons ask for a file that lands on the selection
     QVariantMap pending{{QStringLiteral("use"), QStringLiteral("poster")},
                         {QStringLiteral("objectId"), video},
                         {QStringLiteral("slideId"), w.edit()->slides()->property("currentId")}};
-    REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("text")),
-                                      Q_ARG(QVariant, QVariant())));
+    call(w.state, "insert", QStringLiteral("text"), QVariant());
     REQUIRE(w.state->property("textEditing").toBool());
     const auto box = w.sel("id").toString();
     const auto deliver = [&](const QString& filename) {
-        REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
-                                          Q_ARG(QVariant, pending), Q_ARG(QVariant, filename)));
+        call(w.state->property("imports").value<QObject*>(), "deliver", pending, filename);
     };
     deliver(QStringLiteral("later.png"));
     pending.insert(QStringLiteral("use"), QStringLiteral("background_image"));
@@ -1477,8 +1473,7 @@ TEST_CASE("The sidebar sets a theme indicator's label gap", "[ui][slide-editor]"
     EditorWindow w;
     w.open_theme("song");
     // The stock themes have no indicator; insert one the way the Insert tab does.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("indicator")),
-                                      Q_ARG(QVariant, QString())));
+    call(w.state, "insert", QStringLiteral("indicator"), QString());
     REQUIRE(w.state->property("selType").toString() == QStringLiteral("indicator"));
     CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(1.0, 1e-9));
 
@@ -1494,8 +1489,7 @@ TEST_CASE("The sidebar sets which verses an indicator shows and how", "[ui][slid
     w.open_theme("song");
     // Text options starts folded.
     REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("indicator")),
-                                      Q_ARG(QVariant, QString())));
+    call(w.state, "insert", QStringLiteral("indicator"), QString());
     CHECK(w.shown("sideIndicatorShows").toString() == QStringLiteral("all"));
     CHECK(w.visible("sideIndicatorGap"));
     // A theme set to All verses has no use for it.
@@ -1543,8 +1537,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     REQUIRE(QMetaObject::invokeMethod(plus, "clicked"));
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome{speaker}"));
     // The split arrow's other form hides the line when the field is empty.
-    REQUIRE(QMetaObject::invokeMethod(fields, "insertToken", Q_ARG(QVariant, QStringLiteral("speaker")),
-                                      Q_ARG(QVariant, true)));
+    call(fields, "insertToken", QStringLiteral("speaker"), true);
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome{speaker}{-speaker}"));
 
     // The Verse menu inserts at the caret too, and adds no field.
@@ -1957,7 +1950,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     // one selects its object.
     CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("build"));
     CHECK(w.visible("sideBuildPane"));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, list().at(0))));
+    call(w.state, "selectAnimation", list().at(0));
     CHECK(w.sel("id").toString() == second);
     // Reordered by the pane's drag: the words first, and the pick goes
     // with the one picked.
@@ -2091,10 +2084,10 @@ TEST_CASE("The build picked stays the one edited, in a group and as it is moved"
         REQUIRE(w.objects()->group().isEmpty());
         for (int i : {1, 0}) {
             INFO("row " << i);
-            REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, anims->list().at(i))));
+            call(w.state, "selectAnimation", anims->list().at(i));
             CHECK(picked().toInt() == i);
         }
-        REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, anims->list().at(1))));
+        call(w.state, "selectAnimation", anims->list().at(1));
         const QString kept = entry(0, "objectId");
         press("sideBuildRemove");
         REQUIRE(anims->list().size() == 1);
@@ -2209,7 +2202,7 @@ TEST_CASE("Insert Video places a video object, set in its sidebar section", "[ui
     REQUIRE(w.visible("ribbonInsertVideo"));
     // The ribbon's Video asks for a video file; once it is in the library it
     // is inserted.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "insertVideo", Q_ARG(QVariant, QStringLiteral("clip.mp4"))));
+    call(w.state, "insertVideo", QStringLiteral("clip.mp4"));
     const auto sel = w.selection();
     REQUIRE(sel.value(QStringLiteral("type")).toString() == QStringLiteral("video"));
     CHECK(sel.value(QStringLiteral("filename")).toString() == QStringLiteral("clip.mp4"));
@@ -2248,11 +2241,11 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     REQUIRE(std::ranges::any_of(cells, [](const QVariant& cell) {
         return cell.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("draw:polyline");
     }));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("line"))));
+    call(w.state, "startDrawing", QStringLiteral("line"));
     CHECK(w.visible("stageDraw"));
     // A line by its two ends: a box round them, at least 8 px tall.
     const QVariantList ends{QVariantList{100, 100}, QVariantList{500, 100}};
-    REQUIRE(QMetaObject::invokeMethod(w.state, "finishDrawing", Q_ARG(QVariant, ends), Q_ARG(QVariant, false)));
+    call(w.state, "finishDrawing", ends, false);
     CHECK(w.state->property("drawTool").toString().isEmpty());
     auto sel = w.selection();
     REQUIRE(sel.value(QStringLiteral("shape_kind")).toString() == QStringLiteral("drawn"));
@@ -2265,9 +2258,9 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     CHECK(w.sel("line_end").toString() == QStringLiteral("arrow"));
 
     // A curve, joined up: it fills.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("curve"))));
+    call(w.state, "startDrawing", QStringLiteral("curve"));
     const QVariantList loop{QVariantList{600, 200}, QVariantList{800, 300}, QVariantList{700, 450}};
-    REQUIRE(QMetaObject::invokeMethod(w.state, "finishDrawing", Q_ARG(QVariant, loop), Q_ARG(QVariant, true)));
+    call(w.state, "finishDrawing", loop, true);
     sel = w.selection();
     CHECK(sel.value(QStringLiteral("shape_closed")).toBool());
     const auto path = sel.value(QStringLiteral("shape_path")).toList();
@@ -2279,9 +2272,9 @@ TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][dr
     CHECK_FALSE(w.sel("shape_closed").toBool());
 
     // A click or two in one place draws nothing.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("polyline"))));
+    call(w.state, "startDrawing", QStringLiteral("polyline"));
     const QVariantList dot{QVariantList{50, 50}, QVariantList{50.5, 50.5}};
-    REQUIRE(QMetaObject::invokeMethod(w.state, "finishDrawing", Q_ARG(QVariant, dot), Q_ARG(QVariant, false)));
+    call(w.state, "finishDrawing", dot, false);
     CHECK_FALSE(w.state->property("errorText").toString().isEmpty());
 }
 
@@ -2299,7 +2292,7 @@ TEST_CASE("A shape is drawn by clicks on the stage", "[ui][slide-editor][drawn]"
         QTest::mouseClick(quick, Qt::LeftButton, {}, canvas->mapToScene(QPointF(x * sc, y * sc)).toPoint());
     };
     const auto start = [&](const QString& tool) {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, tool)));
+        call(w.state, "startDrawing", tool);
         REQUIRE(w.visible("stageDraw"));
     };
     const auto count = [&] { return w.objects()->canvasObjects().size(); };
@@ -2388,7 +2381,7 @@ TEST_CASE("A drawing in progress goes with its slide", "[ui][slide-editor][drawn
     EditorWindow w;
     w.open_freeform("Lines");
     REQUIRE(w.edit()->slides()->insert().isEmpty());
-    REQUIRE(QMetaObject::invokeMethod(w.state, "startDrawing", Q_ARG(QVariant, QStringLiteral("polyline"))));
+    call(w.state, "startDrawing", QStringLiteral("polyline"));
     CHECK(w.state->property("drawTool").toString() == QStringLiteral("polyline"));
     w.edit()->slides()->select(0);
     CHECK(w.state->property("drawTool").toString().isEmpty());
@@ -2401,7 +2394,7 @@ TEST_CASE("While text is open, alignment and spacing are the caret's paragraph's
     w.add_text(QStringLiteral("One\nTwo"));
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("font_size"), 40).isEmpty());
     QVariant object = w.selection();
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, object)));
+    call(w.state, "beginTextEdit", object);
     REQUIRE(w.state->property("textEditing").toBool());
     // The caret in the second line.
     REQUIRE(w.state->setProperty("editSelStart", 5));
@@ -2476,7 +2469,7 @@ TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-edi
         INFO(name);
         auto* control = w.control(name);
         QObject* menu = need_qml_object(control, "AppMenu");
-        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        call(menu, "openAt");
         QTest::qWait(0);
         REQUIRE(menu->property("visible").toBool());
         w.edit()->cancel();
@@ -2501,7 +2494,7 @@ TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-edit
         INFO(name);
         auto* control = w.control(name);
         QObject* menu = need_qml_object(control, "AppMenu");
-        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        call(menu, "openAt");
         QTest::qWait(0);
         REQUIRE(menu->property("visible").toBool());
         QObject* item = nullptr;
@@ -2917,7 +2910,7 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
     EditorWindow w;
     w.open_freeform("Delete typed in");
     const auto box = w.add_text(QStringLiteral("Words"));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("More words")));
 
     SECTION("undone, it is back as it was typed")
@@ -2942,8 +2935,7 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
         const QVariantMap entry{{QStringLiteral("use"), QStringLiteral("object")},
                                 {QStringLiteral("slideId"), w.edit()->slides()->currentId()},
                                 {QStringLiteral("objectId"), QString()}};
-        REQUIRE(QMetaObject::invokeMethod(w.state->property("imports").value<QObject*>(), "deliver",
-                                          Q_ARG(QVariant, entry), Q_ARG(QVariant, QStringLiteral("late.png"))));
+        call(w.state->property("imports").value<QObject*>(), "deliver", entry, QStringLiteral("late.png"));
         w.press("ribbonDelete");
         CHECK_FALSE(w.state->property("textEditing").toBool());
         REQUIRE(w.objects()->canvasObjects().size() == 1);
@@ -3007,8 +2999,7 @@ TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
     SECTION("words being typed")
     {
         REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit",
-                                          Q_ARG(QVariant, QVariant(w.selection()))));
+        call(w.state, "beginTextEdit", w.selection());
         auto* text_edit = w.item("stageTextEdit");
         REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
         QTest::keyClick(quick, Qt::Key_H);
@@ -3062,7 +3053,7 @@ TEST_CASE("Picking a text colour gives the keys back to the words", "[ui][slide-
     auto* text_edit = w.item("stageTextEdit");
     REQUIRE(text_edit->hasActiveFocus());
     QObject* swatch = w.control("ribbonFontColor");
-    REQUIRE(QMetaObject::invokeMethod(swatch, "openPicker"));
+    call(swatch, "openPicker");
     QTest::qWait(50);
     QObject* sheet = nullptr;
     for (QObject* o : swatch->findChildren<QObject*>()) {
@@ -3084,7 +3075,7 @@ TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
     w.open_freeform("Keys");
     auto* quick = w.exposed();
     w.add_text(QStringLiteral("Welcome"));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     auto* text_edit = w.item("stageTextEdit");
     REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
     REQUIRE_FALSE(w.flag_shown("bold"));
@@ -3112,16 +3103,14 @@ TEST_CASE("A theme edit's refusal stays in the slide editor's footer until one g
     CHECK(w.control("slideEditorStatus")->property("text").toString() == refused);
 
     for (const int lines : {0, 2}) {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "setSetting",
-                                          Q_ARG(QVariant, QStringLiteral("follow_lines")),
-                                          Q_ARG(QVariant, lines)));
+        call(w.state, "setSetting", QStringLiteral("follow_lines"), lines);
     }
     CHECK(error().isEmpty());
 
     // Tags set to what they are change nothing, and are not refused.
     REQUIRE(QMetaObject::invokeMethod(w.edit(), "errorOccurred", Q_ARG(QString, refused)));
     REQUIRE(error() == refused);
-    REQUIRE(QMetaObject::invokeMethod(w.state, "setTags", Q_ARG(QVariant, w.edit()->theme()->tags())));
+    call(w.state, "setTags", w.edit()->theme()->tags());
     CHECK(error().isEmpty());
 }
 
@@ -3160,7 +3149,7 @@ TEST_CASE("A tag typed and not yet added is saved with its theme", "[ui][slide-e
     auto* quick = w.exposed();
     auto* save = w.item("slideEditorSave");
     REQUIRE_FALSE(save->isEnabled());
-    REQUIRE(QMetaObject::invokeMethod(w.control("slideEditorTags"), "focusInput"));
+    call(w.control("slideEditorTags"), "focusInput");
     seventhslide::test::type_text(quick, QStringLiteral("hymn"));
     REQUIRE(save->isEnabled());
     w.press("slideEditorSave");
@@ -3178,8 +3167,8 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
     auto* quick = w.exposed();
     activate(quick);
     QObject* field = w.control("slideEditorName");
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    call(field, "focusInput");
+    call(field, "selectAll");
     const QQuickItem* const input = quick->activeFocusItem();
     REQUIRE(input != nullptr);
     REQUIRE(input->inherits("QQuickTextInput"));
@@ -3359,7 +3348,7 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
     QVariantMap red;
     red.insert(QStringLiteral("color"), QStringLiteral("#ff0000"));
     red.insert(QStringLiteral("italic"), true);
-    REQUIRE(QMetaObject::invokeMethod(w.state, "applySelectionFormat", Q_ARG(QVariant, QVariant(red))));
+    call(w.state, "applySelectionFormat", red);
     REQUIRE(w.flag_shown("italic"));
     QTest::qWait(50);
     REQUIRE(text_edit->setProperty("cursorPosition", 4));
@@ -3411,7 +3400,7 @@ TEST_CASE("A box on the stage shows its words in its own type", "[ui][slide-edit
         CHECK(html.contains(QStringLiteral("font-style:italic")) == (on == QStringLiteral("italic")));
         CHECK(html.contains(QStringLiteral("text-decoration:underline")) == (on == QStringLiteral("underline")));
         // Opened, the text typed into is the same.
-        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.canvas_object(id)))));
+        call(w.state, "beginTextEdit", w.canvas_object(id));
         const QVariant open_html =
             call(w.state, "objectRichHtml", w.canvas_object(id), w.state->property("stageScale"));
         CHECK(w.state->property("editHtml").toString() == open_html.toString());
@@ -3430,7 +3419,7 @@ TEST_CASE("Lines pasted into an open text box keep its type and go in one undo",
     w.exposed();
     const QString before = QStringLiteral("Sing <color=#ff0000>loud</color>");
     const auto id = w.add_text(before);
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     auto* text_edit = w.item("stageTextEdit");
     REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
 
@@ -3482,7 +3471,7 @@ TEST_CASE("Chords stay over their words as an open box's words are styled", "[ui
     };
     const QStringList over{QStringLiteral("G6"), QStringLiteral("D16"), QStringLiteral("C26")};
     const auto open_box = [&w] {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+        call(w.state, "beginTextEdit", w.selection());
         REQUIRE(w.state->property("textEditDraft").toString().startsWith(
             QStringLiteral("Gr\u00fc\u00dfe grace\nHow sweet the sound")));
     };
@@ -3546,7 +3535,7 @@ TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]"
         REQUIRE(w.edit()->slides()->insert().isEmpty());
         w.edit()->slides()->select(0);
         REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+        call(w.state, "beginTextEdit", w.selection());
         REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("hi")));
         w.press(button);
         CHECK_FALSE(w.state->property("textEditing").toBool());
@@ -3570,7 +3559,7 @@ TEST_CASE("Arranging keeps what was being typed", "[ui][slide-editor]")
     w.objects()->selectIds({one, two});
     REQUIRE(w.objects()->group().isEmpty());
     REQUIRE(w.objects()->canUngroup());
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.canvas_object(two)))));
+    call(w.state, "beginTextEdit", w.canvas_object(two));
     REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("Typed")));
     REQUIRE(w.state->property("textEditing").toBool());
     CHECK(w.control("ribbonGroup")->property("label").toString() == QStringLiteral("Ungroup"));
@@ -3742,7 +3731,7 @@ TEST_CASE("bench: slide editor", "[.bench]")
         static const char* tabs[] = {"insert", "slide", "transitions", "animations", "home"};
         REQUIRE(w.state->setProperty("ribbonTab", QString::fromLatin1(tabs[i % 5])));
     });
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     time("move the caret while typing", 40, [&](int i) {
         REQUIRE(w.state->setProperty("editSelStart", i % 20));
         REQUIRE(w.state->setProperty("editSelEnd", i % 20));
@@ -3955,13 +3944,13 @@ TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-edit
     auto* chord = w.item("ribbonCaretChord");
     CHECK_FALSE(chord->isEnabled());
 
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     auto* words = w.control("stageTextEdit");
     REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
     CHECK(chord->isEnabled());
     REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 8), Q_ARG(int, 13)));
     CHECK(chord->property("text").toString().isEmpty());
-    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+    call(chord, "focusInput");
     QTest::keyClick(quick, 'C');
     QTest::keyClick(quick, Qt::Key_Return);
     CHECK(chord->property("text").toString() == QStringLiteral("C"));
@@ -3969,10 +3958,10 @@ TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-edit
     CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Amazing [C]grace"));
 
     // The cue list changes the words alone, the chords kept on theirs.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginCueInlineRename", Q_ARG(QVariant, 0)));
+    call(w.state, "beginCueInlineRename", 0);
     CHECK(w.state->property("cueInlineRenameDraft").toString() == QStringLiteral("Amazing grace"));
     w.state->setProperty("cueInlineRenameDraft", QStringLiteral("Such amazing grace"));
-    REQUIRE(QMetaObject::invokeMethod(w.state, "commitCueInlineRename"));
+    call(w.state, "commitCueInlineRename");
     CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Such amazing [C]grace"));
 }
 
@@ -3993,13 +3982,13 @@ TEST_CASE("The ribbon's chord field sets the caret's chord once", "[ui][slide-ed
     auto* quick = w.exposed();
     auto* chord = w.item("ribbonCaretChord");
 
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     auto* words = w.control("stageTextEdit");
     REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
     REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 5), Q_ARG(int, 5)));
     REQUIRE(chord->property("text").toString() == QStringLiteral("G"));
-    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(chord, "selectAll"));
+    call(chord, "focusInput");
+    call(chord, "selectAll");
     QTest::keyClick(quick, Qt::Key_Backspace);
     QTest::keyClick(quick, Qt::Key_Return);
     CHECK(chord->property("text").toString() == QStringLiteral("G"));
@@ -4018,7 +4007,7 @@ TEST_CASE("A bold linked box opened and closed as it was is no edit", "[ui][slid
     box.bold = true;
     box.show_upcoming = true;
     w.open_document(doc);
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     REQUIRE(w.state->property("editUpcoming").toInt() == 1);
     CHECK(w.flag_shown("bold"));
     // The line to come takes it too.
@@ -4245,7 +4234,7 @@ TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[
     REQUIRE(w.edit()->animations()->add(QStringLiteral("fade")).isEmpty());
     w.objects()->selectObject(QStringLiteral("t1"));
     auto* cues = w.edit()->cues();
-    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    call(w.state, "beginTextEdit", w.selection());
     REQUIRE(w.state->property("textEditId").toString() == QStringLiteral("t1"));
     w.strip("ribbonTypeStrip", "bold");
 
@@ -4301,8 +4290,7 @@ TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[
     }
     SECTION("another object's animation picked")
     {
-        REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation",
-                                          Q_ARG(QVariant, w.edit()->animations()->list().front())));
+        call(w.state, "selectAnimation", w.edit()->animations()->list().front());
         CHECK(w.objects()->selectedType() == QStringLiteral("shape"));
         w.end_typing(true);
         w.objects()->selectObject(QStringLiteral("t1"));
@@ -4354,7 +4342,7 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
     };
     const auto set_chord = [&](int at, const char* name) {
         REQUIRE(words->setProperty("cursorPosition", at));
-        REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+        call(chord, "focusInput");
         type(name);
         QTest::keyClick(quick, Qt::Key_Return);
         CHECK(quick->activeFocusItem() == words);
@@ -4370,9 +4358,9 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
     REQUIRE(words->setProperty("cursorPosition", 6));
     CHECK(chord->property("text").toString() == QStringLiteral("G"));
     // A chord still being typed lands before Done.
-    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+    call(chord, "focusInput");
     type("Em");
-    REQUIRE(QMetaObject::invokeMethod(shell(), "done"));
+    call(shell(), "done");
     CHECK_FALSE(shell()->property("open").toBool());
     const QStringList kept{QStringLiteral("[G]Amazing [C]grace"), QStringLiteral("That [Em]saved a wretch")};
     CHECK(texts() == kept);
@@ -4399,7 +4387,7 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
     CHECK(texts().at(1) == QStringLiteral("[C]grace"));
 
     // Cancel takes all of it back, once discarding is confirmed.
-    REQUIRE(QMetaObject::invokeMethod(shell(), "cancel"));
+    call(shell(), "cancel");
     auto* confirm = w.control("cuesDiscardConfirm");
     REQUIRE(confirm->property("open").toBool());
     REQUIRE(QMetaObject::invokeMethod(confirm, "accepted"));
@@ -4446,7 +4434,7 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         open();
         QTest::keyClick(quick, Qt::Key_Down);
         CHECK(cues->index() == 1);
-        REQUIRE(QMetaObject::invokeMethod(shell, "cancel"));
+        call(shell, "cancel");
         CHECK_FALSE(shell->property("open").toBool());
         CHECK(cues->index() == 0);
         CHECK(w.objects()->selectedIds() == before);
@@ -4536,7 +4524,7 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
     SECTION("Escape asks before a chord being typed is lost")
     {
         open();
-        REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+        call(chord, "focusInput");
         QTest::keyClick(quick, 'G');
         QTest::keyClick(quick, Qt::Key_Escape);
         CHECK(shell->property("open").toBool());
@@ -4548,7 +4536,7 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         w.pick("cuesLabel", QStringLiteral("Verse"));
         CHECK(shell->property("open").toBool());
         w.pick("cuesLabel", QString());
-        REQUIRE(QMetaObject::invokeMethod(shell, "cancel"));
+        call(shell, "cancel");
         CHECK_FALSE(shell->property("open").toBool());
     }
     SECTION("The cue picked is in sight in both lists")
@@ -4566,7 +4554,7 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         }
         REQUIRE(rows != nullptr);
         REQUIRE(rows->setProperty("contentY", 0));
-        REQUIRE(QMetaObject::invokeMethod(shell, "done"));
+        call(shell, "done");
         CHECK(seventhslide::test::wait_until([&] { return in_sight(rows, 55); }));
     }
     SECTION("The caret stays in sight in a cue taller than the window")

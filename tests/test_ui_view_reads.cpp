@@ -594,7 +594,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     CHECK(lora() == 0);
 
     // Closed, nothing is held in Qt, and the bar still says.
-    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    call(dialog, "close");
     QTest::qWait(50);
     CHECK(visible_text_under(bar, QStringLiteral("1 font missing")) != nullptr);
     ui.check_no_warnings();
@@ -611,12 +611,12 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
     // The library in use is not offered for removal.
     QSignalSpy remove(state, SIGNAL(removeLibraryAsked(QString)));
     call(state, "chooseLibrary", facade.libraries()->activeLibraryId());
-    REQUIRE(QMetaObject::invokeMethod(state, "beginRemoveLibrary"));
+    call(state, "beginRemoveLibrary");
     REQUIRE(remove.isEmpty());
 
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     call(state, "chooseLibrary", QStringLiteral("kids"));
-    REQUIRE(QMetaObject::invokeMethod(state, "beginRemoveLibrary"));
+    call(state, "beginRemoveLibrary");
     REQUIRE(remove.count() == 1);
     CHECK(remove.front().front().toString()
           == QStringLiteral("Remove “Kids” from the list? Its files stay on disk."));
@@ -624,14 +624,14 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
     // Nor is a library's last profile offered for deleting.
     QSignalSpy del(state, SIGNAL(deleteProfileAsked(QString)));
     call(state, "chooseProfile", facade.profiles()->activeProfileId());
-    REQUIRE(QMetaObject::invokeMethod(state, "beginDeleteProfile"));
+    call(state, "beginDeleteProfile");
     REQUIRE(del.isEmpty());
 
     REQUIRE(facade.profiles()->createProfile(QStringLiteral("Youth Vespers")).isEmpty());
     const QVariantMap profile = facade.profiles()->styleProfiles().value(1).toMap();
     REQUIRE(profile.value(QStringLiteral("name")).toString() == QStringLiteral("Youth Vespers"));
     call(state, "chooseProfile", profile.value(QStringLiteral("id")));
-    REQUIRE(QMetaObject::invokeMethod(state, "beginDeleteProfile"));
+    call(state, "beginDeleteProfile");
     REQUIRE(del.count() == 1);
     CHECK(del.front().front().toString()
           == QStringLiteral("Permanently delete the profile “Youth Vespers”?"));
@@ -650,7 +650,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     const auto kids = data / "libraries" / "kids";
     call(state, "chooseLibrary", QStringLiteral("kids"));
-    REQUIRE(QMetaObject::invokeMethod(state, "beginRemoveLibrary"));
+    call(state, "beginRemoveLibrary");
     CHECK(state->property("canDeleteFolder").toBool());
     // Removing asks for nothing typed, and is what it starts as.
     CHECK_FALSE(state->property("deleteFolder").toBool());
@@ -666,7 +666,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
                Catch::Matchers::ContainsSubstring(kids.string()));
 
     // Asked again, it starts over: the choice is made each time.
-    REQUIRE(QMetaObject::invokeMethod(state, "beginRemoveLibrary"));
+    call(state, "beginRemoveLibrary");
     CHECK_FALSE(state->property("deleteFolder").toBool());
     CHECK(state->property("deleteTyped").toString().isEmpty());
 
@@ -678,7 +678,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
     // With it, they go; and the library in use is picked.
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Youth")).isEmpty());
     call(state, "chooseLibrary", QStringLiteral("youth"));
-    REQUIRE(QMetaObject::invokeMethod(state, "beginRemoveLibrary"));
+    call(state, "beginRemoveLibrary");
     REQUIRE(state->setProperty("deleteFolder", true));
     REQUIRE(state->setProperty("deleteTyped", QStringLiteral("Youth")));
     call(state, "performRemoveLibrary", QStringLiteral("youth"));
@@ -1127,7 +1127,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
             tags = item;
     }
     REQUIRE(tags != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(tags, "focusInput"));
+    call(tags, "focusInput");
     type_text(ui.window(), QStringLiteral("Holy Week"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(stored().name == "Good Friday");
@@ -1262,7 +1262,7 @@ QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
 void type_into(QQuickWindow* window, QQuickItem* field, const QString& text)
 {
     REQUIRE(field != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    call(field, "focusInput");
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
     QTest::keyClick(window, Qt::Key_Backspace);
     type_text(window, text);
@@ -1312,8 +1312,8 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     };
 
     // Straight through, a separator ending each short part; tidied on leaving.
-    REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "selectAll"));
+    call(field(order.at(0)), "focusInput");
+    call(field(order.at(0)), "selectAll");
     type_text(ui.window(), typed("3", "4", "26"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     REQUIRE(wait_until(
@@ -1326,8 +1326,8 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK_FALSE(call(general, "hasChanges").toBool());
 
     // Full parts move on by themselves, each replacing what the next held.
-    REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "selectAll"));
+    call(field(order.at(0)), "focusInput");
+    call(field(order.at(0)), "selectAll");
     QString digits;
     for (const QChar c : order) {
         digits += QLatin1String(c == QLatin1Char('D') ? "06" : c == QLatin1Char('M') ? "05" : "2027");
@@ -1613,7 +1613,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     CHECK(draft("fade_in_ms") == QStringLiteral("200"));
     CHECK(text_of(fade_in) == QStringLiteral("0.2 s"));
     // Up and Down in the field step it too.
-    REQUIRE(QMetaObject::invokeMethod(fade_in, "focusInput"));
+    call(fade_in, "focusInput");
     QTest::keyClick(ui.window(), Qt::Key_Up);
     CHECK(draft("fade_in_ms") == QStringLiteral("300"));
     CHECK(text_of(fade_in) == QStringLiteral("0.3 s"));
@@ -1624,7 +1624,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     CHECK(fade_out->isAncestorOf(ui.window()->activeFocusItem()));
 
     // The number deleted, the unit left, it is the outputs' again.
-    REQUIRE(QMetaObject::invokeMethod(fade_in, "focusInput"));
+    call(fade_in, "focusInput");
     QTest::keyClick(ui.window(), Qt::Key_Home);
     for (int i = 0; i < 3; ++i) {
         QTest::keyClick(ui.window(), Qt::Key_Delete);
@@ -2237,7 +2237,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    call(dialog, "openDialog");
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
@@ -2245,7 +2245,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     call(state, "selectStack", lower);
 
     QObject* details = need_qml_object(dialog, "SettingsStackDetails");
-    REQUIRE(QMetaObject::invokeMethod(details, "editName"));
+    call(details, "editName");
     type_text(ui.window(), QStringLiteral("Kids"));
 
     // Another stack changes (the remote, say): what is typed stays in the
@@ -2283,7 +2283,7 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    call(dialog, "openDialog");
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
@@ -2352,7 +2352,7 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    call(dialog, "openDialog");
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
@@ -2421,14 +2421,14 @@ TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made 
     LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("library"))));
+    call(settings, "openPage", QStringLiteral("library"));
     QObject* state = need_qml_object(settings, "SettingsLibraryState");
     auto* prompt = settings->findChild<QObject*>(QStringLiteral("libraryNamePrompt"));
     REQUIRE(prompt != nullptr);
     const auto answer = [&](const char* name) {
         REQUIRE(prompt->property("open").toBool());
         REQUIRE(prompt->setProperty("value", QString::fromLatin1(name)));
-        REQUIRE(QMetaObject::invokeMethod(prompt, "submit"));
+        call(prompt, "submit");
         CHECK_FALSE(prompt->property("open").toBool());
     };
     const auto picked = [&](const char* rows, const char* selected) {
@@ -2467,7 +2467,7 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     QObject* output = ui.find_component("OutputEditDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
     auto* sheet = qobject_cast<QQuickItem*>(settings);
@@ -2500,7 +2500,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
     auto* sheet = qobject_cast<QQuickItem*>(settings);
@@ -2562,7 +2562,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     QQuickItem* cards = list_view_of(strip, facade.library_show().outputsOn());
     REQUIRE(cards != nullptr);
     CHECK(cards->property("count").toInt() == 2);
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
     auto* sheet = qobject_cast<QQuickItem*>(settings);
@@ -2608,7 +2608,7 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
     SampleFacade facade;
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     auto* sheet = qobject_cast<QQuickItem*>(settings);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr; }, 5000));
@@ -2632,7 +2632,7 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     const auto id = QVariant::fromValue(static_cast<qint64>(facade.lib.bible));
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
     auto* sheet = qobject_cast<QQuickItem*>(settings);
@@ -2675,7 +2675,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
     REQUIRE(wait_until(
         [&] { return visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "TableRow").size() == 2; },
@@ -2787,7 +2787,7 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
                 .isEmpty());
 
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
     REQUIRE(QTest::qWaitFor([&] { return !state->property("address").toString().isEmpty(); }, 5000));
@@ -2817,7 +2817,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     OperatorUi ui(facade);
 
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
     QObject* state = qml_object(settings, "SettingsRemoteState");
     REQUIRE(state != nullptr);
@@ -2860,7 +2860,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(confirm->property("open").toBool());
     CHECK(confirm->property("blurb").toString().contains(QStringLiteral("Lobby captions")));
     CHECK(store->list().size() == 1);
-    REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
+    call(confirm, "submit");
     REQUIRE(wait_until(
         [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) == nullptr; }, 5000));
     CHECK(store->list().empty());
@@ -2878,7 +2878,7 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     const auto open = [settings] {
-        REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("remote"))));
+        call(settings, "openPage", QStringLiteral("remote"));
     };
     open();
     QObject* state = qml_object(settings, "SettingsRemoteState");
@@ -2923,7 +2923,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     REQUIRE(store != nullptr);
 
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
     QObject* state = qml_object(settings, "SettingsRemoteState");
     REQUIRE(state != nullptr);
@@ -2939,7 +2939,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     REQUIRE(name != nullptr);
     CHECK(name->property("text").toString().isEmpty());
     CHECK_FALSE(card->property("acceptEnabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(name, "focusInput"));
+    call(name, "focusInput");
     for (const char c : std::string("Lobby captions")) {
         QTest::keyClick(ui.window(), c);
     }
@@ -3011,12 +3011,7 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
     OperatorUi ui(facade);
     auto* types = qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "ContentTypes");
     REQUIRE(types != nullptr);
-    const auto of_tab = [&](const QString& tab) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(types, "ofTab", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, QVariant(tab))));
-        return out.toMap();
-    };
+    const auto of_tab = [&](const QString& tab) { return call(types, "ofTab", tab).toMap(); };
 
     // One row a stack type, in core's order, each with a glyph and names of
     // its own.
@@ -3067,10 +3062,7 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
     // The rundown draws each kind with the table's glyph.
     QObject* service = ui.find_component("ServicePanel");
     const auto icon_url = [&](const QString& kind) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(service, "iconUrl", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, kind), Q_ARG(QVariant, QStringLiteral("#000000"))));
-        return out.toString();
+        return call(service, "iconUrl", kind, QStringLiteral("#000000")).toString();
     };
     for (const QVariant& v : items) {
         const QVariantMap item = v.toMap();
@@ -3103,7 +3095,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
 
     const QVariantList three = ids().mid(0, 3);
     REQUIRE(panel->setProperty("stackMenuIds", three));
-    REQUIRE(QMetaObject::invokeMethod(panel, "applyStackToMenuIds", Q_ARG(QVariant, QStringLiteral("main"))));
+    call(panel, "applyStackToMenuIds", QStringLiteral("main"));
     CHECK(reloads.size() == 1);
     for (int r = 0; r < 3; ++r) {
         CHECK(rundown_row(facade, r, seventhslide::app::ServiceItemModel::StackIdRole).toString() == QStringLiteral("main"));
@@ -3112,9 +3104,8 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     reloads.clear();
     auto* selection = panel->property("itemSelection").value<QObject*>();
     REQUIRE(selection != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(selection, "set", Q_ARG(QVariant, three),
-                                      Q_ARG(QVariant, three.front()), Q_ARG(QVariant, three.front())));
-    REQUIRE(QMetaObject::invokeMethod(panel, "toolDeleteItem"));
+    call(selection, "set", three, three.front(), three.front());
+    call(panel, "toolDeleteItem");
     CHECK(reloads.size() == 1);
     CHECK(facade.library_show().rundown()->items()->rowCount() == 1);
     ui.check_no_warnings();

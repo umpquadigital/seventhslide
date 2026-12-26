@@ -21,6 +21,7 @@
 
 namespace {
 
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::item;
@@ -187,11 +188,7 @@ Window {
 )QML");
     QObject* field = window->property("field").value<QObject*>();
     REQUIRE(field != nullptr);
-    auto summary = [&] {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(field, "summary", Q_RETURN_ARG(QVariant, out)));
-        return out.toString();
-    };
+    const auto summary = [&] { return call(field, "summary").toString(); };
     CHECK(summary().isEmpty());
     field->setProperty("checkedIds", QStringList{QStringLiteral("b")});
     CHECK(summary() == QStringLiteral("Scripture"));
@@ -314,7 +311,7 @@ Window {
 )QML");
     QObject* menu = window->property("menu").value<QObject*>();
     REQUIRE(menu != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
 
     auto* longest = window->findChild<QQuickItem*>(QStringLiteral("long"));
@@ -350,7 +347,7 @@ Window {
     auto* opener = window->property("opener").value<QQuickItem*>();
     REQUIRE(menu != nullptr);
     REQUIRE(opener != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
     QTest::qWait(0);
     // More room above the field than below: it opens there, and stops short
@@ -381,7 +378,7 @@ Window {
     QObject* menu = seventhslide::test::need_qml_object(low, "AppMenu");
     // Its rows are made as it opens: over its field at once, each time.
     for (int i = 0; i < 2; ++i) {
-        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        call(menu, "openAt");
         const double bottom = menu->property("y").toReal() + menu->property("height").toReal();
         CHECK(menu->property("height").toReal() > 60);
         CHECK(bottom <= low->y());
@@ -418,7 +415,7 @@ Window {
     REQUIRE(menu != nullptr);
     REQUIRE(opener != nullptr);
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        call(menu, "openAt");
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
         QTest::qWait(0);
     };
@@ -482,7 +479,7 @@ Window {
     REQUIRE(owner != nullptr);
     REQUIRE(other != nullptr);
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        call(menu, "openAt");
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
     };
     const auto closed = [&] {
@@ -688,7 +685,7 @@ Window {
     CHECK_FALSE(filterField->property("inputFocused").toBool());
 
     // The plain one, with the caret still in it; Escape leaves it.
-    REQUIRE(QMetaObject::invokeMethod(plainField, "focusInput"));
+    call(plainField, "focusInput");
     type_text(window, QStringLiteral("hymn"));
     CHECK(window->property("query").toString() == QStringLiteral("hymn"));
     window->setProperty("query", QString());

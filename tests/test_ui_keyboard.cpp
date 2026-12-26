@@ -38,6 +38,7 @@ namespace {
 
 using seventhslide::test::activate;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::in_view;
@@ -261,7 +262,7 @@ Window {
     auto* takes = item(window, "takes");
     const QSignalSpy plain_presses(plain, SIGNAL(clicked()));
     const QSignalSpy takes_presses(takes, SIGNAL(clicked()));
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    call(field, "focusInput");
 
     click(window, centre_of(plain));
     CHECK(plain_presses.count() == 1);
@@ -808,7 +809,7 @@ Window {
     auto* menu = window->property("menu").value<QObject*>();
     REQUIRE(menu != nullptr);
     const auto picked = [&] { return window->property("picked").toStringList(); };
-    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    call(menu, "toggle");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     REQUIRE(menu->property("searchFocused").toBool());
 
@@ -1451,7 +1452,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     // live keys step nothing, as a menu has always had them.
     auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
     REQUIRE(menu != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     const int line = program->lineCursor();
     for (const auto key : {Qt::Key_Home, Qt::Key_End, Qt::Key_Return, Qt::Key_Space, Qt::Key_Down, Qt::Key_Up}) {
@@ -1481,7 +1482,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
         button = button || ringed(window->activeFocusItem());
     }
     CHECK(button);
-    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    call(settings, "close");
     laid_out(window);
     live_keys_only();
     CHECK(presses.count() == 1);
@@ -1549,17 +1550,17 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     // An open menu or window has the keys.
     auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
     REQUIRE(menu != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(program->mediaPlaying());
     QTest::keyClick(window, Qt::Key_Escape);
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    call(settings, "openDialog");
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(program->mediaPlaying());
-    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    call(settings, "close");
     laid_out(window);
     QTest::keyClick(window, Qt::Key_Space);
     CHECK_FALSE(program->mediaPlaying());
