@@ -6,10 +6,6 @@
 #include "rundown_adds.hpp"
 
 #include <seventhslide/freeform/media_refs.hpp>
-#include <seventhslide/db/database.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>

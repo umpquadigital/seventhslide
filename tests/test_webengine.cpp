@@ -13,8 +13,6 @@
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
 
-#include "output_preview_controller.hpp"
-#include "web_library_controller.hpp"
 #include "web_thumbs.hpp"
 #include "webengine_renderer.hpp"
 

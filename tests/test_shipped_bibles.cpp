@@ -4,13 +4,10 @@
 
 #include "facade_helpers.hpp"
 #include "fixture_files.hpp"
-#include "bible_library_controller.hpp"
 #include "shipped_bibles.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
-#include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 
 #include <QDir>

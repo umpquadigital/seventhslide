@@ -11,7 +11,6 @@
 
 #include "media_thumb_cache.hpp"
 #include "rundown_adds.hpp"
-#include "theme_controller.hpp"
 
 #include <seventhslide/theme/theme_library.hpp>
 

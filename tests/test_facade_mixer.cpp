@@ -1,12 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "destinations_controller.hpp"
-#include "library_registry_controller.hpp"
-#include "mixer_controller.hpp"
-#include "output_settings_controller.hpp"
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
-#include "stack_controller.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 

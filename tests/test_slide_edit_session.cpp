@@ -4,7 +4,6 @@
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "row_values.hpp"
-#include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 #include "timers_controller.hpp"
 

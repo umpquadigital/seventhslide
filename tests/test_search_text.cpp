@@ -13,8 +13,6 @@
 #include "session_remote_bridge.hpp"
 #include "song_list_model.hpp"
 
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/library.hpp>

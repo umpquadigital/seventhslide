@@ -10,14 +10,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "qvariant_json.hpp"
-#include "freeform_model_test_helpers.hpp"
-#include "library_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
-#include "theme_controller.hpp"
-#include "slide_edit_session.hpp"
-#include "text_edit_tools.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -29,7 +24,6 @@
 #include <QJsonObject>
 #include "test_temp_dir.hpp"
 
-#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
@@ -59,7 +53,6 @@
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
-#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <source_location>

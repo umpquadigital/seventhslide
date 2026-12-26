@@ -6,10 +6,7 @@
 #include "session_facade_fixture.hpp"
 
 #include "live_library_controller.hpp"
-#include "mixer_controller.hpp"
-#include "programs_controller.hpp"
 #include "show_engine.hpp"
-#include "slide_edit_session.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>

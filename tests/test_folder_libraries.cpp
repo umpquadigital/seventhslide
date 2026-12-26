@@ -9,8 +9,6 @@
 #include "folder_library.hpp"
 #include "media_library.hpp"
 
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/web_page.hpp>

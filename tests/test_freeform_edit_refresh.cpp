@@ -2,11 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "slide_edit_session.hpp"
 #include "freeform_editor_models.hpp"
 #include "canvas_test_helpers.hpp"
 #include "freeform_model_test_helpers.hpp"
-#include "freeform_library_controller.hpp"
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
 

@@ -18,21 +18,15 @@
 #include "font_controller.hpp"
 #include "font_store.hpp"
 #include "freeform_import_controller.hpp"
-#include "freeform_library_controller.hpp"
-#include "media_controller.hpp"
 #include "preview_resources.hpp"
 #include "timers_controller.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
-#include <seventhslide/library/library.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>

@@ -3,7 +3,6 @@
 
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
-#include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "library_models.hpp"
@@ -15,7 +14,6 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/section.hpp>

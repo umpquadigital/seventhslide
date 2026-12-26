@@ -8,11 +8,9 @@
 #include "fake_web_renderer.hpp"
 #include "live_web_item.hpp"
 #include "output_host_test_helpers.hpp"
-#include "output_preview_controller.hpp"
 #include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
-#include "web_library_controller.hpp"
 #include "web_sources.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>

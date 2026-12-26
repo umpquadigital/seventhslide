@@ -9,8 +9,6 @@
 #include "row_signals.hpp"
 #include "font_store.hpp"
 #include "library_models.hpp"
-#include "media_controller.hpp"
-#include "theme_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "shipped_fonts.hpp"
 #include "facade_helpers.hpp"
@@ -26,7 +24,6 @@
 
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
-#include <seventhslide/library/library.hpp>
 
 #include <algorithm>
 #include <cstdint>

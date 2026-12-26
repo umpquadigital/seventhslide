@@ -5,14 +5,11 @@
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "refusals.hpp"
-#include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "qvariant_json.hpp"
-#include "theme_controller.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
-#include <seventhslide/db/database.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 

@@ -10,16 +10,12 @@
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "show_engine.hpp"
-#include "stack_controller.hpp"
 #include "store_file_helpers.hpp"
 #include "test_wait.hpp"
 
-#include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
-#include <seventhslide/db/database.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
-#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/rich_text.hpp>
