@@ -405,7 +405,7 @@ public:
     {
         const SceneResources res = resources(res_snap);
         for (Surface& surface : surfaces_) {
-            if (surface.revision == 0 || !was.current) {
+            if (surface.revision == 0) {
                 continue;
             }
             const LayerPresentation now = layer_of(was, surface);
@@ -606,7 +606,7 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
     snap.content_type = snap.current ? snap.current->content_transition.type
                                      : model::TransitionType::Fade;
     snap.background_type = layer.background.last_spec().type;
-    if (layer.content.is_fading() && layer.content.outgoing()) {
+    if (layer.content.is_fading()) {
         snap.outgoing = layer.content.outgoing();
         snap.content_progress = layer.content.progress();
         snap.elapsed_ms = layer.elapsed_ms;
@@ -620,7 +620,7 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
             snap.content_type = model::TransitionType::Fade;
         }
     }
-    if (layer.background.is_fading() && layer.background.outgoing()) {
+    if (layer.background.is_fading()) {
         snap.background_outgoing = layer.background.outgoing();
         snap.background_outgoing_live = layer.background_outgoing_live;
         snap.background_progress = layer.background.progress();

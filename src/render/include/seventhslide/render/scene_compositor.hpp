@@ -121,10 +121,9 @@ inline constexpr std::size_t k_fade_run_pictures = 4;
  * live in the middle of it is one run per side; content split by its media
  * (in a moving change, or with objects that have no ids) is two.
  *
- * The caller owns them and owns invalidation: clear ``valid`` when a new
- * transition begins. The compositor repaints them when they are invalid, the
- * viewport size changed or the change's runs are other than those held, and
- * otherwise reuses them as-is.
+ * The caller owns them, and starts each change with new ones. The compositor
+ * paints them when they are new, the viewport size changed or the change's
+ * runs are other than those held, and otherwise reuses them as-is.
  *
  * This dissolves a run as a unit, so where two elements of one run overlap,
  * the pair cross-fades together rather than each fading on its own.
@@ -139,8 +138,8 @@ struct SceneFadeLayers {
     /// (a run past those kept, a slide coming in under a carried picture) is
     /// drawn anew on each frame. Never valid from one frame to the next.
     QImage spare;
+    /// The viewport they were painted for; invalid while they are new.
     QSize size;
-    bool valid = false;
 };
 
 /// Everything a composite needs besides the frames: what every element painter
