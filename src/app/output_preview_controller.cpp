@@ -15,15 +15,29 @@
 #include <utility>
 
 namespace seventhslide::app {
+namespace {
+
+/// ``source``'s picture in ``frames``; null while it has none.
+[[nodiscard]] QImage picture_of(const render::SourceFrames& frames, const QString& source)
+{
+    const QImage* picture = render::source_image(&frames, source.toStdString());
+    return picture != nullptr ? *picture : QImage();
+}
+
+}  // namespace
 
 OutputPreviewController::OutputPreviewController(const session::Session& session,
                                                  const PlaybackController& playback,
+                                                 const WebSources& web,
+                                                 const LiveSources& live,
                                                  PreviewResources& previews,
                                                  QString show_id,
                                                  QObject* parent)
     : QObject(parent)
     , session_(session)
     , playback_(playback)
+    , web_sources_(web)
+    , live_sources_(live)
     , previews_(previews)
     , show_id_(std::move(show_id))
 {
@@ -104,18 +118,10 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
     // slide, the cued ones', first: the outputs may still hold the last
     // picture a cued one showed there), pages, live sources, video objects.
     still.source_frames = playback_.cued_frames();
-    const auto& content = playback_.content_frames();
-    still.source_frames.insert(content.begin(), content.end());
-    if (web_sources_ != nullptr) {
-        const auto& pages = web_sources_->frames();
-        still.source_frames.insert(pages.begin(), pages.end());
+    for (const auto* frames : {&playback_.content_frames(), &web_sources_.frames(),
+                               &live_sources_.frames(), &playback_.object_frames()}) {
+        still.source_frames.insert(frames->begin(), frames->end());
     }
-    if (live_sources_ != nullptr) {
-        const auto& live = live_sources_->frames();
-        still.source_frames.insert(live.begin(), live.end());
-    }
-    const auto& objects = playback_.object_frames();
-    still.source_frames.insert(objects.begin(), objects.end());
     // A video not published yet (its first tick to come) is pulled from its
     // player, so a still made at once shows it.
     for (const auto& source : render::frame_sources_of(*still.frame)) {
@@ -125,13 +131,10 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
             }
         }
     }
-    const QSize pull(still.size.width() * 2, still.size.height() * 2);
-    if (playback_.background_player() != nullptr
-        && playback_.background_player()->has_media()) {
-        if (still.background_video_frame.isNull()) {
-            still.background_video_frame =
-                playback_.background_player()->current_frame(pull.width(), pull.height());
-        }
+    if (const auto* player = playback_.background_player();
+        still.background_video_frame.isNull() && player != nullptr && player->has_media()) {
+        still.background_video_frame =
+            player->current_frame(still.size.width() * 2, still.size.height() * 2);
     }
     return {.still = std::move(still)};
 }
@@ -147,22 +150,12 @@ QImage OutputPreviewController::video_frame(const SideView* view) const
 
 QImage OutputPreviewController::live_web_frame(const QString& source) const
 {
-    if (web_sources_ == nullptr || source.isEmpty()) {
-        return {};
-    }
-    const auto& frames = web_sources_->frames();
-    const auto it = frames.find(source.toStdString());
-    return it != frames.end() ? it->second.image : QImage();
+    return picture_of(web_sources_.frames(), source);
 }
 
 QImage OutputPreviewController::live_source_frame(const QString& source) const
 {
-    if (live_sources_ == nullptr || source.isEmpty()) {
-        return {};
-    }
-    const auto& frames = live_sources_->frames();
-    const auto it = frames.find(source.toStdString());
-    return it != frames.end() ? it->second.image : QImage();
+    return picture_of(live_sources_.frames(), source);
 }
 
 void OutputPreviewController::set_output_host(render::OutputWindowHost* host)

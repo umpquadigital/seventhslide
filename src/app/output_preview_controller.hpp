@@ -42,9 +42,12 @@ class OutputPreviewController : public QObject {
 
 public:
     /// The previews of show ``show_id``'s ``session``: its id names it in
-    /// every URL here, so the image provider asks that show.
+    /// every URL here, so the image provider asks that show. Everything it
+    /// is given must outlive this.
     OutputPreviewController(const session::Session& session,
                             const PlaybackController& playback,
+                            const WebSources& web,
+                            const LiveSources& live,
                             PreviewResources& previews,
                             QString show_id,
                             QObject* parent = nullptr);
@@ -78,13 +81,9 @@ public:
     /// The latest picture of the web page ``source``, for LiveWebItem; null
     /// while it has none.
     [[nodiscard]] QImage live_web_frame(const QString& source) const;
-    /// Where web pages' pictures come from; set once by the show.
-    void set_web_sources(const WebSources* sources) noexcept { web_sources_ = sources; }
     /// The latest picture of the live source ``source``, for LiveSourceItem;
     /// null while it has none.
     [[nodiscard]] QImage live_source_frame(const QString& source) const;
-    /// Where live sources' pictures come from; set once by the show.
-    void set_live_sources(const LiveSources* sources) noexcept { live_sources_ = sources; }
 
     /// The host whose presenters the output cards' previews draw; null where
     /// there is none (a test without one), and they show nothing.
@@ -99,11 +98,11 @@ signals:
 private:
     const session::Session& session_;
     const PlaybackController& playback_;
+    const WebSources& web_sources_;
+    const LiveSources& live_sources_;
     PreviewResources& previews_;
     const QString show_id_;
     render::OutputWindowHost* host_ = nullptr;
-    const WebSources* web_sources_ = nullptr;
-    const LiveSources* live_sources_ = nullptr;
     qreal slide_aspect_ = 16.0 / 9.0;
 };
 

@@ -59,6 +59,8 @@ ShowConsole::ShowConsole(QString id,
                                              tabs.freeform, tabs.media, tabs.web, tabs.live,
                                              this))
     , output_previews_(std::make_unique<OutputPreviewController>(engine.session(), engine.playback(),
+                                                                 engine.web_sources(),
+                                                                 engine.live_sources(),
                                                                  engine.resources().previews(),
                                                                  id_, this))
     , rundown_(std::make_unique<RundownController>(engine.session(), tabs.library, tabs.bibles,
@@ -161,8 +163,6 @@ void ShowConsole::wire_controllers()
             [&playback] { playback.media_state_announced(); });
     connect(&playback, &PlaybackController::mediaStateChanged, this,
             &ShowConsole::mediaStateChanged);
-    output_previews_->set_web_sources(&engine_.web_sources());
-    output_previews_->set_live_sources(&engine_.live_sources());
     // What is live says what of it is still on its way, as that changes.
     connect(&engine_, &ShowEngine::composed, this, &ShowConsole::follow_live_arrivals);
     connect(&media_, &MediaController::arrivalsChanged, this, &ShowConsole::follow_live_arrivals);
