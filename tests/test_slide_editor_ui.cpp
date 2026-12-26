@@ -53,12 +53,12 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
-#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
+using seventhslide::test::call;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
@@ -219,18 +219,13 @@ struct EditorWindow {
     /// Whether the ribbon shows ``key`` ("bold") as on.
     [[nodiscard]] bool flag_shown(const char* key) const
     {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(state, "flagOn", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, QString::fromLatin1(key))));
-        return out.toBool();
+        return call(state, "flagOn", QString::fromLatin1(key)).toBool();
     }
 
     /// Whether the ribbon shows superscript as on.
     [[nodiscard]] bool super_shown() const
     {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(state, "superOn", Q_RETURN_ARG(QVariant, out)));
-        return out.toBool();
+        return call(state, "superOn").toBool();
     }
 
     /// Wait until the window is on screen: the window.
@@ -332,12 +327,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
         REQUIRE(w.state->setProperty("editSelStart", start));
         REQUIRE(w.state->setProperty("editSelEnd", end));
     };
-    const auto style_at = [&w](int offset) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "styleAtOffset", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, offset)));
-        return out.toMap();
-    };
+    const auto style_at = [&w](int offset) { return call(w.state, "styleAtOffset", offset).toMap(); };
     const auto on = [&style_at](int offset, const char* key) {
         return style_at(offset).value(QString::fromLatin1(key)).toBool();
     };
@@ -1094,11 +1084,10 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     const auto blanks = [&w] {
         return w.edit()->theme()->settings().value(QStringLiteral("background_blanks")).toBool();
     };
-    const auto offered = [&w] { return w.visible("ribbonBgBlanks"); };
 
     w.open_theme("bg");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
-    REQUIRE(offered());
+    REQUIRE(w.visible("ribbonBgBlanks"));
     REQUIRE_FALSE(blanks());
     w.press("ribbonBgBlanks");
     CHECK(blanks());
@@ -1112,7 +1101,7 @@ TEST_CASE("A background theme's Slide tab chooses whether Blank hides it", "[ui]
     // A text theme has no background to blank.
     w.open_theme("song");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("slide")));
-    CHECK_FALSE(offered());
+    CHECK_FALSE(w.visible("ribbonBgBlanks"));
 }
 
 TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can open another", "[ui][slide-editor]")
@@ -1337,7 +1326,6 @@ TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[u
 TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")
 {
     EditorWindow w;
-    const auto only_when_shown = [&w] { return w.visible("sideShowWhen"); };
 
     // A song's slides and its title slides both play beside the song's toggle,
     // and each opens with a notice that follows it.
@@ -1347,7 +1335,7 @@ TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui
         w.edit()->setContext(QString::fromLatin1(ctx));
         w.objects()->selectObject(QString::fromLatin1(notice));
         REQUIRE(w.state->property("hasSel").toBool());
-        CHECK(only_when_shown());
+        CHECK(w.visible("sideShowWhen"));
         CHECK(w.shown("sideShowWhen").toString() == QStringLiteral("song_copyright"));
         w.pick("sideShowWhen", QStringLiteral("always"));
         CHECK(w.sel("show_when").toString() == QStringLiteral("always"));
@@ -1357,13 +1345,12 @@ TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui
 
     // A Bible passage has no song to ask.
     w.open_theme("bible", "te_bible_ref");
-    CHECK_FALSE(only_when_shown());
+    CHECK_FALSE(w.visible("sideShowWhen"));
 }
 
 TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")
 {
     EditorWindow w;
-    const auto offered = [&w] { return w.visible("sideIgnoreBlank"); };
     const auto ignores = [&w] {
         return w.sel("ignore_blank").toBool();
     };
@@ -1371,7 +1358,7 @@ TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")
         INFO("theme " << kind);
         w.open_theme(kind);
         REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
-        REQUIRE(offered());
+        REQUIRE(w.visible("sideIgnoreBlank"));
         REQUIRE_FALSE(ignores());
         w.toggle("sideIgnoreBlank");
         CHECK(ignores());
@@ -1380,14 +1367,14 @@ TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")
         // What plays always goes.
         w.objects()->selectObject(QString::fromLatin1(body));
         REQUIRE(w.state->property("hasSel").toBool());
-        CHECK_FALSE(offered());
+        CHECK_FALSE(w.visible("sideIgnoreBlank"));
         REQUIRE(w.edit()->save().isEmpty());
     }
 
     // A Freeform slide is not a theme.
     w.open_freeform("Card");
     REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
-    CHECK_FALSE(offered());
+    CHECK_FALSE(w.visible("sideIgnoreBlank"));
 }
 
 TEST_CASE("The sidebar sets a Freeform indicator's label gap", "[ui][slide-editor]")
@@ -2211,7 +2198,7 @@ TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui]
     CHECK(sel.value(QStringLiteral("table_banding")).toBool());
     // A cell, as its field commits it.
     auto* grid = w.item("sideTableCells");
-    QObject* first = nullptr;
+    QQuickItem* first = nullptr;
     for (QQuickItem* item : grid->childItems()) {
         if (item->property("index").isValid() && item->property("index").toInt() == 0) {
             first = item;
@@ -2222,11 +2209,7 @@ TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui]
     CHECK(w.sel("table_cells").toList().front().toString()
           == QStringLiteral("Reader"));
     // A commit keeps the fields: the one clicked next is still there.
-    bool kept = false;
-    for (QQuickItem* item : grid->childItems()) {
-        kept = kept || item == first;
-    }
-    CHECK(kept);
+    CHECK(grid->childItems().contains(first));
 }
 
 TEST_CASE("A text box sets its words in columns", "[ui][slide-editor][columns]")
@@ -2269,10 +2252,8 @@ TEST_CASE("While text is open, alignment and spacing are the caret's paragraph's
     REQUIRE(w.state->setProperty("editSelEnd", 5));
     w.strip("ribbonAlignStrip", "right");
     w.commit("sideSpaceBefore", 20);
-    QVariant shown;
-    REQUIRE(QMetaObject::invokeMethod(w.state, "paragraphValue", Q_RETURN_ARG(QVariant, shown),
-                                      Q_ARG(QVariant, QStringLiteral("align")), Q_ARG(QVariant, QStringLiteral("left"))));
-    CHECK(shown.toString() == QStringLiteral("right"));
+    CHECK(call(w.state, "paragraphValue", QStringLiteral("align"), QStringLiteral("left")).toString()
+          == QStringLiteral("right"));
     w.end_typing(true);
     CHECK(w.sel("text").toString()
           == QStringLiteral("One\n<p=align:right,before:50>Two"));
@@ -2975,10 +2956,7 @@ TEST_CASE("The Fields window's error stays until a field edit goes through",
     const auto error = [&] { return fields->property("errorText").toString(); };
 
     // A second field of the same name is refused.
-    QVariant went;
-    REQUIRE(QMetaObject::invokeMethod(fields, "report", Q_RETURN_ARG(QVariant, went),
-                                      Q_ARG(QVariant, w.edit()->fields()->add(QStringLiteral("speaker")))));
-    CHECK_FALSE(went.toBool());
+    CHECK_FALSE(call(fields, "report", w.edit()->fields()->add(QStringLiteral("speaker"))).toBool());
     const QString why = error();
     REQUIRE_FALSE(why.isEmpty());
 
@@ -3120,11 +3098,9 @@ TEST_CASE("A box on the stage shows its words in its own type", "[ui][slide-edit
     EditorWindow w;
     w.open_freeform("Flags");
     const auto shown = [&w](const QString& id) {
-        QVariant html;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "objectRichHtml", Q_RETURN_ARG(QVariant, html),
-                                          Q_ARG(QVariant, QVariant(w.canvas_object(id))), Q_ARG(QVariant, 1.0)));
-        REQUIRE(html.toString().contains(QStringLiteral("Welcome")));
-        return html.toString();
+        const QString html = call(w.state, "objectRichHtml", w.canvas_object(id), 1.0).toString();
+        REQUIRE(html.contains(QStringLiteral("Welcome")));
+        return html;
     };
     const auto id = w.add_text(QStringLiteral("Welcome"));
     for (const char* flag : {"none", "bold", "italic", "underline"}) {
@@ -3140,10 +3116,8 @@ TEST_CASE("A box on the stage shows its words in its own type", "[ui][slide-edit
         CHECK(html.contains(QStringLiteral("text-decoration:underline")) == (on == QStringLiteral("underline")));
         // Opened, the text typed into is the same.
         REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.canvas_object(id)))));
-        QVariant open_html;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "objectRichHtml", Q_RETURN_ARG(QVariant, open_html),
-                                          Q_ARG(QVariant, QVariant(w.canvas_object(id))),
-                                          Q_ARG(QVariant, w.state->property("stageScale"))));
+        const QVariant open_html =
+            call(w.state, "objectRichHtml", w.canvas_object(id), w.state->property("stageScale"));
         CHECK(w.state->property("editHtml").toString() == open_html.toString());
         w.end_typing(false);
     }
@@ -3202,10 +3176,8 @@ TEST_CASE("Chords stay over their words as an open box's words are styled", "[ui
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
     const auto places = [&w] {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "editChordPlaces", Q_RETURN_ARG(QVariant, out)));
         QStringList named;
-        for (const auto& place : out.toList()) {
+        for (const auto& place : call(w.state, "editChordPlaces").toList()) {
             const auto m = place.toMap();
             named.push_back(m.value(QStringLiteral("chord")).toString()
                             + QString::number(m.value(QStringLiteral("pos")).toInt()));
@@ -4290,10 +4262,7 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
         REQUIRE(supports.size() == 14);
         for (auto it = supports.cbegin(); it != supports.cend(); ++it) {
             INFO(it.key().toStdString());
-            QVariant shown;
-            REQUIRE(QMetaObject::invokeMethod(w.state, "selSupports", Q_RETURN_ARG(QVariant, shown),
-                                              Q_ARG(QVariant, it.key())));
-            CHECK(shown.toBool() == it.value().toBool());
+            CHECK(call(w.state, "selSupports", it.key()).toBool() == it.value().toBool());
         }
     }
     CHECK(w.objects()->property("supports").toMap().value(QStringLiteral("indicator")).toBool());
@@ -4386,11 +4355,6 @@ TEST_CASE("The slide editor names a theme's contexts from the one table", "[ui][
     w.open_theme("media");
     auto* types = w.scene.engine().singletonInstance<QObject*>("SeventhSlide", "ContentTypes");
     REQUIRE(types != nullptr);
-    const auto type_of = [&](const QString& key) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(types, "of", Q_RETURN_ARG(QVariant, out), Q_ARG(QVariant, QVariant(key))));
-        return out.toMap();
-    };
     QObject* picker = w.control("slideEditorContext");
     const QVariantList options = picker->property("options").toList();
     REQUIRE(options.size() == w.edit()->contexts().size());
@@ -4402,12 +4366,7 @@ TEST_CASE("The slide editor names a theme's contexts from the one table", "[ui][
         labels << label;
         w.pick("slideEditorContext", key);
         REQUIRE(w.edit()->context() == key);
-        if (key == QStringLiteral("titles")) {
-            CHECK(label == QStringLiteral("Title slides"));
-            CHECK(picker->property("icon").toString() == QStringLiteral("titles"));
-            continue;
-        }
-        const QVariantMap type = type_of(key);
+        const QVariantMap type = call(types, "of", key).toMap();
         REQUIRE_FALSE(type.isEmpty());
         CHECK(label == type.value(QStringLiteral("singular")).toString());
         CHECK(picker->property("icon").toString() == type.value(QStringLiteral("icon")).toString());

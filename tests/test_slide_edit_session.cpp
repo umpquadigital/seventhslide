@@ -461,13 +461,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     CHECK(edit->theme()->property("kind").toString() == QStringLiteral("song"));
     CHECK_FALSE(edit->property("dirty").toBool());
     // The stock design: a lyrics box among the song context's elements.
-    const auto song = edit->objects()->canvasObjects();
-    REQUIRE_FALSE(song.isEmpty());
-    bool lyrics = false;
-    for (const auto& v : song) {
-        lyrics = lyrics || v.toMap().value(QStringLiteral("binding")).toString() == QStringLiteral("lyrics");
-    }
-    CHECK(lyrics);
+    select_lyrics(edit);
     // Insert offers no second lyrics box for this context.
     bool offers_lyrics = false;
     for (const auto& v : edit->theme()->insertKinds()) {
