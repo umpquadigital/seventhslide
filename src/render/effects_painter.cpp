@@ -4,6 +4,7 @@
 
 #include <QPaintDevice>
 #include <QPoint>
+#include <QRect>
 #include <QTransform>
 
 #include <algorithm>
@@ -16,7 +17,7 @@
 namespace seventhslide::render {
 namespace {
 
-/// The most pixels a layer has a side.
+/// The longest side of a layer, in pixels.
 constexpr int k_max_side = 8192;
 
 /// The means of ``sums``, each of ``span`` pixels, to the nearest whole
@@ -90,6 +91,28 @@ void box_blur_columns(const QImage& src, QImage& dst, int w)
             }
         }
     }
+}
+
+/// The smallest rectangle round every pixel of ``coverage`` (8-bit gray) that
+/// is not 0; empty when all are.
+[[nodiscard]] QRect ink_of(const QImage& coverage)
+{
+    QRect ink;
+    for (int y = 0; y < coverage.height(); ++y) {
+        const uchar* line = coverage.constScanLine(y);
+        const uchar* end = line + coverage.width();
+        const auto inked = [](uchar level) { return level != 0; };
+        const uchar* first = std::find_if(line, end, inked);
+        if (first != end) {
+            const uchar* last = end - 1;
+            while (!inked(*last)) {
+                --last;
+            }
+            ink |= QRect(QPoint(static_cast<int>(first - line), y),
+                         QPoint(static_cast<int>(last - line), y));
+        }
+    }
+    return ink;
 }
 
 /// A layer of the painter's device pixels under ``bounds``, painted through
@@ -220,18 +243,28 @@ QImage blurred_coverage(const QImage& coverage, double radius)
     if (coverage.isNull() || radius < k_min_blur) {
         return coverage;
     }
-    const QImage src = coverage.convertToFormat(QImage::Format_Grayscale8);
+    const QImage whole = coverage.convertToFormat(QImage::Format_Grayscale8);
+    const QRect ink = ink_of(whole);
+    if (ink.isEmpty()) {
+        return whole;
+    }
     // Three box blurs approximate a Gaussian; their half-width is chosen so
     // the spread is about ``radius``.
     const int w = std::max(1, static_cast<int>(std::lround(radius * 0.6)));
+    // They spread the ink three half-widths at most: past that all stays 0.
+    const int spread = 3 * w;
+    const QRect area = ink.adjusted(-spread, -spread, spread, spread) & whole.rect();
+    const QImage src = area == whole.rect() ? whole : whole.copy(area);
     QImage tmp(src.size(), QImage::Format_Grayscale8);
-    tmp.setDevicePixelRatio(src.devicePixelRatio());
     QImage out(src.size(), QImage::Format_Grayscale8);
-    out.setDevicePixelRatio(src.devicePixelRatio());
     for (int pass = 0; pass < 3; ++pass) {
         box_blur_rows(pass == 0 ? src : out, tmp, w);
         box_blur_columns(tmp, out, w);
     }
+    if (area != whole.rect()) {
+        out = out.copy(QRect(-area.topLeft(), whole.size()));  // 0 past ``area``
+    }
+    out.setDevicePixelRatio(whole.devicePixelRatio());
     return out;
 }
 

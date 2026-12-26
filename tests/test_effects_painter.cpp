@@ -172,6 +172,19 @@ TEST_CASE("A blur is three boxes of whole sums, each mean rounded", "[render][ef
     const QImage bright = noise(QSize(601, 601), QRect(0, 0, 601, 601), 200);
     check(bright, 150);
     check(bright, 300);
+    // Ink in part of the picture, in its middle and at two corners; and none.
+    for (const QRect& area : {QRect(40, 25, 17, 3), QRect(0, 0, 5, 9), QRect(90, 60, 7, 1)}) {
+        for (int w = 1; w <= 40; ++w) {
+            check(noise(QSize(97, 61), area, 1), w);
+        }
+    }
+    check(noise(QSize(97, 61), QRect(), 0), 5);
+    // The device pixel ratio is kept, whatever part of the picture has ink.
+    for (const QRect& area : {QRect(0, 0, 97, 61), QRect(40, 25, 17, 3), QRect()}) {
+        QImage dense = noise(QSize(97, 61), area, 0);
+        dense.setDevicePixelRatio(2.0);
+        CHECK(blurred_coverage(dense, 5).devicePixelRatio() == 2.0);
+    }
 }
 
 TEST_CASE("Tinted coverage is the shape in one colour", "[render][effects]")
