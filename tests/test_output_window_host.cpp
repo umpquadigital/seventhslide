@@ -6,6 +6,7 @@
 #include "output_host_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
+#include "row_values.hpp"
 #include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -49,6 +50,7 @@ using seventhslide::test::added_destination;
 using seventhslide::test::flush_deferred_deletes;
 using seventhslide::test::plain_frame;
 using seventhslide::test::save_picture;
+using seventhslide::test::values_of;
 
 namespace {
 
@@ -367,11 +369,7 @@ TEST_CASE("A destination moves up and down its own output's list", "[render]")
     const QString b = added_destination(host, main, QStringLiteral("display"));
 
     const auto order = [&](const QString& output) {
-        QStringList ids;
-        for (const auto& row : seventhslide::app::destination_rows(host, output)) {
-            ids << row.toMap().value(QStringLiteral("id")).toString();
-        }
-        return ids;
+        return values_of(seventhslide::app::destination_rows(host, output), "id");
     };
     QSignalSpy edited(&host, &OutputWindowHost::destinationsEdited);
 

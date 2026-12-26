@@ -6,6 +6,7 @@
 #include "font_store.hpp"
 #include "pixel_compare.hpp"
 #include "preview_job.hpp"
+#include "row_values.hpp"
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 
@@ -40,6 +41,7 @@ using seventhslide::app::finish_preview;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::test::placed;
+using seventhslide::test::values_of;
 
 namespace {
 
@@ -397,11 +399,7 @@ TEST_CASE("An output's themes are listed by name: case and accents aside, number
         REQUIRE_FALSE(themes->create(output, kind, name).contains(QStringLiteral("error")));
     }
 
-    QStringList listed;
-    for (const auto& theme : themes->list(output, kind)) {
-        listed << theme.toMap().value(QStringLiteral("name")).toString();
-    }
-    CHECK(listed
+    CHECK(values_of(themes->list(output, kind), "name")
           == QStringList{QStringLiteral("alpha"), QStringLiteral("Base"), QStringLiteral("\u00c9clat"),
                          QStringLiteral("Theme 2"), QStringLiteral("Theme 10"), QStringLiteral("Zion")});
 }
@@ -512,23 +510,16 @@ TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]
     CHECK(themes->pickSlots(QStringLiteral("freeform")).isEmpty());
     CHECK(themes->pickSlots(QStringLiteral("nonsense")).isEmpty());
 
-    const auto categories = [](const QVariantList& offered) {
-        QStringList out;
-        for (const auto& slot : offered) {
-            out << slot.toMap().value(QStringLiteral("category")).toString();
-        }
-        return out;
+    const auto categories = [themes](const QString& kind) {
+        return values_of(themes->defaultSlots(kind), "category");
     };
     // A text theme can be its own category's default; a background any that
     // takes one.
-    CHECK(categories(themes->defaultSlots(QStringLiteral("song"))) == QStringList{QStringLiteral("song")});
-    CHECK(categories(themes->defaultSlots(QStringLiteral("bible")))
-          == QStringList{QStringLiteral("bible")});
-    CHECK(categories(themes->defaultSlots(QStringLiteral("media")))
-          == QStringList{QStringLiteral("media")});
+    CHECK(categories(QStringLiteral("song")) == QStringList{QStringLiteral("song")});
+    CHECK(categories(QStringLiteral("bible")) == QStringList{QStringLiteral("bible")});
+    CHECK(categories(QStringLiteral("media")) == QStringList{QStringLiteral("media")});
     CHECK(themes->defaultSlots(QStringLiteral("text")).isEmpty());
-    CHECK(categories(themes->defaultSlots(QStringLiteral("bg")))
-          == QStringList{QStringLiteral("song"), QStringLiteral("bible")});
+    CHECK(categories(QStringLiteral("bg")) == QStringList{QStringLiteral("song"), QStringLiteral("bible")});
 }
 
 TEST_CASE("A theme list gives each theme's tags by the tag rule, however they are stored",

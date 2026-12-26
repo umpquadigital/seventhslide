@@ -3,6 +3,7 @@
 
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
+#include "row_values.hpp"
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 #include "timers_controller.hpp"
@@ -23,6 +24,7 @@
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::SlideEditSession;
+using seventhslide::test::values_of;
 
 namespace {
 
@@ -463,11 +465,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     // The stock design: a lyrics box among the song context's elements.
     select_lyrics(edit);
     // Insert offers no second lyrics box for this context.
-    bool offers_lyrics = false;
-    for (const auto& v : edit->theme()->insertKinds()) {
-        offers_lyrics = offers_lyrics || v.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("lyrics");
-    }
-    CHECK_FALSE(offers_lyrics);
+    CHECK_FALSE(values_of(edit->theme()->insertKinds(), "id").contains(QStringLiteral("lyrics")));
 
     // Another kind's context is not there to switch to.
     edit->setContext(QStringLiteral("bible"));
@@ -878,13 +876,7 @@ TEST_CASE("A clock is offered every timer by name, and follows one in one step",
     auto* objects = edit->objects();
     REQUIRE(objects->insert(QStringLiteral("clock")).isEmpty());
     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_mode"), QStringLiteral("timer")).isEmpty());
-    const auto offered = [&] {
-        QStringList out;
-        for (const auto& timer : objects->clockTimers()) {
-            out << timer.toMap().value(QStringLiteral("value")).toString();
-        }
-        return out;
-    };
+    const auto offered = [&] { return values_of(objects->clockTimers(), "value"); };
     const auto all = offered();
     // One name, however many services have a timer called that.
     CHECK(all.size() == 4);

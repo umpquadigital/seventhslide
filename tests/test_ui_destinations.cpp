@@ -14,6 +14,7 @@
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "output_host_test_helpers.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -47,6 +48,7 @@ using seventhslide::test::open_on_first_display;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -780,13 +782,7 @@ TEST_CASE_METHOD(HostedDestinations,
 
     const QStringList ids = tab.add_booth_and_stage();
 
-    const auto order = [&] {
-        QStringList out;
-        for (const auto& d : tab.dests->property("destinations").toList()) {
-            out << d.toMap().value(QStringLiteral("id")).toString();
-        }
-        return out;
-    };
+    const auto order = [&] { return values_of(tab.dests->property("destinations").toList(), "id"); };
     const auto button = [&](const char* name) {
         QQuickItem* found = visible_button_under(tab.panel, QString::fromLatin1(name));
         INFO("button " << name);

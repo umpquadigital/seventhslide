@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "row_values.hpp"
 #include "song_text.hpp"
 
 #include <seventhslide/model/author.hpp>
@@ -18,6 +19,7 @@
 #include <iterator>
 
 using seventhslide::app::SongText;
+using seventhslide::test::values_of;
 
 TEST_CASE("SongText: the next theme chip is the lowest number free", "[app][songtext]")
 {
@@ -103,15 +105,6 @@ QVariantMap verse(const char* label, const char* content)
             {QStringLiteral("content"), QString::fromUtf8(content)}};
 }
 
-QStringList labels_of(const QVariantList& verses)
-{
-    QStringList out;
-    for (const auto& v : verses) {
-        out << v.toMap().value(QStringLiteral("label")).toString();
-    }
-    return out;
-}
-
 }  // namespace
 
 TEST_CASE("SongText: a verse given another's number swaps with it, and the order follows",
@@ -121,7 +114,7 @@ TEST_CASE("SongText: a verse given another's number swaps with it, and the order
     const QStringList order{QStringLiteral("V1"), QStringLiteral("C1"), QStringLiteral("v2")};
     const auto r = SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 2);
     REQUIRE(r.value(QStringLiteral("changed")).toBool());
-    CHECK(labels_of(r.value(QStringLiteral("verses")).toList())
+    CHECK(values_of(r.value(QStringLiteral("verses")).toList(), "label")
           == QStringList{QStringLiteral("Verse:2"), QStringLiteral("Verse:1"), QStringLiteral("Chorus:1")});
     CHECK(r.value(QStringLiteral("verses")).toList().at(0).toMap().value(QStringLiteral("content"))
           == QStringLiteral("one"));
@@ -137,16 +130,14 @@ TEST_CASE("SongText: a verse given a number another type has takes the next free
     // Verse 1 made Chorus 1: Chorus 1 and 2 are taken, so it is Chorus 3.
     const auto r = SongText::renumberVerse(verses, order, 0, QStringLiteral("Chorus"), 1);
     REQUIRE(r.value(QStringLiteral("changed")).toBool());
-    CHECK(labels_of(r.value(QStringLiteral("verses")).toList())
+    CHECK(values_of(r.value(QStringLiteral("verses")).toList(), "label")
           == QStringList{QStringLiteral("Chorus:3"), QStringLiteral("Chorus:1"), QStringLiteral("Chorus:2")});
     CHECK(r.value(QStringLiteral("order")).toStringList()
           == QStringList{QStringLiteral("C3"), QStringLiteral("C1")});
 
     // A number past the last is the last; the same label again changes nothing.
-    CHECK(labels_of(SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 500)
-                        .value(QStringLiteral("verses"))
-                        .toList())
-              .at(0)
+    const auto past = SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 500);
+    CHECK(values_of(past.value(QStringLiteral("verses")).toList(), "label").at(0)
           == QStringLiteral("Verse:%1").arg(SongText::maxVerseNumber()));
     CHECK_FALSE(SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 1)
                     .value(QStringLiteral("changed"))
