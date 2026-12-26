@@ -40,13 +40,13 @@ OutputConfig make_oc(std::string id, std::string name, nlohmann::json defaults)
     return {.id = std::move(id), .name = std::move(name), .category_defaults = std::move(defaults)};
 }
 
-/// Blob minus the keys added after the Python oracle, for golden comparison.
-nlohmann::json oracle_subset(nlohmann::json blob)
-{
-    blob.erase(std::string{seventhslide::db::k_profile_key_song_verse_orders});
-    blob.erase(std::string{seventhslide::db::k_profile_key_theme_priority});
-    return blob;
-}
+/// An empty library in memory, and what a StyleProfileService works on in it.
+struct ProfileLibrary {
+    Database db = memory_library();
+    StyleProfileRepository profiles{db};
+    SongRepository songs{db};
+    ConfigRepository config{db};
+};
 
 } // namespace
 
@@ -66,11 +66,8 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
         songs.push_back({.id = std::stoll(it.key()), .theme_map = *it});
     }
     const auto live = snapshot_live(outputs, songs, {});
-    // Oracle goldens predate the verse-order / theme-priority keys; compare the
-    // parity subset, then assert the post-oracle keys separately.
-    REQUIRE(oracle_subset(live) == doc.at("snapshot_live"));
-    REQUIRE(oracle_subset(blank_profile_data(live))
-            == doc.at("blank_from_live"));
+    REQUIRE(live == doc.at("snapshot_live"));
+    REQUIRE(blank_profile_data(live) == doc.at("blank_from_live"));
 
     const auto& profile = doc.at("apply").at("profile");
     apply_output_defaults(outputs, profile.at("outputs"));
@@ -101,10 +98,7 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 
 TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 {
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
 
     std::vector<OutputConfig> outputs = {
         make_oc("out-main", "Main", {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}),
@@ -125,7 +119,6 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     REQUIRE(def);
     REQUIRE(def->name == "Default");
     REQUIRE(def->data["songs"][std::to_string(sid)]["out-main"]["song"]["theme"] == "song_live");
-    REQUIRE_FALSE(def->data.contains("ann_items"));
 
     // Blank profile: same output defaults, no library overrides.
     const auto blank_id = svc.create_blank("Clean");
@@ -166,10 +159,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 
 TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[theme][db]")
 {
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
     std::vector<OutputConfig> outputs = {
         make_oc("out-main", "Main", {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}),
     };
@@ -196,10 +186,7 @@ TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[
 
 TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[theme][db]")
 {
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
 
     std::vector<OutputConfig> outputs = {
         make_oc("out-main", "Main", {{"song", {{"theme", "keep_me"}}}}),
@@ -210,7 +197,6 @@ TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[
         nlohmann::json{
             {"outputs", {{"out-main", {{"song", {{"theme", "from_profile"}}}}}}},
             {"songs", nlohmann::json::object()},
-            {"ann_items", nlohmann::json::object()},
         });
 
     config.set_setting(k_active_profile_setting, 99999);  // stale
@@ -228,10 +214,7 @@ TEST_CASE("Style profiles with the same number list in the order every computer 
 {
     // Two computers that each added a profile apart give both the same
     // number, and each has its own first by local id. The uid settles it.
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
     const auto first = profiles.create("Here first", nlohmann::json::object());
     const auto second = profiles.create("Arrived later", nlohmann::json::object());
     db.exec("UPDATE style_profiles SET sort_order = 0");
@@ -253,12 +236,12 @@ TEST_CASE("Style profiles with the same number list in the order every computer 
 
 TEST_CASE("normalize_profile_data fills missing keys", "[theme]")
 {
-    const auto n = normalize_profile_data(nlohmann::json::object());
-    REQUIRE(n.contains("outputs"));
-    REQUIRE(n.contains("songs"));
-    REQUIRE_FALSE(n.contains("ann_items"));
-    REQUIRE(n.at("song_verse_orders").is_object());
-    REQUIRE(n.at("theme_priority").is_array());
+    const auto none = nlohmann::json::object();
+    REQUIRE(normalize_profile_data(none)
+            == nlohmann::json{{"outputs", none},
+                              {"songs", none},
+                              {"song_verse_orders", none},
+                              {"theme_priority", {"content", "service", "global"}}});
     REQUIRE(normalize_profile_data(nullptr)["songs"].is_object());
 }
 
@@ -266,10 +249,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 {
     using seventhslide::model::k_setting_theme_priority;
 
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
 
     std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
 
@@ -307,10 +287,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 
 TEST_CASE("A profile's verse order is used only while it fits the song", "[theme][db]")
 {
-    Database db = memory_library();
-    StyleProfileRepository profiles(db);
-    SongRepository songs(db);
-    ConfigRepository config(db);
+    auto [db, profiles, songs, config] = ProfileLibrary{};
     std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
     Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n",
               .verse_order = "v1 v2"};
