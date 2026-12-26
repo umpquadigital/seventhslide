@@ -12,14 +12,12 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
 
 using Catch::Matchers::ContainsSubstring;
-using seventhslide::library::ApiToken;
 using seventhslide::library::ApiTokenStore;
 using seventhslide::test::file_bytes;
 using seventhslide::test::TempDir;
@@ -227,15 +225,11 @@ TEST_CASE("A refused tokens file is read again, and its tokens work once it is p
           "[library][api_tokens]")
 {
     const TempDir tmp;
-    std::optional<seventhslide::library::MadeToken> made;
-    std::string kept;
-    {
-        ApiTokenStore store(tmp.path);
-        made = store.make("Stream Deck", {"control"}, k_made);
-        REQUIRE(made);
-        kept = file_bytes(store.file());
-    }
+    // Made in an earlier run.
+    const auto made = ApiTokenStore(tmp.path).make("Stream Deck", {"control"}, k_made);
+    REQUIRE(made);
     ApiTokenStore store(tmp.path);
+    const std::string kept = file_bytes(store.file());
 
     SECTION("damaged, then put right")
     {
@@ -276,12 +270,9 @@ TEST_CASE("A refused tokens file is read again, and its tokens work once it is p
 TEST_CASE("A tokens file held by another running copy is read and never written", "[library][api_tokens]")
 {
     const TempDir tmp;
-    std::optional<seventhslide::library::MadeToken> made;
-    {
-        ApiTokenStore store(tmp.path);
-        made = store.make("Stream Deck", {"control"}, k_made);
-        REQUIRE(made);
-    }
+    // Made in an earlier run.
+    const auto made = ApiTokenStore(tmp.path).make("Stream Deck", {"control"}, k_made);
+    REQUIRE(made);
     ApiTokenStore store(tmp.path);
     const std::string bytes = file_bytes(store.file());
     CHECK_FALSE(store.held());
