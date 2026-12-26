@@ -19,6 +19,7 @@
 
 using seventhslide::app::SongListModel;
 using seventhslide::model::Song;
+using seventhslide::test::role_values;
 
 namespace {
 
@@ -32,11 +33,7 @@ Song make_song(std::int64_t id, std::string title,
 
 QStringList titles(const SongListModel& model)
 {
-    QStringList out;
-    for (int r = 0; r < model.rowCount(); ++r) {
-        out.push_back(model.data(model.index(r), SongListModel::TitleRole).toString());
-    }
-    return out;
+    return role_values(model, SongListModel::TitleRole);
 }
 
 /// The titles left once the list is searched for ``text``.

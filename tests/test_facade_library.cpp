@@ -42,6 +42,8 @@ namespace {
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
 using seventhslide::app::SongListModel;
+using seventhslide::test::role_values;
+using seventhslide::test::row_with;
 using seventhslide::test::RowSignals;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_for_reply;
@@ -1382,17 +1384,9 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
     MemoryFacade facade;
     auto* library = facade.library();
     auto* list = library->services();
-    const auto row_of = [list](qint64 id) {
-        for (int row = 0; row < list->rowCount(); ++row) {
-            if (list->data(list->index(row), seventhslide::app::ServiceListModel::ServiceIdRole)
-                    .toLongLong()
-                == id) {
-                return row;
-            }
-        }
-        return -1;
+    const auto role = [list](qint64 id, int r) {
+        return row_with(*list, seventhslide::app::ServiceListModel::ServiceIdRole, id).data(r);
     };
-    const auto role = [&](qint64 id, int r) { return list->data(list->index(row_of(id)), r); };
 
     const auto sid = library->createService(QStringLiteral("Worship"));
     REQUIRE(sid > 0);
@@ -1531,12 +1525,7 @@ namespace {
 /// The titles the Songs tab lists, in order.
 QStringList song_titles(SessionFacade& facade)
 {
-    auto* songs = facade.library()->songs();
-    QStringList out;
-    for (int row = 0; row < songs->rowCount(); ++row) {
-        out << songs->data(songs->index(row), seventhslide::app::SongListModel::TitleRole).toString();
-    }
-    return out;
+    return role_values(*facade.library()->songs(), SongListModel::TitleRole);
 }
 
 }  // namespace

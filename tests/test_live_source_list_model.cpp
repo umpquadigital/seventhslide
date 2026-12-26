@@ -17,6 +17,7 @@ namespace {
 
 using seventhslide::app::LiveSourceListModel;
 using Row = LiveSourceListModel::Row;
+using seventhslide::test::role_values;
 using seventhslide::test::RowSignals;
 
 Row source(const QString& name, const QString& detail = {})
@@ -32,11 +33,7 @@ Row source(const QString& name, const QString& detail = {})
 
 QStringList names(const LiveSourceListModel& model)
 {
-    QStringList out;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        out.push_back(model.data(model.index(i), LiveSourceListModel::NameRole).toString());
-    }
-    return out;
+    return role_values(model, LiveSourceListModel::NameRole);
 }
 
 }  // namespace

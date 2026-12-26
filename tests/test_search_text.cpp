@@ -7,6 +7,7 @@
 #include "facade_helpers.hpp"
 #include "folder_library.hpp"
 #include "media_library.hpp"
+#include "row_signals.hpp"
 #include "search_text_qml.hpp"
 #include "service_browser.hpp"
 #include "session_remote_bridge.hpp"
@@ -35,6 +36,7 @@ using seventhslide::db::MediaKind;
 using seventhslide::db::name_collator_for;
 using seventhslide::db::SearchQuery;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::role_values;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 namespace {
@@ -159,22 +161,13 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
     check_every_case("Songs", [&](const QString& q) {
         auto* songs = library->songs();
         songs->setFilter(q);
-        QStringList out;
-        for (int row = 0; row < songs->rowCount(); ++row) {
-            out << songs->data(songs->index(row), seventhslide::app::SongListModel::TitleRole).toString();
-        }
-        return out;
+        return role_values(*songs, seventhslide::app::SongListModel::TitleRole);
     });
     seventhslide::app::ServiceBrowser services;
     services.setServices(library->services());
     check_every_case("Services", [&](const QString& q) {
         services.setSearch(q);
-        QStringList out;
-        for (int row = 0; row < services.rowCount(); ++row) {
-            out << services.data(services.index(row), seventhslide::app::ServiceBrowser::NameRole)
-                       .toString();
-        }
-        return out;
+        return role_values(services, seventhslide::app::ServiceBrowser::NameRole);
     });
     const std::vector<std::pair<const char*, FolderLibrary*>> tabs{
         {"Images", facade.media()->library(MediaKindQml::Image)},

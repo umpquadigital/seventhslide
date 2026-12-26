@@ -5,6 +5,7 @@
 #include "pixel_compare.hpp"
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
+#include "row_signals.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -26,6 +27,8 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::role_values;
+using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
 using seventhslide::test::write_file;
 namespace refusal = seventhslide::app::refusal;
@@ -74,13 +77,9 @@ namespace {
 /// The thumbnail ``filename``'s row shows; empty while it has none.
 [[nodiscard]] QString thumb_of(const MediaBrowserModel* browser, const QString& filename)
 {
-    for (int row = 0; row < browser->rowCount(); ++row) {
-        const auto idx = browser->index(row);
-        if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
-            return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
-        }
-    }
-    return {};
+    return row_with(*browser, MediaBrowserModel::FilenameRole, filename)
+        .data(MediaBrowserModel::ThumbUrlRole)
+        .toString();
 }
 
 }  // namespace
@@ -111,22 +110,8 @@ TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[a
 
     facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(child_id));
     REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(child_id));
-    // parent + Inner's file
-    bool saw_file = false;
-    bool saw_parent = false;
-    for (int i = 0; i < images->rowCount(); ++i) {
-        const auto idx = images->index(i, 0);
-        const auto kind = images->data(idx, MediaBrowserModel::KindRole).toString();
-        if (kind == QLatin1String("parent"))
-            saw_parent = true;
-        if (kind == QLatin1String("file")) {
-            saw_file = true;
-            REQUIRE(images->data(idx, MediaBrowserModel::FilenameRole).toString()
-                    == QStringLiteral("nested.png"));
-        }
-    }
-    REQUIRE(saw_parent);
-    REQUIRE(saw_file);
+    REQUIRE(rows_of(images) == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Nested")});
+    REQUIRE(role_values(*images, MediaBrowserModel::FilenameRole) == QStringList{QString(), "nested.png"});
 
     facade.media()->library(MediaKindQml::Image)->folderUp();
     REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));

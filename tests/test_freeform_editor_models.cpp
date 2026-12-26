@@ -26,19 +26,10 @@ using seventhslide::app::FreeformFieldListModel;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::freeform::make_document;
 using seventhslide::test::editor_of;
+using seventhslide::test::role_values;
 using seventhslide::test::RowSignals;
 
 namespace {
-
-/// What each row holds for ``role``.
-QStringList row_values(const FreeformSlideListModel& model, int role)
-{
-    QStringList out;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        out.push_back(model.data(model.index(i), role).toString());
-    }
-    return out;
-}
 
 /// A stage object as the canvas model holds it: an id and one value.
 QVariantMap canvas_object(const QString& id, int value)
@@ -49,11 +40,7 @@ QVariantMap canvas_object(const QString& id, int value)
 /// The canvas model's rows, as QML reads them.
 QVariantList canvas_rows(const CanvasObjectModel& model)
 {
-    QVariantList rows;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        rows.push_back(model.data(model.index(i), CanvasObjectModel::ObjectRole));
-    }
-    return rows;
+    return role_values<QVariantList>(model, CanvasObjectModel::ObjectRole);
 }
 
 } // namespace
@@ -69,7 +56,7 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = row_values(model, FreeformSlideListModel::SlideIdRole);
+    const auto before = role_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
 
     ed.select_slide(1);
@@ -83,9 +70,9 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
     REQUIRE(spy.removes == 1);
     REQUIRE(spy.inserts == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(row_values(model, FreeformSlideListModel::SlideIdRole)
+    REQUIRE(role_values(model, FreeformSlideListModel::SlideIdRole)
             == QStringList() << before[0] << before[2] << before[3]);
-    REQUIRE(row_values(model, FreeformSlideListModel::IndexRole)
+    REQUIRE(role_values(model, FreeformSlideListModel::IndexRole)
             == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
@@ -107,7 +94,7 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
     REQUIRE(spy.inserts == 1);
     REQUIRE(spy.removes == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(row_values(model, FreeformSlideListModel::IndexRole)
+    REQUIRE(role_values(model, FreeformSlideListModel::IndexRole)
             == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
 }
 
@@ -121,7 +108,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = row_values(model, FreeformSlideListModel::SlideIdRole);
+    const auto before = role_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
     const QPersistentModelIndex held(model.index(0));
 
@@ -133,7 +120,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     CHECK(spy.removes == 0);
     CHECK(spy.inserts == 0);
     CHECK(spy.moves >= 1);
-    CHECK(row_values(model, FreeformSlideListModel::SlideIdRole)
+    CHECK(role_values(model, FreeformSlideListModel::SlideIdRole)
           == QStringList() << before[1] << before[2] << before[3] << before[0]);
     // Its row followed it: a view keeps its thumbnail.
     REQUIRE(held.isValid());
@@ -278,11 +265,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
 
     FreeformFieldListModel model;
     model.reload(ed);
-    REQUIRE(model.rowCount() == 2);
-    REQUIRE(model.data(model.index(0), FreeformFieldListModel::NameRole).toString()
-            == QStringLiteral("title"));
-    REQUIRE(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
-            == QStringLiteral("subtitle"));
+    REQUIRE(role_values(model, FreeformFieldListModel::NameRole) == QStringList{"title", "subtitle"});
 
     // Typing a value must not tear down the delegate holding the caret.
     RowSignals spy(model);
@@ -320,10 +303,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     CHECK(renamed.removes == 1);
     CHECK(renamed.inserts == 1);
     REQUIRE(model.rowCount() == 3);
-    QStringList names;
-    for (int row = 0; row < model.rowCount(); ++row) {
-        names.push_back(model.data(model.index(row), FreeformFieldListModel::NameRole).toString());
-    }
+    const auto names = role_values(model, FreeformFieldListModel::NameRole);
     CHECK(names.contains(QStringLiteral("host")));
     CHECK_FALSE(names.contains(QStringLiteral("speaker")));
 

@@ -5,6 +5,7 @@
 #include "mixer_controller.hpp"
 #include "output_settings_controller.hpp"
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -36,6 +37,7 @@ using seventhslide::library::ChannelMix;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
+using seventhslide::test::row_with;
 namespace audio = seventhslide::audio;
 
 namespace {
@@ -53,16 +55,12 @@ ChannelMix engine_strip(SessionFacade& facade, audio::StripKind kind, const std:
 /// What the tab shows for ``id``, its level in dB as its row holds it.
 ChannelMix model_strip(const MixerChannelModel& model, const std::string& id)
 {
-    for (int row = 0; row < model.rowCount(); ++row) {
-        const auto at = model.index(row);
-        if (model.data(at, MixerChannelModel::ChannelIdRole).toString().toStdString() == id) {
-            return {model.rows()[static_cast<std::size_t>(row)].mix.gain_db,
-                    model.data(at, MixerChannelModel::MutedRole).toBool(),
-                    model.data(at, MixerChannelModel::ListenRole).toBool()};
-        }
+    const auto strip = row_with(model, MixerChannelModel::ChannelIdRole, QString::fromStdString(id));
+    if (!strip.isValid()) {
+        FAIL("no strip " << id);
     }
-    FAIL("no strip " << id);
-    return {};
+    return {model.rows()[static_cast<std::size_t>(strip.row())].mix.gain_db,
+            strip.data(MixerChannelModel::MutedRole).toBool(), strip.data(MixerChannelModel::ListenRole).toBool()};
 }
 
 /// Listen's choices as ``"key: label"``, Off's as ``"off: label"``.

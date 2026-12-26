@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "row_signals.hpp"
 #include "service_browser.hpp"
 #include "service_list_model.hpp"
 #include "test_qt_app.hpp"
@@ -17,6 +18,7 @@
 using seventhslide::app::ServiceBrowser;
 using seventhslide::app::ServiceListModel;
 using seventhslide::model::Service;
+using seventhslide::test::role_values;
 
 namespace {
 
@@ -34,11 +36,7 @@ QVariant at(const ServiceBrowser& b, int row, ServiceBrowser::Roles role)
 
 QStringList names(const ServiceBrowser& b)
 {
-    QStringList out;
-    for (int row = 0; row < b.rowCount(); ++row) {
-        out.push_back(at(b, row, ServiceBrowser::NameRole).toString());
-    }
-    return out;
+    return role_values(b, ServiceBrowser::NameRole);
 }
 
 struct Fixture {
