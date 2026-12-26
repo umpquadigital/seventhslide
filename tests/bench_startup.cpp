@@ -8,7 +8,6 @@
 
 #include "operator_ui.hpp"
 #include "sample_library.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
@@ -41,7 +40,6 @@ long resident_kib()
 
 TEST_CASE("bench: operator window start", "[.startup]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     seventhslide::app::SessionFacade facade;

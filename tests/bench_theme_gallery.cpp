@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "operator_ui.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
@@ -138,7 +137,6 @@ void run(const std::filesystem::path& db, const char* name, bool warmed)
 
 TEST_CASE("bench: theme gallery", "[.bench][gallery]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto db = dir.path / "library.db";
     {

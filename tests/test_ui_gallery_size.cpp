@@ -7,7 +7,6 @@
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -113,7 +112,6 @@ int columns(const QQuickItem* gallery)
 
 TEST_CASE("How many the gallery shows side by side is kept on this computer", "[app][gallery]")
 {
-    seventhslide::test::ensure_qt_application();
     OperatorLayout().setGalleryColumns(0);
 
     OperatorLayout layout;

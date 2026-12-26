@@ -7,7 +7,6 @@
 #include "facade_all.hpp"
 #include "image_providers.hpp"
 #include "test_qml.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -61,8 +60,6 @@ Window {
 )QML";
 
 struct GalleryWindow {
-    // First member: the facade below needs the application to exist.
-    bool app = (seventhslide::test::ensure_qt_application(), true);
     seventhslide::app::SessionFacade facade;
     seventhslide::test::QmlScene scene;
     QQuickWindow* window = nullptr;
