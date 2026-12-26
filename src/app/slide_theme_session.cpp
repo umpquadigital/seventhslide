@@ -72,6 +72,20 @@ QString SlideThemeSession::setSetting(const QString& key, const QVariant& value)
     return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }
 
+QString SlideThemeSession::setTitleSlides(const QString& shown)
+{
+    if (!owner_.text_theme_mode()) {
+        return refusal::nothing_open();
+    }
+    auto style = owner_.theme_editor_.design().style;
+    const bool any = shown != QLatin1String("none");
+    style["show_title_slides"] = any;
+    if (any) {
+        style["title_slide_show_lines"] = shown == QLatin1String("lines");
+    }
+    return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
+}
+
 QString SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& output_id)
 {
     if (!owner_.text_theme_mode()) {

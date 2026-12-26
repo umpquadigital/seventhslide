@@ -203,20 +203,8 @@ EditResult Editor::move_animation(int from, int to)
     });
 }
 
-EditResult Editor::set_slide_transition(std::optional<model::Transition> spec, bool all_slides)
+EditResult Editor::set_slide_transition(std::optional<model::Transition> spec)
 {
-    if (all_slides) {
-        return commit([&](Document& doc) {
-            auto* deck = find_deck(doc, output_id_);
-            if (!deck) {
-                return EditResult::fail("unknown deck");
-            }
-            for (auto& slide : deck->slides) {
-                slide.transition = spec;
-            }
-            return EditResult::success();
-        });
-    }
     return edit_slide([&](Slide& slide) {
         slide.transition = std::move(spec);
         return EditResult::success();
