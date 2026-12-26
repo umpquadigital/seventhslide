@@ -34,6 +34,8 @@ Row {
         row2: [
             RibbonStrip {
                 objectName: "ribbonTypeStrip"
+                enabled: tab.dialog.selSupports("weight")
+                opacity: enabled ? 1 : Style.offOpacity
                 items: [
                     { id: "bold", label: "B", bold: true, hint: qsTr("Bold"), on: tab.dialog.flagOn("bold") },
                     { id: "italic", label: "I", italic: true, hint: qsTr("Italic"), on: tab.dialog.flagOn("italic") },
