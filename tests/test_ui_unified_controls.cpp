@@ -674,12 +674,8 @@ Window {
     // The owner clears its search (a reset): both fields show it.
     window->setProperty("query", QString());
     QTest::qWait(10);
-    const auto shown = [](QQuickItem* root) {
-        for (QObject* o : root->findChildren<QObject*>()) {
-            if (o->inherits("QQuickTextInput"))
-                return o->property("text").toString();
-        }
-        return QStringLiteral("<none>");
+    const auto shown = [](QQuickItem* field) {
+        return seventhslide::test::text_input_in(field)->property("text").toString();
     };
     auto* plainField = window->property("plainField").value<QQuickItem*>();
     REQUIRE(plainField != nullptr);
