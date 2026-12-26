@@ -1,7 +1,3 @@
-# SQLite runtime side-cars (the database itself lives in the user data dir)
-*.db-wal
-*.db-shm
-
 # Build trees, FetchContent caches and ctest output
 /build
 /build-*/
