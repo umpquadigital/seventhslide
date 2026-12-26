@@ -19,8 +19,6 @@
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <QAbstractItemModel>
@@ -41,6 +39,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
+using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
@@ -543,15 +542,12 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song;
-    song.title = "Many Verses";
+    std::string lyrics;
     constexpr int count = 60;
     for (int v = 1; v <= count; ++v) {
-        song.lyrics += "---[Verse:" + std::to_string(v) + "]---\nWords of verse " + std::to_string(v)
-                       + "\n";
+        lyrics += "---[Verse:" + std::to_string(v) + "]---\nWords of verse " + std::to_string(v) + "\n";
     }
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
+    const auto id = insert_song(facade, "Many Verses", lyrics);
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);

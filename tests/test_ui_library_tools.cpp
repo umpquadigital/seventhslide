@@ -2963,8 +2963,7 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     CHECK(empty_notes(ui, list) == 0);
 
     // The same with songs there for the search to pass over.
-    seventhslide::model::Song song{.title = "Alpha", .lyrics = "[V1]\nLine"};
-    (void)facade.song_repo()->insert(song);
+    insert_song(facade, "Alpha", "[V1]\nLine", "");
     facade.refresh_library();
     REQUIRE(tab->setProperty("search", QString()));
     REQUIRE(list->property("count").toInt() == 1);

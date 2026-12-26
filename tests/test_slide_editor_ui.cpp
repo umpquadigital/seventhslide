@@ -60,6 +60,7 @@
 
 using Catch::Matchers::WithinAbs;
 using seventhslide::test::call;
+using seventhslide::test::insert_song;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
@@ -2555,17 +2556,13 @@ TEST_CASE("Clicking a slide in the sorter shows it on the stage", "[ui][slide-ed
 TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slide-editor][sorter]")
 {
     EditorWindow w;
-    seventhslide::model::Song song;
-    song.title = "Long";
     QString lyrics;
     QString order;
     for (int v = 1; v <= 60; ++v) {
         lyrics += QStringLiteral("[V%1]\nLine %1\n\n").arg(v);
         order += QStringLiteral("v%1 ").arg(v);
     }
-    song.lyrics = lyrics.toStdString();
-    song.verse_order = order.trimmed().toStdString();
-    const auto song_id = w.facade.song_repo()->insert(song);
+    const auto song_id = insert_song(w.facade, "Long", lyrics.toStdString(), order.trimmed().toStdString());
     REQUIRE(w.facade.saveSongAsFreeform(static_cast<qint64>(song_id), QStringLiteral("Long")).isEmpty());
     REQUIRE(w.edit()->openFreeform(newest_freeform(w.facade)));
     REQUIRE(w.edit()->cues()->lineControl());
