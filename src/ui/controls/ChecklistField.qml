@@ -17,6 +17,8 @@ DropdownField {
     /// What it says when more than three are ticked, counting
     /// ``checkedCount``.
     property string manyText: qsTr("%n selected", "", field.checkedCount)
+    /// What it says when none is ticked.
+    property string noneText: qsTr("Nothing")
     signal toggled(string id)
 
     function isChecked(id) {
@@ -35,7 +37,7 @@ DropdownField {
     }
 
     readonly property string _said: field.summary()
-    text: field._said.length ? field._said : qsTr("Nothing")
+    text: field._said.length ? field._said : field.noneText
     placeholder: !field._said.length
     open: menu.visible
     onClicked: menu.toggle()

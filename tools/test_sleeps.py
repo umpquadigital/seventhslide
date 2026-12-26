@@ -173,7 +173,7 @@ ALLOWED = {
     "test_ui_programs.cpp": (1630, 0, UI_SETTLES),
     "test_ui_selection.cpp": (910, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
-    "test_ui_song_editor.cpp": (1670, 0, UI_SETTLES),
+    "test_ui_song_editor.cpp": (1560, 0, UI_SETTLES),
     "test_ui_stack_drop.cpp": (680, 0, UI_SETTLES),
     "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
                                    "ui_test_helpers.hpp)"),

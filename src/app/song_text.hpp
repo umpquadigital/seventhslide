@@ -27,7 +27,7 @@ class SongText : public QObject {
     Q_PROPERTY(QString inheritAboveId READ inheritAboveId CONSTANT)
     /// The highest number a verse of one type takes (parse::k_max_verse_number).
     Q_PROPERTY(int maxVerseNumber READ maxVerseNumber CONSTANT)
-    /// The credits an author can be given, one column each, in column order:
+    /// The credits an author can be given, in the order they are listed:
     /// ``[{key, label}]``, ``key`` as stored (model::k_author_role_types).
     Q_PROPERTY(QVariantList authorRoles READ authorRoles CONSTANT)
 

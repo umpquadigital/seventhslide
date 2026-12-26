@@ -58,7 +58,7 @@ QtObject {
     property string ccliSongNumber: ""
     property string keyText: ""
     /// Semitones the chords are played moved from how they are written, as
-    /// a song keeps a move (SongKeys.transposeAmount).
+    /// a song keeps a move (music::transpose_amount).
     property int transposeSteps: 0
     /// The fret a capo is on; 0 for none.
     property int capoFret: 0
@@ -67,7 +67,7 @@ QtObject {
     property string playSpelling: ""
     property string meterText: ""
     property bool showCopyright: false
-    // Topics & Comments (library songs only)
+    // Topics and comments (library songs only)
     /// The song's topics, as typed (core tidies them when it saves).
     property var topics: []
     property string commentsText: ""
@@ -99,7 +99,7 @@ QtObject {
     readonly property string form: state.open ? state.savedForm() : ""
     /// What Save would have written when the song was opened (``savedForm``).
     property string loadedForm: ""
-    property string tab: "lyrics" // lyrics | authors | topics | play
+    property string tab: "lyrics" // lyrics | authors | comments | play
     property string lyricsMode: "guided" // guided | raw
     property var verses: []          // [{label, content}, ...]
     property alias orderChips: playOrder.chips      // ["V1", "C1", ...]
@@ -167,26 +167,13 @@ QtObject {
     readonly property var previousThemeMap: SongText.previousThemeMap(
         state.chipMapsAsEdited(), state.orderChips, state.selectedThemePlace)
     /// The song's key as the editor shows it (SongKeys.describe): whether
-    /// the Key field names one, the key it is played in, the shapes a capo
-    /// gives. The lyrics are read only while a library song's Key field is
-    /// blank, for the key the chords suggest (Details offers it).
+    /// the Key field names one, and the key it is played in. The lyrics are
+    /// read only while a library song's Key field is blank, for the key the
+    /// chords suggest.
     readonly property var keyView: SongKeys.describe(
         state.keyText,
         state.libraryMode && !state.keyText.trim().length ? state.lyricsAsEdited() : "",
-        state.transposeSteps, state.capoFret, state.playSpelling)
-    /// Under Play in: how far it is moved from how the chords are written.
-    readonly property string playHint: {
-        const view = state.keyView
-        if (!view.moved)
-            return qsTr("As the chords are written")
-        const by = state.offsetText(view.offset)
-        return view.readable ? qsTr("%1 from %2").arg(by).arg(view.written)
-                             : qsTr("%1 from as written").arg(by)
-    }
-    /// Under Capo: the shapes it is played with.
-    readonly property string capoHint: state.keyView.shapes.length
-                                       ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
-                                       : state.capoFret > 0 ? "" : qsTr("No capo")
+        state.transposeSteps, state.playSpelling)
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
 
@@ -339,11 +326,6 @@ QtObject {
         state.authorModel.toggleCredit(state.selectedAuthorIndex, type)
     }
 
-    /// Whether author ``credits`` (as the model holds them) include ``type``.
-    function hasRole(credits, type) {
-        return (credits || []).some(function (c) { return c.type === type })
-    }
-
     /// Author ``index``'s name edit ended with ``value``: it is the name when
     /// it has one, and an author still without a name (one just added) goes.
     function finishAuthorName(index, value) {
@@ -386,25 +368,14 @@ QtObject {
         return n > 0 ? "+" + n : n < 0 ? "\u2212" + (-n) : "0"
     }
 
-    /// Play the chords ``delta`` semitones higher (lower when negative).
-    /// Back where the chords are written, there is no key moved into to
-    /// name, so the choice of name goes.
-    function stepTranspose(delta) {
-        state.transposeSteps = SongKeys.transposeAmount(state.transposeSteps + delta)
-        if (state.transposeSteps === 0)
-            state.playSpelling = ""
-    }
-
-    /// Play the chords as they are written.
-    function resetTranspose() {
-        state.transposeSteps = 0
-        state.playSpelling = ""
-    }
-
-    /// Take the key the chords suggest for the blank Key field.
-    function useSuggestedKey() {
+    /// Play the chords ``steps`` semitones from how they are written, in the
+    /// key ``spelling`` names (one of SongKeys.playChoices). A blank Key field
+    /// takes the key the chords suggest, which it is moved from.
+    function playIn(steps, spelling) {
         if (state.keyView.suggested.length)
             state.keyText = state.keyView.suggested
+        state.transposeSteps = steps
+        state.playSpelling = spelling
     }
 
     /// Ask to write the chords out as they are played (chordRewriteAsked).
@@ -424,11 +395,12 @@ QtObject {
         const at = state.selectedVerse
         if (guided)
             state.syncGuidedToRaw()
-        state.rawLyrics = SongKeys.lyricsAsPlayed(state.keyText, state.rawLyrics,
+        state.rawLyrics = SongKeys.lyricsAsPlayed(view.from, state.rawLyrics,
                                                   state.transposeSteps, state.playSpelling)
-        if (view.readable)
+        if (view.playingText.length)
             state.keyText = view.playingText
-        state.resetTranspose()
+        state.transposeSteps = 0
+        state.playSpelling = ""
         if (guided) {
             state.syncRawToGuided()
             state.selectVerse(at)

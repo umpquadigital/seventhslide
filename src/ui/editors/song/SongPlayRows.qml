@@ -4,94 +4,99 @@ import QtQuick
 import QtQml.Models
 import SeventhSlide
 
-// How a song is played, as rows of a form: the key it is played in, that
-// key's name when it has two, and the capo. A library song's are on its
-// Details page (SongDetailsPanel) and a service item's own on its Key & Capo
-// page (SongPlayPanel), in the GroupList each declares this in (a Repeater,
-// its rows go where it is). The song is SongEditState (`dialog`).
+// How a song is played, as rows of a form: the key it is played in and the
+// capo, each picked from a menu. A library song's are on its Details page
+// (SongDetailsPanel) and a service item's own on its Key & Capo page
+// (SongPlayPanel), in the GroupList each declares this in (a Repeater, its
+// rows go where it is). The song is SongEditState (`dialog`).
 Repeater {
     id: rows
 
     /// The song editor's state.
     required property SongEditState dialog
+    /// The key Play in moves from. A string of its own, so that the menus are
+    /// not made again each time ``keyView`` is.
+    readonly property string from: rows.dialog.keyView.from
 
     model: ObjectModel {
-        // The key it is played in, a semitone a step from how the chords
-        // are written; the chords in the lyrics stay as written.
+        // The keys to play in, or the semitones to move by where the song's
+        // key is not known. The lyrics keep their chords as written.
         SettingRow {
             label: qsTr("Play in")
-            hint: rows.dialog.playHint
-            Row {
-                spacing: 6
-                AppButton {
-                    objectName: "playReset"
-                    size: "control"
-                    visible: rows.dialog.keyView.moved
-                    label: qsTr("As written")
-                    onClicked: rows.dialog.resetTranspose()
+            DropdownField {
+                id: keyField
+                objectName: "playIn"
+                readonly property var view: rows.dialog.keyView
+                /// What a move of ``steps`` semitones is called.
+                function moveText(steps) {
+                    return steps === 0 ? qsTr("As written") : rows.dialog.offsetText(steps)
                 }
-                AppButton {
-                    objectName: "playDown"
-                    hint: qsTr("Key down")
-                    size: "control"
-                    icon: "down"
-                    onClicked: rows.dialog.stepTranspose(-1)
-                }
-                Text {
-                    objectName: "playKey"
-                    // Room for the widest key, "F♯m", or a move, "+11".
-                    width: 44
-                    height: Style.controlH
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: rows.dialog.keyView.playing.length
-                          ? rows.dialog.keyView.playing
-                          : rows.dialog.offsetText(rows.dialog.keyView.offset)
-                    color: Style.textBright
-                    font.pixelSize: Style.fontBody
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
-                AppButton {
-                    objectName: "playUp"
-                    hint: qsTr("Key up")
-                    size: "control"
-                    icon: "up"
-                    onClicked: rows.dialog.stepTranspose(1)
-                }
-            }
-        }
-        // Only for a key with two names, such as F♯ and G♭.
-        SettingRow {
-            visible: rows.dialog.keyView.spellings.length > 0
-            label: qsTr("Name the key")
-            SegmentedControl {
-                objectName: "playSpelling"
-                // As wide as the Capo field under it, the names sharing it.
                 width: Style.fieldShortW
-                stretch: true
-                options: rows.dialog.keyView.spellings.map(choice => choice.label)
-                current: Math.max(0, rows.dialog.keyView.spellings.findIndex(
-                                      choice => choice.label === rows.dialog.keyView.playing))
-                onChosen: function (index) {
-                    rows.dialog.playSpelling = rows.dialog.keyView.spellings[index].value
+                text: keyField.view.playing.length ? keyField.view.playing
+                                                   : keyField.moveText(keyField.view.offset)
+                // Until the song has a key or a move, a stand-in.
+                placeholder: !keyField.view.readable && !keyField.view.moved
+                open: keyMenu.visible
+                onClicked: keyMenu.toggle()
+
+                AppMenu {
+                    id: keyMenu
+                    anchorItem: keyField
+                    minWidth: keyField.width
+                    alignRight: true
+                    Repeater {
+                        model: SongKeys.playChoices(rows.from)
+                        delegate: MenuItemRow {
+                            required property var modelData
+                            checkable: true
+                            // A move of 9 is one of -3, an octave up.
+                            checked: (modelData.steps - keyField.view.offset) % 12 === 0
+                                     && modelData.label === keyField.view.playing
+                            label: modelData.label.length ? modelData.label
+                                                          : keyField.moveText(modelData.steps)
+                            shortcut: modelData.label.length ? keyField.moveText(modelData.steps) : ""
+                            onTriggered: {
+                                keyMenu.close()
+                                if (!checked)
+                                    rows.dialog.playIn(modelData.steps, modelData.spelling)
+                            }
+                        }
+                    }
+                    MenuRule {
+                        visible: rewrite.visible
+                    }
+                    // Writes the chords out as they are played, once confirmed.
+                    // Only for the library's song: a service's copy keeps the
+                    // library's chords.
+                    MenuItemRow {
+                        id: rewrite
+                        visible: rows.dialog.libraryMode && keyField.view.moved
+                        icon: "edit"
+                        label: qsTr("Rewrite chords…")
+                        onTriggered: {
+                            keyMenu.close()
+                            rows.dialog.askChordRewrite()
+                        }
+                    }
                 }
             }
         }
+        // Each fret with the shapes it is played with, where the key is known.
         SettingRow {
             label: qsTr("Capo")
-            hint: rows.dialog.capoHint
-            NumberField {
+            OptionField {
                 objectName: "capoField"
-                compact: true
-                height: Style.controlH
-                fieldWidth: Style.fieldShortW
-                minValue: 0
-                maxValue: SongKeys.maxCapo
-                live: true
-                tabFocus: true
+                width: Style.fieldShortW
+                menuAlignRight: true
+                options: SongKeys.capoShapes(rows.from, rows.dialog.transposeSteps,
+                                             rows.dialog.playSpelling)
+                                 .map((shapes, fret) => ({
+                                     value: fret,
+                                     label: fret === 0 ? qsTr("None") : String(fret),
+                                     note: shapes.length ? qsTr("%1 shapes").arg(shapes) : ""
+                                 }))
                 value: rows.dialog.capoFret
-                onCommit: function (n) { rows.dialog.capoFret = n }
+                onPicked: function (fret) { rows.dialog.capoFret = fret }
             }
         }
     }

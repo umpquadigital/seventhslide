@@ -4,7 +4,7 @@ import QtQuick
 import SeventhSlide
 
 // Song editor, in a WindowShell: Lyrics (title, order, verses), then for a
-// library song Details (authors, music and copyright) and Topics & Comments,
+// library song Details (authors, music, copyright and topics) and Comments,
 // and for a service item Key & Capo (how that service plays it). A theme
 // change in the order is set on the Lyrics page, whose well shows the theme
 // changes while one is picked.
@@ -18,7 +18,7 @@ ModalWindow {
     /// The show whose outputs the song's themes are picked for, and whose
     /// rundown holds a service item's copy.
     required property ShowConsole show
-    /// The tab showing: "lyrics", "authors", "topics", "play".
+    /// The tab showing: "lyrics", "authors", "comments", "play".
     property alias tab: songEditState.tab
 
     open: songEditState.open
@@ -93,13 +93,13 @@ ModalWindow {
         pages: songEditState.libraryMode
                ? [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
                   { id: "authors", label: qsTr("Details"), icon: "feather" },
-                  { id: "topics", label: qsTr("Topics & Comments"), icon: "tag" }]
+                  { id: "comments", label: qsTr("Comments"), icon: "message" }]
                : [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
                   { id: "play", label: qsTr("Key & Capo"), icon: "sliders" }]
         page: songEditState.tab
         onPageActivated: function (id) { root.showTab(id) }
         errorText: songEditState.errorText
-        acceptEnabled: songEditState.dirty || detailsPanel.typing || topicsPanel.typing
+        acceptEnabled: songEditState.dirty || detailsPanel.typing
         saveKeyScope: root
         onCanceled: root.cancel()
         onAccepted: root.save()
@@ -123,9 +123,8 @@ ModalWindow {
                 visible: songEditState.tab === "authors" && songEditState.libraryMode
                 dialog: songEditState
             }
-            SongTopicsPanel {
-                id: topicsPanel
-                visible: songEditState.tab === "topics" && songEditState.libraryMode
+            SongCommentsPanel {
+                visible: songEditState.tab === "comments" && songEditState.libraryMode
                 dialog: songEditState
             }
             SongPlayPanel {
@@ -191,7 +190,7 @@ ModalWindow {
     AppDialog {
         id: chordRewriteConfirm
         objectName: "songChordRewriteConfirm"
-        title: songEditState.keyView.readable
+        title: songEditState.keyView.playing.length
                ? qsTr("Rewrite the chords in %1?").arg(songEditState.keyView.playing)
                : qsTr("Rewrite the chords as played?")
         blurb: qsTr("Every chord is written as it is played now, and the song is then played "

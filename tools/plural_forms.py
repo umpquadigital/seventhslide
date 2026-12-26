@@ -50,7 +50,7 @@ NUMBER_WORD = re.compile(r"%L?\d+\s+([A-Za-z][\w-]*s)\b")
 MANY_WORDS = {"as", "belongs", "does", "has", "is", "was", "fps", "kbps"}
 # Strings whose number is not a count: why each may write a noun after it.
 ALLOWED = {
-    "Plays %1 shapes": "%1 is a key's name, its chord shapes",
+    "%1 shapes": "%1 is a key's name, its chord shapes",
     "The ffmpeg on this computer cannot write %1 files. Choose another format.":
         "%1 is a format's name",
 }

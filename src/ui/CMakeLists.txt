@@ -86,6 +86,7 @@ qt_add_qml_module(seventhslide_ui
         operator/DockArea.qml
         operator/DockPanel.qml
         operator/AppBar.qml
+        editors/song/SongCommentsPanel.qml
         editors/song/SongEditDialog.qml
         editors/song/SongEditState.qml
         dialogs/ThemePickerDialog.qml
@@ -312,7 +313,6 @@ qt_add_qml_module(seventhslide_ui
         editors/song/SongDetailsPanel.qml
         editors/song/SongPlayPanel.qml
         editors/song/SongPlayRows.qml
-        editors/song/SongTopicsPanel.qml
         editors/song/SongThemeChangeList.qml
         editors/song/SongThemeScreens.qml
         js/Reorder.js
