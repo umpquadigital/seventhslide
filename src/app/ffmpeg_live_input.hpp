@@ -19,7 +19,6 @@
 #include <QSize>
 
 #include <chrono>
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -181,7 +180,6 @@ public:
     struct Stats {
         QSize size;
         double frame_rate = 0.0;
-        std::uint64_t frames = 0;
     };
     using FrameReady = std::function<void()>;
 

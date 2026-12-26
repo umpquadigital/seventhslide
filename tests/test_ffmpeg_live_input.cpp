@@ -69,12 +69,11 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
     CHECK(input.problem().empty());
 
     // Paced: about 30 pictures a second, not as fast as they can be made.
-    const auto before = input.stats().frames;
+    const int before = told;
     QThread::msleep(1000);
-    const auto in_a_second = input.stats().frames - before;
+    const int in_a_second = told - before;
     CHECK(in_a_second >= 20);
     CHECK(in_a_second <= 45);
-    CHECK(told > 0);
 
     // Its sound, at its level (mono, on both sides at full level).
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
