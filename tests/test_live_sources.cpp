@@ -1309,6 +1309,12 @@ TEST_CASE("A stream's address is one of the kinds a stream has", "[live]")
         {{"kind", "stream"}, {"name", "rtsp://u:p@cam/1"}, {"url", "rtsp://u:p@cam/1"}});
     CHECK(unnamed.name == "rtsp://u:" + dots + "@cam/1");
     CHECK(unnamed.url == "rtsp://u:p@cam/1");
+    // With no name at all, or one that is no text, it is named the same way.
+    CHECK(seventhslide::model::live_source_from_item_data({{"kind", "stream"}, {"url", "rtsp://u:p@cam/1"}})
+          == unnamed);
+    CHECK(seventhslide::model::live_source_from_item_data(
+              {{"kind", "stream"}, {"name", 5}, {"url", "rtsp://u:p@cam/1"}})
+          == unnamed);
 }
 
 TEST_CASE("Streams are added by hand, kept with the library, edited and forgotten",
@@ -1410,7 +1416,9 @@ TEST_CASE("The sources added by hand are read as they are stored, and entries th
         {"name": "Stage camera"}, {"name": ""}, {"name": 7}, {}, "Text", null
     ])"));
     live->refresh();
-    CHECK(names(QStringLiteral("stream")) == QStringList{QStringLiteral("Hall"), QStringLiteral("srt://foyer:9000")});
+    CHECK(names(QStringLiteral("stream"))
+          == QStringList{QStringLiteral("Hall"), QStringLiteral("srt://foyer:9000"),
+                         QStringLiteral("srt://number:9000")});
     CHECK(names(QStringLiteral("device_specific")) == QStringList{QStringLiteral("Stage camera")});
 
     // Written with nothing beside what each is known by.
@@ -1419,7 +1427,8 @@ TEST_CASE("The sources added by hand are read as they are stored, and entries th
           == json::parse(R"([{"name": "Stage camera"}, {"name": "Balcony"}])"));
     REQUIRE(live->deleteStream(QStringLiteral("srt://hall:9000")).isEmpty());
     CHECK(config->get_setting("live_streams").value()
-          == json::parse(R"([{"name": "srt://foyer:9000", "url": "srt://foyer:9000"}])"));
+          == json::parse(R"([{"name": "srt://foyer:9000", "url": "srt://foyer:9000"},
+                             {"name": "srt://number:9000", "url": "srt://number:9000"}])"));
 }
 
 TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffmpeg][stream]")
