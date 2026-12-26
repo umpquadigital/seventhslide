@@ -480,7 +480,7 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
           == ObjectControls{.weight = true, .font = true, .color = true, .align = true,
                             .clock = true, .effects = true, .fill = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Table, ElementBinding::Static)
-          == ObjectControls{.font = true, .color = true, .align = true});
+          == ObjectControls{.weight = true, .font = true, .color = true, .align = true});
     CHECK(object_controls(ObjectType::Shape, ElementBinding::Static)
           == ObjectControls{.shape = true, .effects = true, .fill = true, .ignore_blank = true});
     CHECK(object_controls(ObjectType::Indicator, ElementBinding::Indicator)

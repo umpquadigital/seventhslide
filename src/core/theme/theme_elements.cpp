@@ -155,7 +155,7 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
     const bool typed = text || indicator || clock || type == ObjectType::Table;
     ObjectControls out;
     out.runs = text;
-    out.weight = text || clock;
+    out.weight = text || clock || type == ObjectType::Table;
     out.font = typed;
     out.color = typed;
     out.align = typed;

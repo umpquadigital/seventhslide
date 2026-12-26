@@ -1178,6 +1178,21 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
     CHECK(told(row->findChild<QObject*>(QStringLiteral("fieldValue"))) == QStringLiteral("speaker, value"));
 }
 
+// An indicator's own words say what is on: it has no weight, slant or underline.
+TEST_CASE("Bold, italic and underline are for what paints them", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    auto* strip = w.item("ribbonTypeStrip");
+    for (const char* type : {"text", "clock", "table"}) {
+        INFO(type);
+        REQUIRE(w.objects()->insert(QString::fromLatin1(type)).isEmpty());
+        CHECK(strip->isEnabled());
+    }
+    REQUIRE(w.objects()->insert(QStringLiteral("indicator")).isEmpty());
+    CHECK_FALSE(strip->isEnabled());
+}
+
 TEST_CASE("The ribbon's tabs and the sidebar's panes come and go without a warning", "[ui][slide-editor]")
 {
     QStringList warnings;
