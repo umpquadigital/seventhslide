@@ -159,14 +159,13 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
     return set;
 }
 
-void install_flat_style(model::OutputConfig& oc, const nlohmann::json& flat)
+void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style)
 {
     for (const auto kind : theme::k_theme_kinds) {
         if (!theme::theme_list(oc, kind).empty()) {
             return;
         }
     }
-    const nlohmann::json style = flat.is_object() ? flat : nlohmann::json::object();
     // One look for every kind of content: each kind's theme is the same flat
     // description, and of its design the contexts of its kind. Themes are
     // looked up by kind, so they share an id.
