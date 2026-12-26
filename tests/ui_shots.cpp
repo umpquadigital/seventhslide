@@ -1081,12 +1081,8 @@ std::vector<Scene> main_window_scenes()
                      QObject* browser = seventhslide::test::browser_of(ui.window(), "isImage");
                      call(browser, "pick", QStringLiteral("file:Slide 37.png"), false);
                      call(browser, "pick", QStringLiteral("file:Slide 40.png"), true);
-                     QObject* grid = nullptr;
-                     for (QObject* o : browser->findChildren<QObject*>()) {
-                         if (o->inherits("QQuickGridView")) {
-                             grid = o;
-                         }
-                     }
+                     QObject* grid = seventhslide::test::list_view_of(
+                         browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
                      REQUIRE(grid != nullptr);
                      call(grid, "positionViewAtEnd");
                  }});
@@ -1906,7 +1902,7 @@ std::vector<Scene> song_editor_scenes()
                      const auto id = facade.song_repo()->insert(song);
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
-                     call(seventhslide::test::qml_object(dialog, "SongEditState"),
+                     call(seventhslide::test::need_qml_object(dialog, "SongEditState"),
                           "selectOrderChip", 18);
                      wait_for_pictures(ui);
                  }});
@@ -2036,8 +2032,7 @@ std::vector<Scene> song_editor_scenes()
                          set(dialog, "tab", QStringLiteral("authors"));
                          Shooter::settle(*ui.window());
                          // The Details page's: the Key & Capo page has one too.
-                         QObject* page = seventhslide::test::qml_object(dialog, "SongDetailsPanel");
-                         REQUIRE(page != nullptr);
+                         QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
                          auto* key_row = page->findChild<QQuickItem*>(QStringLiteral("playUp"));
                          REQUIRE(key_row != nullptr);
                          // The Music rows, the Key field over Play in.
@@ -2092,8 +2087,7 @@ std::vector<Scene> song_editor_scenes()
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openItem", id);
                          set(dialog, "tab", QStringLiteral("play"));
-                         QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                         REQUIRE(state != nullptr);
+                         QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                          set(state, "keyText", QString::fromUtf8(m.key));
                          set(state, "transposeSteps", m.transpose);
                          set(state, "capoFret", m.capo);
@@ -2461,19 +2455,14 @@ std::vector<Scene> settings_scenes()
                      REQUIRE(store->make("Stream Deck", {"control"}, "2026-12-03T15:20:00Z"));
                      store->note_used(store->list().front().id, "2026-12-17T10:31:00Z");
                      REQUIRE(store->make("Captions PC", {}, "2026-11-09T19:02:00Z"));
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("remote"));
+                     open_settings(ui, "remote");
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsRemoteState");
                      set(state, "pinOn", true);
                      set(state, "remotePin", QStringLiteral("246810"));
                      set(state, "selectedTokenId", QString::fromStdString(store->list().back().id));
                      // Scrolled to its foot, where the table is.
                      Shooter::settle(*ui.window());
-                     QObject* page = seventhslide::test::qml_object(dialog, "SettingsRemotePanel");
-                     REQUIRE(page != nullptr);
-                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
-                                                             - page->property("height").toReal()));
+                     to_foot(state_of(ui, "AppSettingsDialog", "SettingsRemotePanel"));
                  }});
     // New token, as it opens.
     s.push_back({"settings_remote_new_token", [](F&, OperatorUi& ui, const L&) {
@@ -2484,9 +2473,7 @@ std::vector<Scene> settings_scenes()
     // A token just made, shown the once. The token is a fixed one, so the
     // shot is the same each run.
     s.push_back({"settings_remote_token_made", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("remote"));
+                     open_settings(ui, "remote");
                      REQUIRE(QMetaObject::invokeMethod(
                          component(ui, "ApiTokenDialog"), "made",
                          Q_ARG(QString, QStringLiteral("ss_Q2hvb3NlIGEgbmFtZSBmb3IgZWFjaCBwcm9ncmFt2Xk"))));
@@ -2667,10 +2654,7 @@ std::vector<Scene> output_scenes()
                      facade.set_outputs(outputs);
                      ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
-                     QObject* page = seventhslide::test::qml_object(component(ui, "OutputEditDialog"),
-                                                                    "OutputGeneralPanel");
-                     REQUIRE(page != nullptr);
-                     to_foot(page);
+                     to_foot(state_of(ui, "OutputEditDialog", "OutputGeneralPanel"));
                  }});
     s.push_back({"output_general_custom", [](F&, OperatorUi& ui, const L&) {
                      ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
@@ -2700,14 +2684,7 @@ std::vector<Scene> output_scenes()
     s.push_back({"output_destinations_new_menu", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      Shooter::settle(*ui.window());
-                     QObject* button = nullptr;
-                     for (QObject* b : dialog->findChildren<QObject*>()) {
-                         if (b->property("label").toString() == QStringLiteral("New")
-                             && b->metaObject()->indexOfSignal("clicked()") >= 0) {
-                             button = b;
-                             break;
-                         }
-                     }
+                     auto* button = dialog->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
                      REQUIRE(button != nullptr);
                      call(button, "clicked");
                  }});
@@ -3266,12 +3243,8 @@ std::vector<Scene> freeform_editor_scenes()
                              setup(facade, ui, lib);
                              set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
                                  QVariantMap{});
-                             QObject* properties = nullptr;
-                             for (QObject* o : component(ui, "SlideEditorWindow")->findChildren<QObject*>()) {
-                                 if (o->objectName() == QStringLiteral("sideProperties")) {
-                                     properties = o;
-                                 }
-                             }
+                             auto* properties = component(ui, "SlideEditorWindow")
+                                                    ->findChild<QObject*>(QStringLiteral("sideProperties"));
                              REQUIRE(properties != nullptr);
                              // The opened sections lay out on the next polish.
                              QTest::qWait(100);
@@ -3503,14 +3476,9 @@ void open_theme_picker(SessionFacade& facade, OperatorUi& ui)
         facade.library_show().rundown()->items()->index(0, 0),
         seventhslide::app::ServiceItemModel::ItemIdRole);
     call(song, "openItem", id);
-    call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
+    call(seventhslide::test::need_qml_object(song, "SongEditState"), "addThemeChip");
     // Opened as a theme slot opens it, Inherit tile and all.
-    QObject* map = nullptr;
-    for (QObject* o : song->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
-            map = o;
-    }
-    REQUIRE(map != nullptr);
+    QObject* map = seventhslide::test::need_qml_object(song, "ThemeMapEditor");
     const auto& out = facade.library_show().session().outputs().front();
     // The chip's song theme slot.
     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
@@ -3555,7 +3523,7 @@ std::vector<Scene> dialog_scenes()
                      Shooter::settle(*ui.window());
                      // A swatch's picker stays hidden; only its dialog shows.
                      QObject* swatch = shown_component(component(ui, "SlideEditorWindow"), "RibbonSwatch");
-                     call(seventhslide::test::qml_object(swatch, "ColorPicker"), "openDialog");
+                     call(seventhslide::test::need_qml_object(swatch, "ColorPicker"), "openDialog");
                  }});
     // A service's package read: ``items`` in it, for ``outputs`` outputs here
     // and, ``unfit``, one more that none here fits.
@@ -3612,7 +3580,7 @@ std::vector<Scene> dialog_scenes()
             seventhslide::test::laid_out(ui.window());
             QObject* browser = seventhslide::test::browser_of(ui.window(), "isFreeform");
             call(browser, "freeformImportDialog");
-            call(seventhslide::test::qml_object(browser, "FreeformImportDialog"), "show", summary);
+            call(seventhslide::test::need_qml_object(browser, "FreeformImportDialog"), "show", summary);
         };
     };
     s.push_back({"import_service", import_service(6, 2, false)});
@@ -3703,22 +3671,12 @@ void add_sections(SessionFacade& facade, OperatorUi& ui, const Library& lib)
 void hover_divider(OperatorUi& ui, const QString& title)
 {
     Shooter::settle(*ui.window());
-    // A view's rows are drawn under it, not its QObject children.
-    const std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* root) -> QQuickItem* {
-        for (QQuickItem* item : root->childItems()) {
-            if (item->isVisible() && item->property("isDivider").toBool()
-                && item->property("title").toString() == title) {
-                return item;
-            }
-            if (QQuickItem* found = find(item)) {
-                return found;
-            }
-        }
-        return nullptr;
-    };
-    QQuickItem* found = find(ui.window()->contentItem());
-    REQUIRE(found != nullptr);
-    const QPointF at = found->mapToScene(QPointF(found->width() * 0.6, found->height() / 2));
+    const auto items = seventhslide::test::visible_items_of(ui.window()->contentItem(), "QQuickItem");
+    const auto row = std::ranges::find_if(items, [&title](const QQuickItem* item) {
+        return item->property("isDivider").toBool() && item->property("title").toString() == title;
+    });
+    REQUIRE(row != items.end());
+    const QPointF at = (*row)->mapToScene(QPointF((*row)->width() * 0.6, (*row)->height() / 2));
     // From elsewhere, or a scene after one with the pointer here sees no move.
     QTest::mouseMove(ui.window(), QPoint(ui.window()->width() / 2, ui.window()->height() - 4));
     QTest::mouseMove(ui.window(), at.toPoint());
