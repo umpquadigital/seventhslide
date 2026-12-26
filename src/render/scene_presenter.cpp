@@ -431,9 +431,8 @@ public:
             QImage picture(surface.size, QImage::Format_ARGB32_Premultiplied);
             picture.fill(Qt::transparent);
             QPainter painter(&picture);
-            painter.setRenderHint(QPainter::Antialiasing, true);
-            painter.setRenderHint(QPainter::TextAntialiasing, true);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing
+                                   | QPainter::SmoothPixmapTransform);
             const CanvasFit fit = fit_canvas(was.current->canvas_width, was.current->canvas_height,
                                              surface.size.width(), surface.size.height());
             paint_layer_content(painter, now, fit,
