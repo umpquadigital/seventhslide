@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/freeform/document.hpp>
@@ -15,6 +16,7 @@
 #include <string>
 #include <utility>
 
+using Catch::Approx;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::ZOrderOp;
 using seventhslide::geom::k_reference_canvas;
@@ -172,6 +174,30 @@ TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
     REQUIRE(again.selected_item()->object.x == 10);
     REQUIRE(again.selected_item()->object.w == 300);
     REQUIRE_FALSE(again.dirty());
+}
+
+TEST_CASE("theme editor: a design kept on another canvas opens as its output paints it",
+          "[theme][editor][canvas]")
+{
+    const nlohmann::json elements = default_elements().to_json();
+    Editor ed;
+    ed.load_theme({{"elements", elements}, {"verse_gap", 30}}, {}, {}, {1280, 720},
+                  ElementContext::Song);
+    CHECK(ed.set().canvas == seventhslide::geom::CanvasSize{1280, 720});
+    const auto* lyrics = ed.find("te_lyrics");
+    REQUIRE(lyrics != nullptr);
+    CHECK(lyrics->object.x == Approx(320.0 * 2 / 3));
+    CHECK(lyrics->object.w == Approx(1280.0 * 2 / 3));
+    CHECK(lyrics->object.font_size == 32);
+    CHECK(ed.design().style["verse_gap"] == 20);
+    CHECK_FALSE(ed.dirty());
+
+    // On its own canvas the gap stays as stored, and none is made up.
+    ed.load_theme({{"elements", elements}, {"verse_gap", 30.4}}, {}, {}, k_reference_canvas,
+                  ElementContext::Song);
+    CHECK(ed.design().style["verse_gap"] == 30.4);
+    ed.load_theme({{"elements", elements}}, {}, {}, {1280, 720}, ElementContext::Song);
+    CHECK_FALSE(ed.design().style.contains("verse_gap"));
 }
 
 TEST_CASE("theme editor clamps fields", "[theme][editor]")

@@ -3,6 +3,7 @@
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/tokens.hpp"
 #include "seventhslide/geom/shape_path.hpp"
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/theme/element_properties.hpp"
 
@@ -40,12 +41,15 @@ void Editor::load_theme(nlohmann::json style, std::string name, std::vector<std:
     Design design;
     design.elements.canvas = canvas.valid() ? canvas : geom::k_reference_canvas;
     if (first && has_elements(style)) {
+        design.elements = ElementSet::from_json(element_model(style));
         // The model is kept on the output's canvas, so this moves nothing;
         // one on another canvas is shown as the output paints it.
-        if (canvas.valid()) {
-            fit_elements_to_canvas(style, canvas);
+        int gap = seventhslide::json::int_or(style, "verse_gap", 0);
+        const bool moved = fit_element_set(design.elements, gap, canvas);
+        if (auto* stored = seventhslide::json::member(style, "verse_gap");
+            moved && stored != nullptr && stored->is_number()) {
+            *stored = gap;
         }
-        design.elements = ElementSet::from_json(style.at(std::string(k_elements_key)));
         for (const auto ctx : k_element_contexts) {
             sort_list(design.elements.at(ctx));
         }

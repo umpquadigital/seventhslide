@@ -302,7 +302,7 @@ struct ElementSet {
     /// The canvas every element below is laid out on: the output's own, the
     /// set carried over once when that changes (``resize_elements``). An
     /// output paints a set on another canvas mapped onto its own all the same
-    /// (``fit_elements_to_canvas``).
+    /// (``fit_element_set``).
     geom::CanvasSize canvas = geom::k_reference_canvas;
     std::vector<Element> song;
     std::vector<Element> bible;
@@ -355,18 +355,15 @@ void from_json(const nlohmann::json& j, Element& v);
 void map_element(Element& el, const geom::CanvasMapping& mapping);
 
 /**
- * Lay ``style``'s element model out on ``canvas`` as paint does.
+ * Lay ``set`` out on ``canvas`` as paint does.
  *
  * A model is kept on its output's canvas (``resize_elements`` when the output
  * changes); one that is on another all the same is mapped here onto the
  * canvas that paints it (``geom::CanvasMapping::stretch``), together with the
- * theme's ``verse_gap``, and restamped. Calling it again for the same canvas
- * does nothing. Stored JSON is updated in place, so keys the C++ model does
- * not know are kept.
- *
- * A style with no element model is given the stock design for ``canvas``.
+ * theme's ``verse_gap``, and restamped. False, and nothing moved, when it is
+ * on ``canvas`` already or that is not a usable size.
  */
-void fit_elements_to_canvas(nlohmann::json& style, geom::CanvasSize canvas);
+bool fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas);
 
 /**
  * Declare that ``style``'s elements are laid out on ``canvas`` without moving

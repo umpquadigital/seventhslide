@@ -22,21 +22,6 @@ namespace {
     return static_cast<int>(std::lround(v));
 }
 
-void fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
-{
-    if (!canvas.valid() || set.canvas == canvas) {
-        return;
-    }
-    const auto mapping = geom::CanvasMapping::stretch(set.canvas, canvas);
-    for (const auto ctx : k_element_contexts) {
-        for (auto& el : set.at(ctx)) {
-            map_element(el, mapping);
-        }
-    }
-    verse_gap = mapping.pixels(verse_gap);
-    set.canvas = canvas;
-}
-
 /// ``o`` as a body box: its words' rectangle in whole pixels (the element's
 /// less its margins), its type, its opacity, its frame and its effects.
 [[nodiscard]] canvas::TextBox text_box_of(const freeform::Object& o)
