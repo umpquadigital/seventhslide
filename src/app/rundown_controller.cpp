@@ -78,7 +78,6 @@ std::vector<RundownRow> row_of(std::string_view item_type, std::optional<nlohman
     return {{std::string(item_type), std::move(*data)}};
 }
 
-/// A row of ``item_type`` for each of ``items``.
 std::vector<RundownRow> rows_of(std::string_view item_type, std::vector<nlohmann::json> items)
 {
     std::vector<RundownRow> rows;

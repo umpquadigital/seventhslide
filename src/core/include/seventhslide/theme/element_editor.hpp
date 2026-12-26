@@ -34,7 +34,6 @@ struct Design {
     [[nodiscard]] bool operator==(const Design&) const = default;
 };
 
-/// The elements of ``ctx`` in ``design``.
 [[nodiscard]] std::vector<Element>* context_elements(Design& design,
                                                      const ElementContext& ctx) noexcept;
 /// The counter ``design``'s element ids come from.

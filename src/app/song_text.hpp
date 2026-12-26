@@ -58,7 +58,7 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString verseDisplayName(const QString& label);
     /// Where the type ``label`` names sits in ``verseTypes``; 0 (Verse) for none.
     Q_INVOKABLE [[nodiscard]] static int verseTypeIndex(const QString& label);
-    /// That type's name.
+    /// That type's name; ``Verse`` for none.
     Q_INVOKABLE [[nodiscard]] static QString verseTypeName(const QString& label);
     /// ``label``'s verse number, 1..99.
     Q_INVOKABLE [[nodiscard]] static int verseNumber(const QString& label);

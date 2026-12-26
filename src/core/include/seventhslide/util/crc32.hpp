@@ -21,7 +21,6 @@ private:
     std::uint32_t state_ = 0xFFFFFFFFu;
 };
 
-/// The CRC-32 of ``bytes``.
 [[nodiscard]] std::uint32_t crc32(std::string_view bytes) noexcept;
 
 }  // namespace seventhslide::util

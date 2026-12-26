@@ -134,7 +134,6 @@ struct BibleRef {
     std::optional<int> verse_end;
 };
 
-/// One verse of a passage.
 struct PassageVerse {
     int verse_num = 0;
     std::string text;

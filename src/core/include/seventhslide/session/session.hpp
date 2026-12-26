@@ -125,7 +125,6 @@ public:
     /// stack are passed over. This computer's choice (library::ConsoleStore),
     /// so a stack the library adds later has none until it is given one.
     void set_preview_stacks(const std::set<std::string, std::less<>>& stack_ids);
-    /// The ids of the stacks with a Preview.
     [[nodiscard]] std::set<std::string, std::less<>> preview_stack_ids() const;
 
     [[nodiscard]] std::string focused_stack_id() const;

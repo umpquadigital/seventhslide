@@ -55,7 +55,6 @@ struct PlanEntry {
     bool holds_forever = false;
 };
 
-/// ``entry`` is due at ``now``.
 [[nodiscard]] bool is_due(const PlanEntry& entry, Instant now) noexcept;
 
 /// What one stack is doing.

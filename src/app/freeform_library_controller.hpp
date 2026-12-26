@@ -139,7 +139,6 @@ protected:
                        const std::vector<std::int64_t>& ids) override;
 
 private:
-    /// The uids of every item.
     [[nodiscard]] std::set<std::string> item_uids();
 
     OpenLibrary& library_;

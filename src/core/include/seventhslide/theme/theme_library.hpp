@@ -171,7 +171,6 @@ void prune_unused_theme_assets(const model::ThemeEntry& theme,
                                const std::filesystem::path& media_dir,
                                std::string_view slot = {});
 
-/// Delete all owned files for a theme id (on theme delete).
 void delete_theme_owned_files(std::string_view theme_id, const std::filesystem::path& media_dir);
 
 /// A background a theme still shares with another theme, waiting for its own

@@ -158,7 +158,6 @@ public:
 signals:
     /// A Bible came or went, or its row changed.
     void biblesChanged();
-    /// The Bible browse selection moved.
     void bibleBrowseChanged();
     /// See entry_error.hpp.
     void errorOccurred(const QString& message);

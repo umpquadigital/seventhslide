@@ -72,7 +72,6 @@ struct SignageProgram {
     std::vector<SignageEntry> entries;
 };
 
-/// Whether stack ``stack_id`` of ``program`` loops.
 [[nodiscard]] bool stack_loops(const SignageProgram& program, std::string_view stack_id);
 
 /// ``SignageProgram::stack_loops`` from its JSON: an object of booleans by

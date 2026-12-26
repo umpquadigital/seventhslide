@@ -53,9 +53,7 @@ public:
 signals:
     /// ``frame()`` is a new picture.
     void frameChanged();
-    /// ``problem()`` changed.
     void problemChanged();
-    /// ``lost()`` changed.
     void lostChanged();
 };
 

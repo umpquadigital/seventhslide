@@ -84,7 +84,6 @@ signals:
     void finished(seventhslide::app::SignedReleaseFetch::Outcome outcome, const QString& detail);
 
 private:
-    /// Fetch ``url`` into ``into``, then do ``then``.
     void fetch(const QUrl& url, std::string& into, void (SignedReleaseFetch::*then)());
     void fetch_sums();
     void check();
