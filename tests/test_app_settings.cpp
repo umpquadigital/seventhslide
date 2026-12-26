@@ -12,12 +12,11 @@ using seventhslide::model::normalize_theme_priority;
 
 TEST_CASE("AppSettings round-trip and settings map", "[model]")
 {
-    AppSettings s;
-    s.organization_name = "Grace Seventh-day Adventist Church";
-    s.ccli_licence_number = "12345";
-    s.theme_priority = normalize_theme_priority({"global", "content", "service"});
-    s.blank_backgrounds = true;
-    s.autoplay_videos = false;
+    const AppSettings s{.organization_name = "Grace Seventh-day Adventist Church",
+                        .ccli_licence_number = "12345",
+                        .theme_priority = normalize_theme_priority({"global", "content", "service"}),
+                        .blank_backgrounds = true,
+                        .autoplay_videos = false};
 
     const auto j = s.to_json();
     REQUIRE(j["organization_name"] == "Grace Seventh-day Adventist Church");
@@ -69,11 +68,8 @@ TEST_CASE("normalize_remote_port clamps to the usable range", "[model]")
 
 TEST_CASE("MachineSettings round-trip and normalize a stored remote port", "[model]")
 {
-    MachineSettings s;
-    s.remote_enabled = true;
-    s.web_remote_enabled = false;
-    s.remote_pin = "4321";
-    s.remote_port = 9100;
+    const MachineSettings s{
+        .remote_enabled = true, .web_remote_enabled = false, .remote_pin = "4321", .remote_port = 9100};
     const auto j = s.to_json();
     REQUIRE(j["remote_enabled"] == true);
     REQUIRE(j["web_remote_enabled"] == false);
@@ -101,8 +97,7 @@ TEST_CASE("MachineSettings keep the take's Fade length, half a second until set"
     CHECK(MachineSettings{}.take_fade_ms == 500);
     // Never set: the default.
     CHECK(MachineSettings::from_json(nlohmann::json::object()).take_fade_ms == 500);
-    MachineSettings s;
-    s.take_fade_ms = 1200;
+    const MachineSettings s{.take_fade_ms = 1200};
     CHECK(MachineSettings::from_json(s.to_json()) == s);
     // Out of range, the nearest end of it.
     CHECK(MachineSettings::from_json(nlohmann::json{{"take_fade_ms", 0}}).take_fade_ms
@@ -126,8 +121,7 @@ TEST_CASE("MachineSettings keep the NDI transport, Automatic unless picked", "[m
         {NdiTransport::SingleTcp, "tcp"},
     };
     for (const auto& [transport, key] : kept) {
-        MachineSettings s;
-        s.ndi_transport = transport;
+        const MachineSettings s{.ndi_transport = transport};
         const auto j = s.to_json();
         REQUIRE(j["ndi_transport"] == key);
         REQUIRE(MachineSettings::from_json(j) == s);
@@ -153,9 +147,8 @@ TEST_CASE("MachineSettings keep where Listen plays, the system's default until p
     CHECK(MachineSettings{}.to_json()["listen_off"] == false);
 
     // Turned off, the device chosen is kept for when it is turned back on.
-    MachineSettings s;
-    s.listen_device = "alsa_output.usb-Focusrite_Scarlett_2i2-00.analog-stereo";
-    s.listen_off = true;
+    const MachineSettings s{.listen_device = "alsa_output.usb-Focusrite_Scarlett_2i2-00.analog-stereo",
+                            .listen_off = true};
     const auto j = s.to_json();
     CHECK(j["listen_device"] == s.listen_device);
     CHECK(j["listen_off"] == true);
@@ -172,8 +165,7 @@ TEST_CASE("Library and machine settings keep to their own keys", "[model]")
 {
     // A library's settings never carry the remote's, and the remote's never
     // carry a library's.
-    AppSettings library;
-    library.organization_name = "Grace Church";
+    const AppSettings library{.organization_name = "Grace Church"};
     const auto library_json = library.to_json();
     for (const auto key : {seventhslide::model::k_setting_remote_enabled,
                            seventhslide::model::k_setting_web_remote_enabled,
@@ -182,8 +174,7 @@ TEST_CASE("Library and machine settings keep to their own keys", "[model]")
         INFO(key);
         REQUIRE_FALSE(library_json.contains(key));
     }
-    MachineSettings machine;
-    machine.remote_pin = "2468";
+    const MachineSettings machine{.remote_pin = "2468"};
     REQUIRE_FALSE(machine.to_json().contains("organization_name"));
 }
 
