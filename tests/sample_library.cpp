@@ -118,11 +118,14 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     // The Browser tab: a folder and two pages.
     auto* web = facade.webLibrary();
     (void)web->createFolder(QStringLiteral("Announcements"));
-    for (const auto& [name, url] : {std::pair{"Countdown", "https://example.com/countdown"},
-                                    std::pair{"Welcome slides", "https://example.com/welcome"}}) {
-        (void)web->savePage(-1, {{QStringLiteral("name"), QString::fromUtf8(name)},
-                                 {QStringLiteral("url"), QString::fromUtf8(url)}});
-    }
+    const auto save_page = [web](const char* name, const char* url) {
+        const auto saved = web->savePage(-1, {{QStringLiteral("name"), QString::fromUtf8(name)},
+                                              {QStringLiteral("url"), QString::fromUtf8(url)}});
+        REQUIRE(saved.contains(QStringLiteral("id")));
+        return saved.value(QStringLiteral("id")).toLongLong();
+    };
+    lib.web_page = save_page("Countdown", "https://example.com/countdown");
+    (void)save_page("Welcome slides", "https://example.com/welcome");
 
     auto* freeform = facade.freeformLibrary();
     lib.freeform = freeform->createFreeform(QStringLiteral("Welcome"));

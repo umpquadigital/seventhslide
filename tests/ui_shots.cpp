@@ -40,6 +40,7 @@
 #include "schedule_controller.hpp"
 #include "signed_release.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
@@ -118,8 +119,8 @@ using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
-using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::SessionFacade;
+using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 
 namespace {
@@ -1159,13 +1160,9 @@ std::vector<Scene> main_window_scenes()
                      seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "Tone.wav", 60.0);
                      facade.refresh_library();
                      auto& mixer = *facade.library_show().mixer();
-                     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
-                                 .isEmpty());
-                     const auto lobby = facade.library_show().session().stack_defs().back().id;
-                     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QString::fromStdString(lobby), -18.0)
-                                 .isEmpty());
-                     REQUIRE(mixer.setMuted(QStringLiteral("stack"), QString::fromStdString(lobby), true)
-                                 .isEmpty());
+                     const QString lobby = new_stack(facade, "Lobby", "info");
+                     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), lobby, -18.0).isEmpty());
+                     REQUIRE(mixer.setMuted(QStringLiteral("stack"), lobby, true).isEmpty());
                      REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("Tone.wav")));
                      REQUIRE(QTest::qWaitFor(
                          [&] {
@@ -1338,37 +1335,20 @@ std::vector<Scene> main_window_scenes()
     // The tab strip's second page, Browser and Live, behind the arrow after Audio.
     s.push_back({"main_browser", library_tab(6)});
     // A page's dialog, editing the first.
-    s.push_back({"main_browser_page", [](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"main_browser_page", [](F& facade, OperatorUi& ui, const L& lib) {
                      set(component(ui, "LibraryPanel"), "tabIndex", 6);
                      Shooter::settle(*ui.window());
                      QObject* browser = seventhslide::test::browser_of(ui.window(), "isWeb");
                      QObject* dialog = OperatorUi::component_under(browser, "WebPageDialog");
                      REQUIRE(dialog != nullptr);
-                     auto* pages = facade.webLibrary()->browser();
-                     qint64 id = -1;
-                     for (int r = 0; r < pages->rowCount() && id < 0; ++r) {
-                         if (pages->data(pages->index(r), MediaBrowserModel::KindRole).toString()
-                             == QStringLiteral("file")) {
-                             id = pages->data(pages->index(r), MediaBrowserModel::IdRole).toLongLong();
-                         }
-                     }
-                     call(dialog, "openFor", facade.webLibrary()->page(id));
+                     call(dialog, "openFor", facade.webLibrary()->page(lib.web_page));
                  }});
     // A page live: the Controller shows it, with Reload.
-    s.push_back({"main_browser_live", [](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"main_browser_live", [](F& facade, OperatorUi& ui, const L& lib) {
                      set(component(ui, "LibraryPanel"), "tabIndex", 6);
                      facade.set_web_renderer_factory(
                          [] { return std::make_unique<ShotWebPage>(); });
-                     auto* pages = facade.webLibrary()->browser();
-                     for (int r = 0; r < pages->rowCount(); ++r) {
-                         if (pages->data(pages->index(r), MediaBrowserModel::KindRole).toString()
-                             == QStringLiteral("file")) {
-                             REQUIRE(facade.library_show().live()->playWebPage(
-                                 pages->data(pages->index(r), MediaBrowserModel::IdRole)
-                                     .toLongLong()));
-                             break;
-                         }
-                     }
+                     REQUIRE(facade.library_show().live()->playWebPage(lib.web_page));
                  }});
     // The pages' thumbnails, as icons.
     s.push_back({"main_browser_icons", [](F& facade, OperatorUi& ui, const L&) {
@@ -2455,10 +2435,7 @@ std::vector<Scene> settings_scenes()
     // Rows opened in place: a stack with what it receives and a Preview, and
     // a Bible.
     s.push_back({"settings_stacks_open", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower Thirds"),
-                                                       QStringLiteral("titles")).isEmpty());
-                     const QString id = facade.library_show().stacks()->stacks().back().toMap()
-                                            .value(QStringLiteral("id")).toString();
+                     const QString id = new_stack(facade, "Lower Thirds", "titles");
                      REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), id)
                                  .isEmpty());
                      REQUIRE(facade.library_show().stacks()->setStackPreview(id, true).isEmpty());
@@ -2531,10 +2508,7 @@ std::vector<Scene> settings_scenes()
 
     // A stack's icon picker, open: the stacks' glyphs.
     s.push_back({"settings_stacks_icons", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower Thirds"),
-                                                       QStringLiteral("titles")).isEmpty());
-                     const QString id = facade.library_show().stacks()->stacks().back().toMap()
-                                            .value(QStringLiteral("id")).toString();
+                     const QString id = new_stack(facade, "Lower Thirds", "titles");
                      QObject* dialog = open_settings(ui, "stacks");
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"),
                          "selectedStackId", id);
@@ -3690,10 +3664,9 @@ std::vector<Scene> section_scenes()
     // Actions on a divider, a song and a picture, the song selected.
     const auto add_actions = [](F& facade, OperatorUi& ui, const L& lib) {
         auto& show = facade.library_show();
-        REQUIRE(show.stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("audio")).isEmpty());
-        const seventhslide::model::ClearAction clear_audio{show.session().stack_defs().back().id};
-        REQUIRE(show.stacks()->setStackTypeDefault(QStringLiteral("audio"),
-                                                   QString::fromStdString(clear_audio.stack_id)).isEmpty());
+        const QString audio = new_stack(facade, "Audio", "audio");
+        const seventhslide::model::ClearAction clear_audio{audio.toStdString()};
+        REQUIRE(show.stacks()->setStackTypeDefault(QStringLiteral("audio"), audio).isEmpty());
         add_sections(facade, ui, lib);
         const auto& items = show.session().service_items();
         const auto song = *std::ranges::find(items, "song", &seventhslide::model::ServiceItem::item_type)->item_id;
