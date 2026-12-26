@@ -23,7 +23,6 @@
 #include "output_list_model.hpp"
 #include "profile_controller.hpp"
 #include "service_item_model.hpp"
-#include "service_list_model.hpp"
 #include "service_thumbs.hpp"
 #include "stack_controller.hpp"
 #include "facade_all.hpp"

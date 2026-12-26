@@ -4,7 +4,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "service_list_model.hpp"
 #include "memory_rundown_rows.hpp"
 #include "row_signals.hpp"
 #include "session_facade_fixture.hpp"
@@ -19,10 +18,7 @@
 #include <QAbstractItemModel>
 #include <QList>
 #include <QSignalSpy>
-#include <QSet>
 #include <QString>
-#include <QStringList>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <iterator>
@@ -467,23 +463,4 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     REQUIRE(number(2) == 2);
     REQUIRE(number(3) == 0);  // divider
     REQUIRE(number(4) == 3);  // numbering continues across the divider
-}
-
-TEST_CASE("Service list snapshots carry every role by its QML name", "[app][services]")
-{
-    MemoryFacade facade;
-    const auto sid = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(sid >= 0);
-    REQUIRE(facade.library()->updateService(sid, {{QStringLiteral("tags"), QStringList{QStringLiteral("Advent")}}}).isEmpty());
-
-    const auto services = facade.library()->services()->snapshot();
-    REQUIRE(services.size() == 1);
-    const auto s = services.front().toMap();
-    CHECK(QSet<QString>(s.keyBegin(), s.keyEnd())
-          == QSet<QString>{QStringLiteral("serviceId"), QStringLiteral("name"), QStringLiteral("isOpen"),
-                           QStringLiteral("tags"), QStringLiteral("createdAt"),
-                           QStringLiteral("serviceAt")});
-    CHECK(s.value(QStringLiteral("name")).toString() == QStringLiteral("Sunday"));
-    CHECK(s.value(QStringLiteral("tags")).toStringList() == QStringList{QStringLiteral("Advent")});
-    CHECK(s.value(QStringLiteral("isOpen")).typeId() == QMetaType::Bool);
 }

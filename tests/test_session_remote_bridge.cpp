@@ -1626,7 +1626,7 @@ TEST_CASE("Bridge: service.close leaves no service open, and refuses when none i
           "[app][remote][bridge][other-clients]")
 {
     SampleFixture fx;
-    const auto services_before = fx.facade.library()->services()->rowCount();
+    const auto services_before = fx.facade.library()->services()->services().size();
     REQUIRE(fx.facade.library_show().rundown()->serviceId() >= 0);
     REQUIRE_FALSE(fx.items().empty());
     // Its first item live.
@@ -1642,7 +1642,7 @@ TEST_CASE("Bridge: service.close leaves no service open, and refuses when none i
     // What was live is cleared, as opening another service clears it.
     CHECK_FALSE(fx.holds_anything());
     // Closed, not deleted: the service is still in the library, to open again.
-    CHECK(fx.facade.library()->services()->rowCount() == services_before);
+    CHECK(fx.facade.library()->services()->services().size() == services_before);
 
     CHECK(fx.bridge.refused(Command::ServiceClose) == refusal::no_service_open());
     REQUIRE(fx.run(Command::ServiceOpen, {{"service", fx.uids.other_service}}));

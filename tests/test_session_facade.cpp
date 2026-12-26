@@ -1381,7 +1381,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
         unattached(facade);
         // Nothing of it is still listed.
         CHECK(facade.library()->songs()->rowCount() == 0);
-        CHECK(facade.library()->services()->rowCount() == 0);
+        CHECK(facade.library()->services()->services().empty());
     }
 }
 

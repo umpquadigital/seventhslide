@@ -39,11 +39,9 @@ namespace {
 
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
-using seventhslide::app::ServiceListModel;
 using seventhslide::app::SongListModel;
 using seventhslide::test::cell;
 using seventhslide::test::role_values;
-using seventhslide::test::row_with;
 using seventhslide::test::RowSignals;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_for_reply;
@@ -394,11 +392,11 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
     {
         (void)library.createService(QStringLiteral("Easter"));
         library.refresh_services();
-        REQUIRE(library.services()->rowCount() == 1);
+        REQUIRE(library.services()->services().size() == 1);
         library.detach();
         REQUIRE_FALSE(library.attached());
         library.refresh_services();
-        CHECK(library.services()->rowCount() == 0);
+        CHECK(library.services()->services().empty());
     }
 }
 
@@ -419,9 +417,8 @@ TEST_CASE("The rundown opens a service and names the one open", "[app][library][
         REQUIRE(facade.library_show().session().service_id() == svc);
         CHECK(rundown.name() == QStringLiteral("Easter"));
         CHECK(live.count() == 1);
-        // The library's list of services marks it as the one open.
-        const auto* services = library.services();
-        CHECK(cell(*services, 0, ServiceListModel::IsOpenRole).toBool());
+        // The library's list of services has it as the one open.
+        CHECK(library.services()->open_service_id() == svc);
     }
 
     SECTION("the open service's name is announced whenever it changes, and only then")
@@ -1371,19 +1368,20 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
     MemoryFacade facade;
     auto* library = facade.library();
     auto* list = library->services();
-    const auto role = [list](qint64 id, int r) {
-        return row_with(*list, ServiceListModel::ServiceIdRole, id).data(r);
+    // What the list holds of the one service there is.
+    const auto listed = [list] {
+        REQUIRE(list->services().size() == 1);
+        return list->services().front();
     };
 
     const auto sid = library->createService(QStringLiteral("Worship"));
     REQUIRE(sid > 0);
     REQUIRE(facade.library_show().rundown()->serviceId() == sid);
-    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString()
-          == role(sid, ServiceListModel::CreatedAtRole).toString());
+    CHECK(listed().id == sid);
+    CHECK(listed().service_at == listed().created_at);
 
     REQUIRE(library->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Worship AM")}}).isEmpty());
-    CHECK(role(sid, ServiceListModel::NameRole).toString()
-          == QStringLiteral("Worship AM"));
+    CHECK(listed().name == "Worship AM");
 
     REQUIRE(library
                 ->updateService(sid, {{QStringLiteral("tags"),
@@ -1391,19 +1389,17 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
                                                    QStringLiteral(" communion "),
                                                    QStringLiteral("Youth")}}})
                 .isEmpty());
-    CHECK(role(sid, ServiceListModel::TagsRole).toStringList()
-          == QStringList({QStringLiteral("Communion"), QStringLiteral("Youth")}));
+    CHECK(listed().tags == std::vector<std::string>{"Communion", "Youth"});
 
     REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("2026-08-17T09:30:00")}}).isEmpty());
-    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString()
-          == QStringLiteral("2026-08-17T09:30:00"));
+    CHECK(listed().service_at == "2026-08-17T09:30:00");
     REQUIRE_FALSE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("nope")}}).isEmpty());
     REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QString()}}).isEmpty());
-    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString().isEmpty());
+    CHECK(listed().service_at.empty());
 
     REQUIRE(library->deleteService(sid).isEmpty());
     CHECK(facade.library_show().rundown()->serviceId() < 0);
-    CHECK(list->rowCount() == 0);
+    CHECK(list->services().empty());
     CHECK(library->deleteService(sid) == refusal::service_gone());
 }
 
