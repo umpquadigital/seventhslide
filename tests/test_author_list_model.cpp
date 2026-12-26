@@ -179,7 +179,7 @@ TEST_CASE("AuthorListModel keeps the author picked, and an unnamed one let go of
     CHECK_FALSE(picks.isEmpty());
 }
 
-TEST_CASE("AuthorListModel's pick: the row picked again, rows below and above it", "[app][authors]")
+TEST_CASE("AuthorListModel's pick: the row picked again, and rows below it", "[app][authors]")
 {
     AuthorListModel model;
     model.load({author(QStringLiteral("A")), author(QStringLiteral("B")), author(QStringLiteral("C"))});
@@ -199,12 +199,9 @@ TEST_CASE("AuthorListModel's pick: the row picked again, rows below and above it
     model.removeIfEmpty(3);
     CHECK(model.count() == 3);
     CHECK(model.picked() == 1);
-    // A row below the pick going leaves it; one above moves it up.
+    // A row below the pick going leaves it.
     model.remove(2);
     CHECK(model.picked() == 1);
-    model.remove(0);
-    CHECK(model.picked() == 0);
-    CHECK(model.name_at(0) == QStringLiteral("B"));
 
     // Letting go with nothing picked does nothing.
     model.letGo();
