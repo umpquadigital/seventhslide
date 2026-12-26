@@ -1,17 +1,17 @@
-#include "seventhslide/devsupport/flat_style.hpp"
+#include "flat_style.hpp"
 
-#include "seventhslide/canvas/object_list.hpp"
-#include "seventhslide/freeform/document.hpp"
-#include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/json/read.hpp"
-#include "seventhslide/layout/overlays.hpp"
-#include "seventhslide/theme/theme_library.hpp"
+#include <seventhslide/canvas/object_list.hpp>
+#include <seventhslide/freeform/document.hpp>
+#include <seventhslide/geom/canvas.hpp>
+#include <seventhslide/json/read.hpp>
+#include <seventhslide/layout/overlays.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace seventhslide::devsupport {
+namespace seventhslide::test {
 namespace {
 
 using seventhslide::json::bool_or;
@@ -160,4 +160,4 @@ void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style)
     }
 }
 
-}  // namespace seventhslide::devsupport
+}  // namespace seventhslide::test

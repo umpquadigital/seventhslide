@@ -21,7 +21,6 @@ src/
   signage/     seventhslide --signage
   app/         the Qt application: SessionFacade, controllers, list models
   ui/          the operator UI (QML)
-  devsupport/  code shared by the tests; never linked into the app
 tests/         Catch2 tests; tests/remote_web holds the browser tests
 fixtures/      test inputs and golden outputs
 tools/         CI checks and release scripts
@@ -52,8 +51,6 @@ lower tiers; modules in the same tier don't include each other.
 12. `scene`
 13. `session`
 14. `signage`
-
-Core must not depend on `src/devsupport`.
 
 ### The session
 

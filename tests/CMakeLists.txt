@@ -81,6 +81,12 @@ target_link_libraries(seventhslide_fault_store
     PUBLIC SeventhSlide::link SeventhSlide::core
     PRIVATE seventhslide_warnings)
 
+# The flat style keys tests and fixtures describe looks with (flat_style.hpp).
+add_library(seventhslide_flat_style STATIC flat_style.cpp)
+target_link_libraries(seventhslide_flat_style
+    PUBLIC SeventhSlide::core
+    PRIVATE seventhslide_warnings)
+
 # The program seventhslide_tests_<name>: test_main.cpp, its watchdog
 # (shutdown_watchdog.hpp), and the files after
 # SOURCES, linking the libraries after LIBS. APP: it has the app (applib, and
@@ -131,7 +137,7 @@ endfunction()
 
 # util, model, parse, layout, canvas, freeform, theme, db, build, scene, session
 # and signage.
-seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
+seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
         test_advance_clock.cpp
         test_api_token_store.cpp
         test_app_settings.cpp
@@ -249,7 +255,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
 # render, audio and stream: painters, outputs, sinks, players. The stream
 # tests' receiver reads through FFmpeg, as OBS would.
 seventhslide_add_tests(media
-    LIBS SeventhSlide::render SeventhSlide::audio SeventhSlide::stream SeventhSlide::devsupport
+    LIBS SeventhSlide::render SeventhSlide::audio SeventhSlide::stream seventhslide_flat_style
          SeventhSlide::ffmpeg
     SOURCES
         test_audio_engine.cpp
@@ -297,7 +303,7 @@ endif()
 # outputs' destinations and inputs. test_qr_code.cpp reads the vendored
 # encoder directly; the SRT tests' receiver reads through FFmpeg.
 seventhslide_add_tests(app APP
-    LIBS SeventhSlide::devsupport SeventhSlide::ffmpeg seventhslide_qrcodegen
+    LIBS seventhslide_flat_style SeventhSlide::ffmpeg seventhslide_qrcodegen
     SOURCES
         test_app_list_models.cpp
         test_app_updater.cpp
@@ -407,7 +413,7 @@ target_compile_definitions(seventhslide_tests_remote
 # The app's side of the remote (its bridge, its controller, the show's
 # events), and the library the browser tests run against
 # (remote_web_fixture.cpp).
-seventhslide_add_tests(remote_app APP LIBS SeventhSlide::devsupport SOURCES
+seventhslide_add_tests(remote_app APP LIBS seventhslide_flat_style SOURCES
         remote_web_fixture.cpp
         test_remote_controller.cpp
         test_session_remote_bridge.cpp
@@ -486,7 +492,7 @@ target_compile_definitions(seventhslide_tests_sync
 # The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML
     LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server seventhslide_fault_store
-         SeventhSlide::devsupport Qt6::Network
+         seventhslide_flat_style Qt6::Network
     SOURCES
         test_already_running.cpp
         test_chord_labels_js.cpp
@@ -544,7 +550,7 @@ seventhslide_add_tests(syncapp QML SOURCES test_sync_app.cpp)
 
 # Run by hand: the benchmarks ("[.bench]", "[.startup]") and the screenshots
 # ("[.shots]").
-seventhslide_add_tests(dev QML DEV LIBS SeventhSlide::devsupport Qt6::Svg SOURCES
+seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style Qt6::Svg SOURCES
         bench_hot_paths.cpp
         bench_present.cpp
         bench_presenter_view.cpp

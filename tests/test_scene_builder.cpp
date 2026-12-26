@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/overlays.hpp>

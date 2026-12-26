@@ -2,8 +2,9 @@
 
 // Text-theme fixtures shared by the slide, scene, session and editor tests.
 
+#include "flat_style.hpp"
+
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/theme/element_editor.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
@@ -62,7 +63,7 @@ inline nlohmann::json with_titles(nlohmann::json style,
 inline nlohmann::json style_with_titles(nlohmann::json style,
                                         std::vector<theme::Element> titles)
 {
-    auto set = devsupport::elements_from_flat_style(style);
+    auto set = elements_from_flat_style(style);
     return with_titles(std::move(style), std::move(set), std::move(titles));
 }
 
@@ -75,8 +76,7 @@ inline nlohmann::json flat_style(nlohmann::json style)
         style = nlohmann::json::object();
     }
     if (!theme::has_elements(style)) {
-        style[std::string(theme::k_elements_key)] =
-            devsupport::elements_from_flat_style(style).to_json();
+        style[std::string(theme::k_elements_key)] = elements_from_flat_style(style).to_json();
     }
     return style;
 }
@@ -184,7 +184,7 @@ inline void load_design(theme::Editor& ed, const theme::ElementSet& set)
 /// The design ``flat`` describes, or the stock design when it is empty.
 inline theme::ElementSet design_of(const nlohmann::json& flat = nlohmann::json::object())
 {
-    return devsupport::elements_from_flat_style(flat);
+    return elements_from_flat_style(flat);
 }
 
 /// One of the text themes the look helpers below keep, and its kind.
@@ -194,8 +194,8 @@ struct LookTheme {
 };
 
 /// The text themes the look helpers below keep, one per kind, each holding
-/// its kind's contexts of the one design (as ``devsupport::install_flat_style``
-/// installs them).
+/// its kind's contexts of the one design (as ``install_flat_style`` installs
+/// them).
 inline std::vector<LookTheme> look_themes(model::OutputConfig& oc)
 {
     std::vector<LookTheme> out;
@@ -254,7 +254,7 @@ inline void set_look(model::OutputConfig& oc, const nlohmann::json& flat)
         return;
     }
     if (look_themes(oc).empty()) {
-        devsupport::install_flat_style(oc, flat);
+        install_flat_style(oc, flat);
         return;
     }
     for (const auto& look : look_themes(oc)) {
@@ -269,7 +269,7 @@ inline void set_look(model::OutputConfig& oc, const nlohmann::json& flat)
                           || flat.contains("bible_main_font_size") || flat.contains("show_chords");
         if (!had_elements || body) {
             style[std::string(theme::k_elements_key)] =
-                design_json_for(look.kind, devsupport::elements_from_flat_style(style));
+                design_json_for(look.kind, elements_from_flat_style(style));
         }
     }
     if (!oc.bg_themes.empty()) {

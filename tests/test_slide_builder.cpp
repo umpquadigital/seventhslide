@@ -2,7 +2,6 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -10,6 +9,7 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/util/find.hpp>
 
+#include "flat_style.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -505,7 +505,7 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 1}, {"fluid_slides", true},
                  {"other_lines", {{"color", "#888888"}}}, {"highlight_color", "#ffffff"}};
-    look["elements"] = seventhslide::devsupport::elements_from_flat_style(look).to_json();
+    look["elements"] = seventhslide::test::elements_from_flat_style(look).to_json();
     const OutputConfig oc{.id = "out-main", .name = "Main",
                           .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}}};
 
@@ -546,7 +546,7 @@ TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chi
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 2}, {"title_slide_show_lines", true},
                  {"other_lines", {{"color", "#888888"}}}};
-    auto design = seventhslide::devsupport::elements_from_flat_style(look);
+    auto design = seventhslide::test::elements_from_flat_style(look);
     design.titles.clear();
     look["elements"] = design.to_json();
     const OutputConfig oc{.id = "out-main", .name = "Main",
@@ -584,7 +584,7 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
                  {"active_lines_only", true}, {"fluid_slides", true},
                  {"title_slide_show_lines", true}, {"other_lines", {{"color", "#888888"}}},
                  {"active_line", {{"color", "#ffcc00"}}}};
-    auto design = seventhslide::devsupport::elements_from_flat_style(look);
+    auto design = seventhslide::test::elements_from_flat_style(look);
     design.titles.clear();
     design.song.push_back(seventhslide::theme::make_element(
         seventhslide::freeform::ObjectType::Text, ElementBinding::Upcoming, "te_next", {1920, 1080}));

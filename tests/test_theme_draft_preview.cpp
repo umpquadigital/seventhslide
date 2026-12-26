@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "flat_style.hpp"
 #include "scene_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -15,7 +16,6 @@
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include "theme_test_helpers.hpp"
-#include <seventhslide/devsupport/flat_style.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -92,7 +92,7 @@ using seventhslide::test::element_text;
     const std::vector<std::pair<ElementContext, seventhslide::theme::Element>>& add,
     const std::vector<std::string>& drop = {})
 {
-    auto set = seventhslide::devsupport::elements_from_flat_style(style);
+    auto set = seventhslide::test::elements_from_flat_style(style);
     for (const auto& [ctx, el] : add) {
         th::add_element(set.at(ctx), el);
     }

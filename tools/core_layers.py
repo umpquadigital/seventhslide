@@ -5,9 +5,6 @@ Core is one static library, so a cycle between its modules still builds; this
 is the check that keeps the layering in docs/CODING.md true. A module may
 include its own headers and those of any module in a lower tier. Modules in
 the same tier are independent of each other.
-
-Core must not include src/devsupport either (that library is for tests
-only).
 """
 
 # The `str | None` annotations on macOS's own Python 3.9 too.
@@ -54,9 +51,7 @@ def main() -> int:
                 continue
             dep = m.group(1)
             where = f"{rel}:{n}"
-            if dep == "devsupport":
-                problems.append(f"{where}: core includes devsupport")
-            elif dep not in tier:
+            if dep not in tier:
                 problems.append(f"{where}: '{dep}' has no tier")
             elif tier[dep] >= tier[mod]:
                 problems.append(f"{where}: {mod} includes {dep}/")
