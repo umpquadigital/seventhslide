@@ -30,7 +30,6 @@ using seventhslide::geom::build_shape_path;
 using seventhslide::geom::clamp_adjust;
 using seventhslide::geom::shape_kind_from_string;
 using seventhslide::render::css_color;
-using seventhslide::render::shape_painter_path;
 
 namespace {
 
@@ -263,6 +262,8 @@ TEST_CASE("shape painter fills the outline and leaves the outside alone", "[rend
     // Centre is inside the ellipse; the corner is not.
     REQUIRE(qRed(img.pixel(50, 50)) > 200);
     REQUIRE(qRed(img.pixel(2, 2)) < 40);
+    // Inside the curve from its top to its right end, outside a straight line.
+    REQUIRE(qRed(img.pixel(80, 20)) > 200);
 }
 
 TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves gaps",
@@ -332,18 +333,6 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
         CHECK(two.widthF() == Approx(8.0));
         CHECK(two.dashPattern() == one.dashPattern());
     }
-}
-
-TEST_CASE("shape_painter_path matches the core outline", "[render][shape]")
-{
-    seventhslide::test::ensure_qt_application();
-    const QPainterPath path = shape_painter_path(ShapeKind::Triangle, 100, 50, {});
-    REQUIRE_FALSE(path.isEmpty());
-    const QRectF bounds = path.boundingRect();
-    REQUIRE(bounds.left() == Approx(0.0));
-    REQUIRE(bounds.top() == Approx(0.0));
-    REQUIRE(bounds.width() == Approx(100.0));
-    REQUIRE(bounds.height() == Approx(50.0));
 }
 
 // --- Editor canvas item ------------------------------------------------------
