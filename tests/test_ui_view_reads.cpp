@@ -326,11 +326,12 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     // Paused for what is live: it says so, and how to let it come.
     facade.media()->set_sync_paused(true);
     REQUIRE(wait_until([&] { return visible_text_under(note, QStringLiteral("Paused at 25%")) != nullptr; }, 5000));
-    bool says_paused = false;
-    for (QQuickItem* text : seventhslide::test::visible_items_of(note, "QQuickText")) {
-        says_paused = says_paused || text->property("text").toString().contains(QStringLiteral("Pause during services"));
-    }
-    CHECK(says_paused);
+    const auto says_paused = [&] {
+        return std::ranges::any_of(visible_items_of(note, "QQuickText"), [](const QQuickItem* text) {
+            return text->property("text").toString().contains(QStringLiteral("Pause during services"));
+        });
+    };
+    CHECK(says_paused());
 
     // On no computer connected: it says so, and promises nothing.
     facade.media()->set_arrivals({{"images/a.png", {FileArrival::State::Nowhere, 0, 0}}});
@@ -340,11 +341,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
         },
         5000));
     CHECK(visible_text_under(note, QStringLiteral("Live uses a file that is not on this computer.")) != nullptr);
-    bool still_paused = false;
-    for (QQuickItem* text : seventhslide::test::visible_items_of(note, "QQuickText")) {
-        still_paused = still_paused || text->property("text").toString().contains(QStringLiteral("Pause during services"));
-    }
-    CHECK_FALSE(still_paused);
+    CHECK_FALSE(says_paused());
 
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return notes().empty(); }, 5000));
@@ -420,12 +417,10 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     REQUIRE(families != nullptr);
     const auto texts = visible_items_of(families, "QQuickText");
     const auto heading = [&](const QString& title) {
-        const auto found = std::ranges::find_if(
-            texts, [&](const QQuickItem* text) { return text->property("text").toString() == title; });
-        const auto count = std::ranges::count_if(
-            texts, [&](const QQuickItem* text) { return text->property("text").toString() == title; });
-        CHECK(count == 1);
-        return found == texts.end() ? nullptr : *found;
+        CHECK(std::ranges::count(texts, title, [](const QQuickItem* text) {
+                  return text->property("text").toString();
+              }) == 1);
+        return visible_text_under(families, title);
     };
     const auto* missing_heading = heading(QStringLiteral("Missing"));
     const auto* library_heading = heading(QStringLiteral("In this library"));
@@ -474,11 +469,11 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     // Its glyph says what it is: no line under it saying so again.
     CHECK(visible_text_under(uses, QStringLiteral("Freeform")) == nullptr);
     // A search that leaves it showing does not read the library again.
-    QObject* fonts_state = need_qml_object(dialog, "SettingsFontsState");
-    QSignalSpy reread(fonts_state, SIGNAL(shownUsesChanged()));
-    fonts_state->setProperty("searchText", QStringLiteral("Got"));
+    QObject* state = need_qml_object(dialog, "SettingsFontsState");
+    QSignalSpy reread(state, SIGNAL(shownUsesChanged()));
+    state->setProperty("searchText", QStringLiteral("Got"));
     QTest::qWait(20);
-    fonts_state->setProperty("searchText", QString());
+    state->setProperty("searchText", QString());
     QTest::qWait(20);
     CHECK(reread.isEmpty());
 
@@ -497,7 +492,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     REQUIRE(wait_until([&] { return !facade.slideEdit()->active() && !reread.isEmpty(); }, 5000));
     CHECK(dialog->property("open").toBool());
 
-    QObject* state = need_qml_object(dialog, "SettingsFontsState");
     call(state, "selectFamily", QStringLiteral("Carlito"));
     // A family the library has says nothing of where it is used.
     REQUIRE(wait_until(
@@ -797,12 +791,8 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "bed.wav", "bed.wav");
     facade.refresh_library();
     OperatorUi ui(facade);
-    QQuickItem* bar = nullptr;
-    for (auto* item : seventhslide::test::program_well(ui.window())->findChildren<QQuickItem*>()) {
-        if (seventhslide::test::is_qml_type(item, "ControllerSeekBar")) {
-            bar = item;
-        }
-    }
+    auto* bar = qobject_cast<QQuickItem*>(
+        need_qml_object(seventhslide::test::program_well(ui.window()), "ControllerSeekBar"));
     REQUIRE(bar != nullptr);
     QQuickItem* slider = nullptr;
     for (auto* item : bar->findChildren<QQuickItem*>()) {
@@ -1121,14 +1111,9 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     REQUIRE(general->setProperty("draftTimeText", QStringLiteral("6:15 PM")));
     // A tag typed into the field (found through the items, not as QObject
     // children).
-    QObject* tags = nullptr;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(settings), "QQuickItem")) {
-        if (QByteArray(item->metaObject()->className()).startsWith("TagField_QMLTYPE_"))
-            tags = item;
-    }
-    REQUIRE(tags != nullptr);
-    call(tags, "focusInput");
+    const auto tags = visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "TagField");
+    REQUIRE_FALSE(tags.isEmpty());
+    call(tags.back(), "focusInput");
     type_text(ui.window(), QStringLiteral("Holy Week"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(stored().name == "Good Friday");
@@ -1227,10 +1212,9 @@ namespace {
 /// Themes page; null when it is not.
 QQuickItem* service_audio_of(QQuickItem* settings, const std::string& output_id)
 {
-    for (QQuickItem* item : seventhslide::test::visible_items_of(settings, "QQuickItem")) {
-        if (seventhslide::test::is_qml_type(item, "ServiceAudioSlot")
-            && item->property("outputId").toString().toStdString() == output_id) {
-            return item;
+    for (QQuickItem* slot : visible_qml_items_of(settings, "ServiceAudioSlot")) {
+        if (slot->property("outputId").toString().toStdString() == output_id) {
+            return slot;
         }
     }
     return nullptr;
@@ -1250,12 +1234,7 @@ QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
             return slot != nullptr;
         },
         5000));
-    QQuickItem* tile = nullptr;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(slot, "QQuickItem")) {
-        if (item->objectName() == QStringLiteral("serviceAudioSlot")) {
-            tile = item;
-        }
-    }
+    QQuickItem* tile = visible_named(slot, QStringLiteral("serviceAudioSlot"));
     REQUIRE(tile != nullptr);
     click(window, centre_of(tile));
     auto* dialog = qobject_cast<QQuickItem*>(qml_object(settings, "ServiceAudioDialog"));
@@ -1656,13 +1635,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
     call(browser, "selectFile", QString::fromStdString(filename), false);
     call(browser, "promptRename");
     // Made the first time it is asked for, by the audio browser alone.
-    QObject* dialog = nullptr;
-    for (QObject* o : ui.window()->findChildren<QObject*>()) {
-        if (seventhslide::test::is_qml_type(o, "AudioFileDialog")) {
-            dialog = o;
-        }
-    }
-    REQUIRE(dialog != nullptr);
+    QObject* dialog = need_qml_object(ui.window(), "AudioFileDialog");
     REQUIRE(wait_until(
         [&] {
             return dialog->property("open").toBool()
@@ -2813,8 +2786,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     QObject* settings = ui.find_component("AppSettingsDialog");
     call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
-    QObject* state = qml_object(settings, "SettingsRemoteState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsRemoteState");
     auto* sheet = qobject_cast<QQuickItem*>(settings);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("API tokens")) != nullptr; },
                        5000));
@@ -2875,8 +2847,7 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
         call(settings, "openPage", QStringLiteral("remote"));
     };
     open();
-    QObject* state = qml_object(settings, "SettingsRemoteState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsRemoteState");
     auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
     auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
     REQUIRE(pin_switch != nullptr);
@@ -2919,8 +2890,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     QObject* settings = ui.find_component("AppSettingsDialog");
     call(settings, "openDialog");
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
-    QObject* state = qml_object(settings, "SettingsRemoteState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(settings, "SettingsRemoteState");
     QObject* loader = settings->findChild<QObject*>(QStringLiteral("ApiTokenDialog"));
     REQUIRE(loader != nullptr);
 
@@ -2934,26 +2904,15 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     CHECK(name->property("text").toString().isEmpty());
     CHECK_FALSE(card->property("acceptEnabled").toBool());
     call(name, "focusInput");
-    for (const char c : std::string("Lobby captions")) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Lobby captions"));
     REQUIRE(wait_until([&] { return card->property("acceptEnabled").toBool(); }, 5000));
     CHECK(name->property("text").toString() == QStringLiteral("Lobby captions"));
-    const auto scope_switch = [card](const char* scope) -> QQuickItem* {
-        const QString named = QStringLiteral("tokenScope-") + QLatin1String(scope);
-        for (QQuickItem* item : visible_qml_items_of(card, "ToggleSwitch")) {
-            if (item->objectName() == named) {
-                return item;
-            }
-        }
-        return nullptr;
-    };
-    QQuickItem* library = scope_switch("library");
+    QQuickItem* library = visible_named(card, QStringLiteral("tokenScope-library"));
     REQUIRE(library != nullptr);
     CHECK_FALSE(library->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(library, "toggled"));
     CHECK(library->property("checked").toBool());
-    QQuickItem* setup = scope_switch("setup");
+    QQuickItem* setup = visible_named(card, QStringLiteral("tokenScope-setup"));
     REQUIRE(setup != nullptr);
     CHECK_FALSE(setup->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(setup, "toggled"));
