@@ -36,8 +36,7 @@ class DestinationStore : public PerLibraryStore {
 public:
     explicit DestinationStore(const std::filesystem::path& data_dir);
 
-    /// ``library_id``'s records. A missing, unreadable or damaged file reads
-    /// as none.
+    /// ``library_id``'s records.
     [[nodiscard]] OutputDestinations load(std::string_view library_id) const;
 
     /// Replace the records of every output named in ``outputs`` (an empty array

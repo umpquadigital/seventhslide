@@ -124,11 +124,12 @@ using RichLine = std::vector<TextSpan>;
 /// One tag at the start of ``text`` (which begins with '<').
 struct MarkupTag {
     bool close = false;
-    /// Canonical name: b, i, u, super, size, rise, gap, color or font.
+    /// Canonical name: b, i, u, super, size, rise, gap, color, font or p.
     std::string name;
     /// size / rise / gap value.
     int number = 0;
-    /// color (``#rrggbb``-style, lowercase) or font family.
+    /// color (``#rrggbb``-style, lowercase), font family, or a p tag's
+    /// settings as written (``LineFormat``).
     std::string value;
     /// Bytes the tag occupies in ``text``.
     std::size_t length = 0;

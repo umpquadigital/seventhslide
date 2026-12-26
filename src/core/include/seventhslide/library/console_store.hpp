@@ -4,10 +4,9 @@
 // have a Preview.
 //
 // An operator at the front desk cues on a stack that the one in the booth
-// sends straight live, so this is the computer's choice, not the library's.
-// It lives beside the destinations and the Audio Mixer's levels in the app
-// data dir, is never synced, and a library folder copied to another computer
-// does not bring it along. Stacks are keyed by id, which survives a rename.
+// sends straight live, so this is the computer's choice, not the library's: it
+// is never synced, nor copied with a library. Stacks are keyed by id, which
+// survives a rename.
 //
 // The file is ``console.json`` (``PerLibraryStore``):
 // library id -> ``{"preview_stacks": [ids]}``.
@@ -32,8 +31,7 @@ class ConsoleStore : public PerLibraryStore {
 public:
     explicit ConsoleStore(const std::filesystem::path& data_dir);
 
-    /// The ids of ``library_id``'s stacks with a Preview here. A missing,
-    /// unreadable or damaged file reads as none.
+    /// The ids of ``library_id``'s stacks with a Preview here.
     [[nodiscard]] StackIds preview_stacks(std::string_view library_id) const;
     /// Give ``library_id``'s stack ``stack_id`` a Preview here, or take it
     /// away. False on I/O failure, and while the file is refused.

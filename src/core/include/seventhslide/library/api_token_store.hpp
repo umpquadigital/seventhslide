@@ -10,11 +10,10 @@
 // show. A token does not run out; revoking it ends it.
 //
 // Lives in ``api_tokens.json``, beside the library registry in the app data
-// dir. The file is a ``JsonStoreFile``: one there that cannot be read or is
-// damaged, or that a newer SeventhSlide wrote (``newer_refusal``), reads as no
-// tokens, and every change is refused rather than written over it. While so,
-// it is read again each time it is asked about, so the tokens work once it is
-// put right or moved aside.
+// dir. The file is a ``JsonStoreFile``; one a newer SeventhSlide wrote
+// (``newer_refusal``) is refused as a damaged one is. While refused, it is
+// read again each time it is asked about, so the tokens work once it is put
+// right or moved aside.
 //
 // When a token was last used changes in memory only (``note_used``), and is
 // written when the app quits (``save_last_used``) and with every make and
@@ -82,7 +81,7 @@ class ApiTokenStore {
 public:
     explicit ApiTokenStore(const std::filesystem::path& data_dir);
 
-    [[nodiscard]] std::filesystem::path file() const;
+    [[nodiscard]] std::filesystem::path file() const { return file_.path(); }
     [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// For this run, another running program has the file: nothing is

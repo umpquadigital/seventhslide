@@ -118,8 +118,6 @@ struct MachineSettings {
 
     /// Setting key -> JSON value.
     [[nodiscard]] nlohmann::json to_json() const;
-    /// Reads only the keys it knows, so a library's whole ``app_settings``
-    /// object reads as the machine settings it still holds.
     static MachineSettings from_json(const nlohmann::json& j);
 
     [[nodiscard]] bool operator==(const MachineSettings&) const = default;

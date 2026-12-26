@@ -33,11 +33,6 @@ MachineStore::MachineStore(const std::filesystem::path& data_dir)
 {
 }
 
-std::filesystem::path MachineStore::file() const
-{
-    return file_.path();
-}
-
 void MachineStore::load()
 {
     load_error_.clear();

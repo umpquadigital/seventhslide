@@ -45,11 +45,6 @@ ApiTokenStore::ApiTokenStore(const std::filesystem::path& data_dir)
 {
 }
 
-std::filesystem::path ApiTokenStore::file() const
-{
-    return file_.path();
-}
-
 void ApiTokenStore::ensure_read() const
 {
     // Refused, it is read again until it is put right or moved aside; held,
