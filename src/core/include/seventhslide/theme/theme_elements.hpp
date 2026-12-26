@@ -134,7 +134,8 @@ struct ObjectControls {
     /// Bold, italic, underline and superscript per run, and line spacing:
     /// text bodies only.
     bool runs = false;
-    /// Bold and italic on the whole object: a clock has no runs to split.
+    /// Bold, italic and underline on the whole object: a clock has no runs to
+    /// split.
     bool weight = false;
     bool font = false;
     bool color = false;

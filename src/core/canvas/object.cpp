@@ -343,9 +343,10 @@ void to_json(nlohmann::json& j, const Object& v)
         break;
     case ObjectType::Clock:
         write_typeface(j, v);
-        // Weight and slant paint, so they have to survive a save.
+        // Weight, slant and underline paint, so they have to survive a save.
         j["bold"] = v.bold;
         j["italic"] = v.italic;
+        put_unless(j, "underline", v.underline, false);
         j["clock_24h"] = v.clock_24h;
         j["clock_seconds"] = v.clock_seconds;
         put_unless(j, "clock_mode", v.clock_mode, ClockMode::WallClock);
