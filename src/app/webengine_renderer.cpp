@@ -112,7 +112,6 @@ QImage picture_of(QRhiReadbackResult& result)
     if (result.data.size() < line * size.height()) {
         return {};
     }
-#if Q_BYTE_ORDER == Q_LITTLE_ENDIAN
     if (result.format == QRhiTexture::BGRA8) {
         // Kept alive by the picture, however long an output holds it.
         auto* bytes = new QByteArray(std::move(result.data));
@@ -122,7 +121,6 @@ QImage picture_of(QRhiReadbackResult& result)
         return QImage(reinterpret_cast<const uchar*>(bytes->constData()), size.width(),
                       size.height(), line, QImage::Format_ARGB32_Premultiplied, let_go, bytes);
     }
-#endif
     const QImage wrapped(reinterpret_cast<const uchar*>(result.data.constData()), size.width(),
                          size.height(), line, QImage::Format_RGBA8888_Premultiplied);
     return wrapped.convertToFormat(QImage::Format_ARGB32_Premultiplied);

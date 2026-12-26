@@ -125,9 +125,6 @@ class ShowConsole : public QObject {
     Q_PROPERTY(seventhslide::app::OutputPreviewController* outputPreviews READ outputPreviews CONSTANT)
     /// The Audio Mixer: every stack's and output's level (see mixer_controller.hpp).
     Q_PROPERTY(seventhslide::app::MixerController* mixer READ mixer CONSTANT)
-    /// What names the show in the image providers' URLs (``show=``): the
-    /// library show's is ``library``.
-    Q_PROPERTY(QString id READ id CONSTANT)
     /// The files what is live needs that are not here, as sync knows of them:
     /// ``MediaController::arrival`` with ``file``, its name, each. Empty when
     /// everything live is here.
@@ -147,6 +144,8 @@ public:
                 QObject* parent = nullptr);
     ~ShowConsole() override;
 
+    /// What names the show in the image providers' URLs (``show=``): the
+    /// library show's is ``library``.
     [[nodiscard]] QString id() const { return id_; }
     [[nodiscard]] ShowEngine& engine() noexcept { return engine_; }
     [[nodiscard]] session::Session& session() noexcept { return engine_.session(); }
