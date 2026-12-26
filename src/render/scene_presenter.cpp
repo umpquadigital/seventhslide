@@ -79,10 +79,10 @@ struct ScenePresenter::Snapshot {
     /// until the paint that uses it is done.
     std::shared_ptr<BackgroundImageCache> cache;
     const layout::QtFontFaces* faces = nullptr;
-    /// The shapes the seated destinations ask for, and the parts; none while
-    /// nothing is seated.
-    std::optional<std::vector<std::pair<QSize, QRgb>>> in_use;
-    std::optional<std::vector<PresenterCut>> cuts_in_use;
+    /// Whether anything is seated, and the shapes and parts the seats ask for.
+    bool seated = false;
+    std::vector<std::pair<QSize, QRgb>> shapes;
+    std::vector<PresenterCut> cuts;
 };
 
 namespace {
@@ -371,7 +371,7 @@ public:
         auto it = std::find_if(cuts_.begin(), cuts_.end(),
                                [&](const CutSurface& s) { return s.cut == part; });
         if (it == cuts_.end()) {
-            if (!snap.cuts_in_use && cuts_.size() >= k_max_surfaces) {
+            if (!snap.seated && cuts_.size() >= k_max_surfaces) {
                 cuts_.erase(std::min_element(cuts_.begin(), cuts_.end(),
                                              [](const CutSurface& a, const CutSurface& b) {
                                                  return a.revision < b.revision;
@@ -444,8 +444,8 @@ private:
     /// given back. The reference lasts until the next call.
     Surface& surface_for(const Snapshot& snap, QSize size, QRgb letterbox)
     {
-        if (snap.in_use) {
-            forget_unused(*snap.in_use, size, letterbox);
+        if (snap.seated) {
+            forget_unused(snap.shapes, size, letterbox);
         }
         auto it = std::find_if(surfaces_.begin(), surfaces_.end(), [&](const Surface& s) {
             return s.size == size && s.letterbox == letterbox;
@@ -453,7 +453,7 @@ private:
         if (it == surfaces_.end()) {
             // Seated, ``forget_unused`` has already given back every shape but
             // those in use: one asked for every tick is never evicted.
-            if (!snap.in_use && surfaces_.size() >= k_max_surfaces) {
+            if (!snap.seated && surfaces_.size() >= k_max_surfaces) {
                 // Evict the shape composited longest ago - a destination that
                 // was resized leaves its old shape behind otherwise.
                 const auto oldest = std::min_element(
@@ -572,13 +572,12 @@ private:
     /// to the whole output leaves its part behind otherwise.
     void forget_unused_cuts(const Snapshot& snap, const PresenterCut* keep)
     {
-        if (!snap.cuts_in_use) {
+        if (!snap.seated) {
             return;
         }
-        const auto& in_use = *snap.cuts_in_use;
         std::erase_if(cuts_, [&](const CutSurface& s) {
             return !(keep != nullptr && s.cut == *keep)
-                   && std::find(in_use.begin(), in_use.end(), s.cut) == in_use.end();
+                   && std::find(snap.cuts.begin(), snap.cuts.end(), s.cut) == snap.cuts.end();
         });
         parts_held_.store(cuts_.size(), std::memory_order_relaxed);
     }
@@ -661,12 +660,14 @@ std::shared_ptr<const ScenePresenter::Snapshot> ScenePresenter::snapshot() const
     snap->source_frames = source_frames_;
     snap->cache = cache_;
     snap->faces = font_faces_;
-    snap->in_use = shapes_in_use();
-    if (snap->in_use) {
-        auto& cuts = snap->cuts_in_use.emplace();
-        for (const auto& weak : seats_) {
-            if (const auto seat = weak.lock(); seat && seat->cut_) {
-                cuts.push_back(*seat->cut_);
+    for (const auto& weak : seats_) {
+        if (const auto seat = weak.lock()) {
+            snap->seated = true;
+            if (seat->shape_) {
+                snap->shapes.push_back(*seat->shape_);
+            }
+            if (seat->cut_) {
+                snap->cuts.push_back(*seat->cut_);
             }
         }
     }
@@ -729,22 +730,6 @@ std::chrono::nanoseconds ScenePresenter::grid() const
         step /= 2;
     }
     return step;
-}
-
-std::optional<std::vector<std::pair<QSize, QRgb>>> ScenePresenter::shapes_in_use() const
-{
-    std::optional<std::vector<std::pair<QSize, QRgb>>> shapes;
-    for (const auto& weak : seats_) {
-        if (const auto seat = weak.lock()) {
-            if (!shapes) {
-                shapes.emplace();
-            }
-            if (seat->shape_) {
-                shapes->push_back(*seat->shape_);
-            }
-        }
-    }
-    return shapes;
 }
 
 std::shared_ptr<void> ScenePresenter::watch(std::function<void()> changed)
