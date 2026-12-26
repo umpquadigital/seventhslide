@@ -20,6 +20,7 @@
 #include <QStringList>
 #include <QTest>
 #include <QVariant>
+#include <QVariantMap>
 #include <QWheelEvent>
 #include <QtQuickTest/quicktest.h>
 
@@ -49,6 +50,14 @@ inline QObject* need_qml_object(QObject* parent, const char* type,
     INFO(type << ", asked for at " << at.file_name() << ':' << at.line());
     REQUIRE(found != nullptr);
     return found;
+}
+
+/// A date as typed in DateParts' three fields (``parts``).
+inline QVariantMap date_parts(const char* day, const char* month, const char* year)
+{
+    return {{QStringLiteral("D"), QString::fromLatin1(day)},
+            {QStringLiteral("M"), QString::fromLatin1(month)},
+            {QStringLiteral("Y"), QString::fromLatin1(year)}};
 }
 
 /// ``object.method(args...)``, as QML calls it.
