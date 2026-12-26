@@ -3,8 +3,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
-
 #include <QCoreApplication>
 #include <QString>
 
@@ -19,7 +17,6 @@ QString counted(const char* context, const char* source, int n)
 
 TEST_CASE("A count reads as English says it: one file, three files", "[plurals]")
 {
-    seventhslide::test::ensure_qt_application();
     // A C++ string, by its class.
     const char* const output = "seventhslide::app::OutputSettingsController";
     CHECK(counted(output, "%n theme(s)", 1) == QStringLiteral("1 theme"));

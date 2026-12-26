@@ -1,9 +1,9 @@
 #pragma once
 
-// SessionFacade as the tests open it: each type is the application, the facade
-// and an open library in one line. Opening it is a check, so a library that
-// does not open fails the test. The functions put things in the library, or read
-// its rundown and its outputs; one gives a file's address.
+// SessionFacade as the tests open it: each type is the facade and an open
+// library in one line. Opening it is a check, so a library that does not open
+// fails the test. The functions put things in the library, or read its rundown
+// and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -28,7 +28,7 @@
 namespace seventhslide::test {
 
 /// A facade on a library in memory.
-struct MemoryFacade : private QtBootstrap, app::SessionFacade {
+struct MemoryFacade : app::SessionFacade {
     MemoryFacade() { REQUIRE(open_memory_database()); }
 };
 
@@ -39,7 +39,7 @@ struct MediaFacade : private TempDir, MemoryFacade {
 };
 
 /// A facade on ``dir``'s "library.db", made if it is not there.
-struct DiskFacade : private QtBootstrap, app::SessionFacade {
+struct DiskFacade : app::SessionFacade {
     explicit DiskFacade(const std::filesystem::path& dir)
     {
         REQUIRE(open_database(dir / "library.db"));
@@ -48,7 +48,7 @@ struct DiskFacade : private QtBootstrap, app::SessionFacade {
 
 /// A facade on the active library of the registry in ``data_dir``, as the app
 /// opens one.
-struct LibrariesFacade : private QtBootstrap, app::SessionFacade {
+struct LibrariesFacade : app::SessionFacade {
     explicit LibrariesFacade(const std::filesystem::path& data_dir)
     {
         REQUIRE(init_libraries(data_dir));

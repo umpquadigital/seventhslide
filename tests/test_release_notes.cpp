@@ -4,7 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "release_notes.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -21,7 +20,6 @@ using seventhslide::app::ReleaseNotes;
 namespace {
 
 struct Folder {
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
     ReleaseNotes notes;
 

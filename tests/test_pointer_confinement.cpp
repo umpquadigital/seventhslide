@@ -6,7 +6,6 @@
 
 #include "fake_pointer_confinement.hpp"
 #include "pointer_confinement.hpp"
-#include "test_qt_app.hpp"
 
 #ifdef SEVENTHSLIDE_HAS_NATIVE_POINTER_CONFINEMENT
 #include "pointer_confinement_native.hpp"
@@ -20,7 +19,6 @@ using seventhslide::test::PointerHoldLog;
 
 TEST_CASE("A new pointer hold ends the one before it", "[pointer-confinement]")
 {
-    seventhslide::test::ensure_qt_application();
     QWindow window;
     PointerHoldLog log;
     FakePointerConfinement confinement(log);
@@ -48,7 +46,6 @@ TEST_CASE("A new pointer hold ends the one before it", "[pointer-confinement]")
 TEST_CASE("A pointer hold lets go when dropped, and says when the system lets go",
           "[pointer-confinement]")
 {
-    seventhslide::test::ensure_qt_application();
     QWindow window;
     PointerHoldLog log;
     FakePointerConfinement confinement(log);
@@ -71,7 +68,6 @@ TEST_CASE("A pointer hold lets go when dropped, and says when the system lets go
 TEST_CASE("No native pointer confinement where the windowing system has none",
           "[pointer-confinement]")
 {
-    seventhslide::test::ensure_qt_application();
     // The tests run on the offscreen platform, which holds no pointer.
     CHECK(seventhslide::app::make_native_pointer_confinement() == nullptr);
 }
@@ -79,7 +75,6 @@ TEST_CASE("No native pointer confinement where the windowing system has none",
 #ifdef SEVENTHSLIDE_HAS_NATIVE_POINTER_CONFINEMENT
 TEST_CASE("A held area in the system's pixels is rounded inward", "[pointer-confinement]")
 {
-    seventhslide::test::ensure_qt_application();
     QWindow window;
     // Before it has a platform window there is nowhere to hold.
     CHECK(seventhslide::app::native_window_area(window, QRectF(0, 0, 100, 50)).isEmpty());

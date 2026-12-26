@@ -13,7 +13,6 @@
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
 
@@ -148,7 +147,6 @@ TEST_CASE("Sources draw as often as the fastest destination, and never under abo
 
 TEST_CASE("An output's transitions step on its fastest destination's beat", "[render][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     using Role = PresenterSeat::Role;
     CHECK(presenter.grid() == frame_period(30));
@@ -179,7 +177,6 @@ TEST_CASE("An output's transitions step on its fastest destination's beat", "[re
 
 TEST_CASE("A transition never steps back when its output slows down", "[render][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(plain("#000000"));
     const auto slow = presenter.seat(frame_period(15));
@@ -203,7 +200,6 @@ TEST_CASE("A transition never steps back when its output slows down", "[render][
 
 TEST_CASE("A slower destination takes the composites of a faster one", "[render][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     RecordingSink fast;
     RecordingSink slow;
@@ -237,7 +233,6 @@ TEST_CASE("A slower destination takes the composites of a faster one", "[render]
 
 TEST_CASE("A live sink takes another frame rate at once", "[render][offscreen][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     RecordingSink sink;
     CHECK(sink.frame_rate() == 30);
     REQUIRE(sink.start(QStringLiteral("t"), k_canvas));
@@ -264,7 +259,6 @@ TEST_CASE("A live sink takes another frame rate at once", "[render][offscreen][f
 
 TEST_CASE("Destinations slower than a source share its pictures", "[render][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     RecordingSink a;
     RecordingSink b;
@@ -305,7 +299,6 @@ TEST_CASE("Destinations slower than a source share its pictures", "[render][fram
 
 TEST_CASE("A view shows no more pictures than its frame rate", "[render][window][view][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(clip());
     QQuickWindow window;
@@ -344,7 +337,6 @@ TEST_CASE("A view shows no more pictures than its frame rate", "[render][window]
 TEST_CASE("A view woken again within a picture's time waits for its beat",
           "[render][window][view][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(clip());
     next_picture(presenter, 0);
@@ -370,7 +362,6 @@ TEST_CASE("A view woken again within a picture's time waits for its beat",
 TEST_CASE("A destination's frame rate is kept with it, and checked by its kind",
           "[render][destinations][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
         destination_record("n", "ndi"),
@@ -419,7 +410,6 @@ TEST_CASE("A destination's frame rate is kept with it, and checked by its kind",
 
 TEST_CASE("Sources follow the destinations that are running", "[render][window][destinations][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     QSignalSpy changed(&host, &OutputWindowHost::sourcePeriodChanged);
     CHECK(host.source_period() == frame_period(30));
@@ -449,7 +439,6 @@ TEST_CASE("Sources follow the destinations that are running", "[render][window][
 
 TEST_CASE("Sources follow a sink only while it sends pictures", "[render][destinations][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::OutputSurfaces surfaces;
     seventhslide::render::Destination dest;
     dest.id = QStringLiteral("n");

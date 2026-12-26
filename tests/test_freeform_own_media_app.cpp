@@ -391,7 +391,6 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
 
 TEST_CASE("Images and image folders saved as Freeform show as they play", "[app][freeform][own-media]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_main()});

@@ -68,11 +68,8 @@ struct Fixture {
     YtdlpUpdater& updater;
 
     Fixture()
-        : tools([this] {
-            seventhslide::test::ensure_qt_application();
-            return seventhslide::platform::ToolSearch{.tools_dir = tmp.path / "tools",
-                                                      .platform_id = tool_platform()};
-        }())
+        : tools(seventhslide::platform::ToolSearch{.tools_dir = tmp.path / "tools",
+                                                   .platform_id = tool_platform()})
         , updater(*tools.ytdlp())
     {
         updater.set_release_base(QUrl::fromLocalFile(

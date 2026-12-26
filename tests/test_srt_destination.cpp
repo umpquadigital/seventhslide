@@ -8,7 +8,6 @@
 #include "destination_rows.hpp"
 #include "output_host_test_helpers.hpp"
 #include "srt_test_receiver.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
@@ -48,7 +47,6 @@ using seventhslide::test::wait_until;
 TEST_CASE("A new SRT destination waits for a receiver on a port of its own",
           "[render][srt][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::stream::srt_supported()) {
         SKIP("this FFmpeg cannot send SRT");
     }
@@ -80,7 +78,6 @@ TEST_CASE("A new SRT destination waits for a receiver on a port of its own",
 TEST_CASE("An SRT destination's stream settings are checked and kept with it",
           "[render][srt][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     const nlohmann::json srt{{"id", "s"}, {"output", "out-main"}, {"type", "srt"}, {"enabled", false}};
     const nlohmann::json ndi{{"id", "n"}, {"output", "out-main"}, {"type", "ndi"}};
@@ -149,7 +146,6 @@ TEST_CASE("An SRT destination's stream settings are checked and kept with it",
 
 TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace stream = seventhslide::stream;
     if (!stream::srt_supported()
         || (stream::usable_encoders(stream::VideoCodec::H264).empty()

@@ -625,7 +625,6 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
 
 TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::platform::Paths paths;
     const auto search = seventhslide::platform::ToolSearch::from(paths, {});
     const auto ffmpeg = seventhslide::platform::find_tool("ffmpeg", search);

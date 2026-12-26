@@ -10,7 +10,6 @@
 #include "destination_rows.hpp"
 #include "output_host_test_helpers.hpp"
 #include "recording_sink.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/render/destination.hpp>
@@ -130,7 +129,6 @@ TEST_CASE("Only some kinds choose their size, and only NDI sends sound alone",
 TEST_CASE("An offscreen sink draws no taller than its limit as its canvas changes",
           "[render][offscreen][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     RecordingSink sink;
     // Before it starts, the transport opens at its own size.
     sink.set_max_height(360);
@@ -158,7 +156,6 @@ TEST_CASE("An offscreen sink draws no taller than its limit as its canvas change
 TEST_CASE("A transport that gives another size than asked is asked once for each size",
           "[render][offscreen][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     FixedSizeSink sink;
     REQUIRE(sink.start(QStringLiteral("t"), QSize(1920, 1080)));
     REQUIRE(sink.output_size() == QSize(1280, 720));
@@ -184,8 +181,6 @@ TEST_CASE("A transport that gives another size than asked is asked once for each
 TEST_CASE("An offscreen sink with video off draws and delivers nothing",
           "[render][offscreen][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("switched off while live, and back on")
     {
         RecordingSink sink;
@@ -221,7 +216,6 @@ TEST_CASE("An offscreen sink with video off draws and delivers nothing",
 TEST_CASE("A destination's format is kept with it, and checked by its kind",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
         destination_record("n", "ndi", {{"audio", false}}),
@@ -266,7 +260,6 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
 TEST_CASE("A stored format a kind cannot have is read back as it can",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
         // One that does not say its format.
@@ -300,7 +293,6 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
 TEST_CASE("An audience window draws no taller than its limit, filling its screen",
           "[render][window][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
     host.present(QStringLiteral("out-main"), canvas(1920, 1080));
@@ -334,7 +326,6 @@ TEST_CASE("An audience window draws no taller than its limit, filling its screen
 TEST_CASE("A live NDI destination changes its format without going down",
           "[render][ndi][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::render::ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }

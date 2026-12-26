@@ -5,7 +5,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "real_ffmpeg.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/ytdlp.hpp>
@@ -220,7 +219,6 @@ TEST_CASE("The release file is picked for the platform", "[ytdlp]")
 
 TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::platform::Paths paths;
     const auto search = seventhslide::platform::ToolSearch::from(paths, {});
     const auto ytdlp = seventhslide::platform::find_tool("yt-dlp", search);

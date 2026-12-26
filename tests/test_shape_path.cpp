@@ -2,7 +2,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 
 #include "../src/app/freeform_shape_item.hpp"
 #include "../src/app/qvariant_json.hpp"
@@ -281,7 +280,6 @@ TEST_CASE("css_color parses functional notation", "[render][color]")
 
 TEST_CASE("shape painter fills the outline and leaves the outside alone", "[render][shape]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::canvas::Fill fill;
     fill.color = "#ff0000";
     const QImage img = outline(ShapeKind::Ellipse, 100, 100, {}, fill, {});
@@ -295,7 +293,6 @@ TEST_CASE("shape painter fills the outline and leaves the outside alone", "[rend
 TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves gaps",
           "[render][shape][fill][line]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::canvas::Fill;
     using seventhslide::canvas::FillKind;
     using seventhslide::canvas::Line;
@@ -367,8 +364,6 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
 
 TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
 {
-    seventhslide::test::ensure_qt_application();
-
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(100);
     item.setHeight(100);
@@ -394,7 +389,6 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
 
 TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[app][shape]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::canvas::FillKind;
     using seventhslide::canvas::GradientKind;
 
@@ -454,8 +448,6 @@ TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[
 
 TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][shape]")
 {
-    seventhslide::test::ensure_qt_application();
-
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(200);
     item.setHeight(100);
@@ -482,8 +474,6 @@ TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][
 
 TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]")
 {
-    seventhslide::test::ensure_qt_application();
-
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(120);
     item.setHeight(120);
@@ -507,8 +497,6 @@ TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]
 
 TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shape]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const auto border_thickness = [](qreal scale) {
         seventhslide::app::FreeformShapeItem item;
         item.setWidth(200);
@@ -594,7 +582,6 @@ TEST_CASE("A drawn shape keeps its points through its stored form", "[geom][shap
 
 TEST_CASE("An open outline paints no fill, and its end an arrow", "[render][shape][drawn]")
 {
-    seventhslide::test::ensure_qt_application();
     ShapeAdjust adjust;
     // A V from the top left, down to the middle, up to the top right.
     adjust.path = {{0, 0}, {0.5, 1}, {1, 0}};

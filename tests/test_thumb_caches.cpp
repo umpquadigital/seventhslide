@@ -11,7 +11,6 @@
 #include "file_time_string.hpp"
 #include "fixture_files.hpp"
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -82,7 +81,6 @@ namespace {
 /// A real on-disk PNG, since the cache decodes through QImageReader.
 fs::path write_source_image(const fs::path& dir, const std::string& name, int w, int h)
 {
-    seventhslide::test::ensure_qt_application();
     const fs::path out = dir / name;
     save_picture(out, {w, h}, QColor(20, 90, 160));
     return out;
@@ -379,8 +377,6 @@ TEST_CASE("The media thumb provider finds a file by the name its address holds",
 
 TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Already smaller than the edge asked for: not scaled up.
     const QImage full = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36_20s.mp4", 512);
     REQUIRE_FALSE(full.isNull());
@@ -395,7 +391,6 @@ TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]
 
 TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     REQUIRE(grab_video_frame(tmp.path / "missing.mp4", 512).isNull());
 
@@ -422,7 +417,6 @@ TEST_CASE("video_thumb_path keeps the whole filename apart from image thumbs", "
 TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes them",
           "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = root / "videos" / "clip.mp4";
@@ -461,7 +455,6 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
 
 TEST_CASE("ensure_video_thumbs fails cleanly for a file with no picture", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = root / "videos" / "junk.mp4";
@@ -526,7 +519,6 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     // mtime to compare. The stamp is the whole freshness mechanism: edit the
     // deck (new preview key) or restyle the theme (new revision) and every tier
     // must be considered stale.
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const FontRegistry fonts;
@@ -588,7 +580,6 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
     // A worker paints a stale tile from a document read on the GUI thread. If
     // anything stored a tile in between, the worker's picture is the older one
     // (or a duplicate) and must not replace it.
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const FontRegistry fonts;
@@ -637,7 +628,6 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
 
 TEST_CASE("A null image is not stored as a Freeform tile", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const FontRegistry fonts;
@@ -657,7 +647,6 @@ TEST_CASE("A null image is not stored as a Freeform tile", "[app][thumbs]")
 TEST_CASE("A tile drawn without its font is stale once the font comes, and not for another",
           "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     write_file(tmp.path / "wide.ttf", "wide");
@@ -690,7 +679,6 @@ TEST_CASE("A tile drawn without its font is stale once the font comes, and not f
 TEST_CASE("A tile drawn while its font's file was not here is not kept as current",
           "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     QImage rendered = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
@@ -727,7 +715,6 @@ TEST_CASE("A thumb's fonts are the families its documents name and the default",
 
 TEST_CASE("load_freeform_thumb_fitted answers null for a miss", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     REQUIRE(load_freeform_thumb_fitted(tmp.path / "media", 1234, QSize(320, 180)).isNull());
     REQUIRE(load_freeform_thumb_fitted({}, 1234, QSize(320, 180)).isNull());
@@ -736,7 +723,6 @@ TEST_CASE("load_freeform_thumb_fitted answers null for a miss", "[app][thumbs]")
 TEST_CASE("The Freeform thumb provider hands on the URL's stamp key and themes",
           "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     qint64 got_id = -1;
     QString got_key;
     QString got_themes;
@@ -771,7 +757,6 @@ ThemeThumbView thumb_view(int width = 320)
 
 TEST_CASE("theme_thumb_identity changes with whatever the thumb shows", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const nlohmann::json style = {{"background_color", "#112233"}};
     const auto base = theme_thumb_identity(style, thumb_view(), tmp.path);
@@ -858,7 +843,6 @@ TEST_CASE("theme_thumb_stored_size paints a request at its tier, keeping its sha
 
 TEST_CASE("A stored theme thumb loads at the size asked for", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const auto path = theme_thumb_path(tmp.path, "abc", QSize(320, 180));
     CHECK(path == media_thumbs_dir(tmp.path) / "themes" / "320" / "abc.jpg");
@@ -922,7 +906,6 @@ TEST_CASE("A thumb's picture is decoded just large enough to cover it", "[app][t
 
 TEST_CASE("An image provider hands its function the request read once", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     ImageRequest got;
     FunctionImageProvider provider([&](const ImageRequest& request) {
         got = request;
@@ -947,7 +930,6 @@ TEST_CASE("An image provider hands its function the request read once", "[app][t
 
 TEST_CASE("An image provider paints its placeholder where nothing is drawn", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto nothing = [](const ImageRequest&) { return QImage(); };
 
     SECTION("in its size and its well's colour")
@@ -1013,7 +995,6 @@ TEST_CASE("The image cache held to a number of bytes counts each picture's own",
 
 TEST_CASE("Thumb jobs of a closed library are ending until the last is done", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::app::ThumbJobs jobs;
     auto show = std::make_unique<QObject>();
     QSemaphore started;
@@ -1034,7 +1015,6 @@ TEST_CASE("Thumb jobs of a closed library are ending until the last is done", "[
 
 TEST_CASE("A parallel image provider draws several pictures at once", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     QSemaphore started;
     QSemaphore go;
     std::atomic<int> drawn{0};
@@ -1102,7 +1082,6 @@ TEST_CASE("A parallel image provider draws several pictures at once", "[app][thu
 // so what they are drawn from has to outlast them by the engine alone.
 TEST_CASE("Nothing is drawn by a parallel image provider once its engine is gone", "[app][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     std::atomic<int> drawing{0};
     std::atomic<bool> gone{false};
     std::atomic<int> late{0};

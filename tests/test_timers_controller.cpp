@@ -3,7 +3,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
@@ -540,7 +539,6 @@ TEST_CASE("The Timers panel lists the open service's timers and the library's ap
 
 TEST_CASE("The Timers panel opens on the tab it was left on", "[app][timers][panel]")
 {
-    seventhslide::test::ensure_qt_application();
     {
         SessionFacade facade;
         facade.timers()->setShownTab(QStringLiteral("global"));

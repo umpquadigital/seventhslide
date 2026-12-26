@@ -459,7 +459,6 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
 
 TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app][web][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::render::frame_period;
     seventhslide::render::OutputWindowHost host;
     MemoryFacade facade;

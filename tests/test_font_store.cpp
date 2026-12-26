@@ -7,7 +7,6 @@
 #include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
@@ -392,7 +391,6 @@ TEST_CASE("A font's name from a row never reaches outside the fonts folder", "[f
 
 TEST_CASE("What is shipped is known by its folders and file names alone", "[fonts][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto index = FontStore::shipped_index();
     CHECK(index.size() == FontStore::bundled_families().size());
     const auto* bold_italic = seventhslide::fonts::index_match(index, "Open Sans", true, true);

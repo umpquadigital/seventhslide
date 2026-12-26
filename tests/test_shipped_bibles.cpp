@@ -6,7 +6,6 @@
 #include "fixture_files.hpp"
 #include "bible_library_controller.hpp"
 #include "shipped_bibles.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -72,7 +71,6 @@ struct ShippedFixtures {
 
 /// The app, shipping those two, with a library open in a file called ``name``.
 struct OpenWithShipped {
-    seventhslide::test::QtBootstrap qt;
     ShippedFixtures shipped;
     seventhslide::test::TempDir tmp;
     std::filesystem::path file;
@@ -398,7 +396,6 @@ TEST_CASE("A copy of the shipped Bibles under way is not started again", "[bible
 TEST_CASE("The app quitting while the shipped Bibles wait to go in lets the library go",
           "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const ShippedFixtures shipped;
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "library.db";
@@ -437,7 +434,6 @@ TEST_CASE("A library held only in memory takes none of the shipped Bibles", "[bi
 
 TEST_CASE("Shipped Bibles go in one at a time, each checked as it goes", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const ShippedFixtures shipped;
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "library.db";
@@ -519,7 +515,6 @@ TEST_CASE("Shipped Bibles go in one at a time, each checked as it goes", "[bible
 
 TEST_CASE("A copy of the shipped Bibles waiting on another writer stops when told", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const ShippedFixtures shipped;
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "library.db";

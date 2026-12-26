@@ -5,7 +5,6 @@
 #include "facade_helpers.hpp"
 #include "fixture_files.hpp"
 #include "scene_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/theme/theme_library.hpp>
@@ -37,7 +36,7 @@ namespace {
 }
 
 /// The app started on ``data_dir``, shipping the outputs in ``shipped``.
-struct Started : private seventhslide::test::QtBootstrap, SessionFacade {
+struct Started : SessionFacade {
     explicit Started(const fs::path& data_dir, const fs::path& shipped = source_outputs_dir())
     {
         library_setup().set_default_outputs_dir(QString::fromStdString(shipped.string()));
