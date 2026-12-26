@@ -68,10 +68,8 @@ WellPane {
                 Keys.priority: Keys.BeforeItem
                 Component.onCompleted: verseEditor.panel.hydrateVerseEditor()
                 onWidthChanged: {
-                    if (verseEditor.dialog.verseEditorLoading || verseEditor.dialog.selectedVerse < 0)
-                        return
-                    VerseEditor.applySpacing(selectedEdit)
-                    Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
+                    if (verseEditor.dialog.selectedVerse >= 0)
+                        Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
                 }
                 onTextChanged: {
                     if (!verseEditor.dialog.verseEditorLoading && verseEditor.dialog.selectedVerse >= 0)
