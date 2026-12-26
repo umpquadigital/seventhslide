@@ -101,29 +101,16 @@ class ShowConsole : public QObject {
     Q_PROPERTY(seventhslide::app::SideView* program READ program CONSTANT)
     /// The same of its Preview, on a stack with one: what is cued.
     Q_PROPERTY(seventhslide::app::SideView* preview READ preview CONSTANT)
-    /// Every output's theme library and its previews (see theme_controller.hpp).
     Q_PROPERTY(seventhslide::app::ThemeController* themes READ themes CONSTANT)
-    /// Where each output paints: displays, NDI, cameras, Blackmagic
-    /// (see destinations_controller.hpp).
     Q_PROPERTY(seventhslide::app::DestinationsController* destinations READ destinations CONSTANT)
-    /// The rundown's rows, and every edit of them (see rundown_controller.hpp).
     Q_PROPERTY(seventhslide::app::RundownController* rundown READ rundown CONSTANT)
-    /// Its sections played as a whole (see section_controller.hpp).
     Q_PROPERTY(seventhslide::app::SectionController* sections READ sections CONSTANT)
-    /// A signage program's show: how each entry of its schedule plays, and
-    /// Run schedule (see schedule_controller.hpp). Null for any other show.
+    /// Null for any show but a signage program's.
     Q_PROPERTY(seventhslide::app::ScheduleController* schedule READ schedule CONSTANT)
-    /// Stacks: the list, focus, send-to, blank / freeze, auto-advance
-    /// (see stack_controller.hpp).
     Q_PROPERTY(seventhslide::app::StackController* stacks READ stacks CONSTANT)
-    /// Create, rename, resize, reorder, delete outputs
-    /// (see output_settings_controller.hpp).
     Q_PROPERTY(seventhslide::app::OutputSettingsController* outputSettings READ outputSettings CONSTANT)
-    /// What goes live, and the outputs' blank / freeze (see live_controller.hpp).
     Q_PROPERTY(seventhslide::app::LiveController* live READ live CONSTANT)
-    /// The operator's output previews (see output_preview_controller.hpp).
     Q_PROPERTY(seventhslide::app::OutputPreviewController* outputPreviews READ outputPreviews CONSTANT)
-    /// The Audio Mixer: every stack's and output's level (see mixer_controller.hpp).
     Q_PROPERTY(seventhslide::app::MixerController* mixer READ mixer CONSTANT)
     /// The files what is live needs that are not here, as sync knows of them:
     /// ``MediaController::arrival`` with ``file``, its name, each. Empty when
