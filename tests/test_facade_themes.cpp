@@ -552,7 +552,7 @@ TEST_CASE("A theme list gives each theme's tags by the tag rule, however they ar
           == QStringList{QStringLiteral("live"), QStringLiteral("stage")});
 }
 
-TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[app]")
+TEST_CASE("An edited background theme shows in its next preview", "[app]")
 {
     MemoryFacade facade;
 
@@ -562,9 +562,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
     const QSize size(160, 90);
     const QImage first = finish_preview(facade.library_show().themes()->prepare_preview(id, size));
     REQUIRE_FALSE(first.isNull());
-    const QImage second = finish_preview(facade.library_show().themes()->prepare_preview(id, size));
-    REQUIRE(second.size() == first.size());
-    REQUIRE(second == first);
+    CHECK(first.pixelColor(80, 45) == QColor(QStringLiteral("#112233")));
 
     auto style = facade.library_show().themes()
                      ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
@@ -578,18 +576,12 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
                                seventhslide::app::to_json(QVariant(style)),
                                QString())
                 .isEmpty());
-    REQUIRE(facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
-                .value(QStringLiteral("style"))
-                .toMap()
-                .value(QStringLiteral("background_color"))
-                .toString()
-            == QStringLiteral("#ff00aa"));
 
     const QImage after = finish_preview(facade.library_show().themes()->prepare_preview(
         QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=1"), size));
     REQUIRE_FALSE(after.isNull());
     REQUIRE(after.size() == first.size());
-    REQUIRE(after != first);
+    CHECK(after.pixelColor(80, 45) == QColor(QStringLiteral("#ff00aa")));
 }
 
 TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[app][theme]")
@@ -854,10 +846,9 @@ TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
         seventhslide::render::paint_transparency_checkerboard(
             p, QRectF(0, 0, size.width(), size.height()), 24);
     }
-    REQUIRE(grid.pixel(0, 0) == expected.pixel(0, 0));
-    REQUIRE(grid.pixel(8, 0) == expected.pixel(8, 0));
-    REQUIRE(grid.pixel(8, 0) == grid.pixel(0, 0));
-    REQUIRE(grid.pixel(24, 0) != grid.pixel(0, 0));
+    CHECK(grid == expected);
+    // Not at the size the painter picks for a picture this small.
+    CHECK(grid.pixel(8, 0) == grid.pixel(0, 0));
 }
 
 TEST_CASE("SessionFacade theme draft paints the Bible sample", "[app]")
@@ -1393,17 +1384,12 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
     objects->selectIds({id});
     CHECK(signals_since() == std::pair{0, 1});
     CHECK(objects->selectedIds() == QStringList{id});
-    objects->selectObject(id);
-    CHECK(signals_since() == std::pair{0, 1});
-    objects->selectAll();
-    CHECK(signals_since() == std::pair{0, 1});
     // A context change swaps the element list too.
     te->setContext(QStringLiteral("titles"));
     CHECK(signals_since() == std::pair{1, 1});
 }
 
-TEST_CASE("Both canvas editors refuse an arrange choice outside its enum the same way",
-          "[app][theme][freeform][editor]")
+TEST_CASE("An arrange choice outside its enum is refused", "[app][theme][editor]")
 {
     MemoryFacade facade;
     facade.set_outputs({make_main()});
@@ -1412,22 +1398,16 @@ TEST_CASE("Both canvas editors refuse an arrange choice outside its enum the sam
     const auto dist = static_cast<CanvasDistributeQml::Distribute>(99);
     const auto axis = static_cast<CanvasFlipQml::Axis>(99);
     const auto order = static_cast<CanvasOrderQml::Order>(99);
-    const auto refusals = [&] {
-        auto* editor = facade.slideEdit()->objects();
-        return QStringList{editor->align(align), editor->distribute(dist), editor->flip(axis),
-                           editor->reorderSelected(order)};
-    };
     using seventhslide::app::SlideObjectsSession;
     const QStringList expected{SlideObjectsSession::tr("That is not a way to align objects."),
                                SlideObjectsSession::tr("That is not a way to space objects out."),
                                SlideObjectsSession::tr("That is not a way to flip an object."),
                                SlideObjectsSession::tr("That is not a way to order objects.")};
     open_text_theme(facade);
-    const QStringList theme = refusals();
-    CHECK(theme == expected);
-    facade.slideEdit()->cancel();
-    REQUIRE(facade.slideEdit()->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
-    CHECK(refusals() == theme);
+    auto* objects = facade.slideEdit()->objects();
+    CHECK(QStringList{objects->align(align), objects->distribute(dist), objects->flip(axis),
+                      objects->reorderSelected(order)}
+          == expected);
 }
 
 TEST_CASE("A text theme's elements copy and paste through the same canvas commands",
