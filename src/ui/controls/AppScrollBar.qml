@@ -135,6 +135,50 @@ ScrollBar {
     onContentGapChanged: syncTimer.restart()
     Component.onCompleted: syncReserved()
 
+    // The wheel over a view with more than it shows moves that view alone: what
+    // the view leaves of it, as at an end, stops at an area behind it, short of
+    // a page beneath. Let by are the sideways wheel, any wheel over a view held
+    // still or with nothing to scroll, and a touchpad's scroll that began
+    // elsewhere, by which a view may not move. (Neither area has a cursor, or its
+    // arrow would show over all the view holds.)
+
+    /// The touchpad's scroll under way began over the view.
+    property bool _begunHere: false
+    // In front of the view, which may keep the start for itself.
+    MouseArea {
+        parent: control.flick
+        anchors.fill: parent
+        z: 1
+        enabled: control.vertical
+        acceptedButtons: Qt.NoButton
+        cursorShape: undefined
+        onWheel: function (wheel) {
+            wheel.accepted = false
+            if (wheel.phase === Qt.ScrollBegin)
+                control._begunHere = true
+            else if (wheel.phase === Qt.ScrollEnd)
+                control._begunHere = false
+        }
+    }
+    MouseArea {
+        parent: control.flick
+        anchors.fill: parent
+        z: -1
+        enabled: control.vertical
+        acceptedButtons: Qt.NoButton
+        cursorShape: undefined
+        onWheel: function (wheel) {
+            const flick = control.flick
+            const scrolls = flick.interactive
+                          && flick.contentHeight + flick.topMargin + flick.bottomMargin > flick.height + 0.5
+            const sideways = wheel.angleDelta.y === 0 && wheel.pixelDelta.y === 0
+            // The start goes on, as the end does: a page beneath needs both.
+            const aimedHere = wheel.phase === Qt.NoScrollPhase
+                            || (control._begunHere && wheel.phase !== Qt.ScrollBegin)
+            wheel.accepted = scrolls && !sideways && aimedHere
+        }
+    }
+
     background: Rectangle {
         color: Style.scrollTrack
         visible: control.barShown
