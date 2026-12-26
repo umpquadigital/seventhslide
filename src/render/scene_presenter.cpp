@@ -792,10 +792,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                                    generation = layer.generation,
                                    res] { compositor->carry(was, generation, *res); });
             }
-            layer.total_ms = layer.content.last_config().duration_ms;
+            layer.total_ms = layer.content.duration_ms();
             layer.slide_ms = layer_frame->content_transition.length_ms();
             layer.elapsed_ms = 0.0;
-            layer.content_clock.start(layer.content.last_config().duration_ms);
+            layer.content_clock.start(layer.content.duration_ms());
         }
         // One a blank takes, or gives back, changes as the content does.
         const bool blanking =
