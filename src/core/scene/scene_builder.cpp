@@ -343,19 +343,15 @@ namespace {
     if (!theme.bible.shown) {
         return std::nullopt;
     }
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.slide_texts.size())) {
-        return std::nullopt;
-    }
-    const auto slot = static_cast<std::size_t>(slide_index);
-    const std::string& raw = rt.slide_texts[slot];
-    if (raw.empty()) {
+    const auto* raw = util::at(rt.slide_texts, slide_index);
+    if (raw == nullptr || raw->empty()) {
         return std::nullopt;
     }
     // Runtimes built outside ``build_bible`` may carry text without citations.
     static const std::vector<std::string> k_no_citations;
-    const auto& citations =
-        slot < rt.slide_citations.size() ? rt.slide_citations[slot] : k_no_citations;
-    auto content = build_bible_text_content(raw, citations, theme, measurer);
+    const auto* citations = util::at(rt.slide_citations, slide_index);
+    auto content = build_bible_text_content(
+        *raw, citations != nullptr ? *citations : k_no_citations, theme, measurer);
     if (content.lines.empty()) {
         return std::nullopt;
     }

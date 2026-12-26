@@ -17,7 +17,6 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
     SceneLineMetrics out;
     const auto font = layout::make_font_style(box, line.type);
     const double size = font.size_px;
-    const double factor = box.line_height > 0.0 ? box.line_height : 1.2;
 
     if (line.has_chords) {
         // The chord row opens up the lyric's line box where its capitals
@@ -25,7 +24,7 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
         // chords, so chord lines sit as far apart as plain lines do, and each
         // chord is the gap away from its words.
         const auto metrics = measurer.font_metrics(font);
-        out.height = layout::line_box_height_px(size, factor);
+        out.height = layout::line_box_height_px(size, box.line_height);
         const double lyric_baseline = layout::baseline_in_line_box(out.height, metrics);
         const auto chord_font = layout::chord_font(font, chords);
         const int chord_row = layout::chord_row_px(measurer, font, chords);
@@ -51,7 +50,7 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
     // A row opens up for its largest text, as layout plans it, on one baseline.
     auto row_font = font;
     row_font.size_px = size * (layout::row_size_pct(line.runs) / 100.0);
-    out.height = layout::line_box_height_px(row_font.size_px, factor);
+    out.height = layout::line_box_height_px(row_font.size_px, box.line_height);
     const auto row_metrics = measurer.font_metrics(row_font);
     out.baseline = layout::baseline_in_line_box(out.height, row_metrics);
     return out;

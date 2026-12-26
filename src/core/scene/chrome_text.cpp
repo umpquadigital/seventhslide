@@ -240,8 +240,7 @@ model::RichLine indicator_line(const std::vector<IndicatorItem>& items, double g
 
 std::string format_indicator_markup(const std::vector<IndicatorItem>& items, double gap)
 {
-    const auto line = indicator_line(items, gap);
-    return line.empty() ? std::string{} : model::format_inline_markup(line);
+    return model::format_inline_markup(indicator_line(items, gap));
 }
 
 namespace {

@@ -138,7 +138,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.opacity = box.opacity;
     obj.text_align = box.align;
     obj.vertical_align = map_valign(box.valign);
-    obj.line_height = box.line_height > 0 ? box.line_height : 1.2;
+    obj.line_height = box.line_height;
     obj.line_gap = 0;
     obj.letter_spacing = box.letter_spacing;
     obj.text_case = box.text_case;
@@ -630,8 +630,7 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
     for (const auto& rt : built.outputs) {
         freeform::Deck deck;
         deck.output_id = rt.output_id;
-        const auto* oc = model::find_output_by_id(outputs, rt.output_id);
-        deck.canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
+        deck.canvas = model::output_canvas(outputs, rt.output_id);
         SceneFrameRequest req{
             .runtime = rt,
             .mode = SceneMode::Image,
@@ -663,7 +662,7 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
             slide.transition = frame.content_transition;
             std::map<std::string, int> seen;
             for (const auto& step : paint_order(frame)) {
-                if (step.part == PaintPart::Media) {
+                if (step.part == PaintPart::Media && frame.image) {
                     auto shown = picture_from_scene(doc, *frame.image, pictures[i].filename,
                                                     deck.canvas);
                     if (!slide.objects.empty()) {
