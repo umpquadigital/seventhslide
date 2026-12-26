@@ -30,6 +30,7 @@
 #include <cctype>
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -1427,6 +1428,47 @@ TEST_CASE("A thousand turns of entries two computers wrote are placed as before,
     CHECK(store.member_reads == entries + 1);
 }
 
+namespace {
+
+/// The id of one of many computers: ``n``, longer than most and in its order.
+std::string numbered_machine(unsigned n)
+{
+    char machine[33];
+    std::snprintf(machine, sizeof machine, "%032x", n);
+    return machine;
+}
+
+}  // namespace
+
+TEST_CASE("Thousands of moves, each having seen all before it, are placed in one read", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    EntryStore store;
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
+            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+        }
+    }
+    constexpr unsigned k_moves = 5000;
+    std::string last = "laptop";
+    for (unsigned n = 0; n < k_moves; ++n) {
+        const auto next = again_as(laptop, numbered_machine(n));
+        write_entry(store, next, 1, {{last, 1}}, "move",
+                    {{"computer", {{"machine", next.machine}, {"key", next.key.public_key().base64()}}},
+                     {"from", last},
+                     {"files_kept", 0}},
+                    {});
+        last = next.machine;
+    }
+    const auto m = read_members(store, k_library);
+    CHECK(m.refused.empty());
+    CHECK(m.waiting.empty());
+    CHECK(m.members.size() == k_moves + 2);
+    CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find(last)});
+}
+
 TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a snapshot's part", "[sync][members]")
 {
     Founded f;
@@ -2066,9 +2108,7 @@ TEST_CASE("Joins written in numbers on an invite whose use they saw let no one i
     // computer of its own, each having seen the laptop's.
     const auto seen = seen_in(f.store, "");
     for (unsigned n = 0; n < 400; ++n) {
-        char machine[33];
-        std::snprintf(machine, sizeof machine, "%032x", n);
-        const Identity junk{machine, "junk", SigningKey::generate()};
+        const auto junk = who(numbered_machine(n));
         write_entry(f.store, junk, 1, seen, "join",
                     {{"computer", {{"machine", junk.machine}, {"key", junk.key.public_key().base64()}}},
                      {"invite", invite.sealed}},

@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -207,9 +209,12 @@ using Entries = std::vector<std::shared_ptr<const Parsed>>;
 /// Where an entry is placed among the others in one resolving (``order``).
 struct Placed {
     std::int64_t depth = 0;
-    /// The last entry of every computer before it, its own included.
-    std::map<std::string, std::int64_t> clock;
+    /// A bit for each entry, set for those before it and itself. Bits, as a
+    /// list may hold tens of thousands of entries that each come after all
+    /// the earlier ones. None while it waits.
+    std::vector<std::uint64_t> reached;
 };
+constexpr std::size_t k_bits = 64;
 
 Parsed parse(std::string_view library, const StoredEntry& entry)
 {
@@ -280,10 +285,11 @@ std::map<std::string, std::int64_t> heads_of(const Entries& parsed, const std::v
 }
 
 /// Place each entry after everything it saw (``placed``, by entry): its
-/// depth (one more than the deepest it saw) and its clock. Those that saw an
-/// entry not here (or, in a forged list, one that saw them) stay unplaced:
-/// they wait. The order is by depth, then machine id, then number. Each entry
-/// is placed once, when the last of what it saw is (Kahn's algorithm).
+/// depth (one more than the deepest it saw) and what it reached. Those that
+/// saw an entry not here (or, in a forged list, one that saw them) stay
+/// unplaced: they wait. The order is by depth, then machine id, then number.
+/// Each entry is placed once, when the last of what it saw is (Kahn's
+/// algorithm).
 std::vector<std::size_t> order(const Entries& parsed, std::vector<Placed>& placed)
 {
     std::map<std::pair<std::string, std::int64_t>, std::size_t> index;
@@ -331,15 +337,13 @@ std::vector<std::size_t> order(const Entries& parsed, std::vector<Placed>& place
         ready.pop_back();
         auto& at = placed[i];
         at.depth = 1;
+        at.reached.assign(parsed.size() / k_bits + 1, 0);
         for (const auto earlier : saw[i]) {
             const auto& e = placed[earlier];
             at.depth = std::max(at.depth, e.depth + 1);
-            for (const auto& [machine, last] : e.clock) {
-                auto& mine = at.clock[machine];
-                mine = std::max(mine, last);
-            }
+            std::ranges::transform(at.reached, e.reached, at.reached.begin(), std::bit_or<>());
         }
-        at.clock[parsed[i]->machine] = parsed[i]->sequence;
+        at.reached[i / k_bits] |= std::uint64_t{1} << (i % k_bits);
         out.push_back(i);
         for (const auto later : seen_by[i]) {
             if (--left[later] == 0) {
@@ -355,14 +359,10 @@ std::vector<std::size_t> order(const Entries& parsed, std::vector<Placed>& place
 }
 
 /// Whether entry ``a`` came before entry ``b``: ``b``'s writer had it.
-bool before(const Entries& parsed, const std::vector<Placed>& placed, std::size_t a, std::size_t b)
+bool before(const std::vector<Placed>& placed, std::size_t a, std::size_t b)
 {
-    if (a == b) {
-        return false;
-    }
-    const auto& clock = placed[b].clock;
-    const auto it = clock.find(parsed[a]->machine);
-    return it != clock.end() && it->second >= parsed[a]->sequence;
+    const auto& reached = placed[b].reached;
+    return a != b && !reached.empty() && ((reached[a / k_bits] >> (a % k_bits)) & 1U) != 0;
 }
 
 /// ``p`` refused, for ``why``: with the key it was signed with as its
@@ -496,7 +496,7 @@ public:
 private:
     [[nodiscard]] bool before(std::size_t a, std::size_t b) const
     {
-        return sync::before(parsed_, placed_, a, b);
+        return sync::before(placed_, a, b);
     }
 
     /// How an entry stands with a key or a computer: current, ended by an
@@ -1443,7 +1443,7 @@ Members resolve_parsed(std::string_view library, const Entries& parsed, std::vec
             const auto& e = *resolver.effect(ei);
             for (const auto vi : in_order) {
                 const auto* v = resolver.effect(vi);
-                if (v == nullptr || vi == ei || more.contains(vi) || before(parsed, at, vi, ei)
+                if (v == nullptr || vi == ei || more.contains(vi) || before(at, vi, ei)
                     || !cancels(e, *parsed[vi], *v)) {
                     continue;
                 }
