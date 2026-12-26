@@ -9,7 +9,6 @@
 #include <seventhslide/layout/editor_html.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include "test_qml.hpp"
-#include "test_qt_app.hpp"
 #include "text_edit_tools.hpp"
 
 #include <QColor>
@@ -74,8 +73,6 @@ TEST_CASE("TextEditTools.plainText reads the document, not the serialized HTML",
 
 TEST_CASE("CanvasRichEdit::reconcile keeps run styling across an edit", "[app][canvas_rich_edit][rich_edit]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const QString lines = QStringLiteral("<b>A Mighty Fortress</b>\nHymn #506");
     const auto typed = [](const QString& markup, const QString& words) {
         CanvasRichEdit edit;
@@ -159,7 +156,6 @@ TEST_CASE("freeform overlay HTML wraps at word boundaries", "[app][rich_edit][wr
 TEST_CASE("CanvasRichEdit::html styles a box from its camelCase keys, or the defaults",
           "[app][canvas_rich_edit]")
 {
-    seventhslide::test::ensure_qt_application();
     CanvasRichEdit edit;
     edit.loadMarkup(QStringLiteral("Hello"), false, false, false);
     const QVariantMap box{{QStringLiteral("fontSize"), 60},
@@ -375,7 +371,6 @@ TEST_CASE("Editing a box keeps a verse number's gap", "[rich_text][app]")
 
 TEST_CASE("A verse number's gap draws as wide while its text is edited", "[app][rich_edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto width_with_gap = [](int gap_pct) {
         const auto line = seventhslide::model::parse_inline_markup(
             "<gap=" + std::to_string(gap_pct) + ">3:16</gap> In");
@@ -396,7 +391,6 @@ TEST_CASE("A verse number's gap draws as wide while its text is edited", "[app][
 
 TEST_CASE("Editor HTML keeps a family with quotes and brackets whole", "[app][rich_edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const std::string family = "Bad\" onclick=\"x<b>&amp;";
     seventhslide::model::TextStyle style;
     style.font_family = family;

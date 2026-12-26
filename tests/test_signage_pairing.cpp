@@ -8,7 +8,6 @@
 #include "operator_ui.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "sync_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
@@ -82,7 +81,6 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
           "and the machine joins by the right ones",
           "[ui][signage][pairing]")
 {
-    seventhslide::test::ensure_qt_application();
     Pair p;
     OperatorUi ui(p.facade, QStringLiteral("songs"), p.sync.get());
     QObject* settings = ui.open_settings("sync");

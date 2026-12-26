@@ -10,7 +10,6 @@
 #include "icon_image_provider.hpp"
 #include "pixel_compare.hpp"
 #include "test_qml.hpp"
-#include "test_qt_app.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <QColor>
@@ -71,7 +70,6 @@ bool has_ink(const QImage& img)
 
 TEST_CASE("icon urls are provider-backed, not data: URLs", "[icons]")
 {
-    seventhslide::test::ensure_qt_application();
     IconUrls urls;
 
     const QString gear = urls.url(QStringLiteral("settings"), QStringLiteral("#888888"));
@@ -95,7 +93,6 @@ TEST_CASE("icon urls are provider-backed, not data: URLs", "[icons]")
 
 TEST_CASE("every glyph rasterises", "[icons]")
 {
-    seventhslide::test::ensure_qt_application();
     IconUrls urls;
     IconImageProvider provider;
 
@@ -125,7 +122,6 @@ TEST_CASE("every glyph rasterises", "[icons]")
 
 TEST_CASE("icon provider falls back cleanly on a bad id", "[icons]")
 {
-    seventhslide::test::ensure_qt_application();
     IconImageProvider provider;
 
     QSize size;
@@ -141,7 +137,6 @@ TEST_CASE("icon provider falls back cleanly on a bad id", "[icons]")
 
 TEST_CASE("icon images load synchronously", "[icons]")
 {
-    seventhslide::test::ensure_qt_application();
     IconUrls urls;
 
     QObject* img = urls.scene().create(

@@ -85,7 +85,7 @@ private:
     }
 
     // First member: the engine needs the application to exist.
-    bool app_ = (ensure_qt_application(), true);
+    QtBootstrap qt_;
     std::unique_ptr<QQmlEngine> engine_ = std::make_unique<QQmlEngine>();
     std::vector<std::unique_ptr<QObject>> objects_;
 };

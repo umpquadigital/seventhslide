@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "signage_machine_test_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/link/auto_sender.hpp>
 #include <seventhslide/model/content.hpp>
@@ -155,7 +154,6 @@ bool plays_name(OnNetwork& net, const std::string& name, int ms = 30000)
 TEST_CASE("An edit made on a computer the machine never reaches reaches it through sync and the automatic sender",
           "[signage][machine][auto_send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto program = make_program(net, "Lobby");
     auto& server = net.host->node();
@@ -192,7 +190,6 @@ TEST_CASE("An edit made on a computer the machine never reaches reaches it throu
 TEST_CASE("A computer switched off while a program changed does not push its old copy when it comes back",
           "[signage][machine][auto_send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto program = make_program(net, "Lobby");
 
@@ -242,7 +239,6 @@ TEST_CASE("A computer switched off while a program changed does not push its old
 TEST_CASE("Two automatic senders with edits the other lacks send once each, then settle",
           "[signage][machine][auto_send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto program = make_program(net, "Lobby");
     ServerHost other(true);
@@ -302,7 +298,6 @@ TEST_CASE("Two automatic senders with edits the other lacks send once each, then
 TEST_CASE("The computer a change is made on sends it, and the others leave it to that one",
           "[signage][machine][auto_send]")
 {
-    seventhslide::test::ensure_qt_application();
     const AutoSender::Waits waits{.settle_ms = 500, .stand_in_ms = 6000};
     OnNetwork net(nullptr, {}, waits);
     const auto program = make_program(net, "Lobby");
@@ -336,7 +331,6 @@ TEST_CASE("The computer a change is made on sends it, and the others leave it to
 TEST_CASE("A computer whose program did not change sends nothing over what another sent",
           "[signage][machine][auto_send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto program = make_program(net, "Lobby");
     ServerHost other(true);

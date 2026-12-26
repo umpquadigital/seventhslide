@@ -14,7 +14,6 @@
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
 #include "store_file_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -67,7 +66,6 @@ namespace {
 
 /// A machine's updater running 1.3.0, its retries and looks quick.
 struct Updating {
-    seventhslide::test::QtBootstrap qt;
     Releases releases;
     FakeInstaller installer;
     seventhslide::test::TempDir dir;
@@ -772,7 +770,6 @@ std::string stub(const fs::path& path, int status)
 TEST_CASE("A machine's service installs what it staged, through the system's", "[update][signage][machine]")
 {
     using seventhslide::machine::ServiceInstaller;
-    const seventhslide::test::QtBootstrap qt;
     const seventhslide::test::TempDir dir;
     ServiceInstaller::Options options;
     options.staging = dir.path / "update";
@@ -815,7 +812,6 @@ TEST_CASE("A machine's service installs what it staged, through the system's", "
 TEST_CASE("Root installs only a newer release, signed, and keeps the one it replaces", "[update][signage][machine]")
 {
     using seventhslide::machine::install_staged;
-    const seventhslide::test::QtBootstrap qt;
     Releases releases;  // laid out as an update is staged
     const seventhslide::test::TempDir dir;
     seventhslide::machine::InstallStaged options;
@@ -948,7 +944,6 @@ struct OtherProtocol {
 
 TEST_CASE("A machine updates itself, whatever its editors run, and they are told", "[update][signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     OlderMachine older;
     older.releases.publish(OlderMachine::k_newer);
     OnNetwork net(nullptr, older.options());
@@ -971,7 +966,6 @@ TEST_CASE("A machine updates itself, whatever its editors run, and they are told
 
 TEST_CASE("An editor says how a machine's updates are set, to check for one, and to update now", "[update][signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     OlderMachine older;
     auto options = older.options();
     options.clock = [] { return QTime(12, 0); };
@@ -1008,7 +1002,6 @@ TEST_CASE("An editor says how a machine's updates are set, to check for one, and
 TEST_CASE("A machine takes Update Now from an editor that speaks another protocol, of its own network alone",
           "[update][signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     OlderMachine older;
     // Signed, but their packages not listed yet: not taken by themselves.
     older.releases.publish("9.0.0", {}, {});
@@ -1030,7 +1023,6 @@ TEST_CASE("A machine takes Update Now from an editor that speaks another protoco
 TEST_CASE("An editor hears a machine that speaks another protocol, and says to update as it next connects",
           "[update][signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto id = net.id();
     const auto me = net.machine->node().identity(net.uid());
