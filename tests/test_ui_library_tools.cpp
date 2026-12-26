@@ -73,6 +73,7 @@ using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::app::MediaBrowserModel;
+using seventhslide::test::need;
 using seventhslide::test::open_dialog;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
@@ -103,9 +104,7 @@ QStringList rundown_titles(SessionFacade& facade)
 /// actions the buttons run.
 QObject* active_tab(QObject* panel)
 {
-    QObject* tab = panel->property("activeTab").value<QObject*>();
-    REQUIRE(tab != nullptr);
-    return tab;
+    return need(panel->property("activeTab").value<QObject*>());
 }
 
 /// Wait until the ``type`` dialog under ``root`` is open, and give it. It is
@@ -209,10 +208,8 @@ struct LiveTab {
     {
         laid_out(ui.window());
         panel = ui.find_component("LibraryPanel");
-        tab = panel->property("activeTab").value<QObject*>();
-        REQUIRE(tab != nullptr);
-        list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
-        REQUIRE(list != nullptr);
+        tab = need(panel->property("activeTab").value<QObject*>());
+        list = need(qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList"))));
     }
 
 private:
@@ -274,8 +271,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     database->exec("CREATE TEMP TRIGGER refuse BEFORE DELETE ON songs "
                    "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
     delete_confirmed(panel);
-    QObject* why = seventhslide::test::open_dialog(panel, "AppDialog");
-    REQUIRE(why != nullptr);
+    QObject* why = need(seventhslide::test::open_dialog(panel, "AppDialog"));
     CHECK(why->property("title").toString() == QStringLiteral("Could not delete"));
     CHECK_FALSE(why->property("blurb").toString().isEmpty());
     const auto selected = active_tab(panel)->property("selectedSongIds").toList();
@@ -355,8 +351,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
     // Ctrl+Return in the search field adds, as it does in the list.
-    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
-    REQUIRE(search != nullptr);
+    auto* search = need(panel->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
     click(w, centre_of(row_of(list, 3)));
     search->forceActiveFocus();
     REQUIRE(search->hasActiveFocus());
@@ -372,8 +367,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 
     // A tab hidden with the keys keeps them but answers none.
     click(w, centre_of(row_of(list, 0)));
-    auto* songs_tab = qobject_cast<QQuickItem*>(active_tab(panel));
-    REQUIRE(songs_tab != nullptr);
+    auto* songs_tab = need(qobject_cast<QQuickItem*>(active_tab(panel)));
     const QString sent = facade.library_show().live()->current_title();
     REQUIRE(sent != QStringLiteral("Alpha"));
     REQUIRE(panel->setProperty("tabIndex", 4));
@@ -482,8 +476,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
 
     // One file that gives no song says why, with no window either.
     pick({path_of(unreadable)});
-    auto* report = tab->findChild<QObject*>(QStringLiteral("libraryNotes"));
-    REQUIRE(report != nullptr);
+    auto* report = need(tab->findChild<QObject*>(QStringLiteral("libraryNotes")));
     REQUIRE(seventhslide::test::wait_until([&] { return report->property("open").toBool(); }));
     CHECK_FALSE(window->property("open").toBool());
     CHECK(report->property("title").toString() == QStringLiteral("Nothing was imported"));
@@ -519,11 +512,9 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
           path_of(fixtures / "holy_holy.usr")});
     REQUIRE(seventhslide::test::wait_until([&] { return window->property("open").toBool(); }));
     CHECK(songs->rowCount() == before + 1);
-    auto* list = window->findChild<QQuickItem*>(QStringLiteral("songImportList"));
-    REQUIRE(list != nullptr);
+    auto* list = need(window->findChild<QQuickItem*>(QStringLiteral("songImportList")));
     auto* w = ui.window();
-    auto* window_item = qobject_cast<QQuickItem*>(window);
-    REQUIRE(window_item != nullptr);
+    auto* window_item = need(qobject_cast<QQuickItem*>(window));
     CHECK(window->property("title").toString() == QStringLiteral("Import songs"));
     CHECK(window->property("acceptLabel").toString() == QStringLiteral("Import songs"));
     const auto selected = [&](const char* text) {
@@ -544,8 +535,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(selected("1 of 3"));
 
     // The box on the bar: all, then none, which Import cannot take.
-    auto* all = window->findChild<QQuickItem*>(QStringLiteral("songImportAll"));
-    REQUIRE(all != nullptr);
+    auto* all = need(window->findChild<QQuickItem*>(QStringLiteral("songImportAll")));
     click(w, centre_of(all));
     CHECK(selected("2 of 3"));
     click(w, centre_of(all));
@@ -595,8 +585,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     // thumbnail, and either height starts the title at one place after it.
     namespace glyphs = seventhslide::app::glyphs;
     REQUIRE(glyphs::find("tile/song") != nullptr);
-    auto* style = qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style");
-    REQUIRE(style != nullptr);
+    auto* style = need(qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style"));
     const QString glyph = seventhslide::app::svg_icon_url(glyphs::svg(
         "tile/song", seventhslide::app::Icons::ink_name(style->property("textCaption"))));
     const auto title_x = [&](int at, const char* title) {
@@ -607,8 +596,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
         QQuickItem* box = images[0]->parentItem();
         CHECK(box->width() == style->property("listRowThumbW").toReal());
         CHECK(box->height() == style->property("listRowThumbH").toReal());
-        QQuickItem* text = visible_text_under(row, QString::fromLatin1(title));
-        REQUIRE(text != nullptr);
+        QQuickItem* text = need(visible_text_under(row, QString::fromLatin1(title)));
         const qreal x = text->mapToItem(row, QPointF()).x();
         CHECK(x > box->mapToItem(row, QPointF(box->width(), 0)).x());
         return x;
@@ -626,8 +614,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     CHECK(row_of(list, 2)->height() > 44);
     // Verse 9's words start where verse 10's do.
     const auto words_x = [&](int at) {
-        QQuickItem* words = visible_text_under(row_of(list, at), QStringLiteral("Verse"));
-        REQUIRE(words != nullptr);
+        QQuickItem* words = need(visible_text_under(row_of(list, at), QStringLiteral("Verse")));
         return words->x();
     };
     CHECK(words_x(0) == words_x(1));
@@ -674,17 +661,14 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
-    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
-    REQUIRE(popup != nullptr);
+    QObject* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
 
     // No more room under the rows than over them.
     tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     laid_out(ui.window());
-    auto* body = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
-    REQUIRE(body != nullptr);
-    auto* face = popup->property("background").value<QQuickItem*>();
-    REQUIRE(face != nullptr);
+    auto* body = need(popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList")));
+    auto* face = need(popup->property("background").value<QQuickItem*>());
     const qreal rows = body->property("contentHeight").toReal();
     const auto over_rows = [&] { return body->mapToItem(face, QPointF()).y(); };
     CHECK(over_rows() > 0);
@@ -765,17 +749,14 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
-    auto* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
-    REQUIRE(popup != nullptr);
-    auto* field = tab->property("searchAnchor").value<QQuickItem*>();
-    REQUIRE(field != nullptr);
+    auto* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
+    auto* field = need(tab->property("searchAnchor").value<QQuickItem*>());
     auto* w = ui.window();
 
     const QVariantList many = twelve_books(QStringLiteral("Book %1"));
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
-    auto* overlay = popup->property("parent").value<QQuickItem*>();
-    REQUIRE(overlay != nullptr);
+    auto* overlay = need(popup->property("parent").value<QQuickItem*>());
     const auto in_place = [&] {
         laid_out(w);
         const qreal top = popup->property("y").toReal();
@@ -847,12 +828,9 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     auto* w = ui.window();
-    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
-    REQUIRE(popup != nullptr);
-    auto* books = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
-    REQUIRE(books != nullptr);
-    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
-    REQUIRE(search != nullptr);
+    QObject* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
+    auto* books = need(popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList")));
+    auto* search = need(panel->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
     const auto shown = [&] { return popup->property("visible").toBool(); };
     const auto typed = [&] { return search->property("text").toString(); };
     QQuickItem* verses = list_view_of(panel, facade.bibles()->bibleVerses());
@@ -873,9 +851,7 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     type_text(w, QStringLiteral("Jo"));
     REQUIRE(shown());
     laid_out(w);
-    QQuickItem* john = visible_text_under(books, QStringLiteral("John"));
-    REQUIRE(john != nullptr);
-    click(w, centre_of(john));
+    click(w, centre_of(need(visible_text_under(books, QStringLiteral("John")))));
     CHECK_FALSE(shown());
     CHECK(typed() == QStringLiteral("John "));
     CHECK(search->hasActiveFocus());
@@ -908,11 +884,9 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     select_tab(2);
     REQUIRE(facade.library_show().live()->playBible(16, 20, true));
     QObject* tab = active_tab(panel);
-    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
-    REQUIRE(popup != nullptr);
+    QObject* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
     const auto shown = [&] { return popup->property("visible").toBool(); };
-    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
-    REQUIRE(search != nullptr);
+    auto* search = need(panel->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
     click(w, centre_of(search));
     type_text(w, QStringLiteral("Jo"));
     REQUIRE(shown());
@@ -948,16 +922,12 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
     auto* w = ui.window();
-    auto* field = tab->property("searchAnchor").value<QQuickItem*>();
-    REQUIRE(field != nullptr);
-    click(w, centre_of(field));
-    QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
-    REQUIRE(popup != nullptr);
+    click(w, centre_of(need(tab->property("searchAnchor").value<QQuickItem*>())));
+    QObject* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
 
     tab->setProperty("suggestions", twelve_books(QStringLiteral("Book %1")));
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
-    auto* body = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
-    REQUIRE(body != nullptr);
+    auto* body = need(popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList")));
     const auto index = [&] { return tab->property("suggestIndex").toInt(); };
     const auto top = [&] { return body->property("contentY").toReal(); };
     const auto press = [&](Qt::Key key) {
@@ -1142,8 +1112,7 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     call(prompt, "close");
 
     // The file chooser, made and not shown.
-    QObject* chooser = OperatorUi::component_under(browser, "FileDialog");
-    REQUIRE(chooser != nullptr);
+    QObject* chooser = need(OperatorUi::component_under(browser, "FileDialog"));
     CHECK(chooser->property("title").toString() == QStringLiteral("Import images"));
     const auto filters = chooser->property("nameFilters").toStringList();
     REQUIRE(filters.size() == 2);
@@ -1163,13 +1132,11 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     auto* w = ui.window();
-    QQuickItem* convert = visible_button_under(w->contentItem(), QStringLiteral("convertButton"));
-    REQUIRE(convert != nullptr);
+    QQuickItem* convert = need(visible_button_under(w->contentItem(), QStringLiteral("convertButton")));
     CHECK(convert->property("hint").toString() == QStringLiteral("Convert"));
 
     CHECK_FALSE(convert->isEnabled());
-    QObject* menu = w->findChild<QObject*>(QStringLiteral("convertMenu"));
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(w->findChild<QObject*>(QStringLiteral("convertMenu")));
     QSignalSpy save(panel, SIGNAL(requestSaveImagesAsFreeform(QVariant, QVariant, QString)));
     REQUIRE(save.isValid());
 
@@ -1190,17 +1157,13 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     CHECK(save.isEmpty());
     REQUIRE(wait_until([&] { return menu->property("opened").toBool(); }, 5000));
     laid_out(w);
-    auto* ways_shown = menu->property("contentItem").value<QQuickItem*>();
-    REQUIRE(ways_shown != nullptr);
-    QQuickItem* row = visible_text_under(ways_shown, QStringLiteral("Save as Freeform…"));
-    REQUIRE(row != nullptr);
-    click(w, centre_of(row));
+    auto* ways_shown = need(menu->property("contentItem").value<QQuickItem*>());
+    click(w, centre_of(need(visible_text_under(ways_shown, QStringLiteral("Save as Freeform…")))));
     REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
     REQUIRE(save.size() == 1);
     CHECK(save.front().at(0).value<QVariant>().toStringList() == QStringList{file});
     CHECK(save.front().at(2).toString() == QFileInfo(file).completeBaseName() + QStringLiteral(" (edit)"));
-    QObject* prompt = ui.built_component("SaveAsFreeformDialog");
-    REQUIRE(prompt != nullptr);
+    QObject* prompt = need(ui.built_component("SaveAsFreeformDialog"));
     CHECK(prompt->property("open").toBool());
     call(prompt, "close");
     REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
@@ -1597,8 +1560,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     auto* model = facade.freeformLibrary()->browser();
     const int before = model->rowCount();
     // Enter in the folder field imports, as Import does.
-    auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
-    REQUIRE(folder != nullptr);
+    auto* folder = need(window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder")));
     QQuickItem* folder_input = seventhslide::test::text_input_in(folder);
     folder_input->forceActiveFocus();
     REQUIRE(folder_input->hasActiveFocus());
@@ -1619,8 +1581,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     QObject* browser = browser_of(panel, "isFreeform");
     REQUIRE(QMetaObject::invokeMethod(browser, "freeformImportDialog"));
     QObject* window = need_qml_object(browser, "FreeformImportDialog");
-    auto* card = qobject_cast<QQuickItem*>(window);
-    REQUIRE(card != nullptr);
+    auto* card = need(qobject_cast<QQuickItem*>(window));
     const auto shown = [&](const char* text) {
         return visible_text_under(card, QString::fromUtf8(text)) != nullptr;
     };
@@ -1657,11 +1618,9 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     // Both to begin with; the services alone need no folder.
     CHECK(window->property("addService").toBool());
     CHECK(window->property("addItems").toBool());
-    auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
-    REQUIRE(folder != nullptr);
+    auto* folder = need(window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder")));
     CHECK(folder->isVisible());
-    auto* add_to = window->findChild<QObject*>(QStringLiteral("freeformImportAddTo"));
-    REQUIRE(add_to != nullptr);
+    auto* add_to = need(window->findChild<QObject*>(QStringLiteral("freeformImportAddTo")));
     REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 0)));
     CHECK(window->property("addService").toBool());
     CHECK_FALSE(window->property("addItems").toBool());
@@ -1675,8 +1634,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     call(window, "choose", 0, QString());
     CHECK_FALSE(window->property("acceptEnabled").toBool());
     CHECK(shown("Choose at least one output."));
-    auto* ticks = window->findChild<QObject*>(QStringLiteral("freeformImportTicks"));
-    REQUIRE(ticks != nullptr);
+    auto* ticks = need(window->findChild<QObject*>(QStringLiteral("freeformImportTicks")));
     call(ticks, "setAll", false);
     CHECK_FALSE(window->property("acceptEnabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 2)));
@@ -1705,8 +1663,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     summary.insert(QStringLiteral("items"), QVariantList{item(0, "Welcome", ""), item(1, "Notices", "")});
     summary.insert(QStringLiteral("outputs"), many);
     show();
-    auto* side = window->findChild<QQuickItem*>(QStringLiteral("freeformImportSide"));
-    REQUIRE(side != nullptr);
+    auto* side = need(window->findChild<QQuickItem*>(QStringLiteral("freeformImportSide")));
     CHECK(side->height() < 480);
     CHECK(side->property("contentHeight").toDouble() > side->height());
 
@@ -1736,8 +1693,7 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
         QTest::qWait(10);
     };
     auto* songs = facade.library()->songs();
-    auto* images = facade.media()->browser(seventhslide::db::MediaKind::Image);
-    REQUIRE(images != nullptr);
+    auto* images = need(facade.media()->browser(seventhslide::db::MediaKind::Image));
     const int all_songs = songs->rowCount();
     const int all_images = images->rowCount();
     REQUIRE(all_images > 0);
@@ -1777,8 +1733,7 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         auto* w = ui.window();
         laid_out(w);
         QObject* panel = ui.find_component("LibraryPanel");
-        auto* strip = qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip"));
-        REQUIRE(strip != nullptr);
+        auto* strip = need(qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip")));
         CHECK(strip->property("pageCount").toInt() == 2);
         CHECK(strip->property("page").toInt() == 0);
         CHECK(panel->property("tabIndex").toInt() == 0);
@@ -1793,17 +1748,14 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         };
 
         // The arrow turns the page and opens nothing.
-        auto* arrow = strip->findChild<QQuickItem*>(QStringLiteral("moreTabsArrow"));
-        REQUIRE(arrow != nullptr);
+        auto* arrow = need(strip->findChild<QQuickItem*>(QStringLiteral("moreTabsArrow")));
         REQUIRE(arrow->isVisible());
         click(w, centre_of(arrow));
         CHECK(turned_to(1));
         CHECK(panel->property("tabIndex").toInt() == 0);
 
         // A tab on it opens like any other, with its own search and tools.
-        QQuickItem* browser = visible_text_under(strip, QStringLiteral("Browser"));
-        REQUIRE(browser != nullptr);
-        click(w, centre_of(browser));
+        click(w, centre_of(need(visible_text_under(strip, QStringLiteral("Browser")))));
         REQUIRE(wait_until(
             [&] {
                 return panel->property("tabIndex").toInt() == 6
@@ -1817,15 +1769,11 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         CHECK_FALSE(panel->property("canAdd").toBool());
 
         // Back turns the page and leaves the tab open.
-        auto* back = strip->findChild<QQuickItem*>(QStringLiteral("moreTabsBack"));
-        REQUIRE(back != nullptr);
-        click(w, centre_of(back));
+        click(w, centre_of(need(strip->findChild<QQuickItem*>(QStringLiteral("moreTabsBack")))));
         CHECK(turned_to(0));
         CHECK(panel->property("tabIndex").toInt() == 6);
 
-        QQuickItem* songs = visible_text_under(strip, QStringLiteral("Songs"));
-        REQUIRE(songs != nullptr);
-        click(w, centre_of(songs));
+        click(w, centre_of(need(visible_text_under(strip, QStringLiteral("Songs")))));
         REQUIRE(wait_until(
             [&] {
                 return panel->property("tabIndex").toInt() == 0
@@ -1870,8 +1818,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    auto* strip = qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip"));
-    REQUIRE(strip != nullptr);
+    auto* strip = need(qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip")));
 
     const qreal min_w = strip->property("tabMinW").toReal();
     const qreal arrow_w = strip->property("arrowW").toReal();
@@ -1921,8 +1868,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     CHECK(page_of(default_places.at(6)) == 1);
     CHECK(page_of(default_places.at(7)) == 1);
     call(panel, "selectTab", 1);
-    QQuickItem* freeform = visible_text_under(strip, QStringLiteral("Freeform"));
-    REQUIRE(freeform != nullptr);
+    QQuickItem* freeform = need(visible_text_under(strip, QStringLiteral("Freeform")));
     laid_out(ui.window());
     CHECK_FALSE(freeform->property("truncated").toBool());
     call(panel, "selectTab", 0);
@@ -1941,10 +1887,8 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     CHECK(strip->property("pageCount").toInt() == 2);
 
     // Arrows at the ends: none going back from the first page, none on from the last.
-    auto* back = strip->findChild<QQuickItem*>(QStringLiteral("moreTabsBack"));
-    auto* on = strip->findChild<QQuickItem*>(QStringLiteral("moreTabsArrow"));
-    REQUIRE(back != nullptr);
-    REQUIRE(on != nullptr);
+    auto* back = need(strip->findChild<QQuickItem*>(QStringLiteral("moreTabsBack")));
+    auto* on = need(strip->findChild<QQuickItem*>(QStringLiteral("moreTabsArrow")));
     CHECK(back->isVisible());
     CHECK_FALSE(on->isVisible());
     call(panel, "selectTab", 0);
@@ -1959,8 +1903,7 @@ TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     laid_out(ui.window());
-    auto* toolbar = qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar"));
-    REQUIRE(toolbar != nullptr);
+    auto* toolbar = need(qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar")));
 
     QStringList icons;
     const std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
@@ -1999,8 +1942,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
     {
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
-        auto* strip = qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip"));
-        REQUIRE(strip != nullptr);
+        auto* strip = need(qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip")));
         const auto titles = [&] { return strip->property("titles").toStringList(); };
 
         // Settings and the panel name the tabs alike, in the same default order.
@@ -2039,8 +1981,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(strip->property("currentIndex").toInt() == 0);
 
         // A click on the strip opens the tab it shows, wherever that sits.
-        QQuickItem* bibles = visible_text_under(strip, QStringLiteral("Bibles"));
-        REQUIRE(bibles != nullptr);
+        QQuickItem* bibles = need(visible_text_under(strip, QStringLiteral("Bibles")));
         click(ui.window(), centre_of(bibles));
         REQUIRE(wait_until(
             [&] {
@@ -2053,8 +1994,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         // A row moves by its tile, which shows its tab's own glyph; the switch
         // takes a real click. Nothing moves until Save.
         ui.open_settings("general");
-        auto* page = qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsGeneralPanel"));
-        REQUIRE(page != nullptr);
+        auto* page = need(qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsGeneralPanel")));
         page->setProperty("contentY", page->property("contentHeight").toReal() - page->height());
         laid_out(ui.window());
         std::vector<QQuickItem*> handles;
@@ -2265,8 +2205,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     dialog->setProperty("pageHeight", 4320);
     CHECK(dialog->property("acceptEnabled").toBool());
     CHECK(dialog->property("sizeHeavy").toBool());
-    auto* heavy = dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeavy"));
-    REQUIRE(heavy != nullptr);
+    auto* heavy = need(dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeavy")));
     CHECK(heavy->isVisible());
     dialog->setProperty("pageWidth", 3840);
     dialog->setProperty("pageHeight", 2160);
@@ -2275,8 +2214,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     dialog->setProperty("pageHeight", 1920);
     dialog->setProperty("zoom", 150);
     // Enter in the size's last field saves, as Save does.
-    auto* height = dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeight"));
-    REQUIRE(height != nullptr);
+    auto* height = need(dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeight")));
     call(height, "focusInput");
     REQUIRE(height->property("inputFocused").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Return);
@@ -2369,16 +2307,15 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                                 QStringLiteral("https://example.com/countdown"));
     auto* live_page = shown_page(facade, facade.library_show().program());
     QObject* content = ui.window();
-    auto* preview = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
-    REQUIRE(preview != nullptr);
+    auto* preview = need(
+        seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("liveWebPreview")));
     CHECK(preview->isVisible());
     const auto transport = [&ui](const char* action) {
         return visible_named(ui.window()->contentItem(), QStringLiteral("transport_") + QLatin1String(action));
     };
     CHECK(transport("prev") == nullptr);
     CHECK(transport("next") == nullptr);
-    auto* reload = transport("webReload");
-    REQUIRE(reload != nullptr);
+    auto* reload = need(transport("webReload"));
     // Each step drawn beside its word, as the web remote's are.
     CHECK_FALSE(reload->property("iconSource").toString().isEmpty());
     CHECK_FALSE(reload->property("iconAfter").toBool());
@@ -2386,8 +2323,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(live_page->reloads_ == 1);
 
     // A link followed: the address follows it, and Previous goes back.
-    auto* previous = transport("webBack");
-    REQUIRE(previous != nullptr);
+    auto* previous = need(transport("webBack"));
     CHECK_FALSE(previous->property("iconSource").toString().isEmpty());
     CHECK_FALSE(previous->isEnabled());
     live_page->follow(QUrl(QStringLiteral("https://example.com/next")));
@@ -2467,8 +2403,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(live_web->property("interacting").toBool());
     CHECK(live_web->hasActiveFocus());
     CHECK_FALSE(heard(QEvent::MouseButtonPress));
-    auto* tab = preview->findChild<QQuickItem*>(QStringLiteral("webPageTab"));
-    REQUIRE(tab != nullptr);
+    auto* tab = need(preview->findChild<QQuickItem*>(QStringLiteral("webPageTab")));
     CHECK(tab->isVisible());
     const QString using_page = QStringLiteral("Using the page ·");
     CHECK(visible_text_under(tab, using_page) != nullptr);
@@ -2597,13 +2532,11 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
                                 QStringLiteral("https://example.com/countdown"));
     auto* live_page = shown_page(facade, facade.library_show().program());
     const auto text = [address] { return address->property("text").toString(); };
-    auto* problem = seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem"));
-    REQUIRE(problem != nullptr);
+    auto* problem = need(seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem")));
     const auto transport = [w](const char* action) {
         return visible_named(w->contentItem(), QStringLiteral("transport_") + QLatin1String(action));
     };
-    auto* previous = transport("webBack");
-    REQUIRE(previous != nullptr);
+    auto* previous = need(transport("webBack"));
     const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto& session = facade.library_show().session();
 
@@ -2709,9 +2642,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     // keys back to the app's shortcuts.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    auto* reload = transport("webReload");
-    REQUIRE(reload != nullptr);
-    click(w, centre_of(reload));
+    click(w, centre_of(need(transport("webReload"))));
     CHECK(live_page->reloads_ == 1);
     CHECK_FALSE(address->hasActiveFocus());
     QTest::keyClick(w, Qt::Key_B);
@@ -2758,8 +2689,7 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     REQUIRE(live_page != cued_page);
 
     // The Preview well shows the cued page and its address.
-    auto* picture = well->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
-    REQUIRE(picture != nullptr);
+    auto* picture = need(well->findChild<QQuickItem*>(QStringLiteral("liveWebPreview")));
     CHECK(picture->isVisible());
 
     // An address typed there sends the cued page, and only it.
@@ -2807,8 +2737,7 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
 
     for (const auto& text : {QStringLiteral("No songs yet"), QStringLiteral("Use + to write or import one.")}) {
         INFO(text.toStdString());
-        QQuickItem* line = visible_text_under(list, text);
-        REQUIRE(line != nullptr);
+        QQuickItem* line = need(visible_text_under(list, text));
         const QRectF shown = line->mapRectToItem(list, QRectF(QPointF(0, 0), line->size()));
         CHECK(QRectF(QPointF(0, 0), list->size()).contains(shown));
     }
@@ -2840,8 +2769,7 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
     QObject* panel = ui.find_component("LibraryPanel");
     const auto shown = [&](int index, const char* kind) {
         call(panel, "selectTab", index);
-        auto* browser = qobject_cast<QQuickItem*>(browser_of(panel, kind));
-        REQUIRE(browser != nullptr);
+        auto* browser = need(qobject_cast<QQuickItem*>(browser_of(panel, kind)));
         REQUIRE(active_tab(panel) == browser);
         return browser;
     };
@@ -2920,8 +2848,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
           == QStringList{QStringLiteral("STAGE (Camera 1)"), QStringLiteral("STAGE (Camera 2)")});
 
     // Dragged onto the service, it is added there too.
-    auto* service = qobject_cast<QQuickItem*>(ui.find_component("ServicePanel"));
-    REQUIRE(service != nullptr);
+    auto* service = need(qobject_cast<QQuickItem*>(ui.find_component("ServicePanel")));
     click(w, centre_of(row_of(list, 0)));
     seventhslide::test::drag(ui.window(), centre_of(row_of(list, 1)), centre_of(service));
     REQUIRE(rundown_titles(facade).size() == before + 4);
@@ -2990,8 +2917,8 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 2; }, 5000));
     // One receiver for the outputs (the tab's thumbnails have their own).
     REQUIRE(facade.library_show().live_sources()->count() == 1);
-    auto* preview = seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveSourcePreview"));
-    REQUIRE(preview != nullptr);
+    auto* preview = need(
+        seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveSourcePreview")));
     CHECK(preview->isVisible());
     // Its picture from the start (the receiver had one when it was made).
     CHECK(facade.library_show().live_sources()->routing().frames().size() == 1);
@@ -3084,11 +3011,8 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
 
     // Images: + opens a menu of its one way in, and New folder.
     ui.open_library_tab(4);
-    QObject* create_menu = ui.window()->findChild<QObject*>(QStringLiteral("createMenu"));
-    REQUIRE(create_menu != nullptr);
-    auto* create_button = create_menu->property("anchorItem").value<QQuickItem*>();
-    REQUIRE(create_button != nullptr);
-    click(w, centre_of(create_button));
+    QObject* create_menu = need(ui.window()->findChild<QObject*>(QStringLiteral("createMenu")));
+    click(w, centre_of(need(create_menu->property("anchorItem").value<QQuickItem*>())));
     CHECK(create_menu->property("visible").toBool());
     REQUIRE(QMetaObject::invokeMethod(create_menu, "close"));
     REQUIRE(wait_until([&] { return !create_menu->property("visible").toBool(); }, 5000));
