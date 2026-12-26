@@ -547,7 +547,7 @@ TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]"
     click(ui.window(), centre_of(name));
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("tab").toString() == QStringLiteral("library"));
-    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    seventhslide::test::call(settings, "close");
 
     QQuickItem* gear = visible_text_under(bar, QStringLiteral("Settings"));
     REQUIRE(gear != nullptr);

@@ -86,7 +86,7 @@ TEST_CASE("The dialog on a library that does not open comes back after it was cl
     REQUIRE(dialog != nullptr);
     CHECK(dialog->property("open").toBool());
     CHECK(dialog->property("blurb").toString() == facade.databaseError());
-    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    call(dialog, "close");
     REQUIRE_FALSE(dialog->property("open").toBool());
 
     REQUIRE(facade.open_database(dir.path / "good.db"));
@@ -114,7 +114,7 @@ TEST_CASE("Of failures close together, each is shown once until they are closed"
     fails("The file could not be read.");
     CHECK(shown() == QStringLiteral("The file could not be read.\n\nThe search failed."));
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    call(dialog, "close");
     fails("The search failed.");
     CHECK(dialog->property("open").toBool());
     CHECK(shown() == QStringLiteral("The search failed."));
@@ -143,11 +143,11 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     facade.library_show().live()->play_song(song);
     QTest::qWait(50);
 
-    REQUIRE(QMetaObject::invokeMethod(ui.open_settings("outputs"), "close"));
+    call(ui.open_settings("outputs"), "close");
 
     QObject* editor = ui.open_song(id).dialog;
     QTest::qWait(50);
-    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    call(editor, "close");
 
     ui.check_no_warnings();
 }
@@ -311,7 +311,7 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
                          QStringLiteral("content")});
     click(ui.window(), centre_of(down));
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    call(dialog, "save");
     const auto order = facade.getAppSettings().value(QStringLiteral("themePriority")).toStringList();
     CHECK(order == QStringList{QStringLiteral("service"), QStringLiteral("content"),
                                QStringLiteral("global")});
@@ -346,7 +346,7 @@ TEST_CASE("Settings: a switch of the General page is kept on Save", "[ui][settin
     REQUIRE(QMetaObject::invokeMethod(toggle, "toggled"));
     CHECK(toggle->property("checked").toBool() != tried.at_first);
     CHECK(kept() == tried.at_first);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    call(dialog, "save");
     CHECK(kept() != tried.at_first);
     ui.check_no_warnings();
 }
@@ -362,7 +362,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
     const auto field = [&] {
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         QQuickItem* found = nullptr;
         REQUIRE(seventhslide::test::wait_until([&] {
             found = dialog->findChild<QQuickItem*>(QStringLiteral("listenDevice"));
@@ -386,7 +386,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(false))));
     CHECK(listen->property("text").toString() == QStringLiteral("Off"));
     CHECK_FALSE(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    call(dialog, "save");
     CHECK(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
     CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString()
           == QStringLiteral("usb-headset"));
@@ -396,7 +396,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     CHECK(listen->property("text").toString() == QStringLiteral("Off"));
     REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(QStringLiteral("")))));
     CHECK(listen->property("text").toString() == QStringLiteral("System default"));
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    call(dialog, "save");
     CHECK_FALSE(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
     CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString().isEmpty());
     ui.check_no_warnings();
@@ -485,7 +485,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     REQUIRE(confirm != nullptr);
     CHECK(confirm->property("open").toBool());
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
-    REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
+    call(confirm, "submit");
     CHECK(facade.library_show().session().preview_stack_ids().empty());
     ui.check_no_warnings();
 }
@@ -507,7 +507,7 @@ TEST_CASE("Settings deletes an output, a stack or a profile once asked", "[ui][s
         REQUIRE(ask->property("open").toBool());
         CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
         CHECK(ask->property("danger").toBool());
-        REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
+        call(ask, "submit");
         CHECK_FALSE(ask->property("open").toBool());
     };
 
@@ -552,12 +552,8 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     REQUIRE(service_id > 0);
     OperatorUi ui(facade);
 
-    const auto invoke = [](QObject* o, const char* method, const QVariant& arg = {}) {
-        if (arg.isValid()) {
-            REQUIRE(QMetaObject::invokeMethod(o, method, Q_ARG(QVariant, arg)));
-        } else {
-            REQUIRE(QMetaObject::invokeMethod(o, method));
-        }
+    const auto invoke = [](QObject* o, const seventhslide::test::MethodName& method, const auto&... args) {
+        call(o, method, args...);
         QTest::qWait(20);
     };
     const auto is_open = [](QObject* o) { return o->property("open").toBool(); };
@@ -615,7 +611,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         QObject* state = need_qml_object(dialog, "SongEditState");
         check(
             dialog, "songDiscardConfirm",
-            [&] { invoke(dialog, "openLibrary", QVariant::fromValue<qint64>(song_id)); },
+            [&] { invoke(dialog, "openLibrary", qint64{song_id}); },
             [&] { REQUIRE(state->setProperty("titleText", QStringLiteral("Amazing Grace (2)"))); });
         // Discarded: the song is as it was.
         CHECK(facade.library()->getSong(song_id).value(QStringLiteral("title")).toString()
@@ -638,9 +634,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         check(
             dialog, "serviceDiscardConfirm",
             [&] {
-                REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
-                                                  Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
-                                                  Q_ARG(QVariant, false)));
+                call(dialog, "openFor", service_id, false);
                 QTest::qWait(20);
             },
             [&] { REQUIRE(general->setProperty("draftName", QStringLiteral("Sunday Evening"))); });
@@ -698,24 +692,20 @@ TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
     QObject* dialog = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
-                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
-                                      Q_ARG(QVariant, false)));
+    call(dialog, "openFor", service_id, false);
     QTest::qWait(20);
     REQUIRE(dialog->property("open").toBool());
     QObject* picker = need_qml_object(dialog, "ThemePickerDialog");
 
     for (const char* way : {"Escape", "Cancel"}) {
         INFO(way);
-        REQUIRE(QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                          Q_ARG(QVariant, QStringLiteral("song")),
-                                          Q_ARG(QVariant, QString())));
+        call(picker, "openFor", QStringLiteral("Main"), QStringLiteral("song"), QString());
         QTest::qWait(20);
         REQUIRE(picker->property("open").toBool());
         if (QByteArray(way) == "Escape") {
             QTest::keyClick(ui.window(), Qt::Key_Escape);
         } else {
-            REQUIRE(QMetaObject::invokeMethod(picker, "cancel"));
+            call(picker, "cancel");
         }
         QTest::qWait(20);
         CHECK_FALSE(picker->property("open").toBool());
@@ -742,9 +732,7 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     auto* dialog = qobject_cast<QQuickItem*>(ui.find_component("ServiceSettingsDialog"));
     REQUIRE(dialog != nullptr);
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
-                                          Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
-                                          Q_ARG(QVariant, false)));
+        call(dialog, "openFor", service_id, false);
         QTest::qWait(20);
         REQUIRE(dialog->property("open").toBool());
     };
@@ -753,7 +741,7 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     QQuickItem* typing = text_input_in(dialog);
     typing->forceActiveFocus();
     REQUIRE(typing->hasActiveFocus());
-    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    call(dialog, "close");
     QTest::qWait(20);
     REQUIRE_FALSE(dialog->property("open").toBool());
 
@@ -1085,15 +1073,15 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     // An hour, the longest interval: a longer one is cut to it. Only the digits
     // are taken.
     QObject* field = seventhslide::test::control_on_row(w->contentItem(), "Interval", "DialogField");
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    call(field, "focusInput");
+    call(field, "selectAll");
     const auto interval = [&] {
         return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("intervalSec")).toInt();
     };
     type_text(w, QStringLiteral("1,800"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(interval() == 1800);
-    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    call(field, "selectAll");
     type_text(w, QStringLiteral("5000"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(interval() == 3600);
@@ -1323,15 +1311,6 @@ qreal content_y(const QQuickItem* view)
     return view->property("contentY").toReal();
 }
 
-/// The Controller's take (Transition), as its button calls it.
-bool take_by_controller(QObject* controller)
-{
-    QVariant taken;
-    REQUIRE(QMetaObject::invokeMethod(controller, "take", Q_RETURN_ARG(QVariant, taken),
-                                      Q_ARG(QVariant, QVariant())));
-    return taken.toBool();
-}
-
 /// Once ``view`` has stopped scrolling (a follow under way has ended): its
 /// scroll the same over a few frames running.
 qreal settled_y(const QQuickItem* view)
@@ -1407,7 +1386,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 
     // Taken: each well shows what the other did, where the other had it, at
     // once and from then on; neither scrolls down to it from the top.
-    REQUIRE(take_by_controller(controller));
+    REQUIRE(call(controller, "take", QVariant()).toBool());
     CHECK(facade.library_show().program()->lineCursor() == 12);
     CHECK(facade.library_show().preview()->lineCursor() == 30);
     CHECK(content_y(live_lines) == Catch::Approx(cued_y).margin(0.5));
@@ -1417,7 +1396,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 
     // With Follow live line off, the same: each list comes back where it was.
     REQUIRE(controller->setProperty("autoScroll", false));
-    REQUIRE(take_by_controller(controller));
+    REQUIRE(call(controller, "take", QVariant()).toBool());
     CHECK(content_y(live_lines) == Catch::Approx(live_y).margin(0.5));
     CHECK(content_y(cued_lines) == Catch::Approx(cued_y).margin(0.5));
     stays_at(live_lines, live_y);
@@ -1428,7 +1407,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     // song, so neither line is past where the list stops, however tall.
     REQUIRE(facade.library_show().program()->jumpToLine(20));
     const qreal mid_y = settled_y(live_lines);
-    REQUIRE(QMetaObject::invokeMethod(controller, "navigateNext"));
+    call(controller, "navigateNext");
     CHECK(facade.library_show().program()->lineCursor() > 20);
     CHECK(content_y(live_lines) == Catch::Approx(mid_y).margin(0.5));
     const qreal stepped_y = settled_y(live_lines);
@@ -1578,7 +1557,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(cued_y > 0);
     REQUIRE(std::abs(live_y - cued_y) > 1);
 
-    REQUIRE(take_by_controller(controller));
+    REQUIRE(call(controller, "take", QVariant()).toBool());
     CHECK(facade.library_show().program()->lineCursor() == 9);
     CHECK(facade.library_show().preview()->lineCursor() == 34);
     CHECK(content_y(live_thumbs) == Catch::Approx(cued_y).margin(0.5));
@@ -1599,7 +1578,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(song_y > 0);
     const qreal thumbs_y = content_y(live_thumbs);
     REQUIRE(thumbs_y > 0);
-    REQUIRE(take_by_controller(controller));
+    REQUIRE(call(controller, "take", QVariant()).toBool());
     REQUIRE(live_lines->isVisible());
     REQUIRE(cued_thumbs->isVisible());
     CHECK(content_y(live_lines) == Catch::Approx(song_y).margin(0.5));

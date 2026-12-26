@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qml.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <QQuickWindow>
 #include <QSignalSpy>
@@ -32,7 +33,7 @@ std::string reselect(QObject* picker, const QString& value, bool alpha)
     REQUIRE(picker->setProperty("value", value));
     REQUIRE(picker->setProperty("alpha", alpha));
     QSignalSpy edited(picker, SIGNAL(edited(QString)));
-    REQUIRE(QMetaObject::invokeMethod(picker, "openDialog"));
+    seventhslide::test::call(picker, "openDialog");
     QTest::qWait(10);
     QObject* select = nullptr;
     for (QObject* o : picker->findChildren<QObject*>()) {

@@ -523,7 +523,7 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(QMetaObject::invokeMethod(state, "setLyricsMode", Q_ARG(QVariant, QStringLiteral("guided"))));
+    call(state, "setLyricsMode", QStringLiteral("guided"));
     QTest::qWait(50);
     QObject* pane = need_qml_object(dialog, "SongVerseList");
     auto* list = pane->property("list").value<QQuickItem*>();

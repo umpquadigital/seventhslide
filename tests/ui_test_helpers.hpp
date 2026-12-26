@@ -60,12 +60,27 @@ inline QVariantMap date_parts(const char* day, const char* month, const char* ye
             {QStringLiteral("Y"), QString::fromLatin1(year)}};
 }
 
-/// ``object.method(args...)``, as QML calls it.
+/// The name of a method, and the line that gives it (a name turns into one by
+/// itself, so ``call`` knows who called it).
+struct MethodName {
+    MethodName(const char* called, std::source_location from = std::source_location::current())
+        : name(called), at(from)
+    {
+    }
+
+    const char* name;
+    std::source_location at;
+};
+
+/// ``object.method(args...)``, a function written in QML, as QML calls it. The
+/// test fails when there is none. (A signal, a C++ method and a QML function with
+/// a return type give no QVariant: they are called with invokeMethod.)
 template <class... Args>
-QVariant call(QObject* object, const char* method, const Args&... args)
+QVariant call(QObject* object, const MethodName& method, const Args&... args)
 {
     QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(object, method, Q_RETURN_ARG(QVariant, out),
+    INFO(method.name << ", called at " << method.at.file_name() << ':' << method.at.line());
+    REQUIRE(QMetaObject::invokeMethod(object, method.name, Q_RETURN_ARG(QVariant, out),
                                       Q_ARG(QVariant, QVariant(args))...));
     return out;
 }

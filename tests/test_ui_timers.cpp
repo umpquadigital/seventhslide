@@ -27,6 +27,7 @@
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
@@ -52,8 +53,8 @@ void start_typing(const OperatorUi& ui, const char* name, const char* text)
     QQuickItem* field = visible_named(ui.window()->contentItem(), name);
     INFO("field " << name);
     REQUIRE(field != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
-    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    call(field, "focusInput");
+    call(field, "selectAll");
     type_text(ui.window(), text);
 }
 
@@ -159,7 +160,7 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     // The gear opens where the global ones are set.
     press(ui, "timerSettings");
     CHECK(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
-    REQUIRE(QMetaObject::invokeMethod(ui.find_component("AppSettingsDialog"), "close"));
+    call(ui.find_component("AppSettingsDialog"), "close");
 
     // Folded away, its times need not run.
     ui.dock_layout()->setCollapsed(QStringLiteral("timers"), true);
@@ -217,7 +218,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     QObject* ask = dialog_titled(settings, QStringLiteral("Delete timer"));
     REQUIRE(ask != nullptr);
     REQUIRE(ask->property("open").toBool());
-    REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
+    call(ask, "submit");
     REQUIRE(timers.globalFields().size() == 1);
     CHECK(field(0, "name") == "Doors");
     ui.check_no_warnings();
@@ -240,7 +241,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     };
     using Values = std::vector<std::string>;
     const auto open = [&] {
-        REQUIRE(QMetaObject::invokeMethod(settings, "openDialog", Q_ARG(QVariant, QStringLiteral("timers"))));
+        call(settings, "openDialog", QStringLiteral("timers"));
         REQUIRE(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
     };
     const auto add = [&](const char* name) {
@@ -251,7 +252,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     };
     open();
     add("Sermon");
-    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    call(settings, "close");
     CHECK(kept("name").empty());
 
     open();
@@ -285,7 +286,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     press_label(ui, "Save");
     REQUIRE(asked() != nullptr);
     CHECK(settings->property("open").toBool());
-    REQUIRE(QMetaObject::invokeMethod(asked(), "submit"));
+    call(asked(), "submit");
     press_label(ui, "Save");
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(kept("name") == Values{"Message"});

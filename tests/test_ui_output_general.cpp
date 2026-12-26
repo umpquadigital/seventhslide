@@ -26,6 +26,7 @@
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::control_on_row;
@@ -167,7 +168,7 @@ struct GeneralTab {
 
     void type_in(QQuickItem* field, const QString& text) const
     {
-        REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+        call(field, "focusInput");
         QTest::keyClick(ui.window(), Qt::Key_A, Qt::ControlModifier);
         QTest::keyClick(ui.window(), Qt::Key_Backspace);
         type_text(ui.window(), text);
@@ -195,7 +196,7 @@ TEST_CASE("An output's General tab chooses whether Blank hides background themes
     tab.click_toggle("Blank hides background themes");
     CHECK(shown());
     CHECK_FALSE(kept());
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK(kept());
     tab.open();
     CHECK(shown());
@@ -224,7 +225,7 @@ TEST_CASE("An output's General tab switches each content type on and off",
     CHECK(disabled().empty());
 
     // Saved, the output has it, and it opens again as it was left.
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK_FALSE(tab.state->property("open").toBool());
     CHECK(disabled() == std::vector<std::string>{"video"});
     tab.open();
@@ -234,7 +235,7 @@ TEST_CASE("An output's General tab switches each content type on and off",
     // Switched back on, nothing is left out.
     tab.click_toggle("Videos");
     CHECK(videos->property("checked").toBool());
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK(disabled().empty());
 
     ui.check_no_warnings();
@@ -276,7 +277,7 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     CHECK(on("Lobby"));
     CHECK(on("Titles"));
 
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     const auto& output = facade.library_show().session().outputs().front();
     CHECK(output.disabled_content_types == std::vector<std::string>{"image"});
     CHECK(output.enabled_stack_ids == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
@@ -347,7 +348,7 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
     CHECK(fades() == seventhslide::model::AudioFades{});
 
     // Saved, the output has them, and they open again as they were left.
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK(fades() == seventhslide::model::AudioFades{400, 1200, 500, true});
     tab.open();
     CHECK(tab.on_row("Fade out", "NumberField")->property("text").toString()
@@ -425,7 +426,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     // the same and keeps the window open.
     tab.type_size(0, "9000");
     CHECK(visible_text_under(tab.panel, k_too_large) != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK(tab.state->property("errorText").toString() == k_too_large);
     CHECK(tab.state->property("open").toBool());
     tab.type_size(0, "");
@@ -436,7 +437,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     tab.type_size(0, "1366");
     tab.type_size(1, "768");
     CHECK(visible_text_under(tab.panel, k_too_large) == nullptr);
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK_FALSE(tab.state->property("open").toBool());
     CHECK(facade.library_show().session().outputs().front().canvas_width == 1366);
     CHECK(facade.library_show().session().outputs().front().canvas_height == 768);
@@ -485,16 +486,15 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     const auto error = [&] { return tab.state->property("errorText").toString(); };
 
     tab.type_size(0, "9000");
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     REQUIRE(error() == k_too_large);
     CHECK(tab.shell->property("errorText").toString() == k_too_large);
 
     // Refused again, or another page shown and General again: it stays.
-    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    call(tab.state, "saveGeneral");
     CHECK(error() == k_too_large);
     for (const char* page : {"song", "general"}) {
-        REQUIRE(QMetaObject::invokeMethod(tab.state, "switchTab",
-                                          Q_ARG(QVariant, QString::fromLatin1(page))));
+        call(tab.state, "switchTab", QString::fromLatin1(page));
     }
     CHECK(error() == k_too_large);
 
@@ -567,8 +567,7 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     SECTION("a page that keeps each change")
     {
         tab.type_size(0, "1280");
-        REQUIRE(QMetaObject::invokeMethod(tab.state, "switchTab",
-                                          Q_ARG(QVariant, QStringLiteral("song"))));
+        call(tab.state, "switchTab", QStringLiteral("song"));
         save_key();
         CHECK(saves.isEmpty());
         CHECK(is_open());

@@ -82,7 +82,7 @@ TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][
         REQUIRE(ask->property("open").toBool());
         CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
         CHECK(ask->property("danger").toBool());
-        REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
+        call(ask, "submit");
         CHECK_FALSE(ask->property("open").toBool());
     };
 
@@ -202,7 +202,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
             CHECK(seventhslide::app::glyphs::find(entry.value(QStringLiteral("icon")).toString().toStdString())
                   != nullptr);
         }
-        REQUIRE(QMetaObject::invokeMethod(output, "close"));
+        call(output, "close");
         return ids;
     };
     const QStringList pages{QStringLiteral("general"), QStringLiteral("song"), QStringLiteral("bible"),
@@ -385,9 +385,9 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     const auto entry_id = show.session().service_items().front().item_id.value_or(-1);
     QObject* selection = panel->property("itemSelection").value<QObject*>();
     REQUIRE(selection != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(selection, "selectOnly", Q_ARG(QVariant, QVariant::fromValue(entry_id))));
+    call(selection, "selectOnly", qint64{entry_id});
     CHECK(panel->property("canSetEntry").toBool());
-    REQUIRE(QMetaObject::invokeMethod(panel, "toolEntrySettings"));
+    call(panel, "toolEntrySettings");
     QObject* settings = ui.find_component("EntrySettingsDialog");
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("draftSeconds").toString() == QStringLiteral("8"));
@@ -400,9 +400,7 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     // start gone by, so Run schedule plays it below.
     auto* starts = settings->property("starts").value<QObject*>();
     REQUIRE(starts != nullptr);
-    QVariant today;
-    REQUIRE(QMetaObject::invokeMethod(settings, "today", Q_RETURN_ARG(QVariant, today)));
-    REQUIRE(QMetaObject::invokeMethod(starts, "choose", Q_ARG(QVariant, true), Q_ARG(QVariant, today)));
+    call(starts, "choose", true, call(settings, "today"));
     CHECK(starts->property("at").toString().endsWith(QStringLiteral("T09:00:00")));
     // Its day, month and year fields show.
     CHECK(visible_named(qobject_cast<QQuickItem*>(settings), "entryStartsD") != nullptr);
@@ -873,7 +871,7 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
     dialog->setProperty("name", QStringLiteral("Stage camera"));
     REQUIRE(dialog->property("acceptEnabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(dialog, "submit"));
+    call(dialog, "submit");
     QTest::qWait(20);
     CHECK(kinds() == QStringList{QStringLiteral("ndi"), QStringLiteral("device_specific")});
     CHECK(tab->property("selectedName") == QStringLiteral("Stage camera"));

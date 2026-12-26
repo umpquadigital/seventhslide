@@ -123,8 +123,7 @@ public:
     QObject* open_output(const QString& name, const QString& tab) const
     {
         QObject* dialog = find_component("OutputEditDialog");
-        QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, window()->property("show")),
-                                  Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
+        call(dialog, "openFor", window()->property("show"), name, tab);
         return dialog;
     }
 
@@ -138,8 +137,7 @@ public:
     [[nodiscard]] SongEditor open_song(qint64 id) const
     {
         QObject* dialog = find_component("SongEditDialog");
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
-                                          Q_ARG(QVariant, QVariant::fromValue(id))));
+        call(dialog, "openLibrary", id);
         QObject* state = need_qml_object(dialog, "SongEditState");
         return {dialog, state};
     }

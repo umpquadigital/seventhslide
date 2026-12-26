@@ -66,6 +66,7 @@
 using seventhslide::test::activate;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::insert_song;
@@ -97,19 +98,6 @@ QStringList rundown_titles(SessionFacade& facade)
                           .toString());
     }
     return out;
-}
-
-void call(QObject* o, const char* method)
-{
-    INFO("method " << method);
-    REQUIRE(QMetaObject::invokeMethod(o, method));
-}
-
-/// Run ``tab``'s way ``id`` to convert, as its button or its menu does.
-void convert_by(QObject* tab, const char* id)
-{
-    REQUIRE(QMetaObject::invokeMethod(tab, "convertChosen",
-                                      Q_ARG(QVariant, QVariant(QString::fromLatin1(id)))));
 }
 
 /// The tab the library panel is showing (a LibraryTab), whose toolbar
@@ -277,7 +265,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     REQUIRE(panel->property("canEdit").toBool());
     call(active_tab(panel), "editSelected");
     QObject* editor = opened(panel, "SongEditDialog");
-    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    call(editor, "close");
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
     // Delete asks first. Refused, it says why, and the song stays selected.
@@ -312,7 +300,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)));
     REQUIRE(panel->property("canConvert").toBool());
     QSignalSpy convert(panel, SIGNAL(requestSaveAsFreeform(int, QString)));
-    convert_by(active_tab(panel), "freeform");
+    call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
     REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toLongLong() == lib.songs[1]);
@@ -356,7 +344,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     REQUIRE(wait_until([&] { return open_dialog(panel, "AppDialog") != nullptr; }, 5000));
     QObject* confirm = open_dialog(panel, "AppDialog");
     CHECK(songs->rowCount() == songs_before);
-    REQUIRE(QMetaObject::invokeMethod(confirm, "close"));
+    call(confirm, "close");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
     CHECK(songs->rowCount() == songs_before);
 
@@ -364,7 +352,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     click(w, centre_of(row_of(list, 0)));
     QTest::keyClick(w, Qt::Key_F2);
     QObject* editor = opened(panel, "SongEditDialog");
-    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    call(editor, "close");
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
     // Ctrl+Return in the search field adds, as it does in the list.
@@ -398,7 +386,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     // A tab left from the strip keeps no keys: the next one has them.
     REQUIRE(panel->setProperty("tabIndex", 0));
     click(w, centre_of(row_of(list, 0)));
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 4)));
+    call(panel, "selectTab", 4);
     QObject* browser = browser_of(panel, "isImage");
     REQUIRE(wait_until([&] { return qobject_cast<QQuickItem*>(browser)->hasActiveFocus(); }, 5000));
 
@@ -462,7 +450,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
 
     QTest::keyClick(w, Qt::Key_F2);
     QObject* editor = opened(column, "SongEditDialog");
-    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    call(editor, "close");
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
     ui.check_no_warnings();
 }
@@ -487,7 +475,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
 
     // One file: no window.
     const auto pick = [&](const QStringList& paths) {
-        REQUIRE(QMetaObject::invokeMethod(tab, "importPicked", Q_ARG(QVariant, QVariant(paths))));
+        call(tab, "importPicked", paths);
     };
     pick({path_of(fixtures / "songselect_2023.txt")});
     REQUIRE(seventhslide::test::wait_until([&] { return songs->rowCount() == before + 1; }));
@@ -502,14 +490,13 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(report->property("title").toString() == QStringLiteral("Nothing was imported"));
     CHECK(report->property("blurb").toString()
           == QStringLiteral("Sunday set.pro (ProPresenter 7): Format not supported"));
-    REQUIRE(QMetaObject::invokeMethod(report, "close"));
+    call(report, "close");
 
     // A tab has one notice: a newer one takes the place of one still open,
     // and Escape closes it.
     const auto gone = insert_song(facade, "Echo", "[V1]\nLine");
     facade.refresh_library();
-    REQUIRE(QMetaObject::invokeMethod(tab->property("songSelection").value<QObject*>(), "selectOnly",
-                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(gone))));
+    call(tab->property("songSelection").value<QObject*>(), "selectOnly", qint64{gone});
     REQUIRE(facade.song_repo()->remove(gone));
     delete_confirmed(panel);
     REQUIRE(report->property("open").toBool());
@@ -569,13 +556,13 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(selected("1 of 3"));
 
     // Import saves what is checked, once.
-    REQUIRE(QMetaObject::invokeMethod(window, "submit"));
+    call(window, "submit");
     CHECK_FALSE(window->property("open").toBool());
     CHECK(songs->rowCount() == before + 2);
 
     // Cancel saves nothing.
     pick({path_of(fixtures / "environments.cho"), path_of(fixtures / "holy_holy.usr")});
-    REQUIRE(QMetaObject::invokeMethod(window, "close"));
+    call(window, "close");
     QTest::qWait(50);
     CHECK(songs->rowCount() == before + 2);
     ui.check_no_warnings();
@@ -629,12 +616,8 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     };
     CHECK(title_x(0, "Aaron") == title_x(1, "Alpha"));
     // The rundown draws a song with the same glyph.
-    QVariant in_rundown;
-    REQUIRE(QMetaObject::invokeMethod(ui.find_component("ServicePanel"), "iconUrl",
-                                      Q_RETURN_ARG(QVariant, in_rundown),
-                                      Q_ARG(QVariant, QStringLiteral("song")),
-                                      Q_ARG(QVariant, style->property("textCaption"))));
-    CHECK(in_rundown.toString() == glyph);
+    CHECK(call(ui.find_component("ServicePanel"), "iconUrl", QStringLiteral("song"),
+               style->property("textCaption")).toString() == glyph);
 
     ui.open_library_tab(2);
     QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
@@ -676,7 +659,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)), k_shift);
     REQUIRE(panel->property("canConvert").toBool());
     QSignalSpy convert(panel, SIGNAL(requestSaveBibleAsFreeform(int, int, QString)));
-    convert_by(active_tab(panel), "freeform");
+    call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
     REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toInt() == 16);
@@ -920,7 +903,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     activate(w);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto select_tab = [&](int tab) {
-        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, tab)));
+        call(panel, "selectTab", tab);
         laid_out(w);
     };
     select_tab(2);
@@ -944,8 +927,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     QTest::keyClick(w, Qt::Key_Right);
     CHECK(program->lineCursor() == line + 1);
     // Nor with another translation picked.
-    REQUIRE(QMetaObject::invokeMethod(tab, "pickBible",
-                                      Q_ARG(QVariant, facade.bibles()->property("selectedBibleId"))));
+    call(tab, "pickBible", facade.bibles()->property("selectedBibleId"));
     CHECK_FALSE(shown());
 
     // Return in the field, and typing on, offer them.
@@ -1065,10 +1047,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
     const auto drop = [panel](const QVariantMap& payload, int at) {
-        QVariant added;
-        REQUIRE(QMetaObject::invokeMethod(panel, "applyLibAddPayload", Q_RETURN_ARG(QVariant, added),
-                                          Q_ARG(QVariant, payload), Q_ARG(QVariant, at)));
-        return added.toBool();
+        return call(panel, "applyLibAddPayload", payload, at).toBool();
     };
     const QStringList before = rundown_titles(facade);
     QSignalSpy changed(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
@@ -1141,8 +1120,7 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     QObject* browser = active_tab(panel);
 
     // The prompt holds the title without its extension, which it keeps.
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectFile", Q_ARG(QVariant, QStringLiteral("b.png")),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "selectFile", QStringLiteral("b.png"), false);
     REQUIRE(panel->property("canEdit").toBool());
     call(browser, "editSelected");
     QObject* prompt = opened(browser, "AppPromptDialog");
@@ -1225,7 +1203,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     QObject* prompt = ui.built_component("SaveAsFreeformDialog");
     REQUIRE(prompt != nullptr);
     CHECK(prompt->property("open").toBool());
-    REQUIRE(QMetaObject::invokeMethod(prompt, "close"));
+    call(prompt, "close");
     REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
 
     // A folder with a file: both, as one item.
@@ -1237,7 +1215,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     REQUIRE(save.size() == 2);
     CHECK(save.back().at(0).value<QVariant>().toStringList() == QStringList{file});
     CHECK(save.back().at(1).value<QVariant>().toList().size() == 1);
-    REQUIRE(QMetaObject::invokeMethod(prompt, "close"));
+    call(prompt, "close");
     REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
 
     // A folder: Save as Freeform, at once, named for it.
@@ -1253,7 +1231,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     CHECK(save.back().at(2).toString() == QStringLiteral("Backgrounds (edit)"));
     CHECK(prompt->property("open").toBool());
     // Accepted, it is a Freeform item with a slide for the folder's image.
-    REQUIRE(QMetaObject::invokeMethod(prompt, "submit"));
+    call(prompt, "submit");
     REQUIRE(wait_until([&] { return !facade.freeform_repo()->list_items().empty(); }, 5000));
     const auto items = facade.freeform_repo()->list_items();
     CHECK(std::ranges::any_of(items, [](const auto& item) { return item.name == "Backgrounds (edit)"; }));
@@ -1272,9 +1250,7 @@ TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-to
     QObject* panel = ui.open_library_tab(3);
     QObject* browser = browser_of(panel, "isVideo");
     CHECK(browser->property("convertChoices").toList().size() == 1);
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder",
-                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(folder)),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "selectFolder", qint64{folder}, false);
     REQUIRE(browser->property("selectedEntryCount").toInt() == 1);
     CHECK_FALSE(panel->property("canConvert").toBool());
     CHECK(browser->property("convertHint").toString() == QStringLiteral("Convert"));
@@ -1336,7 +1312,7 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
+    call(panel, "selectTab", 5);
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isAudio");
     REQUIRE(active_tab(panel) == browser);
@@ -1363,10 +1339,7 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
           == QStringLiteral("audio"));
 
     // Opening a file plays it on the audio stack, sound only.
-    REQUIRE(QMetaObject::invokeMethod(browser, "activateEntry",
-                                      Q_ARG(QVariant, QStringLiteral("file")), Q_ARG(QVariant, -1),
-                                      Q_ARG(QVariant, QStringLiteral("hymn.mp3")),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "activateEntry", QStringLiteral("file"), -1, QStringLiteral("hymn.mp3"), false);
     REQUIRE(wait_until(
         [&] {
             const auto& program = facade.library_show().session().focused_stack().program;
@@ -1404,7 +1377,7 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
         facade.media()->setMediaViewMode(QString::fromLatin1(mode));
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
-        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 5)));
+        call(panel, "selectTab", 5);
         REQUIRE(wait_until(
             [&] {
                 return visible_text_under(ui.window()->contentItem(), QStringLiteral("No audio"))
@@ -1437,7 +1410,7 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 2)));
+    call(panel, "selectTab", 2);
     REQUIRE(wait_until(
         [&] {
             return visible_text_under(ui.window()->contentItem(), QStringLiteral("No Bibles imported"))
@@ -1513,23 +1486,19 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     // Both deleted from the tab.
     QObject* browser = browser_of(panel, "isFreeform");
     for (int r = 0; r < model->rowCount(); ++r) {
-        REQUIRE(QMetaObject::invokeMethod(browser, "selectItem",
-                                          Q_ARG(QVariant, model->data(model->index(r, 0), MediaBrowserModel::IdRole)),
-                                          Q_ARG(QVariant, r > 0)));
+        call(browser, "selectItem", model->data(model->index(r, 0), MediaBrowserModel::IdRole), r > 0);
     }
     // Both exported as images: counted, under the tab's glyph, the file
     // named for the tab.
-    REQUIRE(QMetaObject::invokeMethod(browser, "exportChosen", Q_ARG(QVariant, QStringLiteral("images"))));
+    call(browser, "exportChosen", QStringLiteral("images"));
     QObject* ask = need_qml_object(browser, "ExportImagesDialog");
     CHECK(ask->property("open").toBool());
     CHECK(ask->property("subject").toString() == QStringLiteral("2 items"));
     CHECK(ask->property("detail").toString() == QStringLiteral("Freeform"));
     CHECK(ask->property("icon").toString() == QStringLiteral("freeform"));
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Freeform"));
-    REQUIRE(QMetaObject::invokeMethod(ask, "close"));
-    QVariant refused;
-    REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, refused)));
-    CHECK(refused.toString().isEmpty());
+    call(ask, "close");
+    CHECK(call(browser, "deleteSelected").toString().isEmpty());
     CHECK(model->rowCount() == 0);
     ui.check_no_warnings();
 }
@@ -1568,11 +1537,9 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(3);
     QObject* browser = browser_of(panel, "isVideo");
-    REQUIRE(QMetaObject::invokeMethod(browser, "pick",
-                                      Q_ARG(QVariant, QVariant(QStringLiteral("file:") + filename)),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "pick", QStringLiteral("file:") + filename, false);
     REQUIRE(panel->property("canConvert").toBool());
-    convert_by(active_tab(panel), "files");
+    call(active_tab(panel), "convertChosen", QStringLiteral("files"));
     QTest::qWait(10);  // time for Convert to come on, which it must not yet
     QObject* dialog = ui.find_component("ConvertDialog");
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
@@ -1621,7 +1588,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
 
     REQUIRE(QMetaObject::invokeMethod(browser, "freeformImportDialog"));
     QObject* window = need_qml_object(browser, "FreeformImportDialog");
-    REQUIRE(QMetaObject::invokeMethod(window, "read", Q_ARG(QVariant, QUrl::fromLocalFile(QString::fromStdString(file.string())).toString())));
+    call(window, "read", QUrl::fromLocalFile(QString::fromStdString(file.string())).toString());
     REQUIRE(QTest::qWaitFor([&] { return window->property("open").toBool(); }, 10000));
     CHECK(window->property("items").toList().size() == 1);
     const auto mapping = window->property("mapping").toList();
@@ -1674,7 +1641,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
                         {"notIncluded", QStringList{}},
                         {"service", service}};
     const auto show = [&] {
-        REQUIRE(QMetaObject::invokeMethod(window, "show", Q_ARG(QVariant, summary)));
+        call(window, "show", summary);
         laid_out(ui.window());
     };
     show();
@@ -1707,12 +1674,12 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
 
     // Items need an output; the service without them needs none.
     CHECK(window->property("acceptEnabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(window, "choose", Q_ARG(QVariant, 0), Q_ARG(QVariant, QString())));
+    call(window, "choose", 0, QString());
     CHECK_FALSE(window->property("acceptEnabled").toBool());
     CHECK(shown("Choose at least one output."));
     auto* ticks = window->findChild<QObject*>(QStringLiteral("freeformImportTicks"));
     REQUIRE(ticks != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(ticks, "setAll", Q_ARG(QVariant, false)));
+    call(ticks, "setAll", false);
     CHECK_FALSE(window->property("acceptEnabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(add_to, "chosen", Q_ARG(int, 2)));
     CHECK(window->property("acceptEnabled").toBool());
@@ -1754,7 +1721,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
     CHECK(shown("Output"));
     CHECK_FALSE(ticks->property("visible").toBool());
     CHECK(window->property("acceptEnabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(window, "close"));
+    call(window, "close");
     ui.check_no_warnings();
 }
 
@@ -1767,7 +1734,7 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto select_tab = [panel](int idx) {
-        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, idx)));
+        call(panel, "selectTab", idx);
         QTest::qWait(10);
     };
     auto* songs = facade.library()->songs();
@@ -1869,7 +1836,7 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
             5000));
 
         // The page follows a tab opened another way.
-        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 7)));
+        call(panel, "selectTab", 7);
         CHECK(turned_to(1));
         CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("live"));
         ui.check_no_warnings();
@@ -1955,18 +1922,18 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     CHECK(page_of(default_places.at(5)) == 0);
     CHECK(page_of(default_places.at(6)) == 1);
     CHECK(page_of(default_places.at(7)) == 1);
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 1)));
+    call(panel, "selectTab", 1);
     QQuickItem* freeform = visible_text_under(strip, QStringLiteral("Freeform"));
     REQUIRE(freeform != nullptr);
     laid_out(ui.window());
     CHECK_FALSE(freeform->property("truncated").toBool());
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 0)));
+    call(panel, "selectTab", 0);
 
     // The narrower, the more pages; the open tab's page shows.
     strip->setWidth(100);
     const int pages = strip->property("pageCount").toInt();
     CHECK(pages > 2);
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 7)));
+    call(panel, "selectTab", 7);
     CHECK(strip->property("page").toInt() == pages - 1);
     CHECK(strip->property("currentIndex").toInt() == 7);
 
@@ -1982,7 +1949,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     REQUIRE(on != nullptr);
     CHECK(back->isVisible());
     CHECK_FALSE(on->isVisible());
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 0)));
+    call(panel, "selectTab", 0);
     CHECK_FALSE(back->isVisible());
     CHECK(on->isVisible());
     ui.check_no_warnings();
@@ -2044,7 +2011,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(titles()
               == QStringList{"Songs", "Freeform", "Bibles", "Videos", "Images", "Audio", "Browser",
                              "Live"});
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         laid_out(ui.window());
         QStringList labelled;
         for (QQuickItem* row :
@@ -2056,7 +2023,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(labelled == titles());
 
         // Nothing changes until Save.
-        REQUIRE(QMetaObject::invokeMethod(general, "toggleTab", Q_ARG(QVariant, "songs")));
+        call(general, "toggleTab", "songs");
         CHECK(general->property("hiddenTabs").toStringList() == QStringList{"songs"});
         CHECK(titles().first() == QStringLiteral("Songs"));
         CHECK(panel->property("tabIndex").toInt() == 0);
@@ -2064,7 +2031,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         // The tab showing was hidden: the strip's first takes over.
         general->setProperty("tabOrder", QStringList{"live", "bibles", "songs", "freeform",
                                                      "videos", "images", "audio", "browser"});
-        REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+        call(dialog, "save");
         REQUIRE(wait_until(
             [&] {
                 return titles().first() == QStringLiteral("Live")
@@ -2090,7 +2057,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
 
         // A row moves by its tile, which shows its tab's own glyph; the switch
         // takes a real click. Nothing moves until Save.
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         laid_out(ui.window());
         auto* sheet = qobject_cast<QQuickItem*>(dialog);
         auto* page = qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsGeneralPanel"));
@@ -2139,14 +2106,14 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
                        == QStringList{"songs", "browser"};
             },
             5000));
-        REQUIRE(QMetaObject::invokeMethod(general, "toggleTab", Q_ARG(QVariant, "browser")));
+        call(general, "toggleTab", "browser");
 
         // How many show at once is one of as many choices as there are tabs.
         CHECK(general->property("tabsShown").toInt() == 6);
         CHECK(general->property("tabsShownOptions").toList().size() == 8);
         general->setProperty("tabsShown", 3);
         CHECK(strip->property("pageLimit").toInt() == 6);
-        REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+        call(dialog, "save");
         REQUIRE(wait_until(
             [&] {
                 return facade.libraryTabLayout()->tabsShown() == 3
@@ -2160,11 +2127,11 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
             CHECK(places.at(3).toMap()["page"].toInt() == 1);
         }
         // All of them, with room: one page and no arrow.
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         CHECK(general->property("tabsShown").toInt() == 3);
         general->setProperty("hiddenTabs", QStringList{});
         general->setProperty("tabsShown", 8);
-        REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+        call(dialog, "save");
         REQUIRE(wait_until(
             [&] {
                 return facade.libraryTabLayout()->tabsShown() == 8
@@ -2177,20 +2144,20 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         // And a narrow panel still shows fewer, whatever was asked for.
         strip->setWidth(220);
         CHECK(strip->property("pageCount").toInt() > 1);
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         general->setProperty("hiddenTabs", QStringList{"songs"});
-        REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+        call(dialog, "save");
         REQUIRE(wait_until(
             [&] { return facade.libraryTabLayout()->hiddenTabs() == QStringList{"songs"}; }, 5000));
 
         // Hiding all but one: the last can't be switched off.
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        call(dialog, "openDialog");
         for (const char* id : {"live", "bibles", "freeform", "videos", "images", "audio"}) {
-            REQUIRE(QMetaObject::invokeMethod(general, "toggleTab", Q_ARG(QVariant, id)));
+            call(general, "toggleTab", id);
         }
-        REQUIRE(QMetaObject::invokeMethod(general, "toggleTab", Q_ARG(QVariant, "browser")));
+        call(general, "toggleTab", "browser");
         CHECK(general->property("hiddenTabs").toStringList().size() == 7);
-        REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+        call(dialog, "save");
         REQUIRE(wait_until([&] { return titles() == QStringList{"Browser"}; }, 5000));
         CHECK(strip->property("pageCount").toInt() == 1);
         ui.check_no_warnings();
@@ -2253,7 +2220,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     OperatorUi ui(facade);
     laid_out(ui.window());
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 6)));
+    call(panel, "selectTab", 6);
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isWeb");
     REQUIRE(active_tab(panel) == browser);
@@ -2317,7 +2284,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // Enter in the size's last field saves, as Save does.
     auto* height = dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeight"));
     REQUIRE(height != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(height, "focusInput"));
+    call(height, "focusInput");
     REQUIRE(height->property("inputFocused").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Return);
     REQUIRE(wait_until(
@@ -2337,27 +2304,22 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
 
     // A folder goes into a service as its pages, one item each.
     const auto second = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder", Q_ARG(QVariant, QVariant(folder)),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "selectFolder", folder, false);
     CHECK(panel->property("canAdd").toBool());
-    QVariant payload;
-    REQUIRE(QMetaObject::invokeMethod(browser, "dragPayload", Q_RETURN_ARG(QVariant, payload)));
-    CHECK(payload.toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("web_folder"));
+    CHECK(call(browser, "dragPayload").toMap().value(QStringLiteral("kind")).toString()
+          == QStringLiteral("web_folder"));
 
     // A drag of two pages says how many move.
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(id)),
-                                      Q_ARG(QVariant, false)));
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(second)),
-                                      Q_ARG(QVariant, true)));
+    call(browser, "selectItem", id, false);
+    call(browser, "selectItem", second, true);
     // Not pressed in the view: no row of it is held (-1).
-    REQUIRE(QMetaObject::invokeMethod(browser, "beginDragFrom", Q_ARG(QVariant, -1)));
+    call(browser, "beginDragFrom", -1);
     CHECK(browser->property("dragGhostLabel").toString() == QStringLiteral("2 items"));
-    REQUIRE(QMetaObject::invokeMethod(browser, "clearDrag"));
+    call(browser, "clearDrag");
     // Duplicated and deleted from the tab.
     const int had = pages->rowCount();
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(second)),
-                                      Q_ARG(QVariant, false)));
-    REQUIRE(QMetaObject::invokeMethod(browser, "duplicateSelected"));
+    call(browser, "selectItem", second, false);
+    call(browser, "duplicateSelected");
     REQUIRE(pages->rowCount() == had + 1);
     qint64 copy = -1;
     for (int r = 0; r < pages->rowCount(); ++r) {
@@ -2368,11 +2330,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
         }
     }
     REQUIRE(copy >= 0);
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(copy)),
-                                      Q_ARG(QVariant, true)));
-    QVariant refused;
-    REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, refused)));
-    CHECK(refused.toString().isEmpty());
+    call(browser, "selectItem", copy, true);
+    CHECK(call(browser, "deleteSelected").toString().isEmpty());
     CHECK(pages->rowCount() == had - 1);
     CHECK(facade.webLibrary()->page(second).isEmpty());
     CHECK(facade.webLibrary()->moveItems({QVariant::fromValue<qint64>(id)}, folder).isEmpty());
@@ -2405,9 +2364,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(wait_until([&] { return !thumb_of().isEmpty(); }, 5000));
     CHECK(thumb_of().startsWith(QStringLiteral("file://")));
 
-    REQUIRE(QMetaObject::invokeMethod(browser, "activateEntry", Q_ARG(QVariant, QStringLiteral("file")),
-                                      Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString()),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "activateEntry", QStringLiteral("file"), id, QString(), false);
     // One renderer for the outputs (the thumbnails have their own).
     REQUIRE(wait_until(
         [&] {
@@ -2624,8 +2581,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     facade.set_pointer_confinement(nullptr);
 
     // Deleted with the toolbar.
-    REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(id)),
-                                      Q_ARG(QVariant, false)));
+    call(browser, "selectItem", id, false);
     delete_confirmed(panel);
     REQUIRE(wait_until([&] { return facade.webLibrary()->page(id).isEmpty(); }, 5000));
     ui.check_no_warnings();
@@ -2890,7 +2846,7 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto shown = [&](int index, const char* kind) {
-        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, index)));
+        call(panel, "selectTab", index);
         auto* browser = qobject_cast<QQuickItem*>(browser_of(panel, kind));
         REQUIRE(browser != nullptr);
         REQUIRE(active_tab(panel) == browser);
@@ -2915,7 +2871,7 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
     REQUIRE(folder >= 0);
     QQuickItem* web = shown(6, "isWeb");
     CHECK(empty_notes(ui, web) == 0);
-    REQUIRE(QMetaObject::invokeMethod(web, "enterFolder", Q_ARG(QVariant, QVariant::fromValue(folder))));
+    call(web, "enterFolder", folder);
     CHECK(empty_notes(ui, web) == 1);
     CHECK(visible_text_under(web, QStringLiteral("No web pages in this folder")) != nullptr);
     REQUIRE(web->setProperty("search", QStringLiteral("no such page")));
@@ -3020,7 +2976,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // + adds a stream by its address; it is listed, and edited and forgotten
     // from the toolbar (found sources are neither).
     CHECK_FALSE(panel->property("canDelete").toBool());
-    seventhslide::test::call(tab, "createChosen", QStringLiteral("stream"));
+    call(tab, "createChosen", QStringLiteral("stream"));
     QObject* dialog = opened(tab, "StreamDialog");
     dialog->setProperty("url", QStringLiteral("not a stream"));
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
@@ -3151,26 +3107,24 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     QQuickItem* list = list_view_of(panel, facade.library()->songs());
     click(w, centre_of(row_of(list, 0)));
     REQUIRE(songs->property("canExport").toBool());
-    REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("images"))));
+    call(songs, "exportChosen", QStringLiteral("images"));
     QObject* ask = opened(songs, "ExportImagesDialog");
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("subject").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("detail").toString() == QStringLiteral("Song"));
     CHECK(ask->property("icon").toString() == QStringLiteral("tile/song"));
-    REQUIRE(QMetaObject::invokeMethod(ask, "close"));
+    call(ask, "close");
 
     // Sheets to print ask whether to print chords, in which order and, for
     // several songs, into how many files.
-    REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("sheets"))));
+    call(songs, "exportChosen", QStringLiteral("sheets"));
     QObject* sheets = opened(songs, "ExportSongSheetsDialog");
     CHECK(sheets->property("fileTitle").toString() == QStringLiteral("Alpha"));
     CHECK(sheets->property("songCount").toInt() == 1);
-    QVariant options;
-    REQUIRE(QMetaObject::invokeMethod(sheets, "options", Q_RETURN_ARG(QVariant, options)));
-    const auto chosen = options.toMap();
+    const auto chosen = call(sheets, "options").toMap();
     CHECK(chosen.value(QStringLiteral("order")).toString() == QStringLiteral("listed"));
     CHECK_FALSE(chosen.value(QStringLiteral("separate")).toBool());
-    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
+    call(sheets, "close");
 
     // A song's arrangements: the one it plays now first, as its own play
     // order; one without a name is the default. One picked by id is not kept
@@ -3187,9 +3141,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
          }},
     };
     const auto open_arranged = [&] {
-        REQUIRE(QMetaObject::invokeMethod(sheets, "openFor", Q_ARG(QVariant, QStringLiteral("Alpha")),
-                                          Q_ARG(QVariant, QStringLiteral("Alpha")), Q_ARG(QVariant, arranged),
-                                          Q_ARG(QVariant, 1)));
+        call(sheets, "openFor", QStringLiteral("Alpha"), QStringLiteral("Alpha"), arranged, 1);
     };
     open_arranged();
     QStringList values;
@@ -3202,9 +3154,9 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     CHECK(labels.at(1) == QStringLiteral("Arrangement: Short"));
     CHECK(labels.at(2) == QStringLiteral("Arrangement: Default"));
     sheets->setProperty("order", QStringLiteral("arranged:a1"));
-    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
+    call(sheets, "close");
     open_arranged();
     CHECK(sheets->property("order").toString() == QStringLiteral("arranged:"));
-    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
+    call(sheets, "close");
     ui.check_no_warnings();
 }
