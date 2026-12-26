@@ -482,7 +482,7 @@ bool is_theme_asset_slot(std::string_view slot) noexcept
 std::string theme_asset_url(const model::ThemeEntry& theme, std::string_view slot)
 {
     const auto* info = find_slot(slot);
-    if (info == nullptr || !theme.style.is_object()) {
+    if (info == nullptr) {
         return {};
     }
     return slot_url(theme.style, *info);
@@ -510,9 +510,6 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
         return ThemeMutationResult::fail("Not an owned asset of this theme");
     }
 
-    if (!theme.style.is_object()) {
-        theme.style = nlohmann::json::object();
-    }
     theme.style[info->url_key] = theme_bg_url(filename);
     theme.style[info->type_key] = info->is_video ? "video" : "image";
 
@@ -539,7 +536,7 @@ AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
                                         const std::filesystem::path& media_dir)
 {
     AssetSyncResult out;
-    if (theme.id.empty() || media_dir.empty() || !theme.style.is_object()) {
+    if (theme.id.empty() || media_dir.empty()) {
         return out;
     }
     for (const auto& slot : k_slots) {
@@ -572,7 +569,7 @@ std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
                                                 const std::filesystem::path& media_dir)
 {
     std::vector<std::string> out;
-    if (theme.id.empty() || media_dir.empty() || !theme.style.is_object()) {
+    if (theme.id.empty() || media_dir.empty()) {
         return out;
     }
     for (const auto& slot : k_slots) {

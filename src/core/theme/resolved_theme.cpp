@@ -239,9 +239,6 @@ void set_context_transition(nlohmann::json& style,
                             ElementContext ctx,
                             const model::Transition& spec)
 {
-    if (!style.is_object()) {
-        style = nlohmann::json::object();
-    }
     auto behavior = read_theme_behavior(style);
     behavior.transition(ctx) = spec;
     nlohmann::json all = nlohmann::json::object();
@@ -253,9 +250,6 @@ void set_context_transition(nlohmann::json& style,
 
 void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id)
 {
-    if (!style.is_object()) {
-        style = nlohmann::json::object();
-    }
     if (breaks == SlideBreaks::Output) {
         style["slide_breaks_from"] = output_id;
         return;
@@ -300,7 +294,7 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
 {
     const auto* bg = find_theme(oc.bg_themes, ids.bg_id);
     const nlohmann::json empty = nlohmann::json::object();
-    const auto& bg_style = bg != nullptr && bg->style.is_object() ? bg->style : empty;
+    const auto& bg_style = bg != nullptr ? bg->style : empty;
     const auto canvas = model::output_canvas(oc);
     const auto needs = theme_needs(sel.kind);
     if (!needs.theme) {
@@ -312,7 +306,7 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
         return theme;
     }
     const auto* text = find_theme(theme_list(oc, text_kind_of(*needs.theme)), ids.theme_id);
-    const auto& text_style = text != nullptr && text->style.is_object() ? text->style : empty;
+    const auto& text_style = text != nullptr ? text->style : empty;
     auto theme = resolve_styles(text_style, bg_style, canvas);
     theme.text_theme = text != nullptr;
     return theme;
