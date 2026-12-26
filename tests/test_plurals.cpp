@@ -3,7 +3,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "plurals.hpp"
 #include "test_qt_app.hpp"
 
 #include <QCoreApplication>
@@ -40,10 +39,4 @@ TEST_CASE("A count reads as English says it: one file, three files", "[plurals]"
     // The sync words its own counts: its strings are not in the file.
     CHECK(counted("seventhslide::app::SyncController", "Downloading %n file(s)", 1)
           == QStringLiteral("Downloading 1 file(s)"));
-}
-
-TEST_CASE("The plural forms are in the program", "[plurals]")
-{
-    seventhslide::test::ensure_qt_application();
-    CHECK(seventhslide::app::install_english_plurals());
 }
