@@ -22,83 +22,78 @@ WellPane {
     ruleLeft: true
     title: qsTr("Words")
 
-    Rectangle {
+    ScrollArea {
+        id: selectedFlick
         Layout.fillWidth: true
         Layout.fillHeight: true
-        color: "transparent"
-
         // Inset as the verse list is, so the two panes' scrollbars match.
-        ScrollArea {
-            id: selectedFlick
-            anchors.fill: parent
-            anchors.margins: 6
-            visible: verseEditor.dialog.hasVerseSelection
-            // The words' own height: the editor below is at least the pane's
-            // height, to click anywhere in, but only the words scroll.
-            contentHeight: selectedEdit.implicitHeight
+        Layout.margins: 6
+        visible: verseEditor.dialog.hasVerseSelection
+        // The words' own height: the editor below is at least the pane's
+        // height, to click anywhere in, but only the words scroll.
+        contentHeight: selectedEdit.implicitHeight
 
-            TextEdit {
-                id: selectedEdit
-                width: selectedFlick.width - Style.scrollGutter(selectedFlick)
-                // Fill the panel: TextEdit otherwise shrinks to painted text.
-                height: Math.max(implicitHeight, selectedFlick.height)
-                // 12 / 10 from the pane's edge, with the 6 inset above.
-                leftPadding: 6
-                rightPadding: 6
-                topPadding: verseEditor.dialog.draftFirstLineHasChord ? 14 : 4
-                bottomPadding: 4
-                color: Style.text
-                font.pixelSize: Style.fontBody
-                wrapMode: TextEdit.Wrap
-                selectByMouse: true
-                textFormat: TextEdit.RichText
-                onTopPaddingChanged: Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
-                // Keep the cursor in view as it moves past either edge.
-                onCursorRectangleChanged: InSight.caret(selectedEdit, selectedFlick)
-                persistentSelection: true
-                z: 1
-                Keys.priority: Keys.BeforeItem
-                Component.onCompleted: verseEditor.panel.hydrateVerseEditor()
-                onWidthChanged: {
-                    if (verseEditor.dialog.selectedVerse >= 0)
-                        Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
+        TextEdit {
+            id: selectedEdit
+            width: selectedFlick.width - Style.scrollGutter(selectedFlick)
+            // Fill the panel: TextEdit otherwise shrinks to painted text.
+            height: Math.max(implicitHeight, selectedFlick.height)
+            // 12 / 10 from the pane's edge, with the 6 inset above.
+            leftPadding: 6
+            rightPadding: 6
+            topPadding: verseEditor.dialog.draftFirstLineHasChord ? 14 : 4
+            bottomPadding: 4
+            color: Style.text
+            font.pixelSize: Style.fontBody
+            wrapMode: TextEdit.Wrap
+            selectByMouse: true
+            textFormat: TextEdit.RichText
+            onTopPaddingChanged: Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
+            // Keep the cursor in view as it moves past either edge.
+            onCursorRectangleChanged: InSight.caret(selectedEdit, selectedFlick)
+            persistentSelection: true
+            z: 1
+            Keys.priority: Keys.BeforeItem
+            Component.onCompleted: verseEditor.panel.hydrateVerseEditor()
+            onWidthChanged: {
+                if (verseEditor.dialog.selectedVerse >= 0)
+                    Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
+            }
+            onTextChanged: {
+                if (!verseEditor.dialog.verseEditorLoading && verseEditor.dialog.selectedVerse >= 0)
+                    verseEditor.panel.captureVerseEditor()
+            }
+            onCursorPositionChanged: {
+                if (verseEditor.dialog.verseEditorLoading || verseEditor.dialog.verseBreakSnapping)
+                    return
+                if (VerseEditor.inBreak(selectedEdit)) {
+                    verseEditor.dialog.verseBreakSnapping = true
+                    VerseEditor.selectBreak(selectedEdit)
+                    verseEditor.dialog.verseBreakSnapping = false
                 }
-                onTextChanged: {
-                    if (!verseEditor.dialog.verseEditorLoading && verseEditor.dialog.selectedVerse >= 0)
-                        verseEditor.panel.captureVerseEditor()
+                verseEditor.panel.refreshVerseEditorChrome()
+            }
+            Keys.onPressed: function (event) {
+                if (event.matches(StandardKey.Paste)) {
+                    verseEditor.panel.pasteVerseText()
+                    event.accepted = true
+                    return
                 }
-                onCursorPositionChanged: {
-                    if (verseEditor.dialog.verseEditorLoading || verseEditor.dialog.verseBreakSnapping)
-                        return
-                    if (VerseEditor.inBreak(selectedEdit)) {
-                        verseEditor.dialog.verseBreakSnapping = true
-                        VerseEditor.selectBreak(selectedEdit)
-                        verseEditor.dialog.verseBreakSnapping = false
-                    }
-                    verseEditor.panel.refreshVerseEditorChrome()
+                if (verseEditor.panel.handleVerseBreakKey(event)) {
+                    event.accepted = true
+                    return
                 }
-                Keys.onPressed: function (event) {
-                    if (event.matches(StandardKey.Paste)) {
-                        verseEditor.panel.pasteVerseText()
-                        event.accepted = true
-                        return
-                    }
-                    if (verseEditor.panel.handleVerseBreakKey(event)) {
-                        event.accepted = true
-                        return
-                    }
-                    const flag = TextKeys.styleFlag(event)
-                    if (flag.length) {
-                        verseEditor.panel.applyLyricFormat(({ bold: "b", italic: "i", underline: "u" })[flag])
-                        event.accepted = true
-                    }
+                const flag = TextKeys.styleFlag(event)
+                if (flag.length) {
+                    verseEditor.panel.applyLyricFormat(({ bold: "b", italic: "i", underline: "u" })[flag])
+                    event.accepted = true
                 }
             }
+        }
 
-            VerseChordMarks {
-                id: chordMarks
-                words: selectedEdit
-            }
+        VerseChordMarks {
+            id: chordMarks
+            words: selectedEdit
         }
     }
 }
