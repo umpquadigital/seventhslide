@@ -2,10 +2,12 @@
 // file adds to it (sync/file_changes.hpp).
 
 #include "sync_history_helpers.hpp"
+#include "whole_state.hpp"
 
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/sync/file_changes.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
+#include "seventhslide/sync/state_rules.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,6 +15,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -255,7 +259,7 @@ TEST_CASE("A delete in several files is whole once each is here", "[sync][state]
 
     const auto part = state_of({two});
     CHECK_FALSE(part.deletes.at(first).complete());
-    CHECK(part.records.at(k_item).deleted_by.contains(first));
+    CHECK(part.records.at(k_item).deleted_by == std::map<FileId, int>{{first, 2}});
     CHECK_FALSE(part.records.at(k_item).exists());
 
     const auto whole = state_of({two, one});
@@ -264,10 +268,96 @@ TEST_CASE("A delete in several files is whole once each is here", "[sync][state]
     CHECK(deleted.complete());
     // Whichever part it was read from, it had seen what its first file had.
     CHECK(deleted.seen == FileCounts{{"ada", 4}, {"ben", 2}});
-    REQUIRE(deleted.part_of(k_item) != nullptr);
-    CHECK(deleted.part_of(k_item)->file == FileId{"ada", 5});
-    CHECK(deleted.part_of(k_item)->records.at(k_item).owners.at("folder_id") == k_folder);
-    CHECK(deleted.part_of(k_song) == nullptr);
+    CHECK(deleted.parts_here.at(2).file == FileId{"ada", 5});
+    CHECK(deleted.parts_here.at(2).records.at(k_item).owners.at("folder_id") == k_folder);
+    CHECK(whole.records.at(k_folder).deleted_by == std::map<FileId, int>{{first, 1}});
+    CHECK(whole.records.at(k_item).deleted_by == std::map<FileId, int>{{first, 2}});
+    test::check_whole(whole);
+}
+
+TEST_CASE("Of two parts of a delete that name one record the first counts, whichever comes first", "[sync][state]")
+{
+    const FileId first{"ada", 4};
+    auto one = file("ada", 4, 9);
+    one.deleted = {first, {}, 1, 2, {{k_item, {}}}};
+    auto two = file("ada", 5, 10);
+    two.deleted = {first, {}, 2, 2, {{k_item, {{{"folder_id", k_folder}}, {}}}}};
+    const auto state = state_of({two, one});
+    CHECK(state == state_of({one, two}));
+    CHECK(state.records.at(k_item).deleted_by == std::map<FileId, int>{{first, 1}});
+}
+
+TEST_CASE("A delete here stands as it is, whatever another state says of it", "[sync][state]")
+{
+    const FileId first{"ada", 1};
+    // Ada's first file as it is here, and as a forged state has it.
+    auto here = file("ada", 1, 1, {{"ben", 2}});
+    here.deleted = {first, here.seen, 1, 1, {{k_song, {}}}};
+    auto forged = file("ada", 1, 1, {{"ben", 9}});
+    forged.deleted = {first, forged.seen, 1, 2, {{k_item, {}}}};
+    auto more = file("ada", 2, 2, {{"ben", 9}});
+    more.deleted = {first, more.seen, 2, 2, {{k_folder, {}}}};
+
+    const auto state = joined(state_of({here}), state_of({forged, more}));
+    test::check_whole(state);
+    CHECK(state.deletes == changes_of(here).deletes);
+    CHECK(state.contexts.at(first) == FileCounts{{"ada", 1}, {"ben", 2}});
+    // What only the parts not taken name is not here.
+    CHECK(state.records.size() == 1);
+    CHECK(state.values.size() == 1);
+    CHECK(view_of(state).records.size() == 1);
+
+    // Of as many parts as here, with another record in one.
+    auto alike = here;
+    alike.deleted->records = {{k_item, {}}};
+    CHECK(joined(state_of({here}), state_of({alike})) == state_of({here}));
+    CHECK(joined(state_of({alike}), state_of({here})) == state_of({alike}));
+
+    // The other way about, what was there first stands too.
+    const auto other_way = joined(state_of({forged}), state_of({here}));
+    test::check_whole(other_way);
+    CHECK(other_way == state_of({forged}));
+}
+
+TEST_CASE("A delete in very many files, and very many deletes of one record, are looked up at once", "[sync][state]")
+{
+    // Were each looked for among all the others, the test would run out of time.
+    constexpr int k_parts = 100'000;
+    constexpr int k_deletes = 50'000;
+    const RecordId entry{"service_items", uid('f')};
+    const RecordId service{"services", uid('e')};
+    ReplicatedState state;
+    auto made = file("ada", 1, 1);
+    made.records[service].created = true;
+    made.records[entry] = {true, false, {{"service_id", {service.key}}}, {}};
+    join(state, changes_of(made));
+    const FileId first{"ben", 1};
+    for (int part = 1; part <= k_parts; ++part) {
+        auto f = file("ben", part, part, {{"ada", 1}});
+        const RecordId picture{"image_files", std::to_string(part) + ".png"};
+        f.deleted = {first, f.seen, part, k_parts, {{picture, {}}}};
+        join(state, changes_of(f));
+    }
+    for (int i = 1; i <= k_deletes; ++i) {
+        auto f = file("cam", i, i, {{"ada", 1}});
+        f.deleted = {f.file, f.seen, 1, 1, {{service, {}}, {entry, {{{"service_id", service}}, {}}}}};
+        join(state, changes_of(f));
+    }
+    const auto view = view_of(state);
+    CHECK(state.deletes.at(first).complete());
+    CHECK(state.records.at(entry).deleted_by.size() == k_deletes);
+    CHECK_FALSE(view.shows(service));
+    CHECK_FALSE(view.shows(entry));
+    CHECK(view.rescued.empty());
+
+    // Work that none of them knew of brings both back from each.
+    auto used = file("dan", 1, 1, {{"ada", 1}});
+    used.records[entry].touched = true;
+    join(state, changes_of(used));
+    const auto after = view_of(state);
+    CHECK(after.shows(entry));
+    CHECK(after.shows(service));
+    CHECK(after.rescued.size() == k_deletes);
 }
 
 TEST_CASE("A media file's first declaration stands", "[sync][state]")
@@ -344,7 +434,7 @@ TEST_CASE("A delete touches nothing it takes", "[sync][changes]")
     f.deleted = {f.file, f.seen, 1, 1, {{k_folder, {}}}};
     const auto state = changes_of(f);
     CHECK(state.records.at(k_folder).touches.empty());
-    CHECK(state.records.at(k_folder).deleted_by == std::set<FileId>{f.file});
+    CHECK(state.records.at(k_folder).deleted_by == std::map<FileId, int>{{f.file, 1}});
 }
 
 TEST_CASE("What a file's writer had is kept where a rule asks what it saw", "[sync][changes]")
@@ -364,12 +454,13 @@ TEST_CASE("What a file's writer had is kept where a rule asks what it saw", "[sy
     deletes.deleted = {deletes.file, seen, 1, 1, {{k_song, {}}}};
     CHECK(changes_of(deletes).contexts == kept);
 
-    // The most a computer's files were made with is kept for all of them.
-    auto f = file("ada", 8, 10, {{"ben", 5}, {"cam", 1}});
+    // The most a computer's files were made with is kept for all of them,
+    // whichever file that was: a library put back from a copy has seen less.
+    auto f = file("ada", 8, 10, {{"ben", 2}, {"cam", 1}});
     const auto state = joined(changes_of(f), changes_of(deletes));
     CHECK(state.absorbed == FileCounts{{"ada", 8}});
     CHECK(state.greatest_counter == 10);
-    CHECK(state.built_on == std::map<std::string, FileCounts>{{"ada", {{"ben", 5}, {"cam", 1}}}});
+    CHECK(state.built_on == std::map<std::string, FileCounts>{{"ada", {{"ben", 3}, {"cam", 1}}}});
 }
 
 TEST_CASE("An entry's owner is the record its key names", "[sync][changes]")

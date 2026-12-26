@@ -42,9 +42,9 @@ const FieldWrite* write_read(const ShownState& shown, const RecordId& id, const 
 bool deleted_since(const RecordState& record, const WrittenBy& write, const ThisComputer& computer)
 {
     const std::pair wrote(age_of(computer, write.file.machine), write.file.sequence);
-    return std::ranges::any_of(record.deleted_by, [&](const FileId& deleted) {
-        const auto age = age_of(computer, deleted.machine);
-        return age && std::pair(age, deleted.sequence) > wrote;
+    return std::ranges::any_of(record.deleted_by, [&](const auto& deleted) {
+        const auto age = age_of(computer, deleted.first.machine);
+        return age && std::pair(age, deleted.first.sequence) > wrote;
     });
 }
 

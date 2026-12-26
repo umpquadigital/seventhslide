@@ -35,12 +35,12 @@ struct Counting {
 std::vector<Counting> counting_deletes(const ReplicatedState& state, const RecordId& id, const RecordState& record)
 {
     std::vector<Counting> out;
-    for (const auto& deleted_by : record.deleted_by) {
+    for (const auto& [deleted_by, number] : record.deleted_by) {
         const auto& [delete_id, deleted] = *state.deletes.find(deleted_by);
         if (!deleted.complete()) {
             continue;
         }
-        const auto* part = deleted.part_of(id);
+        const auto* part = &deleted.parts_here.at(number);
         const bool added_again =
             !db::stays_deleted(id.table) && std::ranges::any_of(record.last_creates, [&](const auto& create) {
                 return saw(state.contexts.at({create.first, create.second}), part->file);
@@ -86,12 +86,23 @@ private:
         [[nodiscard]] const FileCounts& seen() const { return counting.deleted->seen; }
         [[nodiscard]] const Ties& ties(const RecordId& id) const { return counting.part->records.at(id); }
     };
+    /// An owner that a record worked on in it brings back.
+    struct OwnerBack {
+        std::size_t owner = 0;
+        /// The writes that put the record there.
+        std::vector<const FieldWrite*> moves;
+        /// Whether it is back from every delete that knew of none of them.
+        bool from_all = false;
+    };
     struct Row {
         const RecordId* id = nullptr;
         const RecordState* state = nullptr;
+        /// By the ids of the deletes.
         std::vector<Against> against;
         /// How many of those it is not rescued from.
         std::size_t kept_down_by = 0;
+        /// Once they are asked for.
+        std::optional<std::vector<OwnerBack>> owners_back;
         RecordView view;
 
         [[nodiscard]] bool alive() const { return state->exists() && kept_down_by == 0; }
@@ -99,13 +110,13 @@ private:
 
     [[nodiscard]] std::optional<std::size_t> find(const RecordId& id) const;
     [[nodiscard]] std::optional<std::size_t> find_alive(const RecordId& id) const;
-    [[nodiscard]] Against* against(std::size_t record, const Delete* deleted);
+    [[nodiscard]] Against* against(std::size_t record, const FileId& deleted);
 
     void link(const Taken& taken);
     void rescue(std::size_t record, Against& from);
     void rescue_worked_on(std::size_t record);
+    [[nodiscard]] std::vector<OwnerBack> owners_back(const Row& row) const;
     void bring_back_owners(const Taken& back);
-    void bring_back_owner(const RecordId& owner, const Against& via, const std::vector<const FieldWrite*>& moves);
     void bring_back_with_its_delete(const Taken& back);
     void bring_back_named(std::size_t record);
     void read_owners(Row& row) const;
@@ -154,12 +165,14 @@ std::optional<std::size_t> Judge::find_alive(const RecordId& id) const
     return at && rows_[*at].alive() ? at : std::nullopt;
 }
 
-/// ``deleted`` as it counts against ``record``; null when it does not.
-Judge::Against* Judge::against(std::size_t record, const Delete* deleted)
+/// The delete ``deleted`` as it counts against ``record``; null when it does
+/// not.
+Judge::Against* Judge::against(std::size_t record, const FileId& deleted)
 {
     auto& all = rows_[record].against;
-    const auto it = std::ranges::find(all, deleted, [](const Against& a) { return a.counting.deleted; });
-    return it == all.end() ? nullptr : &*it;
+    const auto id_of = [](const Against& a) -> const FileId& { return *a.counting.id; };
+    const auto it = std::ranges::lower_bound(all, deleted, {}, id_of);
+    return it == all.end() || id_of(*it) != deleted ? nullptr : &*it;
 }
 
 /// Has the records that bring ``taken`` back along with them know of it.
@@ -167,7 +180,7 @@ void Judge::link(const Taken& taken)
 {
     const auto& id = *rows_[taken.record].id;
     auto& mine = rows_[taken.record].against[taken.by];
-    const auto* deleted = mine.counting.deleted;
+    const auto& deleted = *mine.counting.id;
     for (const auto& [field, owner] : mine.ties(id).owners) {
         if (const auto at = find(owner)) {
             if (auto* its = against(*at, deleted)) {
@@ -177,7 +190,7 @@ void Judge::link(const Taken& taken)
     }
     for (const auto& named : named_in_key(id)) {
         const auto at = find(named.id);
-        if (!at || deleted->part_of(named.id) == nullptr) {
+        if (!at || !rows_[*at].state->deleted_by.contains(deleted)) {
             continue;
         }
         // One the delete does not count against (it was added again) is never
@@ -215,51 +228,65 @@ void Judge::rescue_worked_on(std::size_t record)
     }
 }
 
-/// 5: ``back``, rescued by 1 or this, brings back what it is worked on in.
-void Judge::bring_back_owners(const Taken& back)
+/// 5: the owners that ``row``, worked on, may bring back. No delete it was
+/// rescued from changes which.
+std::vector<Judge::OwnerBack> Judge::owners_back(const Row& row) const
 {
-    const auto& row = rows_[back.record];
-    const auto& via = row.against[back.by];
+    std::vector<OwnerBack> out;
     for (const auto& ref : db::owner_references(row.id->table)) {
         const auto kept = kept_owner_writes(state_, *row.state, std::string(ref.field));
-        if (kept.empty() || owner_in(*kept.front()) == nullptr) {
+        const auto target = [&](const FieldWrite* w) {
+            return owner_in(*w) != nullptr ? find({std::string(ref.target), *owner_in(*w)}) : std::nullopt;
+        };
+        const auto owner = kept.empty() ? std::nullopt : target(kept.front());
+        if (!owner || !rows_[*owner].state->exists()) {
             continue;
         }
-        const auto target = [&](const FieldWrite* w) { return RecordId{std::string(ref.target), *owner_in(*w)}; };
-        const auto owner = target(kept.front());
-        // Its deleter knew it there, and it was moved nowhere else since.
-        if (std::ranges::all_of(kept, [&](const FieldWrite* w) {
-                return saw(via.seen(), w->by.file) && w->value == kept.front()->value;
-            })) {
-            bring_back_owner(owner, via, kept);
+        // It was moved nowhere else since.
+        if (std::ranges::all_of(kept, [&](const FieldWrite* w) { return w->value == kept.front()->value; })) {
+            out.push_back({.owner = *owner, .moves = kept});
         }
         // Moved into several at once, each deleted by someone who had seen it
         // there: it goes with the later move.
-        if (kept.size() > 1 && saw(via.seen(), kept.front()->by.file)
-            && std::ranges::all_of(kept, [&](const FieldWrite* w) {
-                   const auto at = owner_in(*w) != nullptr ? find(target(w)) : std::nullopt;
-                   return at && std::ranges::any_of(rows_[*at].against, [&](const Against& a) {
-                              return saw(a.seen(), w->by.file);
-                          });
-               })) {
-            bring_back_owner(owner, via, {kept.front()});
+        if (kept.size() > 1 && std::ranges::all_of(kept, [&](const FieldWrite* w) {
+                const auto at = target(w);
+                return at && std::ranges::any_of(rows_[*at].against, [&](const Against& a) {
+                           return saw(a.seen(), w->by.file);
+                       });
+            })) {
+            out.push_back({.owner = *owner, .moves = {kept.front()}});
         }
     }
+    return out;
 }
 
-/// ``owner``, from the delete ``via`` that took a record worked on in it, and
-/// from every delete of it that knew of none of ``moves``, those that put the
-/// record there. Someone who knew and deleted it after all gets the delete.
-void Judge::bring_back_owner(const RecordId& owner, const Against& via, const std::vector<const FieldWrite*>& moves)
+/// 5: ``back``, rescued by 1 or this, brings back what it is worked on in: from
+/// the delete that took both, when its deleter knew it there, and from every
+/// delete that knew of none of its moves there. Someone who knew and deleted
+/// the owner after all gets the delete.
+void Judge::bring_back_owners(const Taken& back)
 {
-    const auto at = find(owner);
-    if (!at || !rows_[*at].state->exists() || against(*at, via.counting.deleted) == nullptr) {
-        return;
+    auto& row = rows_[back.record];
+    const auto& via = row.against[back.by];
+    if (!row.owners_back) {
+        row.owners_back = owners_back(row);
     }
-    for (auto& a : rows_[*at].against) {
-        if (a.counting.deleted == via.counting.deleted
-            || std::ranges::none_of(moves, [&](const FieldWrite* w) { return saw(a.seen(), w->by.file); })) {
-            rescue(*at, a);
+    for (auto& back_with : *row.owners_back) {
+        const auto saw_move = [](const Against& a) {
+            return [&a](const FieldWrite* move) { return saw(a.seen(), move->by.file); };
+        };
+        auto* its = against(back_with.owner, *via.counting.id);
+        if (its == nullptr || !std::ranges::all_of(back_with.moves, saw_move(via))) {
+            continue;
+        }
+        rescue(back_with.owner, *its);
+        if (std::exchange(back_with.from_all, true)) {
+            continue;
+        }
+        for (auto& a : rows_[back_with.owner].against) {
+            if (std::ranges::none_of(back_with.moves, saw_move(a))) {
+                rescue(back_with.owner, a);
+            }
         }
     }
 }
@@ -286,7 +313,7 @@ void Judge::bring_back_named(std::size_t record)
     for (const auto& a : row.against) {
         for (const auto& name : a.ties(*row.id).names) {
             if (const auto at = find(name)) {
-                if (auto* its = against(*at, a.counting.deleted)) {
+                if (auto* its = against(*at, *a.counting.id)) {
                     rescue(*at, *its);
                 }
             }

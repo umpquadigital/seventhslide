@@ -12,6 +12,13 @@
 // idempotent, and folding in a file is joining what it adds
 // (``sync/file_changes.hpp``).
 //
+// A state of another computer's making (a snapshot) may contradict the one
+// here: say otherwise of the same file. Then the order they join in may tell,
+// but what they join to still holds together: a file's context, a delete and
+// what one file wrote in a place stay as they are here, a record says a delete
+// names it when one of the delete's parts here does, and none is kept that only
+// a part not taken names.
+//
 // Nothing is ever taken out. A deleted record keeps all it held, with the
 // deletes that name it: whether it is still there is for the rules to say, and
 // a change that arrives years later may say so.
@@ -137,8 +144,10 @@ struct RecordState {
     /// write dropped here for one that saw it would come back, or not, by the
     /// order the files came in.
     std::map<std::string, std::map<std::string, FieldWrite>> owners;
-    /// The deletes that name it (``ReplicatedState::deletes``).
-    std::set<FileId> deleted_by;
+    /// The deletes that name it (``ReplicatedState::deletes``), each with the
+    /// number of its part that does: the lowest, where several do. Follows
+    /// from the parts here, and is kept for the rules to look up.
+    std::map<FileId, int> deleted_by;
 
     [[nodiscard]] bool exists() const { return !last_creates.empty(); }
 
@@ -186,8 +195,6 @@ struct Delete {
 
     /// Until all of it is here it deletes nothing.
     [[nodiscard]] bool complete() const;
-    /// The part that names ``record``; null when none here does.
-    [[nodiscard]] const DeletePart* part_of(const RecordId& record) const;
 
     friend bool operator==(const Delete&, const Delete&) = default;
 };
@@ -217,9 +224,11 @@ struct ReplicatedState {
     friend bool operator==(const ReplicatedState&, const ReplicatedState&) = default;
 };
 
-/// ``into`` with all ``other`` holds too. Throws ``std::logic_error``, and
-/// leaves ``into`` as it was, when ``other`` holds a value of a record whose
-/// values in ``into`` were not read.
+/// ``into`` with all ``other`` holds too. Each must hold together by itself, as
+/// one made of files does: the records its deletes name are in it, with their
+/// values, and nothing of a file it does not count. Throws
+/// ``std::logic_error``, and leaves ``into`` as it was, when ``other`` holds a
+/// value of a record whose values in ``into`` were not read.
 void join(ReplicatedState& into, const ReplicatedState& other);
 
 }  // namespace seventhslide::sync

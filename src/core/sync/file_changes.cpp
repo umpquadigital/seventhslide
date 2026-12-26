@@ -90,7 +90,7 @@ ReplicatedState changes_of(const FileChanges& changes)
                                        deleted->parts,
                                        {{deleted->part, {changes.file, deleted->records}}}};
         for (const auto& [id, ties] : deleted->records) {
-            out.records[id].deleted_by.insert(deleted->first);
+            out.records[id].deleted_by.emplace(deleted->first, deleted->part);
             out.values.try_emplace(id);
         }
     }

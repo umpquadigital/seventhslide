@@ -76,8 +76,8 @@ json record_to_json(const RecordState& record)
         }
     }
     json deleted_by = json::array();
-    for (const auto& id : record.deleted_by) {
-        deleted_by.push_back(json::array({id.machine, id.sequence}));
+    for (const auto& [id, part] : record.deleted_by) {
+        deleted_by.push_back(json::array({id.machine, id.sequence, part}));
     }
     return {{"first_creates", record.first_creates},
             {"last_creates", record.last_creates},
@@ -99,8 +99,8 @@ RecordState record_state_of(const json& j)
             out.owners[field].emplace(std::move(machine), std::move(write));
         }
     }
-    for (const auto& id : j.at("deleted_by")) {
-        out.deleted_by.insert(file_of(id));
+    for (const auto& deleted : j.at("deleted_by")) {
+        out.deleted_by.emplace(file_of(deleted), deleted.at(2).get<int>());
     }
     return out;
 }
@@ -254,6 +254,11 @@ void StateStorage::load_contexts(ReplicatedState& state, const std::set<RecordId
     for (const auto& id : records) {
         add_files_asked_of(state.records.at(id), files);
     }
+    read_contexts(state, files);
+}
+
+void StateStorage::read_contexts(ReplicatedState& state, const std::set<FileId>& files)
+{
     auto q = prepare(db_, QStringLiteral("SELECT seen FROM state_contexts WHERE machine_id = ? AND sequence = ?"),
                      "read a file's context");
     for (const auto& file : files) {
@@ -338,11 +343,20 @@ void StateStorage::fold(ReplicatedState& state, const ReplicatedState& changes)
         }
     }
     load_values(state, with_values);
+    // One kept stands, whatever else is said of its file.
+    std::set<FileId> files;
+    for (const auto& [file, seen] : changes.contexts) {
+        files.insert(file);
+    }
+    read_contexts(state, files);
     join(state, changes);
+    const auto came_to_nothing = [&state](const RecordId& id) { return !state.records.contains(id); };
+    std::erase_if(records, came_to_nothing);
+    std::erase_if(with_values, came_to_nothing);
     load_contexts(state, records);
     drop_values_past_rescue(state);
 
-    save_records(state, changes);
+    save_records(state, records);
     save_values(state, with_values);
     auto computer = prepare(db_,
                             QStringLiteral("INSERT OR REPLACE INTO state_computers (machine_id, absorbed, built_on) "
@@ -362,11 +376,15 @@ void StateStorage::fold(ReplicatedState& state, const ReplicatedState& changes)
                                        "VALUES (?, ?, ?, ?, ?, ?, ?)"),
                         "keep a delete");
     for (const auto& [id, deleted] : changes.deletes) {
-        for (const auto& [number, held] : deleted.parts_here) {
-            exec(part,
-                 {sql_text(id.machine), static_cast<qint64>(id.sequence), number, deleted.parts, sql_json(deleted.seen),
-                  static_cast<qint64>(held.file.sequence), sql_json(part_to_json(held))},
-                 "keep a delete");
+        const auto& joined = state.deletes.at(id);
+        for (const auto& [number, came] : deleted.parts_here) {
+            if (const auto held = joined.parts_here.find(number); held != joined.parts_here.end()) {
+                exec(part,
+                     {sql_text(id.machine), static_cast<qint64>(id.sequence), number, joined.parts,
+                      sql_json(joined.seen), static_cast<qint64>(held->second.file.sequence),
+                      sql_json(part_to_json(held->second))},
+                     "keep a delete");
+            }
         }
     }
     auto context = prepare(
@@ -386,14 +404,14 @@ void StateStorage::fold(ReplicatedState& state, const ReplicatedState& changes)
     transaction.commit();
 }
 
-/// Keeps ``state``'s ``RecordState`` of each record of ``changes``.
-void StateStorage::save_records(const ReplicatedState& state, const ReplicatedState& changes)
+/// Keeps ``state``'s ``RecordState`` of each of ``records``.
+void StateStorage::save_records(const ReplicatedState& state, const std::set<RecordId>& records)
 {
     auto q = prepare(db_,
                      QStringLiteral("INSERT OR REPLACE INTO state_records (record_table, record_key, record_state) "
                                     "VALUES (?, ?, ?)"),
                      "keep a record");
-    for (const auto& [id, change] : changes.records) {
+    for (const auto& id : records) {
         exec(q, {sql_text(id.table), sql_text(id.key), sql_json(record_to_json(state.records.at(id)))},
              "keep a record");
     }
