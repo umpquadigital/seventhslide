@@ -3749,6 +3749,38 @@ TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-edit
     CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Such amazing [C]grace"));
 }
 
+// Of two chords in one word, the nearer one is the caret's: emptying the field
+// takes that one alone, and leaving the field after Enter takes no other.
+TEST_CASE("The ribbon's chord field sets the caret's chord once", "[ui][slide-editor][chords]")
+{
+    EditorWindow w;
+    w.open_freeform("Chords");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->rename(QStringLiteral("[G]Ama[G]zing")).isEmpty());
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(cues->setLinked(true).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    auto* quick = w.exposed();
+    auto* chord = w.item("ribbonCaretChord");
+
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    auto* words = w.control("stageTextEdit");
+    REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 5), Q_ARG(int, 5)));
+    REQUIRE(chord->property("text").toString() == QStringLiteral("G"));
+    REQUIRE(QMetaObject::invokeMethod(chord, "focusInput"));
+    REQUIRE(QMetaObject::invokeMethod(chord, "selectAll"));
+    QTest::keyClick(quick, Qt::Key_Backspace);
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK(chord->property("text").toString() == QStringLiteral("G"));
+    REQUIRE(QMetaObject::invokeMethod(words, "forceActiveFocus"));
+    w.end_typing(true);
+    CHECK(cues->current().value(QStringLiteral("text")).toString() == QStringLiteral("[G]Amazing"));
+}
+
 // Superscript on a whole linked box styles the slide's own lines, one that
 // starts with chords alone among them, and leaves the words and chords alone.
 TEST_CASE("Superscript takes a linked box whose line starts with chords alone", "[ui][slide-editor][chords]")
