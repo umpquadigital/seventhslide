@@ -182,21 +182,6 @@ else()
     message(STATUS "SeventhSlide: FFmpeg from ${SEVENTHSLIDE_FFMPEG_INCLUDE_DIR}")
 endif()
 
-# Conda / some cross toolchains list /usr/include as "implicit" so CMake drops
-# it from -I/-isystem, yet the compiler does not search it. Force a real -I for
-# <mpv/client.h>. (Only pkg-config's mpv can be one of those.) Not on Windows:
-# MSYS2's mpv is in the compiler's own include folder, and a -I for that one
-# breaks libstdc++'s #include_next <stdlib.h>.
-if(MPV_FOUND AND NOT WIN32)
-    find_path(SEVENTHSLIDE_MPV_CLIENT_INCLUDE_DIR
-        NAMES mpv/client.h
-        HINTS ${MPV_INCLUDE_DIRS}
-        REQUIRED
-    )
-    target_compile_options(seventhslide_mpv INTERFACE
-        "-I${SEVENTHSLIDE_MPV_CLIENT_INCLUDE_DIR}")
-endif()
-
 # What follows is Linux's (PipeWire, Wayland, X11), and only through
 # pkg-config.
 if(NOT PKG_CONFIG_FOUND)

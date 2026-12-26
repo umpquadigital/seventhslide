@@ -30,4 +30,4 @@ if(APPLE)
     target_link_libraries(seventhslide_miniaudio PUBLIC
         "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
 endif()
-set_target_properties(seventhslide_miniaudio PROPERTIES POSITION_INDEPENDENT_CODE ON AUTOMOC OFF)
+set_target_properties(seventhslide_miniaudio PROPERTIES AUTOMOC OFF)
