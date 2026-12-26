@@ -44,8 +44,9 @@ class StackController : public QObject {
     /// loops (``loopsKept``).
     Q_PROPERTY(QVariantList all READ stacks NOTIFY stacksChanged)
     /// Stacks with something live or cued, in paint order: ``[{id, name,
-    /// icon, blank, frozen, live, cued, preview}]``. ``live``: on the
-    /// outputs; ``cued``: in its Preview; ``preview``: it has one.
+    /// icon, blank, frozen, previewBlank, live, cued, preview}]``.
+    /// ``previewBlank``: its Preview is blank; ``live``: on the outputs;
+    /// ``cued``: in its Preview; ``preview``: it has one.
     Q_PROPERTY(QVariantList occupied READ occupiedStacks NOTIFY occupiedStacksChanged)
     /// The stack the controller column shows and drives.
     Q_PROPERTY(QString focusedId READ focusedStackId WRITE setFocusedStackId NOTIFY
@@ -57,7 +58,7 @@ class StackController : public QObject {
     Q_PROPERTY(bool showTabs READ showStackTabs NOTIFY occupiedStacksChanged)
     /// Ids of every stack whose auto-advance timer is running.
     Q_PROPERTY(QStringList advancingIds READ advancingStackIds NOTIFY autoAdvanceChanged)
-    /// Content-type -> stack id map ({song, bible, freeform, image, video, audio}).
+    /// Content type -> stack id, one for each of ``model::k_stack_type_keys``.
     Q_PROPERTY(QVariantMap typeDefaults READ stackTypeDefaults NOTIFY typeDefaultsChanged)
     /// The stack a content type goes to when no other stack takes it.
     Q_PROPERTY(QString fallbackId READ fallbackStackId NOTIFY stacksChanged)
