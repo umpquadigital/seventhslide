@@ -16,7 +16,7 @@ Item {
     /// The show its items play on and are added to the rundown of.
     required property ShowConsole show
     /// The Service panel, which takes what is dragged or added from here.
-    property ServicePanel serviceHost: null
+    required property ServicePanel serviceHost
 
     signal requestSaveAsFreeform(int songId, string name)
     signal requestSaveBibleAsFreeform(int verseStart, int verseEnd, string name)
@@ -461,11 +461,7 @@ Item {
             SongsTab {
                 id: songsTab
                 tabId: "songs"
-                current: root.activeTab === songsTab
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
-                onInteracted: root.clearFieldFocus()
+                panel: root
                 onSaveAsFreeformRequested: function (songId, name) {
                     root.requestSaveAsFreeform(songId, name)
                 }
@@ -474,23 +470,15 @@ Item {
             MediaBrowser {
                 id: freeformBrowser
                 tabId: "freeform"
-                current: root.activeTab === freeformBrowser
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 freeform: true
-                onInteracted: root.clearFieldFocus()
             }
 
             BiblesTab {
                 id: biblesTab
                 tabId: "bibles"
-                current: root.activeTab === biblesTab
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 searchAnchor: searchField
-                onInteracted: root.clearFieldFocus()
                 onSaveAsFreeformRequested: function (verseStart, verseEnd, name) {
                     root.requestSaveBibleAsFreeform(verseStart, verseEnd, name)
                 }
@@ -499,23 +487,15 @@ Item {
             MediaBrowser {
                 id: videoBrowser
                 tabId: "videos"
-                current: root.activeTab === videoBrowser
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 kind: MediaKind.Video
-                onInteracted: root.clearFieldFocus()
             }
 
             MediaBrowser {
                 id: imageBrowser
                 tabId: "images"
-                current: root.activeTab === imageBrowser
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 kind: MediaKind.Image
-                onInteracted: root.clearFieldFocus()
                 onSaveAsFreeformRequested: function (files, folders, name) {
                     root.requestSaveImagesAsFreeform(files, folders, name)
                 }
@@ -524,33 +504,21 @@ Item {
             MediaBrowser {
                 id: audioBrowser
                 tabId: "audio"
-                current: root.activeTab === audioBrowser
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 kind: MediaKind.Audio
-                onInteracted: root.clearFieldFocus()
             }
 
             MediaBrowser {
                 id: browserTab
                 tabId: "browser"
-                current: root.activeTab === browserTab
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
+                panel: root
                 web: true
-                onInteracted: root.clearFieldFocus()
             }
 
             LiveSourcesTab {
                 id: liveTab
-                current: root.activeTab === liveTab
-                session: root.session
-                show: root.show
-                serviceHost: root.serviceHost
                 tabId: "live"
-                onInteracted: root.clearFieldFocus()
+                panel: root
             }
         }
     }
