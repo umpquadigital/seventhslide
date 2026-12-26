@@ -28,6 +28,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
+using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeWebRenderers;
 
@@ -342,6 +343,15 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     CHECK(web->output_frames().contains(live));
     CHECK(web->sound_strip(cued) == seventhslide::audio::cue_strip_id(main_stack));
     CHECK_FALSE(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().preview()->webSource()).isNull());
+    // The Preview's slide shows it, and the output still the page live.
+    page->draw(QColor(Qt::blue));
+    const auto* previews = facade.library_show().outputPreviews();
+    const auto out_id = first_output_id(facade);
+    CHECK(centre(finish_preview(previews->prepare_output_preview(out_id, QSize(160, 90), 0,
+                                                                 StackSide::Preview)))
+          == QColor(Qt::blue));
+    CHECK(centre(finish_preview(previews->prepare_output_preview(out_id, QSize(160, 90))))
+          == QColor(Qt::red));
     // Worked in Preview: a link, typed there.
     REQUIRE(facade.library_show().preview()->webGoTo(QStringLiteral("example.com/cued/2")).isEmpty());
     CHECK(facade.library_show().preview()->webCanGoBack());

@@ -51,6 +51,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::model::LiveSource;
+using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 using seventhslide::test::wait_until;
@@ -1104,6 +1105,11 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     CHECK(sources->sound_strip(two) == seventhslide::audio::cue_strip_id(stack));
     CHECK(sources->sound_strip(one) == stack);
     CHECK_FALSE(facade.library_show().outputPreviews()->live_source_frame(facade.library_show().preview()->live_source_key()).isNull());
+    // The Preview's slide shows it, and the output still the camera live.
+    CHECK(centre(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+              first_output_id(facade), QSize(160, 90), 0, StackSide::Preview)))
+          == QColor(Qt::green));
+    CHECK(shown_on_main(facade) == QColor(Qt::blue));
 
     // Taken with a fade: the same receiver, now on the outputs and the
     // stack's strip; the camera taken off is cued, still received, and on the
