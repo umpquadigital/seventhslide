@@ -11,8 +11,6 @@ struct CoverSource {
     double src_y = 0;
     double src_w = 0;
     double src_h = 0;
-
-    [[nodiscard]] bool operator==(const CoverSource&) const noexcept = default;
 };
 
 /**

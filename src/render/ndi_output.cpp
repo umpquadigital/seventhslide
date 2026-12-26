@@ -8,6 +8,7 @@
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
+#include <QByteArray>
 #include <QColor>
 #include <QTimer>
 
@@ -338,10 +339,10 @@ bool NdiSink::on_start(QSize size)
         set_last_error(QStringLiteral("This NDI destination needs a source name."));
         return false;
     }
-    name_utf8_ = name.toUtf8();
+    const QByteArray name_utf8 = name.toUtf8();
 
     ndi::send_create_t create;
-    create.p_ndi_name = name_utf8_.constData();
+    create.p_ndi_name = name_utf8.constData();
     // The sink's own timer paces the pictures; NDI's clock would pace
     // them a second time, by blocking each send.
     create.clock_video = false;
@@ -353,7 +354,6 @@ bool NdiSink::on_start(QSize size)
             QStringLiteral("Could not start the NDI source \"%1\". Another sender may "
                            "already be using that name.")
                 .arg(name));
-        name_utf8_.clear();
         return false;
     }
     if (api_->send_get_no_connections != nullptr) {
@@ -377,7 +377,6 @@ void NdiSink::on_stop()
     }
     sender_ = nullptr;
     api_ = nullptr;
-    name_utf8_.clear();
     connections_ = -1;
 }
 

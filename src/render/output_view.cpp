@@ -90,6 +90,8 @@ struct Span {
 /// One axis of the blend: for each of ``dest`` pixels, its factor. Pixels of
 /// the target are placed in the composite through the source they are
 /// copied (or scaled) from, then on the canvas through the composite's fit.
+/// As ``fit_view`` makes them, so the target is not empty and lies inside
+/// ``dest``, and ``scale`` is over 0.
 struct Axis {
     int dest = 0;
     int target_from = 0;
@@ -107,14 +109,9 @@ struct Axis {
 
 [[nodiscard]] std::vector<float> axis_factors(const Axis& a, double gamma)
 {
-    std::vector<float> out(static_cast<std::size_t>(std::max(a.dest, 0)), 1.0f);
-    if (a.target_length <= 0 || a.scale <= 0.0) {
-        return out;
-    }
-    const int from = std::max(a.target_from, 0);
-    const int to = std::min(a.target_from + a.target_length, a.dest);
+    std::vector<float> out(static_cast<std::size_t>(a.dest), 1.0f);
     const double step = static_cast<double>(a.source_length) / a.target_length;
-    for (int i = from; i < to; ++i) {
+    for (int i = a.target_from; i < a.target_from + a.target_length; ++i) {
         const double in_composite = a.source_from + (i + 0.5 - a.target_from) * step;
         const double on_canvas = (in_composite - a.offset) / a.scale;
         double factor = 1.0;
