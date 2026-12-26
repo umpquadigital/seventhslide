@@ -149,12 +149,9 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
     const bool clock = type == ObjectType::Clock;
     const bool indicator = type == ObjectType::Indicator;
     // The areas paint what the service puts there, not a frame of their own.
-    const bool own_frame = binding == ElementBinding::Static
-                           || binding == ElementBinding::Indicator
-                           || binding == ElementBinding::Countdown
-                           || binding == ElementBinding::Lyrics
-                           || binding == ElementBinding::BibleText
-                           || binding == ElementBinding::Upcoming;
+    const bool own_frame = binding != ElementBinding::VideoArea
+                           && binding != ElementBinding::ImageArea
+                           && binding != ElementBinding::WebArea;
     const bool typed = text || indicator || clock || type == ObjectType::Table;
     ObjectControls out;
     out.runs = text;
@@ -190,15 +187,11 @@ SlideRule slide_rule_from_string(std::string_view s) noexcept
 
 bool rule_covers_slide(const ElementVisibility& vis, int slide_index, int slide_count) noexcept
 {
-    if (vis.rule == SlideRule::All) {
-        return true;
-    }
     if (slide_count <= 0 || slide_index < 0) {
         return true;
     }
-    const int n = std::clamp(vis.count, 1, 99);
-    const bool in_first = slide_index < n;
-    const bool in_last = slide_index >= slide_count - n;
+    const bool in_first = slide_index < vis.count;
+    const bool in_last = slide_index >= slide_count - vis.count;
     switch (vis.rule) {
     case SlideRule::First:
         return in_first;
@@ -251,7 +244,7 @@ void from_json(const nlohmann::json& j, Element& v)
     freeform::from_json(j, v.object);
     v.binding = element_binding_from_string(str_or(j, "binding", "static"));
     v.visibility.rule = slide_rule_from_string(str_or(j, "slide_rule", "all"));
-    v.visibility.count = std::clamp(int_or(j, "slide_count", 1), 1, 99);
+    v.visibility.count = k_slide_count_range.clamp(int_or(j, "slide_count", 1));
     if (const auto* stored = seventhslide::json::find(j, "conditions")) {
         // Damaged, they hide the element: it may be a notice the song's
         // copyright setting keeps off.
@@ -294,9 +287,6 @@ std::vector<Element>& ElementSet::at(ElementContext ctx) noexcept
 
 std::string ElementSet::mint_id()
 {
-    if (next_id < 1) {
-        next_id = 1;
-    }
     if (next_id == std::numeric_limits<int>::max()) {
         // Every number is spent: an "x" and random digits are no number, so
         // they neither match a counted id nor move the count.

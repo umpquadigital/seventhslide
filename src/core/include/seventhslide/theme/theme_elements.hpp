@@ -14,6 +14,7 @@
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
+#include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/geom/canvas.hpp"
@@ -174,9 +175,13 @@ enum class SlideRule {
 [[nodiscard]] std::string_view to_string(SlideRule rule) noexcept;
 [[nodiscard]] SlideRule slide_rule_from_string(std::string_view s) noexcept;
 
+/// The span a rule's count of slides is held to.
+inline constexpr canvas::Range k_slide_count_range{1, 99};
+
 struct ElementVisibility {
     SlideRule rule = SlideRule::All;
-    /// Slides the rule counts. Clamped to 1-99 on write.
+    /// Slides the rule counts. Held to ``k_slide_count_range`` when read and
+    /// when set.
     int count = 1;
 
     [[nodiscard]] bool operator==(const ElementVisibility&) const noexcept = default;

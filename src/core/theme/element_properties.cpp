@@ -27,9 +27,6 @@ struct Property {
     std::optional<Range> range = std::nullopt;
 };
 
-// The spans the writers below clamp to.
-constexpr Range k_count_range{1, 99};
-
 constexpr std::array k_properties = {
     Property{"rule",
              [](Element& el, const json& v) {
@@ -48,10 +45,10 @@ constexpr std::array k_properties = {
                  if (!n) {
                      return EditResult::fail("expected a slide count");
                  }
-                 el.visibility.count = k_count_range.clamp(*n);
+                 el.visibility.count = k_slide_count_range.clamp(*n);
                  return EditResult::success();
              },
-             k_count_range},
+             k_slide_count_range},
     Property{"conditions",
              [](Element& el, const json& v) {
                  auto conditions = conditions_from_json(v);
