@@ -37,14 +37,9 @@ LibraryRowPress {
     }
 
     // Where entries dragged beside this one would land: above it or below it.
-    Rectangle {
-        readonly property bool below: area.browser.insertMarkerFor(area.kind, area.entryId, "after")
+    DropLine {
         objectName: "mediaDropLine"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        y: below ? parent.height - height : 0
-        height: 2
-        visible: below || area.browser.insertMarkerFor(area.kind, area.entryId, "before")
-        color: Style.accent
+        atFoot: area.browser.insertMarkerFor(area.kind, area.entryId, "after")
+        visible: atFoot || area.browser.insertMarkerFor(area.kind, area.entryId, "before")
     }
 }
