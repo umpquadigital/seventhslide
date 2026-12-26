@@ -3241,6 +3241,27 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
         REQUIRE_FALSE(w.dialog->property("visible").toBool());
         CHECK(w.facade.freeform_repo()->list_items().front().name == "hymn");
     }
+    SECTION("saved with the field empty, it says why and shows the name it keeps")
+    {
+        const bool edited = GENERATE(false, true);
+        if (edited) {
+            REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        }
+        QTest::keyClick(quick, Qt::Key_Backspace);
+        REQUIRE(shown().isEmpty());
+        SECTION("by the key") { QTest::keySequence(quick, QKeySequence(QKeySequence::Save)); }
+        SECTION("by the button") { w.press("slideEditorSave"); }
+        REQUIRE(w.dialog->property("visible").toBool());
+        CHECK(shown() == QStringLiteral("Welcome"));
+        CHECK(w.control("slideEditorStatus")->property("text").toString() == QStringLiteral("Type a name."));
+        // Another edit waits, to be saved under the name shown.
+        CHECK(w.item("slideEditorSave")->isEnabled() == edited);
+        if (edited) {
+            w.press("slideEditorSave");
+            CHECK_FALSE(w.dialog->property("visible").toBool());
+            CHECK(w.facade.freeform_repo()->list_items().front().name == "Welcome");
+        }
+    }
     SECTION("left as it was, it is no edit")
     {
         REQUIRE(w.edit()->setName(QStringLiteral("hymn")).isEmpty());
