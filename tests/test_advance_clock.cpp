@@ -5,6 +5,7 @@
 
 #include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
+#include "verse_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -17,7 +18,6 @@
 
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
-using seventhslide::model::Song;
 using seventhslide::session::AdvanceClock;
 using seventhslide::session::AutoAdvanceState;
 using seventhslide::session::Session;
@@ -46,14 +46,10 @@ struct Show {
     /// Play a song of ``lines`` lines on ``on`` (the first stack when empty).
     void play(int lines, const std::string& on = {})
     {
-        Song song;
-        song.title = "Steady";
-        song.lyrics = "---[Verse:1]---\n";
-        for (int i = 0; i < lines; ++i) {
-            song.lyrics += "Line " + std::to_string(i + 1) + "\n[---][---]\n";
-        }
-        song.verse_order = "v1";
-        session.play_song(song, on);
+        session.play_song({.title = "Steady",
+                           .lyrics = seventhslide::test::numbered_verse(lines),
+                           .verse_order = "v1"},
+                          on);
     }
 
     /// Switch ``on``'s auto-advance on, every ``interval_ms``.
