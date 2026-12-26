@@ -359,7 +359,7 @@ Rectangle {
         itemList.reorder.insertBefore = at
         if (at >= 0) {
             const viewY = mapItem.mapToItem(itemList, mx, my).y
-            MultiSelect.autoScrollView(itemList, viewY, 28, 12)
+            MultiSelect.autoScrollView(itemList, viewY)
         }
     }
 

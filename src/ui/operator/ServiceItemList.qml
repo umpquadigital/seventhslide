@@ -452,7 +452,7 @@ ListView {
                             }
                             itemList.reorder.follow(cy, rowDrag, mouse.x, mouse.y)
                             const viewY = rowDrag.mapToItem(itemList, mouse.x, mouse.y).y
-                            MultiSelect.autoScrollView(itemList, viewY, 28, 12)
+                            MultiSelect.autoScrollView(itemList, viewY)
                         }
                     }
                     onReleased: function(mouse) {
