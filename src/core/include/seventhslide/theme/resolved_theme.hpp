@@ -48,18 +48,15 @@ struct BodyBox : canvas::TextBox, BodyOptions {
     int z = 0;
 };
 
-/// A video, still or web-page rectangle. ``enabled`` is false when the theme
-/// has no such element, and that media shows nowhere. ``fit`` is the image or
-/// web area's object-fit.
-struct MediaRect {
-    bool enabled = false;
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    /// The area element's place in the stack among the theme's elements.
-    int z = 0;
+/// A media area element's area: a video's, still's, web page's or live
+/// source's. ``enabled`` is false when the theme has no such element.
+struct MediaRect : canvas::MediaArea {
+    MediaRect() : canvas::MediaArea{.enabled = false} {}
+
+    /// The image or web area's object-fit.
     std::string fit = "contain";
+
+    [[nodiscard]] bool operator==(const MediaRect&) const noexcept = default;
 };
 
 /// The key a text theme stores its transitions under: one per content
