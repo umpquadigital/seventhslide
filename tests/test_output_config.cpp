@@ -5,8 +5,6 @@
 #include <seventhslide/model/theme_keys.hpp>
 
 #include <iterator>
-#include <span>
-#include <string_view>
 #include <string>
 #include <vector>
 
@@ -15,47 +13,6 @@ using seventhslide::model::ThemeEntry;
 using seventhslide::model::k_default_theme_priority;
 using seventhslide::model::normalize_theme_priority;
 
-TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
-{
-    using seventhslide::model::key_in;
-    using seventhslide::model::k_bg_theme_keys;
-    using seventhslide::model::k_bible_theme_keys;
-    using seventhslide::model::k_media_theme_keys;
-    using seventhslide::model::k_song_theme_keys;
-    REQUIRE(std::size(k_song_theme_keys) == 12);
-    REQUIRE(std::size(k_bible_theme_keys) == 4);
-    REQUIRE(std::size(k_media_theme_keys) == 3);
-    // What a live source shows once its signal is lost is the media theme's.
-    REQUIRE(key_in("live_signal_loss", k_media_theme_keys));
-    REQUIRE_FALSE(key_in("live_signal_loss", k_song_theme_keys));
-    REQUIRE(std::size(seventhslide::model::k_bg_theme_keys) == 8);
-    // A text theme's design is its element lists; the keys it still owns are
-    // the packing policy the layout engine reads before any frame, each kind
-    // its own.
-    for (const auto keys : {std::span<const std::string_view>(k_song_theme_keys),
-                            std::span<const std::string_view>(k_bible_theme_keys),
-                            std::span<const std::string_view>(k_media_theme_keys)}) {
-        // Each content type's transition, under its context's name.
-        REQUIRE(key_in("elements", keys));
-        REQUIRE(key_in("transitions", keys));
-        REQUIRE_FALSE(key_in("show_lyrics", keys));
-        REQUIRE_FALSE(key_in("video_enabled", keys));
-        REQUIRE_FALSE(key_in("line_height", keys));
-        REQUIRE_FALSE(key_in("background_type", keys));
-        REQUIRE_FALSE(key_in("name", keys));
-    }
-    REQUIRE(key_in("follow_lines", k_song_theme_keys));
-    REQUIRE(key_in("fluid_slides", k_song_theme_keys));
-    REQUIRE(key_in("verse_gap", k_song_theme_keys));
-    REQUIRE(key_in("show_title_slides", k_song_theme_keys));
-    REQUIRE(key_in("bible_fluid_verses", k_bible_theme_keys));
-    REQUIRE_FALSE(key_in("bible_fluid_verses", k_song_theme_keys));
-    REQUIRE_FALSE(key_in("audio", k_media_theme_keys));
-    REQUIRE_FALSE(key_in("audio", k_song_theme_keys));
-    REQUIRE(key_in("background_type", k_bg_theme_keys));
-    REQUIRE_FALSE(key_in("elements", k_bg_theme_keys));
-    REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
-}
 
 TEST_CASE("normalize_theme_priority accepts permutations and rejects junk", "[model][theme_keys]")
 {

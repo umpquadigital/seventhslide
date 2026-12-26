@@ -1,15 +1,19 @@
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
+#include <seventhslide/model/theme_keys.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/util/word_list.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_temp_dir.hpp"
+#include "theme_test_helpers.hpp"
 
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,41 +36,39 @@ using seventhslide::theme::new_owned_asset_name;
 using seventhslide::theme::theme_assets_dir;
 using seventhslide::theme::find_theme;
 
+namespace {
+
+/// The keys of ``object``, in order.
+[[nodiscard]] std::vector<std::string> keys(const nlohmann::json& object)
+{
+    std::vector<std::string> out;
+    for (const auto& [key, value] : object.items()) {
+        out.push_back(key);
+    }
+    return out;
+}
+
+}  // namespace
+
 TEST_CASE("theme_library seeds a Base theme of each kind + category defaults", "[theme]")
 {
     using seventhslide::theme::element_model;
     OutputConfig oc;
-    oc.name = "Main";
     REQUIRE(seed_default_themes(oc));
     for (const auto* list : {&oc.song_themes, &oc.bible_themes, &oc.media_themes, &oc.bg_themes}) {
         REQUIRE(list->size() == 1);
         REQUIRE(list->front().name == "Base");
     }
-    // Each kind's Base is its own contexts of the stock design. Behaviour and
+    // Each kind's Base is its own contexts of the stock design. Behavior and
     // background stay at their defaults, so they are not written as keys.
-    const auto contexts = [](const ThemeEntry& t) {
-        std::vector<std::string> out;
-        for (const auto& [key, value] : element_model(t.style).items()) {
-            if (value.is_array()) {
-                out.push_back(key);
-            }
-        }
-        return out;
-    };
-    CHECK(contexts(oc.song_themes[0]) == std::vector<std::string>{"song", "titles"});
-    CHECK(contexts(oc.bible_themes[0]) == std::vector<std::string>{"bible"});
-    CHECK(contexts(oc.media_themes[0])
-          == std::vector<std::string>{"image", "live", "video", "web"});
-    const auto song =
-        seventhslide::theme::ElementSet::from_json(element_model(oc.song_themes[0].style))
-            .at(seventhslide::theme::ElementContext::Song);
-    bool sized_body = false;
-    for (const auto& el : song) {
-        if (el.binding == seventhslide::theme::ElementBinding::Lyrics) {
-            sized_body = el.object.font_size == 48;
-        }
-    }
-    REQUIRE(sized_body);
+    CHECK(keys(element_model(oc.song_themes[0].style))
+          == std::vector<std::string>{"canvas", "next_id", "song", "titles"});
+    CHECK(keys(element_model(oc.bible_themes[0].style))
+          == std::vector<std::string>{"bible", "canvas", "next_id"});
+    CHECK(keys(element_model(oc.media_themes[0].style))
+          == std::vector<std::string>{"canvas", "image", "live", "next_id", "video", "web"});
+    auto design = seventhslide::theme::ElementSet::from_json(element_model(oc.song_themes[0].style));
+    CHECK(seventhslide::test::element_in(design.song, "te_lyrics").object.font_size == 48);
     REQUIRE_FALSE(oc.song_themes[0].style.contains("font_size"));
     REQUIRE_FALSE(oc.bg_themes[0].style.contains("background_color"));
     REQUIRE_FALSE(oc.bg_themes[0].style.contains("elements"));
@@ -140,68 +142,44 @@ TEST_CASE("An output given its Base themes twice gets the same ids", "[theme]")
     CHECK(seeded("out-b").front() != first.front());
 }
 
-TEST_CASE("theme_library keeps the title-slide switch on a song theme", "[theme][title]")
-{
-    // ``show_title_slides`` is a song-theme key: the style filter has to keep it
-    // on a song theme (it is what the Slide tab saves) and drop it elsewhere.
-    OutputConfig oc;
-    oc.name = "Main";
-    REQUIRE(seed_default_themes(oc));
-
-    const nlohmann::json style = {{"show_title_slides", false}, {"follow_lines", 2}};
-    REQUIRE(filter_theme_style(ThemeKind::Song, style).at("show_title_slides") == false);
-    REQUIRE_FALSE(filter_theme_style(ThemeKind::Bible, style).contains("show_title_slides"));
-    REQUIRE_FALSE(filter_theme_style(ThemeKind::Bg, style).contains("show_title_slides"));
-
-    const auto created = create_theme(oc, ThemeKind::Song, "Titles", style, nullptr, "");
-    REQUIRE(created.ok);
-    REQUIRE(created.theme.style.at("show_title_slides") == false);
-
-    nlohmann::json back_on = created.theme.style;
-    back_on["show_title_slides"] = true;
-    const auto updated = update_theme(oc, ThemeKind::Song, created.theme.id, "Titles",
-                                      back_on, nullptr);
-    REQUIRE(updated.ok);
-    REQUIRE(updated.theme.style.at("show_title_slides") == true);
-}
-
 TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
 {
-    // A whole design and every setting.
-    nlohmann::json all = seventhslide::theme::default_elements().to_json();
-    nlohmann::json transitions = nlohmann::json::object();
-    for (const auto ctx : seventhslide::theme::k_content_contexts) {
-        transitions[std::string(seventhslide::theme::to_string(ctx))] =
-            seventhslide::model::Transition{};
-    }
-    // A Media theme holds nothing for audio: the gate drops its settings, an
-    // elements list and a transition.
-    all["audio"] = nlohmann::json::array();
-    transitions["audio"] = seventhslide::model::Transition{};
-    const nlohmann::json style = {{"elements", all},
-                                  {"transitions", transitions},
-                                  {"follow_lines", 2},
-                                  {"bible_fluid_verses", true},
-                                  {"live_signal_loss", "clear"},
-                                  {"audio", {{"fade_in_ms", 500}}},
-                                  {"background_color", "#000000"}};
-    const auto keys = [](const nlohmann::json& obj) {
-        std::vector<std::string> out;
-        for (const auto& [key, value] : obj.items()) {
-            out.push_back(key);
+    // Every key a theme of some kind holds, and names that no kind does.
+    const std::span<const std::string_view> tables[] = {
+        seventhslide::model::k_song_theme_keys, seventhslide::model::k_bible_theme_keys,
+        seventhslide::model::k_media_theme_keys, seventhslide::model::k_bg_theme_keys};
+    nlohmann::json style = nlohmann::json::object();
+    for (const auto table : tables) {
+        for (const auto key : table) {
+            style[std::string(key)] = true;
         }
-        return out;
-    };
+    }
+    for (const char* stray :
+         {"audio", "font_size", "line_height", "name", "show_lyrics", "video_enabled"}) {
+        style[stray] = true;
+    }
+    // A whole design, and every transition. A name that is no context is
+    // dropped from both.
+    style["elements"] = seventhslide::theme::default_elements().to_json();
+    style["elements"]["audio"] = nlohmann::json::array();
+    style["transitions"] = seventhslide::test::every_transition(seventhslide::model::Transition{});
+    style["transitions"]["audio"] = seventhslide::model::Transition{};
 
     const auto song = filter_theme_style(ThemeKind::Song, style);
-    CHECK(keys(song) == std::vector<std::string>{"elements", "follow_lines", "transitions"});
+    CHECK(keys(song)
+          == std::vector<std::string>{"active_lines_only", "balance_wrapped_lines",
+                                      "balance_wrapped_strength", "elements", "fluid_slides",
+                                      "follow_lines", "prevent_mixed_active", "show_title_slides",
+                                      "slide_breaks_from", "title_slide_show_lines", "transitions",
+                                      "verse_gap"});
     CHECK(keys(song["elements"])
           == std::vector<std::string>{"canvas", "next_id", "song", "titles"});
     CHECK(keys(song["transitions"]) == std::vector<std::string>{"song"});
 
     const auto bible = filter_theme_style(ThemeKind::Bible, style);
     CHECK(keys(bible)
-          == std::vector<std::string>{"bible_fluid_verses", "elements", "transitions"});
+          == std::vector<std::string>{"bible_fluid_verses", "elements", "slide_breaks_from",
+                                      "transitions"});
     CHECK(keys(bible["elements"]) == std::vector<std::string>{"bible", "canvas", "next_id"});
     CHECK(keys(bible["transitions"]) == std::vector<std::string>{"bible"});
 
@@ -212,8 +190,14 @@ TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
     CHECK(keys(media["transitions"])
           == std::vector<std::string>{"image", "live", "video", "web"});
 
+    CHECK(keys(filter_theme_style(ThemeKind::Bg, style))
+          == std::vector<std::string>{"background_blanks", "background_color", "background_image",
+                                      "background_type", "background_video",
+                                      "background_video_loop_fade", "bg_enable_fade",
+                                      "bg_fade_duration"});
+
     // What is stored passes the gate unchanged.
-    for (const auto kind : {ThemeKind::Song, ThemeKind::Bible, ThemeKind::Media}) {
+    for (const auto kind : seventhslide::theme::k_theme_kinds) {
         const auto once = filter_theme_style(kind, style);
         CHECK(filter_theme_style(kind, once) == once);
     }
@@ -308,34 +292,12 @@ TEST_CASE("theme_library stamps created_at on create and duplicate", "[theme]")
     REQUIRE_FALSE(dup.theme.created_at.empty());
 }
 
-TEST_CASE("theme_library filters keys and normalizes tags", "[theme]")
-{
-    // Geometry and typography belong to elements now, so a stray ``font_size``
-    // is filtered out of a text theme the same way a background colour is.
-    const auto text = filter_theme_style(
-        ThemeKind::Song,
-        {{"follow_lines", 2}, {"font_size", 1}, {"background_color", "#000"}});
-    REQUIRE(text.contains("follow_lines"));
-    REQUIRE_FALSE(text.contains("font_size"));
-    REQUIRE_FALSE(text.contains("background_color"));
-
-    const auto bg = filter_theme_style(
-        ThemeKind::Bg,
-        {{"follow_lines", 2}, {"background_color", "#000"}});
-    REQUIRE(bg.contains("background_color"));
-    REQUIRE_FALSE(bg.contains("follow_lines"));
-
-    const auto tags = normalize_theme_tags("Live, live, STAGE, ");
-    REQUIRE(tags.size() == 2);
-    REQUIRE(tags[0] == "live");
-    REQUIRE(tags[1] == "stage");
-}
-
 TEST_CASE("theme tags follow one rule for storage and display", "[theme]")
 {
     // The same rule the tag chips show: collapsed spaces, lowercase.
     REQUIRE(normalize_theme_tags("  Lower   Third ,lower third")
             == std::vector<std::string>{"lower third"});
+    REQUIRE(normalize_theme_tags("Live, live, STAGE, ") == std::vector<std::string>{"live", "stage"});
     REQUIRE(normalize_theme_tags(nlohmann::json::array({"A", "b", 3, "B"}))
             == std::vector<std::string>{"a", "b"});
 
