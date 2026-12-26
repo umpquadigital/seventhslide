@@ -40,7 +40,6 @@ RowLayout {
         id: seekSlider
         Layout.fillWidth: true
         Layout.preferredHeight: 38
-        from: 0
         to: {
             const d = seekRow.well.view.mediaDurationSec
             return d > 0.05 ? d : 1
@@ -51,7 +50,6 @@ RowLayout {
         trackHeight: 5
         knobSize: 16
         enabled: seekRow.well.view.mediaDurationSec > 0.05
-        live: true
 
         /// Where the last seek of this drag went, so letting go where it
         /// already is seeks no more.

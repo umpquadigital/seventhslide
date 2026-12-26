@@ -101,11 +101,6 @@ Item {
     Layout.alignment: Qt.AlignVCenter
     clip: true
 
-    onOverflowChanged: {
-        if (stripWrap.overflow.length === 0)
-            moreMenu.close()
-    }
-
     // The focused stack's face: its tab's, or "+N more" while it is in there.
     Gradient {
         id: lifted

@@ -418,8 +418,6 @@ Rectangle {
         const stackId = root.stackDropFor(payload, mapItem, mx, my)
         const at = stackId.length ? -1 : root.libAddInsertAt(mapItem, mx, my)
         root.cancelLibAddDrag()
-        if (!payload)
-            return false
         if (stackId.length)
             return root.stackSend(payload)(!!live, stackId)
         if (at < 0)
