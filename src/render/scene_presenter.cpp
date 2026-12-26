@@ -792,8 +792,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                                    generation = layer.generation,
                                    res] { compositor->carry(was, generation, *res); });
             }
-            layer.total_ms = layer.content.duration_ms();
-            layer.slide_ms = layer_frame->content_transition.length_ms();
             layer.elapsed_ms = 0.0;
             layer.content_clock.start(layer.content.duration_ms());
         }
@@ -847,15 +845,17 @@ void ScenePresenter::advance()
             // The change's clock: its transition over the first part, the
             // builds to its end.
             const double fraction = layer.content_clock.fraction(step);
-            const double elapsed = fraction * layer.total_ms;
+            const double elapsed = fraction * layer.content_clock.duration_ms;
             if (fraction >= 1.0) {
                 layer.content.finish();
                 moved = true;
             } else {
-                const double slide = layer.slide_ms > 0
-                                         ? model::eased(layer.content.current()->content_transition.easing,
-                                                        std::min(1.0, elapsed / layer.slide_ms))
-                                         : 1.0;
+                const auto& transition = layer.content.current()->content_transition;
+                const int slide_ms = transition.length_ms();
+                const double slide =
+                    slide_ms > 0
+                        ? model::eased(transition.easing, std::min(1.0, elapsed / slide_ms))
+                        : 1.0;
                 if (slide != layer.content.progress() || elapsed != layer.elapsed_ms) {
                     layer.content.hold_progress(slide);
                     moved = true;
@@ -908,12 +908,13 @@ void ScenePresenter::set_fade_progress_for_test(double t)
         layer.background_clock.stop();
         // ``t`` of the whole change: the transition's part as it is (not
         // eased), and the builds by the time that is.
-        layer.elapsed_ms = t * layer.total_ms;
+        layer.elapsed_ms = t * layer.content_clock.duration_ms;
         if (t >= 1.0) {
             layer.content.set_progress(1.0);
         } else {
+            const int slide_ms = layer.content.current()->content_transition.length_ms();
             layer.content.hold_progress(
-                layer.slide_ms > 0 ? std::min(1.0, layer.elapsed_ms / layer.slide_ms) : 1.0);
+                slide_ms > 0 ? std::min(1.0, layer.elapsed_ms / slide_ms) : 1.0);
         }
         layer.background.set_progress(t);
         layer.background_clock.reached = t;

@@ -6,6 +6,7 @@
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
+#include "test_wait.hpp"
 
 #include <seventhslide/freeform/builds.hpp>
 #include <seventhslide/freeform/compile.hpp>
@@ -35,6 +36,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::canvas::Animation;
@@ -476,6 +478,54 @@ TEST_CASE("A build plays by its own clock within the change", "[builds][render]"
     CHECK(mid < 220);
     presenter.set_fade_progress_for_test(1.0);
     CHECK(red() > 230);
+}
+
+TEST_CASE("A slide is in by its own transition while its builds play on", "[builds][render]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::render::ScenePresenter presenter;
+    // A slide that fades in, with a box on it and another that builds in.
+    const auto change_to = [&](int fade_ms, int builds_ms) {
+        presenter.present(seventhslide::scene::share_frame(
+            plain_frame(seventhslide::scene::SceneMode::Freeform, 200, 100, "#000000")));
+        auto frame = plain_frame(seventhslide::scene::SceneMode::Freeform, 200, 100, "#000000");
+        const auto add = [&frame](int x, const char* id) -> seventhslide::scene::SceneObject& {
+            auto box = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, x, 0, 100, 100);
+            box.fill.color = "#ff0000";
+            return frame.objects.emplace_back(
+                seventhslide::scene::SceneObject{.id = id, .object = std::move(box)});
+        };
+        frame.content_transition = {.type = seventhslide::model::TransitionType::Fade,
+                                    .duration_ms = fade_ms};
+        add(0, "still").transition = frame.content_transition;
+        add(100, "builds").builds = {
+            {.effect = AnimationEffect::Fade, .start_ms = 0, .duration_ms = builds_ms}};
+        frame.builds_end_ms = builds_ms;
+        presenter.present(seventhslide::scene::share_frame(frame));
+        REQUIRE(presenter.is_fading());
+    };
+    const auto red_at = [&](int x) {
+        return qRed(presenter.surface(QSize(200, 100), QColor(Qt::black)).pixel(x, 50));
+    };
+
+    change_to(500, 1000);
+    presenter.set_fade_progress_for_test(0.25);
+    CHECK(red_at(50) > 40);
+    CHECK(red_at(50) < 220);
+    presenter.set_fade_progress_for_test(0.5);
+    CHECK(red_at(50) > 230);
+    CHECK(red_at(150) > 40);
+    CHECK(red_at(150) < 220);
+    presenter.settle();
+
+    // By the clock: in long before a build of ten minutes is.
+    change_to(1, 600'000);
+    CHECK(seventhslide::test::wait_until([&] {
+        presenter.advance();
+        return red_at(50) > 230;
+    }));
+    CHECK(presenter.is_fading());
+    CHECK(red_at(150) < 30);
 }
 
 TEST_CASE("An object plays each of its builds in a step, and an exit stays gone", "[builds][render]")

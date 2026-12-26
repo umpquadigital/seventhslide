@@ -247,8 +247,8 @@ public:
     [[nodiscard]] std::size_t parts_held_for_test() const noexcept;
 
 private:
-    /// Wall-clock driver for one fade, stepping on the presenter's grid. Read
-    /// only while its fade is on.
+    /// Wall-clock driver for one fade, stepping on the presenter's grid. Its
+    /// time is read only while its fade is on; its length stays.
     struct FadeClock {
         std::chrono::steady_clock::time_point started;
         int duration_ms = 0;
@@ -284,10 +284,7 @@ private:
         /// Which content change this is: the worker keeps its cross-fade
         /// scratch and any carried picture for the change they were made for.
         std::uint64_t generation = 0;
-        /// The change's length in all, the part its transition takes (the
-        /// rest is builds), and how far into it the clock is.
-        int total_ms = 0;
-        int slide_ms = 0;
+        /// How far into the content's change its clock is.
         double elapsed_ms = 0.0;
 
         [[nodiscard]] bool fading() const noexcept
