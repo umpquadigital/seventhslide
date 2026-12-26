@@ -8,8 +8,6 @@
 
 #include <seventhslide/model/stack.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
 #include <optional>
 #include <string>

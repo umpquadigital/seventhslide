@@ -65,7 +65,6 @@ using nlohmann::json;
 }
 
 using Extracted = FreeformImportController::Extracted;
-using Need = FreeformImportController::Need;
 using Got = FreeformImportController::Got;
 
 /// Worker thread: for each item's own file that more items than one name, a

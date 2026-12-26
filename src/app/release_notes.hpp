@@ -13,8 +13,6 @@
 //
 // Seam: Qt Core + Qt Network. Call on the GUI thread.
 
-#include <seventhslide/update/releases.hpp>
-
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>

@@ -1,6 +1,5 @@
 #include "slide_edit_session.hpp"
 
-#include "slide_edit_internal.hpp"
 #include "refusals.hpp"
 #include "qvariant_json.hpp"
 

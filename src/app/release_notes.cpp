@@ -4,12 +4,12 @@
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"
 
+#include <seventhslide/update/releases.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QVariantMap>
 
 #include <chrono>
-#include <string>
 
 namespace seventhslide::app {
 

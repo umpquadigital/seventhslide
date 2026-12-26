@@ -1,7 +1,7 @@
 #include "playback_controller.hpp"
 
 #include <seventhslide/audio/mixer.hpp>
-#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <filesystem>
 #include <iterator>
 #include <map>
 #include <set>

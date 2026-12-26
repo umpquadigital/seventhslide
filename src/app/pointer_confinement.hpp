@@ -26,8 +26,6 @@ class QWindow;
 
 namespace seventhslide::app {
 
-class PointerConfinement;
-
 /**
  * The pointer held in an area of one window, for as long as this lives.
  *

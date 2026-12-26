@@ -61,7 +61,6 @@
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
 #include <seventhslide/model/app_settings.hpp>
-#include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>

@@ -28,7 +28,6 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QVariant>
 #include <QVariantList>
 #include <QThreadPool>
 #include <QVariantMap>

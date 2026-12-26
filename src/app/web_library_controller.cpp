@@ -4,6 +4,7 @@
 #include "refusals.hpp"
 #include "media_thumb_cache.hpp"
 #include "open_library.hpp"
+#include "qml_ids.hpp"
 
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/search_text.hpp>
