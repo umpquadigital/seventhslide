@@ -399,7 +399,8 @@ Rectangle {
                                         horizontalAlignment: stage.dialog.objectAlign(box.obj)
                                         wrapMode: Text.WordWrap
                                         clip: true
-                                        text: String((box.obj.table_cells || [])[cell.index] || "")
+                                        text: stage.dialog.richEdit.styledText(String((box.obj.table_cells || [])[cell.index] || ""))
+                                        textFormat: Text.StyledText
                                         color: String(box.obj.font_color)
                                         font.family: stage.dialog.painted(box.obj.font_family)
                                         font.pixelSize: Math.max(1, Number(box.obj.font_size) * box.sc)

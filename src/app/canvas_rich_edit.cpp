@@ -6,6 +6,8 @@
 #include <seventhslide/layout/editor_html.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
+#include <QStringList>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -84,6 +86,30 @@ model::SpanAttrs span_attrs_from_qml(const QVariantMap& m)
         a.baseline_rise_pct = m.value(QStringLiteral("baselineRise")).toInt();
     }
     return a;
+}
+
+QString styled_text(const model::RichLine& spans)
+{
+    QString out;
+    for (const auto& span : spans) {
+        QString piece = QString::fromStdString(span.text).toHtmlEscaped();
+        // StyledText leaves out a space that starts a line, and runs others into one.
+        if (out.isEmpty() && piece.startsWith(QLatin1Char(' '))) {
+            piece.replace(0, 1, QStringLiteral("&nbsp;"));
+        }
+        piece.replace(QStringLiteral("  "), QStringLiteral(" &nbsp;"));
+        if (span.style.underline) {
+            piece = QStringLiteral("<u>") + piece + QStringLiteral("</u>");
+        }
+        if (span.style.italic) {
+            piece = QStringLiteral("<i>") + piece + QStringLiteral("</i>");
+        }
+        if (span.style.bold) {
+            piece = QStringLiteral("<b>") + piece + QStringLiteral("</b>");
+        }
+        out += piece;
+    }
+    return out;
 }
 
 void CanvasRichEdit::set_lines(std::vector<model::RichLine> lines)
@@ -192,6 +218,15 @@ QString CanvasRichEdit::html_of(const std::vector<model::RichLine>& lines, const
         };
     }
     return QString::fromStdString(layout::editor_html(lines, opts));
+}
+
+QString CanvasRichEdit::styledText(const QString& text)
+{
+    QStringList lines;
+    for (const auto& line : model::parse_markup_lines(text.toStdString())) {
+        lines << styled_text(line);
+    }
+    return lines.join(QStringLiteral("<br>"));
 }
 
 QString CanvasRichEdit::markup() const
