@@ -17,7 +17,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 using seventhslide::freeform::ObjectType;
@@ -499,7 +498,7 @@ using seventhslide::theme::BodyOptions;
 /// A value other than its default for each designer property of ``row``.
 [[nodiscard]] nlohmann::json body_sample(const BodyField& row)
 {
-    const std::string name(row.designer);
+    const std::string name(row.stored);
     switch (row.kind) {
     case BodyFieldKind::Flag:
         return {{name, true}};
@@ -535,45 +534,39 @@ using seventhslide::theme::BodyOptions;
 
 }  // namespace
 
-TEST_CASE("Each theme body option is one row with its own names", "[theme][elements][body]")
+TEST_CASE("Each theme body option is one row with its own name", "[theme][elements][body]")
 {
     std::set<std::string_view> stored;
-    std::set<std::string_view> designer;
     for (const auto& row : seventhslide::theme::body_fields()) {
         CAPTURE(row.stored);
         REQUIRE(stored.insert(row.stored).second);
-        REQUIRE(designer.insert(row.designer).second);
         REQUIRE(seventhslide::theme::has_body(row.binding));
         const bool ranged = row.kind == BodyFieldKind::Number || row.kind == BodyFieldKind::Length
                             || row.kind == BodyFieldKind::LineType;
         REQUIRE(row.range.has_value() == ranged);
         REQUIRE(row.choices.empty() == (row.kind != BodyFieldKind::Choice));
     }
-    // The names stored themes and the designer already use.
-    const std::set<std::pair<std::string_view, std::string_view>> names = {
-        {"active_line", "active_line"},
-        {"other_lines", "other_lines"},
-        {"show_chords", "show_chords"},
-        {"chord_size_pct", "chord_size_pct"},
-        {"chord_gap_pct", "chord_gap_pct"},
-        {"chord_color", "chord_color"},
-        {"chord_shapes", "chord_shapes"},
-        {"verse_numbers", "verse_numbers"},
-        {"verse_font_family", "verse_font_family"},
-        {"verse_font_size", "verse_font_size"},
-        {"verse_font_bold", "verse_font_bold"},
-        {"verse_font_italic", "verse_font_italic"},
-        {"verse_color", "verse_color"},
-        {"verse_valign", "verse_valign"},
-        {"verse_margin_right_pct", "verse_margin_pct"},
-        {"next_shows", "next_shows"},
-        {"next_count", "next_count"},
+    // The names stored themes and the designer use.
+    const std::set<std::string_view> names = {
+        "active_line",
+        "other_lines",
+        "show_chords",
+        "chord_size_pct",
+        "chord_gap_pct",
+        "chord_color",
+        "chord_shapes",
+        "verse_numbers",
+        "verse_font_family",
+        "verse_font_size",
+        "verse_font_bold",
+        "verse_font_italic",
+        "verse_color",
+        "verse_valign",
+        "verse_margin_right_pct",
+        "next_shows",
+        "next_count",
     };
-    std::set<std::pair<std::string_view, std::string_view>> table;
-    for (const auto& row : seventhslide::theme::body_fields()) {
-        table.emplace(row.stored, row.designer);
-    }
-    REQUIRE(table == names);
+    REQUIRE(stored == names);
 }
 
 TEST_CASE("Every theme body option keeps its value through every path", "[theme][elements][body]")
@@ -608,8 +601,8 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
             REQUIRE(values.at(name) == value);
         }
         if (row.range) {
-            const auto key = row.kind == BodyFieldKind::LineType ? std::string(row.designer) + "_size"
-                                                                 : std::string(row.designer);
+            const auto key = row.kind == BodyFieldKind::LineType ? std::string(row.stored) + "_size"
+                                                                 : std::string(row.stored);
             REQUIRE(element_property_ranges(el).at(key) == nlohmann::json(*row.range));
         }
 

@@ -1,11 +1,11 @@
 #pragma once
 
 // The body options of a theme element (theme_elements.hpp's BodyOptions), each
-// stated once: its stored key, its name in the designer, the binding whose
-// body stores it, its kind and range, and what it does. Storing and reading an
-// element, carrying it onto another canvas, the designer's properties and the
-// boxes a resolved theme paints all read these rows, so a new option is one
-// row.
+// stated once: its key, which is its name in the designer too, the binding
+// whose body stores it, its kind and range, and what it does. Storing and
+// reading an element, carrying it onto another canvas, the designer's
+// properties and the boxes a resolved theme paints all read these rows, so a
+// new option is one row.
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
@@ -37,8 +37,8 @@ enum class BodyFieldKind {
     /// One of the row's ``choices``.
     Choice,
     /// A line's own type over the box's (canvas::LineType). In the designer
-    /// it is six properties, ``<designer>_family``, ``_size``, ``_bold``,
-    /// ``_italic``, ``_underline`` and ``_color``; an empty family or colour,
+    /// it is six properties, ``<stored>_family``, ``_size``, ``_bold``,
+    /// ``_italic``, ``_underline`` and ``_color``; an empty family or color,
     /// a size of 0 or a null flag hands the field back to the box.
     LineType,
 };
@@ -46,19 +46,18 @@ enum class BodyFieldKind {
 /// One body option. The functions are made from the path to its field by one
 /// maker per kind (body_fields.cpp).
 struct BodyField {
-    /// Its key under a stored element's ``body``.
+    /// Its key under a stored element's ``body``, and its property name in the
+    /// designer (a LineType's names start with it).
     std::string_view stored;
-    /// Its property name in the designer (a LineType's names start with it).
-    std::string_view designer;
     /// The binding whose body stores it: Lyrics, BibleText or Upcoming.
     ElementBinding binding;
     BodyFieldKind kind;
     /// The span the designer holds it to (a LineType's: its size's, past 0).
-    std::optional<canvas::Range> range;
+    std::optional<canvas::Range> range = std::nullopt;
     /// What a value it refuses is told.
-    std::string_view message;
+    std::string_view message = {};
     /// A Choice's names, its default first.
-    std::span<const std::string_view> choices;
+    std::span<const std::string_view> choices = {};
 
     /// Put it in ``body``, a stored element's body.
     void (*write)(const BodyField& row, const BodyOptions& from, nlohmann::json& body);
@@ -69,10 +68,10 @@ struct BodyField {
     /// (``family``, ``size``, ...), empty for the rest.
     freeform::EditResult (*set)(const BodyField& row, BodyOptions& to, std::string_view part,
                                 const nlohmann::json& value);
-    /// Its value under its designer name(s), as the designer reads it.
+    /// Its value under its property name(s), as the designer reads it.
     void (*value)(const BodyField& row, const BodyOptions& from, nlohmann::json& values);
     /// Carry its lengths by ``mapping``; null for an option that has none.
-    void (*map)(BodyOptions& options, const geom::CanvasMapping& mapping);
+    void (*map)(BodyOptions& options, const geom::CanvasMapping& mapping) = nullptr;
 };
 
 /// Every body option, Lyrics' first.

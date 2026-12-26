@@ -346,7 +346,7 @@ TEST_CASE("element properties add the theme's own fields", "[theme][properties]"
     CHECK_FALSE(set_element_property(el, "rule", "sometimes"));
     REQUIRE(set_element_property(el, "count", 250));
     CHECK(el.visibility.count == 99);
-    REQUIRE(set_element_property(el, "verse_margin_pct", 900));
+    REQUIRE(set_element_property(el, "verse_margin_right_pct", 900));
     CHECK(el.body.verse_margin_right_pct == 400);
     REQUIRE(set_element_property(el, "verse_valign", "baseline"));
     CHECK_FALSE(set_element_property(el, "verse_valign", "sub"));
@@ -356,7 +356,7 @@ TEST_CASE("element properties add the theme's own fields", "[theme][properties]"
     CHECK_FALSE(set_element_property(el, "valign", "center"));
     // One name per field: the old aliases are gone.
     for (const char* alias : {"w", "h", "text_align", "vertical_align", "slide_rule",
-                              "slide_count", "verse_margin_right_pct"}) {
+                              "slide_count", "verse_margin_pct"}) {
         INFO(alias);
         CHECK_FALSE(set_element_property(el, alias, 1));
     }
@@ -395,7 +395,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"verse_font_italic", true},
         {"verse_color", "#202020"},
         {"verse_valign", "baseline"},
-        {"verse_margin_pct", 120},
+        {"verse_margin_right_pct", 120},
         {"font_family", "Georgia"},
         {"font_size", 60},
         {"font_color", "#303030"},

@@ -68,7 +68,7 @@ void write_member(const BodyField& row, const BodyOptions& from, json& body)
 template <auto... Path>
 void value_member(const BodyField& row, const BodyOptions& from, json& values)
 {
-    values[row.designer] = field<Path...>(from);
+    values[row.stored] = field<Path...>(from);
 }
 
 /// On or off.
@@ -77,12 +77,8 @@ template <auto... Path>
 {
     return {
         .stored = stored,
-        .designer = stored,
         .binding = binding,
         .kind = BodyFieldKind::Flag,
-        .range = std::nullopt,
-        .message = {},
-        .choices = {},
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
@@ -93,7 +89,6 @@ template <auto... Path>
             return freeform::set_flag_field(field<Path...>(to), v);
         },
         .value = value_member<Path...>,
-        .map = nullptr,
     };
 }
 
@@ -106,10 +101,8 @@ template <auto Set, BodyFieldKind Kind, auto... Path>
 {
     return {
         .stored = stored,
-        .designer = stored,
         .binding = binding,
         .kind = Kind,
-        .range = std::nullopt,
         .message = message,
         .choices = choices,
         .write = write_member<Path...>,
@@ -122,7 +115,6 @@ template <auto Set, BodyFieldKind Kind, auto... Path>
             return Set(row, field<Path...>(to), v);
         },
         .value = value_member<Path...>,
-        .map = nullptr,
     };
 }
 
@@ -160,18 +152,15 @@ template <auto... Path>
 
 /// A whole number held to ``range``, as stored and in the designer.
 template <auto... Path>
-[[nodiscard]] constexpr BodyField number_row(std::string_view stored, std::string_view designer,
-                                             ElementBinding binding, Range range,
-                                             std::string_view message)
+[[nodiscard]] constexpr BodyField number_row(std::string_view stored, ElementBinding binding,
+                                             Range range, std::string_view message)
 {
     return {
         .stored = stored,
-        .designer = designer,
         .binding = binding,
         .kind = BodyFieldKind::Number,
         .range = range,
         .message = message,
-        .choices = {},
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
@@ -189,7 +178,6 @@ template <auto... Path>
                 return EditResult::success();
             },
         .value = value_member<Path...>,
-        .map = nullptr,
     };
 }
 
@@ -199,7 +187,7 @@ template <auto... Path>
 [[nodiscard]] constexpr BodyField length_row(std::string_view stored, ElementBinding binding,
                                              Range range, std::string_view message)
 {
-    BodyField row = number_row<Path...>(stored, stored, binding, range, message);
+    BodyField row = number_row<Path...>(stored, binding, range, message);
     row.kind = BodyFieldKind::Length;
     row.read = [](const BodyField& r, const json& body, BodyOptions& to) {
         const int v = seventhslide::json::int_or(body, r.stored, 0);
@@ -216,15 +204,13 @@ template <auto... Path>
 /// An enum by its stored name (``to_string`` and ``FromString``, ``Choices``
 /// its names, default first); stored only when it is not the default.
 template <auto FromString, const auto& Choices, auto... Path>
-[[nodiscard]] constexpr BodyField enum_row(std::string_view stored, std::string_view designer,
-                                           ElementBinding binding, std::string_view message)
+[[nodiscard]] constexpr BodyField enum_row(std::string_view stored, ElementBinding binding,
+                                           std::string_view message)
 {
     return {
         .stored = stored,
-        .designer = designer,
         .binding = binding,
         .kind = BodyFieldKind::Choice,
-        .range = std::nullopt,
         .message = message,
         .choices = Choices,
         .write =
@@ -249,9 +235,8 @@ template <auto FromString, const auto& Choices, auto... Path>
             },
         .value =
             [](const BodyField& row, const BodyOptions& from, json& values) {
-                values[row.designer] = to_string(field<Path...>(from));
+                values[row.stored] = to_string(field<Path...>(from));
             },
-        .map = nullptr,
     };
 }
 
@@ -295,12 +280,9 @@ template <auto... Path>
 {
     return {
         .stored = stored,
-        .designer = stored,
         .binding = binding,
         .kind = BodyFieldKind::LineType,
         .range = k_line_size_range,
-        .message = {},
-        .choices = {},
         .write = write_member<Path...>,
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
@@ -316,7 +298,7 @@ template <auto... Path>
             [](const BodyField& row, const BodyOptions& from, json& values) {
                 const auto& type = field<Path...>(from);
                 const auto key = [&row](std::string_view part) {
-                    return std::string(row.designer) + "_" + std::string(part);
+                    return std::string(row.stored) + "_" + std::string(part);
                 };
                 const auto flag = [](const std::optional<bool>& f) {
                     return f ? json(*f) : json(nullptr);
@@ -349,13 +331,13 @@ constexpr std::array k_body_fields = {
     line_type_row<&Body::active_line>("active_line", k_lyrics),
     line_type_row<&Body::other_lines>("other_lines", k_lyrics),
     flag_row<&Body::show_chords>("show_chords", k_lyrics),
-    number_row<&Body::chords, &Chords::size_pct>("chord_size_pct", "chord_size_pct", k_lyrics,
-                                         freeform::k_chord_size_range, "expected a chord size"),
-    number_row<&Body::chords, &Chords::gap_pct>("chord_gap_pct", "chord_gap_pct", k_lyrics,
-                                        freeform::k_chord_gap_range, "expected a chord gap"),
+    number_row<&Body::chords, &Chords::size_pct>(
+        "chord_size_pct", k_lyrics, freeform::k_chord_size_range, "expected a chord size"),
+    number_row<&Body::chords, &Chords::gap_pct>(
+        "chord_gap_pct", k_lyrics, freeform::k_chord_gap_range, "expected a chord gap"),
     color_row<&Body::chords, &Chords::color>("chord_color", k_lyrics),
     enum_row<chord_shapes_from_string, k_chord_shapes_choices, &Body::chord_shapes>(
-        "chord_shapes", "chord_shapes", k_lyrics, "invalid chord shapes"),
+        "chord_shapes", k_lyrics, "invalid chord shapes"),
     // BibleText: the verse numbers' run.
     flag_row<&Body::show_verse_numbers>("verse_numbers", k_bible_text),
     text_row<set_font, BodyFieldKind::Font, &Body::verse_font_family>("verse_font_family", k_bible_text,
@@ -367,12 +349,12 @@ constexpr std::array k_body_fields = {
     color_row<&Body::verse_color>("verse_color", k_bible_text),
     text_row<set_choice, BodyFieldKind::Choice, &Body::verse_valign>(
         "verse_valign", k_bible_text, "invalid verse number position", k_verse_valign_choices),
-    number_row<&Body::verse_margin_right_pct>("verse_margin_right_pct", "verse_margin_pct", k_bible_text,
-                                           k_verse_margin_range, "expected a margin"),
+    number_row<&Body::verse_margin_right_pct>("verse_margin_right_pct", k_bible_text,
+                                              k_verse_margin_range, "expected a margin"),
     // Upcoming: which lines still to come it shows.
     enum_row<upcoming_shows_from_string, k_upcoming_shows_choices, &Body::upcoming_shows>(
-        "next_shows", "next_shows", k_upcoming, "invalid upcoming lines"),
-    number_row<&Body::upcoming_count>("next_count", "next_count", k_upcoming, k_upcoming_count_range,
+        "next_shows", k_upcoming, "invalid upcoming lines"),
+    number_row<&Body::upcoming_count>("next_count", k_upcoming, k_upcoming_count_range,
                                       "expected a count"),
 };
 

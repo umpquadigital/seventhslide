@@ -77,7 +77,7 @@ SidebarSection {
         SidebarNumber {
             objectName: "sideVerseGapPct"
             dialog: sec.dialog
-            prop: "verse_margin_pct"
+            prop: "verse_margin_right_pct"
             unit: "%"
             step: 5
         }
