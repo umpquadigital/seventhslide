@@ -39,7 +39,7 @@ enum class Scope {
     Read,     ///< answers a question, or moves only the client's own tab
     Control,  ///< runs the show
     Rundown,  ///< changes services and their rundowns
-    Library,  ///< changes the library's songs and web pages
+    Library,  ///< changes the library's songs and web pages, and adds media files
     Setup,    ///< turns outputs, their destinations and Live on and off
 };
 

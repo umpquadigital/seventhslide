@@ -8,6 +8,7 @@
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
 #include "media_thumb_provider.hpp"
+#include "media_uploads.hpp"
 #include "output_preview_controller.hpp"
 #include "preview_job.hpp"
 #include "qml_ids.hpp"
@@ -24,6 +25,7 @@
 
 #include <seventhslide/db/bible_lookup.hpp>
 #include <seventhslide/db/bible_repository.hpp>
+#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/json/read.hpp>
@@ -46,6 +48,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -204,10 +207,18 @@ SideKeys side_keys(const session::StackRuntime* st)
 SessionRemoteBridge::SessionRemoteBridge(SessionFacade& facade) noexcept
     : facade_(facade)
     , media_thumbs_(std::make_unique<MediaThumbProvider>(facade.open_library()))
+    , uploads_(std::make_unique<MediaUploads>(facade))
 {
 }
 
 SessionRemoteBridge::~SessionRemoteBridge() = default;
+
+void SessionRemoteBridge::receive_upload(const std::string& upload, std::uint64_t offset,
+                                         std::string bytes,
+                                         std::function<void(remote::CommandResult)> answer)
+{
+    uploads_->receive(upload, offset, std::move(bytes), answer);
+}
 
 // ---------------------------------------------------------------- sections --
 
@@ -685,6 +696,8 @@ Where where_it_runs(remote::Command command)
     case Command::WebPageCreate:
     case Command::WebPageUpdate:
     case Command::WebPageDelete:
+    case Command::UploadStart:
+    case Command::UploadCancel:
     case Command::ServiceCreate:
     case Command::ServiceDuplicate:
     case Command::ServiceRename:
@@ -697,8 +710,14 @@ Where where_it_runs(remote::Command command)
     }
 }
 
+/// The kind of file ``upload.start`` sends: that of the library list it names.
+db::MediaKind upload_kind(const nlohmann::json& args)
+{
+    return *std::ranges::find(db::k_media_kinds, json::str_or(args, "kind"), &db::media_subdir);
+}
+
 /// The table of the folder ``command`` takes; empty for one that takes none.
-std::string_view folder_table(remote::Command command)
+std::string_view folder_table(remote::Command command, const nlohmann::json& args)
 {
     using remote::Command;
     switch (command) {
@@ -714,6 +733,8 @@ std::string_view folder_table(remote::Command command)
     case Command::RundownAddWebPageFolder:
     case Command::WebPageCreate:
         return "web_folders";
+    case Command::UploadStart:
+        return db::media_tables(upload_kind(args)).folders;
     default:
         return {};
     }
@@ -761,7 +782,7 @@ QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohm
             return record.gone();
         }
     }
-    if (const auto table = folder_table(command);
+    if (const auto table = folder_table(command, args);
         !table.empty() && sent(args, "folder") && id_arg(ids, args, "folder", table) < 0) {
         return refusal::folder_gone();
     }
@@ -1051,6 +1072,17 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::WebPageUpdate:
     case Command::WebPageDelete:
         return invoke_web_page_command(command, a);
+
+    case Command::UploadStart: {
+        const auto kind = upload_kind(a);
+        std::optional<std::int64_t> folder;
+        if (sent(a, "folder")) {
+            folder = id_arg(ids, a, "folder", db::media_tables(kind).folders);
+        }
+        return uploads_->start(kind, json::str_or(a, "name"), json::num_or(a, "bytes", 0.0), folder);
+    }
+    case Command::UploadCancel:
+        return uploads_->cancel(json::str_or(a, "upload"));
 
     // Services, their sections and the rundown (session_remote_bridge_services.cpp).
     case Command::ServiceOpen:

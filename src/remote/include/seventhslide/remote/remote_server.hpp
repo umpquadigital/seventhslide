@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -284,10 +285,12 @@ private:
     /// made by another site's page (``http::same_origin``), sent by a name of
     /// this computer's, while the web remote is on, and signed in.
     [[nodiscard]] Caller caller_of(const QHttpServerRequest& request);
-    /// Why this request may not GET ``route`` (as registered, without
-    /// ``/api/v1/``; a library list by its name); none when it may.
-    [[nodiscard]] std::optional<QHttpServerResponse> refused_read(
-        const QHttpServerRequest& request, std::string_view route);
+    /// Why this request may not use ``route`` (as registered, without
+    /// ``/api/v1/``; a library list by its name), which needs ``scope`` of a
+    /// token; none when it may.
+    [[nodiscard]] std::optional<QHttpServerResponse> refused_route(
+        const QHttpServerRequest& request, std::string_view route,
+        protocol::Scope scope = protocol::Scope::Read);
     /// A browser's question before it sends a request from another page:
     /// yes, to anyone on a network the server serves. Without a token the
     /// request itself is then refused.
@@ -301,6 +304,10 @@ private:
     /// Run command ``name`` for a client that keeps no connection.
     [[nodiscard]] QHttpServerResponse answer_command(const QHttpServerRequest& request,
                                                      const std::string& name);
+    /// Take one part of a file (``upload.start``); the answer follows once it
+    /// is written.
+    [[nodiscard]] QFuture<QHttpServerResponse> answer_upload(const QHttpServerRequest& request,
+                                                            const std::string& upload);
     /// Run a command for ``access`` as ``view``, and have what it changed sent.
     [[nodiscard]] CommandResult run(const Access& access,
                                     std::string_view name,
@@ -309,7 +316,7 @@ private:
     /// A cached thumbnail at once; otherwise its pixels are rendered here
     /// (an output's picture and a Freeform item's in turn, render_waiting)
     /// and encoded on encode_pool_, and the response follows. ``route`` is
-    /// the thumbnail's, as refused_read takes it; ``r`` says what is shown,
+    /// the thumbnail's, as refused_route takes it; ``r`` says what is shown,
     /// and its width is the request's own (?width=).
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
                                                           std::string_view route,
@@ -358,6 +365,11 @@ private:
     /// Requests waiting on an encode, by cache key. The first one starts the
     /// encode; the rest share it.
     std::unordered_map<std::string, std::vector<QPromise<QHttpServerResponse>>> waiting_;
+    /// Requests waiting for their part of a file to be written. The bridge may
+    /// answer after stop(), or after the server is gone, so it holds these
+    /// weakly.
+    using UploadWaiters = std::list<QPromise<QHttpServerResponse>>;
+    std::shared_ptr<UploadWaiters> upload_waiters_ = std::make_shared<UploadWaiters>();
     /// Bumped by stop(), which empties thumbs_: an encode that started
     /// before is not cached after.
     std::uint64_t thumb_generation_ = 0;

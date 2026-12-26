@@ -23,12 +23,7 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-/// Why a file imported as ``kind`` was not, as its error says it after its
-/// name ("notes.txt: ..."), as file_importer.hpp's reasons are. Each kind's
-/// words are whole, for a translation to word as its language does.
-[[nodiscard]] QString not_a_kind_of(db::MediaKind kind)
+QString not_a_kind_of(db::MediaKind kind)
 {
     switch (kind) {
     case db::MediaKind::Image:
@@ -40,6 +35,8 @@ namespace {
     }
     return MediaController::tr("not a file SeventhSlide can use");
 }
+
+namespace {
 
 [[nodiscard]] QVariantMap import_result(const QStringList& errors, const QStringList& filenames)
 {
@@ -186,9 +183,14 @@ std::optional<std::string> MediaImporter::adopt_staged(
         (void)util::remove_file(media_dir / db::media_subdir(kind) / *replacing);
         remove_thumbs(media_dir, kind, *replacing);
     }
-    // A new file in the library has an import's size note (a synced
-    // library's size limit); one replacing another takes its place.
-    announce_placed({*placed}, {}, !replacing);
+    try {
+        // A new file in the library has an import's size note (a synced
+        // library's size limit); one replacing another takes its place.
+        announce_placed({*placed}, {}, !replacing);
+    } catch (const std::exception& ex) {
+        // It is in the library all the same.
+        emit media_.errorOccurred(app::report_entry_error(__func__, ex));
+    }
     if (replacing) {
         emit media_.filesReplaced();
     }

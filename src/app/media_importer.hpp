@@ -30,6 +30,11 @@ namespace seventhslide::app {
 
 class MediaController;
 
+/// Why a file imported as ``kind`` was not, as its error says it after its
+/// name ("notes.txt: ..."), as file_importer.hpp's reasons are. Each kind's
+/// words are whole, for a translation to word as its language does.
+[[nodiscard]] QString not_a_kind_of(db::MediaKind kind);
+
 class MediaImporter {
 public:
     explicit MediaImporter(MediaController& media);

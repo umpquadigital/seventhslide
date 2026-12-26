@@ -1429,6 +1429,55 @@
     {
       "args": [
         {
+          "description": "The library list it is for.",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "images",
+            "videos",
+            "audio"
+          ]
+        },
+        {
+          "description": "The file's name, with its extension. The library shows it without that, as the title.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The file's size, in bytes: a whole number.",
+          "name": "bytes",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Start sending a picture, video or sound to the library.",
+      "name": "upload.start",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The upload's id.",
+          "name": "upload",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Stop sending a file, and drop what was sent of it.",
+      "name": "upload.cancel",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
           "description": "The service's id.",
           "name": "service",
           "required": true,

@@ -17,13 +17,15 @@ With it, a program can:
 - run commands: go to the next slide, play a song, blank an output, mute
   a stack, change the open service, switch an output on or off;
 - make, change and delete services, songs and web pages;
+- add pictures, videos and sound to the library;
 - search the library;
 - fetch pictures of slides and media.
 
 It works the show of the library open on that computer. It does not reach
 signage programs or signage machines. It cannot change the other things in
-the library (Bibles, Freeform items, media files, themes), and it switches
-outputs and destinations but does not make them or set them up.
+the library (Bibles, Freeform items, themes, the media files already there),
+and it switches outputs and destinations but does not make them or set them
+up.
 
 This document describes version 1.
 
@@ -168,7 +170,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 | `read` | Not shown | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
 | `control` | Control the show | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Edit services | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
-| `library` | Edit library items | Making, editing and deleting the library's songs and web pages. |
+| `library` | Edit library items | Making, editing and deleting the library's songs and web pages, and adding pictures, videos and sound. |
 | `setup` | Turn outputs on and off | Turning outputs, their destinations and the console's Live button on and off. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
@@ -287,12 +289,13 @@ A picture needs the token too, so such a page cannot show one with
 | WebSockets waiting for their token, besides those | 8, and 2 from one IPv4 address or IPv6 /64 network |
 | Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
 | A request's body, and a WebSocket message or frame | 64 KiB |
+| One part of a file ([Sending files](#sending-files)) | 1 MiB |
 | Reads of `/api/v1/state` and its sections, and `resync`, together | 5 a second from one IPv4 address or IPv6 /64 network |
 | Phones signed in with the PIN at once | 64; one more ends the sign-in nearest its end |
 | Rows in one library page | 200 |
 | JSON nested in JSON | 200 levels |
 
-A request over 256 KiB is not read to its end or answered, and its connection
+A request over 1.25 MiB is not read to its end or answered, and its connection
 is closed when its time runs out.
 
 A connection over the limit is closed. When all 64 HTTP connections are
@@ -394,6 +397,7 @@ needs a token, or the web remote's sign-in for the routes it uses
 | `GET /api/v1/state` | The whole state. |
 | `GET /api/v1/state/<section>` | One section of it. |
 | `POST /api/v1/commands/<name>` | Runs a command. |
+| `POST /api/v1/uploads/<upload>` | Takes a part of a file. See [Sending files](#sending-files). |
 | `GET /api/v1/library/<kind>` | A page of a library list. See [The library](#the-library). |
 | `GET /api/v1/thumbs/...` | A picture. See [Pictures](#pictures). |
 | `GET /api/v1/ws` | The WebSocket. See [The WebSocket](#the-websocket). |
@@ -485,12 +489,12 @@ Test the `code`.
 | `unauthorized` | 401 | The token is wrong or revoked; there is no token and no sign-in; or the PIN was wrong. |
 | `forbidden` | 403 | The token's scopes, or the web remote's list, do not allow it; the web remote is off; or a request without a token came from an address, `Host` or `Origin` the server does not answer, or from another site's page. |
 | `unknown_command` | 404 | No command has that name. |
-| `not_found` | 404 | What you named is not there: a song, item, stack, output or file that a command names, or a section, library list or picture. |
+| `not_found` | 404 | What you named is not there: a song, item, stack, output or file that a command names, an upload that is over, or a section, library list or picture. |
 | `refused` | 409 | The command is right, but cannot be done now. `error` says why: no service is open, nothing is live there. |
-| `too_large` | 413 | The body is over 64 KiB. |
+| `too_large` | 413 | The body is over 64 KiB, or a part of a file over 1 MiB. |
 | `too_many` | 429 | You asked again too soon: wrong PINs, reads of the state, or `resync`. |
 | `failed` | 500 | Something went wrong in the app. |
-| `busy` | 503 | Too many pictures are waiting to be drawn. |
+| `busy` | 503 | Too many pictures are waiting to be drawn, or the part of a file before this one is still being written. |
 
 Over HTTP, an error's body is `{"error": "...", "code": "..."}`. A command
 that did not run also has `"ok": false`. A 429 and a 503 say how many seconds
@@ -907,6 +911,13 @@ page:
   "height": 1080,
   "zoom": 1.0
 }
+```
+
+`upload.start` answers the id of the upload, and the most that one part may
+hold:
+
+```json
+{"upload": "7d0f3b1c9e5a4f6288b1c0d2e3f4a596", "partBytes": 1048576}
 ```
 
 Each `rundown.add...` answers the ids of the items it made, in order. A folder
@@ -1453,6 +1464,25 @@ Delete a web page from the library. Scope: `library`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `page` | string | yes | The web page's id. |
+
+### `upload.start`
+
+Start sending a picture, video or sound to the library. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `kind` | `images` or `videos` or `audio` | yes | The library list it is for. |
+| `name` | string | yes | The file's name, with its extension. The library shows it without that, as the title. |
+| `bytes` | number | yes | The file's size, in bytes: a whole number. |
+| `folder` | string | no | The folder's id. Without it, the top level. |
+
+### `upload.cancel`
+
+Stop sending a file, and drop what was sent of it. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `upload` | string | yes | The upload's id. |
 
 ### `service.open`
 
@@ -2233,6 +2263,65 @@ has an empty list. A kind that is not in the table gets 404.
   it.
 
 `revision` is for the row's picture; see below.
+
+## Sending files
+
+A picture, a video or a sound goes to the library in parts, with a token that
+has the `library` scope.
+
+1. `upload.start` says what is coming: the library list it is for, its name
+   and its size. A name or a size that the library does not take is refused
+   here, before anything is sent.
+2. `POST /api/v1/uploads/<upload>?offset=<n>` sends a part. The body is the
+   bytes themselves, whatever the `Content-Type`, and `offset` is how many
+   come before them in the file. Send one part at a time.
+3. Each answer says how much of the file is `received`: send the next part
+   from there. With the last part the file is in the library, and `filename`,
+   null until then, is its id.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  -d '{"kind": "images", "name": "beach.jpg", "bytes": 1500000}' \
+  http://192.168.1.20:1844/api/v1/commands/upload.start
+
+head -c 1048576 beach.jpg | curl -H "Authorization: Bearer $TOKEN" \
+  --data-binary @- \
+  'http://192.168.1.20:1844/api/v1/uploads/7d0f3b1c9e5a4f6288b1c0d2e3f4a596?offset=0'
+
+tail -c +1048577 beach.jpg | curl -H "Authorization: Bearer $TOKEN" \
+  --data-binary @- \
+  'http://192.168.1.20:1844/api/v1/uploads/7d0f3b1c9e5a4f6288b1c0d2e3f4a596?offset=1048576'
+```
+
+```json
+{"received": 1048576, "filename": null}
+{"received": 1500000, "filename": "3f9a1c5be27d48f09b6a7c8d9e0f1a2b.jpg"}
+```
+
+When an answer does not come, send the same part again. A part that is not
+the next one is not written, and its answer says where to go on from, or the
+`filename` when the file is already in the library. An empty part asks for that
+alone. A part must arrive within 10 seconds, so send smaller ones when the
+network is slow.
+
+`busy` means that the part before is still being written: send this one again
+in a second. After any other error to a part, except one about the request
+itself (`invalid_args`, `too_large`) or the token, the upload is over: start
+another. `upload.cancel` ends one you give up. An upload is also over when no
+part of it comes for 30 minutes, and when the library is closed on the
+computer or becomes view only.
+
+| `kind` | Extensions | Largest file |
+|---|---|---|
+| `images` | `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.bmp` | 50 MiB |
+| `videos` | `.mp4`, `.webm`, `.ogg`, `.mov`, `.avi`, `.mkv` | 8 GiB |
+| `audio` | `.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.oga`, `.opus`, `.aif`, `.aiff` | 2 GiB |
+
+Convert anything else first, such as a phone's `.heic` pictures. A picture is
+looked at when it is whole, and refused when it is not in one of these
+formats. SVG pictures are only imported on the computer itself. A video or a
+sound is not looked at: one that is broken goes into the library and does not
+play.
 
 ## Pictures
 

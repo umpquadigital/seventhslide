@@ -204,6 +204,7 @@ void RemoteServer::stop()
     admitted_.clear();
     thumbs_.clear();
     waiting_.clear();  // their connections are gone with http_
+    upload_waiters_ = std::make_shared<UploadWaiters>();
     render_queue_.clear();
     render_timer_.stop();
     ++thumb_generation_;

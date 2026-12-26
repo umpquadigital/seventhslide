@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -136,6 +137,9 @@ enum class Command {
     WebPageCreate,
     WebPageUpdate,
     WebPageDelete,
+    // Files sent to the library
+    UploadStart,
+    UploadCancel,
     // Services
     ServiceOpen,
     ServiceClose,
@@ -318,6 +322,17 @@ public:
     /// ``{total, offset, rows}``. None when there is no such kind.
     [[nodiscard]] virtual std::optional<nlohmann::json> library_page(
         const LibraryQuery& q) const = 0;
+
+    /// Add ``bytes`` to the file being sent as ``upload``
+    /// (Command::UploadStart), which has ``offset`` bytes before them.
+    /// ``answer`` is called once, on this thread, during this call or later:
+    /// with ``{received, filename}``, the filename null until the whole file
+    /// is in the library, or why the upload cannot go on. Bytes that do not
+    /// follow those received are left out, and are no failure.
+    virtual void receive_upload(const std::string& upload,
+                                std::uint64_t offset,
+                                std::string bytes,
+                                std::function<void(CommandResult)> answer) = 0;
 
     /// The app's glyphs as an inline SVG sprite: one ``<symbol id="ic-NAME">``
     /// per glyph, painted in ``currentColor``. The server puts it into

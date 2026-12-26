@@ -13,6 +13,7 @@
 #include <QCoreApplication>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,6 +24,7 @@ class SessionFacade;
 class SideView;
 
 class MediaThumbProvider;
+class MediaUploads;
 
 class SessionRemoteBridge final : public remote::IRemoteBridge {
     // The bridge's own refusals, which a phone shows as they are, are
@@ -41,6 +43,8 @@ public:
                                                remote::View& view) override;
     [[nodiscard]] std::optional<nlohmann::json> library_page(
         const remote::LibraryQuery& q) const override;
+    void receive_upload(const std::string& upload, std::uint64_t offset, std::string bytes,
+                        std::function<void(remote::CommandResult)> answer) override;
     [[nodiscard]] std::string glyph_sprite() const override;
     [[nodiscard]] remote::PendingThumb thumb(const remote::ThumbRequest& r) const override;
 
@@ -114,6 +118,7 @@ private:
     /// JPEG pyramids written at import time. Owned rather than function-static
     /// so it cannot outlive, or be bound to, the wrong facade.
     std::unique_ptr<MediaThumbProvider> media_thumbs_;
+    std::unique_ptr<MediaUploads> uploads_;
 };
 
 } // namespace seventhslide::app

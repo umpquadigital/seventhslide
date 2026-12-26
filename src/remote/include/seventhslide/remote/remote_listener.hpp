@@ -31,10 +31,10 @@ public:
         int connections = 64;
         int connections_per_address = 16;
         /// Bytes a connection may send that are not yet answered: more than
-        /// one request's, whose body is ``protocol::k_max_client_message``
-        /// at most. Past this the connection is not read from, and its time
-        /// runs out.
-        qint64 request_bytes = 256 * 1024;
+        /// one request's, whose body is ``protocol::k_max_upload_part`` at
+        /// most. Past this the connection is not read from, and its time runs
+        /// out.
+        qint64 request_bytes = 1280 * 1024;
         /// How long a connection has to send a whole request, from when it
         /// opens and from each answer: a connection that sends nothing, or
         /// too slowly, is closed. Its time stops while it waits for an
