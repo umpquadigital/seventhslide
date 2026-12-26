@@ -77,48 +77,18 @@ add_library(seventhslide_render STATIC
     text_painter.cpp
     source_frames.cpp
     virtual_camera.cpp
-    include/seventhslide/render/application_end.hpp
-    include/seventhslide/render/background_painter.hpp
+    # Listed so AUTOMOC sees Q_OBJECT in headers that do not sit beside their
+    # translation unit.
     include/seventhslide/render/bmd_output.hpp
-    include/seventhslide/render/bmd_input.hpp
-    include/seventhslide/render/bmd_runtime.hpp
-    include/seventhslide/render/canvas_fit.hpp
-    include/seventhslide/render/cover_fit.hpp
-    include/seventhslide/render/css_color.hpp
-    include/seventhslide/render/deinterlace.hpp
-    include/seventhslide/render/destination.hpp
-    include/seventhslide/render/destination_registry.hpp
-    include/seventhslide/render/device_catalog.hpp
-    include/seventhslide/render/effects_painter.hpp
-    include/seventhslide/render/element_raster_cache.hpp
-    include/seventhslide/render/fade.hpp
     include/seventhslide/render/frame_rate.hpp
-    include/seventhslide/render/latest_frame.hpp
-    include/seventhslide/render/image_painter.hpp
-    include/seventhslide/render/media_painter.hpp
-    include/seventhslide/render/mpv_media_player.hpp
-    include/seventhslide/render/ndi_abi.hpp
     include/seventhslide/render/ndi_output.hpp
-    include/seventhslide/render/ndi_runtime.hpp
-    include/seventhslide/render/ndi_receive.hpp
-    include/seventhslide/render/object_fit.hpp
     include/seventhslide/render/offscreen_sink.hpp
-    include/seventhslide/render/paint_context.hpp
-    include/seventhslide/render/picture_painter.hpp
-    include/seventhslide/render/pixel_pack.hpp
-    include/seventhslide/render/output_window.hpp
     include/seventhslide/render/output_surfaces.hpp
-    include/seventhslide/render/output_view.hpp
     include/seventhslide/render/output_window_host.hpp
+    include/seventhslide/render/output_window.hpp
     include/seventhslide/render/presenter_view.hpp
-    include/seventhslide/render/scene_compositor.hpp
-    include/seventhslide/render/scene_presenter.hpp
-    include/seventhslide/render/shape_painter.hpp
     include/seventhslide/render/sound_device_sink.hpp
     include/seventhslide/render/srt_output.hpp
-    include/seventhslide/render/static_assets.hpp
-    include/seventhslide/render/text_painter.hpp
-    include/seventhslide/render/source_frames.hpp
     include/seventhslide/render/virtual_camera.hpp
 )
 
@@ -127,8 +97,7 @@ add_library(SeventhSlide::render ALIAS seventhslide_render)
 # An output window keeps its picture's texture (picture_texture.hpp) through
 # QRhi, which is in Qt's GuiPrivate; without it, a texture per picture.
 if(TARGET Qt6::GuiPrivate)
-    target_sources(seventhslide_render PRIVATE picture_texture.cpp
-                                               include/seventhslide/render/picture_texture.hpp)
+    target_sources(seventhslide_render PRIVATE picture_texture.cpp)
     target_link_libraries(seventhslide_render PRIVATE Qt6::GuiPrivate)
     target_compile_definitions(seventhslide_render PUBLIC SEVENTHSLIDE_RENDER_RHI=1)
 endif()
@@ -137,7 +106,7 @@ endif()
 # while presenting (AppKit); screens known by their display's UUID (ColorSync);
 # the DeckLink dispatch's CFBundle and CFString (CoreFoundation).
 if(APPLE)
-    target_sources(seventhslide_render PRIVATE output_window_mac.mm output_window_mac.hpp)
+    target_sources(seventhslide_render PRIVATE output_window_mac.mm)
     target_link_libraries(seventhslide_render PRIVATE "-framework AppKit"
                                                       "-framework ApplicationServices"
                                                       "-framework ColorSync"
@@ -147,7 +116,6 @@ endif()
 # A desktop output window keeping its output's shape as it is resized
 # (output_window_shape.hpp): X11's window manager hint, through Xlib, and
 # Windows' WM_SIZING. macOS's is in output_window_mac.mm.
-target_sources(seventhslide_render PRIVATE output_window_shape.hpp)
 if(QT_FEATURE_xcb AND XLIB_FOUND)
     target_sources(seventhslide_render PRIVATE output_window_x11.cpp)
     target_link_libraries(seventhslide_render PRIVATE PkgConfig::XLIB)
@@ -181,8 +149,6 @@ target_link_libraries(seventhslide_render
         ${CMAKE_DL_LIBS}
 )
 target_link_libraries(seventhslide_render PRIVATE seventhslide_warnings)
-
-target_compile_definitions(seventhslide_render PUBLIC SEVENTHSLIDE_WITH_MPV=1)
 
 # ---------------------------------------------------------------------------
 # Optional: prove ndi_abi.hpp matches the real NDI SDK headers.
