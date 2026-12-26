@@ -74,7 +74,7 @@ ScrollPage {
     /// Open author ``index``'s name. Picking it can let go of a row above it
     /// (one added and left empty), so the row opened is the one picked.
     function beginEdit(index) {
-        panel.dialog.selectAuthor(index)
+        panel.dialog.authorModel.pick(index)
         panel.editingIndex = panel.dialog.selectedAuthorIndex
     }
 
@@ -90,7 +90,7 @@ ScrollPage {
 
     /// Open songbook ``index``'s ``field``.
     function beginSongbookEdit(index, field) {
-        panel.dialog.selectSongbook(index)
+        panel.dialog.songbookModel.pick(index)
         panel.editingSongbook = panel.dialog.selectedSongbookIndex
         panel.editingField = field
     }
@@ -214,7 +214,7 @@ ScrollPage {
                 takesFocus: true
                 icon: "trash"
                 enabled: panel.dialog.hasAuthorSelection
-                onClicked: panel.dialog.removeAuthor(panel.dialog.selectedAuthorIndex)
+                onClicked: panel.dialog.authorModel.remove(panel.dialog.selectedAuthorIndex)
             },
             AppButton {
                 objectName: "authorAdd"
@@ -289,7 +289,7 @@ ScrollPage {
 
                     implicitHeight: Style.groupRowH
                     selected: panel.dialog.selectedAuthorIndex === author.index
-                    onClicked: panel.dialog.selectAuthor(author.index)
+                    onClicked: panel.dialog.authorModel.pick(author.index)
                     onDoubleClicked: function (x) {
                         if (x < nameCell.width)
                             panel.beginEdit(author.index)
@@ -439,7 +439,7 @@ ScrollPage {
                 takesFocus: true
                 icon: "trash"
                 enabled: panel.dialog.hasSongbookSelection
-                onClicked: panel.dialog.removeSongbook(panel.dialog.selectedSongbookIndex)
+                onClicked: panel.dialog.songbookModel.remove(panel.dialog.selectedSongbookIndex)
             },
             AppButton {
                 objectName: "songbookAdd"
@@ -501,7 +501,7 @@ ScrollPage {
 
                     implicitHeight: Style.groupRowH
                     selected: panel.dialog.selectedSongbookIndex === book.index
-                    onClicked: panel.dialog.selectSongbook(book.index)
+                    onClicked: panel.dialog.songbookModel.pick(book.index)
                     onDoubleClicked: function (x) {
                         const field = x < entryCell.x ? "name" : x < tuneCell.x ? "entry" : "tune"
                         panel.beginSongbookEdit(book.index, field)

@@ -63,7 +63,7 @@ WellPane {
             readonly property string words: {
                 const raw = verseRow.selectedRow ? listPane.dialog.draftContent
                                                  : String(modelData.content || "")
-                return listPane.dialog.versePlainPreview(raw)
+                return VerseEditor.plainPreview(raw)
             }
 
             code: listPane.dialog.verseCodeAt(verseRow.index)

@@ -142,8 +142,7 @@ QtObject {
     property string activeArrangementId: ""
     readonly property alias selectedThemeCode: playOrder.themeCode
     /// The Lyrics page's well shows the theme changes and their themes in
-    /// place of the verses and their words (SongPlayOrder.themeOpen).
-    property alias themeChipOpen: playOrder.themeOpen
+    /// place of the verses and their words (SongPlayOrder.showingThemes).
     readonly property alias showingThemes: playOrder.showingThemes
     /// Where in the play order the selected theme change was picked
     /// (SongPlayOrder.themePlace): what its Previous takes depends on where.
@@ -195,10 +194,6 @@ QtObject {
 
     function verseBreakLabel() {
         return qsTr("Slide break")
-    }
-
-    function versePlainPreview(raw) {
-        return VerseEditor.plainPreview(String(raw || ""))
     }
 
     /// Open on the song of rundown item ``id``; it saves to that service only.
@@ -304,7 +299,7 @@ QtObject {
     }
 
     function loadThemeMap(data) {
-        state.themeChipOpen = false
+        state.playOrder.themeOpen = false
         const unpacked = SongText.unpackThemeMap(data.themeMap || {}, state.orderChips.join(" "))
         state.arrangements = unpacked.arrangements
         state.activeArrangementId = unpacked.active
@@ -380,24 +375,13 @@ QtObject {
             return
         // Picking it can let go of an unnamed author above it, which goes:
         // the credit is for the row picked, wherever it now is.
-        state.selectAuthor(index)
+        state.authorModel.pick(index)
         state.authorModel.toggleCredit(state.selectedAuthorIndex, String(type))
     }
 
     /// Whether author ``credits`` (as the model holds them) include ``type``.
     function hasRole(credits, type) {
         return (credits || []).some(function (c) { return c.type === type })
-    }
-
-    /// Pick author ``index`` (letting go of the one picked before, which
-    /// goes if it has no name: AuthorListModel.pick).
-    function selectAuthor(index) {
-        state.authorModel.pick(index)
-    }
-
-    /// Let go of the author picked. One added and left without a name goes.
-    function closeAuthor() {
-        state.authorModel.letGo()
     }
 
     /// Name author ``index`` ``value``; an empty name leaves the old one.
@@ -414,10 +398,6 @@ QtObject {
             return
         state.renameAuthor(index, value)
         state.authorModel.removeIfEmpty(index)
-    }
-
-    function detailMeta() {
-        return Object.assign(state.detailFields(), { themeMap: state.packedThemeMap() })
     }
 
     /// Details as Save keeps them, the theme map aside.
@@ -513,14 +493,10 @@ QtObject {
 
     /// A new, unnamed author, open for its name.
     function addAuthor() {
-        state.closeAuthor()
+        state.authorModel.letGo()
         state.authorModel.append("")
         state.authorModel.picked = state.authorModel.count - 1
         state.authorAdded(state.selectedAuthorIndex)
-    }
-
-    function removeAuthor(index) {
-        state.authorModel.remove(index)
     }
 
     /// Whether the picked author can move ``delta`` places (-1 up, 1 down).
@@ -538,27 +514,12 @@ QtObject {
         state.authorModel.move(from, from + delta)
     }
 
-    /// Pick songbook ``index`` (letting go of the one picked before, which
-    /// goes if it is empty: SongbookListModel.pick).
-    function selectSongbook(index) {
-        state.songbookModel.pick(index)
-    }
-
-    /// Let go of the songbook picked. One added and left empty goes.
-    function closeSongbook() {
-        state.songbookModel.letGo()
-    }
-
     /// A new, empty songbook, open for its name.
     function addSongbook() {
-        state.closeSongbook()
+        state.songbookModel.letGo()
         state.songbookModel.append()
         state.songbookModel.picked = state.songbookModel.count - 1
         state.songbookAdded(state.selectedSongbookIndex)
-    }
-
-    function removeSongbook(index) {
-        state.songbookModel.remove(index)
     }
 
     /// Set ``field`` (``name``, ``entry`` or ``tune``) of songbook ``index``.
@@ -661,15 +622,10 @@ QtObject {
         const code = state.playOrder.pick(index)
         if (!code.length)
             return
-        const vi = state.findVerseIndexByCode(code)
+        const vi = state.verses.findIndex((verse, i) => state.verseCodeAt(i) === code)
         if (vi >= 0)
             state.selectVerse(vi)
         state.selectedOrderIndex = index
-    }
-
-    function findVerseIndexByCode(code) {
-        const want = String(code || "").toUpperCase()
-        return state.verses.findIndex((verse, i) => state.verseCodeAt(i) === want)
     }
 
     function commitDraft() {
@@ -764,12 +720,6 @@ QtObject {
         return state.chipDropBefore ? state.chipDropHover : state.chipDropHover + 1
     }
 
-    /// Move chip ``from`` to slot ``insertBefore``. What is picked in the
-    /// order, and the theme change picked, move with their chips.
-    function moveOrderChip(from, insertBefore) {
-        state.playOrder.move(from, insertBefore)
-    }
-
     function beginChipOrderDrag(index) {
         if (index < 0 || index >= state.orderChips.length)
             return
@@ -788,7 +738,7 @@ QtObject {
         const insertAt = state.chipDropSlot()
         state.cancelChipOrderDrag()
         if (insertAt >= 0)
-            state.moveOrderChip(from, insertAt)
+            state.playOrder.move(from, insertAt)
     }
 
     function cancelChipOrderDrag() {
@@ -811,10 +761,6 @@ QtObject {
         state.flushSelectedChipMap()
         state.playOrder.appendTheme()
         state.orderChipAdded()
-    }
-
-    function removeOrderChip(index) {
-        state.playOrder.remove(index)
     }
 
     function selectArrangement(id) {
@@ -1007,11 +953,6 @@ QtObject {
     /// Whether closing now would lose anything: Save has something to write.
     readonly property bool dirty: state.open && state.form !== state.loadedForm
 
-    /// Whether closing now would lose anything.
-    function hasChanges() {
-        return state.dirty
-    }
-
     /// Write the song back; false (with ``errorText`` set) when it was
     /// refused.
     function save() {
@@ -1020,7 +961,7 @@ QtObject {
         if (state.lyricsMode === "guided")
             state.syncGuidedToRaw()
         if (state.libraryMode) {
-            const meta = state.detailMeta()
+            const meta = Object.assign(state.detailFields(), { themeMap: state.packedThemeMap() })
             if (state.openUid.length) {
                 const library = state.session.library
                 const err = library.updateSong(

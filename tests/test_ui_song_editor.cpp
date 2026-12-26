@@ -473,17 +473,22 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     REQUIRE(state->setProperty("orderChips",
                                QVariantList{"TH1", "V1", "TH2", "C1", "TH1", "V1"}));
 
-    const auto run = [&](const char* method, int index) {
-        REQUIRE(QMetaObject::invokeMethod(state, method, Q_ARG(QVariant, index)));
+    auto* play_order = state->property("playOrder").value<QObject*>();
+    REQUIRE(play_order != nullptr);
+    const auto pick = [&](int index) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index)));
+    };
+    const auto remove = [&](int index) {
+        REQUIRE(QMetaObject::invokeMethod(play_order, "remove", Q_ARG(int, index)));
     };
     const auto chip_maps = [&] { return state->property("chipMaps").toMap(); };
 
-    run("selectOrderChip", 2);
+    pick(2);
     REQUIRE(state->property("showingThemes").toBool());
     REQUIRE(state->property("selectedThemeCode").toString() == QStringLiteral("TH2"));
 
     // The picked change taken out: the first is picked, in the strip too.
-    run("removeOrderChip", 2);
+    remove(2);
     CHECK(state->property("showingThemes").toBool());
     CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH1"));
     CHECK(picked_chip(*state) == QStringLiteral("TH1"));
@@ -492,13 +497,13 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     CHECK_FALSE(chip_maps().contains(QStringLiteral("TH2")));
 
     // A verse taken out from before it: the pick moves with the change.
-    run("selectOrderChip", 3);  // TH1's second place: [TH1, V1, C1, TH1, V1]
-    run("removeOrderChip", 1);
+    pick(3);  // TH1's second place: [TH1, V1, C1, TH1, V1]
+    remove(1);
     CHECK(picked_chip(*state) == QStringLiteral("TH1"));
     CHECK(state->property("selectedOrderIndex").toInt() == 2);
 
     // One of a change's two places taken out: it keeps its picks.
-    run("removeOrderChip", 2);  // [TH1, C1, V1]
+    remove(2);  // [TH1, C1, V1]
     CHECK(chip_maps().contains(QStringLiteral("TH1")));
     CHECK(state->property("showingThemes").toBool());
     CHECK(picked_chip(*state) == QStringLiteral("TH1"));
@@ -509,11 +514,11 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     CHECK(picked_chip(*state) == QStringLiteral("T1"));
 
     // The last change taken out while picked: the verses again.
-    run("selectOrderChip", 0);
+    pick(0);
     REQUIRE(state->property("showingThemes").toBool());
-    run("removeOrderChip", 0);
+    remove(0);
     CHECK_FALSE(state->property("showingThemes").toBool());
-    CHECK_FALSE(state->property("themeChipOpen").toBool());
+    CHECK_FALSE(play_order->property("themeOpen").toBool());
     ui.check_no_warnings();
 }
 
@@ -721,9 +726,11 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
     QTest::qWait(20);
     const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
     const auto prop = [&](const char* name) { return state->property(name).toInt(); };
+    auto* order_model = state->property("playOrder").value<QObject*>();
+    REQUIRE(order_model != nullptr);
     const auto move = [&](int from, int insert_before) {
-        REQUIRE(QMetaObject::invokeMethod(state, "moveOrderChip", Q_ARG(QVariant, from),
-                                          Q_ARG(QVariant, insert_before)));
+        REQUIRE(QMetaObject::invokeMethod(order_model, "move", Q_ARG(int, from),
+                                          Q_ARG(int, insert_before)));
     };
     REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 3)));
     REQUIRE(prop("selectedThemePlace") == 3);
@@ -1126,12 +1133,12 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
         return item->y() >= top - 0.5
                && item->y() + item->height() <= top + view->height() + 0.5;
     };
-    REQUIRE(QMetaObject::invokeMethod(state, "selectAuthor", Q_ARG(QVariant, 9)));
-    REQUIRE(QMetaObject::invokeMethod(state, "selectSongbook", Q_ARG(QVariant, 7)));
+    authors->pick(9);
+    books->pick(7);
     QTest::qWait(20);
     CHECK(in_view(author_view, 9));
     CHECK(in_view(book_view, 7));
-    REQUIRE(QMetaObject::invokeMethod(state, "selectAuthor", Q_ARG(QVariant, 0)));
+    authors->pick(0);
     QTest::qWait(20);
     CHECK(in_view(author_view, 0));
     ui.check_no_warnings();
@@ -1481,9 +1488,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     CHECK(state->property("capoFret").toInt() == 3);
     QTest::qWait(10);
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
-    QVariant changed;
-    REQUIRE(QMetaObject::invokeMethod(state, "hasChanges", Q_RETURN_ARG(QVariant, changed)));
-    CHECK(changed.toBool());
+    CHECK(state->property("dirty").toBool());
 
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     INFO("error: " << state->property("errorText").toString().toStdString());
@@ -1628,7 +1633,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     QTest::qWait(20);
     type_text(ui.window(), QStringLiteral("Ada"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
-    auto* model = state->property("authorModel").value<QAbstractItemModel*>();
+    auto* model = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
     REQUIRE(model != nullptr);
     CHECK(model->rowCount() == 1);
     CHECK(model->index(0, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Ada"));
@@ -1644,7 +1649,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 
     // One added and left without a name goes when its row closes.
     REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-    REQUIRE(QMetaObject::invokeMethod(state, "closeAuthor"));
+    model->letGo();
     CHECK(model->rowCount() == 2);
     ui.check_no_warnings();
 }

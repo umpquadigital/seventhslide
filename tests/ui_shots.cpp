@@ -1994,7 +1994,8 @@ std::vector<Scene> song_editor_scenes()
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                          set(dialog, "tab", QStringLiteral("authors"));
                          QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
-                         call(state, "selectSongbook", 0);
+                         REQUIRE(QMetaObject::invokeMethod(state->property("songbookModel").value<QObject*>(),
+                                                           "pick", Q_ARG(int, 0)));
                          if (end) {
                              Shooter::settle(*ui.window());
                              QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
