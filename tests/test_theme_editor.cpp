@@ -1,3 +1,5 @@
+#include "theme_test_helpers.hpp"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,6 +22,7 @@ using Catch::Approx;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::ZOrderOp;
 using seventhslide::geom::k_reference_canvas;
+using seventhslide::test::load_design;
 using seventhslide::theme::Editor;
 using seventhslide::theme::ElementBinding;
 using seventhslide::theme::ElementContext;
@@ -29,10 +32,10 @@ using seventhslide::theme::default_elements;
 namespace {
 
 /// An editor with ``elements`` open.
-[[nodiscard]] Editor editor_of(ElementSet elements)
+[[nodiscard]] Editor editor_of(const ElementSet& elements)
 {
     Editor ed;
-    ed.load(std::move(elements));
+    load_design(ed, elements);
     return ed;
 }
 
@@ -130,7 +133,7 @@ TEST_CASE("theme editor load puts every context in paint order", "[theme][editor
 
     Editor ed;
     ed.set_context(ElementContext::Titles);
-    ed.load(set);
+    load_design(ed, set);
     REQUIRE(ed.context() == ElementContext::Song);
     for (const auto ctx : seventhslide::theme::k_element_contexts) {
         ed.set_context(ctx);
@@ -404,7 +407,7 @@ TEST_CASE("theme editor: a context holds at most k_max_elements", "[theme][edito
         set.song[i].object.id = "e" + std::to_string(i);
         set.song[i].object.z = static_cast<int>(i);
     }
-    full.load(set);
+    load_design(full, set);
     CHECK_FALSE(full.insert(ObjectType::Text, ElementBinding::Static));
     CHECK(full.current().size() == seventhslide::theme::k_max_elements);
     // A theme-wide edit is no element, and goes through.

@@ -2,6 +2,8 @@
 // canvas::ObjectEditor: each case runs against the theme designer's editor
 // and the Freeform editor.
 
+#include "theme_test_helpers.hpp"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -37,7 +39,7 @@ namespace {
 struct ThemeEditor {
     seventhslide::theme::Editor ed;
 
-    ThemeEditor() { ed.load(seventhslide::theme::ElementSet{}); }
+    ThemeEditor() { seventhslide::test::load_design(ed, seventhslide::theme::ElementSet{}); }
 
     [[nodiscard]] EditResult add() { return ed.insert(ObjectType::Text, ElementBinding::Static); }
 
@@ -504,7 +506,7 @@ TEMPLATE_TEST_CASE("a refused edit, or one that changes nothing, leaves redo as 
 TEST_CASE("a pasted theme binding that must stay unique becomes static", "[canvas_editor][theme]")
 {
     seventhslide::theme::Editor ed;
-    ed.load(seventhslide::theme::ElementSet{});
+    seventhslide::test::load_design(ed, seventhslide::theme::ElementSet{});
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Lyrics));
     const auto lyrics = ed.selected_id();
     REQUIRE(ed.copy_selected());

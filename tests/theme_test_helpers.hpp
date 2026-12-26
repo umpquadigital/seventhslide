@@ -1,9 +1,10 @@
 #pragma once
 
-// Text-theme fixtures shared by the slide, scene and session tests.
+// Text-theme fixtures shared by the slide, scene, session and editor tests.
 
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
+#include <seventhslide/theme/element_editor.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -172,6 +173,14 @@ inline void add_element(std::vector<theme::Element>& list, theme::Element el)
         list.begin(), list.end(), el.object.z,
         [](int z, const theme::Element& other) { return z < other.object.z; });
     list.insert(at, std::move(el));
+}
+
+/// Open ``set`` in ``ed`` on the Song context, as a theme with no other style,
+/// no name and no tags.
+inline void load_design(theme::Editor& ed, const theme::ElementSet& set)
+{
+    ed.load_theme({{std::string(theme::k_elements_key), set.to_json()}}, {}, {}, set.canvas,
+                  theme::ElementContext::Song);
 }
 
 /// The design ``flat`` describes, or the stock design when it is empty.

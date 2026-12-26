@@ -17,23 +17,7 @@ namespace {
 using seventhslide::freeform::EditResult;
 using seventhslide::freeform::ObjectType;
 
-void sort_list(std::vector<Element>& list)
-{
-    std::stable_sort(list.begin(), list.end(), [](const Element& a, const Element& b) {
-        return a.object.z < b.object.z;
-    });
-}
-
 }  // namespace
-
-void Editor::load(ElementSet set)
-{
-    for (const auto ctx : k_element_contexts) {
-        sort_list(set.at(ctx));
-    }
-    ctx_ = ElementContext::Song;
-    start(Design{.elements = std::move(set)});
-}
 
 void Editor::load_theme(nlohmann::json style, std::string name, std::vector<std::string> tags,
                         geom::CanvasSize canvas, std::optional<ElementContext> first)
@@ -51,7 +35,8 @@ void Editor::load_theme(nlohmann::json style, std::string name, std::vector<std:
             *stored = gap;
         }
         for (const auto ctx : k_element_contexts) {
-            sort_list(design.elements.at(ctx));
+            std::ranges::stable_sort(design.elements.at(ctx), {},
+                                     [](const Element& el) { return el.object.z; });
         }
     }
     if (first && style.is_object()) {
