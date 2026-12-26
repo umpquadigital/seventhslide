@@ -531,10 +531,9 @@ try {
     }
     settings.take_fade_ms = ms;
     if (!library_.save_machine_settings(std::move(settings))) {
-        const auto* store = library_.machine_store();
         // Changed from the Controller, which has nowhere of its own to say so.
         const auto why = tr("Could not save this computer's settings to %1")
-                             .arg(store ? QString::fromStdString(store->file().string()) : QString());
+                             .arg(QString::fromStdString(library_.machine_store()->file().string()));
         emit errorOccurred(why);
         return why;
     }
