@@ -42,7 +42,8 @@ public:
     [[nodiscard]] fonts::FontRegistry& fonts() noexcept { return fonts_; }
     [[nodiscard]] layout::QtTextMeasurer& measurer() noexcept { return measurer_; }
 
-    /// The image decode cache, rooted at the open library's media folder.
+    /// The image decode cache, rooted at the open library's media folder. A
+    /// video's image is a frame of it (``grab_video_frame``).
     /// With no root it finds no pictures. A cache, so reading through a const
     /// owner still fills it; it locks internally. Any thread.
     [[nodiscard]] render::BackgroundImageCache* image_cache() const noexcept { return image_cache_.get(); }
@@ -83,8 +84,7 @@ public:
 private:
     fonts::FontRegistry fonts_;
     layout::QtTextMeasurer measurer_;
-    const std::shared_ptr<render::BackgroundImageCache> image_cache_ =
-        std::make_shared<render::BackgroundImageCache>();
+    const std::shared_ptr<render::BackgroundImageCache> image_cache_;
     int theme_revision_ = 0;
     int pictures_revision_ = 0;
     bool warms_galleries_ = false;

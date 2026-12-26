@@ -41,12 +41,15 @@ namespace seventhslide::app {
 
 namespace {
 
+/// Bump when tiles are drawn in a way the document does not show.
+constexpr int k_library_thumb_format = 2;
+
 /// Stamp / URL identity so a canvas-aspect change invalidates square or stale thumbs.
 [[nodiscard]] std::string library_thumb_identity(std::string_view preview_key, int canvas_w,
                                                  int canvas_h)
 {
     return std::string(preview_key) + "@" + std::to_string(canvas_w) + "x"
-           + std::to_string(canvas_h);
+           + std::to_string(canvas_h) + "/" + std::to_string(k_library_thumb_format);
 }
 
 /// The outputs' themes, named for a thumbnail stamp: unlike

@@ -1152,7 +1152,8 @@ void SessionFacade::media_arrived(const std::vector<std::string>& paths)
         }
         for (const auto kind : db::k_media_kinds) {
             if (folder == db::media_subdir(kind)) {
-                if (kind == db::MediaKind::Image) {
+                // A preview shows a video's still.
+                if (kind != db::MediaKind::Audio) {
                     pictures.push_back("/static/" + path);
                 }
                 files[kind].push_back(std::move(name));
