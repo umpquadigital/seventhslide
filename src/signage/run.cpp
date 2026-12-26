@@ -222,9 +222,9 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
         std::cerr << ex.what() << '\n';
         return 1;
     }
-    // mpv readies its libraries on the thread that makes its cores, so the
-    // first video starts as soon as later ones do. Not before this one has the
-    // data folder and is to run: nothing waits for that thread.
+    // Not before this machine has its data folder and is to run: the program's
+    // end waits for the thread that makes mpv's cores, and one that cannot start
+    // would wait for it for nothing.
     render::MpvMediaPlayer::warm_up();
     // Asked by its command, it ends as when the system asks.
     QObject::connect(machine.get(), &Machine::quit_asked, &app, &QCoreApplication::quit, Qt::QueuedConnection);

@@ -48,15 +48,12 @@ public:
     /// Live and given a mix, but its device not playing (unplugged, or its
     /// sound server restarted): open it again.
     void retry();
-    /// The device's own channel count while it is open; 0 when not.
     [[nodiscard]] int device_channels() const noexcept { return device_.device_channels(); }
-    /// The layout's channels are on the device, or it is not open.
     [[nodiscard]] bool layout_fits() const noexcept { return device_.layout_fits(); }
     /// The device's name while it is open; empty when not.
     [[nodiscard]] QString device_name() const;
 
     // ---- For tests ----
-    /// Stop its device as the system would when it is unplugged.
     void stop_device_for_tests() { device_.stop_device_for_tests(); }
 
 protected:

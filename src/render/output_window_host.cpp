@@ -61,9 +61,7 @@ OutputWindowHost::OutputWindowHost(Kind kind)
             watch_screen(screen);
         }
         (void)follow_screen_keys();
-        // Quitting (Command+Q, or the operator window closing), Qt asks every
-        // window to close, and gives up quitting if one will not: an audience
-        // window refuses a close not its host's. They go first.
+        // For the application's Quit (see eventFilter).
         app->installEventFilter(this);
     }
     if (kind_ == Kind::Unattended) {

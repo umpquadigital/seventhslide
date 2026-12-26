@@ -53,12 +53,9 @@ public:
     [[nodiscard]] static QScreen* audience_screen();
     /// The screen ``key`` names; the primary screen for an empty key.
     [[nodiscard]] static QScreen* screen_by_key(const QString& key);
-    /// The screen display destination ``d`` was last on: by key; then, for a
-    /// serial or UUID key whose monitor is connected, only among the screens
-    /// with that serial, by where it was; then, for a ``model:`` key, the one
-    /// screen of that model (moved, as screens were rearranged); then by the
-    /// screen's name when one screen has it, then by its geometry. Null when
-    /// none matches; the primary screen for an empty key.
+    /// The screen display destination ``d`` was last on, by the rules of
+    /// ``match_screen_index`` (device_catalog_internal.hpp). Null when none
+    /// matches; the primary screen for an empty key.
     [[nodiscard]] static QScreen* match_screen(const Destination& d);
     /// Point display destination ``dest`` at ``screen``, remembering the
     /// screen's name and geometry to find it again. Null does nothing.
