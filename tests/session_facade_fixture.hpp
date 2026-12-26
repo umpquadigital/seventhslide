@@ -178,6 +178,18 @@ inline void set_output(SessionFacade& facade, const QString& output, const QVari
     REQUIRE(error.empty());
 }
 
+/// Take what is cued on ``stack`` live by a ``type`` transition of ``ms``.
+inline void take(SessionFacade& facade, const QString& stack, const char* type, int ms,
+                 std::source_location at = std::source_location::current())
+{
+    const auto error = facade.library_show().stacks()
+                           ->transitionWith(stack, QString::fromUtf8(type), ms, QString())
+                           .toStdString();
+    INFO("stack " << stack.toStdString() << " taken by a " << type << " of " << ms << " ms at "
+                  << at.file_name() << ':' << at.line() << ": " << error);
+    REQUIRE(error.empty());
+}
+
 inline Song demo_song()
 {
     return {

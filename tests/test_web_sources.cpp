@@ -348,9 +348,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
 
     // Taken with a fade: the same renderer, where it was left, on the
     // outputs and its stack's strip; nothing loads again.
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(main, QStringLiteral("fade"), 400, QString())
-                .isEmpty());
+    take(facade, main, "fade", 400);
     CHECK(facade.library_show().program()->webSource().toStdString() == cued);
     CHECK(web->renderer(cued) == page);
     CHECK(renderers.made.size() == 3);
@@ -386,9 +384,7 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     // picture is on the outputs until the fade is over.
     auto song = demo_song();
     REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(main, QStringLiteral("fade"), 400, QString())
-                .isEmpty());
+    take(facade, main, "fade", 400);
     REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(renderers.running() == 0);
     CHECK_FALSE(web->frames().contains(source));
