@@ -1,7 +1,8 @@
 // A row dragged while its list scrolls far from it keeps its drag: the list
 // keeps the row while it is held, so the drop lands where it is let go, and
 // lets it go after. A held row its model drops ends its drag. A row dragged
-// out of its panel shows its ghost over the panels it crosses.
+// out of its panel shows its ghost over the panels it crosses. An entry a drag
+// would land beside shows a line on that side.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -24,6 +25,7 @@
 #include <QAbstractItemModel>
 #include <QImage>
 #include <QQuickItem>
+#include <QRectF>
 #include <QTest>
 #include <QVariant>
 
@@ -36,6 +38,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
@@ -174,6 +177,45 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
         REQUIRE(list->property("count").toInt() == count);
         CHECK(list->property("currentIndex").toInt() == -1);
     }
+    ui.check_no_warnings();
+}
+
+TEST_CASE("A media browser's entry shows a line where a drag beside it would land", "[ui][drag]")
+{
+    const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
+    CAPTURE(mode.toStdString());
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    auto images = facade.media_repo()->folders(seventhslide::db::MediaKind::Image);
+    const auto first = images.create("Backgrounds");
+    REQUIRE(images.create("Notices") > 0);
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(mode);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    QObject* browser = browser_of(panel, "isImage");
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(list != nullptr);
+    QQuickItem* entry = row_of(list, 0);
+    const auto* line = entry->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
+    const auto* beside = row_of(list, 1)->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
+    REQUIRE(line != nullptr);
+    REQUIRE(beside != nullptr);
+    CHECK_FALSE(line->isVisible());
+
+    const QString key = QStringLiteral("folder:%1:").arg(first);
+    call(browser, "setDrop", QVariant(), key + QStringLiteral("before"));
+    CHECK(line->isVisible());
+    CHECK(line->mapRectToItem(entry, line->boundingRect()) == QRectF(0, 0, entry->width(), 2));
+    CHECK_FALSE(beside->isVisible());
+    call(browser, "setDrop", QVariant(), key + QStringLiteral("after"));
+    CHECK(line->isVisible());
+    CHECK(line->mapRectToItem(entry, line->boundingRect())
+          == QRectF(0, entry->height() - 2, entry->width(), 2));
+    // Into the folder: no line.
+    call(browser, "setDrop", qint64{first}, QString());
+    CHECK_FALSE(line->isVisible());
     ui.check_no_warnings();
 }
 
