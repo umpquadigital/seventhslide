@@ -11,6 +11,7 @@
 #include "fake_pointer_confinement.hpp"
 #include "fake_tool.hpp"
 #include "fake_web_renderer.hpp"
+#include "file_test_helpers.hpp"
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
 #include "live_sources.hpp"
@@ -442,10 +443,8 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     const auto unreadable = dir.path / "Sunday set.pro";
-    {
-        std::ofstream out(unreadable, std::ios::binary);
-        out.write("\x0a\x05hi\0\x12", 6);
-    }
+    // Its length is given, as one of the bytes is a NUL.
+    seventhslide::test::write_file(unreadable, std::string("\x0a\x05hi\0\x12", 6));
     const auto fixtures = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
     const auto path_of = [](const std::filesystem::path& p) {
         return QString::fromStdString(p.string());
