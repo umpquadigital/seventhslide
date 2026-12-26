@@ -319,6 +319,9 @@ const std::vector<model::ThemeEntry>& theme_list(const model::OutputConfig& oc, 
 
 model::ThemeEntry* find_theme(model::OutputConfig& oc, ThemeKind kind, std::string_view theme_id)
 {
+    if (theme_id.empty()) {
+        return nullptr;
+    }
     return util::find_by(theme_list(oc, kind), theme_id, &model::ThemeEntry::id);
 }
 
@@ -326,7 +329,7 @@ const model::ThemeEntry* find_theme(const model::OutputConfig& oc,
                                     ThemeKind kind,
                                     std::string_view theme_id)
 {
-    return util::find_by(theme_list(oc, kind), theme_id, &model::ThemeEntry::id);
+    return find_theme(const_cast<model::OutputConfig&>(oc), kind, theme_id);
 }
 
 ThemeMutationResult create_theme(model::OutputConfig& oc,

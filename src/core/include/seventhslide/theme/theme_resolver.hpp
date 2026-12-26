@@ -12,7 +12,6 @@
 #include "seventhslide/theme/theme_picks.hpp"
 
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace seventhslide::theme {
@@ -50,10 +49,5 @@ struct ThemeIds {
 /// content needs none of.
 [[nodiscard]] ThemeIds resolve_theme_ids(const model::OutputConfig& oc,
                                          const ThemeSelection& sel);
-
-/// Find theme by id in a library list (nullptr if missing / empty id).
-[[nodiscard]] const model::ThemeEntry* find_theme(
-    const std::vector<model::ThemeEntry>& themes,
-    std::string_view theme_id);
 
 } // namespace seventhslide::theme

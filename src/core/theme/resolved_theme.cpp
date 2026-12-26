@@ -277,7 +277,7 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
                             const ThemeSelection& sel,
                             const ThemeIds& ids)
 {
-    const auto* bg = find_theme(oc.bg_themes, ids.bg_id);
+    const auto* bg = find_theme(oc, ThemeKind::Bg, ids.bg_id);
     const nlohmann::json empty = nlohmann::json::object();
     const auto& bg_style = bg != nullptr ? bg->style : empty;
     const auto canvas = model::output_canvas(oc);
@@ -290,7 +290,7 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
         theme.elements.canvas = canvas;
         return theme;
     }
-    const auto* text = find_theme(theme_list(oc, text_kind_of(*needs.theme)), ids.theme_id);
+    const auto* text = find_theme(oc, text_kind_of(*needs.theme), ids.theme_id);
     const auto& text_style = text != nullptr ? text->style : empty;
     auto theme = resolve_styles(text_style, bg_style, canvas);
     theme.text_theme = text != nullptr;

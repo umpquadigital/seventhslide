@@ -64,6 +64,8 @@ bool seed_default_themes(model::OutputConfig& oc);
 [[nodiscard]] const std::vector<model::ThemeEntry>& theme_list(const model::OutputConfig& oc,
                                                                ThemeKind kind);
 
+/// ``oc``'s theme of ``kind`` with the id ``theme_id``, or null. An empty id
+/// finds none, not even a theme stored without one.
 [[nodiscard]] model::ThemeEntry* find_theme(model::OutputConfig& oc,
                                             ThemeKind kind,
                                             std::string_view theme_id);

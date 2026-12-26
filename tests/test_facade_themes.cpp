@@ -11,6 +11,7 @@
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
 #include <QElapsedTimer>
@@ -805,7 +806,8 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
     const seventhslide::model::ThemeEntry* stored = nullptr;
     for (const auto& oc : facade.library_show().session().outputs()) {
         if (oc.name == "Main") {
-            stored = seventhslide::theme::find_theme(oc.song_themes, text_id.toStdString());
+            stored = seventhslide::theme::find_theme(oc, seventhslide::theme::ThemeKind::Song,
+                                                     text_id.toStdString());
         }
     }
     REQUIRE(stored != nullptr);

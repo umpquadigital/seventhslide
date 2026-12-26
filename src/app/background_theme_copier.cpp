@@ -9,7 +9,6 @@
 #include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/theme/theme_library.hpp>
-#include <seventhslide/theme/theme_resolver.hpp>
 
 #include <algorithm>
 #include <memory>
@@ -52,7 +51,7 @@ void BackgroundThemeCopier::copy(std::string_view output_id, std::string_view th
     const model::ThemeEntry* theme = nullptr;
     for (const auto& oc : session_.outputs()) {
         if (oc.id == output_id) {
-            theme = theme::find_theme(oc.bg_themes, theme_id);
+            theme = theme::find_theme(oc, theme::ThemeKind::Bg, theme_id);
         }
     }
     if (theme == nullptr) {
