@@ -3,14 +3,16 @@
 // What the slide, scene and session tests share: the outputs the oracle
 // files describe, the names of a list of outputs, what a build starts from,
 // the text a frame paints for one element, a measurer that counts characters,
-// the designer's sample song, and a song item pinned to a stack. The fixtures
-// themselves are fixture_files.hpp's.
+// the slides and lines a golden fixture lists, the designer's sample song, and
+// a song item pinned to a stack. The fixtures themselves are
+// fixture_files.hpp's.
 
 #include "fixture_files.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
+#include <seventhslide/build/song_layout.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -151,6 +153,23 @@ void require_slide_groups(const nlohmann::json& expected, const Groups& groups)
         REQUIRE(groups[i].active_count == expected[i].at("active_count").get<int>());
         REQUIRE(groups[i].is_title == expected[i].value("is_title", false));
     }
+}
+
+/// ``lines`` read as ``expected`` (a golden fixture) lists them: each line's
+/// text, its section's label and that section's place in the play order.
+inline void require_song_lines(const nlohmann::json& expected, const std::vector<build::LayoutLine>& lines)
+{
+    std::vector<std::string> texts;
+    std::vector<std::string> labels;
+    std::vector<int> verse_indices;
+    for (const auto& line : lines) {
+        texts.push_back(line.text);
+        labels.push_back(line.label);
+        verse_indices.push_back(line.verse_index);
+    }
+    REQUIRE(texts == expected.at("all_lines").get<std::vector<std::string>>());
+    REQUIRE(labels == expected.at("line_labels").get<std::vector<std::string>>());
+    REQUIRE(verse_indices == expected.at("verse_indices").get<std::vector<int>>());
 }
 
 /// A two-verse song item ``title`` that plays on stack ``stack``.

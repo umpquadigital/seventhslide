@@ -28,6 +28,7 @@ using seventhslide::test::resolved_from_flat;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 using seventhslide::test::require_slide_groups;
+using seventhslide::test::require_song_lines;
 
 namespace {
 
@@ -140,18 +141,7 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
 
         const auto& exp = case_j.at("result");
         REQUIRE(result.verse_codes == exp.at("verse_codes").get<std::vector<std::string>>());
-
-        std::vector<std::string> texts;
-        std::vector<int> verse_indices;
-        std::vector<std::string> labels;
-        for (const auto& line : result.lines) {
-            texts.push_back(line.text);
-            verse_indices.push_back(line.verse_index);
-            labels.push_back(line.label);
-        }
-        REQUIRE(texts == exp.at("all_lines").get<std::vector<std::string>>());
-        REQUIRE(verse_indices == exp.at("verse_indices").get<std::vector<int>>());
-        REQUIRE(labels == exp.at("line_labels").get<std::vector<std::string>>());
+        require_song_lines(exp, result.lines);
         require_slide_groups(exp.at("groups"), result.groups);
         REQUIRE(result.line_to_slide.size() == result.lines.size());
     }

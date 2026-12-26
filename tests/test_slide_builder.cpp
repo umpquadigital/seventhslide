@@ -3,12 +3,12 @@
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
-#include <seventhslide/devsupport/scene_dump.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
@@ -22,22 +22,22 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::devsupport::serialize_output_layout;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::BuildKind;
-using seventhslide::devsupport::bg_override_present_flags;
 using seventhslide::build::build_slides;
-using seventhslide::devsupport::overlay_nonempty_flags;
 using seventhslide::build::pad_line_to_slide;
 using seventhslide::build::set_empty_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::chip_pack;
 using seventhslide::test::input_for;
 using seventhslide::test::load_json;
+using seventhslide::test::require_slide_groups;
+using seventhslide::test::require_song_lines;
+using seventhslide::test::song_extras;
 using seventhslide::test::song_input;
 using seventhslide::test::use_song_theme;
 
@@ -157,23 +157,28 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
                 == oracle.at("player").at("all_line_labels").get<std::vector<std::string>>());
 
         const auto& rt = built.outputs[0];
-        REQUIRE(rt.slide_count() == oracle.at("outputs").at(0).at("slide_count").get<int>());
-        const auto serialized = serialize_output_layout(
-            rt.layout,
-            overlay_nonempty_flags(rt, seventhslide::layout::song_template_vars(in.song)),
-            bg_override_present_flags(rt),
-            built.player.total_lines());
+        const auto& want = oracle.at("outputs").at(0);
+        REQUIRE(rt.slide_count() == want.at("slide_count").get<int>());
+        require_slide_groups(want.at("groups"), rt.layout.groups);
+        // The layout's own map, and the one the cursor goes by.
+        const auto line_to_slide = want.at("line_to_slide").get<std::vector<int>>();
+        REQUIRE(rt.layout.line_to_slide == line_to_slide);
+        REQUIRE(rt.line_to_slide == line_to_slide);
+        REQUIRE(rt.layout.verse_codes == want.at("verse_codes").get<std::vector<std::string>>());
+        require_song_lines(want, rt.layout.lines);
 
-        REQUIRE(serialized.at("groups") == oracle.at("outputs").at(0).at("groups"));
-        REQUIRE(serialized.at("line_to_slide") == oracle.at("outputs").at(0).at("line_to_slide"));
-        REQUIRE(serialized.at("verse_codes") == oracle.at("outputs").at(0).at("verse_codes"));
-        REQUIRE(serialized.at("verse_indices") == oracle.at("outputs").at(0).at("verse_indices"));
-        REQUIRE(serialized.at("all_lines") == oracle.at("outputs").at(0).at("all_lines"));
-        REQUIRE(serialized.at("line_labels") == oracle.at("outputs").at(0).at("line_labels"));
-        REQUIRE(serialized.at("overlay_nonempty")
-                == oracle.at("outputs").at(0).at("overlay_nonempty"));
-        REQUIRE(serialized.at("bg_override_present")
-                == oracle.at("outputs").at(0).at("bg_override_present"));
+        // Which slides show title text, and which have a background of their own.
+        std::vector<bool> overlays;
+        std::vector<bool> own_backgrounds;
+        for (int slide = 0; slide < rt.slide_count(); ++slide) {
+            const auto frame = build_scene_frame(
+                {.runtime = rt, .mode = SceneMode::Song, .slide_index = slide, .extras = song_extras(in.song)});
+            overlays.push_back(!frame.overlay.empty());
+            const auto* own = seventhslide::util::at(rt.slide_bg_overrides, slide);
+            own_backgrounds.push_back(own != nullptr && own->has_value());
+        }
+        REQUIRE(overlays == want.at("overlay_nonempty").get<std::vector<bool>>());
+        REQUIRE(own_backgrounds == want.at("bg_override_present").get<std::vector<bool>>());
     }
 }
 
