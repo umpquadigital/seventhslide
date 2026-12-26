@@ -71,6 +71,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::need;
@@ -111,8 +112,7 @@ QVariant model_value(const QAbstractItemModel* model, int row, int role)
 
 TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto& it = lib.items;
     using seventhslide::app::ServiceItemModel;
@@ -250,8 +250,7 @@ TEST_CASE("The window shows names as they are written", "[ui]")
 
 TEST_CASE("A media file on its way says so where it is listed", "[ui][media][sync]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("a.png")));
 
     OperatorUi ui(facade);
@@ -291,8 +290,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
 
 TEST_CASE("The controller says what live needs that is still on its way", "[ui][media][sync]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("a.png")));
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
@@ -377,8 +375,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     seventhslide::test::ensure_qt_application();
     // The library's own fonts, listed beside the missing one.
     const seventhslide::test::TakingShippedFonts taking;
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     auto* db = facade.open_library().database();
     db->exec(R"(INSERT INTO freeform_items (name, document)
                 VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
@@ -578,8 +575,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
 
 TEST_CASE("Settings confirms name the library or profile they remove", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
     QObject* state = need_qml_object(dialog, "SettingsLibraryState");
@@ -728,8 +724,7 @@ TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][con
 
 TEST_CASE("The controller shows audio as its transport alone", "[ui][controller][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);  // a service of songs, Alpha first
+    InOwnFolder<BuiltFacade> facade;  // a service of songs, Alpha first
     OperatorUi ui(facade);
     QObject* well = seventhslide::test::program_well(ui.window());
     auto* content = ui.window()->contentItem();
@@ -763,8 +758,7 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
 TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
           "[ui][controller][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto audio = facade.media_root() / "audio";
     std::filesystem::create_directories(audio);
     seventhslide::test::write_tone_wav(audio / "bed.wav", 4.0);
@@ -1890,8 +1884,7 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
 TEST_CASE("Service panel: an open service with nothing in it says so, and no service says nothing",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->serviceId() < 0);
@@ -2112,8 +2105,7 @@ bool stage_laid_out(QObject* dialog)
 TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was typed on",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto* controller = facade.library_show().stacks();
     const QString lower = new_stack(facade, "Lower thirds");
     const auto stacks = controller->stacks();
@@ -2152,8 +2144,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
 TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys picking one",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto* controller = facade.library_show().stacks();
     REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
     REQUIRE(controller->addStack(QStringLiteral("Logos")).isEmpty());
@@ -2223,8 +2214,7 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
 TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the stack picked",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto* controller = facade.library_show().stacks();
     const QString lower = new_stack(facade, "Lower thirds");
     const auto on = [controller] {
@@ -2261,8 +2251,7 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
 
 TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const QString lower = new_stack(facade, "Lower thirds");
     OperatorUi ui(facade);
     QObject* state = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
@@ -2295,8 +2284,7 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
 TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made and picked, then renamed",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     QObject* settings = ui.open_settings("library");
     QObject* state = need_qml_object(settings, "SettingsLibraryState");
@@ -2338,8 +2326,7 @@ TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made 
 
 TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QQuickItem* settings = ui.open_settings("outputs");
     QObject* output = ui.find_component("OutputEditDialog");
@@ -2363,8 +2350,7 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
 
 TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     const auto first = [&facade] { return QString::fromStdString(facade.library_show().session().outputs().front().name); };
@@ -2416,8 +2402,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
 
 TEST_CASE("Settings > Outputs switches an output off, and the main page drops its card", "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
@@ -2625,8 +2610,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
 TEST_CASE("Settings > Remote & API shows the web remote's address and its QR code once running",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
 
     // A port nothing else holds.
@@ -2660,9 +2644,8 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
 TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes and revokes tokens",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
     // With this computer's data folder, which keeps the tokens.
-    LibrariesFacade facade(dir.path);
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
 
     QQuickItem* settings = ui.open_settings("remote");
@@ -2715,8 +2698,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
 TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and none is saved with it off",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QObject* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
@@ -2751,8 +2733,7 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
 TEST_CASE("Settings > Remote & API's New token shows the token it makes once, then only closes",
           "[ui][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path);
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     const auto* store = need(facade.open_library().api_token_store());
 
@@ -2820,8 +2801,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
 
 TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     auto* types = need(qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "ContentTypes"));
     const auto of_tab = [&](const QString& tab) { return call(types, "ofTab", tab).toMap(); };

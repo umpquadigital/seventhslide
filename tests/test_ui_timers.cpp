@@ -7,7 +7,6 @@
 #include "facade_helpers.hpp"
 #include "library_controller.hpp"
 #include "operator_ui.hpp"
-#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
@@ -26,6 +25,7 @@
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -109,8 +109,7 @@ void add_clock_following(SessionFacade& facade, const char* name)
 
 TEST_CASE("The Timers panel is hidden until asked for, and works the timer picked", "[ui][timers]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     auto& timers = *facade.timers();
     const auto picked = [&] {
@@ -173,8 +172,7 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
 
 TEST_CASE("Settings' Timers page keeps each change to a global timer as it is made", "[ui][timers][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     auto& timers = *facade.timers();
     const auto field = [&](int row, const char* key) {
@@ -226,8 +224,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
 
 TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[ui][timers][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const qint64 service = facade.library()->createService(QStringLiteral("Sabbath"));
     REQUIRE(service > 0);
     OperatorUi ui(facade);

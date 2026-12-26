@@ -12,7 +12,6 @@
 #include "returned_records.hpp"
 #include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "web_library_controller.hpp"
 
@@ -30,6 +29,7 @@ using seventhslide::test::after_sync;
 using seventhslide::test::bring_back;
 using seventhslide::test::call;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::insert_song;
 using seventhslide::test::k_returned_by;
 using seventhslide::test::need;
@@ -41,8 +41,7 @@ namespace {
 
 /// A library of its own, open.
 struct LibraryOpen {
-    seventhslide::test::TempDir dir;
-    DiskFacade facade{dir.path};
+    InOwnFolder<DiskFacade> facade;
 
     [[nodiscard]] seventhslide::db::Database& db() { return *facade.open_library().database(); }
 };

@@ -12,7 +12,6 @@
 #include "operator_ui.hpp"
 #include "qvariant_json.hpp"
 #include "facade_all.hpp"
-#include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
 #include "theme_test_helpers.hpp"
 #include "ui_test_helpers.hpp"
@@ -46,6 +45,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::chip_pack;
@@ -190,8 +190,7 @@ void close_menu(const OperatorUi& ui)
 // raw and guided views, are what Save writes.
 TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
 
     OperatorUi ui(facade);
@@ -223,8 +222,7 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 // until it has a title, and then it is the library's.
 TEST_CASE("A new song is written and saved in the song editor", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto other = insert_song(facade, "Plain", "---[Verse:1]---\nOne", "v1");
 
     OperatorUi ui(facade);
@@ -262,8 +260,7 @@ TEST_CASE("A new song is written and saved in the song editor", "[ui][song-edit]
 // goes through.
 TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song;
     song.title = "Ninety-nine";
     for (int n = 1; n <= 99; ++n) {
@@ -317,8 +314,7 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
 TEST_CASE("The song editor's verse pane shows its scrollbar only for a long verse",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Long and Short",
                                    .lyrics = "---[Verse:1]---\nA short verse\n---[Verse:2]---\n"};
     for (int line = 1; line <= 60; ++line) {
@@ -355,8 +351,7 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
 // follows each move.
 TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Numbers",
                                 "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus", "v1 v2 c1");
 
@@ -416,8 +411,7 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 TEST_CASE("A verse moved or removed in the song editor shows its own words to type into",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Three Verses",
                                 "---[Verse:1]---\nAmazing grace\n---[Verse:2]---\nHow sweet the sound\n"
                                 "---[Verse:3]---\nThat saved a wretch", "v1 v2 v3");
@@ -497,8 +491,7 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
 // before; with none left there is nothing to type into.
 TEST_CASE("Removing the song editor's last verse picks the one before it", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Two Verses", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
 
     OperatorUi ui(facade);
@@ -527,8 +520,7 @@ TEST_CASE("Removing the song editor's last verse picks the one before it", "[ui]
 // typed in it.
 TEST_CASE("Words typed in the song editor stay when their verse is picked again", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Again", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
 
     OperatorUi ui(facade);
@@ -553,8 +545,7 @@ TEST_CASE("Words typed in the song editor stay when their verse is picked again"
 // window made narrower. A chord with a space beside it would come back moved.
 TEST_CASE("Looking through a song in the song editor changes none of its words", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     std::string lyrics = "---[Verse:1]---\nHow[E2] deep\n\n---[Verse:2]---\n";
     for (int line = 1; line <= 60; ++line) {
         lyrics += "[G] Line " + std::to_string(line) + "\n";
@@ -586,8 +577,7 @@ TEST_CASE("Looking through a song in the song editor changes none of its words",
 // and what was typed in it.
 TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Quick",
                                 "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Verse:3]---\nThree",
                                 "v1 v2 v3");
@@ -629,8 +619,7 @@ TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][so
 // is that verse's no more, and the one picked keeps its own words.
 TEST_CASE("A key before a picked verse has loaded changes no other verse", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Early", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
 
     OperatorUi ui(facade);
@@ -661,8 +650,7 @@ TEST_CASE("A key before a picked verse has loaded changes no other verse", "[ui]
 // after it.
 TEST_CASE("The song editor's keys beside a slide break", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Breaks", "---[Verse:1]---\nOne\n[---][---]\nTwo", "v1");
 
     OperatorUi ui(facade);
@@ -710,8 +698,7 @@ TEST_CASE("The song editor's keys beside a slide break", "[ui][song-edit]")
 TEST_CASE("The song editor's Previous follows the place a theme change is picked",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto song_pick = [](nlohmann::json pick) {
         return nlohmann::json{{"out-x", {{"song", std::move(pick)}}}};
     };
@@ -758,8 +745,7 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
 TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     constexpr int k_changes = 12;
     seventhslide::model::Song song{.title = "Many Changes", .lyrics = "---[Verse:1]---\nOne"};
     for (int n = 1; n <= k_changes; ++n)
@@ -811,8 +797,7 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
 TEST_CASE("The song editor's order and well agree on the picked theme change",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Picks", "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus", "");
 
     OperatorUi ui(facade);
@@ -879,8 +864,7 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
 TEST_CASE("A verse dropped on the song editor's order lands where it is dropped",
           "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const std::string play_order = "v1 TH1 c1 TH1";
     seventhslide::model::Song song{
         .title = "Drops",
@@ -958,8 +942,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 // plays in the order; a verse not in the order shows none.
 TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Places",
                                 "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus", "v1 c1 v1 T1 c1");
 
@@ -1015,8 +998,7 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
 // arrangement.
 TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Titles",
                                    .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
                                    .verse_order = "T1 V1 T1"};
@@ -1061,8 +1043,7 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 // that plays twice stays picked at its own place.
 TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const std::string play_order = "v1 TH1 c1 TH1";
     seventhslide::model::Song song{.title = "Moves",
                                    .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
@@ -1107,8 +1088,7 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
 
 TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Chords", "---[Verse:1]---\nAmazing grace", "");
 
     OperatorUi ui(facade);
@@ -1154,8 +1134,7 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
 
 TEST_CASE("The song editor's verse picker is worked by the mouse and from the keyboard", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Verses", "---[Verse:1]---\nAmazing grace", "");
 
     OperatorUi ui(facade);
@@ -1174,8 +1153,7 @@ TEST_CASE("The song editor's verse picker is worked by the mouse and from the ke
 // theme map, and renaming it to the name it shows changes nothing.
 TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Plain", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
@@ -1204,8 +1182,7 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
 // Rename for a rename.
 TEST_CASE("Every name prompt is the one prompt, its button saying what it does", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Plain", "---[Verse:1]---\nOne");
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
@@ -1271,8 +1248,7 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 
 TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][section]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->addDivider(QStringLiteral("Welcome")));
@@ -1301,8 +1277,7 @@ TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][sec
 
 TEST_CASE("The actions dialog keeps what is chosen, once every action is finished", "[ui][actions]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto& show = facade.library_show();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(show.stacks()->addStack(QStringLiteral("Audio"), QStringLiteral("audio")).isEmpty());
@@ -1347,8 +1322,7 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
 // typed), move with their author, and save as they read.
 TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Credits", .lyrics = "---[Verse:1]---\nOne",
                                    .verse_order = "v1",
                                    .authors = {seventhslide::model::Author("John Newton", {{"words", ""}}),
@@ -1446,8 +1420,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 // narrow window the music goes from beside the well to under it.
 TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Wells", .lyrics = "---[Verse:1]---\nOne",
                                    .verse_order = "v1",
                                    .authors = {seventhslide::model::Author("Ada")}};
@@ -1516,8 +1489,7 @@ TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
 // meter.
 TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Hymnals", .lyrics = "---[Verse:1]---\nOne",
                                    .verse_order = "v1", .songbooks = {{"Hymnal", "45", "Slane"}}};
     const auto id = facade.song_repo()->insert(song);
@@ -1581,8 +1553,7 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
 // a yes, writes them as played and makes that the key.
 TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     // Its lyrics as the editor writes them, so a save with no change keeps them.
     seventhslide::model::Song song{.title = "Moved",
                                    .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n",
@@ -1659,8 +1630,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
 // Guided the verse still being typed into.
 TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{
         .title = "Moved",
         .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace\n\n---[Verse:2]---\n[D]How sweet\n",
@@ -1719,8 +1689,7 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 // suggest: rewritten, it is in the key it was played in.
 TEST_CASE("The song editor rewrites the chords of a song with no key", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song;
     song.title = "No key";
     song.transpose = 2;
@@ -1743,8 +1712,7 @@ TEST_CASE("The song editor rewrites the chords of a song with no key", "[ui][son
 // the one picked; moved back to as written, the choice goes.
 TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Two names",
                                    .lyrics = "---[Verse:1]---\n[E]Amazing [A]grace\n",
                                    .verse_order = "v1", .key = "E"};
@@ -1787,8 +1755,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 // song is moved from it; text that names no key is kept, and moved by steps.
 TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "No key",
                                 "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound");
 
@@ -1820,8 +1787,7 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 // played in its own key, with its own capo, saved to that service only.
 TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "Moved",
                                    .lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n",
                                    .verse_order = "v1", .key = "G", .transpose = 2};
@@ -1905,8 +1871,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
 // clicked.
 TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{
         .title = "Rows", .lyrics = "---[Verse:1]---\nOne",
         .authors = {seventhslide::model::Author("Ada"), seventhslide::model::Author("Bo"),
@@ -2010,8 +1975,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 // Return keeps the name, Escape leaves the field with it.
 TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Rename", "---[Verse:1]---\nOne");
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -2046,8 +2010,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 // or words being typed that Save keeps.
 TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Unchanged", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
@@ -2077,8 +2040,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
 // in another window, it does nothing.
 TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Keys", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
@@ -2153,8 +2115,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 
 TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     seventhslide::model::Song song{.title = "O Come", .lyrics = "---[Verse:1]---\nOne",
                                    .verse_order = "v1", .topics = {"Christmas"}};
     const auto id = facade.song_repo()->insert(song);
@@ -2192,8 +2153,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
 // and the window's Save moves it off first.
 TEST_CASE("The song editor saves an author's name still being typed", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Typing", "---[Verse:1]---\nOne");
 
     OperatorUi ui(facade);
@@ -2215,8 +2175,7 @@ TEST_CASE("The song editor saves an author's name still being typed", "[ui][song
 
 TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
     const QString output = QString::fromStdString(facade.library_show().session().outputs().front().id);
     const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
@@ -2264,8 +2223,7 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
 // half joins the order in front of it, and so does a chip moved there.
 TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][song-edit][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace",
                                 "---[Verse:1]---\nAmazing grace\n---[Chorus:1]---\nMy chains are gone", "v1 c1");
 
@@ -2310,8 +2268,7 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
 TEST_CASE("A chip of the song editor's order is picked where it is let go of, or dragged",
           "[ui][song-edit][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     std::string play_order;
     for (int i = 0; i < 30; ++i) {
         play_order += "v1 c1 ";
@@ -2441,8 +2398,7 @@ TEST_CASE("A chip of the song editor's order is picked where it is let go of, or
 // whatever the case of their labels.
 TEST_CASE("The song editor shows the verses that play", "[ui][song-edit]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Sections",
                                 "---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n---[Chorus:1]---\nThree", "v1 c1");
 

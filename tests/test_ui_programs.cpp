@@ -42,6 +42,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::db::SignageRepository;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
@@ -71,8 +72,7 @@ QQuickItem* item_named(QQuickItem* root, const QString& name)
 
 TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][services][signage]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto service = facade.library()->createService(QStringLiteral("Vespers"));
     REQUIRE(service > 0);
     OperatorUi ui(facade);
@@ -108,8 +108,7 @@ TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][
 TEST_CASE("A program is made, named and opened from Configure Programs, and Exit closes it",
           "[ui][signage]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QTest::qWait(50);
     auto* content = ui.window()->contentItem();
@@ -257,8 +256,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
 TEST_CASE("With a program open, each window edits the show it was opened on, and Settings stays as it closes",
           "[ui][signage][settings]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto program =
         facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.openProgram(program).isEmpty());
@@ -321,8 +319,7 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
 
 TEST_CASE("The theme designer draws the draft of the show it edits", "[ui][signage][themes]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto program =
         facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.openProgram(program).isEmpty());
@@ -353,8 +350,7 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
           "toolbar's, and Run is the Controller's in Auto's place",
           "[ui][signage][schedule]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto made = facade.programs()->createProgram(QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
@@ -644,8 +640,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
 TEST_CASE("Settings › Signage sets up each machine's destinations once, and Send picks the output each shows",
           "[ui][signage]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     SignageRepository repo(*facade.open_library().database());
     // A program showing a song: its first slide is its thumbnail.
@@ -815,8 +810,7 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
           "this computer",
           "[ui][signage][live]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     auto& live = *facade.liveLibrary();
     live.set_finder([] {
         return std::vector<seventhslide::model::LiveSource>{{"ndi", "STUDIO (Camera 1)", {}},

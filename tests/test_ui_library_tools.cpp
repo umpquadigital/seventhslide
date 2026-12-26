@@ -65,6 +65,7 @@
 
 using seventhslide::test::activate;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -227,8 +228,7 @@ private:
 
 TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     // Not in the service, so it can be deleted.
     const auto echo = insert_song(facade, "Echo", "[V1]\nLine", "");
@@ -308,8 +308,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 // Ctrl+Return adds, Delete asks, F2 edits; a media tab adds Backspace for up.
 TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto folder = facade.media_repo()
                             ->folders(seventhslide::db::MediaKind::Image)
                             .create("Backgrounds");
@@ -414,8 +413,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 // keys, as an entry taken out cannot be put back.
 TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][keys]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
     laid_out(ui.window());
@@ -559,8 +557,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
 
 TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     seventhslide::model::Song song{.title = "Aaron", .lyrics = "[V1]\nLine",
                                    .authors = {seventhslide::model::Author("John Newton", {{"words", ""}})}};
     (void)facade.song_repo()->insert(song);
@@ -623,8 +620,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
 
 TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
@@ -656,8 +652,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
 
 TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
@@ -744,8 +739,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
 TEST_CASE("The book suggestions open inside the window, clear of the field",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
@@ -822,8 +816,7 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
 
 TEST_CASE("The search field keeps the keyboard as its book suggestions close", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
@@ -871,8 +864,7 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
 TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over the window's keys",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     auto* w = ui.window();
     activate(w);
@@ -916,8 +908,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
 
 TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QObject* tab = active_tab(panel);
@@ -1009,8 +1000,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
 TEST_CASE("Several kinds of library item dropped together land in order as one change",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto folder = image_folder(facade, "Set", {"c.png"});
     OperatorUi ui(facade);
@@ -1044,8 +1034,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
 
 TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
@@ -1082,8 +1071,7 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own files",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = active_tab(panel);
@@ -1123,8 +1111,7 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
 TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
           "[ui][library-tools][convert]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     image_folder(facade, "Backgrounds", {"c.png"});
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
@@ -1203,8 +1190,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
 
 TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-tools][convert]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto folder =
         facade.media_repo()->folders(seventhslide::db::MediaKind::Video).create("Loops");
     facade.refresh_library();
@@ -1221,8 +1207,7 @@ TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-to
 
 TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][library-tools][sync]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
@@ -1261,8 +1246,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
 
 TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);  // a service is open
+    InOwnFolder<BuiltFacade> facade;  // a service is open
     const auto audio = facade.media_root() / "audio";
     std::filesystem::create_directories(audio);
     for (const char* name : {"hymn.mp3", "postlude.flac", "prelude.wav"}) {
@@ -1367,8 +1351,7 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
 TEST_CASE("The Bibles tab stops saying none are imported once one is",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     call(panel, "selectTab", 2);
@@ -1392,8 +1375,7 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
 
 TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto& bibles = *facade.bibles();
     const auto alpha = facade.bible_repo()->import_bible("Alpha Bible", "", {});
     const auto beta = facade.bible_repo()->import_bible("Beta Bible", "", {});
@@ -1423,8 +1405,7 @@ TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-to
 
 TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(1);
@@ -1574,8 +1555,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
 // output for its items, those that no output here fits first.
 TEST_CASE("The Import window asks where a service and its items go", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(1);
     QObject* browser = browser_of(panel, "isFreeform");
@@ -1684,8 +1664,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
 // empty each time its tab shows, and the Bibles tab names its translation.
 TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);  // a Bible selected
+    InOwnFolder<BuiltFacade> facade;  // a Bible selected
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto select_tab = [panel](int idx) {
@@ -1725,8 +1704,7 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
 TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing is remembered",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
 
     {
         OperatorUi ui(facade);
@@ -1814,8 +1792,7 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
 TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     auto* strip = need(qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip")));
@@ -1899,8 +1876,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
 
 TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     laid_out(ui.window());
     auto* toolbar = need(qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar")));
@@ -1936,8 +1912,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
             QSettings().remove(QStringLiteral("library/tabsShown"));
         }
     } const forget;
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
 
     {
         OperatorUi ui(facade);
@@ -2146,8 +2121,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
 TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and deleted",
           "[ui][library-tools][web]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
 
     OperatorUi ui(facade);
@@ -2518,8 +2492,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
 TEST_CASE("The controller's address bar sends the live page where it is typed",
           "[ui][library-tools][web]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     seventhslide::test::FakeWebRenderers renderers{facade};
     const auto countdown = save_page(facade, QStringLiteral("example.com/countdown"));
     const auto welcome = save_page(facade, QStringLiteral("example.com/welcome"));
@@ -2669,8 +2642,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
 TEST_CASE("A page cued in Preview is worked in the Preview well, the live one left as it is",
           "[ui][library-tools][web][preview]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     seventhslide::test::FakeWebRenderers renderers{facade};
     const auto live_id = save_page(facade, QStringLiteral("example.com/live"));
     const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"));
@@ -2706,8 +2678,7 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
 TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
           "[ui][library-tools][live][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     LiveTab live(facade, two_cameras);
     auto& [receivers, ui, panel, tab, list] = live;
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 2; }, 5000));
@@ -2727,8 +2698,7 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
 TEST_CASE("A library with no songs says so, whole and inside the list, and a search says nothing",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
     QObject* tab = need_qml_object(panel, "SongsTab");
@@ -2760,8 +2730,7 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
 TEST_CASE("A media tab with nothing in it says so, and a search that finds nothing does not",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const QString mode = GENERATE(QStringLiteral("icons"), QStringLiteral("list"));
     INFO(mode.toStdString());
     facade.media()->setMediaViewMode(mode);
@@ -2803,8 +2772,7 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
 TEST_CASE("Library toolbar on Live: sources found are played and put in the service",
           "[ui][library-tools][live]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     LiveTab live(facade, two_cameras);
     auto& [receivers, ui, panel, tab, list] = live;
     CHECK(tab->property("title").toString() == QStringLiteral("Live"));
@@ -2930,8 +2898,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
 TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the selection",
           "[ui][library-tools][live]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     auto found = std::make_shared<std::vector<seventhslide::model::LiveSource>>(two_cameras());
     LiveTab live(facade, [found] { return *found; });
     auto& [receivers, ui, panel, tab, list] = live;
@@ -2980,8 +2947,7 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
 TEST_CASE("Library toolbar: New folder is in the create menu, and each tab exports its own way",
           "[ui][library-tools][export]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");

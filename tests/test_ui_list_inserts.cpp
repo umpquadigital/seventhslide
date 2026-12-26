@@ -10,7 +10,6 @@
 #include "media_library.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -38,6 +37,7 @@
 
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
@@ -199,8 +199,7 @@ std::string three_digits(int n)
 TEST_CASE("A file that comes into the Audio list above the rows showing leaves no gap",
           "[ui][library-tools][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto audio = facade.media_root() / "audio";
     std::filesystem::create_directories(audio);
     // "Track 000" .. "Track 119": row n is "Track n", and "Track n a" comes
@@ -237,8 +236,7 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
 TEST_CASE("A song that comes into the Songs list above the rows showing leaves no gap",
           "[ui][library-tools]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);  // Alpha, Bravo, Charlie, Delta
+    InOwnFolder<BuiltFacade> facade;  // Alpha, Bravo, Charlie, Delta
     std::vector<seventhslide::model::Song> songs;
     const auto add_song = [&](const std::string& title) {
         seventhslide::model::Song song{.title = title, .lyrics = "[V1]\nLine", .verse_order = "v1"};
@@ -287,8 +285,7 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
 TEST_CASE("A row put first in the rundown while its panel is folded is at the top once it opens",
           "[ui][services]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     // More rows than the panel shows: a list that fits goes to its top as it opens.
     for (int n = 0; n < 40; ++n) {
         REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Part %1").arg(n)));
@@ -318,8 +315,7 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
           "stays where it is",
           "[ui][library-tools][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     constexpr auto kind = seventhslide::db::MediaKind::Image;
     // A folder's files keep the order they are put in: "img000" .. "img119".
     std::vector<std::string> files;

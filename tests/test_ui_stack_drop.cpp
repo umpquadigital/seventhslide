@@ -16,7 +16,6 @@
 #include "facade_helpers.hpp"
 #include "sample_library.hpp"
 #include "stack_controller.hpp"
-#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -45,6 +44,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::drag_with;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::list_view_of;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
@@ -135,8 +135,7 @@ void fill_both(SessionFacade& facade, const Library& lib, const std::string& lob
 
 TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stacks]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
@@ -183,8 +182,7 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
 TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with Shift",
           "[ui][drag][stacks][preview]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
@@ -208,8 +206,7 @@ TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with 
 TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
           "[ui][drag][stacks]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
@@ -278,8 +275,7 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
 TEST_CASE("A picture dropped on a tab from the media browser goes to that stack",
           "[ui][drag][stacks]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
@@ -303,8 +299,7 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
           "[ui][drag][stacks][preview]")
 {
     using seventhslide::model::ContentKind;
-    const seventhslide::test::TempDir dir;
-    seventhslide::test::DiskFacade facade(dir.path);
+    InOwnFolder<seventhslide::test::DiskFacade> facade;
     const auto lib = seventhslide::test::fill_sample_library(facade);
     // The passage is of the chapter looked at.
     REQUIRE(facade.bibles()->selectBible(lib.bible));
@@ -426,8 +421,7 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
 TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
           "[ui][stacks][preview]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);

@@ -73,8 +73,7 @@ using seventhslide::test::visible_qml_items_of;
 namespace {
 
 struct EditorWindow {
-    seventhslide::test::TempDir tmp;
-    seventhslide::test::LibrariesFacade facade{tmp.path / "data"};
+    seventhslide::test::InOwnFolder<seventhslide::test::LibrariesFacade> facade;
     seventhslide::test::QmlScene scene;
     QObject* window = nullptr;
     QObject* dialog = nullptr;
