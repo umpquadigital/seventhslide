@@ -25,12 +25,12 @@ namespace seventhslide::render {
 /**
  * SceneFrame -> SRT stream.
  *
- * Each changed picture is handed to the streamer, which sends the newest 30
- * times a second by its own clock; a keepalive tick hands over nothing.
- * The stream's format is fixed while it runs, so a new size starts it again
- * (the receiver reconnects). Its sound is the output's mix, joined to the
- * mixer while live; with Send audio off the stream carries silence, so a
- * receiver keeps its sound track.
+ * Each changed picture is handed to the streamer, which sends the newest at
+ * the stream's frame rate by its own clock; a keepalive tick hands over
+ * nothing. The stream's format is fixed while it runs, so a new size or frame
+ * rate starts it again (the receiver reconnects). Its sound is the output's
+ * mix, joined to the mixer while live; with Send audio off the stream carries
+ * silence, so a receiver keeps its sound track.
  */
 class SrtSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT

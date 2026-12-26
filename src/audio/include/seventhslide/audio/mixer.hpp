@@ -136,26 +136,17 @@ struct MeterReading {
  *   for short work that neither allocates nor frees: a strip's new settings
  *   (``set_strip``), a source's levels set or read (``fade_source``,
  *   ``set_source_level``, ``source_level``), a meter copied (``meter``), and
- *   a new plan swapped in. The swap reads a removed source's last block into
- *   its fade-out with its levels as they are now, starts each level the plan
- *   brings in where its source's rest level is, swaps the plan pointer, and
- *   quiets the meters of the strips the plan in before routed and this one
- *   does not: loops over the levels and strips that change, and one block
- *   read.
+ *   a new plan swapped in: loops over the levels and strips that change, and
+ *   one block read.
  *
  * Everything ``process`` changes stays where it is while a plan points at
- * it, so a plan made beside running blocks may point at it, and nothing has
- * to be carried from one plan to the next at a swap. Strips are in maps that
- * are never erased from. A source is a node of its own, and its level on
- * each output sits in a deque that only grows; a source removed is freed
- * only once the plan naming it has been swapped out. A fade-out is a node of
- * its own too, made before the swap (so a removal allocates nothing under
- * the block's lock) and freed only once no plan names it. Each block moves
- * every level on, in place, through the pointers its plan holds; a fade
- * changes a level's target in place under ``block_mu_``, so it reaches the
- * next block whichever plan is in, and none is lost to a swap. Only levels
- * and fade-outs a plan brings into being are filled at its swap, since they
- * must start from where the blocks before it left their source.
+ * it, so a plan is made beside running blocks and nothing is carried from one
+ * to the next at a swap: strips are never erased, and a source or a fade-out
+ * is a node of its own, freed only once no plan names it. A fade changes a
+ * level's target in place under ``block_mu_``, so it reaches the next block
+ * whichever plan is in. Only levels and fade-outs a plan brings into being are
+ * filled at its swap, since they must start from where the blocks before it
+ * left their source.
  *
  * A plan keeps the fade-outs still ``pending`` when it is made, on a stack it
  * has, and drops the rest. Old plans, sources and fade-outs are freed on the
