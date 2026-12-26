@@ -8,7 +8,6 @@
 
 #include <filesystem>
 
-using seventhslide::library::TimerRun;
 using seventhslide::library::TimerRuns;
 using seventhslide::library::TimerRunStore;
 using seventhslide::test::file_bytes;

@@ -20,7 +20,6 @@
 #include <set>
 #include <string>
 
-using nlohmann::json;
 using seventhslide::model::SignageProgram;
 using seventhslide::theme::ThemeKind;
 

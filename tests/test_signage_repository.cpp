@@ -25,7 +25,6 @@ using seventhslide::db::Database;
 using seventhslide::db::SignageRepository;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::SignageEntry;
-using seventhslide::model::SignageProgram;
 using seventhslide::test::memory_library;
 
 namespace {
