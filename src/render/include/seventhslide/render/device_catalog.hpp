@@ -8,13 +8,10 @@
 #include "seventhslide/render/destination.hpp"
 #include "seventhslide/render/virtual_camera.hpp"
 
-#include <QHash>
 #include <QSize>
 #include <QString>
 
-#include <chrono>
 #include <memory>
-#include <optional>
 #include <vector>
 
 class QScreen;
