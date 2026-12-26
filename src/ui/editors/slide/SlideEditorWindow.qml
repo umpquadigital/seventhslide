@@ -291,8 +291,9 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         icon: "display"
                         fieldWidth: 184
-                        // A deck added or taken away is a change to the document.
-                        options: root.edit.revision >= 0
+                        // A deck added or taken away is a change to the document;
+                        // an output is switched on or off without one.
+                        options: root.edit.revision >= 0 && root.show.outputsOn.names
                                  ? root.edit.slides.deckOutputs().map(name => ({ value: name, label: name })) : []
                         value: root.edit.output
                         onPicked: function (v) {
