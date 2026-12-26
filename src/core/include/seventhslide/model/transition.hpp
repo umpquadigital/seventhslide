@@ -107,8 +107,7 @@ struct TransitionBlend {
 [[nodiscard]] TransitionBlend still_blend_at(TransitionType type, double progress) noexcept;
 
 /// Stored as ``{type, duration_ms}``, and ``easing`` and ``direction`` when
-/// they are not the defaults, so what was stored before reads and writes
-/// back the same.
+/// they are not the defaults.
 void to_json(nlohmann::json& j, const Transition& spec);
 void from_json(const nlohmann::json& j, Transition& spec);
 
