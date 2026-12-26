@@ -67,6 +67,7 @@ using seventhslide::test::made_row;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
+using seventhslide::test::visible_qml_items_of;
 
 namespace {
 
@@ -2497,16 +2498,7 @@ TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-edit
         call(menu, "openAt");
         QTest::qWait(0);
         REQUIRE(menu->property("visible").toBool());
-        QObject* item = nullptr;
-        for (QObject* child : control->findChildren<QObject*>()) {
-            if (QString::fromLatin1(child->metaObject()->className()).startsWith(
-                    QStringLiteral("MenuItemRow_QMLTYPE_"))) {
-                item = child;
-                break;
-            }
-        }
-        REQUIRE(item != nullptr);
-        REQUIRE(QMetaObject::invokeMethod(item, "triggered"));
+        REQUIRE(QMetaObject::invokeMethod(need_qml_object(control, "MenuItemRow"), "triggered"));
         QTest::qWait(0);
         CHECK_FALSE(menu->property("visible").toBool());
     }
@@ -3581,26 +3573,11 @@ TEST_CASE("The stage puts a box's words at its vertical alignment", "[ui][slide-
     const auto box = w.add_text(QStringLiteral("One line"));
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 200, 100, 1200, 800)).isEmpty());
     auto* quick = w.exposed();
-    // Every item under ``root`` in the scene (delegates have no QObject parent).
-    const auto items_under = [](QQuickItem* root) {
-        QList<QQuickItem*> out;
-        QList<QQuickItem*> todo{root};
-        while (!todo.isEmpty()) {
-            QQuickItem* item = todo.takeLast();
-            out.push_back(item);
-            todo.append(item->childItems());
-        }
-        return out;
-    };
     // Where the drawn words start, as a share of the box's height: the first
     // row of the box with a light pixel in it (the slide is black).
     const auto first_line_at = [&] {
         QTest::qWait(50);
-        for (auto* item : items_under(quick->contentItem())) {
-            if (!QByteArray(item->metaObject()->className()).startsWith("StageBox_QMLTYPE_")
-                || !item->isVisible()) {
-                continue;
-            }
+        for (const auto* item : visible_qml_items_of(quick->contentItem(), "StageBox")) {
             const QImage shot = quick->grabWindow();
             const qreal dpr = shot.devicePixelRatio();
             const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
