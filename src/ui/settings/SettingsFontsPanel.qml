@@ -290,7 +290,6 @@ Item {
                                 delegate: PickRow {
                                     id: useRow
                                     required property var modelData
-                                    width: parent.width
                                     iconSource: Icons.url(panel.useIcon(useRow.modelData), Style.textSoft)
                                     title: String(useRow.modelData.name).length > 0
                                            ? String(useRow.modelData.name) : qsTr("Untitled")

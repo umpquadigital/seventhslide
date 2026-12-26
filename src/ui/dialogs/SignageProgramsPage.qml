@@ -278,7 +278,6 @@ ColumnLayout {
                 delegate: TableRow {
                     id: row
                     required property var modelData
-                    width: programList.width - programList.leftMargin - programList.rightMargin
                     selected: page.selectedId === row.modelData.id
                     live: page.session.openProgramId === row.modelData.id
                     onClicked: page.selectedId = row.modelData.id

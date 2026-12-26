@@ -17,7 +17,7 @@ import "../js/ListKeys.js" as ListKeys
 //
 // With no rows it says ``emptyTitle``, and ``emptyHint`` under it, in their place.
 //
-//   WellPane { WellList { id: list; model: rows; delegate: PickRow { width: list.width - list.leftMargin - list.rightMargin } } }
+//   WellPane { WellList { model: rows; delegate: PickRow {} } }
 ListView {
     id: list
 
