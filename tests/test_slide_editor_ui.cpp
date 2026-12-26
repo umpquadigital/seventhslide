@@ -2571,7 +2571,6 @@ TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slid
     QObject* rows = w.edit()->slides()->list();
     auto* pane = w.item("slideSorter");
     QQuickItem* sorter = seventhslide::test::list_view_of(pane, rows);
-    REQUIRE(sorter != nullptr);
     const int count = sorter->property("count").toInt();
     REQUIRE(count > 100);
     REQUIRE(QMetaObject::invokeMethod(sorter, "positionViewAtEnd"));
@@ -2617,7 +2616,6 @@ TEST_CASE("The sorter stays where it is scrolled, and knows the nearest cue", "[
         quick = w.exposed();
         pane = w.item("slideSorter");
         sorter = seventhslide::test::list_view_of(pane, w.edit()->slides()->list());
-        REQUIRE(sorter != nullptr);
     };
     const auto show_row = [&](int row) {
         seventhslide::test::laid_out(quick);

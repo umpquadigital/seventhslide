@@ -968,7 +968,6 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
     QObject* slides = edit->list();
     REQUIRE(slides != nullptr);
     QQuickItem* sorter = list_view_of(dialog, slides);
-    REQUIRE(sorter != nullptr);
     QQuickItem* first = row_of(sorter, 0);
     QQuickItem* last = row_of(sorter, 2);
     // Each shows its number, counted from 1.
@@ -998,7 +997,6 @@ TEST_CASE("The Freeform sorter scrolls a long deck", "[ui][freeform][drag]")
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
     QQuickItem* sorter = list_view_of(editor.window, slides->list());
-    REQUIRE(sorter != nullptr);
     // The scroll bar takes its room a moment after the rows are laid out, and
     // the rows are lower for it.
     REQUIRE(wait_until([&] {

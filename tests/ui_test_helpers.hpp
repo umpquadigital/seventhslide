@@ -249,8 +249,8 @@ inline QQuickItem* visible_button_under(QQuickItem* root, const QString& name)
 }
 
 /// The visible view (ListView, GridView or Repeater) under ``root`` that
-/// shows ``model``.
-inline QQuickItem* list_view_of(QObject* root, const QObject* model)
+/// shows ``model``; null when none does.
+inline QQuickItem* shown_view_of(QObject* root, const QObject* model)
 {
     for (QQuickItem* item : root->findChildren<QQuickItem*>()) {
         const bool view = item->inherits("QQuickItemView") || item->inherits("QQuickRepeater");
@@ -259,6 +259,17 @@ inline QQuickItem* list_view_of(QObject* root, const QObject* model)
         }
     }
     return nullptr;
+}
+
+/// ``shown_view_of``, for a view that has to be there: the test fails when
+/// there is none.
+inline QQuickItem* list_view_of(QObject* root, const QObject* model,
+                                std::source_location at = std::source_location::current())
+{
+    QQuickItem* view = shown_view_of(root, model);
+    INFO("a view that shows the model, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(view != nullptr);
+    return view;
 }
 
 /// Wait until ``window`` has laid out what changed. A Column, a Row or a

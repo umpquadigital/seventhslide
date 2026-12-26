@@ -210,8 +210,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     facade.refresh_library();
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
-    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.library()->songs());
     auto* w = ui.window();
 
     // Add: the selected songs go to the end of the service.
@@ -295,9 +294,8 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
-    auto* songs = facade.library()->property("songs").value<QAbstractItemModel*>();
+    auto* songs = facade.library()->songs();
     QQuickItem* list = list_view_of(panel, songs);
-    REQUIRE(list != nullptr);
     auto* w = ui.window();
     const int songs_before = songs->rowCount();
 
@@ -364,9 +362,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     REQUIRE(wait_until([&] { return qobject_cast<QQuickItem*>(browser)->hasActiveFocus(); }, 5000));
 
     // In a media tab Return goes into a folder and Backspace back up.
-    QQuickItem* files =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(files != nullptr);
+    QQuickItem* files = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     click(w, centre_of(row_of(files, 0)));
     REQUIRE(browser->property("selectedFolderId").toLongLong() == folder);
     QTest::keyClick(w, Qt::Key_Return);
@@ -402,7 +398,6 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
     QObject* column = ui.find_component("ServicePanel");
     laid_out(ui.window());
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
-    REQUIRE(list != nullptr);
     auto* w = ui.window();
     const int before = rundown_titles(facade).size();
 
@@ -417,8 +412,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
 
     // Insert there adds what the library has selected.
     QObject* panel = ui.open_library_tab(0);
-    QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(songs != nullptr);
+    QQuickItem* songs = list_view_of(panel, facade.library()->songs());
     click(w, centre_of(row_of(songs, 3)));
     click(w, centre_of(row_of(list, 2)));
     QTest::keyClick(w, Qt::Key_Insert);
@@ -567,8 +561,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
 
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
-    QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(songs != nullptr);
+    QQuickItem* songs = list_view_of(panel, facade.library()->songs());
     REQUIRE(visible_text_under(row_of(songs, 0), QStringLiteral("John Newton")) != nullptr);
     CHECK(row_of(songs, 0)->height() == 44);
     CHECK(row_of(songs, 1)->height() == 32);
@@ -604,9 +597,7 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     CHECK(in_rundown.toString() == glyph);
 
     ui.open_library_tab(2);
-    QQuickItem* list =
-        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
     REQUIRE(list->property("count").toInt() == 3);
     CHECK(row_of(list, 0)->height() == 32);
     CHECK(row_of(list, 1)->height() == 32);
@@ -627,9 +618,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
-    QQuickItem* list =
-        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
     auto* w = ui.window();
 
     // Two runs of verses: two passages, and no single passage to convert.
@@ -725,9 +714,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
 
     // The wheel over the one book moves nothing, and goes no further than
     // the popup: not to the verses under it.
-    QQuickItem* verses =
-        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
-    REQUIRE(verses != nullptr);
+    QQuickItem* verses = list_view_of(panel, facade.bibles()->bibleVerses());
     auto* w = ui.window();
     const QPointF over = body->mapToScene(QPointF(body->width() / 2, body->height() / 2));
     REQUIRE(verses->contains(verses->mapFromScene(over)));
@@ -852,9 +839,7 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     REQUIRE(search != nullptr);
     const auto shown = [&] { return popup->property("visible").toBool(); };
     const auto typed = [&] { return search->property("text").toString(); };
-    QQuickItem* verses =
-        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
-    REQUIRE(verses != nullptr);
+    QQuickItem* verses = list_view_of(panel, facade.bibles()->bibleVerses());
 
     // Opened while a verse has the keyboard, then the field pressed: it is the
     // field's from there on, not the verse's again.
@@ -1093,9 +1078,7 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
-    QQuickItem* list =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     auto* w = ui.window();
 
     click(w, centre_of(row_of(list, 0)));
@@ -1177,9 +1160,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
-    QQuickItem* list =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     auto* w = ui.window();
     QQuickItem* convert = visible_button_under(w->contentItem(), QStringLiteral("convertButton"));
     REQUIRE(convert != nullptr);
@@ -1284,9 +1265,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
-    QQuickItem* list =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     click(ui.window(), centre_of(row_of(list, 2)));
     const auto picked = browser->property("selectedFilename").toString();
     REQUIRE_FALSE(picked.isEmpty());
@@ -1338,9 +1317,7 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     QObject* browser = browser_of(panel, "isAudio");
     REQUIRE(active_tab(panel) == browser);
     CHECK(browser->property("title").toString() == QStringLiteral("Audio"));
-    QQuickItem* list =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Audio));
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Audio));
     auto* w = ui.window();
 
     click(w, centre_of(row_of(list, 0)));
@@ -1493,8 +1470,7 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(1);
-    auto* model = facade.freeformLibrary()->property("browser").value<QAbstractItemModel*>();
-    REQUIRE(model != nullptr);
+    auto* model = facade.freeformLibrary()->browser();
     REQUIRE(model->rowCount() == 0);
 
     // New: an untitled item, open in the editor.
@@ -1505,7 +1481,6 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     laid_out(ui.window());
 
     QQuickItem* list = list_view_of(browser_of(panel, "isFreeform"), model);
-    REQUIRE(list != nullptr);
     click(ui.window(), centre_of(row_of(list, 0)));
     REQUIRE(panel->property("canDuplicate").toBool());
     call(active_tab(panel), "duplicateSelected");
@@ -1630,8 +1605,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     CHECK(mapping[0].toString().toStdString() == ids[0]);
     CHECK(window->property("acceptEnabled").toBool());
 
-    auto* model = facade.freeformLibrary()->property("browser").value<QAbstractItemModel*>();
-    REQUIRE(model != nullptr);
+    auto* model = facade.freeformLibrary()->browser();
     const int before = model->rowCount();
     // Enter in the folder field imports, as Import does.
     auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
@@ -1778,9 +1752,8 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
         REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, idx)));
         QTest::qWait(10);
     };
-    auto* songs = facade.library()->property("songs").value<QAbstractItemModel*>();
+    auto* songs = facade.library()->songs();
     auto* images = facade.media()->browser(seventhslide::db::MediaKind::Image);
-    REQUIRE(songs != nullptr);
     REQUIRE(images != nullptr);
     const int all_songs = songs->rowCount();
     const int all_images = images->rowCount();
@@ -2904,8 +2877,7 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
     QObject* tab = need_qml_object(panel, "SongsTab");
-    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.library()->songs());
     REQUIRE(list->property("count").toInt() == 0);
 
     for (const auto& text : {QStringLiteral("No songs yet"), QStringLiteral("Use + to write or import one.")}) {
@@ -3203,8 +3175,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     ui.open_library_tab(0);
     QObject* songs = active_tab(panel);
     CHECK_FALSE(songs->property("canExport").toBool());
-    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.library()->songs());
     click(w, centre_of(row_of(list, 0)));
     REQUIRE(songs->property("canExport").toBool());
     REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("images"))));

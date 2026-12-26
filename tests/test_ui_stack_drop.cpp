@@ -111,18 +111,14 @@ bool marked(SessionFacade& facade, int row)
 QQuickItem* song_list(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.open_library_tab(0);
-    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(list != nullptr);
-    return list;
+    return list_view_of(panel, facade.library()->songs());
 }
 
 /// The rundown's list.
 QQuickItem* rundown(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.find_component("ServicePanel");
-    QQuickItem* list = list_view_of(panel, facade.library_show().rundown()->items());
-    REQUIRE(list != nullptr);
-    return list;
+    return list_view_of(panel, facade.library_show().rundown()->items());
 }
 
 /// Both stacks hold a song, so both have a tab: Bravo on the main stack,
@@ -291,9 +287,7 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
-    QQuickItem* list =
-        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list->property("count").toInt() == 4);
     auto* w = ui.window();
 
