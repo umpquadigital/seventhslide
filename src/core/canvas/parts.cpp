@@ -1,7 +1,5 @@
 #include "seventhslide/canvas/parts.hpp"
 
-#include "named.hpp"
-
 #include "seventhslide/json/read.hpp"
 
 #include <algorithm>
@@ -89,7 +87,7 @@ void to_json(nlohmann::json& j, const Gradient& v)
 void from_json(const nlohmann::json& j, Gradient& v)
 {
     const Gradient d;
-    v.kind = enum_or(j, "kind", d.kind);
+    v.kind = from_string<GradientKind>(str_or(j, "kind"));
     v.angle = num_or(j, "angle", d.angle);
     v.center_x = k_share_range.clamp(num_or(j, "center_x", d.center_x));
     v.center_y = k_share_range.clamp(num_or(j, "center_y", d.center_y));
@@ -216,7 +214,7 @@ void to_json(nlohmann::json& j, const Paragraph& v)
 void from_json(const nlohmann::json& j, Paragraph& v)
 {
     const Paragraph d;
-    v.bullets = enum_or(j, "bullets", d.bullets);
+    v.bullets = from_string<Bullets>(str_or(j, "bullets"));
     v.space_before = within_reach(num_or(j, "space_before", d.space_before));
     v.space_after = within_reach(num_or(j, "space_after", d.space_after));
     v.indent = within_reach(num_or(j, "indent", d.indent), -k_max_reach);
@@ -256,7 +254,7 @@ void from_json(const nlohmann::json& j, Picture& v)
     const Picture d;
     v = {};
     json::read_object(j, "crop", v.crop);
-    v.recolor = enum_or(j, "recolor", d.recolor);
+    v.recolor = from_string<Recolor>(str_or(j, "recolor"));
     v.tint = str_or(j, "tint");
     v.transparency = k_share_range.clamp(num_or(j, "transparency", d.transparency));
 }
@@ -274,7 +272,7 @@ void to_json(nlohmann::json& j, const Video& v)
 void from_json(const nlohmann::json& j, Video& v)
 {
     const Video d;
-    v.start = enum_or(j, "start", d.start);
+    v.start = from_string<VideoStart>(str_or(j, "start"));
     v.loop = bool_or(j, "loop", d.loop);
     v.mute = bool_or(j, "mute", d.mute);
     v.poster = str_or(j, "poster");
@@ -371,8 +369,8 @@ void from_json(const nlohmann::json& j, Animation& v)
         return;
     }
     v.order = int_or(j, "order", 0);
-    v.effect = enum_or(j, "effect", v.effect);
-    v.trigger = enum_or(j, "trigger", v.trigger);
+    v.effect = from_string<AnimationEffect>(str_or(j, "effect"));
+    v.trigger = from_string<AnimationTrigger>(str_or(j, "trigger"));
     v.duration_ms = std::clamp(int_or(j, "duration_ms", v.duration_ms), 0, k_max_animation_ms);
     v.delay_ms = std::clamp(int_or(j, "delay_ms", 0), 0, k_max_animation_ms);
     v.direction = model::transition_direction_from_string(str_or(j, "direction", "left"));
