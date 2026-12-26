@@ -152,9 +152,9 @@ and FFmpeg to `CMAKE_PREFIX_PATH`.
   timeouts CI uses. No test preset but `linux-ci-worlds` runs the seeded
   worlds of computers syncing and the store-fault test (label `sync_world`);
   that one runs them alone, on a `linux-ci` build.
-- `linux-asan`: the core, media, remote and sync tests, the remote's app side
-  and the window with sync on, under AddressSanitizer and UBSan (with
-  `float-cast-overflow`), in `build-asan`.
+- `linux-asan`: the core, media, remote, sync and DeckLink driver tests, the
+  remote's app side and the window with sync on, under AddressSanitizer and
+  UBSan (with `float-cast-overflow`), in `build-asan`.
 - `ubuntu-26.04-deb`, `ubuntu-24.04-deb`, `fedora-rpm`, `macos-dmg`,
   `windows-exe`: release packages, in `build-package`. All but `windows-exe`
   need Qt WebEngine.
