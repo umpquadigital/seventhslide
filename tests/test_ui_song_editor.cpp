@@ -109,15 +109,18 @@ QString picked_chip(const QObject& state)
     return at >= 0 && at < order.size() ? order.at(at) : QString();
 }
 
-/// The repeater that makes the title order's ``chips``.
-QQuickItem* chip_repeater(const QQuickItem& chips)
+/// The repeater that makes the chips of song editor ``dialog``'s play order.
+QQuickItem* chip_repeater(QObject* dialog)
 {
+    auto* chips = need_qml_object(dialog, "SongTitleOrder")->property("chips").value<QQuickItem*>();
+    REQUIRE(chips != nullptr);
     QQuickItem* repeater = nullptr;
-    for (QQuickItem* child : chips.childItems()) {
+    for (QQuickItem* child : chips->childItems()) {
         if (child->inherits("QQuickRepeater")) {
             repeater = child;
         }
     }
+    REQUIRE(repeater != nullptr);
     return repeater;
 }
 
@@ -829,11 +832,8 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     QObject* panel = need_qml_object(dialog, "SongLyricsPanel");
-    QObject* title_order = need_qml_object(dialog, "SongTitleOrder");
-    auto* chips = title_order->property("chips").value<QQuickItem*>();
-    REQUIRE(chips != nullptr);
-    QQuickItem* repeater = chip_repeater(*chips);
-    REQUIRE(repeater != nullptr);
+    QQuickItem* repeater = chip_repeater(dialog);
+    QQuickItem* chips = repeater->parentItem();
     QTest::qWait(20);
     const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
     const auto prop = [&](const char* name) { return state->property(name).toInt(); };
@@ -898,11 +898,7 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* title_order = need_qml_object(dialog, "SongTitleOrder");
-    auto* chips = title_order->property("chips").value<QQuickItem*>();
-    REQUIRE(chips != nullptr);
-    QQuickItem* repeater = chip_repeater(*chips);
-    REQUIRE(repeater != nullptr);
+    QQuickItem* repeater = chip_repeater(dialog);
     QTest::qWait(20);
     REQUIRE(state->property("orderChips").toStringList().join(u' ')
             == QStringLiteral("V1 C1 V1 T1 C1"));
@@ -1298,8 +1294,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
-        state->property("authorModel").value<QObject*>());
+    auto* authors = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
     REQUIRE(authors != nullptr);
     const auto types_at = [&](int row) {
         QStringList out;
@@ -1377,10 +1372,8 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
-        state->property("authorModel").value<QObject*>());
-    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
-        state->property("songbookModel").value<QObject*>());
+    auto* authors = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
+    auto* books = state->property("songbookModel").value<seventhslide::app::SongbookListModel*>();
     REQUIRE(authors != nullptr);
     REQUIRE(books != nullptr);
     QQuickItem* author_view = seventhslide::test::list_view_of(dialog, authors);
@@ -1439,12 +1432,10 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
-        state->property("songbookModel").value<QObject*>());
+    auto* books = state->property("songbookModel").value<seventhslide::app::SongbookListModel*>();
     REQUIRE(books != nullptr);
     REQUIRE(books->count() == 1);
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) != nullptr);
 
     REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
@@ -1496,8 +1487,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     const auto view = [state] { return state->property("keyView").toMap(); };
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("As the chords are written"))
           != nullptr);
@@ -1623,8 +1613,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
 
     QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
@@ -1676,8 +1665,7 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("The chords suggest D")) != nullptr);
     QQuickItem* use = visible_button_under(root, QStringLiteral("useSuggestedKey"));
     REQUIRE(use != nullptr);
@@ -1715,8 +1703,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(item_id))));
     QObject* state = need_qml_object(dialog, "SongEditState");
     QTest::qWait(20);
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     // As the library played it when it was added; the key is set on a page of
     // its own, not on Lyrics.
     CHECK(state->property("transposeSteps").toInt() == 2);
@@ -1800,10 +1787,8 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
     QObject* panel = need_qml_object(dialog, "SongDetailsPanel");
-    auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
-        state->property("authorModel").value<QObject*>());
-    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
-        state->property("songbookModel").value<QObject*>());
+    auto* authors = state->property("authorModel").value<seventhslide::app::AuthorListModel*>();
+    auto* books = state->property("songbookModel").value<seventhslide::app::SongbookListModel*>();
     REQUIRE(authors != nullptr);
     REQUIRE(books != nullptr);
     const auto author_names = [&] {
@@ -1813,8 +1798,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
         }
         return out;
     };
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
+    QQuickItem* root = ui.window()->contentItem();
     QQuickItem* up = seventhslide::test::visible_button_under(root, QStringLiteral("authorUp"));
     REQUIRE(up != nullptr);
 
