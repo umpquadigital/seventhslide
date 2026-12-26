@@ -2,7 +2,7 @@ import QtQuick
 import SeventhSlide
 
 // The faint shadow round a window or a dialog's card that is stacked over
-// another. The window behind dims only once (ModalScrim), and windows share
+// another. The window behind dims only once (Modals), and windows share
 // one face, so a window opened over another is told from it by this shadow
 // falling across the one below. The window that dimmed the screen needs none:
 // the dim sets it apart, so its shadow stays hidden.

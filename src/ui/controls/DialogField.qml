@@ -173,7 +173,7 @@ Rectangle {
         acceptedButtons: Qt.NoButton
     }
 
-    /// Test seam: tests focus the field without a click.
+    /// The caret into the field, without a click.
     function focusInput() { input.forceActiveFocus() }
     function selectAll() { input.selectAll() }
     function clearFocus() {
