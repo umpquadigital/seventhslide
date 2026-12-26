@@ -1862,7 +1862,7 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
     QTest::qWait(20);
 
     REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-    REQUIRE(QMetaObject::invokeMethod(state, "renameAuthor", Q_ARG(QVariant, 0),
+    REQUIRE(QMetaObject::invokeMethod(state, "finishAuthorName", Q_ARG(QVariant, 0),
                                       Q_ARG(QVariant, QStringLiteral("John Newton"))));
     REQUIRE(QMetaObject::invokeMethod(state, "addThemeChip"));
     QTest::qWait(20);
