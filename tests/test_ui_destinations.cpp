@@ -209,6 +209,22 @@ struct DestinationsTab {
     }
 };
 
+/// The app with a host for its outputs: it lists the monitors, and a
+/// destination added needs it.
+struct HostedFacade {
+    seventhslide::test::TempDir dir;
+    LibrariesFacade facade{dir.path / "data"};
+    seventhslide::render::OutputWindowHost host;
+
+    HostedFacade() { facade.set_output_host(&host); }
+};
+
+/// Its window, with the output editor on its Destinations tab.
+struct HostedDestinations : HostedFacade {
+    OperatorUi ui{facade};
+    DestinationsTab tab{ui};
+};
+
 QVariantMap fake(const char* type)
 {
     return {{QStringLiteral("id"), QStringLiteral("d1")},
@@ -355,16 +371,10 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
     CHECK(ndi->isEnabled() == ndi_here);
 }
 
-TEST_CASE("The New menu and a destination's picker are worked by the mouse and from the keyboard",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "The New menu and a destination's picker are worked by the mouse and from the keyboard",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    // The monitors a picker lists are a host's.
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     tab.show({fake("display")}, QStringLiteral("d1"));
 
     const auto* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
@@ -378,17 +388,10 @@ TEST_CASE("The New menu and a destination's picker are worked by the mouse and f
     ui.check_no_warnings();
 }
 
-TEST_CASE("Each destination setter reports a refusal and reloads or says it was not taken",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "Each destination setter reports a refusal and reloads or says it was not taken",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    // Adding a destination needs a host to put it on.
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
-
     // Every call names a destination the session does not have, so each is
     // refused. A reload swaps the fake list for the session's own.
     struct Row {
@@ -472,16 +475,10 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
     ui.check_no_warnings();
 }
 
-TEST_CASE("A destination's menu lists its kind's targets and picks one",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "A destination's menu lists its kind's targets and picks one",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
-
     call(tab.dests, "addDestination", QStringLiteral("display"));
     const QString id = tab.text("selectedDestId");
     REQUIRE_FALSE(id.isEmpty());
@@ -720,15 +717,10 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
 // The tab is a split: the destinations on the left, the settings of the one
 // selected on the right. One is always selected while there are any; a row's
 // switch turns its destination on or off without moving the selection.
-TEST_CASE("The destinations list selects one to show and switches each on or off",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "The destinations list selects one to show and switches each on or off",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
     const QStringList ids = tab.add_booth_and_stage();
@@ -780,15 +772,10 @@ TEST_CASE("The destinations list selects one to show and switches each on or off
     ui.check_no_warnings();
 }
 
-TEST_CASE("Up and Down over the destinations reorder the one selected",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "Up and Down over the destinations reorder the one selected",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
     const QStringList ids = tab.add_booth_and_stage();
@@ -823,15 +810,10 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
     ui.check_no_warnings();
 }
 
-TEST_CASE("A destination change reloads the list once, and a refusal only when the host changed",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "A destination change reloads the list once, and a refusal only when the host changed",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
     QSignalSpy reloads(tab.dests, SIGNAL(destinationsChanged()));
 
@@ -894,14 +876,10 @@ TEST_CASE("A destination change reloads the list once, and a refusal only when t
 }
 
 // Remove asks first, as deleting a theme does: Cancel keeps the destination.
-TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "Removing a destination asks first",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
     const QStringList ids = tab.add_booth_and_stage();
@@ -935,15 +913,10 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
     ui.check_no_warnings();
 }
 
-TEST_CASE("A destination matches the output or is sent smaller or as sound alone",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "A destination matches the output or is sent smaller or as sound alone",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     auto* w = ui.window();
     QObject* state = need_qml_object(tab.dialog, "OutputEditState");
     // The size General has, saved or not, is the one a destination matches.
@@ -957,7 +930,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     host.replace_destinations(nlohmann::json::array({tab.record("n1", "ndi", silent),
                                                      tab.record("d1", "display", silent),
                                                      tab.record("b1", "bmd", silent)}));
-    const auto stored = [&host](const char* id) {
+    const auto stored = [this](const char* id) {
         const auto* d = host.registry().find(QString::fromLatin1(id));
         REQUIRE(d != nullptr);
         return *d;
@@ -1134,21 +1107,16 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     ui.check_no_warnings();
 }
 
-TEST_CASE("An SRT destination's Stream settings go to its host",
-          "[ui][output-edit][destinations][srt]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "An SRT destination's Stream settings go to its host",
+                 "[ui][output-edit][destinations][srt]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     auto* w = ui.window();
 
     // The host's own SRT destination, off: no stream starts.
     host.replace_destinations(nlohmann::json::array({tab.record("s1", "srt")}));
     tab.select("s1");
-    const auto stored = [&host] { return host.registry().find(QStringLiteral("s1"))->stream; };
+    const auto stored = [this] { return host.registry().find(QStringLiteral("s1"))->stream; };
 
     // The control of type ``type`` on the row labelled ``label``.
     const auto control_of = [&](const char* label, const char* type) {
@@ -1367,15 +1335,10 @@ TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
 // The New menu greys Blackmagic out without a usable driver. With none
 // installed it says to install Desktop Video; with one that is installed but
 // cannot be used (too old, not answering) it gives the driver's own reason.
-TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "The New menu says why an installed Desktop Video cannot be used",
+                 "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     if (call(tab.dests, "destTypeAvailable", QStringLiteral("bmd")).toBool()) {
         SKIP("this machine has a usable Desktop Video");
     }
