@@ -148,9 +148,9 @@ public:
     /// short timer, so callers may mark freely.
     void mark_dirty(Section s);
     void mark_all_dirty();
-    /// Send any pending patch immediately, and the events raised since the
-    /// last. Used so a line-cursor move reaches the remote before a long
-    /// ``present_frames`` blocks the event loop.
+    /// Send any pending patch and events now, not when the timer is up: a
+    /// line-cursor move sent as it happens reaches the remote before the
+    /// outputs are painted.
     void flush_now();
 
     /// Whether a client listens for ``event``.
