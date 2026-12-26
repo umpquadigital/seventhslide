@@ -1117,7 +1117,7 @@ std::vector<Scene> main_window_scenes()
                      call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(),
                           "set", QVariantList{id}, id, id);
                  }});
-    // The open service's own menu, at the end of the service picker.
+    // The services' menu, at the end of the open service's name.
     s.push_back({"main_service_menu", [](F&, OperatorUi& ui, const L&) {
                      Shooter::settle(*ui.window());
                      QObject* button = ui.window()->findChild<QObject*>(QStringLiteral("serviceMenuButton"));

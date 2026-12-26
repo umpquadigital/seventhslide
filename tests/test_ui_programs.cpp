@@ -167,6 +167,22 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     REQUIRE(facade.shown_show().stacks()->removeStack(side).isEmpty());
     QTest::qWait(20);
 
+    // The menu beside its name has Configure programs, and nothing of a service's.
+    auto* name_menu = visible_named(content, "serviceMenuButton");
+    REQUIRE(name_menu != nullptr);
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(name_menu));
+    const auto menu_row = [&](const char* text) {
+        return seventhslide::test::visible_text_under(content, QString::fromUtf8(text));
+    };
+    REQUIRE(seventhslide::test::wait_until([&] { return menu_row("Configure programs") != nullptr; }, 5000));
+    CHECK(menu_row("Edit service") == nullptr);
+    CHECK(menu_row("Close service") == nullptr);
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(menu_row("Configure programs")));
+    CHECK(window->property("open").toBool());
+    CHECK(window->property("page") == QStringLiteral("signage"));
+    call(window, "close");
+    REQUIRE(seventhslide::test::wait_until([&] { return !window->property("open").toBool(); }, 5000));
+
     // The Output window: a program's outputs are previewed here only, and
     // have no Destinations page; the library's have.
     QObject* output = ui.find_component("OutputEditDialog");
