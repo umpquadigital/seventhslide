@@ -18,7 +18,6 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_listing.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>

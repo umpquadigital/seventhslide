@@ -10,8 +10,6 @@
 // rows and LiveController plays them.
 
 #include "folder_library.hpp"
-#include "library_models.hpp"
-#include "qml_ids.hpp"
 #include "web_thumbs.hpp"
 
 #include <seventhslide/db/database.hpp>

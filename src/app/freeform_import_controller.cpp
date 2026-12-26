@@ -19,7 +19,7 @@
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/model/audio_fades.hpp>
-#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/util/strings.hpp>

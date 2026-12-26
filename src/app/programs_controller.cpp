@@ -3,7 +3,6 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
-#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/theme/theme_kind.hpp>

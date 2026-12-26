@@ -11,7 +11,6 @@
 #include "preview_job.hpp"
 #include "preview_resources.hpp"
 
-#include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>

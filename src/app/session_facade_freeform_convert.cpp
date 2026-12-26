@@ -13,7 +13,6 @@
 #include "refusals.hpp"
 #include "freeform_library_controller.hpp"
 #include "font_controller.hpp"
-#include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "qml_ids.hpp"
 

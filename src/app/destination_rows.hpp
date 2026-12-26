@@ -25,7 +25,6 @@ struct DeviceInfo;
 namespace seventhslide::render {
 class DestinationRegistry;
 class OutputWindowHost;
-struct Destination;
 }
 
 namespace seventhslide::app {

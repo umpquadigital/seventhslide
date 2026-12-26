@@ -9,7 +9,6 @@
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/search_text.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/ndi_receive.hpp>

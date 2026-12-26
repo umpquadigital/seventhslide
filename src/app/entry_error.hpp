@@ -56,7 +56,6 @@
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/util/error_text.hpp"
 
-#include <QObject>
 #include <QString>
 
 #include <QtGlobal>

@@ -18,7 +18,6 @@
 #include <QVariantMap>
 
 #include <exception>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>

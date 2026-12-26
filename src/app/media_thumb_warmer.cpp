@@ -8,7 +8,6 @@
 #include <QMetaObject>
 
 #include <algorithm>
-#include <filesystem>
 #include <utility>
 
 namespace seventhslide::app {
