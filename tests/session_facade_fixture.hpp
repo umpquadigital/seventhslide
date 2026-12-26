@@ -84,6 +84,7 @@ namespace seventhslide::test::facade {
 
 using seventhslide::test::chip_pack;
 using seventhslide::test::element_text;
+using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 using seventhslide::test::newest_freeform;
@@ -160,12 +161,6 @@ inline QString add_text(SessionFacade& facade, const QString& text)
     }
     return objects->setText(objects->selection().value(QStringLiteral("id")).toString(), text, false,
                             false, false);
-}
-
-/// The id of ``facade``'s first output (a new library's Main has a fresh one).
-inline QString first_output_id(const SessionFacade& facade)
-{
-    return QString::fromStdString(facade.library_show().session().outputs().front().id);
 }
 
 /// Save ``fields`` in the settings of the output called ``output``.

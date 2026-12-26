@@ -120,6 +120,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::first_output_id;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 
@@ -625,12 +626,6 @@ DestinationsTab open_destinations(OperatorUi& ui)
         state_of(ui, "OutputEditDialog", "OutputEditState")->property("destState").value<QObject*>();
     REQUIRE(dests != nullptr);
     return {dialog, dests};
-}
-
-/// The id of the first output.
-QString first_output_id(SessionFacade& facade)
-{
-    return QString::fromStdString(facade.library_show().session().outputs().front().id);
 }
 
 /// The id of a destination of kind ``type`` added to the first output.
@@ -3621,7 +3616,7 @@ void hover_divider(OperatorUi& ui, const QString& title)
     const auto row = std::ranges::find_if(items, [&title](const QQuickItem* item) {
         return item->property("isDivider").toBool() && item->property("title").toString() == title;
     });
-    REQUIRE(row != items.end());
+    REQUIRE((row != items.end()));
     const QPointF at = (*row)->mapToScene(QPointF((*row)->width() * 0.6, (*row)->height() / 2));
     // From elsewhere, or a scene after one with the pointer here sees no move.
     QTest::mouseMove(ui.window(), QPoint(ui.window()->width() / 2, ui.window()->height() - 4));
