@@ -974,10 +974,7 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     CHECK_FALSE(row().value(QStringLiteral("missing")).toBool());
 
     // Late, and on one channel: it plays again so.
-    seventhslide::audio::SoundLayout late;
-    late.first_channel = 1;
-    late.channels = 1;
-    late.delay_ms = 40;
+    const seventhslide::audio::SoundLayout late{.first_channel = 1, .channels = 1, .delay_ms = 40};
     REQUIRE(host.set_destination_sound_layout(a, late));
     CHECK(sound.find(a).sound == late);
     CHECK(sound.playing(a));
@@ -1069,9 +1066,7 @@ TEST_CASE("A display's sound comes back with its window when its screen does, as
     REQUIRE(screen != nullptr);
     const QString d = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE(host.set_destination_audio_device(d, sound.device));
-    seventhslide::audio::SoundLayout layout;
-    layout.mono = true;
-    layout.delay_ms = 120;
+    const seventhslide::audio::SoundLayout layout{.mono = true, .delay_ms = 120};
     REQUIRE(host.set_destination_sound_layout(d, layout));
     REQUIRE(host.set_destination_enabled(d, true));
     REQUIRE(sound.playing(d));
