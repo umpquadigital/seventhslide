@@ -146,8 +146,8 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(at.has_value());
     REQUIRE_FALSE(at->objects.empty());
     REQUIRE(seventhslide::model::plain_text(at->objects[0].text->lines[0]) == "Main only — slot 3");
-    CHECK_FALSE(facade.library_show().outputPreviews()
-                    ->render_output_preview(QString::fromStdString(out), QSize(160, 90), 2)
+    CHECK_FALSE(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+                                   QString::fromStdString(out), QSize(160, 90), 2))
                     .isNull());
 
     // A Preview's slide says so in its address, and is drawn from the
@@ -159,9 +159,8 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     const auto cued = facade.library_show().outputPreviews()->slideThumbUrl(&preview, 2);
     CHECK(cued.contains(QStringLiteral("slide=2")));
     CHECK(cued.contains(QStringLiteral("side=preview")));
-    CHECK(facade.library_show().outputPreviews()
-              ->render_output_preview(QString::fromStdString(out), QSize(160, 90), 2,
-                                      StackSide::Preview)
+    CHECK(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+                             QString::fromStdString(out), QSize(160, 90), 2, StackSide::Preview))
               .isNull());
 }
 

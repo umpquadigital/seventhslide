@@ -1508,9 +1508,9 @@ TEST_CASE("bench: previews", "[.bench]")
                (void)finish_preview(facade.library_show().themes()->prepare_preview(
                    QStringLiteral("theme/Main/song/") + first, tile));
            }));
-    REQUIRE_FALSE(facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile).isNull());
+    REQUIRE_FALSE(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(QStringLiteral("out-Main"), tile)).isNull());
     report("output preview (live slide)", ms_per_call(200, [&] {
-               (void)facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile);
+               (void)finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(QStringLiteral("out-Main"), tile));
            }));
 }
 

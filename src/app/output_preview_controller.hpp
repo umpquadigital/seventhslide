@@ -65,14 +65,8 @@ public:
 
     /// Thumbnail for ``image://outputpreview/...``: what the output shows now
     /// (``slide_index`` < 0), or slide ``slide_index`` of the focused stack's
-    /// ``side``.
-    [[nodiscard]] QImage render_output_preview(
-        const QString& output_id,
-        const QSize& size,
-        int slide_index = -1,
-        session::StackSide side = session::StackSide::Program) const;
-    /// ``render_output_preview``, prepared here and painted by whoever
-    /// finishes it (see preview_job.hpp). GUI thread.
+    /// ``side``. Prepared here, on the GUI thread, and painted by whoever
+    /// finishes it (see preview_job.hpp).
     [[nodiscard]] PreviewJob prepare_output_preview(
         const QString& output_id,
         const QSize& size,

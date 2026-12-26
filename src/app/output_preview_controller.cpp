@@ -77,14 +77,6 @@ QString OutputPreviewController::slideThumbUrl(SideView* view,
              QString::fromUtf8(QUrl::toPercentEncoding(show_id_)));
 }
 
-QImage OutputPreviewController::render_output_preview(const QString& output_id,
-                                                      const QSize& size,
-                                                      int slide_index,
-                                                      session::StackSide side) const
-{
-    return finish_preview(prepare_output_preview(output_id, size, slide_index, side));
-}
-
 PreviewJob OutputPreviewController::prepare_output_preview(const QString& output_id,
                                                            const QSize& size,
                                                            int slide_index,

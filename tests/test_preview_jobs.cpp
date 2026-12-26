@@ -76,7 +76,8 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
     SECTION("an output preview")
     {
         const QString out = first_output_id(facade);
-        const QImage here = facade.library_show().outputPreviews()->render_output_preview(out, size);
+        const QImage here =
+            finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(out, size));
         REQUIRE(here.size() == size);
         const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
         REQUIRE(job.still.has_value());  // the paint is left to the worker
@@ -181,7 +182,8 @@ TEST_CASE("A live library image paints off the GUI thread as it does on it", "[a
     const QImage there = finish_elsewhere(job);
     REQUIRE_FALSE(there.isNull());
     CHECK(QColor(there.pixel(size.width() / 2, size.height() / 2)).green() > 150);
-    CHECK(there == facade.library_show().outputPreviews()->render_output_preview(out, size));
+    CHECK(there
+          == finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(out, size)));
 }
 
 // A theme preview still painting when the theme library changes must not come

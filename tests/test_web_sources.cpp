@@ -80,7 +80,8 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
 
     // The output's preview and the controller show the page's picture.
     const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
+    CHECK(centre(finish_preview(
+              facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90))))
           == QColor(Qt::red));
     CHECK(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().program()->webSource()).size()
           == QSize(1280, 720));
@@ -96,7 +97,8 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     CHECK(renderers.last()->reloads_ == 1);
     CHECK(pictures.count() == 1);
     CHECK(well.shown() == QColor(Qt::green));
-    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
+    CHECK(centre(finish_preview(
+              facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90))))
           == QColor(Qt::green));
 
     // Something else live on that stack stops the page.
