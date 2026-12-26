@@ -125,8 +125,9 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
 bool delete_record(Database& db, std::string_view table, std::string_view key);
 
 /// The records of a library, read and written with each statement prepared
-/// once, however many they are. Its statements belong to ``db``: one is kept no
-/// longer than the library stays open. The functions above are for one record.
+/// once, however many they are. Nothing else adds or deletes an output while it
+/// lives. Its statements belong to ``db``: one is kept no longer than the
+/// library stays open. The functions above are for one record.
 class RecordRows {
 public:
     explicit RecordRows(Database& db) : uids_(db) {}
@@ -156,13 +157,20 @@ public:
     bool remove(std::string_view table, std::string_view key);
 
 private:
+    /// The rows that hold each id, for a table whose id is in its JSON: a
+    /// record is the first of them.
+    using JsonIds = std::map<std::string, std::set<std::int64_t>, std::less<>>;
+
     QSqlQuery& statement(const QString& sql, std::string_view context);
+    /// Those of ``t``, read once.
+    JsonIds& json_ids(const SyncTable& t);
     std::optional<std::int64_t> find(std::string_view table, std::string_view key);
     void write_part(const SyncPart& part, std::int64_t owner, const nlohmann::json& value);
 
     RecordUids uids_;
     std::map<QString, QSqlQuery> statements_;
     std::map<std::string, nlohmann::json, std::less<>> defaults_;
+    std::map<std::string, JsonIds, std::less<>> json_ids_;
 };
 
 /// The keys of the records ``table``'s record ``key``, holding ``document``

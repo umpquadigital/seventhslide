@@ -41,6 +41,17 @@ TEST_CASE("Folder changes report a folder that does not exist", "[db][folders]")
     REQUIRE_FALSE(tree.get(real)->parent_id);
 }
 
+TEST_CASE("A folder is deleted however deep the folders in it go", "[db][folders]")
+{
+    Database db = memory_library();
+    db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500) "
+            "INSERT INTO web_folders (id, name, parent_id) SELECT i, 'Folder', nullif(i - 1, 0) FROM n");
+    db.exec("INSERT INTO web_folders (id, name) VALUES (2000, 'Beside')");
+    FolderTree tree(db, "web_folders");
+    REQUIRE(tree.remove(2));
+    CHECK(db.query_int("SELECT group_concat(id) = '1,2000' FROM web_folders", 0) == 1);
+}
+
 TEST_CASE("Reordering folders touches only that parent's children", "[db][folders]")
 {
     Database db = memory_library();

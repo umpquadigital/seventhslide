@@ -1,5 +1,6 @@
 #include "seventhslide/db/sync_records.hpp"
 
+#include "seventhslide/db/folder_tree.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/sync_tables.hpp"
@@ -370,6 +371,21 @@ QSqlQuery& RecordRows::statement(const QString& sql, std::string_view context)
     return statements_.emplace(sql, prepare(uids_.db(), sql, context)).first->second;
 }
 
+RecordRows::JsonIds& RecordRows::json_ids(const SyncTable& t)
+{
+    if (const auto it = json_ids_.find(t.table); it != json_ids_.end()) {
+        return it->second;
+    }
+    JsonIds out;
+    auto q = exec(uids_.db(),
+                  QStringLiteral("SELECT rowid, %1 FROM %2").arg(sql_name(json_member(t.key).first), sql_name(t.table)),
+                  {}, "find the records of a table");
+    while (q.next()) {
+        out[json_id(t, q.value(1).toString())].insert(q.value(0).toLongLong());
+    }
+    return json_ids_.emplace(std::string(t.table), std::move(out)).first->second;
+}
+
 std::optional<std::int64_t> RecordRows::find(std::string_view table, std::string_view key)
 {
     const auto& t = record_table(table);
@@ -377,18 +393,9 @@ std::optional<std::int64_t> RecordRows::find(std::string_view table, std::string
         return uids_.id_of(table, key);
     }
     if (t.as == SyncAs::JsonId) {
-        auto& q = statement(QStringLiteral("SELECT rowid, %1 FROM %2 ORDER BY rowid")
-                                .arg(sql_name(json_member(t.key).first), sql_name(table)),
-                            "find a record");
-        exec(q, {}, "find a record");
-        std::optional<std::int64_t> out;
-        while (!out && q.next()) {
-            if (json_id(t, q.value(1).toString()) == key) {
-                out = q.value(0).toLongLong();
-            }
-        }
-        q.finish();
-        return out;
+        const auto& ids = json_ids(t);
+        const auto it = ids.find(key);
+        return it != ids.end() ? std::optional(*it->second.begin()) : std::nullopt;
     }
     const auto values = key_values(uids_, t, key);
     if (!values) {
@@ -651,6 +658,9 @@ RecordWrite RecordRows::write(std::string_view table, std::string_view key, cons
         }
         exec(q, {}, "add a record");
         owner = q.lastInsertId().toLongLong();
+        if (t.as == SyncAs::JsonId && document.contains(json_member(t.key).first)) {
+            json_ids(t)[std::string(key)].insert(owner);
+        }
     }
     for (const auto& part : parts) {
         if (const auto it = document.find(part.table); it != document.end()) {
@@ -668,8 +678,19 @@ bool RecordRows::remove(std::string_view table, std::string_view key)
     if (!rowid) {
         return false;
     }
+    if (parent_reference(table) != nullptr) {
+        return FolderTree(uids_.db(), table).remove(*rowid);
+    }
     exec(statement(QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(sql_name(table)), "delete a record"),
          {static_cast<qint64>(*rowid)}, "delete a record");
+    if (const auto& t = record_table(table); t.as == SyncAs::JsonId) {
+        auto& ids = json_ids(t);
+        const auto it = ids.find(key);
+        it->second.erase(*rowid);
+        if (it->second.empty()) {
+            ids.erase(it);
+        }
+    }
     return true;
 }
 

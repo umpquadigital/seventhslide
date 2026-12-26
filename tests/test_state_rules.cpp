@@ -2023,3 +2023,44 @@ TEST_CASE("On random histories the rules answer as they are stated", "[sync][rul
     CHECK(cut > 0);
     CHECK(crossed > 0);
 }
+
+TEST_CASE("Hidden entries are put back in a list as if each were looked for from its start", "[sync][rules]")
+{
+    const RecordId row{"service_items", uid('9')};
+    const auto entry_of = [](std::size_t n) {
+        return n < 3 ? json{{"play", uid(static_cast<char>('1' + n))}} : json{{"clear", n == 3 ? "main" : "stage"}};
+    };
+    const auto is_back = [](const RecordId& id) { return id.key != uid('1'); };
+    test::Dice dice(1);
+    std::size_t put_back = 0;
+    for (int round = 0; round < 2000; ++round) {
+        json now = json::array();
+        json old = json::array();
+        for (auto* list : {&now, &old}) {
+            for (auto n = dice.below(9); n > 0; --n) {
+                list->push_back(entry_of(dice.below(5)));
+            }
+        }
+        const auto given = json{{"actions", now}}.dump();
+        const auto from = json{{"actions", old}}.dump();
+        CAPTURE(given, from);
+
+        auto expected = now;
+        std::ptrdiff_t next = 0;
+        std::map<json, std::ptrdiff_t> met;
+        for (const auto& entry : old) {
+            auto at = expected.begin();
+            for (auto passed = met[entry]++; at != expected.end() && (*at != entry || passed-- > 0); ++at) {
+            }
+            if (at != expected.end()) {
+                next = at - expected.begin() + 1;
+            } else if (entry.contains("play") && is_back({"service_items", entry.at("play").get<std::string>()})) {
+                expected.insert(expected.begin() + next++, entry);
+                ++put_back;
+            }
+        }
+        const auto out = sync::with_names(row, "data", given, from, is_back);
+        CHECK(json::parse(out.get<std::string>()).at("actions") == expected);
+    }
+    CHECK(put_back > 0);
+}

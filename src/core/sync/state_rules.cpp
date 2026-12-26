@@ -598,17 +598,6 @@ std::optional<RecordId> named_by_entry(const db::SyncReference& ref, const json&
     return entry.is_object() && entry.contains(member) ? named_by(ref, entry.at(member)) : std::nullopt;
 }
 
-/// Where ``list`` holds ``entry``, past the first ``before`` equal to it; its
-/// end when it does not.
-json::iterator nth_of(json& list, const json& entry, int before)
-{
-    auto at = std::ranges::find(list, entry);
-    for (; before > 0 && at != list.end(); --before) {
-        at = std::ranges::find(std::next(at), list.end(), entry);
-    }
-    return at;
-}
-
 }  // namespace
 
 json without_names(const RecordId& id, std::string_view field, const json& value, const NamePredicate& keep)
@@ -695,19 +684,33 @@ json with_names(const RecordId& id, std::string_view field, const json& value, c
             if (!now.is_array()) {
                 continue;
             }
-            const auto size = now.size();
-            // Equal entries are matched in order: how many of each have been.
-            std::map<json, int> met;
-            auto after = now.begin();
+            // Where each entry is, the last first.
+            std::map<json, std::vector<std::size_t>> places;
+            for (auto i = now.size(); i > 0; --i) {
+                places[now[i - 1]].push_back(i - 1);
+            }
+            // What is put back before each entry, and at the end.
+            std::map<std::size_t, json::array_t> before;
+            std::size_t next = 0;
             for (const auto& entry : *old) {
-                if (const auto at = nth_of(now, entry, met[entry]++); at != now.end()) {
-                    after = std::next(at);
+                if (const auto at = places.find(entry); at != places.end() && !at->second.empty()) {
+                    next = at->second.back() + 1;
+                    at->second.pop_back();
                 } else if (back(named_by_entry(ref, entry))) {
-                    after = std::next(now.insert(after, entry));
+                    before[next].push_back(entry);
                 }
             }
-            if (now.size() != size) {
-                (*held)[member] = std::move(now);
+            if (!before.empty()) {
+                json all = json::array();
+                for (std::size_t i = 0; i <= now.size(); ++i) {
+                    if (const auto put_here = before.find(i); put_here != before.end()) {
+                        std::ranges::move(put_here->second, std::back_inserter(all));
+                    }
+                    if (i < now.size()) {
+                        all.push_back(std::move(now[i]));
+                    }
+                }
+                (*held)[member] = std::move(all);
                 changed = true;
             }
         }
