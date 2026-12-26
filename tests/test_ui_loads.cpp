@@ -1,9 +1,10 @@
-// The operator window as the operator works it: it loads, its shortcuts,
-// Settings and Service Settings, the output editor, the stacks, Preview
-// and takes, and the PIN field.
+// The operator window as the operator works it: its shortcuts, Settings and
+// Service Settings, the output editor, the stacks, Preview and takes, and the
+// PIN field.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
@@ -57,6 +58,7 @@ using seventhslide::test::click;
 using seventhslide::test::point_in;
 using seventhslide::test::dialog_titled;
 using seventhslide::test::drag;
+using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
@@ -66,18 +68,6 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
-
-// A component not registered, or a type that does not resolve, stops the
-// whole window from loading.
-TEST_CASE("The operator UI loads", "[ui][smoke]")
-{
-    MemoryFacade facade;
-
-    OperatorUi ui(facade);
-    INFO(ui.warnings());
-    REQUIRE(ui.window() != nullptr);
-    REQUIRE(ui.warnings().empty());
-}
 
 TEST_CASE("The dialog on a library that does not open comes back after it was closed", "[ui][library]")
 {
@@ -346,9 +336,16 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     ui.check_no_warnings();
 }
 
-TEST_CASE("Settings: whether Blank hides background themes is chosen on the General page",
-          "[ui][settings]")
+TEST_CASE("Settings: a switch of the General page is kept on Save", "[ui][settings]")
 {
+    struct Switch {
+        const char* name;
+        const char* key;
+        bool at_first;
+    };
+    const auto tried = GENERATE(Switch{"settingsBlankBackgrounds", "blankBackgrounds", false},
+                                Switch{"settingsAutoplayVideos", "autoplayVideos", true});
+    INFO(tried.name);
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
@@ -356,45 +353,20 @@ TEST_CASE("Settings: whether Blank hides background themes is chosen on the Gene
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     QObject* toggle = nullptr;
     REQUIRE(seventhslide::test::wait_until([&] {
-        toggle = dialog->findChild<QObject*>(QStringLiteral("settingsBlankBackgrounds"));
+        toggle = dialog->findChild<QObject*>(QLatin1StringView(tried.name));
         return toggle != nullptr;
     }));
-    const auto kept = [&facade] {
-        return facade.getAppSettings().value(QStringLiteral("blankBackgrounds")).toBool();
+    const auto kept = [&] {
+        return facade.getAppSettings().value(QLatin1StringView(tried.key)).toBool();
     };
 
-    REQUIRE_FALSE(toggle->property("checked").toBool());
+    REQUIRE(toggle->property("checked").toBool() == tried.at_first);
+    CHECK(kept() == tried.at_first);
     REQUIRE(QMetaObject::invokeMethod(toggle, "toggled"));
-    CHECK(toggle->property("checked").toBool());
-    CHECK_FALSE(kept());
+    CHECK(toggle->property("checked").toBool() != tried.at_first);
+    CHECK(kept() == tried.at_first);
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    CHECK(kept());
-    ui.check_no_warnings();
-}
-
-TEST_CASE("Settings: whether videos play when sent live is chosen on the General page",
-          "[ui][settings]")
-{
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
-    QObject* toggle = nullptr;
-    REQUIRE(seventhslide::test::wait_until([&] {
-        toggle = dialog->findChild<QObject*>(QStringLiteral("settingsAutoplayVideos"));
-        return toggle != nullptr;
-    }));
-    const auto kept = [&facade] {
-        return facade.getAppSettings().value(QStringLiteral("autoplayVideos")).toBool();
-    };
-
-    REQUIRE(toggle->property("checked").toBool());
-    REQUIRE(QMetaObject::invokeMethod(toggle, "toggled"));
-    CHECK_FALSE(toggle->property("checked").toBool());
-    CHECK(kept());
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    CHECK_FALSE(kept());
+    CHECK(kept() != tried.at_first);
     ui.check_no_warnings();
 }
 
@@ -603,10 +575,8 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    seventhslide::model::Song song{.title = "Amazing Grace",
-                                   .lyrics = "---[Verse:1]---\nAmazing grace\nHow sweet the sound",
-                                   .verse_order = "v1"};
-    const auto song_id = facade.song_repo()->insert(song);
+    const auto song_id =
+        insert_song(facade, "Amazing Grace", "---[Verse:1]---\nAmazing grace\nHow sweet the sound");
     const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
     OperatorUi ui(facade);
@@ -983,14 +953,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
-    QString lobby_id;
-    for (const auto& stack : facade.library_show().session().stack_defs()) {
-        if (stack.name == "Lobby") {
-            lobby_id = QString::fromStdString(stack.id);
-        }
-    }
-    REQUIRE_FALSE(lobby_id.isEmpty());
+    const QString lobby_id = new_stack(facade, "Lobby");
 
     OperatorUi ui(facade);
     auto* w = ui.window();
@@ -1108,16 +1071,8 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
-    QString lobby_id;
-    for (const auto& stack : facade.library_show().session().stack_defs()) {
-        if (stack.name == "Lobby") {
-            lobby_id = QString::fromStdString(stack.id);
-        }
-    }
-    REQUIRE_FALSE(lobby_id.isEmpty());
-    seventhslide::model::Song song{.title = "Alpha", .lyrics = "[V1]\nOne"};
-    const auto song_id = facade.song_repo()->insert(song);
+    const QString lobby_id = new_stack(facade, "Lobby");
+    const auto song_id = insert_song(facade, "Alpha", "[V1]\nOne");
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
