@@ -35,7 +35,7 @@ MouseArea {
 
     onPressed: function (mouse) {
         const tab = press.libraryTab
-        tab.interacted()
+        tab.panel.clearFieldFocus()
         tab.libDragging = false
         tab.pressX = mouse.x
         tab.pressY = mouse.y

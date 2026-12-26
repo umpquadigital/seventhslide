@@ -371,7 +371,7 @@ LibraryTab {
                 accessibleName: qsTr("Translation")
                 text: tab.translationLabel
                 open: menu.visible
-                onPressed: tab.interacted()
+                onPressed: tab.panel.clearFieldFocus()
                 onClicked: {
                     tab.suggestions = []
                     menu.toggle()

@@ -35,7 +35,7 @@ MediaBrowserActions {
     property real dragPointerRootY: 0
 
     function marqueeStarting() {
-        root.interacted()
+        root.panel.clearFieldFocus()
         root.selectedParent = false
         root.libDragging = false
         root.pendingMove = null

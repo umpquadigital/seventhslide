@@ -16,13 +16,16 @@ import "../js/ListKeys.js" as ListKeys
 FocusScope {
     id: tab
 
-    required property SessionFacade session
+    /// The panel it is a tab of. Untyped, as LibraryPanel makes the tabs and
+    /// Qt refuses the cycle.
+    required property var panel // LibraryPanel
+    readonly property SessionFacade session: tab.panel.session
     /// The show its items play on and are added to the rundown of.
-    required property ShowConsole show
+    readonly property ShowConsole show: tab.panel.show
     /// The Service panel, for library -> service drag-to-add.
-    property ServicePanel serviceHost: null
-    /// The tab showing. Set by the panel.
-    property bool current: false
+    readonly property ServicePanel serviceHost: tab.panel.serviceHost
+    /// The tab showing.
+    readonly property bool current: tab.panel.activeTab === tab
     /// The panel's padding round the tab (its margins): a marquee may start
     /// in it.
     readonly property real marqueeBleed: tab.anchors.margins
@@ -39,7 +42,7 @@ FocusScope {
     readonly property real dragThreshold: Style.dragStart * 2
 
     /// Its name where it is remembered (the tab showing, per computer).
-    property string tabId
+    required property string tabId
     /// The tab strip's label: the name of the kind it holds.
     readonly property string title: ContentTypes.ofTab(tab.tabId)?.label ?? ""
     property string searchPlaceholder
@@ -91,8 +94,6 @@ FocusScope {
                                        || (!!tab.serviceHost && tab.serviceHost.stackTabsShown)
     readonly property bool canAdd: tab.serviceOpen && tab.addableSelectionCount > 0
 
-    /// A press in the tab: the panel ends a search-field edit.
-    signal interacted()
     /// Delete was pressed with something deletable selected: the panel asks
     /// first, as its Delete button does.
     signal deleteAsked()
@@ -165,7 +166,7 @@ FocusScope {
     /// A marquee begins in the tab's empty space (ListMarqueeArea): a press
     /// there ends a search edit and any drag out.
     function marqueeStarting() {
-        tab.interacted()
+        tab.panel.clearFieldFocus()
         tab.libDragging = false
         tab.cancelLibAdd()
     }
