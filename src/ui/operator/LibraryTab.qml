@@ -109,8 +109,6 @@ FocusScope {
         tab.marqueeSelection.clear()
         tab.marqueeSelection.endMarquee()
     }
-    /// Close the tab's own menus.
-    function closeMenus() {}
 
     // Toolbar actions; each runs only where its button shows.
     function createChosen(id) {}

@@ -17,7 +17,6 @@ LibraryTab {
 
     /// Save verses ``verseStart``-``verseEnd`` as a new Freeform item.
     signal saveAsFreeformRequested(int verseStart, int verseEnd, string name)
-    signal menusCloseRequested()
 
     searchPlaceholder: qsTr("Search a reference…")
     onSearchChanged: {
@@ -96,10 +95,6 @@ LibraryTab {
 
     function leave() {
         tab.suggestions = []
-    }
-
-    function closeMenus() {
-        tab.menusCloseRequested()
     }
 
     function convertChosen(id) {
@@ -199,7 +194,6 @@ LibraryTab {
 
     /// Resolve the reference in the search field.
     function liveSearch() {
-        tab.closeMenus()
         tab.refResolved = false
         if (tab.session.bibles.selectedBibleId < 0) {
             tab.verseSelection.clear()
@@ -358,14 +352,6 @@ LibraryTab {
                 }
             }
 
-            Connections {
-                target: tab
-                function onMenusCloseRequested() {
-                    if (menu.visible)
-                        menu.close()
-                }
-            }
-
             AppMenu {
                 id: menu
                 objectName: "translationMenu"
@@ -382,7 +368,10 @@ LibraryTab {
                         checked: tab.session.bibles.selectedBibleId === bibleOpt.modelData.id
                         label: bibleOpt.modelData.name
                         shortcut: bibleOpt.modelData.abbreviation
-                        onTriggered: tab.pickBible(bibleOpt.modelData.id)
+                        onTriggered: {
+                            menu.close()
+                            tab.pickBible(bibleOpt.modelData.id)
+                        }
                     }
                 }
             }

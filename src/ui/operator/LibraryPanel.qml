@@ -106,7 +106,6 @@ Item {
             libSearchInput.deselect()
             libSearchInput.focus = false
         }
-        root.activeTab.closeMenus()
     }
 
     function syncSearchField() {
