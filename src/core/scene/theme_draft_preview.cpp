@@ -189,14 +189,7 @@ std::optional<DraftContext> draft_context_from_string(std::string_view context) 
 
 nlohmann::json isolate_text_preview_style(nlohmann::json text_style)
 {
-    if (!text_style.is_object()) {
-        text_style = nlohmann::json::object();
-    }
-    for (const char* key : k_surface_keys) {
-        text_style.erase(key);
-    }
-    text_style["background_type"] = "transparent";
-    return text_style;
+    return text_over_background_style(std::move(text_style), {{"background_type", "transparent"}});
 }
 
 nlohmann::json text_over_background_style(nlohmann::json text_style,
