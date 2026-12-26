@@ -58,10 +58,13 @@ using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::works_its_menu;
 
+/// The window ``qml`` makes, shown and active. QtQuick and the app's own types
+/// (as Ui) are imported for it.
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
     auto* window = qobject_cast<QQuickWindow*>(scene.create(
-        qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
+        QByteArray("import QtQuick\nimport SeventhSlide as Ui\n") + qml,
+        QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
     REQUIRE(window != nullptr);
     window->show();
     activate(window);
@@ -148,8 +151,6 @@ TEST_CASE("Tab reaches a button, and Space, Return or Enter presses it", "[ui][k
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     Column {
@@ -188,8 +189,6 @@ TEST_CASE("A key held down presses a button once, as it is let go", "[ui][keyboa
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     Ui.AppButton { objectName: "button"; label: "Press" }
@@ -227,8 +226,6 @@ TEST_CASE("A window that refuses to save leaves the keys on its Save", "[ui][key
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 600; height: 400
     Ui.WindowShell { objectName: "shell"; anchors.fill: parent; title: "Window" }
@@ -250,8 +247,6 @@ TEST_CASE("A click gives a button neither the keyboard nor its outline", "[ui][k
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     Column {
@@ -288,8 +283,6 @@ TEST_CASE("Down opens a split button's menu", "[ui][keyboard]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     Column {
@@ -312,8 +305,6 @@ TEST_CASE("A footer's buttons are reached in the order they stand", "[ui][keyboa
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 400; height: 100
     Ui.FooterButtons { objectName: "footer"; cancelName: "cancel"; acceptName: "accept" }
@@ -333,8 +324,6 @@ TEST_CASE("What Tab comes to is scrolled into view, a button or a field", "[ui][
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 120
     Flickable {
@@ -369,8 +358,6 @@ TEST_CASE("Tab stays in the card on top, and a card opens with nothing in it rea
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 600; height: 400
     property alias sheet: sheet
@@ -445,8 +432,6 @@ TEST_CASE("A menu is worked from the keyboard, past what cannot be picked", "[ui
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 400
@@ -523,8 +508,6 @@ TEST_CASE("The keys stay at their place in a checklist whose rows a tick makes a
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 400
@@ -563,8 +546,6 @@ TEST_CASE("A long menu scrolls to the row the keys are on", "[ui][keyboard][menu
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 300
@@ -594,8 +575,6 @@ TEST_CASE("A long list of options is searched and picked from by the keyboard", 
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 600
@@ -702,8 +681,6 @@ TEST_CASE("A long list closed in a dialog leaves the keys to the dialog", "[ui][
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 600
@@ -743,8 +720,6 @@ TEST_CASE("A long list over its field stays by it as a search shortens it", "[ui
     CAPTURE(height, field_y);
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 400; height: 600
     Ui.SearchOptionField {
@@ -786,8 +761,6 @@ TEST_CASE("An icon grid is moved about in by its rows and columns", "[ui][keyboa
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 400
@@ -817,8 +790,6 @@ TEST_CASE("Backspace in a tag filter's empty search drops the last tag picked", 
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 400
@@ -853,8 +824,6 @@ TEST_CASE("A segmented control stood on end is chosen in with Up and Down", "[ui
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 200; height: 200
@@ -888,8 +857,6 @@ TEST_CASE("Switches, segments and dropdowns are named by their row and worked fr
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 500; height: 400
@@ -991,8 +958,6 @@ TEST_CASE("A field's dropdown opens, picks and closes from the keyboard", "[ui][
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 300
@@ -1022,8 +987,6 @@ TEST_CASE("Tab comes to a list once, and the keys move between its rows and thei
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 400
@@ -1155,8 +1118,6 @@ TEST_CASE("A ribbon control's menu is worked by the mouse and from the keyboard"
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 500; height: 400
@@ -1259,9 +1220,7 @@ TEST_CASE("Rows to tick, a window's pages, a sorted column and a tag say what th
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
 import QtQuick.Layouts
-import SeventhSlide as Ui
 Window {
     id: win
     width: 700; height: 600
