@@ -85,9 +85,7 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     seventhslide::test::ensure_qt_application();
     Pair p;
     OperatorUi ui(p.facade, QStringLiteral("songs"), p.sync.get());
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("sync"))));
+    QObject* settings = ui.open_settings("sync");
     QObject* state = seventhslide::test::qml_object(settings, "SettingsSyncState");
     REQUIRE(state != nullptr);
     REQUIRE(QMetaObject::invokeMethod(state, "addSignageAsked"));
