@@ -96,8 +96,6 @@ function rectsIntersect(ax, ay, aw, ah, bx, by, bw, bh) {
 }
 
 function isOverListRow(view, vx, vy) {
-    if (!view)
-        return false
     if (vx < 0 || vy < 0 || vx >= view.width || vy >= view.height)
         return false
     const item = view.itemAt(vx + view.contentX, vy + view.contentY)
@@ -111,30 +109,24 @@ function isOverListRow(view, vx, vy) {
 
 /// Scroll ``view`` a step when the pointer is within ``edge`` of its top or
 /// bottom (``viewPos`` is its y in the view), or with ``across``, of its left
-/// or right (``viewPos`` is its x). Returns whether it scrolled. It scrolls
-/// within the view's content, which a list scrolled far may start short of 0
-/// or past it (its origin).
-function autoScrollView(view, viewPos, edge, step, across) {
-    if (!view)
-        return false
-    const e = edge || 28
-    const s = step || 12
+/// or right (``viewPos`` is its x). It scrolls within the view's content,
+/// which a list scrolled far may start short of 0 or past it (its origin).
+function autoScrollView(view, viewPos, edge = 28, step = 12, across = false) {
     const length = across ? view.width : view.height
     const at = across ? view.contentX : view.contentY
     const min = across ? view.originX : view.originY
     const room = Math.max(0, (across ? view.contentWidth : view.contentHeight) - length)
     if (room <= 0)
-        return false
+        return
     let next = at
-    if (viewPos < e)
-        next = Math.max(min, at - s)
-    else if (viewPos > length - e)
-        next = Math.min(min + room, at + s)
+    if (viewPos < edge)
+        next = Math.max(min, at - step)
+    else if (viewPos > length - edge)
+        next = Math.min(min + room, at + step)
     if (next === at)
-        return false
+        return
     if (across)
         view.contentX = next
     else
         view.contentY = next
-    return true
 }
