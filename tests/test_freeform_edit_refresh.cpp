@@ -9,7 +9,6 @@
 #include "freeform_library_controller.hpp"
 #include "facade_all.hpp"
 #include "row_signals.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/model/output_config.hpp>
 
@@ -87,7 +86,6 @@ SlideEditSession& open_deck(SessionFacade& facade)
 
 TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
@@ -135,7 +133,6 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
 
 TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
@@ -161,7 +158,6 @@ TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform
 
 TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& edit = open_deck(facade);
     edit.objects()->beginGesture();
@@ -183,7 +179,6 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 
 TEST_CASE("A gesture that changed nothing says so at its end", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();

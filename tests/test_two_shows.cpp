@@ -169,7 +169,6 @@ TEST_CASE("A second show's outputs are previewed only, and its sound reaches no 
 
 TEST_CASE("A second show opens only over an open library", "[app][shows]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     CHECK(facade.open_show(setup_with("Lobby")) == nullptr);
     CHECK(facade.other_show() == nullptr);

@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
 #include "verse_editor.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
@@ -35,7 +34,7 @@ using seventhslide::app::verse_pos_in_break;
 namespace {
 
 /// The guided editor's document, with verses put in and read out as markup.
-struct VerseDoc : private seventhslide::test::QtBootstrap, public QTextDocument {
+struct VerseDoc : QTextDocument {
     VerseDoc() { setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12)); }
 
     void load(const QString& verse)

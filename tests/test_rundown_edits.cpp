@@ -9,7 +9,6 @@
 #include "memory_rundown_rows.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/model/content.hpp>
 
@@ -280,7 +279,6 @@ private:
 
 /// A rundown of CountedRows, A and Z in it.
 struct CountedRundown {
-    seventhslide::test::QtBootstrap qt;
     SessionFacade facade;
     int adds = 0;
     seventhslide::app::RundownController& rundown = *facade.library_show().rundown();

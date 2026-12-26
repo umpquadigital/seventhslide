@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "gui_thread.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <QCoreApplication>
@@ -16,7 +15,6 @@ using seventhslide::app::g_gui_calls_closed;
 
 TEST_CASE("call_on_gui_thread runs inline on the GUI thread", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     const auto* gui = QThread::currentThread();
     const auto ran_on = call_on_gui_thread(&context, [] { return QThread::currentThread(); });
@@ -25,7 +23,6 @@ TEST_CASE("call_on_gui_thread runs inline on the GUI thread", "[app][threads]")
 
 TEST_CASE("call_on_gui_thread marshals a worker's call to the GUI thread", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     const auto* gui = QThread::currentThread();
 
@@ -49,7 +46,6 @@ TEST_CASE("call_on_gui_thread marshals a worker's call to the GUI thread", "[app
 
 TEST_CASE("call_on_gui_thread stops waiting once the app is quitting", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     g_gui_calls_closed = true;
     int value = -1;

@@ -6,7 +6,6 @@
 
 #include "file_test_helpers.hpp"
 #include "http_stub.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "verified_download.hpp"
 
@@ -37,7 +36,6 @@ struct Fixture {
 
     Fixture()
     {
-        seventhslide::test::ensure_qt_application();
         fs::create_directories(tmp.path / "kept");
     }
 

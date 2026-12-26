@@ -29,7 +29,6 @@
 #include "sample_library.hpp"
 #include "stack_controller.hpp"
 #include "facade_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "wav_fixture.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -203,7 +202,6 @@ TEST_CASE("Web remote fixture library", "[.remote_web]")
     const char* port = std::getenv("SEVENTHSLIDE_REMOTE_FIXTURE_PORT");
     REQUIRE(out != nullptr);
     REQUIRE(port != nullptr);
-    seventhslide::test::ensure_qt_application();
 
     const fs::path dir(out);
     std::error_code ec;

@@ -10,7 +10,6 @@
 #include <nlohmann/json.hpp>
 
 #include "file_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <filesystem>
@@ -42,8 +41,6 @@ Error refused(Run run)
 
 TEST_CASE("A database's refusal is said plainly, its own words kept for the log", "[db][errors]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("a statement it refuses")
     {
         auto db = Database::open_memory();

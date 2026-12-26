@@ -1,7 +1,5 @@
 // Throttle: at most one call per interval, and never the last one lost.
 
-#include "test_qt_app.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "throttle.hpp"
@@ -15,7 +13,6 @@ using namespace std::chrono_literals;
 
 TEST_CASE("Throttle folds pokes inside the interval into one call at its end", "[app][throttle]")
 {
-    seventhslide::test::ensure_qt_application();
     int calls = 0;
     Throttle throttle(100ms, [&] { ++calls; });
     throttle.poke();
@@ -31,7 +28,6 @@ TEST_CASE("Throttle folds pokes inside the interval into one call at its end", "
 
 TEST_CASE("Throttle with no interval calls for each poke", "[app][throttle]")
 {
-    seventhslide::test::ensure_qt_application();
     int calls = 0;
     Throttle throttle(0ms, [&] { ++calls; });
     throttle.poke();
@@ -51,7 +47,6 @@ TEST_CASE("Throttle with no interval calls for each poke", "[app][throttle]")
 TEST_CASE("Throttle holds a steady stream of pokes to its rate", "[app][throttle]")
 {
     // A playing clip's clock, 30 ticks a second, pushed at most every 250 ms.
-    seventhslide::test::ensure_qt_application();
     int calls = 0;
     Throttle throttle(250ms, [&] { ++calls; });
     QTimer ticks;

@@ -79,7 +79,6 @@ QUrl folder_url(const fs::path& dir)
 }
 
 struct Fixture {
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir tmp;
     seventhslide::test::TestReleaseKey release_key;
     AppUpdater updater;

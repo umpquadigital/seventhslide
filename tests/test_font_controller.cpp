@@ -11,7 +11,6 @@
 #include "font_store.hpp"
 #include "media_controller.hpp"
 #include "shipped_fonts.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -58,7 +57,6 @@ void settle()
 /// A session over a library of its own on disk, with its copy of the shipped
 /// fonts.
 struct Library {
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TakingShippedFonts shipped;
     seventhslide::test::TempDir dir;
     SessionFacade facade;
@@ -648,7 +646,6 @@ TEST_CASE("Files that finish after a library turned view only are taken back", "
 
 TEST_CASE("Files waiting for nothing to be live go when the program does", "[fonts][app]")
 {
-    seventhslide::test::QtBootstrap qt;
     const seventhslide::test::TakingShippedFonts taking;
     seventhslide::test::TempDir dir;
     fs::path folder;

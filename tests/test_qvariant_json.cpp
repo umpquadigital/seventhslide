@@ -4,8 +4,6 @@
 // QVariant still produces a value, or the client sees a field that silently
 // vanished.
 
-#include "test_qt_app.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "qml_ids.hpp"
@@ -116,7 +114,6 @@ TEST_CASE("to_json reads a JS array or object passed from QML", "[app][qvariant_
     // A Q_INVOKABLE taking a QVariant receives a JS value from QML wrapped as a
     // QJSValue. An array must stay an array: a table's cells reach
     // SlideObjectsSession::setSelectedProperty this way.
-    seventhslide::test::ensure_qt_application();
     QJSEngine engine;
     const auto json_of = [&engine](const QString& js) {
         return to_json(QVariant::fromValue(engine.evaluate(js)));

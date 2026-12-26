@@ -29,7 +29,6 @@ using seventhslide::test::wait_until;
 
 TEST_CASE("Each page's thumbnail is drawn once, kept by its look", "[app][web][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     WebThumbs thumbs([&] { return dir.path / "web"; });
     thumbs.set_settle_ms(0);
@@ -84,7 +83,6 @@ TEST_CASE("Each page's thumbnail is drawn once, kept by its look", "[app][web][t
 
 TEST_CASE("A page given up on gets its thumbnail when it is tried again", "[app][web][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     WebThumbs thumbs([&] { return dir.path / "web"; });
     thumbs.set_settle_ms(0);

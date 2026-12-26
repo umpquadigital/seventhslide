@@ -9,7 +9,6 @@
 
 #include "ffmpeg_live_input.hpp"
 #include "live_receiver.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -53,7 +52,6 @@ using seventhslide::test::wait_until;
 
 TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace audio = seventhslide::audio;
     std::atomic<int> told{0};
     // A test picture at 30 frames a second, and a 1 kHz tone at FFmpeg's
@@ -93,7 +91,6 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
 
 TEST_CASE("A live input that cannot be read says why, and stops at once", "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     QElapsedTimer t;
     {
         seventhslide::audio::StreamSource sound;
@@ -111,7 +108,6 @@ TEST_CASE("A live input that cannot be read says why, and stops at once", "[live
 TEST_CASE("An input stuck inside FFmpeg is let go, and stopping it does not hang",
           "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     // Opening a pipe nobody writes to blocks in open(), where FFmpeg's
     // interrupt never reaches: as a Mac camera that sends no frame blocks
     // avfoundation.
@@ -149,7 +145,6 @@ TEST_CASE("Capture devices are listed, none here or some", "[live][ffmpeg]")
 
 TEST_CASE("A live input's sound is still there once the input has gone", "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     // As a receiver's is, which a stack's strip holds.
     seventhslide::audio::StreamSource lasting;
     {
@@ -319,7 +314,6 @@ double frequency(const std::vector<float>& block, std::size_t channel)
 TEST_CASE("A live input whose sound changes rate and channels keeps its pitch and level",
           "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace audio = seventhslide::audio;
     std::vector<Tone> tones;
     SECTION("mono at 44.1 kHz, then stereo at 48 kHz")
@@ -421,7 +415,6 @@ struct FakeDevices {
 
 TEST_CASE("A capture device is looked for off the window's thread", "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     auto fake = std::make_shared<FakeDevices>();
     // Far longer than the window's thread is ever held up here, so a look
     // made on it shows however loaded the computer running the test is.
@@ -462,7 +455,6 @@ TEST_CASE("A capture device is looked for off the window's thread", "[live][ffmp
 
 TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     auto fake = std::make_shared<FakeDevices>();
     seventhslide::audio::StreamSource sound;
     FfmpegLiveInput input({.format = "lavfi", .device = "Test camera", .lister = FakeDevices::lister(fake)},
@@ -482,7 +474,6 @@ TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]"
 TEST_CASE("Stopping an input still looking for its device does not wait for the look",
           "[live][ffmpeg]")
 {
-    seventhslide::test::ensure_qt_application();
     auto fake = std::make_shared<FakeDevices>();
     fake->delay_ms = 3000;
     QElapsedTimer t;

@@ -4,7 +4,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
 #include "fake_ffmpeg.hpp"
 #include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
@@ -870,7 +869,6 @@ TEST_CASE("An encoder ffmpeg does not know is read from its error", "[convert]")
 
 TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::platform::Paths paths;
     const auto search = seventhslide::platform::ToolSearch::from(paths, {});
     const auto ffmpeg = seventhslide::platform::find_tool("ffmpeg", search);

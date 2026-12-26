@@ -4,7 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "startup_check.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/util/file_lock.hpp>
@@ -65,7 +64,6 @@ TEST_CASE("Only --startup-check, alone, asks for the startup check", "[startup_c
 
 TEST_CASE("The startup check passes on the window's first frame", "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
     CHECK(code_with_window(check) == 0);
     CHECK(check.problems().isEmpty());
@@ -73,7 +71,6 @@ TEST_CASE("The startup check passes on the window's first frame", "[startup_chec
 
 TEST_CASE("A problem before the first frame fails the startup check", "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
     check.add_problem(QStringLiteral("Qt has no OpenSSL TLS backend"));
     CHECK(code_with_window(check) == 1);
@@ -82,7 +79,6 @@ TEST_CASE("A problem before the first frame fails the startup check", "[startup_
 
 TEST_CASE("A QML warning fails the startup check", "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
     QQmlEngine engine;
     check.watch_engine(engine);
@@ -97,7 +93,6 @@ TEST_CASE("A QML warning fails the startup check", "[startup_check]")
 
 TEST_CASE("A critical message from Qt fails the startup check", "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
     seventhslide::app::keep_critical_messages();
     qCritical("No platform plugin");
@@ -111,7 +106,6 @@ TEST_CASE("A critical message from Qt fails the startup check", "[startup_check]
 TEST_CASE("A QML warning after the first frame, as it settles, fails the startup check",
           "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::seconds(2));
     QQmlEngine engine;
     check.watch_engine(engine);
@@ -136,7 +130,6 @@ TEST_CASE("A QML warning after the first frame, as it settles, fails the startup
 
 TEST_CASE("A window that draws nothing by the deadline fails the startup check", "[startup_check]")
 {
-    seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::milliseconds(50), std::chrono::milliseconds(50));
     QQuickWindow window;
     check.watch_window(window);  // never shown
@@ -150,7 +143,6 @@ TEST_CASE("The program does not start beside the copy that has its data folder",
 #ifndef SEVENTHSLIDE_APP_PROGRAM
     SKIP("The program is not built here");
 #else
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto folder = [&](const char* name) { return QString::fromStdString((tmp.path / name).string()); };
     std::filesystem::create_directories(tmp.path / "data");

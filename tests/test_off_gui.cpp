@@ -27,7 +27,6 @@ using seventhslide::app::run_off_gui;
 
 TEST_CASE("Work off the window's thread tells its result back on it", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     QThreadPool pool;
     const QThread* gui = QThread::currentThread();
@@ -53,7 +52,6 @@ TEST_CASE("Work off the window's thread tells its result back on it", "[app][thr
 
 TEST_CASE("Work off the window's thread that throws tells what it threw", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     QThreadPool pool;
     bool told = false;
@@ -73,7 +71,6 @@ TEST_CASE("Work off the window's thread that throws tells what it threw", "[app]
 TEST_CASE("Work off the window's thread is not told back once its context is gone",
           "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QThreadPool pool;
     QSemaphore go;
     auto told = std::make_shared<bool>(false);
@@ -95,7 +92,6 @@ TEST_CASE("Work off the window's thread is not told back once its context is gon
 
 TEST_CASE("Only the latest request of a kind is told what it came to", "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject context;
     QThreadPool pool;
     pool.setMaxThreadCount(1);
@@ -127,7 +123,6 @@ std::vector<std::string> g_ran_on_window;
 TEST_CASE("Work marked never to run on the window's thread is caught there, and only there",
           "[app][threads]")
 {
-    seventhslide::test::ensure_qt_application();
     g_ran_on_window.clear();
     seventhslide::app::set_off_gui_violation_handler(
         [](const char* what) { g_ran_on_window.emplace_back(what); });

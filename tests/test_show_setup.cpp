@@ -11,7 +11,6 @@
 #include "preview_resources.hpp"
 #include "stack_controller.hpp"
 #include "theme_controller.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -45,7 +44,6 @@ bool has_stack_named(const Defs& defs, const std::string& name)
 TEST_CASE("Stacks are kept by the show's setup, and the session plays them",
           "[app][stacks][setup]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     MemoryShowSetup setup;
@@ -84,7 +82,6 @@ TEST_CASE("Stacks are kept by the show's setup, and the session plays them",
 TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid out for it",
           "[app][outputs][setup]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     MemoryShowSetup setup;
@@ -130,7 +127,6 @@ TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid 
 
 TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes][setup]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::app::PreviewResources previews;
     seventhslide::session::Session session(previews.measurer());
     MemoryShowSetup setup;

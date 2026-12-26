@@ -27,7 +27,6 @@
 #include <QByteArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/database.hpp>
@@ -96,7 +95,7 @@ inline OutputConfig make_main()
 }
 
 /// A facade without a library, showing on Main.
-struct MainFacade : private QtBootstrap, app::SessionFacade {
+struct MainFacade : app::SessionFacade {
     MainFacade() { set_outputs({make_main()}); }
 };
 

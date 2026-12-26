@@ -2,7 +2,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
 #include "video_with_sound.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -118,7 +117,6 @@ struct SyncRig {
 
     explicit SyncRig(bool loop)
     {
-        seventhslide::test::ensure_qt_application();
         engine.mixer().set_routing({{"main"}, {}});
         engine.mixer().add_source("main", &sound);
         sound_clock.start();
@@ -420,7 +418,6 @@ PlayedAsLoaded play_as_it_loads()
 TEST_CASE("A video played as soon as it loads starts its sound with its picture",
           "[app][video][audio][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     PlayedAsLoaded played = play_as_it_loads();
     if (!played.picture_moving && played.waited >= VideoWithSound::k_start_wait) {
         // The sound waited its longest once the core was made, and mpv had
@@ -440,7 +437,6 @@ TEST_CASE("A video played as soon as it loads starts its sound with its picture"
 
 TEST_CASE("A video without a sound track plays its picture alone", "[app][video][audio][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::MpvMediaPlayer picture;
     audio::AudioFilePlayer sound;
     VideoWithSound video(picture, sound);

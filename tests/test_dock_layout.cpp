@@ -2,7 +2,6 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "dock_layout.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/util/find.hpp>
 
@@ -27,7 +26,6 @@ constexpr const char* k_default =
 /// Start each test from no saved layout.
 void forget_layout()
 {
-    seventhslide::test::ensure_qt_application();
     QSettings().remove(QString::fromLatin1(DockLayout::k_settings_key.data()));
 }
 

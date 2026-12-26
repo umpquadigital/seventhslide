@@ -35,13 +35,12 @@ using seventhslide::test::write_file;
 
 namespace {
 
-/// Skips the test unless it was asked for; then there is an application.
+/// Skips the test unless it was asked for.
 void need_webengine()
 {
     if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
         SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
     }
-    seventhslide::test::ensure_qt_application();
 }
 
 /// A page that is one colour edge to edge.

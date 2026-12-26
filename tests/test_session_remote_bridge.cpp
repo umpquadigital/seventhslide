@@ -9,7 +9,6 @@
 
 #include "scene_object_helpers.hpp"
 #include "scene_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -198,7 +197,6 @@ private:
 
 /// A facade with one output and a live song - the state most sections describe.
 struct LiveFixture {
-    seventhslide::test::QtBootstrap qt_;
     SessionFacade facade;
     Remote bridge{facade};
 
@@ -782,7 +780,6 @@ namespace {
 
 /// Two outputs, on a host that opens what they go to, as the app runs.
 struct OutputsFixture {
-    seventhslide::test::QtBootstrap qt_;
     SessionFacade facade;
     Remote bridge{facade};
     seventhslide::render::OutputWindowHost host;

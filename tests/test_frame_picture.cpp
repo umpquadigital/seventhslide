@@ -7,7 +7,6 @@
 
 #include "frame_picture.hpp"
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <QColor>
@@ -61,7 +60,6 @@ TEST_CASE("A preview keeps one texture while its pictures keep their size", "[we
     if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
         SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
     }
-    seventhslide::test::ensure_qt_application();
     QQuickWindow window;
     window.resize(160, 90);
     auto* item = new PictureItem(window.contentItem());

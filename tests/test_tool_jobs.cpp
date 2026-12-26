@@ -4,7 +4,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
 #include "fake_tool.hpp"
 #include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -69,7 +68,7 @@ bool wait_delivered(const Report& report, int ms = seventhslide::test::k_tool_wa
 
 /// A runner, and a first job for it: of a stand-in tool called "fake", whose
 /// body is ``script``.
-struct FakeJob : private seventhslide::test::QtBootstrap {
+struct FakeJob {
     const seventhslide::test::TempDir tmp;
     ToolJobs jobs;
     Report report;
@@ -136,7 +135,6 @@ TEST_CASE("A job that exits with an error and says nothing reports its exit code
 TEST_CASE("A program that is not there reports Failed, still from the event loop",
           "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     ToolJobs jobs;
     Report report;
@@ -258,7 +256,6 @@ TEST_CASE("A job whose context is gone ends without its callback", "[tools][jobs
 
 TEST_CASE("Destroying the runner kills what is running and reports nothing", "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto tool = need_fake_tool(tmp.path, "fake", "sleep 30\n");
     Report report;
@@ -274,7 +271,6 @@ TEST_CASE("Destroying the runner kills what is running and reports nothing", "[t
 
 TEST_CASE("The tools controller finds the tools and reads their versions", "[tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto ffmpeg_path =
         need_fake_tool(tmp.path / "bin", "ffmpeg",
@@ -320,7 +316,6 @@ TEST_CASE("The tools controller finds the tools and reads their versions", "[too
 
 TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     need_fake_tool(tmp.path / "bin", "yt-dlp", "echo 2025.01.15\n");
     ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
@@ -338,7 +333,6 @@ TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
 
 TEST_CASE("A version still being read when the search changes answers for no tool", "[tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     need_fake_tool(tmp.path / "bin", "yt-dlp", "echo 2025.01.15\n");
     ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
@@ -361,7 +355,6 @@ TEST_CASE("A version still being read when the search changes answers for no too
 
 TEST_CASE("A tool that is there but will not run is found, with its error", "[tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     need_fake_tool(tmp.path / "bin", "ffprobe", "echo 'wrong architecture' >&2\nexit 126\n");
     const ToolSearch search{.path_env = (tmp.path / "bin").string(),
