@@ -469,7 +469,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
 
     // One file that gives no song says why, with no window either.
     pick({path_of(unreadable)});
-    auto* report = tab->findChild<QObject*>(QStringLiteral("songImportReport"));
+    auto* report = tab->findChild<QObject*>(QStringLiteral("libraryNotes"));
     REQUIRE(report != nullptr);
     REQUIRE(seventhslide::test::wait_until([&] { return report->property("open").toBool(); }));
     CHECK_FALSE(window->property("open").toBool());
@@ -477,6 +477,31 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(report->property("blurb").toString()
           == QStringLiteral("Sunday set.pro (ProPresenter 7): Format not supported"));
     REQUIRE(QMetaObject::invokeMethod(report, "close"));
+
+    // A tab has one notice: a newer one takes the place of one still open,
+    // and Escape closes it.
+    const auto gone = insert_song(facade, "Echo", "[V1]\nLine");
+    facade.refresh_library();
+    REQUIRE(QMetaObject::invokeMethod(tab->property("songSelection").value<QObject*>(), "selectOnly",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(gone))));
+    REQUIRE(facade.song_repo()->remove(gone));
+    delete_confirmed(panel);
+    REQUIRE(report->property("open").toBool());
+    CHECK(report->property("title").toString() == QStringLiteral("Could not delete"));
+    CHECK(report->property("blurb").toString()
+          == QStringLiteral("That song is no longer in the library."));
+    pick({path_of(unreadable)});
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return report->property("title").toString() == QStringLiteral("Nothing was imported"); }));
+    CHECK(report->property("blurb").toString()
+          == QStringLiteral("Sunday set.pro (ProPresenter 7): Format not supported"));
+    CHECK(seventhslide::test::open_dialog(panel, "AppDialog") == report);
+    ui.window()->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(ui.window()));
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK(seventhslide::test::open_dialog(panel, "AppDialog") == nullptr);
+    facade.refresh_library();
+    REQUIRE(songs->rowCount() == before + 1);
 
     // Several: a row each, the unreadable first, nothing saved yet.
     pick({path_of(fixtures / "environments.cho"), path_of(unreadable),

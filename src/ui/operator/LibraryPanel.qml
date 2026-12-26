@@ -132,7 +132,7 @@ Item {
             return
         const err = root.activeTab.deleteSelected()
         if (err.length)
-            deleteError.ask(err)
+            root.activeTab.tell(qsTr("Could not delete"), err)
         else
             root.activeTab.clearSelection()
     }
@@ -540,11 +540,5 @@ Item {
         acceptLabel: qsTr("Delete")
         danger: true
         onAccepted: root.performDelete()
-    }
-
-    AppDialog {
-        id: deleteError
-        title: qsTr("Could not delete")
-        acknowledge: true
     }
 }

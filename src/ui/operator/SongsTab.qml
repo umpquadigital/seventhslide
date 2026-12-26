@@ -93,7 +93,7 @@ LibraryTab {
         } else if (id === "sheets") {
             const choices = exporter.songSheetChoices(ids)
             if (choices.error) {
-                tab.tellExportError(choices.error)
+                tab.tell(qsTr("Could not export"), choices.error)
                 return
             }
             const what = ids.length > 1
@@ -288,9 +288,9 @@ LibraryTab {
         const said = (result.errors || []).concat(result.warnings || [])
         if (said.length === 0)
             return
-        importReport.title = result.count === 0 ? qsTr("Nothing was imported")
-                           : qsTr("%n song(s) imported", "", result.count)
-        importReport.ask(said.join("\n"))
+        tab.tell(result.count === 0 ? qsTr("Nothing was imported")
+                                    : qsTr("%n song(s) imported", "", result.count),
+                 said.join("\n"))
     }
 
     LazyLoader {
@@ -311,11 +311,5 @@ LibraryTab {
                 tab._start(options, target)
             }
         }
-    }
-
-    AppDialog {
-        id: importReport
-        objectName: "songImportReport"
-        acknowledge: true
     }
 }

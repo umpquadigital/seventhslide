@@ -191,6 +191,20 @@ FocusScope {
         return false
     }
 
+    // The tab's one notice. A newer one takes the place of one still open.
+    AppDialog {
+        id: notes
+        objectName: "libraryNotes"
+        acknowledge: true
+    }
+
+    /// Say ``text`` under ``title``: why something could not be done, or how
+    /// it finished.
+    function tell(title, text) {
+        notes.title = title
+        notes.ask(text)
+    }
+
     // Exports, which the tabs start through these and session.exporter.
 
     /// Ask which output's slides and where the ZIP file goes, showing what
@@ -246,9 +260,9 @@ FocusScope {
                 return
             tab._exportRequests = tab._exportRequests.filter(id => id !== requestId)
             if (!result.ok)
-                exportError.ask(result.errors.join("\n"))
+                tab.tell(qsTr("Could not export"), result.errors.join("\n"))
             else if (result.notes && result.notes.length > 0)
-                tab.tellDone(qsTr("Exported"), result.notes.join("\n"))
+                tab.tell(qsTr("Exported"), result.notes.join("\n"))
         }
     }
 
@@ -271,31 +285,6 @@ FocusScope {
             id: folderExport
             onAccepted: tab._start(folderExport.selectedFolder.toString())
         }
-    }
-
-    AppDialog {
-        id: exportError
-        title: qsTr("Could not export")
-        acknowledge: true
-    }
-
-    AppDialog {
-        id: exportNotes
-        objectName: "libraryNotes"
-        title: qsTr("Exported")
-        acknowledge: true
-    }
-
-    /// Say why an export could not start (``text``).
-    function tellExportError(text) {
-        exportError.ask(text)
-    }
-
-    /// Say how something finished well, under ``title`` (an import's count
-    /// and what it left out).
-    function tellDone(title, text) {
-        exportNotes.title = title
-        exportNotes.ask(text)
     }
 
     /// Ask where a file of ``filter`` (a name filter) ending in ``suffix``

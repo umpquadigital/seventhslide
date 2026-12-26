@@ -320,8 +320,7 @@ MediaBrowserEntries {
     function reportActionError(title, err) {
         if (!err || !err.length)
             return false
-        actionError.title = title
-        actionError.ask(err)
+        root.tell(title, err)
         return true
     }
 
@@ -356,11 +355,6 @@ MediaBrowserEntries {
         onAccepted: root.submitFolderName()
     }
 
-    AppDialog {
-        id: actionError
-        acknowledge: true
-    }
-
     // The dialogs asked for in more places than one, or by the tests, each
     // made the first time.
     function webPageDialog(): WebPageDialog {
@@ -381,7 +375,7 @@ MediaBrowserEntries {
             id: freeformImport
             session: root.session
             onFailed: function (why) { root.reportActionError(qsTr("Could not import"), why) }
-            onImported: function (result) { root.tellDone(qsTr("Imported"), freeformImport.describe(result)) }
+            onImported: function (result) { root.tell(qsTr("Imported"), freeformImport.describe(result)) }
         }
     }
 
