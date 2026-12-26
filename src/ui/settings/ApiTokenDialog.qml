@@ -37,17 +37,8 @@ AppDialog {
         card.granted = []
         card.problem = ""
         card.open = true
-    }
-
-    /// Deferred so it lands after AppDialog's own grab, which runs in the same
-    /// frame and would otherwise keep the caret on the card.
-    function takeFieldFocus() {
-        if (card.open)
-            nameField.focusInput()
-    }
-    onOpenChanged: {
-        if (card.open)
-            Qt.callLater(card.takeFieldFocus)
+        // Deferred, as AppDialog's own grab is.
+        Qt.callLater(nameField.focusInput)
     }
 
     title: qsTr("New token")
