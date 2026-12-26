@@ -50,12 +50,14 @@
 // it is from (a joining or moving one by the key the entry gives), of a size
 // an honest one is (``k_largest_member_entry``), a name entry naming a name
 // a computer may go by. A computer the list does not know joins by an invite
-// signed by an admin key the list has had (``Members::admins``) that the
-// entry proves it holds; it moves from a machine id of its own on the list;
-// or, while the list here is not founded, it founds the library its own
-// invite names (``Invite::founding``). Whether an entry counts is the list's
-// to resolve (``read_members``), the same on every computer; the gate does
-// not judge it by the list as this computer has it now.
+// signed by an admin key given the list (``Members::admins``) that the
+// entry proves it holds; it moves from a machine id of its own; or, while the
+// list here is not founded, it founds the library its own invite names
+// (``Invite::founding``). Whether an entry counts is the list's to resolve
+// (``read_members``), the same on every computer; the gate does not judge it
+// by the list as this computer has it now. So it lets in what a computer
+// wrote whose join or move does not count (``Members::key_of``), too: other
+// computers may have counted it, and what they wrote since waits for it.
 //
 // A shared log entry (``shared_log.hpp``) is let in when its writer signed
 // it and is an editor on the list now, under that machine id or another it

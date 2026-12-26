@@ -1375,6 +1375,49 @@ TEST_CASE("What waited for another entry is asked for again once that came by an
     CHECK(church.refused.empty());
 }
 
+TEST_CASE("A list that waited for an entry of a computer whose join does not count is whole once it is taken",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    const Identity stage{"stage", "Stage PC", SigningKey::generate()};
+    const Identity server{"server", "Server", SigningKey::generate()};
+    MemberLog(church.store, stage, church.uid)
+        .join(seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin)));
+    const auto code = seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin));
+    join_library(laptop, church, founded);
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(laptop.list().find("stage") != nullptr);
+    laptop.link.peers().front()->close("the day ends");
+    REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
+
+    // The server joins at the laptop, which then removes the stage computer;
+    // the church, apart, withdraws the server's invite.
+    MemberLog(laptop.store, server, church.uid).join(code);
+    MemberLog(laptop.store, server, church.uid).set_addresses({"192.168.1.20:8766"});
+    laptop.members().remove("stage", founded.admin);
+    church.members().withdraw_invite(code.invite.id, founded.admin);
+    // The church has all but where the server takes connections, and waits.
+    church.store.write(Numbered::Members, "server", 1, laptop.store.read(Numbered::Members, "server", 1));
+    for (const auto n : laptop.store.sequences(Numbered::Members, "laptop")) {
+        if (n > church.store.sequences(Numbered::Members, "laptop").back()) {
+            church.store.write(Numbered::Members, "laptop", n, laptop.store.read(Numbered::Members, "laptop", n));
+        }
+    }
+    REQUIRE_FALSE(church.list().waiting.empty());
+    REQUIRE_FALSE(church.list().find("stage")->removed);
+    church.changed();
+    laptop.changed();
+
+    laptop.link.connect_to("127.0.0.1", church.port(), church.key());
+    REQUIRE(wait_until([&] { return church.list().waiting.empty(); }));
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(church.list().find("stage")->removed);
+    CHECK(church.list().members == laptop.list().members);
+    CHECK(church.refused.empty());
+}
+
 TEST_CASE("Change files another computer let go of are not asked of it", "[link][hardening]")
 {
     Computer church{"church", "Church PC"};

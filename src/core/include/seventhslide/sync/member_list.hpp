@@ -236,10 +236,6 @@ struct Member {
     /// joined again, or moved, under another machine id. It stays for the
     /// files it wrote.
     bool removed = false;
-    /// Its own entry that founded the library, joined it or moved to this id,
-    /// by its number: a join by an invite that saw it takes this id off the
-    /// list.
-    std::int64_t join_entry = 0;
     /// How many of its change files count, from the first: all for an
     /// editor; for a viewer or one off the list, those the computer that made
     /// it so had (and any later ones another computer's files were made on
@@ -297,9 +293,9 @@ struct Members {
         std::string machine;
         std::int64_t sequence = 0;
         std::string why;
-        /// For an entry joining or moving, the key that signed it as its
-        /// computer: what a count of its change files in a snapshot is
-        /// checked by (``key_of``).
+        /// For a computer's first entry, joining or moving, the key that
+        /// signed it as its computer: what its later entries and a count of
+        /// its change files in a snapshot are checked by (``key_of``).
         std::optional<crypto::PublicKey> key;
     };
     std::vector<Refused> refused;
@@ -314,8 +310,9 @@ struct Members {
     std::map<std::string, InviteMade> invites;
     /// The ids of the invites withdrawn. Such an invite lets in no computer.
     std::set<std::string> invites_withdrawn;
-    /// Every admin key the list has had: an invite a join is let in by is
-    /// signed by one of them.
+    /// Every admin key an entry signed with one before it, or with a recovery
+    /// key, gave the list, whether that entry counts or not: an invite a join
+    /// is let in by is signed by one of them.
     std::set<crypto::PublicKey> admins;
     /// SHA-256 of the founding entry, as stored, in hex: what an invite names
     /// (``Invite::founding``); empty before it is founded.
@@ -340,7 +337,8 @@ struct Members {
     [[nodiscard]] bool may_write(std::string_view machine) const;
     /// Whether ``machine`` is turned away: off the list, or never let on it,
     /// an entry of its own refused or cancelled (a join or a move a removal
-    /// cancelled). One whose join waits for an entry not here yet is not.
+    /// cancelled, a move from an id its computer had left). One whose join
+    /// waits for an entry not here yet is not.
     [[nodiscard]] bool turned_away(std::string_view machine) const;
     /// Whether ``machine`` is a member that holds the library: not a signage
     /// machine. Removed or not.
