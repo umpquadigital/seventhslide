@@ -34,9 +34,6 @@ void ScenePresenter::FadeClock::start(int ms, double from)
 
 double ScenePresenter::FadeClock::fraction(std::chrono::nanoseconds grid)
 {
-    if (!running || duration_ms <= 0) {
-        return 1.0;
-    }
     const auto now = std::chrono::steady_clock::now();
     const std::chrono::duration<double, std::milli> duration(duration_ms);
     if (now - started >= duration) {
@@ -813,9 +810,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.slide_ms = layer_frame->content_transition.length_ms();
             layer.elapsed_ms = 0.0;
             layer.content_clock.start(layer.content.last_config().duration_ms);
-        } else if (content_action != FadePresentAction::Noop) {
-            layer.content_clock.stop();
-            layer.content.finish();
         }
         // One a blank takes, or gives back, changes as the content does.
         const bool blanking =
@@ -833,9 +827,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.background_clock.start(
                 layer.background.last_spec().duration_ms,
                 layer.background.progress() > 0.0 ? 1.0 - layer.background_clock.reached : 0.0);
-        } else if (bg_action != FadePresentAction::Noop) {
-            layer.background_clock.stop();
-            layer.background.finish();
         }
         layer.background_live = live_let_go_when_lost(*layer_frame);
         changed = changed || content_action != FadePresentAction::Noop
@@ -866,7 +857,7 @@ void ScenePresenter::advance()
     bool moved = false;
     const auto step = grid();
     for (Layer& layer : layers_) {
-        if (layer.content_clock.running && layer.content.is_fading()) {
+        if (layer.content.is_fading() && layer.content_clock.running) {
             // The change's clock: its transition over the first part, the
             // builds to its end.
             const double fraction = layer.content_clock.fraction(step);
@@ -885,19 +876,13 @@ void ScenePresenter::advance()
                 }
             }
             layer.elapsed_ms = elapsed;
-            if (!layer.content.is_fading()) {
-                layer.content_clock.stop();
-            }
         }
-        if (layer.background_clock.running && layer.background.is_fading()) {
+        if (layer.background.is_fading() && layer.background_clock.running) {
             const double next = model::eased(layer.background.last_spec().easing,
                                              layer.background_clock.fraction(step));
             if (next != layer.background.progress()) {
                 layer.background.set_progress(next);
                 moved = true;
-            }
-            if (!layer.background.is_fading()) {
-                layer.background_clock.stop();
             }
         }
     }
@@ -911,8 +896,6 @@ void ScenePresenter::settle()
 {
     const bool was_fading = is_fading();
     for (Layer& layer : layers_) {
-        layer.content_clock.stop();
-        layer.background_clock.stop();
         layer.content.finish();
         layer.background.finish();
     }

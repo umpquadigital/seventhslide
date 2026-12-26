@@ -242,7 +242,8 @@ public:
     [[nodiscard]] std::size_t parts_held_for_test() const noexcept;
 
 private:
-    /// Wall-clock driver for one fade, stepping on the presenter's grid.
+    /// Wall-clock driver for one fade, stepping on the presenter's grid. Read
+    /// only while its fade is on.
     struct FadeClock {
         std::chrono::steady_clock::time_point started;
         int duration_ms = 0;
@@ -254,7 +255,7 @@ private:
         /// ``from``: how far along it starts.
         void start(int ms, double from = 0.0);
         void stop() noexcept { running = false; }
-        /// Linear 0..1 at the last beat of ``grid``; 1.0 when stopped.
+        /// Linear 0..1 at the last beat of ``grid``, while it runs.
         [[nodiscard]] double fraction(std::chrono::nanoseconds grid);
     };
 
