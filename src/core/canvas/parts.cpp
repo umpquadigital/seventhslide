@@ -1,6 +1,7 @@
 #include "seventhslide/canvas/parts.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/json/write.hpp"
 
 #include <algorithm>
 
@@ -11,6 +12,7 @@ using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
 using seventhslide::json::optional_bool;
+using seventhslide::json::put_unless;
 using seventhslide::json::str_or;
 
 }  // namespace
@@ -103,9 +105,7 @@ void from_json(const nlohmann::json& j, Gradient& v)
 void to_json(nlohmann::json& j, const PictureFill& v)
 {
     j = {{"file", v.file}, {"fit", v.fit}};
-    if (v.crop != Crop{}) {
-        j["crop"] = v.crop;
-    }
+    put_unless(j, "crop", v.crop, Crop{});
 }
 
 void from_json(const nlohmann::json& j, PictureFill& v)
@@ -139,21 +139,15 @@ void from_json(const nlohmann::json& j, Shadow& v)
 void to_json(nlohmann::json& j, const Effects& v)
 {
     j = nlohmann::json::object();
-    if (v.shadow != Shadow{}) {
-        j["shadow"] = v.shadow;
-    }
+    put_unless(j, "shadow", v.shadow, Shadow{});
     if (v.glow != Glow{}) {
         j["glow"] = {{"on", v.glow.on}, {"color", v.glow.color}, {"size", v.glow.size}};
     }
-    if (v.soft_edge != 0) {
-        j["soft_edge"] = v.soft_edge;
-    }
+    put_unless(j, "soft_edge", v.soft_edge, 0.0);
     if (v.text_outline != TextOutline{}) {
         j["text_outline"] = {{"color", v.text_outline.color}, {"width", v.text_outline.width}};
     }
-    if (v.text_shadow != Shadow{}) {
-        j["text_shadow"] = v.text_shadow;
-    }
+    put_unless(j, "text_shadow", v.text_shadow, Shadow{});
 }
 
 void from_json(const nlohmann::json& j, Effects& v)
@@ -179,36 +173,22 @@ void to_json(nlohmann::json& j, const Paragraph& v)
 {
     const Paragraph d;
     j = nlohmann::json::object();
-    if (v.bullets != d.bullets) {
-        j["bullets"] = to_string(v.bullets);
-    }
-    if (v.space_before != d.space_before) {
-        j["space_before"] = v.space_before;
-    }
-    if (v.space_after != d.space_after) {
-        j["space_after"] = v.space_after;
-    }
-    if (v.indent != d.indent) {
-        j["indent"] = v.indent;
-    }
+    put_unless(j, "bullets", v.bullets, d.bullets);
+    put_unless(j, "space_before", v.space_before, d.space_before);
+    put_unless(j, "space_after", v.space_after, d.space_after);
+    put_unless(j, "indent", v.indent, d.indent);
     if (v.shrink_to_fit) {
         j["autofit"] = "shrink";
     }
-    if (v.grow_to_fit) {
-        j["grow_to_fit"] = true;
-    }
+    put_unless(j, "grow_to_fit", v.grow_to_fit, d.grow_to_fit);
     if (v.margins != d.margins) {
         j["margins"] = {{"left", v.margins.left},
                         {"top", v.margins.top},
                         {"right", v.margins.right},
                         {"bottom", v.margins.bottom}};
     }
-    if (v.columns != d.columns) {
-        j["columns"] = v.columns;
-    }
-    if (v.column_gap != d.column_gap) {
-        j["column_gap"] = v.column_gap;
-    }
+    put_unless(j, "columns", v.columns, d.columns);
+    put_unless(j, "column_gap", v.column_gap, d.column_gap);
 }
 
 void from_json(const nlohmann::json& j, Paragraph& v)
@@ -235,18 +215,10 @@ void to_json(nlohmann::json& j, const Picture& v)
 {
     const Picture d;
     j = nlohmann::json::object();
-    if (v.crop != d.crop) {
-        j["crop"] = v.crop;
-    }
-    if (v.recolor != d.recolor) {
-        j["recolor"] = to_string(v.recolor);
-    }
-    if (!v.tint.empty()) {
-        j["tint"] = v.tint;
-    }
-    if (v.transparency != d.transparency) {
-        j["transparency"] = v.transparency;
-    }
+    put_unless(j, "crop", v.crop, d.crop);
+    put_unless(j, "recolor", v.recolor, d.recolor);
+    put_unless(j, "tint", v.tint, d.tint);
+    put_unless(j, "transparency", v.transparency, d.transparency);
 }
 
 void from_json(const nlohmann::json& j, Picture& v)
@@ -264,9 +236,7 @@ void to_json(nlohmann::json& j, const Video& v)
     j = {{"start", to_string(v.start)},
          {"loop", v.loop},
          {"mute", v.mute}};
-    if (!v.poster.empty()) {
-        j["poster"] = v.poster;
-    }
+    put_unless(j, "poster", v.poster, {});
 }
 
 void from_json(const nlohmann::json& j, Video& v)
@@ -314,12 +284,8 @@ void from_json(const nlohmann::json& j, Table& v)
 void to_json(nlohmann::json& j, const LineType& v)
 {
     j = nlohmann::json::object();
-    if (!v.family.empty()) {
-        j["family"] = v.family;
-    }
-    if (v.size > 0) {
-        j["size"] = v.size;
-    }
+    put_unless(j, "family", v.family, {});
+    put_unless(j, "size", v.size, 0);
     if (v.bold) {
         j["bold"] = *v.bold;
     }
@@ -329,9 +295,7 @@ void to_json(nlohmann::json& j, const LineType& v)
     if (v.underline) {
         j["underline"] = *v.underline;
     }
-    if (!v.color.empty()) {
-        j["color"] = v.color;
-    }
+    put_unless(j, "color", v.color, {});
 }
 
 void from_json(const nlohmann::json& j, LineType& v)
@@ -354,9 +318,7 @@ void to_json(nlohmann::json& j, const Animation& v)
                        {"effect", to_string(v.effect)},
                        {"trigger", to_string(v.trigger)},
                        {"duration_ms", v.duration_ms}};
-    if (v.delay_ms > 0) {
-        j["delay_ms"] = v.delay_ms;
-    }
+    put_unless(j, "delay_ms", v.delay_ms, 0);
     if (animation_has_direction(v.effect)) {
         j["direction"] = model::to_string(v.direction);
     }
