@@ -108,7 +108,7 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
     CHECK_FALSE(facade.library_show().program()->webMode());
     CHECK(renderers.running() == 0);
-    CHECK(facade.library_show().web_sources()->frames().empty());
+    CHECK(facade.library_show().web_sources()->routing().frames().empty());
 }
 
 TEST_CASE("A web page in a service plays as it was added", "[app][web]")
@@ -278,8 +278,8 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
     CHECK(one->can_go_back());
     CHECK_FALSE(two->can_go_back());
     // Each page's sound is on its own stack's strip.
-    CHECK(facade.library_show().web_sources()->sound_strip(source_of(first)) == first);
-    CHECK(facade.library_show().web_sources()->sound_strip(source_of(second)) == second);
+    CHECK(facade.library_show().web_sources()->routing().sound_strip(source_of(first)) == first);
+    CHECK(facade.library_show().web_sources()->routing().sound_strip(source_of(second)) == second);
 }
 
 TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
@@ -321,6 +321,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     const auto live_id = save_page(facade, QStringLiteral("example.com/live"), 1280, 720);
     const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"), 1280, 720);
     auto* web = facade.library_show().web_sources();
+    const auto& routing = web->routing();
     const auto main_stack = main.toStdString();
 
     // The same page live and cued beside it: two tabs.
@@ -340,10 +341,10 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     auto* page = renderers.last();
     REQUIRE(page != nullptr);
     CHECK(page->size_ == QSize(1280, 720));
-    CHECK(web->frames().contains(cued));
-    CHECK_FALSE(web->output_frames().contains(cued));
-    CHECK(web->output_frames().contains(live));
-    CHECK(web->sound_strip(cued) == seventhslide::audio::cue_strip_id(main_stack));
+    CHECK(routing.frames().contains(cued));
+    CHECK_FALSE(routing.output_frames().contains(cued));
+    CHECK(routing.output_frames().contains(live));
+    CHECK(routing.sound_strip(cued) == seventhslide::audio::cue_strip_id(main_stack));
     CHECK_FALSE(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().preview()->webSource()).isNull());
     // The Preview's slide shows it, and the output still the page live.
     page->draw(QColor(Qt::blue));
@@ -366,17 +367,17 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     CHECK(renderers.made.size() == 3);
     CHECK(page->reloads_ == 0);
     CHECK(facade.library_show().program()->webCanGoBack());
-    CHECK(web->output_frames().contains(cued));
-    CHECK(web->sound_strip(cued) == main_stack);
+    CHECK(routing.output_frames().contains(cued));
+    CHECK(routing.sound_strip(cued) == main_stack);
 
     // What was live is back in Preview, still loaded, its sound on the cue
     // strip; it stays on the outputs for the fade it goes out with.
     CHECK(facade.library_show().preview()->webSource().toStdString() == live);
     CHECK(web->renderer(live) != nullptr);
-    CHECK(web->sound_strip(live) == seventhslide::audio::cue_strip_id(main_stack));
-    CHECK(web->output_frames().contains(live));
-    REQUIRE(QTest::qWaitFor([&] { return !web->output_frames().contains(live); }, 3000));
-    CHECK(web->frames().contains(live));
+    CHECK(routing.sound_strip(live) == seventhslide::audio::cue_strip_id(main_stack));
+    CHECK(routing.output_frames().contains(live));
+    REQUIRE(QTest::qWaitFor([&] { return !routing.output_frames().contains(live); }, 3000));
+    CHECK(routing.frames().contains(live));
     CHECK(renderers.running() == 2);
 }
 
@@ -389,7 +390,7 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     const auto id = save_page(facade, QStringLiteral("example.com"));
     REQUIRE(facade.library_show().live()->playWebPage(id, /*live=*/true));
     const auto source = facade.library_show().program()->webSource().toStdString();
-    auto* web = facade.library_show().web_sources();
+    const auto& routing = facade.library_show().web_sources()->routing();
 
     // A song cued and taken with a fade over it, and the page cleared from
     // the Preview it went back to: its renderer stops at once, and its last
@@ -399,9 +400,9 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     take(facade, main, "fade", 400);
     REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(renderers.running() == 0);
-    CHECK_FALSE(web->frames().contains(source));
-    CHECK(web->output_frames().contains(source));
-    REQUIRE(QTest::qWaitFor([&] { return !web->output_frames().contains(source); }, 3000));
+    CHECK_FALSE(routing.frames().contains(source));
+    CHECK(routing.output_frames().contains(source));
+    REQUIRE(QTest::qWaitFor([&] { return !routing.output_frames().contains(source); }, 3000));
 }
 
 TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][web][audio]")
@@ -426,7 +427,7 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
     sources.sync();
     REQUIRE(renderers.running() == 1);
     const auto source = facade.library_show().program()->webSource().toStdString();
-    CHECK(sources.sound_strip(source) == stack);
+    CHECK(sources.routing().sound_strip(source) == stack);
 
     const auto level = [&] {
         return mixer.meter(seventhslide::audio::StripKind::Stack, stack).level_db[0];
@@ -453,7 +454,7 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
     sources.sync();
     CHECK(renderers.running() == 0);
-    CHECK(sources.sound_strip(source).empty());
+    CHECK(sources.routing().sound_strip(source).empty());
 }
 
 TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app][web][frame-rate]")

@@ -118,8 +118,8 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
     // slide, the cued ones', first: the outputs may still hold the last
     // picture a cued one showed there), pages, live sources, video objects.
     still.source_frames = playback_.cued_frames();
-    for (const auto* frames : {&playback_.content_frames(), &web_sources_.frames(),
-                               &live_sources_.frames(), &playback_.object_frames()}) {
+    for (const auto* frames : {&playback_.content_frames(), &web_sources_.routing().frames(),
+                               &live_sources_.routing().frames(), &playback_.object_frames()}) {
         still.source_frames.insert(frames->begin(), frames->end());
     }
     // A video not published yet (its first tick to come) is pulled from its
@@ -150,12 +150,12 @@ QImage OutputPreviewController::video_frame(const SideView* view) const
 
 QImage OutputPreviewController::live_web_frame(const QString& source) const
 {
-    return picture_of(web_sources_.frames(), source);
+    return picture_of(web_sources_.routing().frames(), source);
 }
 
 QImage OutputPreviewController::live_source_frame(const QString& source) const
 {
-    return picture_of(live_sources_.frames(), source);
+    return picture_of(live_sources_.routing().frames(), source);
 }
 
 void OutputPreviewController::set_output_host(render::OutputWindowHost* host)

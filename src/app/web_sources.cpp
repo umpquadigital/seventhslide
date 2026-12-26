@@ -116,10 +116,10 @@ void WebSources::sync()
 
 void WebSources::take_frame(const std::string& source, const WebRenderer& renderer)
 {
-    const bool first = !frames().contains(source);
+    const bool first = !routing_.frames().contains(source);
     routing_.set_picture(source, renderer.frame());
     routing_.publish(true);
-    if (first && frames().contains(source)) {
+    if (first && routing_.frames().contains(source)) {
         emit stateChanged();  // loaded
     }
 }

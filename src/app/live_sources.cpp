@@ -125,7 +125,7 @@ void LiveSources::sync()
                 strips.push_back(audio::cue_strip_id(stack));
             }
         }
-        const auto was = sound_strip(key);
+        const auto was = routing_.sound_strip(key);
         if (auto* r = receiver(key); r != nullptr) {
             routing_.route_sound(key, r->sound(),
                                  std::ranges::find(strips, was) != strips.end() ? was

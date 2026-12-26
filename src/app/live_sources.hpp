@@ -24,7 +24,6 @@
 #include "live_receiver.hpp"
 #include "source_routing.hpp"
 
-#include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QObject>
@@ -59,29 +58,13 @@ public:
     /// rest, and route each by the sides it is on.
     void sync();
 
-    /// Every source's latest picture, live or cued, by key: what the
-    /// previews paint.
-    [[nodiscard]] const render::SourceFrames& frames() const noexcept
-    {
-        return routing_.frames();
-    }
-    /// What the outputs are given: the pictures of the sources on a Program,
-    /// and of those still going out with a change.
-    [[nodiscard]] const render::SourceFrames& output_frames() const noexcept
-    {
-        return routing_.output_frames();
-    }
+    /// The sources' pictures, by key, and where each one's sound plays.
+    [[nodiscard]] const SourceRouting& routing() const noexcept { return routing_; }
     /// ``source``'s receiver; null when no side shows it.
     [[nodiscard]] LiveReceiver* receiver(std::string_view source) const;
     [[nodiscard]] std::size_t count() const noexcept { return receivers_.size(); }
     /// The sources received now, by key.
     [[nodiscard]] std::vector<std::string> keys() const;
-    /// The mixer strip ``source``'s sound plays on: a stack's, or a stack's
-    /// cue strip while it is only cued; empty when none.
-    [[nodiscard]] std::string sound_strip(std::string_view source) const
-    {
-        return routing_.sound_strip(source);
-    }
 
 signals:
     /// ``source`` is about to be received: whatever else holds it (a device

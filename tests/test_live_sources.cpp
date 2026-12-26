@@ -440,7 +440,7 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
     });
     REQUIRE(facade.library_show().stacks()->clearStack(facade.library_show().stacks()->focusedStackId()).isEmpty());
     CHECK(receivers.running() == 0);
-    CHECK(facade.library_show().live_sources()->output_frames().contains(key));
+    CHECK(facade.library_show().live_sources()->routing().output_frames().contains(key));
     QCoreApplication::processEvents();
     REQUIRE(presenter->current_frame() != nullptr);
     CHECK_FALSE(presenter->current_frame()->live.has_value());
@@ -449,7 +449,7 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
         CHECK(alpha == 0);
     }
     // Then let go of.
-    CHECK(QTest::qWaitFor([&] { return facade.library_show().live_sources()->output_frames().empty(); }, 3000));
+    CHECK(QTest::qWaitFor([&] { return facade.library_show().live_sources()->routing().output_frames().empty(); }, 3000));
 }
 
 namespace {
@@ -491,8 +491,8 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
     // Held, as a theme is made: lost, its last picture stays, marked lost.
     camera->lose();
     CHECK(facade.library_show().program()->liveSourceLost());
-    REQUIRE(sources->output_frames().contains(key));
-    CHECK(sources->output_frames().at(key).lost);
+    REQUIRE(sources->routing().output_frames().contains(key));
+    CHECK(sources->routing().output_frames().at(key).lost);
     CHECK(shown() == QColor(Qt::blue));
     // The Controller holds it whatever the outputs do, its rim saying lost.
     auto& show = facade.library_show();
@@ -506,7 +506,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
 
     // It sends again: back, and no longer lost.
     camera->draw(QColor(Qt::green));
-    CHECK_FALSE(sources->output_frames().at(key).lost);
+    CHECK_FALSE(sources->routing().output_frames().at(key).lost);
     CHECK(shown() == QColor(Qt::green));
 
     // Lost again, it goes as it is lost; the theme holding it again, its last
@@ -1020,7 +1020,7 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
     CHECK(receivers.running() == 0);
-    CHECK(facade.library_show().live_sources()->frames().empty());
+    CHECK(facade.library_show().live_sources()->routing().frames().empty());
 }
 
 TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
@@ -1060,7 +1060,7 @@ TEST_CASE("A live source's sound plays on the strip of the stack showing it", "[
     sources.set_factory(receivers.factory());
     sources.sync();
     REQUIRE(receivers.running() == 1);
-    CHECK(sources.sound_strip("ndi:CAM") == stack);
+    CHECK(sources.routing().sound_strip("ndi:CAM") == stack);
 
     std::vector<float> tone(2048 * seventhslide::audio::k_channels, 0.25f);
     for (int i = 0; i < 6; ++i) {
@@ -1085,6 +1085,7 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto stack = main.toStdString();
     auto* sources = facade.library_show().live_sources();
+    const auto& routing = sources->routing();
     const std::string one = "ndi:STAGE (Camera 1)";
     const std::string two = "ndi:STAGE (Camera 2)";
 
@@ -1100,11 +1101,11 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     // Its picture for the previews alone, at full quality; its sound on the
     // cue strip.
     CHECK(receivers.qualities.back() == seventhslide::app::LiveQuality::Full);
-    CHECK(sources->frames().contains(two));
-    CHECK_FALSE(sources->output_frames().contains(two));
-    CHECK(sources->output_frames().contains(one));
-    CHECK(sources->sound_strip(two) == seventhslide::audio::cue_strip_id(stack));
-    CHECK(sources->sound_strip(one) == stack);
+    CHECK(routing.frames().contains(two));
+    CHECK_FALSE(routing.output_frames().contains(two));
+    CHECK(routing.output_frames().contains(one));
+    CHECK(routing.sound_strip(two) == seventhslide::audio::cue_strip_id(stack));
+    CHECK(routing.sound_strip(one) == stack);
     CHECK_FALSE(facade.library_show().outputPreviews()->live_source_frame(facade.library_show().preview()->live_source_key()).isNull());
     // The Preview's slide shows it, and the output still the camera live.
     CHECK(centre(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
@@ -1118,13 +1119,13 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     REQUIRE(facade.library_show().stacks()->transitionWith(main, QStringLiteral("fade"), 400, QString()).isEmpty());
     CHECK(sources->receiver(two) == cued);
     CHECK(receivers.made.size() == 2);
-    CHECK(sources->output_frames().contains(two));
-    CHECK(sources->sound_strip(two) == stack);
-    CHECK(sources->sound_strip(one) == seventhslide::audio::cue_strip_id(stack));
-    CHECK(sources->output_frames().contains(one));
-    REQUIRE(QTest::qWaitFor([&] { return !sources->output_frames().contains(one); }, 3000));
+    CHECK(routing.output_frames().contains(two));
+    CHECK(routing.sound_strip(two) == stack);
+    CHECK(routing.sound_strip(one) == seventhslide::audio::cue_strip_id(stack));
+    CHECK(routing.output_frames().contains(one));
+    REQUIRE(QTest::qWaitFor([&] { return !routing.output_frames().contains(one); }, 3000));
     CHECK(sources->receiver(one) != nullptr);
-    CHECK(sources->frames().contains(one));
+    CHECK(routing.frames().contains(one));
 }
 
 TEST_CASE("A source live on one stack and cued on another is received once, heard live",
@@ -1134,29 +1135,29 @@ TEST_CASE("A source live on one stack and cued on another is received once, hear
     FakeLiveReceivers receivers{facade};
     const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, true).isEmpty());
-    auto* sources = facade.library_show().live_sources();
+    const auto& routing = facade.library_show().live_sources()->routing();
     const std::string cam = "ndi:CAM";
 
     // Cued on Lobby first: heard on Lobby's cue strip.
     facade.library_show().stacks()->armSendTo(lobby);
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("CAM")));
     REQUIRE(receivers.running() == 1);
-    CHECK(sources->sound_strip(cam) == seventhslide::audio::cue_strip_id(lobby.toStdString()));
-    CHECK(sources->output_frames().empty());
+    CHECK(routing.sound_strip(cam) == seventhslide::audio::cue_strip_id(lobby.toStdString()));
+    CHECK(routing.output_frames().empty());
 
     // Then live on Main: one receiver still, its sound now Main's, its
     // picture on the outputs.
     facade.library_show().stacks()->armSendTo(QStringLiteral("main"));
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("CAM")));
     CHECK(receivers.made.size() == 1);
-    CHECK(sources->sound_strip(cam) == "main");
+    CHECK(routing.sound_strip(cam) == "main");
     receivers.last()->draw(QColor(Qt::blue));
-    CHECK(sources->output_frames().contains(cam));
+    CHECK(routing.output_frames().contains(cam));
 
     // Main cleared: cued on Lobby alone, heard on its cue strip again.
     REQUIRE(facade.library_show().stacks()->clearStack(QStringLiteral("main")).isEmpty());
     CHECK(receivers.running() == 1);
-    CHECK(sources->sound_strip(cam) == seventhslide::audio::cue_strip_id(lobby.toStdString()));
+    CHECK(routing.sound_strip(cam) == seventhslide::audio::cue_strip_id(lobby.toStdString()));
 }
 
 TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][receive]")
@@ -1451,10 +1452,10 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     REQUIRE(live->saveStream({}, QStringLiteral("Here"), QStringLiteral("udp://127.0.0.1:23999"))
                 .contains(QStringLiteral("key")));
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("stream"), QStringLiteral("udp://127.0.0.1:23999")));
-    const bool came = wait_until([&] { return !facade.library_show().live_sources()->frames().empty(); }, 20000);
+    const bool came = wait_until([&] { return !facade.library_show().live_sources()->routing().frames().empty(); }, 20000);
     INFO("problem: " << facade.library_show().program()->liveSourceProblem().toStdString());
     REQUIRE(came);
-    CHECK(facade.library_show().live_sources()->frames().begin()->second.image.size() == QSize(320, 180));
+    CHECK(facade.library_show().live_sources()->routing().frames().begin()->second.image.size() == QSize(320, 180));
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     CHECK(shown_on_main(facade) != QColor(Qt::black));
     const auto* receiver = facade.library_show().live_sources()->receiver("stream:udp://127.0.0.1:23999");
