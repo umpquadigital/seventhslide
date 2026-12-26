@@ -59,6 +59,12 @@ struct ThemeThumbView {
 /// Nothing when ``want`` is larger than any tier (those are not stored).
 [[nodiscard]] std::optional<QSize> theme_thumb_stored_size(const QSize& want);
 
+/// The size every gallery asks for its thumbs at, for a canvas of this shape on
+/// a screen of ``pixel_ratio``: one that suits a card however wide its window
+/// makes it, and is stored as it is. Being one size, a thumb made before a
+/// gallery opens is the one it shows.
+[[nodiscard]] QSize gallery_thumb_size(int canvas_width, int canvas_height, double pixel_ratio);
+
 /// Where the thumb named ``identity`` is stored, as painted at ``size``
 /// (``theme_thumb_stored_size``). None of the three may be empty.
 [[nodiscard]] std::filesystem::path theme_thumb_path(const std::filesystem::path& media_dir,

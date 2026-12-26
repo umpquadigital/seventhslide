@@ -31,10 +31,12 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <deque>
 #include <functional>
 #include <memory>
 #include <set>
@@ -78,6 +80,8 @@ public:
                     PreviewResources& previews,
                     QString show_id,
                     QObject* parent = nullptr);
+    /// Thumbs still being made are kept nowhere.
+    ~ThemeController() override;
 
     /// The show's session, whose outputs' themes these are.
     [[nodiscard]] const session::Session& session() const noexcept { return session_; }
@@ -120,7 +124,7 @@ public:
     /// background any category's that takes one.
     Q_INVOKABLE QVariantList defaultSlots(const QString& kind) const;
     [[nodiscard]] QVariantList kinds() const;
-    /// The picture (``image://themepreview/look/...``) of what each theme
+    /// The picture (``image://themethumb/look/...``) of what each theme
     /// change of a song plays with on output ``outputName``, in play order:
     /// one per theme chip in ``order`` (the play order's tokens, as the song
     /// editor holds them).
@@ -136,14 +140,23 @@ public:
                                             const QVariantMap& chips,
                                             const QStringList& order) const;
     /// The picture of theme ``themeId`` of ``kind`` on output ``outputName``,
-    /// as a gallery or a theme slot shows it
-    /// (``image://themepreview/theme/...``); "" when any of them is "".
+    /// as a theme slot shows it (``image://themethumb/theme/...``, at the size
+    /// the Image asks for); "" when any of them is "".
     /// ``revision`` (``libraryRevision``) is only there for a binding to
     /// follow.
     Q_INVOKABLE QString themeThumbUrl(const QString& outputName,
                                       const QString& kind,
                                       const QString& themeId,
                                       int revision = 0) const;
+    /// The same as a gallery shows it, at the one size galleries show
+    /// (``gallery_thumb_size``), which the address gives: the Image sets no
+    /// ``sourceSize``. In memory already, it is ``image://themeready/...``,
+    /// which loads at once, so a card shows it from its first frame;
+    /// otherwise ``image://themethumb/...``, which loads in the background.
+    Q_INVOKABLE QString galleryThumbUrl(const QString& outputName,
+                                        const QString& kind,
+                                        const QString& themeId,
+                                        int revision = 0) const;
     /// The slide editor's draft (``image://themepreview/draft?...``), whole,
     /// or the ``layer`` ("under", "lifted", "over") a drag lifts out of it.
     /// ``revision`` (``draftRevision``, or ``liftRevision`` for a layer) is
@@ -214,7 +227,8 @@ public:
     [[nodiscard]] bool draftLifted() const noexcept { return draft_lifted_; }
     [[nodiscard]] int liftRevision() const noexcept { return lift_revision_; }
 
-    /// Gallery / draft router for ``image://themepreview/<id>``, prepared here
+    /// Gallery / draft router for ``image://themepreview/<id>`` (``draft``,
+    /// ``grid``) and ``image://themethumb/<id>`` (the rest), prepared here
     /// and painted by whoever finishes it (see preview_job.hpp). GUI thread.
     /// ``id`` is ``draft?...`` (the designer stage's whole design, each
     /// element at its own place in the stack; the stage paints the
@@ -239,10 +253,18 @@ public:
     }
 
     /// A theme library changed underneath - here, or by a profile switch.
-    /// Drops the cached thumbs and bumps ``libraryRevision``.
+    /// Drops the cached thumbs, bumps ``libraryRevision`` and makes the thumbs
+    /// again (``warm_thumbs``).
     void library_changed();
-    /// Forget cached thumbs without announcing a change (the library closed).
-    void clear_previews() { preview_cache_->clear(); }
+    /// Forget cached thumbs without announcing a change (the library closed),
+    /// and make no more. One being made meanwhile is finished, not kept.
+    void clear_previews();
+    /// Make every gallery's thumbs in the background, a moment from now, so a
+    /// gallery opens with them there: from the disk, or painted where it has
+    /// none (after an update, say). As many as fit are kept in memory, the
+    /// rest left on the disk. Nothing unless ``previews`` warms galleries, or
+    /// with no media folder. GUI thread.
+    void warm_thumbs();
     /// Stop every background copy: the library they were for is closing.
     /// Each upload still reports, as stopped.
     void cancel_asset_copies() { asset_copier_.cancel_all(); }
@@ -252,6 +274,11 @@ public:
     [[nodiscard]] double assetCopyProgress() const noexcept { return asset_copier_.progress(); }
 
     // ---- For tests ----------------------------------------------------
+    /// Whether thumbs are still to be made for ``warm_thumbs``.
+    [[nodiscard]] bool warming() const
+    {
+        return warm_timer_.isActive() || !warm_queue_.empty() || warm_running_ > 0;
+    }
     /// One theme, as ``list`` gives each and with its style; {} when there is
     /// none.
     [[nodiscard]] QVariantMap theme_map(const QString& output_name,
@@ -284,6 +311,10 @@ private:
     /// over), that layer of a lifted draft.
     [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size,
                                                    const QString& layer = {}) const;
+    /// List the thumbs ``warm_thumbs`` makes, and start on them.
+    void start_warming();
+    /// Set ``ThumbJobs`` on the next ones listed, as many as run at once.
+    void warm_next();
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
     [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
     /// Keep the session's outputs, as they are after an edit of ``oc``, as the
@@ -335,7 +366,17 @@ private:
     /// Rendered gallery thumbs by key; cleared whenever a theme changes.
     /// Shared with the preview jobs in flight, which finish on Qt's image
     /// thread and may outlive the controller (a show closed meanwhile).
-    std::shared_ptr<ImageLruCache> preview_cache_ = std::make_shared<ImageLruCache>(128);
+    std::shared_ptr<ImageLruCache> preview_cache_;
+    /// A thumb ``warm_thumbs`` is to make.
+    struct WarmThumb {
+        QString id;  ///< as ``prepare_preview`` takes it
+        QSize size;
+        qsizetype place = 0;  ///< in its gallery
+        bool kept = false;    ///< in memory too, not only on the disk
+    };
+    std::deque<WarmThumb> warm_queue_;
+    QTimer warm_timer_;
+    int warm_running_ = 0;
     qint64 last_upload_id_ = 0;
     /// Draft uploads still copying whose file is not to be kept.
     std::set<qint64> dropped_drafts_;

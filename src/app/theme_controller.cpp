@@ -28,6 +28,7 @@
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
+#include <QGuiApplication>
 #include <QImage>
 #include <QMetaObject>
 #include <QPainter>
@@ -36,6 +37,7 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -130,6 +132,42 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
     return still;
 }
 
+/// What a show's theme pictures may take in memory.
+constexpr qsizetype k_cache_bytes = qsizetype{48} * 1024 * 1024;
+/// What those made ahead of being shown may: less, so looks, and thumbs of
+/// other sizes, do not push them out at once.
+constexpr qsizetype k_warm_bytes = k_cache_bytes * 3 / 4;
+/// A theme's thumb as ``prepare_preview`` names it.
+[[nodiscard]] QString thumb_id(const QString& output_name, const QString& kind,
+                               const QString& theme_id)
+{
+    const auto encoded = [](const QString& text) {
+        return QString::fromUtf8(QUrl::toPercentEncoding(text));
+    };
+    return QStringLiteral("theme/") + encoded(output_name) + QLatin1Char('/') + encoded(kind)
+           + QLatin1Char('/') + encoded(theme_id);
+}
+
+/// What a picture is cached under in memory: ``shown`` (a theme's id, or a
+/// look's words) of ``kind``, on an output of ``canvas``, at ``size``.
+[[nodiscard]] QString thumb_key(const QString& output_name, const QString& kind,
+                                const QString& shown, const geom::CanvasSize& canvas,
+                                const QSize& size)
+{
+    return sized_key(output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown
+                         + QLatin1Char('\n') + QString::number(canvas.width) + QLatin1Char('x')
+                         + QString::number(canvas.height),
+                     size);
+}
+
+/// The size ``oc``'s galleries show their thumbs at, on the sharpest screen
+/// there is.
+[[nodiscard]] QSize gallery_size_of(const model::OutputConfig& oc)
+{
+    const auto [width, height] = model::output_canvas(oc);
+    return gallery_thumb_size(width, height, qGuiApp->devicePixelRatio());
+}
+
 /// Why an upload's file was not used, as the dialog shows it alone: a
 /// sentence with the file's name ("“sunset.png”: the file could not be
 /// found."). ``why`` is one of file_importer.hpp's reasons.
@@ -153,8 +191,19 @@ ThemeController::ThemeController(session::Session& session,
     , library_(library)
     , previews_(previews)
     , show_id_(std::move(show_id))
+    , preview_cache_(ImageLruCache::of_bytes(k_cache_bytes))
     , asset_copier_([this] { emit assetCopyChanged(); })
 {
+    warm_timer_.setSingleShot(true);
+    // Past the start, or the last of several changes at once.
+    warm_timer_.setInterval(std::chrono::milliseconds(300));
+    connect(&warm_timer_, &QTimer::timeout, this, &ThemeController::start_warming);
+}
+
+ThemeController::~ThemeController()
+{
+    // Those being made hold the cache too, and store nothing once it is cleared.
+    preview_cache_->clear();
 }
 
 const model::OutputConfig* ThemeController::find_output(const QString& name) const
@@ -182,7 +231,80 @@ void ThemeController::library_changed()
 {
     previews_.bump_theme_revision();
     preview_cache_->clear();
+    warm_thumbs();
     emit libraryChanged();
+}
+
+void ThemeController::clear_previews()
+{
+    warm_timer_.stop();
+    warm_queue_.clear();
+    preview_cache_->clear();
+}
+
+void ThemeController::warm_thumbs()
+{
+    // What was listed is by the themes as they were.
+    warm_queue_.clear();
+    if (previews_.warms_galleries()) {
+        warm_timer_.start();
+    }
+}
+
+void ThemeController::start_warming()
+{
+    warm_queue_.clear();
+    if (library_.media_root().empty()) {
+        return;
+    }
+    for (const auto& oc : session_.outputs()) {
+        const auto name = QString::fromStdString(oc.name);
+        const QSize size = gallery_size_of(oc);
+        for (const auto kind : theme::k_theme_kinds) {
+            const auto kind_name = QString::fromUtf8(theme::to_string(kind));
+            // In the order a gallery shows them.
+            const auto themes = list(name, kind_name);
+            for (qsizetype i = 0; i < themes.size(); ++i) {
+                const auto id = themes.at(i).toMap().value(QStringLiteral("id")).toString();
+                warm_queue_.push_back(
+                    {.id = thumb_id(name, kind_name, id), .size = size, .place = i});
+            }
+        }
+    }
+    // The top of every gallery first, and in memory: any may be opened next.
+    std::ranges::stable_sort(warm_queue_, {}, &WarmThumb::place);
+    qsizetype bytes = 0;
+    for (auto& thumb : warm_queue_) {
+        bytes += qsizetype{4} * thumb.size.width() * thumb.size.height();
+        thumb.kept = bytes <= k_warm_bytes;
+    }
+    warm_next();
+}
+
+void ThemeController::warm_next()
+{
+    auto& jobs = previews_.thumb_jobs();
+    while (warm_running_ < jobs.most_at_once() && !warm_queue_.empty()) {
+        const auto thumb = std::move(warm_queue_.front());
+        warm_queue_.pop_front();
+        auto job = prepare_preview(thumb.id, thumb.size);
+        if (!job.lay_out) {
+            continue;  // in memory already
+        }
+        if (!thumb.kept) {
+            if (!job.store) {
+                continue;  // nowhere to keep it
+            }
+            job.then = {};
+        }
+        ++warm_running_;
+        jobs.run(
+            this, [job = std::move(job)] { return !finish_preview(job).isNull(); },
+            [this](const OffGui<bool>&) {
+                --warm_running_;
+                warm_next();
+            });
+    }
 }
 
 QVariantList ThemeController::list(const QString& output_name, const QString& kind) const
@@ -764,7 +886,7 @@ QStringList ThemeController::songChangeLooks(const QString& outputName,
         query.addQueryItem(QStringLiteral("bg"), QString::fromStdString(ids.bg_id));
         query.addQueryItem(QStringLiteral("r"), revision);
         query.addQueryItem(QStringLiteral("show"), show_id_);
-        out.push_back(QStringLiteral("image://themepreview/look/")
+        out.push_back(QStringLiteral("image://themethumb/look/")
                       + QString::fromUtf8(QUrl::toPercentEncoding(outputName)) + QLatin1Char('/')
                       + text_kind + QLatin1Char('?') + query.toString(QUrl::FullyEncoded));
     }
@@ -782,11 +904,29 @@ QString ThemeController::themeThumbUrl(const QString& outputName,
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("r"), QString::number(libraryRevision()));
     query.addQueryItem(QStringLiteral("show"), show_id_);
-    return QStringLiteral("image://themepreview/theme/")
-           + QString::fromUtf8(QUrl::toPercentEncoding(outputName)) + QLatin1Char('/')
-           + QString::fromUtf8(QUrl::toPercentEncoding(kind)) + QLatin1Char('/')
-           + QString::fromUtf8(QUrl::toPercentEncoding(themeId)) + QLatin1Char('?')
-           + query.toString(QUrl::FullyEncoded);
+    return QStringLiteral("image://themethumb/") + thumb_id(outputName, kind, themeId)
+           + QLatin1Char('?') + query.toString(QUrl::FullyEncoded);
+}
+
+QString ThemeController::galleryThumbUrl(const QString& outputName,
+                                         const QString& kind,
+                                         const QString& themeId,
+                                         int /*revision*/) const
+{
+    const auto* oc = find_output(outputName);
+    if (oc == nullptr || show_id_.isEmpty() || kind.isEmpty() || themeId.isEmpty()) {
+        return themeThumbUrl(outputName, kind, themeId);
+    }
+    const QSize size = gallery_size_of(*oc);
+    const bool ready = !preview_cache_
+                            ->get(thumb_key(outputName, kind, themeId, model::output_canvas(*oc), size))
+                            .isNull();
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("size"), QStringLiteral("%1x%2").arg(size.width()).arg(size.height()));
+    query.addQueryItem(QStringLiteral("r"), QString::number(libraryRevision()));
+    query.addQueryItem(QStringLiteral("show"), show_id_);
+    return (ready ? QStringLiteral("image://themeready/") : QStringLiteral("image://themethumb/"))
+           + thumb_id(outputName, kind, themeId) + QLatin1Char('?') + query.toString(QUrl::FullyEncoded);
 }
 
 QString ThemeController::draftUrl(int /*revision*/, const QString& layer) const
@@ -1006,10 +1146,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     const auto [cw, ch] = model::output_canvas(*oc);
     const QSize want = size_or(size, QSize(320, std::max(1, 320 * ch / std::max(1, cw))));
 
-    const QString cache_key = sized_key(
-        output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown + QLatin1Char('\n')
-            + QString::number(cw) + QLatin1Char('x') + QString::number(ch),
-        want);
+    const QString cache_key = thumb_key(output_name, kind, shown, model::output_canvas(*oc), want);
     if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
     }

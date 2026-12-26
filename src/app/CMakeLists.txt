@@ -119,6 +119,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     live_source_item.cpp
     live_thumb_item.cpp
     function_image_provider.cpp
+    parallel_image_provider.cpp
     media_thumb_provider.cpp
     media_thumb_cache.cpp
     media_thumb_warmer.cpp
@@ -140,6 +141,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     image_providers.cpp
     freeform_thumb_cache.cpp
     theme_thumb_cache.cpp
+    thumb_jobs.cpp
     line_map_model.cpp
     freeform_editor_models.cpp
     canvas_ops_qml.hpp

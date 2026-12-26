@@ -546,6 +546,7 @@ seventhslide_add_tests(dev QML DEV LIBS SeventhSlide::devsupport Qt6::Svg SOURCE
         bench_present.cpp
         bench_presenter_view.cpp
         bench_startup.cpp
+        bench_theme_gallery.cpp
         ui_shots.cpp
 )
 # The view's texture benchmark goes through QRhi, in Qt's GuiPrivate.

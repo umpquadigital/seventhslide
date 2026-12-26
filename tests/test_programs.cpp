@@ -23,6 +23,7 @@
 
 #include <QCoreApplication>
 #include <QSignalSpy>
+#include <QTest>
 
 #include <algorithm>
 #include <string>
@@ -208,6 +209,27 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
           == std::vector<std::string>{"Main", "Window"});
     CHECK(theme_count(facade.shown_show().session().outputs()) == themes);
     CHECK(facade.shown_show().session().stack_defs().size() == 2);
+}
+
+TEST_CASE("A program opened has its theme galleries' thumbs made ahead, as the library has",
+          "[app][programs][previews]")
+{
+    const seventhslide::test::TempDir dir;
+    MemoryFacade facade;
+    facade.set_media_root(dir.path);
+    facade.warm_galleries();
+    REQUIRE(facade.openProgram(make_program(facade, QStringLiteral("Lobby"))).isEmpty());
+    auto& themes = *facade.shown_show().themes();
+    REQUIRE(&themes != facade.library_show().themes());
+    const auto output = QString::fromStdString(facade.shown_show().session().outputs().front().name);
+    const auto song = QStringLiteral("song");
+    const auto id = themes.list(output, song).front().toMap().value(QStringLiteral("id")).toString();
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return themes.galleryThumbUrl(output, song, id)
+                .startsWith(QStringLiteral("image://themeready/"));
+        },
+        30000));
 }
 
 TEST_CASE("A program's levels and mutes are kept in it, and Listen on this computer",

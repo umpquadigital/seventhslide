@@ -1,12 +1,14 @@
 // ThemeGalleryView (src/ui/dialogs/ThemeGalleryView.qml): the gallery the output
 // dialog and the theme picker share.
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
 #include "image_providers.hpp"
 #include "test_qml.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <QQuickItem>
@@ -431,4 +433,49 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
     QTest::qWait(50);
     CHECK(asked(QStringLiteral("t199")));
     CHECK(asked(QStringLiteral("t000")));
+}
+
+// Its pictures made ahead of it, a gallery is never seen filling in.
+TEST_CASE("Theme gallery view shows pictures in memory from its first frame", "[ui][gallery]")
+{
+    const seventhslide::test::TempDir dir;
+    GalleryWindow g;
+    REQUIRE(g.facade.open_database(dir.path / "library.db"));
+    auto& themes = *g.facade.library_show().themes();
+    const auto main = QStringLiteral("Main");
+    const auto listed = themes.list(main, QStringLiteral("song"));
+    REQUIRE_FALSE(listed.isEmpty());
+    g.facade.warm_galleries();
+    REQUIRE(QTest::qWaitFor([&] { return !themes.warming(); }, 30000));
+
+    seventhslide::app::add_image_providers(g.scene.engine(), g.facade);
+    g.view->setProperty("themes", QVariantList{});
+    g.view->setProperty("outputName", main);
+    g.view->setProperty("themes", listed);
+    // Looked at before the event loop runs, so before a frame could be drawn.
+    const auto check_shown = [&](const QSize& size) {
+        int shown = 0;
+        for (QQuickItem* item :
+             seventhslide::test::visible_items_of(g.window->contentItem(), "QQuickItem")) {
+            if (item->objectName() == QStringLiteral("themeThumb")) {
+                CHECK(item->property("status").toInt() == 1);  // Image.Ready
+                CHECK(item->implicitWidth() / item->implicitHeight()
+                      == Catch::Approx(double(size.width()) / size.height()).margin(0.02));
+                ++shown;
+            }
+        }
+        CHECK(shown > 0);
+    };
+    check_shown(QSize(1920, 1080));
+
+    // The output is given another shape: its new pictures, made again meanwhile.
+    REQUIRE_FALSE(g.facade.library_show()
+                      .outputSettings()
+                      ->updateOutputSettings(main, {{QStringLiteral("canvasWidth"), 1080},
+                                                    {QStringLiteral("canvasHeight"), 1920}})
+                      .contains(QStringLiteral("error")));
+    REQUIRE(QTest::qWaitFor([&] { return !themes.warming(); }, 30000));
+    g.view->setProperty("themes", QVariantList{});
+    g.view->setProperty("themes", themes.list(main, QStringLiteral("song")));
+    check_shown(QSize(1080, 1920));
 }

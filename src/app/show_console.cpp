@@ -128,8 +128,12 @@ void ShowConsole::wire_controllers()
     // shown.
     connect(themes_.get(), &ThemeController::outputsEdited, this,
             &ShowConsole::rebuild_after_outputs_edited);
-    connect(output_settings_.get(), &OutputSettingsController::outputsEdited, this,
-            &ShowConsole::rebuild_after_outputs_edited);
+    connect(output_settings_.get(), &OutputSettingsController::outputsEdited, this, [this] {
+        rebuild_after_outputs_edited();
+        // An output new, renamed or of another shape has other theme libraries,
+        // and its themes are fitted to the shape.
+        themes_->library_changed();
+    });
     connect(output_settings_.get(), &OutputSettingsController::outputsSwitched, this,
             &ShowConsole::apply_outputs_on);
     connect(destinations_.get(), &DestinationsController::repaintRequested, &engine_,

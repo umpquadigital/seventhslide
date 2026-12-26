@@ -599,7 +599,7 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
         themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Named"));
     const QString tid = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(tid.isEmpty());
-    const QString prefix = QStringLiteral("image://themepreview/");
+    const QString prefix = QStringLiteral("image://themethumb/");
     const QString show = QStringLiteral("&show=library");
     const QString rev = QString::number(themes->libraryRevision());
 
@@ -612,16 +612,17 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
     CHECK(themes->themeThumbUrl({}, QStringLiteral("bg"), tid).isEmpty());
     CHECK(themes->themeThumbUrl(QStringLiteral("Main"), QStringLiteral("bg"), {}).isEmpty());
 
+    const QString stage = QStringLiteral("image://themepreview/");
     CHECK(themes->draftUrl()
-          == prefix + QStringLiteral("draft?r=") + QString::number(themes->draftRevision()) + show);
+          == stage + QStringLiteral("draft?r=") + QString::number(themes->draftRevision()) + show);
     CHECK(themes->draftUrl(0, QStringLiteral("lifted"))
-          == prefix + QStringLiteral("draft?layer=lifted&r=") + QString::number(themes->liftRevision())
+          == stage + QStringLiteral("draft?layer=lifted&r=") + QString::number(themes->liftRevision())
                  + show);
 
-    CHECK(themes->gridUrl(24) == prefix + QStringLiteral("grid?cell=24"));
-    CHECK(themes->gridUrl(1) == prefix + QStringLiteral("grid?cell=4"));
+    CHECK(themes->gridUrl(24) == stage + QStringLiteral("grid?cell=24"));
+    CHECK(themes->gridUrl(1) == stage + QStringLiteral("grid?cell=4"));
     CHECK_FALSE(
-        finish_preview(themes->prepare_preview(themes->gridUrl(24).mid(prefix.size()), QSize(96, 54)))
+        finish_preview(themes->prepare_preview(themes->gridUrl(24).mid(stage.size()), QSize(96, 54)))
             .isNull());
 }
 
@@ -671,7 +672,7 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     CHECK(ids(looks.at(2)) == std::pair{large, red});
 
     // Painted as the output shows it: the background's fill, no checkerboard.
-    const QString prefix = QStringLiteral("image://themepreview/");
+    const QString prefix = QStringLiteral("image://themethumb/");
     const auto corner = [&](int i) {
         const QString& url = looks.at(i);
         REQUIRE(url.startsWith(prefix + QStringLiteral("look/Main/song?")));
