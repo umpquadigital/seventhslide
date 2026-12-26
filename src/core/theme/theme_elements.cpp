@@ -646,23 +646,6 @@ namespace {
     return {{"width", canvas.width}, {"height", canvas.height}};
 }
 
-/// ``map_element`` for the body options of a stored element.
-void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
-{
-    const auto body = el.find("body");
-    if (body == el.end() || !body->is_object()) {
-        return;
-    }
-    for (const auto& row : body_fields()) {
-        if (row.map_stored == nullptr) {
-            continue;
-        }
-        if (const auto it = body->find(row.stored); it != body->end()) {
-            row.map_stored(*it, mapping);
-        }
-    }
-}
-
 }  // namespace
 
 bool fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
@@ -691,20 +674,22 @@ bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas)
     if (from == canvas) {
         return false;
     }
-    const auto mapping = geom::CanvasMapping::resize(from, canvas);
+    auto set = ElementSet::from_json(blob);
     for (const auto ctx : k_element_contexts) {
-        auto* list = seventhslide::json::member(blob, to_string(ctx));
-        if (list == nullptr || !list->is_array()) {
+        // A stored design holds its own kind's contexts alone.
+        auto* stored = seventhslide::json::member(blob, to_string(ctx));
+        if (stored == nullptr) {
             continue;
         }
-        for (auto& el : *list) {
-            freeform::resize_object_json(el, from, canvas);
-            map_body_json(el, mapping);
+        for (auto& el : set.at(ctx)) {
+            resize_element(el, from, canvas);
         }
+        *stored = set.at(ctx);
     }
     blob["canvas"] = canvas_json(canvas);
     if (auto* gap = seventhslide::json::member(style, "verse_gap");
         gap != nullptr && gap->is_number()) {
+        const auto mapping = geom::CanvasMapping::resize(from, canvas);
         *gap = mapping.pixels(seventhslide::json::int_value(*gap, 0));
     }
     return true;

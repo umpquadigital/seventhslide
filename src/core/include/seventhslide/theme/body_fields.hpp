@@ -73,8 +73,6 @@ struct BodyField {
     void (*value)(const BodyField& row, const BodyOptions& from, nlohmann::json& values);
     /// Carry its lengths by ``mapping``; null for an option that has none.
     void (*map)(BodyOptions& options, const geom::CanvasMapping& mapping);
-    /// The same on its stored value; null for an option that has none.
-    void (*map_stored)(nlohmann::json& stored, const geom::CanvasMapping& mapping);
 };
 
 /// Every body option, Lyrics' first.

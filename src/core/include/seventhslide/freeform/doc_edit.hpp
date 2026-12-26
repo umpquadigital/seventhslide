@@ -255,15 +255,10 @@ void fit_drawn_box(canvas::Object& obj);
 /// ``mapping``.
 void map_object(Object& obj, const geom::CanvasMapping& mapping);
 
-/// ``map_object`` on a stored object, in place: only the mapped fields change,
-/// so keys the struct does not model (designer-only flags) survive.
-void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping);
-
 /// Carry ``obj`` from ``from`` onto ``to`` as an output resize does:
 /// ``map_object`` by ``CanvasMapping::resize``, then
 /// ``canvas::keep_proportions``.
 void resize_object(Object& obj, geom::CanvasSize from, geom::CanvasSize to);
-void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::CanvasSize to);
 
 /// Carry ``deck`` onto ``canvas`` the way an output resize does: every object
 /// by ``resize_object`` from the deck's own canvas, the cues' gaps with them,

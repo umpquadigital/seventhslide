@@ -102,30 +102,6 @@ TEST_CASE("canvas sizes fall back to the reference canvas", "[geom][canvas]")
 
 // ---------------------------------------------------------------- Freeform
 
-TEST_CASE("map_object and map_object_json agree field for field", "[freeform][canvas]")
-{
-    auto obj = placed<freeform::Object>(freeform::ObjectType::Shape, 100, 50, 400, 300, "o1");
-    obj.font_size = 48;
-    obj.upcoming_font_size = 30;
-    obj.line_gap = 6;
-    obj.letter_spacing = 2.5;
-    obj.line.color = "#ffffff";
-    obj.line.width = 3;
-
-    for (const CanvasSize to : {CanvasSize{1280, 720}, CanvasSize{3840, 2160}, CanvasSize{1024, 768}}) {
-        const auto mapping = CanvasMapping::stretch(k_reference_canvas, to);
-        nlohmann::json stored;
-        freeform::to_json(stored, obj);
-        freeform::map_object_json(stored, mapping);
-
-        freeform::Object mapped = obj;
-        freeform::map_object(mapped, mapping);
-        nlohmann::json expected;
-        freeform::to_json(expected, mapped);
-        REQUIRE(stored == expected);
-    }
-}
-
 TEST_CASE("a deck records its canvas and fits onto another", "[freeform][canvas]")
 {
     freeform::Deck deck;
@@ -445,17 +421,10 @@ TEST_CASE("a resized picture or shape keeps its proportions; a text box's frame 
     circle.shape_kind = seventhslide::geom::ShapeKind::Ellipse;
     circle.line.color = "#ffffff";
     circle.line.width = 4;
-    nlohmann::json stored;
-    freeform::to_json(stored, circle);
     freeform::resize_object(circle, k_reference_canvas, portrait);
     REQUIRE(circle.w == Approx(400));
     REQUIRE(circle.h == Approx(400));
     REQUIRE(circle.line.width == Approx(4));
-    // The stored form agrees.
-    freeform::resize_object_json(stored, k_reference_canvas, portrait);
-    nlohmann::json expected;
-    freeform::to_json(expected, circle);
-    REQUIRE(stored == expected);
 }
 
 TEST_CASE("a resized deck comes back as it was, and doubles exactly for 4K",
@@ -564,7 +533,8 @@ TEST_CASE("resize_elements carries a design over once, and back", "[theme][canva
     REQUIRE(lyrics->at("w").get<double>() == Approx(720));
     REQUIRE(lyrics->at("font_size") == 48);
     REQUIRE(style.at("verse_gap") == 30);
-    REQUIRE(element_json(style, "song", "te_copyright")->at("visible") == false);
+    // An element is written as it is read: a key this version does not know goes.
+    REQUIRE_FALSE(element_json(style, "song", "te_copyright")->contains("visible"));
     // The media areas still cover the canvas.
     const auto* video = element_json(style, "video", "te_video_area");
     REQUIRE(video->at("w").get<double>() == Approx(1080));
@@ -592,6 +562,49 @@ TEST_CASE("resize_elements carries a design over once, and back", "[theme][canva
     REQUIRE(element_json(style, "song", "te_lyrics")->at("font_size") == 96);
     REQUIRE(element_json(style, "song", "te_lyrics")->at("w").get<double>() == Approx(2560));
     REQUIRE(style.at("verse_gap") == 60);
+}
+
+TEST_CASE("resize_elements writes the contexts a stored design holds, and its canvas",
+          "[theme][canvas][resize]")
+{
+    auto circle = theme::make_element(freeform::ObjectType::Shape, theme::ElementBinding::Static,
+                                      "te1", k_reference_canvas);
+    circle.object.shape_kind = seventhslide::geom::ShapeKind::Ellipse;
+    circle.object.w = 400;
+    circle.object.h = 400;
+    circle.object.line.color = "#ffffff";
+    circle.object.line.width = 4;
+    circle.object.locked = true;
+    auto design = theme::default_elements();
+    design.song.push_back(circle);
+    // A song theme's own two contexts, one of them empty, on no named canvas:
+    // that is the reference canvas.
+    nlohmann::json style = nlohmann::json::object();
+    auto& elements = style["elements"];
+    elements["song"] = design.to_json().at("song");
+    elements["titles"] = nlohmann::json::array();
+    // A key this version does not know.
+    elements["later"] = 3;
+
+    REQUIRE(theme::resize_elements(style, {1080, 1920}));
+    REQUIRE(elements.size() == 4);
+    REQUIRE(elements.at("canvas") == nlohmann::json{{"width", 1080}, {"height", 1920}});
+    REQUIRE(elements.at("titles") == nlohmann::json::array());
+    REQUIRE(elements.at("later") == 3);
+    REQUIRE(element_json(style, "song", "te_lyrics")->at("x").get<double>() == Approx(180));
+    REQUIRE_FALSE(style.contains("verse_gap"));
+    // A circle stays a circle.
+    REQUIRE(element_json(style, "song", "te1")->at("w").get<double>() == Approx(400));
+    REQUIRE(element_json(style, "song", "te1")->at("h").get<double>() == Approx(400));
+    REQUIRE(element_json(style, "song", "te1")->at("locked") == true);
+
+    const auto once = style;
+    REQUIRE_FALSE(theme::resize_elements(style, {1080, 1920}));
+    REQUIRE(style == once);
+
+    REQUIRE(theme::resize_elements(style, {2160, 3840}));
+    REQUIRE(element_json(style, "song", "te1")->at("h").get<double>() == Approx(800));
+    REQUIRE(element_json(style, "song", "te1")->at("stroke_width").get<double>() == Approx(8));
 }
 
 TEST_CASE("the stock design has a portrait variant", "[theme][canvas][resize]")

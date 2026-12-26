@@ -402,9 +402,9 @@ void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to);
  * Carry ``style``'s element model onto ``canvas`` the way an output resize
  * does: every element by ``resize_element`` from the canvas the model is
  * stamped with, the theme's ``verse_gap`` with them, and the model restamped.
- * Stored JSON is updated in place, so keys the C++ model does not know are
- * kept. False, and nothing moved, when there is no model or it is on
- * ``canvas`` already.
+ * The contexts it holds are written as they are read, so what this version
+ * does not know of an element is dropped. False, and nothing moved, when there
+ * is no model or it is on ``canvas`` already.
  */
 bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas);
 

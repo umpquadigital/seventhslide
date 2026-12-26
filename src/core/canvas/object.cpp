@@ -158,69 +158,6 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping)
     }
 }
 
-void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping)
-{
-    if (!obj.is_object() || mapping.is_identity()) {
-        return;
-    }
-    // The same fields as map_object, with the same rounding.
-    const auto update = [](nlohmann::json& holder, const char* key, auto&& fn) {
-        if (!holder.is_object()) {
-            return;
-        }
-        const auto it = holder.find(key);
-        if (it != holder.end() && it->is_number()) {
-            *it = fn(it->template get<double>());
-        }
-    };
-    const auto whole = [](double v) { return util::int_from(std::round(v)).value_or(0); };
-    const auto length = [&](double v) { return mapping.length(v); };
-    update(obj, "x", [&](double v) { return mapping.x(v); });
-    update(obj, "y", [&](double v) { return mapping.y(v); });
-    update(obj, "w", [&](double v) { return mapping.width(v); });
-    update(obj, "h", [&](double v) { return mapping.height(v); });
-    update(obj, "font_size", [&](double v) { return mapping.font_size(whole(v)); });
-    update(obj, "line_gap", [&](double v) { return mapping.pixels(whole(v)); });
-    update(obj, "letter_spacing", length);
-    // A shape always stores its width; it maps only when the line paints.
-    if (const auto* stroke = json::find(obj, "stroke");
-        stroke != nullptr && stroke->is_string() && !stroke->get_ref<const std::string&>().empty()) {
-        update(obj, "stroke_width", length);
-    }
-    const auto is_on = [](const nlohmann::json& part) {
-        const auto* on = json::find(part, "on");
-        return on != nullptr && on->is_boolean() && on->get<bool>();
-    };
-    if (auto* effects = json::member(obj, "effects")) {
-        for (const char* shadow : {"shadow", "text_shadow"}) {
-            if (auto* s = json::member(*effects, shadow); s != nullptr && is_on(*s)) {
-                update(*s, "blur", length);
-                update(*s, "distance", length);
-            }
-        }
-        if (auto* glow = json::member(*effects, "glow"); glow != nullptr && is_on(*glow)) {
-            update(*glow, "size", length);
-        }
-        update(*effects, "soft_edge", length);
-        if (auto* outline = json::member(*effects, "text_outline")) {
-            update(*outline, "width", length);
-        }
-    }
-    if (auto* paragraph = json::member(obj, "paragraph")) {
-        for (const char* key : {"space_before", "space_after", "indent", "column_gap"}) {
-            update(*paragraph, key, length);
-        }
-        if (auto* margins = json::member(*paragraph, "margins")) {
-            for (const char* key : {"left", "top", "right", "bottom"}) {
-                update(*margins, key, length);
-            }
-        }
-    }
-    if (auto* table = json::member(obj, "table")) {
-        update(*table, "border_width", length);
-    }
-}
-
 bool keeps_proportions(ObjectType type) noexcept
 {
     switch (type) {
@@ -278,30 +215,6 @@ void keep_proportions(Object& obj, const BoxRect& before, geom::CanvasSize from,
         return;
     }
     static_cast<BoxRect&>(obj) = resized_frame(before, from, to);
-}
-
-BoxRect frame_of_json(const nlohmann::json& obj)
-{
-    BoxRect frame;
-    frame.x = json::num_or(obj, "x", 0.0);
-    frame.y = json::num_or(obj, "y", 0.0);
-    frame.w = json::num_or(obj, "w", 0.0);
-    frame.h = json::num_or(obj, "h", 0.0);
-    return frame;
-}
-
-void keep_proportions_json(nlohmann::json& obj, const BoxRect& before, geom::CanvasSize from,
-                           geom::CanvasSize to)
-{
-    if (!obj.is_object()
-        || !keeps_proportions(from_string<ObjectType>(json::str_or(obj, "type", "")))) {
-        return;
-    }
-    const BoxRect frame = resized_frame(before, from, to);
-    obj["x"] = frame.x;
-    obj["y"] = frame.y;
-    obj["w"] = frame.w;
-    obj["h"] = frame.h;
 }
 
 void to_json(nlohmann::json& j, const Object& v)
