@@ -1,6 +1,7 @@
 #include "seventhslide/session/still_frames.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/scene/freeform_convert.hpp"
 
 #include <utility>
@@ -29,23 +30,24 @@ void load(StackRuntime& stack, const StillSource& source, const StackBuildContex
 /// images. 0 for content with no still picture.
 [[nodiscard]] int still_count(const StackRuntime& stack, std::string_view output_id)
 {
-    switch (scene::scene_mode_for(stack.content_kind())) {
-    case scene::SceneMode::Song:
-    case scene::SceneMode::Bible:
-    case scene::SceneMode::Freeform:
+    switch (stack.content_kind()) {
+    case model::ContentKind::Song:
+    case model::ContentKind::Bible:
+    case model::ContentKind::Freeform:
         for (const auto& rt : stack.last_build().outputs) {
             if (rt.output_id == output_id) {
                 return rt.slide_count();
             }
         }
         return 0;
-    case scene::SceneMode::Image:
+    case model::ContentKind::Image:
         return stack.image_playlist().count();
-    case scene::SceneMode::Empty:
-    case scene::SceneMode::Video:
-    case scene::SceneMode::Audio:
-    case scene::SceneMode::Web:
-    case scene::SceneMode::Live:
+    case model::ContentKind::Empty:
+    case model::ContentKind::Video:
+    case model::ContentKind::Audio:
+    case model::ContentKind::Web:
+    case model::ContentKind::Live:
+    case model::ContentKind::Divider:
         return 0;
     }
     return 0;

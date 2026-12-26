@@ -27,49 +27,15 @@
 
 namespace seventhslide::scene {
 
-/// Content mode for one frame.
-enum class SceneMode {
-    Empty,
-    Song,
-    Bible,
-    Freeform,
-    Image,
-    Video,
-    /// Sound only: the layer paints nothing, so the stacks behind show through.
-    Audio,
-    /// A web page, drawn off screen by the app and fitted like an image.
-    Web,
-    /// A live source (a camera), received by the app and placed like a video.
-    Live,
-};
-
-[[nodiscard]] std::string_view to_string(SceneMode mode) noexcept;
+/// What one frame shows: the kind of content on it, never a Divider
+/// (``scene_mode_for``). Audio is sound only: the layer paints nothing, so the
+/// stacks behind show through.
+using SceneMode = model::ContentKind;
 
 /// Paint mode. A divider paints nothing.
 [[nodiscard]] constexpr SceneMode scene_mode_for(model::ContentKind kind) noexcept
 {
-    switch (kind) {
-    case model::ContentKind::Song:
-        return SceneMode::Song;
-    case model::ContentKind::Bible:
-        return SceneMode::Bible;
-    case model::ContentKind::Freeform:
-        return SceneMode::Freeform;
-    case model::ContentKind::Image:
-        return SceneMode::Image;
-    case model::ContentKind::Video:
-        return SceneMode::Video;
-    case model::ContentKind::Audio:
-        return SceneMode::Audio;
-    case model::ContentKind::Web:
-        return SceneMode::Web;
-    case model::ContentKind::Live:
-        return SceneMode::Live;
-    case model::ContentKind::Divider:
-    case model::ContentKind::Empty:
-        return SceneMode::Empty;
-    }
-    return SceneMode::Empty;
+    return kind == model::ContentKind::Divider ? SceneMode::Empty : kind;
 }
 
 /// Image, video, a web page and a live source own the canvas.

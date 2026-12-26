@@ -79,32 +79,6 @@ OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main"
     return nullptr;
 }
 
-/// The content kind that plays in ``mode``.
-[[nodiscard]] ContentKind content_kind_of(SceneMode mode)
-{
-    switch (mode) {
-    case SceneMode::Song:
-        return ContentKind::Song;
-    case SceneMode::Bible:
-        return ContentKind::Bible;
-    case SceneMode::Freeform:
-        return ContentKind::Freeform;
-    case SceneMode::Image:
-        return ContentKind::Image;
-    case SceneMode::Video:
-        return ContentKind::Video;
-    case SceneMode::Audio:
-        return ContentKind::Audio;
-    case SceneMode::Web:
-        return ContentKind::Web;
-    case SceneMode::Live:
-        return ContentKind::Live;
-    case SceneMode::Empty:
-        break;
-    }
-    return ContentKind::Empty;
-}
-
 /// The frame ``oc`` paints in ``mode``, under the look of what plays in it:
 /// a one-verse song in Song, and in any other mode content of its kind (none
 /// yet), so the frame takes that kind's theme as it would live.
@@ -113,7 +87,7 @@ OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main"
 {
     ApproxTextMeasurer measurer;
     SlideBuildInput in;
-    in.selection.kind = content_kind_of(mode);
+    in.selection.kind = mode;
     in.kind = BuildKind::Empty;
     if (mode == SceneMode::Song) {
         in.kind = BuildKind::Song;
@@ -1799,7 +1773,7 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     }
 
     const auto media_frame = [&](SceneMode mode) {
-        auto in = input_for(content_kind_of(mode), {oc});
+        auto in = input_for(mode, {oc});
         const auto built = build_slides(in, measurer);
         seventhslide::scene::SceneExtras extras;
         extras.image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"};

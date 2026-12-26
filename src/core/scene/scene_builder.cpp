@@ -53,6 +53,7 @@ namespace {
     case SceneMode::Audio:
     case SceneMode::Freeform:
     case SceneMode::Empty:
+    case SceneMode::Divider:
         break;
     }
     return std::nullopt;
@@ -1255,6 +1256,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     case SceneMode::Freeform:
     case SceneMode::Audio:
     case SceneMode::Empty:
+    case SceneMode::Divider:
         break;
     }
 

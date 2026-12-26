@@ -1,30 +1,9 @@
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <seventhslide/util/enum_names.hpp>
-
 #include <cmath>
-#include <iterator>
 #include <string>
 
 namespace seventhslide::scene {
-
-namespace {
-
-constexpr util::Named<SceneMode> k_scene_modes[] = {
-    {SceneMode::Empty, "empty"}, {SceneMode::Song, "song"},
-    {SceneMode::Bible, "bible"}, {SceneMode::Freeform, "freeform"},
-    {SceneMode::Image, "image"}, {SceneMode::Video, "video"},
-    {SceneMode::Audio, "audio"}, {SceneMode::Web, "web"},
-    {SceneMode::Live, "live"},
-};
-static_assert(std::size(k_scene_modes) == static_cast<std::size_t>(SceneMode::Live) + 1);
-
-}  // namespace
-
-std::string_view to_string(SceneMode mode) noexcept
-{
-    return util::name_of(k_scene_modes, mode);
-}
 
 std::string web_source_key(std::string_view url, int width, int height, double zoom)
 {
@@ -67,6 +46,7 @@ const SceneMediaArea* media_area(const SceneFrame& frame) noexcept
     case SceneMode::Bible:
     case SceneMode::Freeform:
     case SceneMode::Audio:
+    case SceneMode::Divider:
         break;
     }
     return nullptr;

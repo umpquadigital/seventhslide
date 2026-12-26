@@ -1084,7 +1084,7 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
     // as the mixer's leaving out their sound does.
     std::erase_if(layers, [&oc](const Layer& layer) {
         return !model::output_enables_type(oc.disabled_content_types,
-                                           scene::to_string(layer.frame.mode));
+                                           model::to_string(layer.frame.mode));
     });
     const bool frozen = output_is_frozen(oc.id);
     const bool blank = output_is_blank(oc.id);
