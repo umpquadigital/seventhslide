@@ -880,8 +880,8 @@ try {
     }
     draft_inputs_ = std::move(inputs);
     draft_canvas_ = canvas;
-    draft_frame_ = scene::build_theme_draft_frame(style, ctx, canvas.width, canvas.height, output,
-                                                  &previews_.measurer(), true,
+    draft_frame_ = scene::build_theme_draft_frame(style, ctx, previews_.measurer(), canvas.width,
+                                                  canvas.height, output, true,
                                                   suppress_id.toStdString());
     ++draft_revision_;
     emit draftChanged();
@@ -1031,8 +1031,8 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
                     paint_size, pictures, checkerboard,
                     previews = &previews_]() -> std::optional<render::StillPaint> {
             render::StillPaint still = still_of(
-                scene::build_theme_draft_frame(*draft, context, width, height, name,
-                                               &previews->measurer()),
+                scene::build_theme_draft_frame(*draft, context, previews->measurer(), width,
+                                               height, name),
                 paint_size, checkerboard, *previews);
             if (!checkerboard) {
                 // A look is over the default fill, as an output shows where

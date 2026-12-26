@@ -1820,7 +1820,7 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 
     // A design preview's area is the same, in the stack too.
     const auto card = seventhslide::scene::build_theme_draft_frame(
-        style, seventhslide::scene::DraftContext::Image);
+        style, seventhslide::scene::DraftContext::Image, measurer);
     REQUIRE(card.image.has_value());
     CHECK(card.image->area.z == 10);
 }

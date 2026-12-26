@@ -73,14 +73,16 @@ namespace {
     return std::nullopt;
 }
 
-}  // namespace
-
-SceneTextBoxStyle painted_box(SceneTextBoxStyle box)
+/// ``box``, a resolved theme's body box, as painted: line height and letter
+/// spacing within what paint draws.
+[[nodiscard]] SceneTextBoxStyle painted_box(SceneTextBoxStyle box)
 {
     box.line_height = layout::clamp_css_line_height(box.line_height);
     box.letter_spacing = layout::clamp_letter_spacing_px(box.letter_spacing);
     return box;
 }
+
+}  // namespace
 
 void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme)
 {

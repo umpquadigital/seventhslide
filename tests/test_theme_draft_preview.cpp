@@ -35,7 +35,7 @@ namespace th = seventhslide::test;
 namespace {
 
 /// The theme draft of ``style``, whose flat body keys (when it has no element
-/// model) describe the design.
+/// model) describe the design. ``args`` are the parameters after the measurer.
 template <typename... Args>
 [[nodiscard]] seventhslide::scene::SceneFrame draft_frame(const nlohmann::json& style,
                                                           std::string_view context,
@@ -43,11 +43,22 @@ template <typename... Args>
 {
     const auto ctx = draft_context_from_string(context);
     REQUIRE(ctx.has_value());
-    return seventhslide::scene::build_theme_draft_frame(th::flat_style(style), *ctx,
+    ApproxTextMeasurer measurer;
+    return seventhslide::scene::build_theme_draft_frame(th::flat_style(style), *ctx, measurer,
                                                         std::forward<Args>(args)...);
 }
 
 using seventhslide::test::element_text;
+
+/// The words of ``frame``'s text box, its rows joined by spaces.
+[[nodiscard]] std::string body_text(const seventhslide::scene::SceneFrame& frame)
+{
+    std::string plain;
+    for (const auto& line : frame.text->lines) {
+        plain += seventhslide::model::plain_text(line.runs) + ' ';
+    }
+    return plain;
+}
 
 /// True when the frame carries a clock object (one per design context).
 [[nodiscard]] bool has_clock(const seventhslide::scene::SceneFrame& frame)
@@ -151,8 +162,7 @@ TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview
     REQUIRE(frame.text->lines.size() >= 2);
     REQUIRE_FALSE(element_text(frame, "te_copyright").empty());
     REQUIRE_FALSE(element_text(frame, "te_indicator").empty());
-    const auto plain0 = seventhslide::model::plain_text(frame.text->lines[0].runs);
-    REQUIRE(plain0.find("heavens") != std::string::npos);
+    REQUIRE(body_text(frame).find("heavens") != std::string::npos);
 }
 
 TEST_CASE("theme draft bible sample", "[theme][draft_preview]")
@@ -167,13 +177,11 @@ TEST_CASE("theme draft bible sample", "[theme][draft_preview]")
     REQUIRE(frame.mode == SceneMode::Bible);
     REQUIRE(frame.text.has_value());
     REQUIRE(element_text(frame, "te_bible_ref") == "Revelation 14:6-7\nNKJV");
-    const auto plain = seventhslide::model::plain_text(frame.text->lines[0].runs);
-    REQUIRE(plain.find("everlasting gospel") != std::string::npos);
+    REQUIRE(body_text(frame).find("everlasting gospel") != std::string::npos);
 }
 
 TEST_CASE("theme draft bible sample fits the text box", "[theme][draft_preview][bible][fit]")
 {
-    ApproxTextMeasurer measurer;
     nlohmann::json style = {
         {"show_bible_text", true},
         {"show_bible_verse_numbers", true},
@@ -185,8 +193,7 @@ TEST_CASE("theme draft bible sample fits the text box", "[theme][draft_preview][
         {"bible_text_box_height", 180},
         {"bible_text_line_height", 1.2},
     };
-    const auto frame = draft_frame(
-        style, "bible", 1920, 1080, "preview", &measurer);
+    const auto frame = draft_frame(style, "bible");
     REQUIRE(frame.text.has_value());
     const auto& text = *frame.text;
     const double lh = std::ceil(text.box.font_size * text.box.line_height);
@@ -200,7 +207,6 @@ TEST_CASE("theme draft bible sample fits the text box", "[theme][draft_preview][
 
 TEST_CASE("theme draft bible sample runs verses on when the theme does", "[theme][draft_preview][bible][fluid]")
 {
-    ApproxTextMeasurer measurer;
     nlohmann::json style = {
         {"show_bible_text", true},
         {"bible_main_font_family", "Helvetica"},
@@ -208,14 +214,10 @@ TEST_CASE("theme draft bible sample runs verses on when the theme does", "[theme
         {"bible_text_box_width", 1800},
         {"bible_text_box_height", 900},
     };
-    const auto first_slide = [&](const nlohmann::json& s) {
-        const auto frame = draft_frame(s, "bible", 1920, 1080, "preview", &measurer);
+    const auto first_slide = [](const nlohmann::json& s) {
+        const auto frame = draft_frame(s, "bible");
         REQUIRE(frame.text.has_value());
-        std::string plain;
-        for (const auto& line : frame.text->lines) {
-            plain += seventhslide::model::plain_text(line.runs) + ' ';
-        }
-        return plain;
+        return body_text(frame);
     };
 
     REQUIRE(first_slide(style).find("Fear God") == std::string::npos);
@@ -225,9 +227,8 @@ TEST_CASE("theme draft bible sample runs verses on when the theme does", "[theme
     REQUIRE(run_on.find("Fear God") != std::string::npos);
 }
 
-TEST_CASE("theme draft song wraps and fits with measurer", "[theme][draft_preview]")
+TEST_CASE("theme draft song wraps and fits", "[theme][draft_preview]")
 {
-    ApproxTextMeasurer measurer;
     nlohmann::json style = {
         {"box_x", 0},
         {"box_y", 0},
@@ -253,14 +254,9 @@ TEST_CASE("theme draft song wraps and fits with measurer", "[theme][draft_previe
                   {"follow_lines", 0},
                   {"fluid_slides", true}},
                  {}, no_notice),
-        "song",
-        1920,
-        1080,
-        "preview",
-        &measurer);
+        "song");
 
-    const auto narrow = draft_frame(
-        designed(style, {}, no_notice), "song", 1920, 1080, "preview", &measurer);
+    const auto narrow = draft_frame(designed(style, {}, no_notice), "song");
 
     REQUIRE(wide.text.has_value());
     REQUIRE(narrow.text.has_value());
@@ -304,7 +300,7 @@ TEST_CASE("theme draft clock follows the edited context", "[theme][draft_preview
     // The designer stage rasters every element, so the clock is there too - it
     // is what the audience will see.
     const auto designer = draft_frame(
-        style, "song", 1920, 1080, "preview", nullptr, true);
+        style, "song", 1920, 1080, "preview", true);
     REQUIRE(has_clock(designer));
 }
 
@@ -394,7 +390,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     // The designer paints every element too - only the box it is typing into is
     // left out, so the QML caret is not drawn over its own painted copy.
     const auto designer_song = draft_frame(
-        song, "song", 1920, 1080, "preview", nullptr, true, "te_copyright");
+        song, "song", 1920, 1080, "preview", true, "te_copyright");
     REQUIRE(element_text(designer_song, "te_copyright").empty());
     REQUIRE_FALSE(element_text(designer_song, "te_indicator").empty());
     REQUIRE(designer_song.text.has_value());
@@ -406,7 +402,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     const auto gallery_bible = draft_frame(bible, "bible");
     REQUIRE(element_text(gallery_bible, "te_bible_ref") == "Revelation 14:6-7\nNKJV");
     const auto designer_bible = draft_frame(
-        bible, "bible", 1920, 1080, "preview", nullptr, true, "te_bible_ref");
+        bible, "bible", 1920, 1080, "preview", true, "te_bible_ref");
     REQUIRE(element_text(designer_bible, "te_bible_ref").empty());
     REQUIRE(designer_bible.text.has_value());
 
@@ -419,7 +415,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     REQUIRE(gallery_video.video->area.width == 1920);
     REQUIRE(gallery_video.video->area.height == 1080);
     const auto designer_video = draft_frame(
-        {{"font_size", 36}}, "video", 1920, 1080, "preview", nullptr, true);
+        {{"font_size", 36}}, "video", 1920, 1080, "preview", true);
     REQUIRE(designer_video.media_stand_in == gallery_video.media_stand_in);
     REQUIRE_FALSE(designer_video.text.has_value());
 
@@ -430,7 +426,7 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     const auto gallery_bg = draft_frame(bg, "bg");
     REQUIRE_FALSE(has_clock(gallery_bg));
     const auto designer_bg = draft_frame(
-        bg, "bg", 1920, 1080, "preview", nullptr, true);
+        bg, "bg", 1920, 1080, "preview", true);
     REQUIRE_FALSE(has_clock(designer_bg));
 }
 
@@ -443,7 +439,7 @@ TEST_CASE("A drag splits the designer draft around the elements it moves",
                                 {"background_type", "color"},
                                 {"background_color", "#102030"}},
                                {{ElementContext::Song, th::indicator_element()}});
-    const auto frame = draft_frame(song, "song", 1920, 1080, "preview", nullptr, true);
+    const auto frame = draft_frame(song, "song", 1920, 1080, "preview", true);
     const auto elements = seventhslide::theme::ElementSet::from_json(
                               song.at(std::string(seventhslide::theme::k_elements_key)))
                               .song;
@@ -579,8 +575,7 @@ TEST_CASE("theme draft song rows are the audience frame's rows", "[theme][draft_
         {"follow_lines", 1},   {"active_line", {{"size", 60}}},
         {"other_lines", {{"color", "#777777"}}},
     };
-    const auto frame =
-        draft_frame(style, "song", 1920, 1080, "preview", &measurer);
+    const auto frame = draft_frame(style, "song");
     REQUIRE(frame.text.has_value());
 
     // The draft resolved the way the preview resolves it.
@@ -622,56 +617,6 @@ TEST_CASE("a chord line is as tall in layout as it is painted", "[theme][draft_p
     }
 }
 
-// Without a measurer the draft has no layout and shows the sample song's lines
-// one row each, or the first three as a follow-lines demo.
-TEST_CASE("theme draft song sample without a measurer", "[theme][draft_preview]")
-{
-    using seventhslide::scene::SceneLineRole;
-    const auto plain_lines = [](const seventhslide::scene::SceneFrame& frame) {
-        std::vector<std::string> out;
-        for (const auto& line : frame.text->lines) {
-            out.push_back(seventhslide::model::plain_text(line.runs));
-        }
-        return out;
-    };
-
-    nlohmann::json style{{"font_size", 48}, {"follow_lines", 0}};
-    auto frame = draft_frame(style, "song");
-    REQUIRE(frame.text.has_value());
-    CHECK(plain_lines(frame) == std::vector<std::string>{
-                                    "Soon the heavens will open wide,",
-                                    "Christ will come to claim His bride.",
-                                    "All the universe will sing,",
-                                    "Hallelujah! Christ is King!",
-                                    "We have this hope, this faith and God's great love.",
-                                    "We are united in Christ.",
-                                });
-    for (const auto& line : frame.text->lines) {
-        CHECK(line.role == SceneLineRole::Normal);
-        CHECK(line.type.empty());
-    }
-
-    style["follow_lines"] = 1;
-    style["active_line"] = {{"size", 60}};
-    style["other_lines"] = {{"color", "#777777"}};
-    frame = draft_frame(style, "song");
-    REQUIRE(frame.text.has_value());
-    CHECK(plain_lines(frame) == std::vector<std::string>{
-                                    "Soon the heavens will open wide,",
-                                    "Christ will come to claim His bride.",
-                                    "All the universe will sing,",
-                                });
-    const auto& lines = frame.text->lines;
-    CHECK(lines[0].role == SceneLineRole::Active);
-    CHECK(lines[0].type.size == 60);
-    CHECK(lines[0].type.color.empty());  // the box's own
-    for (std::size_t i = 1; i < lines.size(); ++i) {
-        CHECK(lines[i].role == SceneLineRole::Follow);
-        CHECK(lines[i].type.color == "#777777");
-        CHECK(lines[i].type.size == 0);
-    }
-}
-
 TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
           "[theme][draft_preview][paint_order]")
 {
@@ -695,7 +640,7 @@ TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
     };
     for (const auto& each : cases) {
         INFO(each.context);
-        const auto frame = draft_frame(style, each.context, 1920, 1080, "preview", nullptr, true);
+        const auto frame = draft_frame(style, each.context, 1920, 1080, "preview", true);
         CHECK(frame.mode == each.mode);
         CHECK(seventhslide::scene::paints_media(frame));
         CHECK_FALSE(frame.text.has_value());
@@ -758,7 +703,8 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     CHECK(playing.image->area.width == 800);
 
     const auto frame =
-        seventhslide::scene::build_theme_draft_frame(style, seventhslide::scene::DraftContext::Image);
+        seventhslide::scene::build_theme_draft_frame(style, seventhslide::scene::DraftContext::Image,
+                                                     measurer);
     REQUIRE(frame.image.has_value());
     CHECK(frame.image->area == playing.image->area);
     CHECK(frame.image->fit == playing.image->fit);
@@ -782,7 +728,7 @@ TEST_CASE("On the designer stage tokens show as written", "[theme][draft_preview
     text.object.id = "te_tokens";
     text.object.text = "{song-title}\n{-tune:Hymnal}";
     const auto style = designed({{"font_size", 36}}, {{ElementContext::Song, text}});
-    CHECK(element_text(draft_frame(style, "song", 1920, 1080, "preview", nullptr, true),
+    CHECK(element_text(draft_frame(style, "song", 1920, 1080, "preview", true),
                        "te_tokens")
           == "{song-title}\n{-tune:Hymnal}");
     // A card fills them from the sample, which is in no songbook.
@@ -799,7 +745,7 @@ TEST_CASE("A theme's card has the elements that show for its sample", "[theme][d
     hidden.conditions = {.list = {{}}};
     const auto style = designed({{"font_size", 36}},
                                 {{ElementContext::Song, later}, {ElementContext::Song, hidden}});
-    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", nullptr, true);
+    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", true);
     CHECK(element_text(stage, "te_later") == "Later");
     CHECK(element_text(stage, "te_hidden") == "Hidden");
     const auto card = draft_frame(style, "song");
@@ -813,7 +759,7 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
     auto pick = element_of(seventhslide::freeform::ObjectType::Image, "te_pick", 25);
     pick.object.rotation = 15;
     auto style = designed({{"font_size", 36}}, {{ElementContext::Song, pick}});
-    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", nullptr, true);
+    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", true);
     const auto it = std::ranges::find(stage.objects, std::string("te_pick"),
                                       &seventhslide::scene::SceneObject::id);
     REQUIRE(it != stage.objects.end());
@@ -836,9 +782,8 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
 // previews them: D shapes.
 TEST_CASE("a theme showing capo shapes previews them", "[theme][draft_preview][chords]")
 {
-    ApproxTextMeasurer measurer;
-    const auto first_chord = [&measurer](const nlohmann::json& style) {
-        const auto frame = draft_frame(style, "song", 1920, 1080, "preview", &measurer);
+    const auto first_chord = [](const nlohmann::json& style) {
+        const auto frame = draft_frame(style, "song");
         REQUIRE(frame.text.has_value());
         REQUIRE_FALSE(frame.text->lines.empty());
         const auto& items = frame.text->lines.front().chords.items;
