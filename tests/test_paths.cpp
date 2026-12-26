@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/platform/paths.hpp>
@@ -9,7 +10,6 @@
 #include <QtGlobal>
 
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -71,13 +71,9 @@ TEST_CASE("path_is_within accepts parent and descendants", "[paths]")
 {
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    fs::create_directories(tmp / "child" / "deep");
     const auto parent = tmp;
     const auto child = tmp / "child" / "deep" / "file.txt";
-    {
-        std::ofstream out{child};
-        out << "x";
-    }
+    seventhslide::test::write_file(child, "x");
 
     REQUIRE(Paths::path_is_within(parent, parent));
     REQUIRE(Paths::path_is_within(child, parent));
