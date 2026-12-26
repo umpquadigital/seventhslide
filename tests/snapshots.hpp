@@ -3,13 +3,15 @@
 // Snapshots as the computers of a test get them from each other: a state
 // written, its index signed, and both read again.
 
-#include <seventhslide/crypto/encoding.hpp>
+#include "sent_files.hpp"
+
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/sync/replicated_state.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/snapshot_state.hpp>
+#include <seventhslide/sync/state_storage.hpp>
 
 #include <cstdint>
 #include <map>
@@ -31,9 +33,9 @@ inline const crypto::SigningKey& snapshot_key()
     return made;
 }
 
-/// ``state``, whole, as a computer that holds it writes it.
-inline StateSnapshot snapshot_of(const sync::ReplicatedState& state,
-                                 std::int64_t part_bytes = sync::k_snapshot_part_bytes)
+/// The snapshot of ``state`` whose lines ``write`` gives.
+template <typename Write>
+StateSnapshot snapshot_written(const sync::ReplicatedState& state, std::int64_t part_bytes, const Write& write)
 {
     StateSnapshot out;
     sync::SnapshotWriter writer(
@@ -41,26 +43,10 @@ inline StateSnapshot snapshot_of(const sync::ReplicatedState& state,
             out.parts.emplace(part.sha256, std::string(bytes));
         },
         part_bytes);
-    for (const auto& [file, seen] : state.contexts) {
-        writer.add_context(file, seen);
-    }
-    for (const auto& [id, record] : state.records) {
-        writer.add_record(id, record, state.values.at(id));
-    }
-    for (const auto& [id, deleted] : state.deletes) {
-        writer.add_delete(id, deleted);
-    }
-    for (const auto& [fingerprint, text] : state.contents) {
-        writer.add_content(fingerprint, text);
-    }
-    for (const auto& [path, media] : state.media) {
-        writer.add_media(media);
-    }
-    const sync::Stamp stamp{std::string(64, 'a'),
-                            crypto::to_base64(std::string(crypto::PublicKey::k_signature_size, 'a'))};
-    std::map<std::string, sync::Stamp> stamps;
+    write(writer);
+    sync::Stamps stamps;
     for (const auto& [machine, count] : state.absorbed) {
-        stamps.emplace(machine, stamp);
+        stamps.emplace(sync::FileId{machine, count}, stamp_of({machine, count}));
     }
     out.label.schema = db::k_schema_version;
     out.label.origin = {std::string(32, 'e'), "", "2026-12-25T10:00:00Z"};
@@ -68,6 +54,39 @@ inline StateSnapshot snapshot_of(const sync::ReplicatedState& state,
     out.label.counter = state.greatest_counter;
     out.label.files = files_in(state, stamps);
     out.label.parts = writer.finish();
+    return out;
+}
+
+/// ``state``, whole, as a computer that holds it writes it.
+inline StateSnapshot snapshot_of(const sync::ReplicatedState& state,
+                                 std::int64_t part_bytes = sync::k_snapshot_part_bytes)
+{
+    return snapshot_written(state, part_bytes, [&state](sync::SnapshotWriter& writer) {
+        for (const auto& [file, seen] : state.contexts) {
+            writer.add_context(file, seen);
+        }
+        for (const auto& [id, record] : state.records) {
+            writer.add_record(id, record, state.values.at(id));
+        }
+        for (const auto& [id, deleted] : state.deletes) {
+            writer.add_delete(id, deleted);
+        }
+        for (const auto& [fingerprint, text] : state.contents) {
+            writer.add_content(fingerprint, text);
+        }
+        for (const auto& [path, media] : state.media) {
+            writer.add_media(media);
+        }
+    });
+}
+
+/// ``state`` as ``library`` keeps it in ``storage``.
+inline StateSnapshot snapshot_of(sync::StateStorage& storage, const sync::ReplicatedState& state,
+                                 const std::string& library)
+{
+    auto out = snapshot_written(state, sync::k_snapshot_part_bytes,
+                                [&](sync::SnapshotWriter& writer) { storage.write(writer, state); });
+    out.label.origin.library = library;
     return out;
 }
 

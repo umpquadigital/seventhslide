@@ -1,12 +1,14 @@
 #include "seventhslide/sync/library_state.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/capture.hpp"
 #include "seventhslide/sync/projection.hpp"
 #include "seventhslide/sync/rows.hpp"
+#include "signed_body.hpp"
 
 #include <algorithm>
 #include <map>
@@ -54,10 +56,18 @@ LeftRecords worked_on(const std::vector<FileChanges>& files)
     return out;
 }
 
-/// What ``files`` say.
-ReplicatedState said_by(const std::vector<FileChanges>& files)
+/// What ``files`` and ``snapshots`` say. A snapshot is large, and goes once it
+/// is joined.
+ReplicatedState said_by(const std::vector<FileChanges>& files, std::vector<ReplicatedState> snapshots = {})
 {
     ReplicatedState out;
+    for (auto& snapshot : snapshots) {
+        if (out.absorbed.empty()) {
+            out = std::move(snapshot);
+        } else {
+            join(out, std::exchange(snapshot, {}));
+        }
+    }
     for (const auto& file : files) {
         join(out, changes_of(file));
     }
@@ -99,11 +109,57 @@ void LibraryState::discard_unsent()
              "keep that unsent work goes");
 }
 
-std::set<RecordId> LibraryState::begin(ThisComputer computer, std::vector<FileChanges> own)
+void LibraryState::check_begun() const
+{
+    if (!begun_) {
+        throw std::logic_error("No sync has begun");
+    }
+}
+
+/// The library holds, or is about to, ``held`` of this computer's files, which
+/// sent ``sent``.
+void LibraryState::check_not_put_back(std::int64_t held, std::int64_t sent) const
+{
+    if (computer_.edits && sent > held) {
+        throw PutBack("The library holds " + std::to_string(held) + " of the " + std::to_string(sent)
+                      + " files this computer sent");
+    }
+}
+
+/// Whoever writes a snapshot needs the stamp of each computer's last file, and
+/// one that has left sends no other.
+void LibraryState::check_stamps()
+{
+    const auto stamps = storage_.stamps();
+    for (const auto& [machine, count] : state_.absorbed) {
+        if (!stamps.contains({machine, count})) {
+            throw std::logic_error("No stamp came with file " + std::to_string(count) + " of " + machine);
+        }
+    }
+}
+
+std::set<RecordId> LibraryState::begin(ThisComputer computer, OwnFiles own_files)
 {
     static_cast<void>(state());
     begun_ = false;
     computer_ = std::move(computer);
+    auto& own = own_files.files;
+    const auto& machine = computer_.machines.back();
+    auto held = count_of(state_.absorbed, machine);
+    for (const auto& file : own) {
+        if (file.file != FileId{machine, ++held}) {
+            throw std::logic_error("This computer's own files do not go on from those in its library");
+        }
+    }
+    check_not_put_back(held, own_files.sent);
+    if (computer_.joined && state_.absorbed.empty()) {
+        // Put back from before the first that came: with only its own files here
+        // what the app put in it would be sent.
+        check_not_put_back(0, held);
+    }
+    if (!own.empty() && own.back().last > held && own_files.sent > held) {
+        throw std::logic_error("What this computer sent in one go is begun, and has files past those there");
+    }
     const bool discards = db_.query_int("SELECT EXISTS (SELECT 1 FROM sync_state WHERE key = 'discard_unsent')") != 0;
     if (own.empty() && !discards) {
         begun_ = true;
@@ -118,7 +174,10 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, std::vector<FileCh
         // lack, were they not stored to the end, no mark says.
         db::SyncBookkeeping(db_).mark_everything();
     }
-    end_last(own);
+    if (!own.empty()) {
+        storage_.keep_stamps({{own.back().file, own_files.stamp}});
+        end_last(own);
+    }
     const auto before = view_;
     ReplicatedState folded;
     fold(said_by(own), folded);
@@ -131,6 +190,7 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, std::vector<FileCh
         db::SyncBookkeeping(db_).clear_marks();
         db_.exec("DELETE FROM sync_state WHERE key = 'discard_unsent'");
     }
+    check_stamps();
     std::set<RecordId> hidden;
     db::RecordRows rows(db_);
     for (const auto& [id, fields] : left) {
@@ -205,11 +265,18 @@ LeftRecords LibraryState::left_since(const std::vector<FileChanges>& own)
     return out;
 }
 
+/// Stores ``files``, this computer's next, and keeps the last one's stamp.
+void LibraryState::store(const std::vector<FileChanges>& files)
+{
+    auto stamp = store_files_(files);
+    storage_.keep_stamps({{files.back().file, std::move(stamp)}});
+}
+
 /// Ends what was sent in one go last, when its last files were not stored.
 void LibraryState::end_last(std::vector<FileChanges>& own)
 {
     std::vector<FileChanges> rest;
-    while (!own.empty() && own.back().file.sequence < own.back().last) {
+    while (own.back().file.sequence < own.back().last) {
         const auto& last = own.back();
         own.push_back({.file = {last.file.machine, last.file.sequence + 1},
                        .last = last.last,
@@ -218,7 +285,7 @@ void LibraryState::end_last(std::vector<FileChanges>& own)
         rest.push_back(own.back());
     }
     if (!rest.empty()) {
-        store_files_(rest);
+        store(rest);
     }
 }
 
@@ -254,18 +321,32 @@ std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
                    });
 }
 
-std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std::int64_t counter_read)
+std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read)
 {
-    if (!begun_) {
-        throw std::logic_error("A sync that failed goes on");
-    }
+    check_begun();
     const bool to_settle =
         db_.query_int("SELECT EXISTS (SELECT 1 FROM sync_outbox) OR EXISTS (SELECT 1 FROM sync_placed)") != 0;
-    if (files.empty() && !to_settle && !state_.absorbed.empty()) {
+    const bool came = !arrived.files.empty() || !arrived.snapshots.empty();
+    if (computer_.joined && state_.absorbed.empty()) {
+        if (!came) {
+            return {};
+        }
+        auto written = start_from(std::move(arrived));
+        begun_ = true;
+        return written;
+    }
+    if (!came && !to_settle && !state_.absorbed.empty()) {
         return {};
     }
 
     begun_ = false;
+    for (auto& snapshot : arrived.snapshots) {
+        const auto& mine = computer_.machines.back();
+        check_not_put_back(count_of(state_.absorbed, mine), count_of(snapshot.absorbed, mine));
+        // With no lock yet: of a large library this takes a while.
+        storage_.leave_out_known(state_, snapshot);
+    }
+    const auto changes = said_by(arrived.files, std::move(arrived.snapshots));
     loaded_ = false;
     std::optional<FileChanges> done;
     // Written though nothing of theirs is folded in: one left hidden that its
@@ -283,16 +364,18 @@ std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std
     ReplicatedState folded;
     if (done) {
         const auto sent = split(std::move(*done), file_bytes_);
-        store_files_(sent);
+        store(sent);
         fold(said_by(sent), folded);
         view_ = view_of(state_);
     }
-    if (!files.empty()) {
-        fold_with_copies(files, counter_read, folded);
+    if (came) {
+        fold_with_copies(changes, counter_read, folded);
+        storage_.keep_stamps(arrived.stamps);
     }
     keep_media(folded);
     auto written = write_projection(db_, storage_, state_, {before, view_, folded, std::move(also), {}});
     db::SyncBookkeeping(db_).clear_marks();
+    check_stamps();
     together->commit();
     state_.values.clear();
     hidden_by_own_.clear();
@@ -301,18 +384,62 @@ std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std
     return written;
 }
 
+std::set<RecordId> LibraryState::start_from(Arrived arrived)
+{
+    begun_ = false;
+    loaded_ = false;
+    state_ = said_by(arrived.files, std::move(arrived.snapshots));
+    if (state_.absorbed.empty()) {
+        throw std::logic_error("A library starts from nothing");
+    }
+    view_ = view_of(state_);
+    db::Transaction together(db_);
+    storage_.replace(state_);
+    storage_.keep_stamps(arrived.stamps);
+    db_.exec("DELETE FROM sync_media");
+    db_.exec("DELETE FROM sync_state WHERE key = 'discard_unsent'");
+    const StateView nothing;
+    // All that is here is new, and each row is looked at.
+    auto written = write_projection(db_, storage_, state_, {nothing, view_, state_, every_record(db_, view_), {}});
+    keep_media(state_);
+    db::SyncBookkeeping(db_).clear_marks();
+    check_stamps();
+    together.commit();
+    state_.values.clear();
+    hidden_by_own_.clear();
+    loaded_ = true;
+    return written;
+}
+
+std::string LibraryState::write_snapshot(FileOrigin origin, const crypto::SigningKey& key,
+                                         const SnapshotWriter::Emit& on_part)
+{
+    check_begun();
+    SnapshotLabel label{.schema = db::k_schema_version,
+                        .origin = std::move(origin),
+                        .machine = computer_.machines.back(),
+                        .counter = state_.greatest_counter,
+                        .files = files_in(state_, storage_.stamps())};
+    if (const auto name = label.name(); label.counter > most_counter(name.files)) {
+        // Before the parts, which are most of the work.
+        refuse_file(snapshot_file_name(label.origin.library, name), "Its counter is above what others take");
+    }
+    SnapshotWriter writer(on_part);
+    storage_.write(writer, state_);
+    label.parts = writer.finish();
+    return write_snapshot_index(label, key);
+}
+
 void LibraryState::fold(const ReplicatedState& changes, ReplicatedState& folded)
 {
     storage_.fold(state_, changes);
     join(folded, changes);
 }
 
-/// Folds in ``files``, others', and a file of the copies they ask for;
+/// Folds in ``changes``, others', and a file of the copies they ask for;
 /// ``view_`` is then of the state with them.
-void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::int64_t counter_read,
-                                    ReplicatedState& folded)
+void LibraryState::fold_with_copies(const ReplicatedState& changes, std::int64_t counter_read, ReplicatedState& folded)
 {
-    const auto changes = said_by(files);
     std::set<RecordId> kept_both;
     if (computer_.edits) {
         for (const auto& [id, record] : changes.records) {
@@ -351,7 +478,7 @@ void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::
                      .records = std::move(copies)};
     made.seen.erase(machine);
     const auto sent = split(std::move(made), file_bytes_);
-    store_files_(sent);
+    store(sent);
     fold(said_by(sent), folded);
     view_ = view_of(state_);
 }

@@ -434,6 +434,7 @@ seventhslide_add_tests(sync
         test_fault_store.cpp
         test_file_bytes.cpp
         test_hostile_files.cpp
+        test_joining.cpp
         test_lan.cpp
         test_library_state.cpp
         test_library_store.cpp

@@ -2,9 +2,9 @@
 // the rows and the files sent, whatever step a crash or a commit that fails
 // stops it at, and the copies it makes (sync/copies.hpp).
 
-#include "sent_files.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
+#include "synced_library.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
@@ -46,178 +46,12 @@ using sync::FileChanges;
 using sync::FileId;
 using sync::RecordId;
 using test::Computer;
+using test::files_of;
+using test::Library;
+using test::Stop;
 using test::uid;
 
 namespace {
-
-/// What stops a sync that has a file to send.
-enum class Stop {
-    BeforeStored,
-    /// The app, once the file is stored: its memory goes too.
-    AfterStored,
-    /// SQLite refuses the commit.
-    Commit,
-};
-
-/// All of ``computer``'s files.
-std::vector<FileChanges> files_of(const Computer& computer)
-{
-    std::vector<FileChanges> out;
-    for (const auto& sent : computer.sent()) {
-        std::ranges::move(test::capture_as_read(sent), std::back_inserter(out));
-    }
-    return out;
-}
-
-/// Zoe's library, with what she and the others sent.
-class Library {
-public:
-    explicit Library(db::Database library = test::state_library(), std::size_t file_bytes = 1 << 20)
-        : db(std::move(library))
-        , file_bytes_(file_bytes)
-    {
-        db.exec("DELETE FROM library_meta");
-        db.exec("DELETE FROM sync_outbox");
-        start();
-    }
-
-    /// Writes ``fields`` of the row ``id``, a new one or not.
-    void write(const RecordId& id, const json& fields)
-    {
-        REQUIRE(db::write_record(db, id.table, id.key, fields).written);
-    }
-    void remove(const RecordId& id) { REQUIRE(db::delete_record(db, id.table, id.key)); }
-    std::optional<json> row(const RecordId& id) { return db::read_record(db, id.table, id.key); }
-
-    /// The app starts, or starts again.
-    void start()
-    {
-        state.emplace(db, [this](const std::vector<FileChanges>& files) { store(files); }, file_bytes_);
-    }
-
-    /// Her files that are stored and not in the state.
-    std::vector<FileChanges> own()
-    {
-        std::vector<FileChanges> out;
-        std::ranges::copy_if(stored, std::back_inserter(out),
-                             [this](const FileChanges& file) { return !saw(state->state().absorbed, file.file); });
-        return out;
-    }
-
-    /// A sync that folds in those of ``files`` it has not.
-    void sync(std::vector<FileChanges> files = {})
-    {
-        state->begin(who, own());
-        state->take({}, 0);
-        std::erase_if(files, [this](const FileChanges& file) { return saw(state->state().absorbed, file.file); });
-        if (!files.empty()) {
-            state->take(files, 0);
-        }
-    }
-
-    /// A sync that ``why`` stops as it sends her work, ``files`` in the same
-    /// commit.
-    void sync_stopped(Stop why, const std::vector<FileChanges>& files = {})
-    {
-        state->begin(who, own());
-        stop = why;
-        CHECK_THROWS(state->take(files, 0));
-        stop.reset();
-        CHECK_THROWS_AS(state->take({}, 0), std::logic_error);
-        if (why == Stop::AfterStored) {
-            start();
-        }
-    }
-
-    /// Checks that the library holds what ``others`` and she sent, no more, and
-    /// that its rows show that; and that a sync with nothing done sends nothing.
-    void check(std::initializer_list<const Computer*> others = {})
-    {
-        const auto sent = stored.size();
-        sync();
-        CHECK(stored.size() == sent);
-        for (auto first = stored.begin(); first != stored.end();) {
-            const auto last = std::ranges::find(first, stored.end(), FileId{first->file.machine, first->last},
-                                                &FileChanges::file);
-            REQUIRE(last != stored.end());
-            CHECK_NOTHROW(sync::check_capture({first, std::next(last)}));
-            first = std::next(last);
-        }
-
-        sync::ReplicatedState all;
-        const auto fold = [&all](const std::vector<FileChanges>& files) {
-            for (const auto& file : files) {
-                join(all, changes_of(file));
-                drop_values_past_rescue(all);
-            }
-        };
-        for (const auto* other : others) {
-            fold(files_of(*other));
-        }
-        fold(stored);
-        sync::StateStorage storage(db);
-        auto kept = storage.load();
-        std::set<RecordId> records;
-        for (const auto& [id, record] : kept.records) {
-            records.insert(id);
-        }
-        storage.load_values(kept, records);
-        CHECK(kept.absorbed == all.absorbed);
-        CHECK(kept.records == all.records);
-        CHECK(kept.values == all.values);
-        CHECK(kept.deletes == all.deletes);
-        const auto view = view_of(kept);
-        CHECK(state->view() == view);
-        test::check_rows(db, storage, kept, view);
-        CHECK(sync::read_placed(db).empty());
-        CHECK(db::marked_records(db).empty());
-    }
-
-    /// What her files write in ``field`` of ``id``, in order.
-    json written(const RecordId& id, const std::string& field) const
-    {
-        auto out = json::array();
-        for (const auto& file : stored) {
-            const auto change = file.records.find(id);
-            if (change != file.records.end() && change->second.fields.contains(field)) {
-                out.push_back(change->second.fields.at(field).value);
-            }
-        }
-        return out;
-    }
-
-    db::Database db;
-    /// The uid of the library she sends to.
-    std::string library_uid = std::string(32, 'e');
-    std::vector<FileChanges> stored;
-    std::optional<Stop> stop;
-    /// Files stored before a stop, when that is not all of them.
-    std::optional<std::size_t> stored_first;
-    sync::ThisComputer who{.machines = {"zoe"}, .name = "Zoe's laptop"};
-    std::optional<sync::LibraryState> state;
-
-private:
-    void store(const std::vector<FileChanges>& files)
-    {
-        if (stop == Stop::BeforeStored) {
-            throw std::runtime_error("The folder is gone");
-        }
-        const auto count = stop && stored_first ? *stored_first : files.size();
-        auto sent = test::as_read(files, library_uid);
-        sent.resize(count);
-        std::ranges::move(sent, std::back_inserter(stored));
-        if (stop == Stop::AfterStored) {
-            throw std::runtime_error("The app stops");
-        }
-        if (stop == Stop::Commit) {
-            // A commit looks at the foreign keys last.
-            db.exec("PRAGMA defer_foreign_keys = ON");
-            db.exec("INSERT INTO service_items (service_id, order_num) VALUES (4711, 1)");
-        }
-    }
-
-    std::size_t file_bytes_;
-};
 
 RecordId song(char letter)
 {
@@ -653,6 +487,7 @@ TEST_CASE("A row kept that its user moved out of a folder they deleted is moved,
         const auto before = view_of(state);
         const auto folded = changes_of(ada.sent().back().front());
         storage.fold(state, folded);
+        storage.keep_stamps(test::arrived(ada.sent().back()).stamps);
         const auto after = view_of(state);
         write_projection(zoe.db, storage, state, {before, after, folded, {}, {{document('1'), {"name"}}}});
         zoe.start();
@@ -747,10 +582,10 @@ TEST_CASE("Work done as a sync runs is sent by it", "[db][sync][state]")
     ada.send();
     Library zoe;
     zoe.state->begin(zoe.who, {});
-    zoe.state->take(ada.sent().front(), 0);
+    zoe.state->take(test::arrived(ada.sent().front()), 0);
     zoe.write(song('1'), {{"title", "Z"}});
     zoe.write(song('2'), {{"title", "Z"}});
-    zoe.state->take(ada.sent().back(), 40);
+    zoe.state->take(test::arrived(ada.sent().back()), 40);
 
     // Told from the rows as they were before the files came, and counted from
     // the greatest counter read.
@@ -942,7 +777,7 @@ TEST_CASE("Work counts past all that was read, as far as others take it", "[db][
         CHECK(sends(zoe, 0) == 2);
         auto rest = files_of(ada);
         rest.erase(rest.begin());
-        zoe.state->take(rest, far_ahead);
+        zoe.state->take(test::arrived(rest), far_ahead);
         CHECK(zoe.stored.size() == 2);
         CHECK(zoe.stored.back().counter == sync::most_counter(5));
     }
@@ -954,7 +789,7 @@ TEST_CASE("Work counts past all that was read, as far as others take it", "[db][
         own.last = 1;
         own.counter = 5000;
         zoe.stored.push_back(own);
-        zoe.state->begin(zoe.who, zoe.stored);
+        zoe.state->begin(zoe.who, zoe.own());
         CHECK(sends(zoe, 0) == 5001);
         CHECK(sends(zoe, far_ahead) == 5002);
     }
@@ -982,7 +817,7 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
         ada.send();
         zoe.write(song('1'), {{"lyrics", "Zoe's"}});
         zoe.state->begin(zoe.who, {});
-        zoe.state->take({ada.sent()[1].front(), ada.sent()[2].front()}, 0);
+        zoe.state->take(test::arrived({ada.sent()[1].front(), ada.sent()[2].front()}), 0);
         CHECK(zoe.row(song('1'))->at("lyrics") == "Ada's");
         const auto copies = others_in(zoe.db, song('1'));
         REQUIRE(copies.size() == 2);

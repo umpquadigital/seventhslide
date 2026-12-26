@@ -82,12 +82,19 @@ CREATE TABLE state_names (
 )SQL");
     db.exec("CREATE INDEX idx_state_names_named ON state_names(named_table, named_key)");
     db.exec(R"SQL(
+CREATE TABLE state_deletes (
+    machine_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    parts INTEGER NOT NULL,
+    seen TEXT NOT NULL,
+    PRIMARY KEY (machine_id, sequence)
+) WITHOUT ROWID
+)SQL");
+    db.exec(R"SQL(
 CREATE TABLE state_delete_parts (
     machine_id TEXT NOT NULL,
     sequence INTEGER NOT NULL,
     part INTEGER NOT NULL,
-    parts INTEGER NOT NULL,
-    seen TEXT NOT NULL,
     file_sequence INTEGER NOT NULL,
     records TEXT NOT NULL,
     PRIMARY KEY (machine_id, sequence, part)
@@ -106,6 +113,14 @@ CREATE TABLE state_contents (
     fingerprint TEXT PRIMARY KEY,
     content TEXT NOT NULL
 )
+)SQL");
+    db.exec(R"SQL(
+CREATE TABLE state_stamps (
+    machine_id TEXT PRIMARY KEY,
+    sequence INTEGER NOT NULL,
+    digest TEXT NOT NULL,
+    signature TEXT NOT NULL
+) WITHOUT ROWID
 )SQL");
     db.exec(R"SQL(
 CREATE TABLE sync_placed (

@@ -84,10 +84,12 @@ struct SnapshotLabel {
     friend bool operator==(const SnapshotLabel&, const SnapshotLabel&) = default;
 };
 
+/// The stamps of change files.
+using Stamps = std::map<FileId, Stamp>;
+
 /// What an index says of the files in ``state``. ``stamps`` has the stamp of
 /// each computer's last one there.
-[[nodiscard]] std::map<std::string, WriterFiles> files_in(const ReplicatedState& state,
-                                                          const std::map<std::string, Stamp>& stamps);
+[[nodiscard]] std::map<std::string, WriterFiles> files_in(const ReplicatedState& state, const Stamps& stamps);
 
 /// What the signature of the index ``name`` of ``library`` signs it as.
 [[nodiscard]] FileName snapshot_file_name(std::string_view library, const SnapshotName& name);

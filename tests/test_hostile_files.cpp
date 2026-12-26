@@ -287,6 +287,7 @@ TEST_CASE("Work that odd files beat is sent and shown by the others as here", "[
                         file.records, [](const auto& record) { return record.second.created; }));
                     all.push_back(std::move(file));
                 }
+                return seventhslide::test::stamp_of(files.back().file);
             },
             1 << 20);
         for (const auto* from : {"ada", "ben"}) {
@@ -305,7 +306,18 @@ TEST_CASE("Work that odd files beat is sent and shown by the others as here", "[
                     file.counter += counted;
                 }
                 counted = go.back().counter + 1000;
-                state.take(go, go.back().counter);
+                sync::Arrived came;
+                if (samples.one_in(2)) {
+                    came.files = go;
+                } else {
+                    // As a snapshot that holds them says it.
+                    auto& said = came.snapshots.emplace_back();
+                    for (const auto& file : go) {
+                        join(said, changes_of(file));
+                    }
+                }
+                came.stamps = {{go.back().file, seventhslide::test::stamp_of(go.back().file)}};
+                state.take(std::move(came), go.back().counter);
                 all.insert(all.end(), go.begin(), go.end());
             }
         }

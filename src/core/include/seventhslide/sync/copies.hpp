@@ -40,6 +40,8 @@ struct ThisComputer {
     std::string name;
     /// Whether what its user does is sent. A viewer's is not, nor a holder's.
     bool edits = true;
+    /// Whether the library is another's that it joined, not one it put online.
+    bool joined = false;
 };
 
 /// A state and what it shows.

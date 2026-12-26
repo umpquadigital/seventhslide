@@ -163,11 +163,11 @@ SnapshotName SnapshotLabel::name() const
     return {machine, count_all(files)};
 }
 
-std::map<std::string, WriterFiles> files_in(const ReplicatedState& state, const std::map<std::string, Stamp>& stamps)
+std::map<std::string, WriterFiles> files_in(const ReplicatedState& state, const Stamps& stamps)
 {
     std::map<std::string, WriterFiles> out;
     for (const auto& [machine, count] : state.absorbed) {
-        WriterFiles writer{count, stamps.at(machine), {}};
+        WriterFiles writer{count, stamps.at({machine, count}), {}};
         for (const auto& [other, most] : state.built_on.at(machine)) {
             if (names_in_built_on(state.absorbed, machine, other)) {
                 writer.built_on.emplace(other, most);

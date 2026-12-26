@@ -2,10 +2,12 @@
 // nobody touched has nothing to send, and what a user did, sent and shown
 // again, is what they left (sync/capture.hpp, sync/projection_writer.hpp).
 // Three computers edit one library at random, every table that syncs among
-// what they edit, and give each other their files late and in any order.
+// what they edit, and give each other their files late and in any order, or a
+// snapshot of all they hold.
 
 #include "random_edits.hpp"
 #include "sent_files.hpp"
+#include "snapshots.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -111,9 +113,8 @@ public:
             test::set_library_uid(joining->db, db::library_uid(sites[0].db));
         }
         send(sites[0]);
-        for (auto* joining : {&sites[1], &sites[2]}) {
-            receive(*joining, sites[0], 1);
-        }
+        receive(sites[1], sites[0], 1);
+        receive_snapshot(sites[2], sites[0]);
         written.clear();
         make_and_delete_one_of_each(sites[1]);
     }
@@ -124,8 +125,12 @@ public:
         switch (dice_.below(4)) {
         case 0: send(site); break;
         case 1: {
-            const auto& from = dice_.of(sites);
-            receive(site, from, 1 + dice_.below(2));
+            auto& from = dice_.of(sites);
+            if (dice_.one_in(4)) {
+                receive_snapshot(site, from);
+            } else {
+                receive(site, from, 1 + dice_.below(2));
+            }
             break;
         }
         default:
@@ -167,6 +172,11 @@ private:
     void fold(Site& site, const std::vector<FileChanges>& files)
     {
         site.fold(files);
+        check_nothing_done(site);
+    }
+
+    void check_nothing_done(Site& site)
+    {
         db::SyncBookkeeping(site.db).clear_marks();
         site.check_shown();
         // L1. The rows are compared one and all, whatever the marks say.
@@ -283,6 +293,17 @@ private:
         if (!batch.empty()) {
             fold(site, batch);
         }
+    }
+
+    /// All that ``from`` holds goes to ``site``, after its own work.
+    void receive_snapshot(Site& site, Site& from)
+    {
+        if (&site == &from) {
+            return;
+        }
+        send(site);
+        site.fold_state(state_in(test::snapshot_of(from.storage, from.state, db::library_uid(from.db))));
+        check_nothing_done(site);
     }
 
     void check_same_rows(Site& site)

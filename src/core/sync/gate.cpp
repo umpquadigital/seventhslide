@@ -219,6 +219,7 @@ void Gate::check_writer(const Envelope& envelope, std::string_view machine,
 
 namespace {
 constexpr std::string_view k_change_file = "A sync change file";
+constexpr std::string_view k_snapshot = "A sync snapshot";
 }  // namespace
 
 ChangeFile Gate::change_file(std::string_view machine, std::int64_t sequence,
@@ -273,7 +274,7 @@ void Gate::admit_change_file(std::string_view machine, std::int64_t sequence) co
 
 SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) const
 {
-    constexpr std::string_view what = "A sync snapshot";
+    constexpr std::string_view what = k_snapshot;
     return guarded(what, [&] {
         const auto envelope = unseal(text, what);
         check_writer(envelope, name.machine, what);
@@ -304,6 +305,33 @@ SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) co
             }
         }
         return snapshot;
+    });
+}
+
+SnapshotLabel Gate::snapshot_label(const SnapshotName& name, std::string_view text) const
+{
+    constexpr std::string_view what = k_snapshot;
+    const auto& member = writer(name.machine, what);
+    if (!members_.may_write(name.machine)) {
+        refuse(what, "it is from a computer that may not write snapshots of this library");
+    }
+    auto label = read_snapshot_index(members_.library, name, member.key, text);
+    for (const auto& [machine, files] : label.files) {
+        const auto* key = members_.key_of(machine);
+        if (key == nullptr) {
+            not_yet(what, "it counts the files of a computer this one does not know");
+        }
+        if (!is_stamp(*key, files.stamp, change_file_name(members_.library, {machine, files.count}))) {
+            refuse(what, "it counts files of a computer that did not stamp them");
+        }
+    }
+    return label;
+}
+
+bool Gate::may_join(const SnapshotLabel& label) const
+{
+    return members_.may_write(label.machine) && std::ranges::all_of(label.files, [this](const auto& files) {
+        return may_count(files.first, files.second.count);
     });
 }
 
