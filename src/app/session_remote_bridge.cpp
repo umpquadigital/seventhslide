@@ -443,7 +443,7 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
     // clock tick, and make a client fetch pictures that have not changed.
     if (side.videoMode()) {
         body["pictureRevision"] = show.preview_revision();
-    } else if (side.webMode() || side.liveSourceMode()) {
+    } else if (side.liveSourceMode()) {
         body["pictureRevision"] = source_frames_;
     }
     return body;

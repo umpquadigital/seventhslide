@@ -1,8 +1,8 @@
 // The centre column: what is live on this device's stack (its well: lines, a
-// gallery, a picture), following it as it moves, the media clock and
-// transport under it, and the controls above it (next and previous, Blank and
-// Freeze of every output, auto-advance, the settings menu). A stack with a
-// Preview shows its Preview beside it (preview.js).
+// gallery, a picture, a web page's address), following it as it moves, the
+// media clock and transport under it, and the controls above it (next and
+// previous, Blank and Freeze of every output, auto-advance, the settings
+// menu). A stack with a Preview shows its Preview beside it (preview.js).
 
 import { $, clock, setPlayButton } from './dom.js';
 import { advanceFor, focusedEntry, focusedStackId, stackTabsShown, state } from './state.js';

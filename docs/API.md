@@ -1958,7 +1958,7 @@ What is live on the tab.
 | `liveSource` | object or null | The live source. |
 | `liveSource.problem` | string or null | Why it does not show. |
 | `liveSource.lost` | bool | Its picture stopped coming. |
-| `pictureRevision` | int or null | Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else. |
+| `pictureRevision` | int or null | Changes with a moving picture (a video, a live source), at most four times a second; null for anything else. |
 
 ### `programLines`
 
@@ -2277,7 +2277,7 @@ immutable`).
 | Picture | A good `revision` |
 |---|---|
 | A slide | `build` of `programLines`, or of `previewLines` |
-| An output with a video, a web page or a live source on it | `pictureRevision` of `program` |
+| An output with a video or a live source on it | `pictureRevision` of `program` |
 | Any output, once in a while | The time |
 | A Freeform item, a web page, a live source | `revision` of its row |
 | An image, a video | None, or the time if it may have been edited |

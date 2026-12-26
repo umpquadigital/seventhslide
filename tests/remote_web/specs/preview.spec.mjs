@@ -67,6 +67,17 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
   ]);
 });
 
+test('a web page is cued by its address, with no picture of it', async ({ app, remote, observer }) => {
+  await cueGrace(app, remote, observer);
+  const pictures = remote.outputPictures();
+  const listed = await remote.page.request.get(`${app.url}/api/v1/library/web-pages`);
+  const page = (await listed.json()).rows.find((row) => row.name === 'Countdown').id;
+  await observer.run('webPage.play', { page, stack: app.fixture.previewStack.id });
+  await expect(remote.previewWebAddress).toHaveText('https://example.com/countdown');
+  await expect(remote.preview.locator('img')).toHaveCount(0);
+  expect(pictures).toEqual([]);
+});
+
 test('T takes what is cued, and what was live goes back to the Preview', async ({ app, remote, observer }) => {
   await cueGrace(app, remote, observer);
   // With Ctrl it is the browser's.

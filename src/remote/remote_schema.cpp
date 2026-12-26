@@ -64,8 +64,8 @@ std::vector<FieldSpec> side_fields()
              {"lost", F::Bool, false, "Its picture stopped coming."},
          }},
         {"pictureRevision", F::Int, true,
-         "Changes with a moving picture (a video, a web page, a live source), at most four times "
-         "a second; null for anything else."},
+         "Changes with a moving picture (a video, a live source), at most four times a second; "
+         "null for anything else."},
     };
 }
 

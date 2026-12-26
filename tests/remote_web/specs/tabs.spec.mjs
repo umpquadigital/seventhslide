@@ -41,6 +41,7 @@ test('Audio lists its folders and files, and a double-click plays one', async ({
 });
 
 test('Browser lists the pages, and one plays with Previous and Reload', async ({ remote, observer }) => {
+  const pictures = remote.outputPictures();
   await remote.showLibrary('Browser');
   await expect(remote.libraryTitles)
     .toHaveText(['Announcements', 'Countdown', 'Welcome slides']);
@@ -55,6 +56,9 @@ test('Browser lists the pages, and one plays with Previous and Reload', async ({
   await expect(remote.webBack).toBeDisabled();
   await remote.webReload.click();
   await expect.poll(() => remote.commands('webPage.reload').length).toBe(1);
+  // It is shown by its address: no picture of it is asked for.
+  await expect(remote.mediaPreview).toHaveCount(0);
+  expect(pictures).toEqual([]);
 });
 
 test('Live lists the sources, and one plays', async ({ remote, observer }) => {
