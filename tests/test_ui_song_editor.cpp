@@ -130,6 +130,45 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
     ui.check_no_warnings();
 }
 
+// A new song starts empty, whatever the editor showed before. It is not made
+// until it has a title, and then it is the library's.
+TEST_CASE("A new song is written and saved in the song editor", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto other = insert_song(facade, "Plain", "---[Verse:1]---\nOne", "v1");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(other);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openNewLibrary"));
+    CHECK(state->property("titleText").toString().isEmpty());
+    CHECK(state->property("verses").toList().isEmpty());
+    CHECK(state->property("orderChips").toStringList().isEmpty());
+    CHECK_FALSE(state->property("dirty").toBool());
+
+    REQUIRE(QMetaObject::invokeMethod(state, "addVerse"));
+    focused_words(dialog, state);
+    type_text(ui.window(), QStringLiteral("new words"));
+    REQUIRE(QMetaObject::invokeMethod(state, "addToVerseOrder", Q_ARG(QVariant, 0), Q_ARG(QVariant, -1)));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK(state->property("errorText").toString() == QStringLiteral("Type a title."));
+    CHECK(dialog->property("open").toBool());
+    REQUIRE(facade.song_repo()->list_ids().size() == 1);
+
+    REQUIRE(state->setProperty("titleText", QStringLiteral("Written Here")));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    CHECK_FALSE(dialog->property("open").toBool());
+    const auto songs = facade.song_repo()->list_searchable();
+    REQUIRE(songs.size() == 2);
+    const auto& saved = songs.front().id == other ? songs.back() : songs.front();
+    CHECK(saved.title == "Written Here");
+    CHECK(saved.lyrics.find("---[Verse:1]---\nnew words") != std::string::npos);
+    CHECK(QString::fromStdString(saved.verse_order).toLower() == QStringLiteral("v1"));
+    ui.check_no_warnings();
+}
+
 // One rule for every editor's error: it shows in the footer until an edit
 // goes through.
 TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song-edit]")
