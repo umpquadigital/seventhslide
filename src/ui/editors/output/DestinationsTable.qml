@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The destinations table: one dark well split in two, as Settings > Libraries
@@ -237,17 +236,12 @@ Item {
                         hint: panel.emptyHint
                     }
 
-                    Flickable {
+                    ScrollArea {
                         id: settingsFlick
                         visible: panel.dest !== null
                         anchors.fill: parent
                         anchors.margins: 6
-                        contentWidth: width - Style.scrollGutter(settingsFlick)
                         contentHeight: settings.implicitHeight + 12
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickableDirection: Flickable.VerticalFlick
-                        ScrollBar.vertical: AppScrollBar {}
 
                         Column {
                             id: settings

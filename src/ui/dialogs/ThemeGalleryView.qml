@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 import "../js/TagPick.js" as TagPick
 import "../js/ThemeGallery.js" as ThemeGallery
@@ -207,17 +206,12 @@ Item {
                     font.features: { "tnum": 1 }
                 }
 
-                Flickable {
+                ScrollArea {
                     id: grid
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.margins: 6
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    flickableDirection: Flickable.VerticalFlick
-                    contentWidth: width - Style.scrollGutter(grid)
                     contentHeight: flow.implicitHeight + grid.pad * 2
-                    ScrollBar.vertical: AppScrollBar {}
 
                     /// Room round the cards: 10 from the well's edge, with the
                     /// 6 inset.

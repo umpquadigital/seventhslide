@@ -141,18 +141,14 @@ AppMenu {
         width: parent ? parent.width : 0
         height: Math.min(chips.implicitHeight, menu.chipsH) + 4
 
-        Flickable {
+        ScrollArea {
             id: chipsView
             anchors.fill: parent
             anchors.bottomMargin: 4
             anchors.leftMargin: 4
             anchors.rightMargin: 4
-            contentWidth: width
             contentHeight: chips.implicitHeight
-            clip: true
             interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: AppScrollBar {}
 
             Flow {
                 id: chips

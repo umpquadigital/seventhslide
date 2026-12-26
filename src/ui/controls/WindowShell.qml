@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The frame every window shares (Settings, Output, the song editor,
@@ -181,17 +180,14 @@ Rectangle {
                 Layout.fillHeight: true
                 color: Style.windowRail
 
-                Flickable {
+                ScrollArea {
                     id: railFlick
                     anchors.fill: parent
                     // Scrolling, the bar a gap in from the rail's edge (and
                     // its rule), as a well's is from the well's.
                     anchors.rightMargin: railFlick.interactive ? 1 + Style.scrollGap : 0
                     contentHeight: railColumn.height + 20
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     interactive: contentHeight > height
-                    ScrollBar.vertical: AppScrollBar {}
 
                 Column {
                     id: railColumn

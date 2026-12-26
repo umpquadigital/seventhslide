@@ -257,6 +257,7 @@ qt_add_qml_module(seventhslide_ui
         controls/PicturePlaceholder.qml
         controls/ProgressRing.qml
         controls/QrImage.qml
+        controls/ScrollArea.qml
         controls/ScrollPage.qml
         controls/FieldMenuButton.qml
         controls/SearchFilterField.qml

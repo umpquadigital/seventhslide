@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
@@ -23,7 +22,7 @@ ListWell {
     visible: well.notes.length > 0
 
     WellPane {
-        Flickable {
+        ScrollArea {
             id: notesView
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -34,11 +33,8 @@ ListWell {
             rightMargin: Style.scrollGutter(notesView)
             contentWidth: notesView.width - notesView.leftMargin - notesView.rightMargin
             contentHeight: notesColumn.implicitHeight
-            clip: true
             interactive: notesView.contentHeight + notesView.topMargin
                          + notesView.bottomMargin > notesView.height
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: AppScrollBar {}
 
             Column {
                 id: notesColumn
