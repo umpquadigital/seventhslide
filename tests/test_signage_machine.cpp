@@ -71,6 +71,8 @@ using seventhslide::machine::MachineOptions;
 using seventhslide::model::MachineHardware;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
+using seventhslide::test::call;
+using seventhslide::test::need;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::link_fixture;
 using namespace seventhslide::test::server_fixture;
@@ -135,8 +137,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     // On the list as a signage machine, with every entry of it, and nothing
     // else of the library: no change file, snapshot, log entry or media.
     REQUIRE(settle_all({&church}, host));
-    auto* lib = machine.node().library(church.uid);
-    REQUIRE(lib != nullptr);
+    auto* lib = need(machine.node().library(church.uid));
     const auto list = seventhslide::sync::read_members(lib->store(), church.uid);
     REQUIRE(list.find(id) != nullptr);
     CHECK(list.find(id)->role == Role::Signage);
@@ -799,9 +800,7 @@ struct MachineWindow {
     }
     [[nodiscard]] QString text(const char* name) const
     {
-        auto* found = item(name);
-        REQUIRE(found != nullptr);
-        return found->property("text").toString();
+        return need(item(name))->property("text").toString();
     }
 };
 
@@ -842,8 +841,7 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
 
     // The status screen, a window of its own over the whole screen, shown
     // anew each time it opens: Ctrl+Alt+S from the machine's window.
-    auto* status = window->property("statusScreenWindow").value<QQuickWindow*>();
-    REQUIRE(status != nullptr);
+    auto* status = need(window->property("statusScreenWindow").value<QQuickWindow*>());
     CHECK_FALSE(status->isVisible());
     CHECK(status->flags().testFlag(Qt::WindowStaysOnTopHint));
     const auto on_status = [&](const char* name) {
@@ -875,7 +873,7 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     CHECK_FALSE(status->isVisible());
     CHECK_FALSE(controller.unlocked());
     // However it closes, they lock: here the system closing it.
-    REQUIRE(QMetaObject::invokeMethod(window, "openStatus"));
+    call(window, "openStatus");
     REQUIRE(status->isVisible());
     CHECK(controller.unlock(QStringLiteral("1234")).isEmpty());
     CHECK(controller.unlocked());
@@ -892,9 +890,8 @@ TEST_CASE("A signage machine's status screen is worked from the keyboard", "[sig
     OnNetwork net;
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
-    auto* status = shown.window->property("statusScreenWindow").value<QQuickWindow*>();
-    REQUIRE(status != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(shown.window, "openStatus"));
+    auto* status = need(shown.window->property("statusScreenWindow").value<QQuickWindow*>());
+    call(shown.window, "openStatus");
     seventhslide::test::activate(status);
     const auto tab_to = [&](const char* name) {
         for (int i = 0; i < 12; ++i) {
@@ -970,8 +967,7 @@ TEST_CASE("A signage machine in a library that plays nothing says so on its scre
     OnNetwork net;
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
-    auto* screen = shown.item("headline");
-    REQUIRE(screen != nullptr);
+    auto* screen = need(shown.item("headline"));
     CHECK(screen->isVisible());
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("No program is playing"));
     CHECK_FALSE(shown.item("pairingCode")->isVisible());

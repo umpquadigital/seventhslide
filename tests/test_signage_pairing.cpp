@@ -29,6 +29,8 @@ using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
 using seventhslide::machine::Machine;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
+using seventhslide::test::need;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::signage_machine;
 
@@ -84,19 +86,16 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     Pair p;
     OperatorUi ui(p.facade, QStringLiteral("songs"), p.sync.get());
     QObject* settings = ui.open_settings("sync");
-    QObject* state = seventhslide::test::qml_object(settings, "SettingsSyncState");
-    REQUIRE(state != nullptr);
+    QObject* state = need(seventhslide::test::qml_object(settings, "SettingsSyncState"));
     REQUIRE(QMetaObject::invokeMethod(state, "addSignageAsked"));
     QObject* dialog = ui.find_component("AddMachineDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(dialog->property("open").toBool());
     const auto prop = [&](const char* name) { return dialog->property(name); };
-    const auto submit = [&] { REQUIRE(QMetaObject::invokeMethod(dialog, "submit")); };
+    const auto submit = [&] { call(dialog, "submit"); };
 
     // The code and the password may be typed before any machine is picked.
     for (const char* field : {"pairingCodeField", "pairingPasswordField"}) {
-        const auto* item = dialog->findChild<QQuickItem*>(QString::fromUtf8(field));
-        REQUIRE(item != nullptr);
+        const auto* item = need(dialog->findChild<QQuickItem*>(QString::fromUtf8(field)));
         CHECK(item->isVisible());
         CHECK(item->isEnabled());
     }
@@ -108,7 +107,7 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     CHECK(found.value(QStringLiteral("name")) == QStringLiteral("Lobby screen"));
     CHECK(found.value(QStringLiteral("address")) == QStringLiteral("127.0.0.1"));
     CHECK(found.value(QStringLiteral("version")) == QString::fromStdString(std::string(seventhslide::version_string())));
-    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    call(dialog, "pick", found.value(QStringLiteral("machine")));
     REQUIRE(wait_until([&] { return prop("showing").toBool() && !p.machine->pairing().code().isEmpty(); }, 20000));
     const auto code = p.machine->pairing().code();
     CHECK(prop("password").toString() == QString::fromUtf8(k_password));
@@ -117,7 +116,7 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     // Picked again while it shows its code: nothing typed is cleared, and it
     // shows the same code.
     REQUIRE(dialog->setProperty("code", QStringLiteral("12")));
-    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    call(dialog, "pick", found.value(QStringLiteral("machine")));
     CHECK(prop("code").toString() == QStringLiteral("12"));
     CHECK(prop("password").toString() == QString::fromUtf8(k_password));
     CHECK(prop("showing").toBool());
@@ -125,8 +124,7 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
 
     // The screen names this computer's key, and the window says which it is.
     CHECK(p.machine->pairing().key() == p.sync->pairing()->key());
-    const auto* key_line = dialog->findChild<QQuickItem*>(QStringLiteral("pairingKey"));
-    REQUIRE(key_line != nullptr);
+    const auto* key_line = need(dialog->findChild<QQuickItem*>(QStringLiteral("pairingKey")));
     CHECK(key_line->isVisible());
     CHECK(key_line->property("text").toString().contains(p.sync->pairing()->key()));
 
@@ -152,7 +150,7 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     CHECK_FALSE(p.machine->library().has_value());
 
     // Picked again, it shows a new one.
-    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    call(dialog, "pick", found.value(QStringLiteral("machine")));
     REQUIRE(wait_until([&] { return prop("showing").toBool() && !p.machine->pairing().code().isEmpty(); }, 20000));
     CHECK(prop("code").toString().isEmpty());
     const auto shown = p.machine->pairing().code();
