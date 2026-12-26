@@ -228,7 +228,7 @@ struct Rundown {
 /// relative, no part empty, "." or "..", no backslash or NUL.
 [[nodiscard]] bool is_package_file(std::string_view name);
 
-/// The file name an export suggests: ``<name>.ssff`` for one item, else
+/// The extension an export takes: ``.ssff`` for one item and no folder, else
 /// ``.ssfb``.
 [[nodiscard]] std::string_view bundle_extension_for(std::size_t items, bool any_folder) noexcept;
 
