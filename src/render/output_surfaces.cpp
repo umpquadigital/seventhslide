@@ -65,7 +65,6 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
                                  QScreen* screen)
 {
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
-        existing->set_presenter(presenter_for(dest.output_id));
         set_format(*existing, dest);
         existing->move_to_screen(screen);
         return;
@@ -81,7 +80,6 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
                                          QRect geometry)
 {
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
-        existing->set_presenter(presenter_for(dest.output_id));
         set_format(*existing, dest);
         return;
     }
