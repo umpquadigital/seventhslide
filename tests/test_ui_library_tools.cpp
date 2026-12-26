@@ -58,6 +58,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <utility>
 #include <vector>
@@ -172,6 +173,35 @@ qint64 save_page(SessionFacade& facade, const QString& url)
     const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url}});
     REQUIRE(saved.contains(QStringLiteral("id")));
     return saved.value(QStringLiteral("id")).toLongLong();
+}
+
+/// The address bar in ``well`` (one of the Controller's), once it shows ``url``.
+/// The test fails when it does not come to.
+QQuickItem* address_bar(QQuickItem* well, const QString& url,
+                        std::source_location at = std::source_location::current())
+{
+    QQuickItem* bar = nullptr;
+    INFO(url.toStdString() << ", asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(well != nullptr);
+    REQUIRE(wait_until(
+        [&] {
+            bar = well->findChild<QQuickItem*>(QStringLiteral("webAddress"));
+            return bar != nullptr && bar->isVisible() && bar->property("text").toString() == url;
+        },
+        5000));
+    return bar;
+}
+
+/// The stand-in page that ``view`` shows. The test fails when there is none.
+seventhslide::test::FakeWebRenderer* shown_page(SessionFacade& facade,
+                                                const seventhslide::app::SideView* view,
+                                                std::source_location at = std::source_location::current())
+{
+    auto* page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
+        facade.library_show().web_sources()->renderer(view->webSource().toStdString()));
+    INFO("a page, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(page != nullptr);
+    return page;
 }
 
 std::vector<seventhslide::model::LiveSource> two_cameras()
@@ -2376,17 +2406,13 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // One renderer for the outputs (the thumbnails have their own).
     REQUIRE(wait_until(
         [&] {
-            auto* bar = seventhslide::test::program_well(ui.window())
-                            ->findChild<QQuickItem*>(QStringLiteral("webAddress"));
             return facade.library_show().program()->webMode()
-                   && facade.library_show().web_sources()->count() == 1 && bar != nullptr
-                   && bar->isVisible()
-                   && bar->property("text").toString() == QStringLiteral("https://example.com/countdown");
+                   && facade.library_show().web_sources()->count() == 1;
         },
         5000));
-    auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-        facade.library_show().web_sources()->renderer(facade.library_show().program()->webSource().toStdString()));
-    REQUIRE(live_page != nullptr);
+    auto* address = address_bar(seventhslide::test::program_well(ui.window()),
+                                QStringLiteral("https://example.com/countdown"));
+    auto* live_page = shown_page(facade, facade.library_show().program());
     QObject* content = ui.window();
     auto* preview = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
     REQUIRE(preview != nullptr);
@@ -2396,8 +2422,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     };
     CHECK(transport("prev") == nullptr);
     CHECK(transport("next") == nullptr);
-    auto* address = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("webAddress"));
-    REQUIRE(address != nullptr);
     auto* reload = transport("webReload");
     REQUIRE(reload != nullptr);
     // Each step drawn beside its word, as the web remote's are.
@@ -2435,6 +2459,10 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     auto& inputs = live_page->inputs_;
     const auto heard = [&inputs](QEvent::Type type) {
         return std::ranges::any_of(inputs, [type](const auto& in) { return in.type == type; });
+    };
+    const auto heard_key = [&inputs](Qt::Key key) {
+        return std::ranges::any_of(
+            inputs, [key](const auto& in) { return in.type == QEvent::KeyPress && in.key == key; });
     };
     // (Hover is sent to the view itself: the test's window makes none of its own.)
     const QPointF over = live_web->mapToScene(QPointF(live_web->width() / 2, live_web->height() / 2));
@@ -2531,9 +2559,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(page_area.releases == 1);
     live_page->page_window_ = nullptr;
     QTest::keyClick(ui.window(), Qt::Key_B);
-    CHECK(std::ranges::any_of(inputs, [](const auto& in) {
-        return in.type == QEvent::KeyPress && in.key == Qt::Key_B;
-    }));
+    CHECK(heard_key(Qt::Key_B));
     CHECK_FALSE(facade.library_show().live()->global_blank());
 
     // The pointer passing over the page, and leaving the view, it hears.
@@ -2548,9 +2574,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     inputs.clear();
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     CHECK(live_web->property("interacting").toBool());
-    CHECK(std::ranges::any_of(inputs, [](const auto& in) {
-        return in.type == QEvent::KeyPress && in.key == Qt::Key_Escape;
-    }));
+    CHECK(heard_key(Qt::Key_Escape));
 
     // Shift+Escape gives the page back (it is not the page's), and the page
     // loses the keys; it hears nothing more until clicked into again.
@@ -2561,9 +2585,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK((!tab->isVisible() || visible_text_under(tab, using_page) == nullptr));
     // Given back, the pointer goes where it likes.
     CHECK_FALSE(holds.holds[0].held);
-    CHECK_FALSE(std::ranges::any_of(inputs, [](const auto& in) {
-        return in.type == QEvent::KeyPress && in.key == Qt::Key_Escape;
-    }));
+    CHECK_FALSE(heard_key(Qt::Key_Escape));
     inputs.clear();
     hover_over();
     CHECK(inputs.empty());
@@ -2617,19 +2639,9 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     auto* w = ui.window();
     activate(w);
     REQUIRE(facade.library_show().live()->playWebPage(countdown));
-    REQUIRE(wait_until(
-        [&] {
-            auto* bar = seventhslide::test::program_well(w)->findChild<QQuickItem*>(
-                QStringLiteral("webAddress"));
-            return bar != nullptr && bar->isVisible()
-                   && bar->property("text").toString() == QStringLiteral("https://example.com/countdown");
-        },
-        5000));
-    auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-        facade.library_show().web_sources()->renderer(facade.library_show().program()->webSource().toStdString()));
-    REQUIRE(live_page != nullptr);
-    auto* address = seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("webAddress"));
-    REQUIRE(address != nullptr);
+    auto* address = address_bar(seventhslide::test::program_well(ui.window()),
+                                QStringLiteral("https://example.com/countdown"));
+    auto* live_page = shown_page(facade, facade.library_show().program());
     const auto text = [address] { return address->property("text").toString(); };
     auto* problem = seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem"));
     REQUIRE(problem != nullptr);
@@ -2785,34 +2797,16 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     activate(w);
     REQUIRE(facade.library_show().live()->playWebPage(live_id, /*live=*/true));
     REQUIRE(facade.library_show().live()->playWebPage(cued_id));
-    REQUIRE(wait_until(
-        [&] {
-            auto* in_preview = w->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-            auto* bar = in_preview != nullptr
-                            ? in_preview->findChild<QQuickItem*>(QStringLiteral("webAddress"))
-                            : nullptr;
-            return bar != nullptr && bar->isVisible()
-                   && bar->property("text").toString() == QStringLiteral("https://example.com/cued");
-        },
-        5000));
-    const auto page_of = [&](const seventhslide::app::SideView* view) {
-        return dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-            facade.library_show().web_sources()->renderer(view->webSource().toStdString()));
-    };
-    auto* live_page = page_of(facade.library_show().program());
-    auto* cued_page = page_of(facade.library_show().preview());
-    REQUIRE(live_page != nullptr);
-    REQUIRE(cued_page != nullptr);
+    auto* well = w->findChild<QQuickItem*>(QStringLiteral("previewWell"));
+    auto* address = address_bar(well, QStringLiteral("https://example.com/cued"));
+    auto* live_page = shown_page(facade, facade.library_show().program());
+    auto* cued_page = shown_page(facade, facade.library_show().preview());
     REQUIRE(live_page != cued_page);
 
     // The Preview well shows the cued page and its address.
-    auto* well = w->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-    REQUIRE(well != nullptr);
     auto* picture = well->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
     REQUIRE(picture != nullptr);
     CHECK(picture->isVisible());
-    auto* address = well->findChild<QQuickItem*>(QStringLiteral("webAddress"));
-    REQUIRE(address != nullptr);
 
     // An address typed there sends the cued page, and only it.
     click(w, centre_of(address));
