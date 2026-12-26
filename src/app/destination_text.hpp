@@ -24,9 +24,7 @@ public:
     /// Kind ``type`` (``ndi``) as destination_kind_row gives it: {type, label,
     /// icon}; a display's for a type it does not know.
     Q_INVOKABLE [[nodiscard]] static QVariantMap kind(const QString& type);
-    /// The channels a destination's sound can be put on, on a device with
-    /// ``device_channels`` (0: not known), as sound_channel_rows gives them:
-    /// {key, first, channels, label}.
+    /// ``sound_channel_rows`` (destination_rows.hpp).
     Q_INVOKABLE [[nodiscard]] static QVariantList soundChannels(int device_channels);
 };
 

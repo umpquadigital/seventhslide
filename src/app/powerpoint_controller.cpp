@@ -122,8 +122,6 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
         import->parent_folder = folderId;
     }
     import->media_root = library_.media_root();
-    // A staging name, as an import's: hidden, listed by nothing, and swept
-    // when a library opens after a crash.
     import->staging = library::staging_path(import->media_root / db::media_subdir(db::MediaKind::Image));
     fs::create_directories(import->staging, ec);
     if (ec) {

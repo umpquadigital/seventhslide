@@ -363,7 +363,6 @@ try {
         }
         player_.start();
     } else {
-        // What it played clears, and each stack steps as it did before.
         player_.stop();
     }
     emit runningChanged();

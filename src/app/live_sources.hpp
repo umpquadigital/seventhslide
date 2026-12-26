@@ -52,7 +52,7 @@ public:
 
     /// How sources are received.
     void set_factory(LiveReceiverFactory factory);
-    /// Where the pictures go; null detaches (tests, headless).
+    /// ``SourceRouting::set_output_host``.
     void set_output_host(render::OutputWindowHost* host);
 
     /// Start a receiver for every source on a side of a stack, stop the

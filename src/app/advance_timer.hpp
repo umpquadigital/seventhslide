@@ -40,12 +40,10 @@ public:
     /// Steps the stacks of ``session``, which must outlive it.
     explicit AdvanceTimer(session::Session& session, QObject* parent = nullptr);
 
-    /// Stack ``stack_id``'s auto-advance was just set
-    /// (``AdvanceClock::reset``).
+    // --- session::IStepTimer ---
     void settings_set(std::string_view stack_id) override;
-    /// What stack ``stack_id`` shows just came in by other than a step
-    /// (``AdvanceClock::restart``).
     void came_in(std::string_view stack_id) override;
+
     /// Wake at the clock's next step; with none, not at all. For when which
     /// stacks advance may have changed (stacks were removed).
     void follow();

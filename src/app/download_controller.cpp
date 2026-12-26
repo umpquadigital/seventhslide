@@ -239,8 +239,6 @@ qint64 DownloadController::downloadUrl(const QString& url,
         download->folder_id = folder;
     }
     download->media_root = library_.media_root();
-    // A staging name, as an import's: hidden, listed by nothing, and swept
-    // when a library opens after a crash.
     download->staging = library::staging_path(download->media_root / db::media_subdir(download->kind));
     const qint64 id = download->id;
     (void)downloads_.add(std::move(download));

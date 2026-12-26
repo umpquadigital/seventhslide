@@ -67,8 +67,7 @@ public:
     /// break a line of its own, and each slide break whole.
     Q_INVOKABLE void sanitize(QObject* edit, const QString& breakLabel) const;
     Q_INVOKABLE QString chordAt(QObject* edit) const;
-    /// ``{chord, label, color, position, length, bare}``; map to pixels with
-    /// TextEdit.positionToRectangle.
+    /// ``verse_chord_marks`` (verse_editor.hpp).
     Q_INVOKABLE QVariantList chordMarks(QObject* edit) const;
 };
 

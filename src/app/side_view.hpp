@@ -137,7 +137,7 @@ public:
     Q_INVOKABLE bool nextSlide();
     Q_INVOKABLE bool prevSlide();
     Q_INVOKABLE bool jumpToLine(int line_index);
-    /// ``line_index`` at build step ``step``, shown as built.
+    /// ``session::StackRuntime::jump_to_step``.
     Q_INVOKABLE bool jumpToStep(int line_index, int step);
 
     // --- its video or audio. False when it has none. ---
