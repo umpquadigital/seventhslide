@@ -7,9 +7,6 @@
 // (``SectionPlay``). Living here lets the web remote both read and drive
 // it, and keeps one stack's timer settings alive across a focus change.
 
-#include <string>
-#include <string_view>
-
 namespace seventhslide::session {
 
 /// One stack's timer settings. A stack with no entry reports these defaults.

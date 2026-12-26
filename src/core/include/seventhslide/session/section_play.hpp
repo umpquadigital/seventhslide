@@ -44,7 +44,6 @@
 #include "seventhslide/session/session.hpp"
 
 #include <cstdint>
-#include <optional>
 #include <set>
 #include <span>
 #include <string>

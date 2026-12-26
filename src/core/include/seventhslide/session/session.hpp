@@ -14,7 +14,6 @@
 #include "seventhslide/scene/scene_frame.hpp"
 #include "seventhslide/session/auto_advance.hpp"
 #include "seventhslide/session/stack_runtime.hpp"
-#include "seventhslide/theme/resolved_theme.hpp"
 #include "seventhslide/theme/theme_resolver.hpp"
 
 #include <nlohmann/json.hpp>

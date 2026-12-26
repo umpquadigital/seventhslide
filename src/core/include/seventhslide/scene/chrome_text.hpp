@@ -5,9 +5,7 @@
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/content.hpp"
-#include "seventhslide/scene/scene_frame.hpp"
-
-#include <nlohmann/json.hpp>
+#include "seventhslide/model/rich_text.hpp"
 
 #include <map>
 #include <span>
