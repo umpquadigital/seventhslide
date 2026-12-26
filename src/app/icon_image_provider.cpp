@@ -48,8 +48,7 @@ QImage IconImageProvider::requestImage(const QString& id,
         QSvgRenderer renderer(svg);
         if (renderer.isValid()) {
             QPainter painter(&img);
-            painter.setRenderHint(QPainter::Antialiasing, true);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
             renderer.render(&painter);
         }
     }

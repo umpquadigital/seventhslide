@@ -273,9 +273,8 @@ void render_picture(QImage& target, const CanvasFit& fit, const QRectF& viewport
     target.fill(Qt::transparent);
 
     QPainter painter(&target);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing
+                           | QPainter::SmoothPixmapTransform);
     in_canvas(painter, fit, [&] { paint(painter); });
     painter.end();
 }
@@ -781,9 +780,8 @@ void paint_scene_presentation(QPainter& painter,
         res.effects->begin_pass();
     }
 
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing
+                           | QPainter::SmoothPixmapTransform);
 
     const QRectF canvas(0, 0, current.canvas_width, current.canvas_height);
 
