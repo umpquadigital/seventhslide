@@ -46,11 +46,11 @@ public:
     /// The open encoder (its parameters go into the stream); null while none is.
     [[nodiscard]] const AVCodecContext* context() const noexcept { return ctx_.get(); }
 
-    /// Encode one picture (8-bit B,G,R,X rows, top first; scaled when it is
-    /// not the size opened at) as picture ``pts`` (in pictures since the
-    /// start), and hand on what comes out. ``changed`` is false when it is the
-    /// picture given last, which is not converted again unless the encoder was
-    /// opened since. False when encoding failed or ``out`` said stop.
+    /// While open: encode one picture (8-bit B,G,R,X rows, top first; scaled
+    /// when it is not the size opened at) as picture ``pts`` (in pictures since
+    /// the start), and hand on what comes out. ``changed`` is false when it is
+    /// the picture given last, which is not converted again unless the encoder
+    /// was opened since. False when encoding failed or ``out`` said stop.
     bool encode(const std::uint8_t* bgrx, int stride, int width, int height, bool changed,
                 std::int64_t pts, const PacketSink& out);
 
