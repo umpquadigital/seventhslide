@@ -314,7 +314,8 @@ private:
     /// What moved the revision: anything, or only the picture of something
     /// that plays.
     enum class Moved { Anything, Picture };
-    /// The pixels would differ: a new revision, and the watchers told.
+    /// The pixels would differ: a new revision, and the watchers told. A
+    /// clock whose time has come moves with a picture too.
     void bump(Moved moved = Moved::Anything);
     [[nodiscard]] bool frozen() const noexcept;
     /// Forget the last picture of a background video that has stopped, once
@@ -336,6 +337,9 @@ private:
     std::uint64_t revision_ = 1;
     /// The last one not only for a picture (``Moved``).
     std::uint64_t still_revision_ = 1;
+    /// When the next clock shown changes, worked out at ``still_revision_``;
+    /// never without a clock.
+    std::chrono::steady_clock::time_point clock_due_ = std::chrono::steady_clock::time_point::max();
     std::uint64_t next_generation_ = 1;
     /// Those ``watch`` hands out, while their holders keep them.
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;

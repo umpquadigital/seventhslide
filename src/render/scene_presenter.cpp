@@ -5,6 +5,7 @@
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
+#include <QDateTime>
 #include <QThread>
 #include <QPointer>
 #include <QCoreApplication>
@@ -724,8 +725,13 @@ std::shared_ptr<void> ScenePresenter::watch(std::function<void()> changed)
 void ScenePresenter::bump(Moved moved)
 {
     ++revision_;
-    if (moved == Moved::Anything) {
+    const auto now = std::chrono::steady_clock::now();
+    if (moved == Moved::Anything || now >= clock_due_) {
         still_revision_ = revision_;
+        const auto in = whole_ ? next_clock_change_ms(*whole_, QDateTime::currentDateTime())
+                               : std::nullopt;
+        clock_due_ = in ? now + std::chrono::milliseconds(*in)
+                        : std::chrono::steady_clock::time_point::max();
     }
     std::erase_if(watchers_, [](const auto& watcher) { return watcher.expired(); });
     // By place, and each held while it is called: one may watch or let go.

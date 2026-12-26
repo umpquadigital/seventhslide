@@ -14,6 +14,7 @@
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/scene/clock_timers.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QImage>
@@ -25,11 +26,13 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
+using seventhslide::canvas::ClockMode;
 using seventhslide::layout::BackgroundType;
 using seventhslide::render::PresentedLayers;
 using seventhslide::render::PresenterView;
@@ -90,6 +93,31 @@ namespace {
     frame.objects.push_back(box(20, 10, 60, 40, "#ffffff", 0.7));
     return frame;
 }
+
+[[nodiscard]] seventhslide::scene::SceneObject clock_of(ClockMode mode)
+{
+    auto clock = seventhslide::test::scene_clock();
+    clock.clock_mode = mode;
+    clock.w = 200;
+    clock.h = 60;
+    return {.z = 20, .object = std::move(clock)};
+}
+
+/// A timer that has turned to another time once it is told to.
+class Turning final : public seventhslide::scene::ClockTimers {
+public:
+    explicit Turning(std::int64_t in_ms) : in_ms_(in_ms) {}
+    void turn() { turned_ = true; }
+    [[nodiscard]] std::optional<seventhslide::scene::ClockReading>
+    read_clock(const seventhslide::canvas::ClockTimer& /*timer*/, std::int64_t /*now_ms*/) const override
+    {
+        return seventhslide::scene::ClockReading{.text = turned_ ? "8:88" : "1:11", .changes_in_ms = in_ms_};
+    }
+
+private:
+    std::int64_t in_ms_;
+    std::atomic<bool> turned_{false};
+};
 
 /// What a window draws of ``layers``, on whole pixels.
 [[nodiscard]] QImage together(const PresentedLayers& layers)
@@ -196,6 +224,24 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
         same.below.emplace_back().current = &clip;
         CHECK_FALSE(layered(same, res));
     }
+    SECTION("a clock may be on it, but not one that counts it down")
+    {
+        for (const auto mode : {ClockMode::WallClock, ClockMode::Timer, ClockMode::Countdown}) {
+            CAPTURE(static_cast<int>(mode));
+            SceneFrame timed = clip;
+            timed.objects.push_back(clock_of(mode));
+            CHECK(layered(ScenePresentation::still(timed), res) == (mode != ClockMode::Countdown));
+            // Under a stack of words, and on that stack.
+            SceneFrame words = song;
+            words.background = {};
+            ScenePresentation under = ScenePresentation::still(words);
+            under.below.emplace_back().current = &timed;
+            CHECK(layered(under, res) == (mode != ClockMode::Countdown));
+            words.objects.push_back(clock_of(mode));
+            under.below.front().current = &clip;
+            CHECK(layered(under, res) == (mode != ClockMode::Countdown));
+        }
+    }
     SECTION("a video under a stack of words")
     {
         SceneFrame words = song;
@@ -301,14 +347,7 @@ TEST_CASE("A new picture of a video paints nothing else again", "[render][video_
     SECTION("the same words, with the time a clock over it reads now")
     {
         SceneFrame frame = own_video();
-        auto clock = seventhslide::test::scene_clock();
-        clock.clock_mode = seventhslide::canvas::ClockMode::Countdown;
-        clock.w = 200;
-        clock.h = 60;
-        seventhslide::scene::SceneObject over;
-        over.object = clock;
-        over.z = 20;
-        frame.objects.push_back(over);
+        frame.objects.push_back(clock_of(ClockMode::Countdown));
         out.presenter.present(share_frame(frame));
         out.show(picture(100, 65), 10.2);
         const QImage before = together(out.layers());
@@ -317,6 +356,45 @@ TEST_CASE("A new picture of a video paints nothing else again", "[render][video_
         CHECK(largest_diff(before, after) > 100);
         CHECK(largest_diff(after, out.presenter.surface(out.size, Qt::black)) <= 2);
     }
+}
+
+TEST_CASE("A clock over a video is painted again when it changes, not with each picture", "[render][video_layer]")
+{
+    seventhslide::test::ensure_qt_application();
+    Asked out;
+    const auto show_clock = [&out](std::shared_ptr<const Turning> timers) {
+        SceneFrame frame = own_video();
+        frame.objects.push_back(clock_of(ClockMode::Timer));
+        frame.clock_timers = std::move(timers);
+        out.presenter.present(share_frame(frame));
+        return out.layers().image;
+    };
+    out.show(picture(100, 65));
+    const auto slow = std::make_shared<Turning>(1000);
+    QImage before;
+    int shade = 0;
+    // Again when a round took so long that the clock's time came in it.
+    CHECK(wait_until([&] {
+        before = show_clock(slow);
+        const auto painted = out.presenter.composites_painted_for_test();
+        out.show(picture(100, 65, ++shade));
+        return out.layers().image.cacheKey() == before.cacheKey()
+               && out.presenter.composites_painted_for_test() == painted;
+    }));
+
+    // Presented again, as when the clock ticks.
+    slow->turn();
+    const QImage after = show_clock(slow);
+    CHECK(largest_diff(before, after) > 100);
+
+    // Its time comes, and only a picture of the video after it: that shows it.
+    const auto quick = std::make_shared<Turning>(1);
+    CHECK(largest_diff(show_clock(quick), before) == 0);
+    quick->turn();
+    CHECK(wait_until([&] {
+        out.show(picture(100, 65));
+        return largest_diff(out.layers().image, after) == 0;
+    }));
 }
 
 TEST_CASE("A change over a video that comes during another starts from the picture as it stood",

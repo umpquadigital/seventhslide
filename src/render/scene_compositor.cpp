@@ -625,6 +625,17 @@ void paint_layer(QPainter& painter,
     paint_layer_content(painter, layer, fit, viewport, res);
 }
 
+/// Whether ``frame``'s own objects have a clock that counts its video down:
+/// the one kind whose time comes with the video's pictures. Another is painted
+/// again when its time comes (``ScenePresenter::bump``).
+[[nodiscard]] bool counts_video_down(const scene::SceneFrame& frame)
+{
+    return std::any_of(frame.objects.begin(), frame.objects.end(), [](const scene::SceneObject& o) {
+        return o.object && o.object->type == canvas::ObjectType::Clock
+               && o.object->clock_mode == scene::ClockMode::Countdown;
+    });
+}
+
 }  // namespace
 
 const QImage* video_layer_of(const ScenePresentation& pres, int width, int height,
@@ -639,7 +650,7 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
     const auto add = [&](const LayerPresentation& layer) {
         for (const auto* frame : {layer.current, layer.outgoing}) {
             if (frame != nullptr) {
-                moving += layer_sources_of(*frame).size() + (scene_frame_has_clock(*frame) ? 1 : 0);
+                moving += layer_sources_of(*frame).size() + (counts_video_down(*frame) ? 1 : 0);
             }
         }
         if (!layer.content_fading() && layer.current->mode == scene::SceneMode::Video
