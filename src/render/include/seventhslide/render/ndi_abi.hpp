@@ -8,13 +8,8 @@
 // we need here keeps the repository (and CI) free of SDK material entirely.
 //
 // The NDI C ABI has been stable across v4/v5/v6. It is still an ABI we do not
-// own, so the layouts below are cross-checked against the genuine headers by
-// the optional `seventhslide_ndi_abi_check` target:
-//
-//     cmake -B build -DSEVENTHSLIDE_NDI_VERIFY_ABI=ON -DNDI_SDK_DIR=/path/to/sdk
-//
-// Run that once on a machine with the SDK installed after touching this file.
-// Nothing in the normal build or in CI depends on the SDK being present.
+// own: after changing this file, build `seventhslide_ndi_abi_check` against the
+// SDK's own headers (docs/BUILDING.md, "NDI").
 //
 // 64-bit only: the struct layouts assume LP64 / LLP64 pointers.
 

@@ -1,17 +1,8 @@
 // Cross-check src/render/include/seventhslide/render/ndi_abi.hpp against the
 // genuine NDI SDK headers.
 //
-// This translation unit is compiled ONLY when the developer opts in:
-//
-//     cmake -B build -DSEVENTHSLIDE_NDI_VERIFY_ABI=ON -DNDI_SDK_DIR=/path/to/sdk
-//
-// It is never part of the normal build, never part of CI, and produces no
-// object code that ships. It exists so that our hand-written ABI shim - which
-// lets SeventhSlide avoid vendoring or redistributing any NDI SDK material -
-// can be proven correct on a machine that does have the SDK installed.
-//
-// Run it once after touching ndi_abi.hpp. Everything here is compile-time; a
-// successful compile is a passing check.
+// Built only with SEVENTHSLIDE_NDI_VERIFY_ABI, never in CI (docs/BUILDING.md,
+// "NDI"). Everything here is compile-time: that it compiles is the check.
 
 #include <seventhslide/render/ndi_abi.hpp>
 

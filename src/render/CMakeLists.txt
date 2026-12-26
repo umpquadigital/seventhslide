@@ -150,12 +150,8 @@ target_link_libraries(seventhslide_render
 )
 target_link_libraries(seventhslide_render PRIVATE seventhslide_warnings)
 
-# ---------------------------------------------------------------------------
-# Optional: prove ndi_abi.hpp matches the real NDI SDK headers.
-# Developer-only, opt-in, never part of CI. Requires the SDK to be installed:
-#   cmake -B build -DSEVENTHSLIDE_NDI_VERIFY_ABI=ON -DNDI_SDK_DIR=/path/to/sdk
-# Compiling the target IS the check; it produces nothing that ships.
-# ---------------------------------------------------------------------------
+# Optional: check ndi_abi.hpp against the real SDK (docs/BUILDING.md, "NDI").
+# Never in CI.
 if(SEVENTHSLIDE_NDI_VERIFY_ABI)
     find_path(NDI_SDK_INCLUDE_DIR
         NAMES Processing.NDI.Lib.h
