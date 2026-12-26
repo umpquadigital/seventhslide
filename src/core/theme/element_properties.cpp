@@ -134,7 +134,7 @@ json element_property_values(const Element& el)
     values["conditions"] = conditions_to_json(el.conditions);
     values["show_when"] = show_when_of(el.conditions);
     values["ignore_blank"] = el.ignore_blank;
-    // After the object's: an object has chord properties of the same names.
+    // After the object's, as in element_property_ranges.
     for (const auto& row : body_fields()) {
         row.value(row, el.body, values);
     }

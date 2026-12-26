@@ -493,15 +493,9 @@ void plan_parts(SongStep& step,
 }
 
 /**
- * Read the song once per chord view: every line tokenised once a view,
- * measured once per output, and - where some output cannot show a line whole
- * - split into parts that fit every output that uses them (as
- * chunk_bible_verse does for verses).
- *
- * The player has one cursor for all outputs, so every output needs the same
- * rows; outputs still group them into slides their own way (four lines a
- * slide on one, two on another). An output with room shows a split line whole
- * and holds it across the parts' rows. A line only some outputs show (chords
+ * Read the song once per chord view: every line tokenized once a view,
+ * measured once per output, and split into parts where some output cannot show
+ * it whole (see ``compute_song_layouts``). A line only some outputs show (chords
  * with no words, where chords are hidden) keeps its row; the others stay on
  * their slide for it. ``views`` holds the lyrics once per chord view, their
  * chords moved as it shows them, with the same lines (``same_lines``).
@@ -1000,7 +994,6 @@ int painted_line_height_px(const LayoutLine& line,
     if (line.is_title) {
         return 0;
     }
-    // In the type lines are measured in other than while active.
     const LineFace face(theme, LineLayoutCtx::base_type(theme), measurer);
     const double width = static_cast<double>(std::max(1, theme.song.width));
     if (!line.chords.items.empty()) {

@@ -363,13 +363,10 @@ std::vector<std::string> chunk_bible_verse(
     const std::string clean =
         util::join(lines | std::views::transform(util::collapse_ws), "\n");
 
-    // Chunks are shared by every output (the player's line indices are global),
-    // so they have to satisfy every bible box at once. Ranking the outputs and
-    // fitting only the "most restrictive" one is not sound - a box can be the
-    // roomiest by line count and still the tightest by width - so apply each
-    // box's constraint in turn to whatever the previous passes produced.
-    // Subdividing a chunk never makes it stop fitting a box it already fit
-    // (fewer words wrap to no more lines), so the result fits all of them.
+    // Each box's constraint in turn, on what the passes before it made: fitting
+    // only the tightest is not sound, as a box can be the roomiest by line count
+    // and still the tightest by width. Subdividing a chunk never makes it stop
+    // fitting a box it already fit (fewer words wrap to no more lines).
     std::vector<std::string> chunks{ref + ' ' + clean};
     for (const auto* theme : bible_themes) {
         const auto metrics = bible_box_metrics(*theme);

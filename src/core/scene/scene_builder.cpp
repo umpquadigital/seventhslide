@@ -676,14 +676,10 @@ void apply_bible_citation_spans(SceneTextContent& content,
 /**
  * Slide position an element's "Show on" rule counts.
  *
- * A song's slide list interleaves two designs: title groups paint from the
- * Titles context, every other group from Song. Counting raw item slides would
- * make "First 1" in the Song design land on a slide that design never paints -
- * the designer sets 1, sees nothing, and has to know to say 2. So each context
- * counts only the slides it actually paints: "First 1" is the first lyric
- * slide, whether or not the song opens with a title.
- *
- * Non-song modes have one design for the whole item, so they count item slides.
+ * A song's slide list interleaves two designs, so each counts only its own
+ * slides: Titles the title slides, Song the rest. Counted together, "First 1"
+ * in the Song design would fall on an opening title slide, which the Titles
+ * design paints. Other modes have one design, and count item slides.
  */
 struct ContextSlidePos {
     int index = 0;
@@ -1025,11 +1021,10 @@ theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int sli
 {
     const auto* group = util::at(rt.layout.groups, slide_index);
     const bool title_slide = group != nullptr && group->is_title;
-    // Whether this output paints that design is its theme's own call. With
-    // ``show_title_slides`` off the slide is still there - the cue belongs to
-    // the song and every output walks one line cursor - so this output simply
-    // stays in its song design: the same chrome as any other slide, with an
-    // empty lyrics box (or the opening lines, under follow-lines).
+    // With ``show_title_slides`` off the slide is still there (see
+    // ``build::title_slide_mode_active``), in the song design: the same chrome
+    // as any other slide, with an empty lyrics box (or the opening lines, under
+    // follow-lines).
     return title_slide && rt.theme_for_slide(slide_index).behavior.show_title_slides
                ? theme::ElementContext::Titles
                : theme::ElementContext::Song;
