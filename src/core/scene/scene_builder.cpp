@@ -456,7 +456,7 @@ template <class Build>
 /// transition (``content``) is in, unless the step stays on the slide.
 [[nodiscard]] int builds_after_ms(const SceneFrameRequest& req, const model::Transition& content)
 {
-    return !req.within_slide && content.plays() ? content.duration_ms : 0;
+    return req.within_slide ? 0 : content.length_ms();
 }
 
 /// Slide ``slide_index``'s plan at build step ``step``, and whether its

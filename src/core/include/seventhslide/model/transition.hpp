@@ -74,6 +74,8 @@ struct Transition {
     {
         return type != TransitionType::Cut && duration_ms > 0;
     }
+    /// How long it takes: 0 for a cut.
+    [[nodiscard]] int length_ms() const noexcept { return plays() ? duration_ms : 0; }
 
     [[nodiscard]] bool operator==(const Transition&) const noexcept = default;
 };
